@@ -1,8 +1,9 @@
 // 端点三面的文件名判据：`src/{endpoint,server,ui}` 里带远程装饰器的类，文件名必须是「组名 + 面后缀」。
 //
-//     src/endpoint/<组>.endpoint.ts          契约（两端共用）
-//     src/server/<组>.endpoint.server.ts     宿主实现（`@RemoteGroup()`，组名从契约继承）
-//     src/ui/<组>.endpoint.client.ts         浏览器半（`@RemoteClient()`）
+//     src/endpoint/<组>.endpoint.ts          契约（两端共用；手写物住 `src/endpoint/_internal/`）
+//     src/server/<组>.endpoint.ts            宿主实现（`@RemoteGroup()`，组名从契约继承）
+//     src/ui/<组>.endpoint.client.ts         浏览器半的**客户端行**（`@RemoteClient()` / `@RemoteClientDecorator()`，
+//                                            `onInit` 里 `$mount` 那一份）
 //
 // **组名**是 `@RemoteGroup({ name })` 上的那个串（wire 上的 `<组>`），文件名取它的 kebab 形态——仓库里
 // `src/**` 的 `.ts` 全是小写，组名是驼峰（`fileUploads`）时按 `file-uploads` 落盘。三面同一个词干，
@@ -78,10 +79,16 @@ interface SourceFact {
 const REMOTE_MARKERS: readonly string[] = [
   "@RemoteGroup",
   "@RemoteClient",
+  "@RemoteClientDecorator",
   "registerRemoteGroup",
 ];
 
-/** 面的后缀（判据与规范里的那张表是同一份）。 */
+/**
+ * 面的后缀（判据与规范里的那张表是同一份）。
+ *
+ * `server` 面**不是** `.endpoint.server.ts`：宿主实现与契约同名（`<组>.endpoint.ts`），靠目录分面；
+ * 只有浏览器半多一段 `.client`。
+ */
 const FACE_SUFFIX: Readonly<Record<EndpointFace, string>> = {
   endpoint: ".endpoint.ts",
   server: ".endpoint.ts",
@@ -228,7 +235,19 @@ function firstArgNameOf(node: unknown): string {
 }
 
 /**
- * 类上有没有 `@RemoteClient()`（浏览器半的消费形态）。
+ * 浏览器半的消费形态用的装饰器名：**同一个装饰器的两个名字**。
+ *
+ * `RemoteClientDecorator` 是 `RemoteClient` 的别名（`@morlay/zephyr-app/contract` 的 `_internal/index.ts` 里
+ * `export { RemoteClient as RemoteClientDecorator }`）：契约类本身也叫 `RemoteClient`，同名的两个 export 在一个出口
+ * 里会撞名、被 TS 静默丢掉（`isolatedModules` 下模块导出名唯一）。能力层与扩展层的客户端行写的都是别名。
+ *
+ * 只认字面 `@RemoteClient` 会把 14 个客户端行判成宿主行（「端点宿主行必须住 `src/server/`」那一串误报）。
+ * 它**不是** `@RemoteGroup` 的变体：组名仍只从 `@RemoteGroup({ name })` 读（见 {@link declaredGroupOf}）。
+ */
+const CLIENT_DECORATORS: ReadonlySet<string> = new Set(["RemoteClient", "RemoteClientDecorator"]);
+
+/**
+ * 类上有没有浏览器半的消费形态装饰器（见 {@link CLIENT_DECORATORS}）。
  * @param decorators - 装饰器节点列表。
  * @returns 有则为 `true`。
  */
@@ -237,12 +256,13 @@ function isClientDecorated(decorators: unknown): boolean {
   return decorators.some((decorator) => {
     const expression = propertyOf(decorator, "expression");
     const callee = propertyOf(expression, "callee");
-    return stringOf(callee, "name") === "RemoteClient";
+    const name = stringOf(callee, "name") ?? "";
+    return CLIENT_DECORATORS.has(name);
   });
 }
 
 /**
- * 类上有没有远程装饰器（`@RemoteGroup` / `@RemoteClient`；组名与客户端形态各一个）。
+ * 类上有没有远程装饰器（`@RemoteGroup` / 浏览器半的两个消费形态装饰器；组名与客户端形态各一个）。
  * @param decorators - 装饰器节点列表。
  * @returns 有没有。
  */
@@ -252,7 +272,7 @@ function isRemoteDecorated(decorators: unknown): boolean {
     const expression = propertyOf(decorator, "expression");
     const callee = propertyOf(expression, "callee");
     const name = stringOf(callee, "name") ?? stringOf(propertyOf(callee, "property"), "name");
-    return name === "RemoteGroup" || name === "RemoteClient";
+    return name === "RemoteGroup" || (name !== undefined && CLIENT_DECORATORS.has(name));
   });
 }
 
@@ -405,11 +425,26 @@ export async function findEndpointFileViolations(
       continue;
     }
     const face: EndpointFace = location;
+    // **浏览器半的客户端行住 `src/ui/`**：`@RemoteClient()` / `@RemoteClientDecorator()` 的消费形态（或文件名
+    // 已经叫 `<组>.endpoint.client.ts`）本来就是那一面的东西，不是宿主行——把它当宿主行是这条判据过去的
+    // 误报（14 个 `src/ui/*.endpoint.client.ts` 全被要求搬去 `src/server/`）。反过来，这种文件出现在
+    // `src/server/` / `src/endpoint/` 才是真放错了位置。
+    const clientShaped = fact.client || basename(file).endsWith(FACE_SUFFIX.client);
+    if (face !== "client" && clientShaped) {
+      violations.push({
+        file,
+        className,
+        face: "client",
+        group,
+        expected: "src/ui/" + (group === "" ? "<组>" : endpointFileNameOf(group, "client")),
+        problem: "misplaced",
+      });
+      continue;
+    }
     // **`ui/` 里不许有端点宿主行**：那是浏览器半的位置（客户端形态与组件），宿主实现住 `src/server/`。
     // 与「住 `src/` 顶层」同一类问题（职责与位置不符），所以用同一个 `problem`。
-    if (face === "client" && (group !== "" || fact.fromCordis)) {
-      // **只认宿主行**：`@RemoteClient()` 的客户端形态也是 `extends <契约>`，那正是 `ui/` 该有的东西。
-      const isHostRow = !fact.client && (fact.fromCordis || fact.base !== "");
+    if (face === "client" && !clientShaped && (group !== "" || fact.fromCordis)) {
+      const isHostRow = fact.fromCordis || fact.base !== "";
       if (isHostRow) {
         violations.push({
           file,
@@ -465,8 +500,14 @@ export async function findEndpointFileViolations(
   for (const [group, faces] of facesOfGroup) {
     for (const face of ["server", "client"] as const) {
       if (!faces.has(face)) continue;
-      const contract = "/src/endpoint/" + fileStemOf(group) + ".endpoint.ts";
-      if ([...contracts].some((file) => file.endsWith(contract))) continue;
+      const stem = fileStemOf(group) + ".endpoint.ts";
+      // 手写契约的 home 是同一面的 `src/endpoint/_internal/`（`endpoint/index.ts` 的生成头写着「手写物住
+      // ./_internal/」）——它同样是「这一组的契约面」。不认它，`toolResults` 会被判成缺契约（实测）。
+      const contract = [...contracts].some(
+        (file) =>
+          file.endsWith("/src/endpoint/" + stem) || file.endsWith("/src/endpoint/_internal/" + stem),
+      );
+      if (contract) continue;
       const file = fileOfGroupFace.get(group + "|" + face) ?? "";
       violations.push({
         file,
