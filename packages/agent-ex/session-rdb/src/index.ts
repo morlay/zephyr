@@ -2,8 +2,7 @@
 //
 // 规范：root 出「契约聚合 + 默认实现」（`dsh-workspace` / `dsh-skill` 同形）；装配函数在 `./server`
 // （宿主半，只出服务相关的）与 `./ui`（浏览器半）；两端共用的形状在 `./endpoint`。
-export * from "./contract/index.ts";
-export { asRdbStore } from "./contract/session-rdb-store.contract.ts";
+// 契约走 `@morlay/session-rdb/contract`：包根不聚合契约面（跨面转出会把宿主实现拖进浏览器 bundle）。
 
 // 默认实现（同进程端口）：会话落盘 / storage KV 后端接管 / 派生状态失效 / 查询。
 export { SessionPersistenceRdb, type RdbConfig } from "./admin/store.ts";
@@ -28,7 +27,6 @@ export { scanRows, titleOfEventData, toJsonlArtifact } from "./data/store/log/ex
 export { isStoredEvent, rowToEvent, rowToMeta } from "./data/store/log/rows.ts";
 export { eventDimensions } from "./data/event-shape.ts";
 export { SESSION_PERSISTENCE_SQLITE_APPLICATION_ID } from "./data/version.ts";
-export type { StorageRepository } from "./contract/storage-repository.contract.ts";
 export type { Backend, EventRow, SessionRow } from "./data/backend.ts";
 export { WriteGuard } from "./data/write-guard.ts";
 export {

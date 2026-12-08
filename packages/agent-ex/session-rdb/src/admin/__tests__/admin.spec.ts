@@ -2,9 +2,9 @@
 // 以及整理 / 删除 / flush 三个动作的可观测结果（停写不变量、重算报告、真屏障）。
 import { join } from "node:path";
 import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
@@ -78,7 +78,7 @@ describe("管理面", () => {
   test("organize 在还有写句柄的会话时拒绝清表（SESSION_ORGANIZE_LIVE），统计没被动过", async () => {
     const harness = await start();
     const persistence = asRdbStore(harness.app.get(SessionPersistence));
-    const session = harness.sessionStore.create(SessionId("busy"), { meta: { cwd: "/work" } });
+    const session = await harness.createSession(SessionId("busy"), { meta: { cwd: "/work" } });
     session.append("turn/start", { turn: 1 });
     // 句柄就位、事件落库，但句柄还开着：这就是「运行中」。
     await harness.sessionStore.flush(session);
@@ -141,7 +141,7 @@ describe("管理面", () => {
     await seedMeasured(harness, "bulk-b", 200);
     await seed(harness, "bulk-unarchived");
     // 运行中：写句柄还开着（flush 之后库里已有行，但句柄没关）。
-    const live = harness.sessionStore.create(SessionId("bulk-live"), { meta: { cwd: "/work" } });
+    const live = await harness.createSession(SessionId("bulk-live"), { meta: { cwd: "/work" } });
     live.append("turn/start", { turn: 1 });
     await harness.sessionStore.flush(live);
 
@@ -215,7 +215,7 @@ describe("管理面", () => {
   test("flush 之后库里能看到 live 会话的全部事件（写句柄还没建好也不漏）", async () => {
     const harness = await start();
     const persistence = harness.app.get(SessionPersistence);
-    const session = harness.sessionStore.create(SessionId("flush-live"), {
+    const session = await harness.createSession(SessionId("flush-live"), {
       meta: { cwd: "/work" },
     });
     // 写句柄要等一次库读才建好：这两条先落在 live 路由的缓冲里（此刻没有句柄可 flush）。
@@ -235,7 +235,7 @@ describe("管理面", () => {
     const persistence = harness.app.get(SessionPersistence);
     // 先按 cwd=/a 落一份，再用同名 cwd=/b 的 live 会话触发 id 冲突：这个会话的持久化是终态失败。
     await seed(harness, "broken", "/a");
-    const session = harness.sessionStore.create(SessionId("broken"), { meta: { cwd: "/b" } });
+    const session = await harness.createSession(SessionId("broken"), { meta: { cwd: "/b" } });
     // 这一条会等句柄创建失败（失败态在这里定下来）。
     await expect(harness.sessionStore.flush(session)).rejects.toThrow(/different cwd/);
 

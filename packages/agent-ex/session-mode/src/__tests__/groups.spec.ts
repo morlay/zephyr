@@ -10,16 +10,8 @@ import {
   renderToolKey,
   renderToolsDeclaration,
 } from "@morlay/session-mode";
-import {
-  deniedByList,
-  groupRef,
-  groupTools,
-  isProtectedTool,
-  isResidentToolGroup,
-  refGroup,
-  toolGroupLabel,
-  toolGroupOf,
-} from "@morlay/session-mode";
+import { groupRef, refGroup } from "@morlay/session-mode/contract";
+import { deniedByList, groupTools, isProtectedTool, isResidentToolGroup, toolGroupLabel, toolGroupOf } from "@morlay/session-mode";
 
 describe("组表数据", () => {
   test("九个组，key 与工具名都不重名", () => {

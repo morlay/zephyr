@@ -12,7 +12,8 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SandboxFile, SandboxRules, SandboxRulesDefault } from "@morlay/configurable-sandbox";
+import { SandboxFile, SandboxRules } from "@morlay/configurable-sandbox/contract";
+import { SandboxRulesDefault } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, Logger, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";

@@ -3,14 +3,14 @@
 // 三个函数各管一件事：起一套真栈（`bootStorage`）、给真栈套一层计数（`counting`）、
 // 一个可注入写失败的域替身（`memoryDomain`，判"存储写失败"那条用它）。
 import { join } from "node:path";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SESSION_MODE_TABLE, sessionModeDomainSpec } from "../../session-mode-store.ts";
 
 /** 域令牌的实现面：契约是**值令牌**（没有类），类型从令牌的构造签名取。 */
-type StorageDomain = InstanceType<typeof DomainFacility>;
+type StorageDomain = InstanceType<typeof StorageDomain>;
 
 /** 一套真存储栈：`app` 用来卸载，`storage` 就是域令牌的实现。 */
 export interface StorageStack {
@@ -31,7 +31,7 @@ export async function bootStorage(root: string): Promise<StorageStack> {
     ],
     timeoutMs: 10_000,
   });
-  return { app, storage: app.get(DomainFacility) };
+  return { app, storage: app.get(StorageDomain) };
 }
 
 /** 表句柄的运行时面（测试只碰得到这几个成员）。 */

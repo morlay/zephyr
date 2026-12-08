@@ -3,9 +3,9 @@
 // 判据来自一个真实漏检：前缀段原来用原列做范围比较（SQLite 的 BINARY 排序 / PG 的 LIKE），
 // 库里 `Report B` 这类首字母大写的标题落不进前缀段；而前缀段一有命中就不再退全文，
 // 于是它干脆不出现。这里先锁语义（L1 条件构造 + L2 真装配 + 真库），索引优化是另一笔债。
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, titleEvent, turnLog } from "@morlay/dsh-session/testing";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { E, render } from "@morlay/zephyr-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";

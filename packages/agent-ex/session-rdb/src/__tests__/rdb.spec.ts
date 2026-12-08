@@ -13,6 +13,7 @@ import {
   storedEventOf,
   surfaceOpOf,
   test,
+  createSessionOf,
 } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 
@@ -22,7 +23,7 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";
 import { foldSurface } from "@morlay/dsh-session";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SurfaceOp } from "@morlay/dsh-session/contract";
 import {
   SessionPersistenceRdb as SessionPersistenceSqlite,
@@ -38,17 +39,12 @@ import {
   scanRows,
   syncMeteringRanges,
 } from "@morlay/session-rdb";
-import {
-  DEFAULT_BUSY_TIMEOUT_MS,
-  eventDimensions,
-  SESSION_PERSISTENCE_SQLITE_APPLICATION_ID,
-  type EventRow,
-  type SessionRow,
-} from "@morlay/session-rdb";
+import type { EventRow, SessionRow } from "@morlay/session-rdb/contract";
+import { DEFAULT_BUSY_TIMEOUT_MS, eventDimensions, SESSION_PERSISTENCE_SQLITE_APPLICATION_ID } from "@morlay/session-rdb";
 import { appendLog, meta, oneTurnLog } from "@morlay/dsh-session/testing";
 import { runCoordinatorContract } from "@morlay/dsh-session/testing";
 import { runPersistenceContract } from "@morlay/dsh-session-persistence/testing";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { persistenceOf } from "./support/impl.ts";
 import { numberOf, openInitializedSqlite, textOf } from "./support/sqlite.ts";
 import { recordOf } from "../data/record.ts";
@@ -2019,7 +2015,7 @@ describe("SessionPersistenceSqlite: edge cases", () => {
     const path = await freshDbPath();
 
     const b1 = await backend(path);
-    const s1 = b1.ctx.sessions.create(SessionId("hmr-collide"));
+    const s1 = await createSessionOf(b1.ctx, SessionId("hmr-collide"));
     appendLog(s1, oneTurnLog());
     await b1.ctx.sessions.flush(s1);
     await b1.dispose();
@@ -2028,8 +2024,8 @@ describe("SessionPersistenceSqlite: edge cases", () => {
     let session!: Session;
     await ctx.plugin(
       Object.assign(
-        (inner: Context) => {
-          session = inner.sessions.create(SessionId("hmr-collide"));
+        async (inner: Context) => {
+          session = await createSessionOf(inner, SessionId("hmr-collide"));
         },
         { inject: ["sessions"] },
       ),
@@ -2088,7 +2084,7 @@ describe("surface field round-trip", () => {
   test("append and load round-trips surface fields through SQLite", async () => {
     const ctx = createCtx();
     const fiber = await mountOnto(ctx, { config: { type: "sqlite", path: ":memory:" } });
-    const session = ctx.sessions.create(SessionId("roundtrip-surface"));
+    const session = await createSessionOf(ctx, SessionId("roundtrip-surface"));
     session.append("turn/start", {
       turn: 1,
     });

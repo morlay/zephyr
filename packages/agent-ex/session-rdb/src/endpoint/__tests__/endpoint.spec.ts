@@ -7,7 +7,7 @@ import {
   SESSION_FORMAT_VERSION,
   SessionId,
 } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app";
 import { strToU8 } from "fflate";
 import {

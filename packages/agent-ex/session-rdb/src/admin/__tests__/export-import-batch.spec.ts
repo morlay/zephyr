@@ -7,9 +7,9 @@ import {
   SESSION_FORMAT_VERSION,
   SessionId,
 } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst, twoTurnLog } from "@morlay/dsh-session/testing";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { strToU8 } from "fflate";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";

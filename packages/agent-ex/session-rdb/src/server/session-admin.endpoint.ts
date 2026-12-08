@@ -1,7 +1,7 @@
 // `sessionAdmin` 组的宿主实现：会话管理页的六条动作（列表 / 删除 / 导入 / 导出 / 整理 / 用量）。
 //
 // 源包是六条 HTTP 路由（路径定动作）；remote 里动作由方法名定，错误走 `RemoteResultWire` 的 `error`。
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import {
   SessionAdminEndpoint,
   type SessionBulkDeleteRequest,

@@ -6,8 +6,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
-import { asRdbStore } from "@morlay/session-rdb";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionPersistenceRdb, parseJsonlArtifact } from "@morlay/session-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";

@@ -3,9 +3,9 @@
 //
 // 判据落在会话行上：列表的归档过滤（`archived: only | unarchived`）与删除守卫读的都是会话行，
 // 所以「归档集合里有它」必须等价于「行上有标记」——这是页面归档按钮与批量归档靠的那条链路。
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";

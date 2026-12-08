@@ -1,7 +1,7 @@
 // live 会话的写路由：把四个生命周期事件与四张内存表收在一处。
 //
 // 会话级的「缓冲—句柄—失败终态」都在这里；句柄自己的批量窗口在 `handles.ts`。
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SessionId } from "@morlay/dsh-session/contract";
 import type { SessionHandle } from "@morlay/dsh-session-persistence/contract";
 import type { RdbStoreHost } from "./host.ts";

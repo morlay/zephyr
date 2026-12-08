@@ -1,7 +1,6 @@
 // configurable-sandbox 的包根：契约 + 默认实现 + 装配模块（**不导出 default**）。
 //
 // 本包**只有宿主半**：没有浏览器面、不引 react / css。出口只有 `.`。
-export * from "./contract/index.ts";
 export * from "./rules.ts";
 export * from "./containment.ts";
 export * from "./dialects.ts";

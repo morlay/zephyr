@@ -2,11 +2,11 @@
 // 官方列表默认不含已归档；没有全文索引时搜索是**显式失败**而不是空结果。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Session } from "@morlay/dsh-session";
+import { Session } from "@morlay/dsh-session/contract";
 import { SessionId, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
-import { SessionQuery } from "@morlay/dsh-session";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { SessionQuery } from "@morlay/dsh-session/contract";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { rdbOf } from "../../__tests__/support/impl.ts";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
@@ -217,7 +217,7 @@ describe("列表元数据", () => {
     const row = await mountOnto(ctx);
     try {
       const id = SessionId("meta-no-definition");
-      ctx.sessions.create(id, { meta: meta("meta-no-definition"), seed: oneTurnLog() });
+      await createSessionOf(ctx, id, { meta: meta("meta-no-definition"), seed: oneTurnLog() });
       const live = ctx.sessions.get(id)!;
 
       expect(row.get(SessionQuery).getListMetadata(live)).toEqual({

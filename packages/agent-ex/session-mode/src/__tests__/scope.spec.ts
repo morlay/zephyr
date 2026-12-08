@@ -11,7 +11,7 @@ import { defineTool } from "@morlay/dsh-agent";
 import type { TestContext } from "./support/context.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
-import type { ModeConfig } from "@morlay/session-mode";
+import type { ModeConfig } from "@morlay/session-mode/contract";
 import { Injectable } from "@morlay/zephyr";
 import { ContextAssembler, type AssemblerEntries } from "../contract/context-assembler.contract.ts";
 // 装配入口是 `bootstrapApplication` + `app.get(Token)`：一次 bootstrap 拿到真 cordis 根 ctx（`App.ctx`），

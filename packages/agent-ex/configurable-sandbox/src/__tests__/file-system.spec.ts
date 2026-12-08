@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FileSystem } from "@morlay/dsh-fs";
+import { Fs } from "@morlay/dsh-fs/contract";
 import { ConfigurableFsSandbox, SandboxRulesDefault } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
@@ -51,10 +51,10 @@ async function boot(access: Dirs): Promise<App> {
   return app;
 }
 
-describe("FileSystem 的规则端到端", () => {
+describe("Fs 的规则端到端", () => {
   test("`--`：读入口就拒绝（resolve 抛 FS_SANDBOX_DENIED）", async () => {
     const d = await dirs();
-    const fs = (await boot(d)).get(FileSystem);
+    const fs = (await boot(d)).get(Fs);
 
     await expect(fs.resolve(join(d.deny, "secret.txt"))).rejects.toMatchObject({
       code: "FS_SANDBOX_DENIED",
@@ -65,7 +65,7 @@ describe("FileSystem 的规则端到端", () => {
     const d = await dirs();
     const path = join(d.ro, "locked.txt");
     await writeFile(path, "original", "utf8");
-    const fs = (await boot(d)).get(FileSystem);
+    const fs = (await boot(d)).get(Fs);
 
     const target = await fs.resolve(path);
     expect(await fs.readText(target)).toBe("original");
@@ -77,7 +77,7 @@ describe("FileSystem 的规则端到端", () => {
 
   test("`rw`：额外可写根在 workspace-write 下可写", async () => {
     const d = await dirs();
-    const fs = (await boot(d)).get(FileSystem);
+    const fs = (await boot(d)).get(Fs);
     const path = join(d.rw, "note.txt");
 
     await fs.writeText(await fs.resolve(path), "hello");
@@ -86,7 +86,7 @@ describe("FileSystem 的规则端到端", () => {
 
   test("工作区基线：workspace-write 下工作区内可写", async () => {
     const d = await dirs();
-    const fs = (await boot(d)).get(FileSystem);
+    const fs = (await boot(d)).get(Fs);
     const path = join(d.workspace, "inside.txt");
 
     await fs.writeText(await fs.resolve(path), "inside");

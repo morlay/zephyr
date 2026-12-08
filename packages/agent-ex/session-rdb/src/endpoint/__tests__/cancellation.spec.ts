@@ -3,7 +3,7 @@
 // 判据都落在 wire 上（`RemoteHandlers.invoke` 的入参与返回值）：取消是另一条 unary 调用，
 // 结果只有「域码」一条通道——所以「取消」与别的失败一样按码分派。
 import { SessionId } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app";
 import {
   describe,

@@ -1,7 +1,7 @@
 // live 会话的内存 log 编辑面：快照、截断、整段替换（连带清掉 folds / derived / surface 缓存）。
 //
 // 这些是**内存里那份日志**的操作，不是存储侧；rewind / fork / 覆盖导入共用它们。
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { recordView } from "../record.ts";
 

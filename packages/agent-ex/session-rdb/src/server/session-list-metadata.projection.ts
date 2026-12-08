@@ -7,13 +7,13 @@
 // 单独一行而不是塞进 `SessionQueryRdb.onInit`：查询实现的装配要能只装它自己（用例就是这么装的），
 // 注册这件事属于「部署装了什么投影」，是装配面的决定。
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { sessionListMetadataDefinition } from "./list-metadata.projection.ts";
 
 /** 把列表元数据投影登记进投影注册表。 */
 @Injectable()
 export class SessionListMetadataProjection implements OnInit {
-  private readonly projections = inject.optional(SessionProjectionStore);
+  private readonly projections = inject.optional(SessionProjections);
 
   onInit(): void {
     const projections = this.projections;

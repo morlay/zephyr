@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { provideSessionMode } from "../../session-mode.provide.ts";
 import { ContextChannel } from "../../context-assembler.provide.ts";
 import { ContextAssemblerDefault } from "../../context-assembler.service.ts";
@@ -62,7 +62,7 @@ function storageProviders(option: SessionModeTestOptions["storage"]): ProviderEn
   if (option === undefined) return [];
   if ("domain" in option) {
     // 域令牌直接给一个值（替身，或外面已经起好的一套真栈的包装）：不装 hub、也不装真域行。
-    return [{ provide: DomainFacility, useValue: option.domain }];
+    return [{ provide: StorageDomain, useValue: option.domain }];
   }
   // 真后端：hub + 域行 + 上游 json 后端，根目录落在临时目录下（与装配面的顺序一致：后端在域行之后）。
   return [

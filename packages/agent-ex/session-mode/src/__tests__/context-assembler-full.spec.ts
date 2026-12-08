@@ -11,7 +11,7 @@ import { assembleContextFor } from "@morlay/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { LlmAdapter } from "@morlay/dsh-agent/server";
 import { bindScopeParent, createScope, scopeOf } from "@morlay/dsh-agent";
-import { Session } from "@morlay/dsh-session";
+import { Session } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { PERSONA_PREFIX_SECTION } from "@morlay/dsh-agent/contract";

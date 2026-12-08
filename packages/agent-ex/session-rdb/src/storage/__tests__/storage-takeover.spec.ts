@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -95,7 +95,7 @@ describe("workspace domain on the rdb storage backend", () => {
         });
 
         const sessionId = SessionId("archive-me");
-        ctx.sessions.create(sessionId, { meta: meta("archive-me", canonical) });
+        await createSessionOf(ctx, sessionId, { meta: meta("archive-me", canonical) });
         await ctx.sessions.flush(ctx.sessions.get(sessionId)!);
         await registry.archiveSession(sessionId);
         const archived = db

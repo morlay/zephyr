@@ -6,7 +6,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/session-mode/testing";
@@ -18,7 +18,7 @@ import {
 } from "@morlay/session-mode";
 
 /** 域令牌的实现面：契约是**值令牌**（没有类），类型从令牌的构造签名取。 */
-type StorageDomain = InstanceType<typeof DomainFacility>;
+type StorageDomain = InstanceType<typeof StorageDomain>;
 
 // 起一套真的存储栈：hub + 域行 + 上游 json 后端，根目录在这次用例的临时目录下。
 async function boot(root: string): Promise<StorageDomain> {
@@ -30,7 +30,7 @@ async function boot(root: string): Promise<StorageDomain> {
     timeoutMs: 10_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  return app.get(DomainFacility);
+  return app.get(StorageDomain);
 }
 
 // 一条"关掉再开"的读回：写与读发生在两次独立的 `open` 上（同一个后端目录）。

@@ -6,7 +6,7 @@
 // 别名一律写**契约类的类型**（`SessionMode` / `ContextAssembler` / `AgentDirectory` / `AgentLoop` /
 // `SystemPrompt`），不在这里手抄一份窄接口：手抄的那份一漂，读到的字段就成了 `unknown`。
 import type { Context as CordisContext } from "@morlay/zephyr";
-import type { AgentDirectory, SystemPrompt } from "@morlay/dsh-agent/contract";
+import type { Agents, SystemPrompt } from "@morlay/dsh-agent/contract";
 // `createScope` 是包根上的**值**：这里只要它的类型，用 `typeof import(…)` 的纯类型写法取（不建运行期绑定）。
 type CreateScope = typeof import("@morlay/dsh-agent")["createScope"];
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
@@ -28,7 +28,7 @@ export type TestContext = CordisContext & {
   // 在本仓 program 里是可见的，重声明只会与它求交成 `never`。注册项读口 `ctx.tools.registrations` 来自
   // `vendor/patches/web-host-seams/tools-registrations-read.patch`（上游原本是 `private`）：PTC 根不 include 注册项，
   // `getAll()` 在 PTC 下只有 `run_code`，要枚举注册项只能读它。
-  readonly agents: Pick<AgentDirectory, "create" | "resume">;
+  readonly agents: Pick<Agents, "create" | "resume">;
   readonly agentLoop: Pick<AgentLoop, "create" | "createAgent">;
 };
 

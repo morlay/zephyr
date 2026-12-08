@@ -5,16 +5,18 @@
 // 为什么留在根 `__tests__/`：判据是包 `exports` 三条口径的解析，横跨整个包而不属于任何一面。
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import * as root from "@morlay/session-rdb";
+import * as contract from "@morlay/session-rdb/contract";
 import * as endpoint from "@morlay/session-rdb/endpoint";
 import * as server from "@morlay/session-rdb/server";
 
 describe("包出口", () => {
   test("包根出契约 + 默认实现（装配函数在 ./server，root 不 import server/）", () => {
-    // 契约面（编辑/分支已下线：动作走前端 + 上游，只剩数据面与 agent 目录面）。
-    expect(typeof root.SessionAgentControl).toBe("function");
-    expect(typeof root.SessionPersistence).toBe("function");
+    // 契约面（编辑/分支已下线：动作走前端 + 上游，只剩数据面与 agent 目录面）：走 `/contract` 出口，
+    // 包根不聚合契约面（跨面转出会把宿主实现拖进浏览器 bundle）。
+    expect(typeof contract.SessionAgentControl).toBe("function");
+    expect(typeof contract.SessionPersistence).toBe("function");
     // 能力探测是契约的一部分（消费方在边界处探一次）。
-    expect(typeof root.asRdbStore).toBe("function");
+    expect(typeof contract.asRdbStore).toBe("function");
     // 默认实现随包根导出（`abstract class Xxx` + `XxxDefault` 是标准搭配）。
     expect(typeof root.SessionPersistenceRdb).toBe("function");
     expect(typeof root.SessionQueryRdb).toBe("function");
@@ -46,18 +48,18 @@ describe("包出口", () => {
   });
 
   test("会话事件由域包提供（一份权威定义，订阅方从这里取）", async () => {
-    const domain = await import("@morlay/dsh-session");
-    // 四个会话生命周期事件都在域包的 `Events` 命名空间下，参数表对齐上游 `SessionEventMap`。
+    const domain = await import("@morlay/dsh-session/contract");
+    // 四个会话生命周期事件都在域包契约面的 `SessionEvents` 命名空间下，参数表对齐上游 `SessionEventMap`。
     for (const name of [
       "SessionCreated",
-      "SessionEventAppended",
+      "SessionEvent",
       "SessionFlush",
       "SessionDisposed",
     ] as const) {
-      expect(typeof domain.Events[name]).toBe("function");
+      expect(typeof domain.SessionEvents[name]).toBe("function");
     }
     // 订阅方用自己的实例订阅到的，与上游 `ctx.emit("session/flush", …)` 是同一个 cordis 事件。
-    expect(new domain.Events.SessionFlush().name).toBe("session/flush");
-    expect(new domain.Events.SessionCreated().name).toBe("session/created");
+    expect(new domain.SessionEvents.SessionFlush().name).toBe("session/flush");
+    expect(new domain.SessionEvents.SessionCreated().name).toBe("session/created");
   });
 });

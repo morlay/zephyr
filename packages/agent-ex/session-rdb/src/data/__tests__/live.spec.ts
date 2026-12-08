@@ -3,7 +3,7 @@
 // 判据是「live 会话 → 存储」这一条链：`SessionStore.create` 建会话、事件追加、flush 屏障之后，持久化读得到。
 import { SessionId } from "@morlay/dsh-session/contract";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";

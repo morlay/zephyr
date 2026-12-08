@@ -8,7 +8,7 @@ import { recordView } from "../../data/record.ts";
 import { asImpl } from './support/as-impl.ts';
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import {
   SessionId,
   SessionLogOffset,
@@ -19,10 +19,11 @@ import {
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { CompactionId, compactCheckpointSource } from "@morlay/dsh-compaction";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
-import { SessionPersistenceRdb, asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
+import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { SessionQuery } from "@morlay/dsh-session";
-import { Session } from "@morlay/dsh-session";
+import { SessionQuery } from "@morlay/dsh-session/contract";
+import { Session } from "@morlay/dsh-session/contract";
 import { HistoryController, history } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";

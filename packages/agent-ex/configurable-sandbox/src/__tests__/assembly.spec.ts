@@ -7,19 +7,11 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FileSystem, LocalFileSystem } from "@morlay/dsh-fs";
+import { Fs } from "@morlay/dsh-fs/contract";
+import { LocalFileSystem } from "@morlay/dsh-fs";
 import { FsSandbox, LocalSandboxProvider, SandboxDefault, SandboxProvider } from "@morlay/dsh-sandbox";
-import {
-  ConfigurableFileSystem,
-  ConfigurableFsSandbox,
-  ConfigurableSandbox,
-  ConfigurableSandboxProvider,
-  SandboxFile,
-  SandboxFileDefault,
-  SandboxRulesDefault,
-  SandboxRuntimeContexts,
-  provideConfigurableSandbox,
-} from "@morlay/configurable-sandbox";
+import { SandboxFile } from "@morlay/configurable-sandbox/contract";
+import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, ConfigurableSandboxProvider, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, provide, without, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -50,7 +42,7 @@ describe("装配面", () => {
     ]);
 
     expect(app.get(SandboxProvider)).toBeInstanceOf(LocalSandboxProvider);
-    expect(app.get(FileSystem)).toBeInstanceOf(LocalFileSystem);
+    expect(app.get(Fs)).toBeInstanceOf(LocalFileSystem);
   });
 
   test("剔除官方两行 + 装本包：两个令牌换成本包的实现", async () => {
@@ -64,7 +56,7 @@ describe("装配面", () => {
     ]);
 
     expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
-    expect(app.get(FileSystem)).toBeInstanceOf(ConfigurableFileSystem);
+    expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
   });
 
   test("只剔一个：另一个仍由官方兑现（without 按实现类定位）", async () => {
@@ -78,7 +70,7 @@ describe("装配面", () => {
     ]);
 
     expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
-    expect(app.get(FileSystem)).toBeInstanceOf(LocalFileSystem);
+    expect(app.get(Fs)).toBeInstanceOf(LocalFileSystem);
   });
 
   test("不带 feature 的 provideConfigurableSandbox() 也起得来（默认读面写 AppEnv.dataDir）", async () => {
@@ -92,7 +84,7 @@ describe("装配面", () => {
     ]);
 
     expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
-    expect(app.get(FileSystem)).toBeInstanceOf(ConfigurableFileSystem);
+    expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
   });
 
   test("默认读面把 sandbox.toml 落在 AppEnv.dataDir 下，不是 ~/.dsh", async () => {

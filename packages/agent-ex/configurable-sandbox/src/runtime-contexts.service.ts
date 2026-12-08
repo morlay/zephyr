@@ -11,7 +11,7 @@
 // 挂在瀑布里注册只能从第二次装配起生效（会话里表现为"先英文后中文"）。
 import type { Agent } from "@morlay/dsh-agent/contract";
 import type { ApprovalPolicy } from "@morlay/dsh-permission/contract";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { SandboxRules } from "@morlay/configurable-sandbox/contract";
 import { hasMethodOf, isRecord, propertyOf, serviceNamedOf, stringOf } from "./shape.ts";
@@ -45,14 +45,14 @@ interface ApprovalSource {
 }
 
 /**
- * `SandboxPolicyService.resolve` 的入参（上游要的是「带会话的那一格」，这里按真类型构造）。
+ * `SandboxPolicy.resolve` 的入参（上游要的是「带会话的那一格」，这里按真类型构造）。
  * @param session - 本次装配的会话（只读 `id`）。
  * @returns 求值入参。
  * @throws 会话没有 `id`。
  */
 function resolveRequestOf(session: {
   readonly id: string;
-}): Parameters<SandboxPolicyService["resolve"]>[0] {
+}): Parameters<SandboxPolicy["resolve"]>[0] {
   const request = { session };
   if (!isResolveRequest(request)) {
     throw new TypeError("[sandbox] resolve 的入参缺 session.id");
@@ -65,7 +65,7 @@ function resolveRequestOf(session: {
  * @param value - 候选值。
  * @returns 能不能当入参用。
  */
-function isResolveRequest(value: unknown): value is Parameters<SandboxPolicyService["resolve"]>[0] {
+function isResolveRequest(value: unknown): value is Parameters<SandboxPolicy["resolve"]>[0] {
   return stringOf(propertyOf(value, "session"), "id") !== undefined;
 }
 /**
@@ -157,7 +157,7 @@ export class SandboxRuntimeContexts implements OnInit {
 
   private readonly rules = inject(SandboxRules);
 
-  private readonly policy = inject(SandboxPolicyService);
+  private readonly policy = inject(SandboxPolicy);
 
   private readonly installed = new WeakSet<Agent>();
 

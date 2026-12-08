@@ -3,7 +3,7 @@
 // 覆盖导入的原子性由写路径的 replaceSessionLog 保证；这里只做「目标是否运行中」的拒绝与 live 失效。
 import { randomUUID } from "node:crypto";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SessionHeader } from "@morlay/dsh-session/contract";
 import type { SessionStorageMetadata } from "@morlay/dsh-session-persistence/contract";
 import { balanceRewindPrefix } from "@morlay/session-rdb/endpoint";

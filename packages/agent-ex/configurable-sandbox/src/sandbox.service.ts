@@ -10,7 +10,7 @@ import type { ConfinedArgv } from "@morlay/dsh-sandbox/contract";
 type SandboxConfinePolicy = Parameters<LocalSandboxProvider["confine"]>[1];
 import type { LocalSandboxConfig as UpstreamSandboxConfig } from "@morlay/dsh-sandbox";
 import { LocalSandboxProvider } from "@morlay/dsh-sandbox";
-import { SandboxProvider } from "@morlay/dsh-sandbox";
+import { Sandbox } from "@morlay/dsh-sandbox/contract";
 import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
@@ -97,7 +97,7 @@ export class ConfigurableSandboxProvider extends LocalSandboxProvider {
 }
 
 @Injectable()
-export class ConfigurableSandbox extends fromCordis(SandboxProvider, ConfigurableSandboxProvider) {
+export class ConfigurableSandbox extends fromCordis(Sandbox, ConfigurableSandboxProvider) {
   // 注入字段必须是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
   private readonly rulesSource = inject(SandboxRules);
 

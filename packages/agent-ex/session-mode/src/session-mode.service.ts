@@ -2,11 +2,11 @@
 // 把一份模式定义落到该会话上（persona + 收口 + 默认模型兜底）。
 import type { Agent, LlmCallConfig } from "@morlay/dsh-agent/contract";
 import { modelSelectionProjectionDefinition } from "@morlay/dsh-agent";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
-import type { Session } from "@morlay/dsh-session";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { ProjectionHandle } from "@morlay/dsh-session/contract";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
@@ -87,11 +87,11 @@ interface Installed {
 export class SessionModeDefault extends SessionMode implements OnInit {
   static Config = configWithDefaults;
 
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
-  private readonly registrations = inject(SessionProjectionStore);
+  private readonly registrations = inject(SessionProjections);
 
   private readonly scope = inject(SessionScope);
 
@@ -118,7 +118,7 @@ export class SessionModeDefault extends SessionMode implements OnInit {
   private readonly hydrating = new Map<SessionId, Promise<void>>();
 
   // 存储域是**可选**的：headless 测试装配与没装存储的部署照样起得来（那就不持久化）。
-  private readonly storageDomain = inject.optional(DomainFacility);
+  private readonly storageDomain = inject.optional(StorageDomain);
 
   private readonly logger = inject.optional(Logger);
 

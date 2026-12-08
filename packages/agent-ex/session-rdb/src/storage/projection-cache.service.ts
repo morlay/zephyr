@@ -12,7 +12,7 @@ import {
   type SessionId,
   type SessionSeqCursor,
 } from "@morlay/dsh-session/contract";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type {
   ProjectionCheckpoint,
   ProjectionKeySelection,
@@ -21,13 +21,9 @@ import type {
 } from "@morlay/dsh-session/contract";
 import { recordView } from "../data/record.ts";
 import { isProjectionCheckpoint } from "./checkpoint-shape.ts";
-import {
-  Events as SessionEvents,
-  SessionProjectionCache,
-  SessionProjectionStore,
-  SessionStore,
-} from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionProjectionCache, SessionProjections, Sessions } from "@morlay/dsh-session/contract";
+import { Events as SessionEvents } from "@morlay/dsh-session";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import {
   inject,
   Injectable,
@@ -123,9 +119,9 @@ function checkpointBaseSeq(
 export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit, OnDispose {
   private readonly persistence = inject(SessionPersistence);
 
-  private readonly projections = inject(SessionProjectionStore);
+  private readonly projections = inject(SessionProjections);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly logger = inject(Logger);
 
@@ -146,7 +142,7 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
    *
    * 事件名与参数表都在这三个类里（与上游 `ctx.emit("session/event", …)` 同名），这里不再裸写字符串。
    */
-  private readonly eventAppended$ = new SessionEvents.SessionEventAppended();
+  private readonly eventAppended$ = new SessionEvents.SessionEvent();
 
   private readonly sessionCreated$ = new SessionEvents.SessionCreated();
 

@@ -5,18 +5,18 @@
 //   2. 冷读仍然配平（上游 `corpus.load` / `readColdSessionLog` 的口径）；
 //   3. 含 `image/offload` 投影事件的会话：构造 detached 会话时拿得到注册表里的消息解释器
 //      （缺它 `Session.create` 抛裸 Error）。
-import { SessionQuery } from "@morlay/dsh-session";
+import { SessionQuery } from "@morlay/dsh-session/contract";
 import { SessionId, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
-import type { SessionStore } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
-import { asRdbStore } from "@morlay/session-rdb";
+import type { Sessions } from "@morlay/dsh-session/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 import { appendLog, meta, turnLog } from "@morlay/dsh-session/testing";
 
 // 消息解释器的形状：从契约上那一格取（`registerMessageProjection` 的入参），不另抄一份。
-type MessageProjection = Parameters<SessionStore["registerMessageProjection"]>[0];
+type MessageProjection = Parameters<Sessions["registerMessageProjection"]>[0];
 
 async function start(): Promise<Harness> {
   const harness = await startHarness();
@@ -47,7 +47,7 @@ describe("live 会话的读面", () => {
   test("live 中断轮：readSession / observeSession 不补合成 closer，cursor 不超过库 head", async () => {
     const harness = await start();
     const id = SessionId("live-open-turn");
-    const live = harness.sessionStore.create(id, { meta: meta("live-open-turn", "/work") });
+    const live = await harness.createSession(id, { meta: meta("live-open-turn", "/work") });
     appendLog(live, openTurnLog());
     // live 的落库同步点是 `session/flush`：这之后库里的日志等于内存里的日志。
     await harness.sessionStore.flush(live);
@@ -101,7 +101,7 @@ describe("含消息投影事件的会话", () => {
     harness.sessionStore.registerMessageProjection(projection());
 
     const id = SessionId("projected-images");
-    const live = harness.sessionStore.create(id, { meta: meta("projected-images", "/work") });
+    const live = await harness.createSession(id, { meta: meta("projected-images", "/work") });
     appendLog(live, turnLog(0, 1));
     // 第 3 条事件是 user/message（`turnLog` 的形状：turn/start、step/start、user/message…）。
     live.append("image/offload", { targets: [{ seq: SessionSeq(2), imageIndexes: [0] }] });

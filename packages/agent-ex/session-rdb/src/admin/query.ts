@@ -2,7 +2,7 @@
 //
 // 观测缓存与筛选条件各有自己的文件（observe-cache / filters）；这里只保留查询行本身。
 // `Session` 是运行期类（`Session.create`），home 在包根（宿主值面）。
-import { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import { interruptedTurnClosers, snapshotSessionEvent } from "@morlay/dsh-session";
 import {
   type SessionEvent,
@@ -22,6 +22,7 @@ import {
 } from "@morlay/dsh-session";
 import { currentSurfaceEvents, traceEvent, traceSession } from "@morlay/dsh-session";
 import type { SurfaceEvent } from "@morlay/dsh-session/contract";
+import { detachedSessionOf } from "../data/detached-session.ts";
 import { isKnownEventType } from "../data/event-shape.ts";
 import { recordView } from "../data/record.ts";
 import { isSurfaceEvent } from "../data/store/read-view/surface.ts";
@@ -56,11 +57,11 @@ import { readLatestTitleEvent } from "../data/store/session-ops.ts";
 import { eventFilterCondition, sessionFilterCondition } from "./filters.ts";
 import {
   SessionProjectionCache,
-  SessionProjectionStore,
+  SessionProjections,
   SessionQuery,
-  SessionStore,
-} from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+  Sessions,
+} from "@morlay/dsh-session/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { inject, Injectable } from "@morlay/zephyr";
 
 import { createObserveCache } from "./observe-cache.ts";
@@ -88,11 +89,11 @@ import { availabilityOf, currentSurfaceSeqs, searchDocumentOf } from "./filters.
  */
 @Injectable()
 export class SessionQueryRdb extends SessionQuery {
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly persistence = inject(SessionPersistence);
 
-  private readonly projections = inject.optional(SessionProjectionStore);
+  private readonly projections = inject.optional(SessionProjections);
 
   // 检查点缓存（窗口读的投影基线只能从这里取）：与上面同理按可选服务取，缺席时窗口读退回整段。
   private readonly projectionCache = inject.optional(SessionProjectionCache);
@@ -212,13 +213,10 @@ export class SessionQueryRdb extends SessionQuery {
     const loaded = await this.loadLog(sessionId);
     // 有压缩段时从压缩点构造：`Session` 只回放压缩点之后的日志（快照仍返回整段，契约不变）。
     const baseSeq = loaded.baseSeq;
-    Session.create(
-      sessionId,
-      baseSeq === undefined ? loaded.events : loaded.events.slice(baseSeq),
+    detachedSessionOf(
       loaded.header,
+      baseSeq === undefined ? loaded.events : loaded.events.slice(baseSeq),
       loaded.inheritedEventCount,
-      undefined,
-      baseSeq,
     );
     return {
       session: structuredClone(loaded.header),

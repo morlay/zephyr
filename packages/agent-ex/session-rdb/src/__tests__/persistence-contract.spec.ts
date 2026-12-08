@@ -4,7 +4,7 @@
 //
 // 为什么留在根 `__tests__/`：契约套件——口径由上游 `runPersistenceContract` 定，不属于本包任何一面。
 import { SessionId } from "@morlay/dsh-session/contract";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import {
   runPersistenceContract,
   type ContractBackend,

@@ -4,7 +4,7 @@
 // 这条钉两件事：
 // 1. 工具定义上的 `description` 被换成 `SHORT_TOOL_DESCRIPTIONS` 里的中文；
 // 2. 参数 schema 被精简（剥掉 `description` / `title` 这类说明性字段，语义在组正文里讲一次）。
-import { ToolRegistrations, ToolRegistry } from "@morlay/dsh-agent";
+import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { defineTool } from "@morlay/dsh-agent";
@@ -36,7 +36,7 @@ describe("工具说明的汉化", () => {
       timeoutMs: 30_000,
     });
     onTestFinished(() => app.dispose().catch(() => {}));
-    const tools = app.get(ToolRegistry);
+    const tools = app.get(Tools);
     tools.register(readTool());
     await app.get(AgentLoop).create(SessionId(`guidance-${String(Math.random())}`), {
       provider: "deepseek-official",
@@ -67,7 +67,7 @@ describe("工具说明的汉化", () => {
       timeoutMs: 30_000,
     });
     onTestFinished(() => app.dispose().catch(() => {}));
-    const tools = app.get(ToolRegistry);
+    const tools = app.get(Tools);
     tools.register(readTool());
     const agent = await app
       .get(AgentLoop)

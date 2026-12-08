@@ -4,10 +4,10 @@
 // 根上的 `tools/change` 看不到它们；而 `agent/request` 的默认模型兜底也要按 agent 现算模式。
 // 声明 `@AgentScoped()` 就够了——事件字段绑的是装这一行时用的 ctx，不需要谁把 ctx 显式传进来。
 import type { Agent, LlmCallConfig } from "@morlay/dsh-agent/contract";
-import { AgentScoped, Events } from "@morlay/dsh-agent/contract";
+import { AgentRequest, AgentScoped, ToolsChange } from "@morlay/dsh-agent/contract";
 // `agentOfScope` 在包根（它要上游 `scopeOf` 的运行期值，契约面不引上游值）。
 import { agentOfScope } from "@morlay/dsh-agent";
-import { ToolRegistrations } from "@morlay/dsh-agent";
+import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { projectDefinition } from "./tool-guidance.service.ts";
 // 注入的是**契约**：实现类只该出现在装配清单里（判据 `zephyr-agent/inject-contract`）。
@@ -22,7 +22,7 @@ import { SessionMode } from "@morlay/session-mode/contract";
 @Injectable()
 export class ScopedToolGuidance implements OnInit {
   /** 本 agent 的工具面变化：字段事件，装配器把它绑到这一行所在的 ctx。 */
-  readonly changed$ = new Events.ToolChange();
+  readonly changed$ = new ToolsChange();
 
   private readonly registrations = inject(ToolRegistrations);
 
@@ -47,7 +47,7 @@ export class ScopedToolGuidance implements OnInit {
 @Injectable()
 export class ScopedAgentRequest implements OnInit {
   /** 本 agent 的模型请求（瀑布）：字段事件，绑这一行所在的 ctx。 */
-  readonly request$: Events.AgentRequest = new Events.AgentRequest();
+  readonly request$: AgentRequest = new AgentRequest();
 
   /** 模式本体：**可选**——只装 `ToolGuidance` 的极简装配没有它，那时不做默认模型兜底。 */
   private readonly modes = inject.optional(SessionMode);
