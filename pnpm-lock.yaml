@@ -1545,9 +1545,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-attachment':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-attachment
-      '@deepseek-ai/dsh-client-ui-chat':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-chat
       '@deepseek-ai/dsh-client-ui-context-menu':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-context-menu
@@ -1578,9 +1575,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-session':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-session
-      '@deepseek-ai/dsh-client-ui-settings-general':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-general
       '@deepseek-ai/dsh-client-ui-sidebar':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar
@@ -1635,9 +1629,6 @@ importers:
       '@deepseek-ai/dsh-workspace-changes':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/deliverables/workspace-changes
-      '@deepseek-ai/schemastery':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/vendor/schemastery
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../dsh-agent
@@ -1702,6 +1693,9 @@ importers:
       '@deepseek-ai/dsh-api-settings-controller':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/api/settings-controller
+      '@deepseek-ai/dsh-client-ui-chat':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-chat
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-conversation
@@ -1717,6 +1711,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-session-status':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-session-status
+      '@deepseek-ai/dsh-client-ui-settings-general':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-general
       '@deepseek-ai/dsh-client-ui-settings-models':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-models
