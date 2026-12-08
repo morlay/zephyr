@@ -13,12 +13,27 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
-import { WELCOME_NOTICE_VERSION } from "@deepseek-ai/dsh-client-ui-settings-models/src/onboarding-copy.ts";
+// 上游那三样东西（两份 `Config` 与文案表里的两条常量）**只在用例里出现**：判据「内联值 == 上游」要读它们。
+// 生产代码不 value-import 浏览器半的上游行（值面判据 1），而这几条 import 正是「与上游同步」义务的可执行形态
+// ——上游改字段、默认值或版本号，下面两组用例变红。
+import * as UpstreamChatPlugin from "@deepseek-ai/dsh-client-ui-chat";
+import * as UpstreamSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-general";
+import {
+  WELCOME_NOTICE_SETTINGS_NAMESPACE as UPSTREAM_WELCOME_NOTICE_SETTINGS_NAMESPACE,
+  WELCOME_NOTICE_VERSION as UPSTREAM_WELCOME_NOTICE_VERSION,
+} from "@deepseek-ai/dsh-client-ui-settings-models/src/onboarding-copy.ts";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { describe, expect, test } from "@morlay/zephyr/testing";
+import {
+  CHAT_SETTINGS_NAMESPACE,
+  ChatSettingsConfig,
+  WELCOME_NOTICE_SETTINGS_NAMESPACE,
+  WELCOME_NOTICE_VERSION,
+  WelcomeNoticeConfig,
+} from "../server/client-row-settings.ts";
 import { ClientRowSettingsDefaults } from "../server/client-settings-defaults.service.ts";
 import { arrayFieldOf, isRecord, recordFieldOf, stringFieldOf } from "./support/wire.ts";
 
@@ -89,10 +104,48 @@ function describeViewOf(value: unknown): DescribeView | undefined {
   };
 }
 
+/**
+ * 一份 serialized schemastery 的**结构归一化**：`refs` 的引用（数字 id）展开成嵌套同构树，只留
+ * 与「字段语义」有关的键（`type` / `meta` / `dict` / `list` / `inner`）。`uid` / 引用 id 这类**同一份
+ * 声明在不同次构造里会不同**的东西不进结果——要比的是字段、默认值与 volatile / loose 标记。
+ * @param schema - `Config.toJSON()` 的结果。
+ * @returns 可深比较的树；形状读不出来时抛（判据不许在形状不认识时静默通过）。
+ */
+function normalizedSchemaOf(schema: unknown): unknown {
+  if (!isRecord(schema)) throw new Error("schema 不是对象");
+  const refs = schema["refs"];
+  const rootId = schema["uid"];
+  if (!isRecord(refs) || typeof rootId !== "number") throw new Error("schema 没有 refs / uid");
+  const resolved = new Map<string, unknown>();
+  const nodeOf = (ref: unknown): unknown => {
+    const key = String(ref);
+    if (resolved.has(key)) return resolved.get(key);
+    const node = refs[key];
+    if (!isRecord(node)) throw new Error(`schema 的 refs 里没有节点 ${key}`);
+    const out: Record<string, unknown> = {};
+    // 先登记再递归：节点表里同一个 id 会被多处引用（union 的 list、对象字段的 dict），环也收敛在这里。
+    resolved.set(key, out);
+    for (const field of ["type", "meta"] as const) {
+      if (Object.hasOwn(node, field)) out[field] = node[field];
+    }
+    const dict = node["dict"];
+    if (isRecord(dict)) {
+      out["dict"] = Object.fromEntries(
+        Object.entries(dict).map(([name, fieldRef]) => [name, nodeOf(fieldRef)]),
+      );
+    }
+    const list = node["list"];
+    if (Array.isArray(list)) out["list"] = list.map(nodeOf);
+    if (Object.hasOwn(node, "inner")) out["inner"] = nodeOf(node["inner"]);
+    return out;
+  };
+  return nodeOf(rootId);
+}
+
 describe("上游 client 行的展示默认值由宿主侧给", () => {
   test("`ui-chat.transcriptView` 是 `verbose`（用户什么都没写）", { timeout: 20_000 }, async () => {
     const app = await boot(true);
-    const view = await viewOf(app, "ui-chat");
+    const view = await viewOf(app, CHAT_SETTINGS_NAMESPACE);
     if (view === undefined) throw new Error("settings/describe 里没有 ui-chat 的视图");
     // 生效值：浏览器侧的 `TranscriptViewPolicy.adopt()` 读的就是它（`transcript-view.ts:72-75`）。
     expect(view.value?.transcriptView).toBe("verbose");
@@ -102,20 +155,40 @@ describe("上游 client 行的展示默认值由宿主侧给", () => {
   });
 
   test(
-    "`ui-settings-general.welcomeNoticeVersion` 等于上游常量（值不手写）",
+    "`ui-settings-general.welcomeNoticeVersion` 等于本包内联的那份版本常量",
     { timeout: 20_000 },
     async () => {
       const app = await boot(true);
-      const view = await viewOf(app, "ui-settings-general");
+      const view = await viewOf(app, WELCOME_NOTICE_SETTINGS_NAMESPACE);
       if (view === undefined)
         throw new Error("settings/describe 里没有 ui-settings-general 的视图");
-      // 钉的是**上游常量**而不是某个字符串：上游 bump 版本号时这条用例跟着走，而不是红。
-      // `welcome-store.ts:108` 用精确相等判「用户确认过当前文案」，所以取值必须与之同源。
+      // `welcome-store.ts:108` 用精确相等判「用户确认过当前文案」，所以取值必须是那一个版本。
       expect(view.value?.welcomeNoticeVersion).toBe(WELCOME_NOTICE_VERSION);
       expect(view.base?.welcomeNoticeVersion).toBe(WELCOME_NOTICE_VERSION);
       expect(view.user).toBeUndefined();
     },
   );
+
+  test("内联的命名空间与版本常量等于上游那两条（上游 bump ⇒ 本用例红）", () => {
+    // 生产代码不许 value-import 浏览器半的上游行（值面判据），所以这两条常量在
+    // `server/client-row-settings.ts` 里内联了一份；这条把内联值钉回上游：上游改版本号时**这里**红，
+    // 而不是「我们静默替用户确认掉旧通知」。
+    expect(CHAT_SETTINGS_NAMESPACE).toBe(UpstreamChatPlugin.CHAT_SETTINGS_NAMESPACE);
+    expect(WELCOME_NOTICE_SETTINGS_NAMESPACE).toBe(UPSTREAM_WELCOME_NOTICE_SETTINGS_NAMESPACE);
+    expect(WELCOME_NOTICE_VERSION).toBe(UPSTREAM_WELCOME_NOTICE_VERSION);
+  });
+
+  test("内联的两份 `Config` 与上游逐字段一致（字段名 / 类型 / 默认值 / volatile / loose）", () => {
+    // 值面判据不许宿主侧 value-import 那两个浏览器半包，所以 `Config` 在
+    // `server/client-row-settings.ts` 里内联成了活的 schemastery 节点。这条是那份内联的自检：
+    // 上游加字段、改默认值或改 volatile / loose 标记时，归一化后的结构不再相等，用例当场红。
+    expect(normalizedSchemaOf(ChatSettingsConfig.toJSON())).toEqual(
+      normalizedSchemaOf(UpstreamChatPlugin.Config.toJSON()),
+    );
+    expect(normalizedSchemaOf(WelcomeNoticeConfig.toJSON())).toEqual(
+      normalizedSchemaOf(UpstreamSettingsGeneralPlugin.Config.toJSON()),
+    );
+  });
 
   test(
     "反向：不装这一行 ⇒ 两个命名空间都不在 describe 里（值只来自这一行）",
