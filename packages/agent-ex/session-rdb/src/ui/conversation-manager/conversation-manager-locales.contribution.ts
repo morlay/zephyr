@@ -3,9 +3,17 @@
 import { inject, type Context } from "@morlay/zephyr";
 import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/ui";
 import { NS, en, zh } from "./locales.ts";
-import type { ConversationManagerTranslate } from "./locales.ts";
+import type { ConversationManagerKey, ConversationManagerTranslate } from "./locales.ts";
 
 export type { ConversationManagerTranslate };
+
+// 命名空间在上游的类型表里（`register` / `bind` 都按它取键）。
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
+  interface LocaleNamespaceMap {
+    // 会话管理页的文案。
+    conversationManager: ConversationManagerKey;
+  }
+}
 
 // `Locale.register` 的返回值**必须**是上游那个 disposer（`:390-441`）：行卸载时上游注册表里不许留这一份。
 // `bind(ns)` 给的是 `(key: string) => string`，对得上本包的 `ConversationManagerTranslate`（键更窄即可）。

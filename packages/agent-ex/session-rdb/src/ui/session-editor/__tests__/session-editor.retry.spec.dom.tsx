@@ -4,9 +4,9 @@
 // 判据全部**读库**：子会话在库里、父会话一条不动（旧实现下这两条必红 —— 那时是就地截断）、
 // 重放的那条输入带着自己铸的 requestId 落进子会话。
 // 装配里**没挂** workspace 组：所以这一次的归档是真的失败 —— 子会话仍在库里，动作仍报生效（只报不滚）。
-import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
+import { SessionData, SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startClient, type Client } from "../../../__tests__/support/e2e-client.ts";
 import { queueOf, startHost, userTextsOf, type Host } from "../../../__tests__/support/e2e-host.ts";
@@ -58,7 +58,7 @@ async function childIdOf(host: Host, parentId: string): Promise<string> {
 async function boot(id: string): Promise<{ host: Host; client: Client }> {
   const host = await startHost({ apiSession: true });
   onTestFinished(() => host.dispose());
-  const live = host.ctx.sessions.create(SessionId(id), {
+  const live = await createSessionOf({ sessionData: host.app.get(SessionData), sessions: host.ctx.sessions }, SessionId(id), {
     meta: meta(id, "/work"),
     seed: twoTurnLog(),
   });

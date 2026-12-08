@@ -1,7 +1,7 @@
 import type { SessionId } from "@morlay/dsh-session/contract";
 import type { CheckpointIdentity } from "@morlay/dsh-session/contract";
 import type { ProjectionCheckpoint, ProjectionCheckpointRow } from "@morlay/dsh-session/contract";
-import type { WorkspaceDomainState, WorkspaceRecord } from "@morlay/dsh-workspace/contract";
+import type { WorkspaceDomainState, Workspace } from "@morlay/dsh-workspace/contract";
 import type { Database } from "@morlay/zephyr-rdb";
 
 export type {
@@ -9,7 +9,7 @@ export type {
   ProjectionCheckpoint,
   ProjectionCheckpointRow,
   WorkspaceDomainState,
-  WorkspaceRecord,
+  Workspace,
 };
 
 export interface DomainRecord {

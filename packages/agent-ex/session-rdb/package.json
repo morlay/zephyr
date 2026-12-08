@@ -71,6 +71,7 @@
     "@morlay/dsh-compaction": "workspace:^",
     "@morlay/dsh-sandbox": "workspace:^",
     "@morlay/dsh-shell": "workspace:^",
+    "@morlay/dsh-subprocess": "workspace:^",
     "@morlay/dsh-upload": "workspace:^",
     "@testing-library/react": "^16.3.3",
     "react": "catalog:",
@@ -79,6 +80,7 @@
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-chat": "workspace:^",
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
+    "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
     "zod": "^4.6.6"
   },

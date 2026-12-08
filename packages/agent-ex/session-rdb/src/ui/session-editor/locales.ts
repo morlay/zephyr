@@ -28,6 +28,14 @@ export const zh = {
 // 消息动作字典的 key 集合。
 export type SessionEditorKey = keyof typeof zh;
 
+// 字典注册进上游注册表，命名空间也要在上游的类型表里（`register` / `bind` 都按它取键）。
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
+  interface LocaleNamespaceMap {
+    // 会话编辑器的动作面文案。
+    sessionEditor: SessionEditorKey;
+  }
+}
+
 // 英文对照表。
 export const en = {
   edit: "Edit",

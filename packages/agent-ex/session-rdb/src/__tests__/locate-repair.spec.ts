@@ -233,7 +233,7 @@ describe("坏会话修复", () => {
 
   test("运行中的会话不动日志：两个修法都带 SESSION_LIVE（与删除守卫同口径）", async () => {
     const harness = await start();
-    const session = harness.sessionStore.create(SessionId("repair-live"), {
+    const session = await harness.createSession(SessionId("repair-live"), {
       meta: { cwd: "/work" },
     });
     // `append` 的载荷按事件类型判（`turn/start` 要 `{ turn: number }`）：这里给的正是那个形状。

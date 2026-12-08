@@ -14,13 +14,9 @@ import type { LlmCallConfig } from "@morlay/dsh-agent/contract";
 import { ToolCallId } from "@morlay/dsh-agent/server";
 import type { Agent } from "@morlay/dsh-agent/contract";
 import { assembleContextFor } from "@morlay/dsh-agent";
-import {
-  FsEditIntentEvent,
-  FsWriteIntentEvent,
-  type FsWriteIntent,
-} from "@morlay/dsh-fs/contract";
+import { FsEvents, type FsWriteIntent } from "@morlay/dsh-fs/contract";
 /** `FsVersion` 是铸造函数（值）：契约面只出类型，值在包根。 */
-import { FsVersion } from "@morlay/dsh-fs/contract";
+import { FsVersion } from "@morlay/dsh-fs";
 import { defineTool } from "@morlay/dsh-agent";
 import type { TestContext } from "./support/context.ts";
 import { eventBusOf } from "./support/events.ts";
@@ -603,13 +599,13 @@ function installPolicyStub(ctx: TestContext): { asked: string[] } {
   const asked: string[] = [];
   // 走令牌（与生产同一形态）：`onWaterfall` 最终仍是 `ctx.on(name, …)`，所以上面那个拦 `ctx.on` 的探针照样有牙。
   // 两条都**不调 `next`**（独占决策槽）、**不加 `prepend`**（要排在模式行的拦截之后）。
-  const writeIntent$ = new FsWriteIntentEvent();
+  const writeIntent$ = new FsEvents.FsWriteIntent();
   writeIntent$.onInit(ctx);
   writeIntent$.onWaterfall(() => {
     asked.push("write");
     return Promise.resolve<FsWriteIntent>({ kind: "replaceIfVersion", version: FsVersion("v1") });
   });
-  const editIntent$ = new FsEditIntentEvent();
+  const editIntent$ = new FsEvents.FsEditIntent();
   editIntent$.onInit(ctx);
   editIntent$.onWaterfall(() => {
     asked.push("edit");
@@ -620,7 +616,7 @@ function installPolicyStub(ctx: TestContext): { asked: string[] } {
 
 // 一次真的 waterfall 调用：`actor` 用工具那副形状——工具把自己的 exec 传进来（这里只关心它上面挂着的 `agent`）。
 async function editIntent(ctx: TestContext, actor: object): Promise<unknown> {
-  const editIntent$ = new FsEditIntentEvent();
+  const editIntent$ = new FsEvents.FsEditIntent();
   editIntent$.onInit(ctx);
   // 派发落在 ctx 的水瀑口子上（与 `writeIntent` 同形）：target 只是被转发，用例不关心它的字段。
   return await eventBusOf(ctx).waterfall("fs/edit-intent", {}, actor, () => undefined);

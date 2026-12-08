@@ -12,4 +12,4 @@ export * from "./session-rdb-store.contract.ts";
 export * from "./session-usage.contract.ts";
 export * from "./storage-repository.contract.ts";
 // 持久化那一面就是上游的契约（本包只做替换实现，不另立形状）。
-export { SessionPersistence } from "@morlay/dsh-session-persistence";
+export { SessionPersistence } from "@morlay/dsh-session-persistence/contract";

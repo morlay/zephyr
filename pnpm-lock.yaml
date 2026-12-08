@@ -548,6 +548,9 @@ importers:
 
   packages/agent-ex/session-mode:
     dependencies:
+      '@deepseek-ai/dsh-client-ui-slots':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../../agent/dsh-agent
@@ -612,6 +615,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-conversation
+      '@deepseek-ai/dsh-client-ui-slots':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../../agent/dsh-agent
@@ -670,6 +676,9 @@ importers:
       '@morlay/dsh-shell':
         specifier: workspace:^
         version: link:../../agent/dsh-shell
+      '@morlay/dsh-subprocess':
+        specifier: workspace:^
+        version: link:../../agent/dsh-subprocess
       '@morlay/dsh-upload':
         specifier: workspace:^
         version: link:../../agent/dsh-upload

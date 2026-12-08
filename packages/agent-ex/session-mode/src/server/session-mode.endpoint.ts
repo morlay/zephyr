@@ -6,7 +6,7 @@ import type { Agent } from "@morlay/dsh-agent/contract";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { SessionMode } from "@morlay/session-mode/contract";
 import { SessionScope } from "@morlay/session-mode/contract";
 import {

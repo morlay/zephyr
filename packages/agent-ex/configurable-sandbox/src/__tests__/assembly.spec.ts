@@ -9,9 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { LocalFileSystem } from "@morlay/dsh-fs";
-import { FsSandbox, LocalSandboxProvider, SandboxDefault, SandboxProvider } from "@morlay/dsh-sandbox";
+import { FsSandbox, LocalSandboxProvider, SandboxDefault } from "@morlay/dsh-sandbox";
+import { Sandbox } from "@morlay/dsh-sandbox/contract";
 import { SandboxFile } from "@morlay/configurable-sandbox/contract";
-import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, ConfigurableSandboxProvider, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
+import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, provide, without, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -41,7 +42,7 @@ describe("装配面", () => {
       ...provide([SandboxDefault, FsSandbox])(),
     ]);
 
-    expect(app.get(SandboxProvider)).toBeInstanceOf(LocalSandboxProvider);
+    expect(app.get(Sandbox)).toBeInstanceOf(LocalSandboxProvider);
     expect(app.get(Fs)).toBeInstanceOf(LocalFileSystem);
   });
 
@@ -55,7 +56,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(without(SandboxFileDefault)),
     ]);
 
-    expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
     expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
   });
 
@@ -69,7 +70,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(without(SandboxFileDefault), without(ConfigurableFsSandbox)),
     ]);
 
-    expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
     expect(app.get(Fs)).toBeInstanceOf(LocalFileSystem);
   });
 
@@ -83,7 +84,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
     expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
   });
 

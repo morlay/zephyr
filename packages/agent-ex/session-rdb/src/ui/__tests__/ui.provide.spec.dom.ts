@@ -8,11 +8,13 @@ import { bootstrapApplication } from "@morlay/zephyr";
 import { provideRenderer, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { provideBetterSessionUi } from "../better-session.provide.ts";
 
 const remoteStub = {
+  // 客户端行 `onInit` 会 `$mount` 本组的 descriptor：替身给一个不记事的挂载口。
+  $mount: async () => () => {},
   invoke: async () => ({ ok: true, value: { sessionId: "s1", queuedTurns: 0 } }),
 };
 
@@ -66,6 +68,7 @@ const ROOT_CHILDREN = {
         turnData: () => unreadFixture("turnData"),
         disclosure: () => unreadFixture("disclosure"),
         groupAction: () => unreadFixture("groupAction"),
+        presentation: () => unreadFixture("presentation"),
       },
     },
   },
@@ -101,7 +104,7 @@ describe("浏览器半的装配面", () => {
     const app = await bootstrapApplication({
       providers: [
         ...provideRenderer(),
-        { provide: Remote, useValue: remoteStub },
+        { provide: RemoteClient, useValue: remoteStub },
         // 转发走 `transport`（我们的组不注册进上游 `remote`）；这里的调用面与上面同形。
         { provide: RemoteTransport, useValue: remoteStub },
         { provide: SessionController, useValue: sessionsStub },

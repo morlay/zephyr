@@ -24,7 +24,7 @@ import {
   type UserMessage,
 } from "@morlay/dsh-agent/contract";
 import { MessageId } from "@deepseek-ai/dsh-llm";
-import { Session } from "@morlay/dsh-session/contract";
+import type { Session } from "@morlay/dsh-session/contract";
 import { SessionId, type SessionEvent, type SessionHeader } from "@morlay/dsh-session/contract";
 import { SessionTurnOutline } from "@morlay/dsh-session";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
@@ -34,20 +34,19 @@ import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideApiSession } from "@morlay/dsh-conversation/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
-// 这里本该是 `@morlay/dsh-subprocess` 的 `SubprocessDefault`（`dsh-shell` 拆包时它搬走了），
-// 而本包没声明那个依赖——加依赖是打包面的决定，不在「清引用」的范围里。
+// `SubprocessDefault` 在 `dsh-subprocess`（`dsh-shell` 拆包时搬过去的）。
 import { SubprocessDefault } from "@morlay/dsh-subprocess";
 import { provideStorage, provideStorageJson } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import {
   Connection,
-  RemoteAccess,
   RemoteHandlers,
   RemoteHandlersDefault,
   provideApiGateway,
   provideRemoteGroups,
   provideTypert,
 } from "@morlay/zephyr-app";
+import { RemoteAccess } from "@morlay/zephyr-app/contract";
 import { FakeConnectionHost } from "@morlay/zephyr-app/testing";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import {

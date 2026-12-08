@@ -32,7 +32,7 @@ import {
   type SessionUsageValue,
 } from "@morlay/session-rdb/endpoint";
 import { inject, Injectable } from "@morlay/zephyr";
-import { RemoteGroup, asRemoteResult } from "@morlay/zephyr-app/remote";
+import { RemoteGroup, asRemoteResult } from "@morlay/zephyr-app/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
 import { SessionAdminJobs } from "./session-admin-jobs.service.ts";

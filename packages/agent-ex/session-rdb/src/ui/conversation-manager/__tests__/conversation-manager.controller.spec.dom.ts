@@ -3,7 +3,7 @@
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { isRecord, recordView } from "../../shape.ts";
@@ -42,6 +42,8 @@ async function controllerWith(
 }> {
   const calls: Invocation[] = [];
   const remote = {
+    // 客户端行 `onInit` 会 `$mount` 本组的 descriptor：替身给一个不记事的挂载口。
+    $mount: async () => () => {},
     invoke: async (endpoint: string, args: Readonly<Record<string, unknown>>) => {
       calls.push({ endpoint, args });
       return outcome(endpoint);
@@ -49,7 +51,7 @@ async function controllerWith(
   };
   const app = await bootstrapApplication({
     providers: [
-      { provide: Remote, useValue: remote },
+      { provide: RemoteClient, useValue: remote },
       {
         provide: RemoteTransport,
         useValue: {

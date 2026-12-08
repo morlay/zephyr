@@ -10,12 +10,12 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SESSION_MODE_TABLE, sessionModeDomainSpec } from "../../session-mode-store.ts";
 
 /** 域令牌的实现面：契约是**值令牌**（没有类），类型从令牌的构造签名取。 */
-type StorageDomain = InstanceType<typeof StorageDomain>;
+type StorageDomainInstance = InstanceType<typeof StorageDomain>;
 
 /** 一套真存储栈：`app` 用来卸载，`storage` 就是域令牌的实现。 */
 export interface StorageStack {
   readonly app: App;
-  readonly storage: StorageDomain;
+  readonly storage: StorageDomainInstance;
 }
 
 /**
@@ -66,7 +66,7 @@ export interface Counting {
  * @param storage - 真实现。
  * @returns 包装后的域与观测面。
  */
-export function counting(storage: StorageDomain): Counting {
+export function counting(storage: StorageDomainInstance): Counting {
   const reads: string[] = [];
   const tables: TableHandle[] = [];
   const domain: object = {

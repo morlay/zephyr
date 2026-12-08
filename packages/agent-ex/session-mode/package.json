@@ -77,6 +77,7 @@
     "vitest": "5.x"
   },
   "peerDependencies": {
+    "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
     "zod": "^4.6.6"
   },
