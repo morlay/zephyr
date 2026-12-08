@@ -1,4 +1,4 @@
-import { SessionProjectionStore } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import TokenMeterService from "@deepseek-ai/dsh-token-meter";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -6,7 +6,7 @@ import { TokenMeter } from "@morlay/dsh-session/contract";
 
 @Injectable()
 export class TokenMeterDefault extends fromCordis(TokenMeter, TokenMeterService) {
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { sessionProjections: this.sessionProjections });

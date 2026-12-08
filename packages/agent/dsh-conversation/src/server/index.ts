@@ -1,12 +1,14 @@
 // 会话 API 面的宿主行（`./server` 入口）。
 //
-// 为什么单独成包：这些行要 agent 域的能力（`AgentDirectory` / `Llmd` / `AgentDefaultModel`），
+// 为什么单独成包：这些行要 agent 域的能力（`Agents` / `Llmd` / `AgentDefaultModel`），
 // 而 `dsh-agent` 又依赖 `dsh-session`——留在 `dsh-session` 里就成了会话域反向依赖 agent 域的环。
 export {
   provideApiSession,
   ApiSessionControllerHost,
   FileReferenceServiceRow,
 } from "./api-session.provide.ts";
+// `fileReferences` 组的宿主面（自派发：上游把 `@Remote` 标在基类上，网关的 SRC 回退扫不到）。
+export { FileReferencesEndpointRow } from "./file-references.endpoint.ts";
 export { provideSessionReference } from "./session-reference.provide.ts";
 export { SessionReferenceDefault } from "./session-reference-resolver.endpoint.ts";
 // 会话端点那一面（原 `@morlay/dsh-session/server` 的 `provideSessionRemote`）：端点属对话域，随 ui 一起搬来。

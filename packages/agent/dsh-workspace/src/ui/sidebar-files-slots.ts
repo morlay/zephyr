@@ -12,14 +12,14 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
   Locale,
-  Remote,
-  Shortcuts,
+  RemoteClient,
+  ShortcutsClient,
   SidebarRight,
   SidebarRightTabs,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { WorkspaceFilesEndpointClient } from "./workspace-files.endpoint.client.ts";
+import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 
 @Injectable()
 export class SidebarFilesSlots extends fromCordis(UiSidebarFilesPlugin) {
@@ -27,9 +27,9 @@ export class SidebarFilesSlots extends fromCordis(UiSidebarFilesPlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
   /** `SidebarRight` 现在有真面（含 `commandTarget` / `openTabFromTarget`），走注入。 */
   private readonly sidebarRight = inject(SidebarRight);
@@ -37,13 +37,10 @@ export class SidebarFilesSlots extends fromCordis(UiSidebarFilesPlugin) {
   /** `SidebarRightTabs` 有真面令牌，走注入。 */
   private readonly sidebarRightTabs = inject(SidebarRightTabs);
 
-  /** 「工作区文件组」 的客户端形态：它自己的 `onInit` 挂上那一组（这条注入就是「挂载先于消费」的排序边）。 */
-  private readonly workspaceFiles = inject(WorkspaceFilesEndpointClient);
-
   override async onInit(ctx: Context): Promise<void> {
     // `sidebarRight` / `sidebarRightTabs` / `remote` 全部走字段注入（`SidebarRight` 现在有真面，
     // 含 `commandTarget` / `openTabFromTarget`）——不再按名字读。
-    // **「工作区文件组」 的 descriptor 由 `WorkspaceFilesEndpointClient` 挂**（上面那条注入保证它先跑）：
+    // **「工作区文件组」 的 descriptor 由 `WorkspaceFilesEndpointClient` 挂**（装配清单里它排在本行之前）：
     // 浏览器里没有全局的 remotes 装载，每个域各自挂自己那份，挂载是客户端形态自己的事。
     await this.mount(ctx, undefined, {
       slots: this.slots,
@@ -53,7 +50,7 @@ export class SidebarFilesSlots extends fromCordis(UiSidebarFilesPlugin) {
       sidebarRight: this.sidebarRight,
       sidebarRightTabs: this.sidebarRightTabs,
       // 带点的名字按字面键给：`withDeps` 只按 `Object.hasOwn` 替换。
-      [remoteNamespaceKey(this.workspaceFiles.name)]: this.remote,
+      [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
     });
   }
 }

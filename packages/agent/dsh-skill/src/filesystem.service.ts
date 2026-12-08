@@ -8,7 +8,7 @@
 //   用户配置根**。它是「这台机器上所有 agent 共享什么」的事实，不是某个部署的数据根：由 `DSH_AGENTS_HOME`
 //   决定（bundle 层那一处授权读点），本行**不接管**它。把它钉到 `dataDir` 反而会让同一台机器上的两个
 //   部署互相看不见对方装的技能。
-import { Skill } from "@morlay/dsh-skill/contract";
+import { Skills } from "@morlay/dsh-skill/contract";
 import * as SkillFilesystemPlugin from "@deepseek-ai/dsh-skill-filesystem";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -21,7 +21,7 @@ interface SkillFilesystemRowConfig {
 
 @Injectable()
 export class SkillFilesystem extends fromCordis(SkillFilesystemPlugin) {
-  skills = inject(Skill);
+  skills = inject(Skills);
 
   /** 部署的数据根：用户级技能落 `<dataDir>/skills`。 */
   private readonly appEnv = inject.optional(AppEnv);

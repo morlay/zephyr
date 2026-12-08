@@ -26,14 +26,13 @@ import {
   AppEnv,
   RemoteHandlers,
   RemoteHandlersDefault,
-  Setting,
   SettingSchema,
   provideRemoteGroups,
 } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { SettingDeclaration, settingRow } from "../setting.decorator.ts";
-import { diffTree, mergeTree } from "../setting.service.ts";
+import { SettingDefault, diffTree, mergeTree } from "../setting.service.ts";
 import { provideSetting } from "../server/setting.provide.ts";
 import { settingsNamespaceOf as ns } from "../setting-view.ts";
 
@@ -217,7 +216,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     registeredBase = BASE;
     const app = await boot(root, [FakeLayered]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // 上游前端的形态：把读到的整段抄回来、只改其中一个字段，再一次 `replace` 提交。
     await setting.replace(ns(NS), {
@@ -237,7 +236,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     registeredBase = BASE;
     const first = await boot(root, [FakeLayered]);
-    await first.get(Setting).replace(ns(NS), {
+    await first.get(SettingDefault).replace(ns(NS), {
       providers: {
         alpha: { baseURL: "https://alpha.changed" },
         beta: { baseURL: "https://beta.v1" },
@@ -270,7 +269,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     registeredBase = BASE;
     const app = await boot(root, [FakeLayered]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     await setting.replace(ns(NS), {
       providers: { alpha: { baseURL: "https://alpha.changed" } },
@@ -289,7 +288,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     registeredBase = BASE;
     const app = await boot(root, [FakeLayered]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // 每个键都与 base 逐字相同 ⇒ 用户层没有任何差异。
     await setting.replace(ns(NS), {
@@ -315,7 +314,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
       },
     };
     const app = await boot(root, [FakeLayered]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // 用户删掉 `b`：数组没有元素级操作，只能整表写。
     await setting.replace(ns(NS), { providers: { alpha: { models: [{ id: "a", name: "A" }] } } });
@@ -331,7 +330,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     // 这一条验的正是「没有装配层」：显式清掉上一条用例留下的模块级状态。
     registeredBase = undefined;
     const app = await boot(root, []);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // `providers.gamma = {}` 是上游「显式声明一条空 route」的写法（`materializesNativeProfile`）。
     await setting.replace(ns("free-form"), { providers: { gamma: {} } });
@@ -344,7 +343,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     registeredBase = BASE;
     const app = await boot(root, [FakeLayered]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // 这是上游前端最可能做的动作：读到的生效值整段抄回来提交。
     // `base` 是装配层的**原始** config（未经上游 `Config` 规范化：适配行不继承上游的 `static Config`），
@@ -364,7 +363,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     const root = await makeRoot();
     // 这个 ns **没有**装配层，但有 schema 默认：减数是默认层（不是空）。
     const app = await boot(root, [FakeDefaults]);
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
 
     // 与 schema 默认逐字相同 ⇒ 没有差异 ⇒ 不落盘。
     await setting.replace(ns(DEFAULTS_NS), { preference: "system" });
@@ -381,7 +380,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     registeredBase = BASE;
     const first = await boot(root, [FakeLayered]);
     // 用户层里只有 `alpha`（`beta` 与 base 相同，diff 化后不该出现在文档里）。
-    await first.get(Setting).replace(ns(NS), {
+    await first.get(SettingDefault).replace(ns(NS), {
       providers: { alpha: { baseURL: "https://alpha.changed" } },
     });
     await first.dispose();

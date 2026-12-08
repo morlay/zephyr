@@ -4,7 +4,9 @@
 // 这类断点一条都测不到。这一条把两端接起来：客户端订阅 `$events`、宿主侧执行 `ask_user_question`、
 // 客户端收到 waterfall 帧并作答、答复经 `$events/result` 回到宿主、工具拿到答案。
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
-import { AgentDirectory, provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { provideFsTools, provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
@@ -14,7 +16,6 @@ import { provideShell } from "@morlay/dsh-shell/server";
 import {
   AppEnv,
   configureWebStartup,
-  TypertGateway,
   WebServer,
   provideApiGateway,
   provideConnection,
@@ -22,6 +23,7 @@ import {
   provideTypert,
   provideWeb,
 } from "@morlay/zephyr-app";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { muxTransport } from "@morlay/zephyr-app/ui";
 import { CredentialsInMemory } from "@morlay/zephyr-app/testing";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
@@ -111,7 +113,7 @@ describe("提问的全链路（真宿主 + 真客户端 transport）", () => {
         },
       );
 
-      const { agent } = await app.get(AgentDirectory).create({
+      const { agent } = await app.get(Agents).create({
         sessionId: SessionId("question-roundtrip"),
         meta: { cwd: appEnv.values.dataDir },
       });

@@ -6,8 +6,8 @@
 // 一、**本仓自造的 wire 组**（`tool-results.endpoint.ts`）：上游 `dsh-client-ui-trajectory` 的 host
 //   `contextServices` 是空表（`DOMAINS` 里那条注释原话：「上游没有服务可投影」），这一组是本仓为两端
 //   互通**自己开的端口**，生成器没有声明可投影，所以人写。形状从上游派生，手写的只有「组 + 方法 + 参数表」。
-//   （`fileReferences` 不在此列：它的上游 descriptor 是 `api-session-controller` 的 `sessionFileReferences`，
-//   `DOMAINS` 归会话域，三份声明都在 `@morlay/dsh-session/endpoint` 的生成物里，本包只取组名。）
+//   （`fileReferences` 也不在此列：上游 0.2.3 起它归 `@deepseek-ai/dsh-file-reference`，本包的生成物
+//   `endpoint/file-references.endpoint.ts` 就是那一组的契约。）
 //
 // 二、**组名助手**（`group-names.ts`）：生成器产契约类与装饰器，不产 `xxxGroupName()` 取值面。
 //   组名的字面量只许有装饰器一处，消费方（`remoteNamespaceKey(…)` 的 deps 键）走这一层转发。

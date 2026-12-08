@@ -11,9 +11,10 @@
 //
 // 少了这一层，每个消费方都要自己 for-await 一条流、自己写 seq 比较——就会各自写出"偶尔回退"的时序 bug。
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { ClientConnection, Remote } from "@morlay/zephyr-app/contract";
+import { ClientConnection, RemoteClient } from "@morlay/zephyr-app/contract";
 import { ProjectionValueStore, type ProjectionFace } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { whenNamespaceOf } from "../remote-namespace.ts";
 
 /** 本层读的那一组 namespace（`session/control` 那条流）：等挂载与读方法都按它来，不各写一次字面量。 */
 const SESSION_NAMESPACE = "session";
@@ -76,7 +77,7 @@ export abstract class Projections {
 /** 默认实现：订阅 `remote.session.control`，把帧分发给对应会话的 store。 */
 @Injectable()
 export class ProjectionsDefault extends Projections implements OnInit, OnDispose {
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   /**
    * 连接面：**可选**。有它才跟连接代换代（换连接 = 旧值作废）；
@@ -104,13 +105,10 @@ export class ProjectionsDefault extends Projections implements OnInit, OnDispose
         this.open();
       });
     }
-    // 等**这一组**挂上再开流：`whenMounted()` 只等第一个 contribution，先到的是别的组时
-    // `remote.session` 还不存在，`open()` 会打一条告警，而这条流之后没有别的时机再被重开
-    // （症状：界面上所有"宿主算出来的值"停在旧值）。
-    void this.remote.whenNamespace(SESSION_NAMESPACE).then(() => {
-      // 两个分支都明确回值：`then` 的回调口径统一（`always-return`），这里没有要交出去的值。
-      if (this.disposed) return undefined;
-      this.open();
+    // **等这一组挂上再开流**：本行的 `onInit` 是同步的，而挂载行是异步的（装配器到那一行才 `await $mount`）。
+    // 等不到就作罢（最小装配 / 替身换掉了挂载行）：`open()` 打一条告警就返回，与旧口径一致。
+    void whenNamespaceOf(this.remote, SESSION_NAMESPACE).then(() => {
+      if (!this.disposed) this.open();
       return undefined;
     });
   }

@@ -1,21 +1,21 @@
 // ToolSkill（工具/策略实现行）。
+//
+// 宿主能力服务（extends fromCordis(<非端点契约>)）归**包根**；装配面仍从 ./server 取同一个名字。
+import { AgentScoped } from "@morlay/dsh-agent";
+import { Agents, Tools, WorkingDirectory } from "@morlay/dsh-agent/contract";
+import * as ToolSkillPlugin from "@deepseek-ai/dsh-tool-skill";
+import { Skills } from "@morlay/dsh-skill/contract";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import * as ToolSkillPlugin from "@deepseek-ai/dsh-tool-skill";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { Skill } from "@morlay/dsh-skill/contract";
-import { ToolRegistry } from "@morlay/dsh-agent";
-import { WorkingDirectory } from "@morlay/dsh-agent";
-import { AgentScoped } from "@morlay/dsh-agent";
 
 @AgentScoped()
 @Injectable()
 export class ToolSkill extends fromCordis(ToolSkillPlugin) {
-  agents = inject(AgentDirectory);
+  agents = inject(Agents);
 
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
-  skills = inject(Skill);
+  skills = inject(Skills);
 
   workingDirectory = inject(WorkingDirectory);
 

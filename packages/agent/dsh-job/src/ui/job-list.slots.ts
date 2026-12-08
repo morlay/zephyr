@@ -2,8 +2,9 @@
 //
 // 它注册三件东西：`job` 那份字典、`conversation.session.panel.section` 下 `id: 'background-jobs'` 的一节
 // （本会话的 job 行：状态、耗时、进度；展开后的实时输出 `job.follow` 流；两次点击的人工 kill），
-// 以及 `conversation.session.panel.indicator` 下 `id: 'background-jobs.running'` 的运行中指示点。
-// （0.2.2 的头部动作位 `conversation.session.header.actions` 在 0.2.3 已不再注册。）
+// 以及 `conversation.session.panel.activity.icon` 下 `key: 'background-jobs'` 的运行中指示点
+// （0.2.2 的 `conversation.session.panel.indicator` 与头部动作位 `conversation.session.header.actions`
+// 在 0.2.3 都不再注册）。
 // **不重写组件**：上游那份照用，它的 `inject` 面（`hooks.jobs` / `watchRows` / `observe` / `killJob`）
 // 由渲染器按声明绑成 `useJobs`。
 //

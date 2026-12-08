@@ -1,19 +1,13 @@
 // 临时探针：teammate（Agent Teams）的端到端面——成员资格决定工具可见性、任务板全流程、
 // 以及 spawn 一个队友之后按名字分配任务。用假 LLM，不联网。
-import {
-  AgentDirectory,
-  Llm,
-  SubagentRegistry,
-  ToolRegistrations,
-  ToolRegistry,
-  provideAgent,
-  provideWorkingDirectory,
-} from "@morlay/dsh-agent";
+import { modelSelectionProjectionDefinition, provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { Agents, Llm, Subagents, ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { LlmAdapter, ToolCallId } from "@morlay/dsh-agent/server";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import {
   provideSession,
@@ -24,15 +18,11 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";
-import { agentPresetProjection } from "@morlay/session-mode";
-
-/** 一份投影单元（本包的投影键是自有的，形状取 `agentPresetProjection` 的返回）。 */
-type ProjectionUnit = ReturnType<typeof agentPresetProjection>;
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
 import { TeamServiceDefault, provideAgentTeam } from "../server/index.ts";
-import type { Agent } from "@morlay/dsh-agent/contract";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 
 /**
  * 工具回的是一段 JSON 文本（外部形状）：解析后逐字段读，不在调用点断言。
@@ -82,26 +72,6 @@ function isTeamToggle(value: unknown): value is TeamToggle {
   return typeof value === "object" && value !== null && typeof Reflect.get(value, "setEnabled") === "function";
 }
 
-/** 投影注册表在本 spec 里只用到 `register` 这一面（与 `@morlay/session-mode` 的 port 同一判据）。 */
-interface ProjectionUnits {
-  register(definition: ProjectionUnit): Promise<unknown>;
-}
-
-/**
- * 取投影注册表的登记面（`SessionProjectionStore.register` 的入参类型要求上游投影表的键，
- * 本包的投影键是自有的，走 `@morlay/session-mode` 那条窄面登记的同一件事）。
- * @param registrations - `sessionProjections` 服务。
- * @returns 只认 `register` 的面。
- * @throws 注册表没有 `register`（装配面变了）。
- */
-function projectionUnitsOf(registrations: object): ProjectionUnits {
-  const register: unknown = Reflect.get(registrations, "register");
-  if (typeof register !== "function") throw new Error("sessionProjections 没有 register：装配面换了实现？");
-  return {
-    register: async (definition) => register.call(registrations, definition),
-  };
-}
-
 /** 运行环境替身：数据根就是本文件的临时目录。 */
 let callNumber = 0;
 const signal = new AbortController().signal;
@@ -135,10 +105,10 @@ async function boot(appEnv: TestingAppEnv, adapter: LlmAdapter = new FakeLlmAdap
     timeoutMs: 60_000,
   });
   app.get(Llm).registerAdapter(["mock"], adapter);
-  // 只注册会话模式里的 agentPreset 投影（子代理续跑读的那份会话事实）：
-  // 装整套会话模式会按模式名单收窄工具，那是另一件事，会盖住本 spec 要判的团队工具可见性。
-  // 只注册这一条投影：它的定义按 `@morlay/session-mode` 的窄面写（键是自有的），登记走同一个面。
-  await projectionUnitsOf(app.get(SessionProjectionStore)).register(agentPresetProjection("ptc"));
+  // 本 spec 只需要一条能登记的投影（登记面本身要被走到）：登记能力层自带的模型选择投影，
+  // 子代理冷恢复读的就是它（`restorationOptions` 的 recorded）。不装会话模式那一整套——
+  // 它按模式名单收窄工具，那是另一件事，会盖住本 spec 要判的团队工具可见性。
+  await app.get(SessionProjections).register(modelSelectionProjectionDefinition);
   const teams = app.get(TeamServiceDefault);
   if (!isTeamToggle(teams)) throw new Error("团队服务没有 setEnabled：适配行或上游变了");
   return { app, teams };
@@ -160,7 +130,7 @@ async function toolNames(app: App, agent: Agent) {
 
 /** 执行一个工具并取出文本结果。 */
 async function run(app: App, agent: Agent, name: string, args: unknown) {
-  const tools = app.get(ToolRegistry);
+  const tools = app.get(Tools);
   {
     // `execute` 的入参、批次结果都是上游的类型（`ToolBatchInput` / `ToolBatchResult`）：直接构造即可。
     const batch = await tools.execute({
@@ -202,7 +172,7 @@ describe("teammate（Agent Teams）端到端", () => {
         });
         // 投影挂在 `snapshot(session).values` 里（与 `session-stats.spec` 同一口径）；浏览器
         // `useProjection('agentTeam')` 读的就是这一份 view。
-        const store = app.get(SessionProjectionStore);
+        const store = app.get(SessionProjections);
         const enabledOf = (): boolean => {
           const values = store.snapshot(lead.session).values;
           return values["agentTeam"]?.enabled === true;
@@ -284,8 +254,8 @@ describe("teammate（Agent Teams）端到端", () => {
         expect(JSON.parse(completed.text)).toMatchObject({ status: "completed" });
 
         // 派一个队友：假 LLM 回一句后转 idle；任务板要能按它的名字分配。
-        const subagents = app.get(SubagentRegistry);
-        // `SubagentRegistry.startActivation` 是上游签名（`SubagentRuntime["startActivation"]`）：直接调。
+        const subagents = app.get(Subagents);
+        // `Subagents.startActivation` 是上游签名（`SubagentRuntime["startActivation"]`）：直接调。
         const teammate = await subagents.startActivation({
           provider: "spawn",
           label: "worker",
@@ -349,8 +319,8 @@ describe("teammate（Agent Teams）端到端", () => {
           .create(SessionId("team-e2e-resume"), { provider: "mock", model: "mock" });
         await teams.setEnabled(lead, true);
 
-        // `SubagentRegistry` 契约面自带 `startActivation` / `sendMessage`（上游签名）：直接调。
-        const subagents = app.get(SubagentRegistry);
+        // `Subagents` 契约面自带 `startActivation` / `sendMessage`（上游签名）：直接调。
+        const subagents = app.get(Subagents);
         const child = await subagents.startActivation({
           provider: "spawn",
           label: "worker",
@@ -359,11 +329,12 @@ describe("teammate（Agent Teams）端到端", () => {
           signal,
           delivery: "parent",
         });
-        // 假 LLM 一轮就结束：等它转 idle 再发消息——投影兜底时这一步会抛
+        // 假 LLM 一轮就结束：等它转 idle 再发消息——上游冷恢复按 `agentPreset` 投影、缺了再按 header 取子代理
+        // 的 preset；投影给子代理兜底一个部署默认时，这一步会抛
         // "selecting a child agent preset requires the agent-presets service"。
         // 等**条件**而不是等 2s：`whenIdle` 说的就是「这一轮连同它释放的唤醒工作都跑完了」。
-        const spawned = app.get(AgentDirectory).get(child.childId);
-        if (spawned === undefined) throw new Error("队友没进 AgentDirectory：无从等它转 idle");
+        const spawned = app.get(Agents).get(child.childId);
+        if (spawned === undefined) throw new Error("队友没进 Agents 目录：无从等它转 idle");
         await spawned.whenIdle();
         const messageId = await subagents.sendMessage(
           lead,
@@ -441,7 +412,7 @@ describe("teammate（Agent Teams）端到端", () => {
         .create(SessionId("team-e2e-interrupt"), { provider: "mock", model: "mock" });
       await teams.setEnabled(lead, true);
 
-      const subagents = app.get(SubagentRegistry);
+      const subagents = app.get(Subagents);
       const child = await subagents.startActivation({
         provider: "spawn",
         label: "hang",

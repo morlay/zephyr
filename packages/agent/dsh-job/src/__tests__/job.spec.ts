@@ -1,9 +1,9 @@
 // job 域的局部闭环：真 `LocalJobRegistry`（上游）经 `JobRegistryDefault` 接管。
 //
 // 断言落在注册表自己的语义上：空装配下目录是空的、查不到的 id 直接失败（不静默给 undefined），
-// 而不是「令牌能解析」这一条——契约面是空的，能解析本身不说明什么。
+// 而不是「令牌能解析」这一条——能解析本身不说明注册表被接上了。
 import { JobId } from "@deepseek-ai/dsh-jobs";
-import { ToolRegistrations } from "@morlay/dsh-agent";
+import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import {
   AgentScopedRows,
   AgentScopedRowsDefault,
@@ -11,7 +11,7 @@ import {
   ToolRegistryDefault,
   ToolRegistrationsDefault,
 } from "@morlay/dsh-agent";
-import { JobRegistry } from "@morlay/dsh-job";
+import { Jobs } from "@morlay/dsh-job/contract";
 import { provideJob } from "@morlay/dsh-job/server";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App, type Context } from "@morlay/zephyr";
@@ -67,7 +67,7 @@ async function boot(): Promise<App> {
 describe("job 域", () => {
   test("令牌由上游注册表兑现，空装配下目录为空", async () => {
     const app = await boot();
-    const jobs = app.get(JobRegistry);
+    const jobs = app.get(Jobs);
     expect(jobs.list()).toEqual([]);
   });
 
@@ -88,6 +88,6 @@ describe("job 域", () => {
 
   test("查不到的 id 直接失败，不静默给空值", async () => {
     const app = await boot();
-    expect(() => app.get(JobRegistry).get(JobId("no-such-job"))).toThrow(/unknown job/);
+    expect(() => app.get(Jobs).get(JobId("no-such-job"))).toThrow(/unknown job/);
   });
 });

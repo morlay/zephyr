@@ -6,9 +6,9 @@
 // 报错点落到很远的地方（`reading 'signal'`）。
 import { brandString } from "@deepseek-ai/dsh-brand";
 import type { App } from "@morlay/zephyr";
-import type { InvokeRemoteRequest } from "@morlay/zephyr-app";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 
-/** 上游一次 Remote 调用所代表的 peer（`PeerScope`）。 */
+/** 上游一次 RemoteClient 调用所代表的 peer（`PeerScope`）。 */
 export type Peer = InvokeRemoteRequest["peer"];
 
 /**

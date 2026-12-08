@@ -1,5 +1,5 @@
 import { provide } from "@morlay/zephyr";
-import { WorkingDirectoryDefault } from "../working-directory.service.ts";
+import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
 
 /**
  * 部署默认目录：清单里**不写死**值——缺省由 `WorkingDirectoryDefault` 从 `AppEnv` 取

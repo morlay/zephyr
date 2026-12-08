@@ -2,18 +2,18 @@
 import { SandboxBashExecutor } from "@deepseek-ai/dsh-bash-sandbox";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ShellExecutor } from "@morlay/dsh-shell";
-import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
-import { SandboxProvider } from "@morlay/dsh-sandbox/contract";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox/contract";
+import { Shell } from "@morlay/dsh-shell/contract";
+import { Subprocess } from "@morlay/dsh-subprocess/contract";
+import { Sandbox } from "@morlay/dsh-sandbox/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 
 @Injectable()
-export class BashSandbox extends fromCordis(ShellExecutor, SandboxBashExecutor) {
-  subprocess = inject(SubprocessRuntime);
+export class BashSandbox extends fromCordis(Shell, SandboxBashExecutor) {
+  subprocess = inject(Subprocess);
 
-  sandbox = inject(SandboxProvider);
+  sandbox = inject(Sandbox);
 
-  sandboxPolicy = inject(SandboxPolicyService);
+  sandboxPolicy = inject(SandboxPolicy);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

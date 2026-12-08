@@ -8,12 +8,13 @@ import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { describe, expect, test } from "@morlay/zephyr-app/testing";
-import { AgentDirectory, Llm, SystemPrompt, ToolRegistry } from "@morlay/dsh-agent";
+import { Llm, SystemPrompt } from "@morlay/dsh-agent/contract";
+import { Agents, Tools } from "@morlay/dsh-agent/contract";
 import { provideAgent } from "@morlay/dsh-agent";
 
 describe("provideAgent", () => {
   test(
-    "装配后 AgentDirectory / Llm / ToolRegistry / SystemPrompt 都能解析（headless 层）",
+    "装配后 Agents / Llm / Tools / SystemPrompt 都能解析（headless 层）",
     { timeout: 20_000 },
     async ({ appEnv }) => {
       const app = await bootstrapApplication({
@@ -26,9 +27,9 @@ describe("provideAgent", () => {
         ],
       });
       try {
-        expect(app.get(AgentDirectory)).toBeDefined();
+        expect(app.get(Agents)).toBeDefined();
         expect(app.get(Llm)).toBeDefined();
-        expect(app.get(ToolRegistry)).toBeDefined();
+        expect(app.get(Tools)).toBeDefined();
         expect(app.get(SystemPrompt)).toBeDefined();
       } finally {
         await app.dispose();

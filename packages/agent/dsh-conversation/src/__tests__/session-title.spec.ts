@@ -2,18 +2,22 @@
  * session-title 域的真装配：真会话存储 + 真投影 + 真上游 `SessionTitleService`。
  *
  * 行为断言走标题自己的语义：未命名时读不到 → 会话里出现 `session/title` 事件后
- * `get` 折叠出该标题。会话本身是真 `SessionStore.create` 出来的活会话。
+ * `get` 折叠出该标题。会话本身是真 `Sessions.create` 出来的活会话。
  *
  * 写入路径（`rename()`）也覆盖：上游会先 `assertServiceActive()`（`ownerFiber.uid !== null &&
  * state === ACTIVE`），行作用域的 fiber 现在有非空 uid，所以这条链路是通的。
  */
+import { randomUUID } from "node:crypto";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { AgentDirectoryDefault } from "@morlay/dsh-agent";
-import { SessionStore } from "@morlay/dsh-session";
+import { SessionId, SessionLogOffset, Sessions } from "@morlay/dsh-session/contract";
+import { buildSessionHeader, checkSessionLog } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/dsh-conversation/testing";
-import { SessionTitle } from "../index.ts";
+import { SessionTitle } from "../contract/index.ts";
 import { provideSessionTitle } from "../server/session-title.provide.ts";
 
 /**
@@ -46,8 +50,14 @@ describe("session-title 域", () => {
     const titles = app.get(SessionTitle);
     expect(typeof titles.get).toBe("function");
 
-    // 不传 id：由存储自己铸一个（`SessionStore.create(id?)`），拿到的是真会话对象。
-    const session = app.get(SessionStore).create();
+    // 会话自己铸 id 再进账（上游 0.2.3 去掉了 `Sessions.create(id?)`）：拿到的是真会话对象。
+    const id = SessionId(`session-title-${randomUUID()}`);
+    const header = buildSessionHeader(id);
+    const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    const sessions = app.get(Sessions);
+    sessions.enter(session);
+    sessions.announce(session);
     expect(titles.get(session)).toBeUndefined();
 
     // 标题是会话日志里的 `session/title` 事件折叠出来的：追加一条就能读到。

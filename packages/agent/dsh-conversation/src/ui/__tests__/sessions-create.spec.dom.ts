@@ -47,7 +47,7 @@ async function boot(createReply: () => unknown): Promise<{
   );
   const app = await bootstrapApplication({
     providers: [
-      // 真 `Remote`（含它注入的连接面）：本 spec 只换它的传输，不替它的语义。
+      // 真 `RemoteClient`（含它注入的连接面）：本 spec 只换它的传输，不替它的语义。
       // 传输换在 `MockHostTransport` 的 `onInit`（排在消费方之前），所以那次装配期的目录拉取也走 mock。
       ...provideClientConnection(
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),

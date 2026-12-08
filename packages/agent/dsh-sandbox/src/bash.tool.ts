@@ -5,25 +5,26 @@
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import * as ToolBashPlugin from "@deepseek-ai/dsh-tool-bash";
-import { AgentScoped, SystemPrompt, ToolRegistry, WorkingDirectory } from "@morlay/dsh-agent";
-import { ShellEnvRegistry, ShellExecutor } from "@morlay/dsh-shell";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox/contract";
+import { AgentScoped } from "@morlay/dsh-agent";
+import { SystemPrompt, Tools, WorkingDirectory } from "@morlay/dsh-agent/contract";
+import { Shell, ShellEnv } from "@morlay/dsh-shell/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 
 @AgentScoped()
 @Injectable()
 export class ToolBash extends fromCordis(ToolBashPlugin) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
-  shell = inject(ShellExecutor);
+  shell = inject(Shell);
 
   systemPrompt = inject(SystemPrompt);
 
-  shellEnv = inject(ShellEnvRegistry);
+  shellEnv = inject(ShellEnv);
 
   workingDirectory = inject(WorkingDirectory);
 
   // 上游在 apply 里读 `ctx.sandboxPolicy` 判定「执行器是否被约束」：受限时必须显式交进去。
-  sandboxPolicy = inject(SandboxPolicyService);
+  sandboxPolicy = inject(SandboxPolicy);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

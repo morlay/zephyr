@@ -10,25 +10,27 @@
 // 上游那面的本地承载者是会话域：宿主实现类从它的宿主值面取。
 import { SessionControllerPlugin } from "@morlay/dsh-session/server";
 import FileReferenceServicePlugin from "@deepseek-ai/dsh-file-reference-local";
-import { AgentDefaultModel, AgentDirectory, Llm } from "@morlay/dsh-agent";
-import { AttachmentStore } from "@morlay/dsh-attachment";
-import { FileSystem } from "@morlay/dsh-fs";
-import { SessionProjectionStore } from "@morlay/dsh-session";
-import { SessionQuery } from "@morlay/dsh-session";
-import { SessionStore, SessionWorkspace } from "@morlay/dsh-session";
-import { SESSION_CONTROLLER_REMOTE } from "./session-controller.remote.ts";
+import { AgentDefaultModel, Agents, Llm } from "@morlay/dsh-agent/contract";
+import { Attachments } from "@morlay/dsh-attachment/contract";
+import { Fs } from "@morlay/dsh-fs/contract";
+import { SessionController } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
+import { SessionQuery } from "@morlay/dsh-session/contract";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionWorkspace } from "@morlay/dsh-session/contract";
+import { FileReferencesEndpointRow } from "./file-references.endpoint.ts";
 import { SessionStatusHost } from "./session-status.endpoint.ts";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { FileUploadStore } from "@morlay/dsh-upload";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace";
-import { WorkingDirectory } from "@morlay/dsh-agent";
+import { FileUploads } from "@morlay/dsh-upload/contract";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
+import { WorkingDirectory } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, provide, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Connection, RemoteAccess, Typert, TypertGateway } from "@morlay/zephyr-app";
-import {
-  FileReferenceService,
-  SessionControllerService,
-} from "@morlay/dsh-conversation/contract";
+// `Connection` 取**手写宿主面**那一份（`@morlay/zephyr-app` 包根，`provideConnection()` 装的就是它）：
+// `/contract` 面里同名的是生成物（上游 client 连接面），两份是不同令牌。
+import { Connection } from "@morlay/zephyr-app";
+import { RemoteAccess, Typert, TypertGateway } from "@morlay/zephyr-app/contract";
+import { FileReferences } from "@morlay/dsh-conversation/contract";
 /**
  * 上游 `SessionController`（`session` 组的全部端点）。
  *
@@ -37,19 +39,19 @@ import {
  */
 @Injectable()
 export class ApiSessionControllerHost extends fromCordis(
-  SessionControllerService,
+  SessionController,
   SessionControllerPlugin,
 ) {
   /** 默认模型：新建 agent 时读它。 */
   private readonly depDefaultModel = inject(AgentDefaultModel);
   /** agent 注册表：会话与 agent 一起建。 */
-  private readonly depAgents = inject(AgentDirectory);
+  private readonly depAgents = inject(Agents);
   /** 附件：prompt 里的图片块经它准入与读取。 */
-  private readonly depAttachments = inject(AttachmentStore);
+  private readonly depAttachments = inject(Attachments);
   /** 上传：prompt 里引用的上传件经它解析。 */
-  private readonly depUploads = inject(FileUploadStore);
+  private readonly depUploads = inject(FileUploads);
   /** 文件系统：工作区路径解析与文件读取。 */
-  private readonly depFs = inject(FileSystem);
+  private readonly depFs = inject(Fs);
   /** 模型运行时：模型目录与调用配置。 */
   private readonly depLlm = inject(Llm);
   /**
@@ -57,15 +59,15 @@ export class ApiSessionControllerHost extends fromCordis(
    * 没有它也能起来——准入是"加一道门"，不是这条行能否工作的前提。
    */
   private readonly depRemoteAccess = inject.optional(RemoteAccess);
-  /** 会话存储（上游 `SessionStore` 的适配实例）。 */
-  private readonly depSessions = inject(SessionStore);
+  /** 会话存储（上游 `Sessions` 的适配实例）。 */
+  private readonly depSessions = inject(Sessions);
   /** 投影注册表：会话状态（权限档位、模型选择…）在宿主侧算。 */
-  private readonly depProjections = inject(SessionProjectionStore);
+  private readonly depProjections = inject(SessionProjections);
   /** 会话查询：列表、观测与轨迹。 */
   private readonly depQuery = inject(SessionQuery);
-  /** 类型化 Remote 注册表：本行把自己登记进去。 */
+  /** 类型化 RemoteClient 注册表：上游插件的 `static inject` 里按名字读它。 */
   private readonly depTypert = inject(Typert);
-  /** 类型化 Remote 分发者：`typertGateway` 服务（我们自己的 discovery 实现）。 */
+  /** 类型化 RemoteClient 分发者：`typertGateway` 服务（我们自己的 discovery 实现）。 */
   private readonly depGateway = inject(TypertGateway);
   /** 工作区注册表：会话按 cwd 归属工作区。 */
   private readonly depWorkspaces = inject(WorkspaceRegistry);
@@ -81,10 +83,8 @@ export class ApiSessionControllerHost extends fromCordis(
    */
   private readonly depWorkspace = inject.optional(SessionWorkspace);
   override async onInit(ctx: Context): Promise<void> {
-    // 服务端也要登记**调用描述**：`MuxServer` 靠 `typert.remotes.get(endpoint)?.mode` 判断
-    // 一个端点是不是流式（流必须走 gateway 的 stream 载具）。只在客户端 `$mount` 的话，
-    // 服务端看到的 `mode` 永远是 `undefined`，流式端点会被当 unary 打开并被上游拒。
-    this.depTypert.remotes.register(SESSION_CONTROLLER_REMOTE);
+    // 端点描述**不在这一行登记**：`@RemoteGroup` 的声明由框架装载入口（`provideRemoteGroups()` →
+    // `registerRemoteGroup`）统一读，装与接线因此各一处。这一行只装上游。
     const mounted = await this.mount(ctx, undefined, {
       agentDefaultModel: this.depDefaultModel,
       agents: this.depAgents,
@@ -189,16 +189,16 @@ export class ApiSessionControllerHost extends fromCordis(
 /**
  * 上游 `LocalFileReferenceService`（`fileReferences` 服务）：`@` 引用的候选来源。
  *
- * 上游把契约（\`abstract class FileReferenceService\`）与本地实现分成两个包；我们**只引用实现**，
- * 候选逻辑一行不写。端点由 \`SessionFileReferences\` 那一行提供。
+ * 上游把契约（`FileReferences`，本包 `./contract` 的生成物）与本地实现分成两个包；
+ * 我们**只引用实现**，候选逻辑一行不写。端点契约是 `endpoint/file-references.endpoint.ts`。
  */
 @Injectable()
 export class FileReferenceServiceRow extends fromCordis(
-  FileReferenceService,
+  FileReferences,
   FileReferenceServicePlugin,
 ) {
-  private readonly depFs = inject(FileSystem);
-  private readonly depAgents = inject(AgentDirectory);
+  private readonly depFs = inject(Fs);
+  private readonly depAgents = inject(Agents);
   private readonly depWorkingDirectory = inject(WorkingDirectory);
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {
@@ -211,8 +211,8 @@ export class FileReferenceServiceRow extends fromCordis(
 /**
  * 上游会话端点面的装配清单。
  *
- * 两步：先装子插件要用的 `fileReferences` 服务（上游 `LocalFileReferenceService`，我们只引用实现），
- * 再装会话组的端点行。见债：子插件的装配口径。
+ * 三段：先装子插件要用的 `fileReferences` 服务（上游 `LocalFileReferenceService`，我们只引用实现），
+ * 再装会话组的端点行，最后装 `fileReferences` 组的宿主面（自派发，见那个文件）。见债：子插件的装配口径。
  */
 export const provideApiSession = provide([
   // 装配位置**这一票不动**（仍在应用根）：它内部按 `scopeOf(ctx)` 分层。按 scope 装配要连着
@@ -221,6 +221,8 @@ export const provideApiSession = provide([
   ApiSessionControllerHost,
   // 「会话已读状态」的宿主半：浏览器半那几条 `sessionStatus/follow` 的 endpoint 由它导出。
   SessionStatusHost,
+  // `fileReferences` 组的宿主面（自派发）：上游把 `@Remote` 标在基类上，网关的 SRC 回退扫不到。
+  FileReferencesEndpointRow,
 ]);
 /**
  * 上游那一层实例的**方法位**（`fork` / `create` 这类）：可读、可写、可调用。

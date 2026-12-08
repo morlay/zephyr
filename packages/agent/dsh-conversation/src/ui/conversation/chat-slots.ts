@@ -9,9 +9,9 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import {
   ConfigForms,
   ClientConnection,
-  FileDragDefault,
+  FileDragClient,
   Locale,
-  Remote,
+  RemoteClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
@@ -38,13 +38,13 @@ export class ChatSlots extends fromCordis(UiChatPlugin) {
 
   private readonly configForms = inject(ConfigForms);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly sidebarRight = inject(SidebarRight);
 
   private readonly connection = inject(ClientConnection);
 
-  private readonly fileDrag = inject(FileDragDefault);
+  private readonly fileDrag = inject(FileDragClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

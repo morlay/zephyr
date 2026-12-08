@@ -6,7 +6,7 @@
  * 具体内容由上游循环负责，不在这里重复测。
  */
 import { tmpdir } from "node:os";
-import type { UserMessage } from "@morlay/dsh-agent";
+import type { UserMessage } from "@deepseek-ai/dsh-llm/types";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -15,9 +15,10 @@ import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
-import { Llm } from "@morlay/dsh-agent";
+import { Llm } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "../contract/index.ts";
-import { provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";

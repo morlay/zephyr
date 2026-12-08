@@ -6,13 +6,40 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+/**
+ * 造一条已入账的会话（上游把「造 + 进账」拆成三步之后的等价写法）。
+ * @param sessions - 会话目录面。
+ * @param id - 会话 id。
+ * @param meta - 头信息（本 spec 只用 `cwd`）。
+ * @returns 已入账的会话。
+ */
+function createSession(
+  sessions: Sessions,
+  id: SessionId,
+  meta?: { readonly cwd?: string },
+): Session {
+  const header = buildSessionHeader(id, meta);
+  const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  sessions.enter(session);
+  sessions.announce(session);
+  return session;
+}
 import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
 import { WorkingDirectoryService } from "@deepseek-ai/dsh-working-directory";
 import { SystemPromptDefault } from "../index.ts";
-import { SessionStore, SessionStoreDefault } from "@morlay/dsh-session";
+import { SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
-import { FileSystem } from "@morlay/dsh-fs";
-import { WorkingDirectory, WorkingDirectoryDefault } from "../index.ts";
+import { Fs } from "@morlay/dsh-fs/contract";
+// 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`），
+// `sessions.create()` 那个便捷入口没了。
+import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { WorkingDirectory } from "../contract/index.ts";
+import { WorkingDirectoryDefault } from "../index.ts";
 import { provideWorkingDirectory } from "../server/index.ts";
 import {
   bootstrapApplication,
@@ -27,7 +54,7 @@ import { onTestFinished } from "vitest";
 
 /** 测试内的 fs：上游本地文件系统经 `fromCordis` 接管到本仓契约令牌。 */
 @Injectable()
-class LocalFs extends fromCordis(FileSystem, LocalFileSystem) {
+class LocalFs extends fromCordis(Fs, LocalFileSystem) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }
@@ -62,11 +89,11 @@ describe("working-directory 域", () => {
     const { app, root } = await boot();
     const workingDirectory = app.get(WorkingDirectory);
 
-    const store = app.get(SessionStore);
+    const store = app.get(Sessions);
     const project = join(root, "project");
     // 会话身份由存储铸出（不需要造 `Session` 形状）：`meta.cwd` 就是「已提交的目录」。
-    expect(workingDirectory.get(store.create(undefined, { meta: { cwd: project } }))).toBe(project);
-    expect(workingDirectory.get(store.create())).toBe(root);
+    expect(workingDirectory.get(createSession(store, SessionId("project"), { cwd: project }))).toBe(project);
+    expect(workingDirectory.get(createSession(store, SessionId("default")))).toBe(root);
   });
 
   test("部署默认必须是绝对路径：相对路径在装配期就失败", async () => {

@@ -3,8 +3,10 @@
 
 import type { AgentStatus as AgentStatusPayload, AssistantStreamFrame, PreStepDecision, RequestErrorAction, SessionStartSource } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
 import type { Agent, ModelSelection } from "@deepseek-ai/dsh-agent/types";
+import type { LlmCallConfig } from "@deepseek-ai/dsh-llm";
 import type { ResolvedRetryPolicy } from "@deepseek-ai/dsh-llm/src/retry-policy.ts";
-import type { LlmFailure, UserMessage } from "@deepseek-ai/dsh-llm/types";
+import type { LlmFailure } from "@deepseek-ai/dsh-llm/types";
+import type { UserMessage } from "@deepseek-ai/dsh-session";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `agent/assistant-stream`（@mode serial）。 */

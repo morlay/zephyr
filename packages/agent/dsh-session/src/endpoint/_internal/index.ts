@@ -14,13 +14,12 @@
 //   契约面（`contract/_internal/session-identity.contract.ts`），生成器不产这种「跨面再转出一次」的 shim；
 //   浏览器半（`./ui`）要 `SessionId()` 而包根带宿主实现，所以这一面必须留一个出口。
 //
-// 三、`session-controller.ts`：`sessions` 服务的**端口**（`@Injectable({ name: "sessions" })`）。
-//   **归属判过：它其实属于契约面**——生成器已经从上游 `@deepseek-ai/dsh-api-session-controller` 投影出
-//   `contract/i-sessions.contract.client.ts`（同一个服务、同一个注册名 `sessions`，成员签名逐条取上游）。
-//   但换过去是**跨包改名**：类名 `SessionController` → `ISessions`，消费方在 `dsh-workspace` 的 UI、
-//   `dsh-conversation` 的 `contract/_internal/session-controller.contract.ts` 等包外位置，且生成那份还要先在
-//   `package.json` 声明 3 个上游依赖（`dsh-client-store` / `dsh-subagent` / `dsh-workspace`）并重生成整包。
-//   所以这一步留给会话域的收口，本文件先让它别住在面上。
+// 三、`session-controller.ts`：`sessions` 服务的**名字转出 + 五个词汇**（类与成员都已经是生成物
+//   `contract/sessions.contract.client.ts` 的）。**不再是一份手写契约**：上游 `client:sessions` 是
+//   `import('./contract/sessions.ts').ISessions` 型，生成器早先读不到（声明树是 `.d.ts`、声明里的路径是
+//   `.ts`，两条都落空 → 空令牌），修掉之后 15 个成员照上游投影。这里只留生成器不产的两样：
+//   类名 `SessionsClient` → 本包公开面一直叫的 `SessionController`（同一个类对象，令牌身份不变），
+//   以及 `SessionScope` / `SessionView` / `SessionCatalogState` / `SessionCatalog` / `SessionRetainHandle`。
 //
 // 四、`group-names.ts`：`sessionGroupName()` 是 `groupNameOf(SessionEndpoint)` 的一行包装，生成器不产取值面。
 //   7 处消费方（`dsh-conversation` 的输入区 / 交付物 / 设置页各 slot 与 `session-controller.service.ts`）

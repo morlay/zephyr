@@ -12,7 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/contract/index.ts",
-    "./server": "./src/server/index.ts",
+    "./server": "./src/subprocess.provide.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {

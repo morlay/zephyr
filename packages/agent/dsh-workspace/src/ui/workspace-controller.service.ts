@@ -9,9 +9,11 @@ import {
   WorkspaceCreateError,
 } from "@deepseek-ai/dsh-api-workspace-controller/client";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Remote } from "@morlay/zephyr-app/ui";
-import { WorkspaceController } from "@morlay/dsh-workspace/endpoint";
-import { WorkspaceEndpointClient } from "./workspace.endpoint.client.ts";
+import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import type { WorkspaceRemote } from "@deepseek-ai/dsh-api-workspace-controller/client";
+import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
+import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
+import { groupNameOf } from "@morlay/zephyr-app/contract";
 
 /** 一条 follow 帧（上游 `WorkspaceFollowFrame` 的判别式联合）。 */
 type FollowFrame =
@@ -45,11 +47,9 @@ type FollowFrame =
     };
 
 @Injectable()
-export class WorkspaceControllerDefault extends WorkspaceController implements OnInit, OnDispose {
-  private readonly remote = inject(Remote);
-
-  /** `workspace` 组的远端端点：模型的每个命令与那条 follow 流都走它。 */
-  private readonly endpoint = inject(WorkspaceEndpointClient);
+export class WorkspaceControllerDefault extends WorkspacesClient implements OnInit, OnDispose {
+  /** `remote` 契约：`workspace` 组的调用面（`remote.<组名>`）由它按 `$mount` 的登记回落出来。 */
+  private readonly remote = inject(RemoteClient);
 
   /**
    * 数据面：`ClientWorkspaceModel` 的 `remote` 参数要一个**真实例**。
@@ -60,7 +60,7 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
   private model: ClientWorkspaceModel | undefined;
 
   /** 工作区目录（`ui-workspace` 的 `useWorkspaces` 读它）：模型本身就是 `WorkspaceSource`。 */
-  get list(): WorkspaceController["list"] {
+  get list(): WorkspacesClient["list"] {
     return this.modelOf();
   }
 
@@ -74,11 +74,27 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
    */
   onInit(): void {
     // 契约的返回面写的是**两半共用的上界**（`Reply<T> = T | RemoteResultWire<T>`：宿主回裸值、客户端回
-    // `Remote` 封装），而上游 `ClientWorkspaceModel` 只认客户端那一半——这里按它收窄一次。
-    // 取的是端点客户端**自己挂上的那一面**（`remote.workspace`，`$mount` 之后才有；`inject` 就是依赖边），
-    // 它已经按「整面都是方法」校验过，与上游模型要的类型是同一个。
-    this.model = new ClientWorkspaceModel(this.endpoint.remoteFace);
+    // `RemoteResult` 封装），而上游 `ClientWorkspaceModel` 只认客户端那一半——这里按它收窄一次。
+    // 面来自 `remote.<组名>`（`WorkspaceEndpointClient` 的 `onInit` `$mount` 之后才有）：装配清单里它排在
+    // 本行之前，所以这一行能直接读；读不到就是装配顺序错了，当场报（不漂成下游的 `undefined`）。
+    this.model = new ClientWorkspaceModel(this.face());
     void this.consume();
+  }
+
+  /**
+   * `remote.<组名>` 的调用面（模型的每个命令与那条 follow 流都走它）。
+   * @returns 与上游 `WorkspaceRemote` 同形的调用面。
+   * @throws Error 这一组还没 `$mount`（或方法面不完整）：装配顺序错了。
+   */
+  private face(): WorkspaceRemote {
+    const group = groupNameOf(WorkspaceEndpoint);
+    const face = remoteNamespaceOf(this.remote, group);
+    if (!isWorkspaceRemote(face)) {
+      throw new Error(
+        `remote.${group} 还没有挂载：${group} 组的客户端形态要排在本行之前（装配清单的顺序）`,
+      );
+    }
+    return face;
   }
 
   /** 数据面；`onInit` 之前访问是装配错误，直接说清楚。 */
@@ -92,11 +108,8 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
   }
 
   private async consume(): Promise<void> {
-    // 会话与工作区是两次独立的 `$mount`：必须按名字等，不能等「第一个 mount」。
-    // 名字从契约的客户端形态取（组名的 home 在 `@RemoteGroup`）。
-    await this.remote.whenNamespace(this.endpoint.name);
     try {
-      for await (const frame of this.endpoint.follow(this.lifetime.signal)) this.accept(frame);
+      for await (const frame of this.face().follow(this.lifetime.signal)) this.accept(frame);
     } catch (error) {
       if (this.lifetime.signal.aborted) return;
       // 事实型观测：哪条流、什么错误；不写「工作区加载失败」这种总结。
@@ -128,7 +141,7 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
     }
   }
 
-  async create(input: { path: string }): ReturnType<WorkspaceController["create"]> {
+  async create(input: { path: string }): ReturnType<WorkspacesClient["create"]> {
     const result = await this.modelOf().create(input);
     if (!result.ok) throw new WorkspaceCreateError(result.error);
     return result.value.workspace;
@@ -136,70 +149,78 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
 
   async initializeDefault(
     signal?: AbortSignal,
-  ): ReturnType<WorkspaceController["initializeDefault"]> {
+  ): ReturnType<WorkspacesClient["initializeDefault"]> {
     const result = await this.modelOf().initializeDefault(signal);
     if (!result.ok) throw new WorkspaceCreateError(result.error);
     return result.value?.workspace;
   }
 
   async rename(
-    workspaceId: Parameters<WorkspaceController["rename"]>[0],
-    title: Parameters<WorkspaceController["rename"]>[1],
-  ): ReturnType<WorkspaceController["rename"]> {
+    workspaceId: Parameters<WorkspacesClient["rename"]>[0],
+    title: Parameters<WorkspacesClient["rename"]>[1],
+  ): ReturnType<WorkspacesClient["rename"]> {
     const result = await this.modelOf().rename(workspaceId, title);
     if (!result.ok) throw commandError("rename", result.error);
     return result.value.workspace;
   }
 
   async delete(
-    workspaceId: Parameters<WorkspaceController["delete"]>[0],
-  ): ReturnType<WorkspaceController["delete"]> {
+    workspaceId: Parameters<WorkspacesClient["delete"]>[0],
+  ): ReturnType<WorkspacesClient["delete"]> {
     const result = await this.modelOf().delete(workspaceId);
     if (!result.ok) throw commandError("delete", result.error);
   }
 
   async insertBefore(
-    workspaceId: Parameters<WorkspaceController["insertBefore"]>[0],
-    beforeWorkspaceId?: Parameters<WorkspaceController["insertBefore"]>[1],
-  ): ReturnType<WorkspaceController["insertBefore"]> {
+    workspaceId: Parameters<WorkspacesClient["insertBefore"]>[0],
+    beforeWorkspaceId?: Parameters<WorkspacesClient["insertBefore"]>[1],
+  ): ReturnType<WorkspacesClient["insertBefore"]> {
     const result = await this.modelOf().insertBefore(workspaceId, beforeWorkspaceId);
     if (!result.ok) throw commandError("reorder", result.error);
   }
 
   async archiveSession(
-    sessionId: Parameters<WorkspaceController["archiveSession"]>[0],
-    options?: Parameters<WorkspaceController["archiveSession"]>[1],
-  ): ReturnType<WorkspaceController["archiveSession"]> {
+    sessionId: Parameters<WorkspacesClient["archiveSession"]>[0],
+    options?: Parameters<WorkspacesClient["archiveSession"]>[1],
+  ): ReturnType<WorkspacesClient["archiveSession"]> {
     const result = await this.modelOf().archiveSession(sessionId, options);
     if (!result.ok) throw new WorkspaceArchiveError(result.error);
   }
 
+  async archiveAllSessions(
+    workspaceId: Parameters<WorkspacesClient["archiveAllSessions"]>[0],
+  ): ReturnType<WorkspacesClient["archiveAllSessions"]> {
+    const result = await this.modelOf().archiveAllSessions(workspaceId);
+    if (!result.ok) throw new WorkspaceArchiveError(result.error);
+    return result.value.newlyArchivedSessionIds;
+  }
+
   async unarchiveSession(
-    sessionId: Parameters<WorkspaceController["unarchiveSession"]>[0],
-  ): ReturnType<WorkspaceController["unarchiveSession"]> {
+    sessionId: Parameters<WorkspacesClient["unarchiveSession"]>[0],
+  ): ReturnType<WorkspacesClient["unarchiveSession"]> {
     const result = await this.modelOf().unarchiveSession(sessionId);
     if (!result.ok) throw commandError("session unarchive", result.error);
   }
 
   async pinSession(
-    sessionId: Parameters<WorkspaceController["pinSession"]>[0],
-  ): ReturnType<WorkspaceController["pinSession"]> {
+    sessionId: Parameters<WorkspacesClient["pinSession"]>[0],
+  ): ReturnType<WorkspacesClient["pinSession"]> {
     const result = await this.modelOf().pinSession(sessionId);
     if (!result.ok) throw commandError("session pin", result.error);
   }
 
   async unpinSession(
-    sessionId: Parameters<WorkspaceController["unpinSession"]>[0],
-  ): ReturnType<WorkspaceController["unpinSession"]> {
+    sessionId: Parameters<WorkspacesClient["unpinSession"]>[0],
+  ): ReturnType<WorkspacesClient["unpinSession"]> {
     const result = await this.modelOf().unpinSession(sessionId);
     if (!result.ok) throw commandError("session unpin", result.error);
   }
 
   async insertSessionBefore(
-    workspaceId: Parameters<WorkspaceController["insertSessionBefore"]>[0],
-    sessionId: Parameters<WorkspaceController["insertSessionBefore"]>[1],
-    beforeSessionId?: Parameters<WorkspaceController["insertSessionBefore"]>[2],
-  ): ReturnType<WorkspaceController["insertSessionBefore"]> {
+    workspaceId: Parameters<WorkspacesClient["insertSessionBefore"]>[0],
+    sessionId: Parameters<WorkspacesClient["insertSessionBefore"]>[1],
+    beforeSessionId?: Parameters<WorkspacesClient["insertSessionBefore"]>[2],
+  ): ReturnType<WorkspacesClient["insertSessionBefore"]> {
     const result = await this.modelOf().insertSessionBefore(
       workspaceId,
       sessionId,
@@ -208,6 +229,17 @@ export class WorkspaceControllerDefault extends WorkspaceController implements O
     if (!result.ok) throw commandError("move", result.error);
     return result.value.workspace;
   }
+}
+
+/**
+ * 一组的调用面是不是本包契约那一份（判据同 `WorkspaceEndpointClient`：整面都是方法）。
+ * @param value - `remoteNamespaceOf` 的读数。
+ * @returns 是这一面为 `true`。
+ */
+function isWorkspaceRemote(value: unknown): value is WorkspaceRemote {
+  if (typeof value !== "object" || value === null) return false;
+  const methods = Object.values(value);
+  return methods.length > 0 && methods.every((method) => typeof method === "function");
 }
 
 /** 上游的失败面（`RemoteFailure`）转成人能读的错误。 */

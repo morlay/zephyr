@@ -1,5 +1,5 @@
 import { provide } from "@morlay/zephyr";
-import { WorkspaceFilesDefault } from "./workspace-files.service.ts";
+import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
 import { WorkspaceFilesEndpointRow } from "./workspace-files.endpoint.ts";
 
 // `remote.workspaceFiles` 的宿主面：上游 `WorkspaceFiles`（读 / 列 / 观察）+ 五条 wire 端点。

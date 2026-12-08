@@ -6,8 +6,13 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FsSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
-import { SessionStore, SessionStoreDefault } from "@morlay/dsh-session";
-import { SessionId } from "@morlay/dsh-session/endpoint";
+import { SessionStoreDefault } from "@morlay/dsh-session";
+import { Sessions, SessionId } from "@morlay/dsh-session/contract";
+// 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`）：
+// `sessions.create()` / `prepare()` 那个便捷入口没了。
+import { buildSessionHeader, checkSessionLog, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { bootstrapApplication } from "@morlay/zephyr";
@@ -17,7 +22,7 @@ import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { WorkspaceFilesDefault } from "../server/workspace-files.service.ts";
+import { WorkspaceFilesDefault } from "../workspace-files.service.ts";
 import { WorkspaceFilesEndpointRow } from "../server/workspace-files.endpoint.ts";
 import { at } from "./support/wire.ts";
 
@@ -66,9 +71,11 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
     timeoutMs: 20_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  // 一条真会话：header.cwd 就是这次用例的临时根（`prepare` 不发布，`enter` + `announce` 才进表）。
-  const sessions = app.get(SessionStore);
-  const session = sessions.prepare(SessionId(SESSION), { meta: { cwd: root } });
+  // 一条真会话：header.cwd 就是这次用例的临时根（`enter` + `announce` 才进表）。
+  const sessions = app.get(Sessions);
+  const header = buildSessionHeader(SessionId(SESSION), { cwd: root });
+  const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
   sessions.enter(session);
   sessions.announce(session);
   return { handlers: app.get(RemoteHandlers), root };
@@ -80,9 +87,9 @@ describe("workspaceFiles 的宿主面", { timeout: 30_000 }, () => {
     // 上游 `list` 要求**非空** path（`workspace-files/src/index.ts:391`）；列 workspace 根就传绝对根路径，
     // 响应里的 `path` 是 workspace 相对路径（根即空串）。
     const value = okValueOf(
-      // wire 的名字就是契约的 `parameters` 声明（`sessionId` / `path`）：上游那条 descriptor 叫
-      // `workspaceFileScopeId`，但两端都是我们自己，名字以契约为准。
-      await handlers.invoke("workspaceFiles/list", { sessionId: SESSION, path: root }),
+      // wire 的键名是端点契约的 `parameters` 声明（`workspaceFileScopeId` / `path`）：宿主侧
+      // `registerRemoteGroup` 按它逐个取 `args[名字]`，改名前缀就是「每个实参都是 undefined」。
+      await handlers.invoke("workspaceFiles/list", { workspaceFileScopeId: SESSION, path: root }),
     );
     expect(value, `list 失败：${JSON.stringify(value)}`).toBeDefined();
     const entries = value?.entries;
@@ -99,7 +106,7 @@ describe("workspaceFiles 的宿主面", { timeout: 30_000 }, () => {
     const { handlers } = await boot();
     const value = okValueOf(
       await handlers.invoke("workspaceFiles/read", {
-        sessionId: SESSION,
+        workspaceFileScopeId: SESSION,
         path: "a.txt",
         range: {},
       }),

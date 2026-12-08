@@ -2,8 +2,8 @@
  * storage 域的真装配：真 `@deepseek-ai/dsh-storage` hub + 真 json 后端，只在临时目录上落盘。
  *
  * 两条断言分别守住该包的两层契约：
- * - 装配：`provideStorage` 装完，`Storage` 与域令牌 `DomainFacility` 两个令牌都解析得到；
- * - 行为：`DomainFacility.open(spec)` 的域数据面**真的持久化**——关掉再开，记录还在。
+ * - 装配：`provideStorage` 装完，`Storage` 与契约 `StorageDomain` 两个令牌都解析得到；
+ * - 行为：`StorageDomain.open(spec)` 的域数据面**真的持久化**——关掉再开，记录还在。
  *
  * 具体后端不归这个包：这里直接装上游 json 后端（`@deepseek-ai/dsh-storage-json`）当那个
  * 「外部能力」，本仓那份行是 `@morlay/dsh-storage`，它反过来依赖本包的契约，所以不在这里引。
@@ -14,7 +14,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// 上游那个类与契约令牌同名：`DomainFacilityImpl` 是 `instanceof` 的对照物（令牌是空类，实例不是它）。
+// 上游那个类是 `instanceof` 的对照物：它挂在 hub 的 `domain` 面上，契约面（那一行）转发给它。
 import { defineDomain, domainTable, DomainFacility as DomainFacilityImpl } from "@deepseek-ai/dsh-storage-domain";
 import * as StorageJsonPlugin from "@deepseek-ai/dsh-storage-json";
 import { bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
@@ -22,9 +22,10 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { z } from "zod";
-// `DomainFacility` 是**值令牌**（不是契约类），住契约面；`provideStorage()` 装的行把它按名字发布出来。
-import { DomainFacility } from "../contract/index.ts";
-import { Storage, provideStorage } from "../index.ts";
+// 契约面按上游 `Context.storageDomain` 投影出 `StorageDomain`（注册名 `storageDomain`）；
+// `provideStorage()` 装的那一行**就是**它的实现（`StorageDomainDefault`），数据面转发给上游 `DomainFacility`。
+import { Storage, StorageDomain } from "../contract/index.ts";
+import { provideStorage, StorageDomainDefault } from "../index.ts";
 
 /** 记录形状：`{ text: string }`。 */
 interface Note {
@@ -71,22 +72,27 @@ async function boot(): Promise<{
 }
 
 describe("storage 域", () => {
-  test("装配后 Storage 与 DomainFacility 都可解析，json 后端已注册", async () => {
+  test("装配后 Storage 与 StorageDomain 都可解析，json 后端已注册", async () => {
     const { app } = await boot();
 
     const hub = app.get(Storage);
     expect(typeof hub.mount).toBe("function");
     expect(() => hub.backend.get("json")).not.toThrow();
 
-    // 值令牌拿到的是上游 `DomainFacility` 实例：令牌本身没有实现类，`instanceof` 对照上游那个类。
-    expect(app.get(DomainFacility)).toBeInstanceOf(DomainFacilityImpl);
+    // 契约拿到的就是实现它的那一行（装配器按契约名注册它）：`inject(StorageDomain)` 与上游按
+    // `ctx.storageDomain` 读的是同一个对象。
+    expect(app.get(StorageDomain)).toBeInstanceOf(StorageDomainDefault);
+    // 那一行自己转发给上游 `DomainFacility`：它仍是 hub 的 `domain` 面（`instanceof` 对照上游那个类）。
+    expect(hub.domain).toBeInstanceOf(DomainFacilityImpl);
   });
 
   test("open 一个域并写入：关掉再开，记录仍在且落在 json 后端目录里", async () => {
     const { app, root } = await boot();
-    const storageDomain = app.get(DomainFacility);
+    const storageDomain = app.get(StorageDomain);
 
     const opened = await storageDomain.open(spec);
+    // `get` 与 `open` 走同一个 facility：开着的 domain 按名字取得到。
+    expect(storageDomain.get(spec.name)).toBe(opened);
     const entries = opened.table("entry");
     await entries.put("a", { text: "第一条" });
     expect(entries.get("a")).toEqual({ text: "第一条" });

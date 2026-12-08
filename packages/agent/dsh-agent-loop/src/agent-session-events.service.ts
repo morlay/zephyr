@@ -13,7 +13,7 @@
 // 前提（本仓的装配事实）：会话存储是根上的一行。若哪天它变成 agent-scoped，这条补发会与上游自己的派发
 // 重复——那时应当删掉本行（判据见上面那份债记录里的两条用例）。
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
-import { type Agent } from "@morlay/dsh-agent/contract";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import { scopeOf, scopeTarget } from "@morlay/dsh-agent";
 
 /** 上游 `events.dispatch` 解析出来的一条监听器（已绑定它的 `this`）。 */

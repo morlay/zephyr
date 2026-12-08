@@ -3,24 +3,24 @@
 // **插槽注册在对话域、实现在 workspace 域**：上游 `ui-workspace` 的 `inject` 里有 `uiSession` 与
 // `uiSession.sessionStatus`（未读标记）——这两个服务的 home 是会话界面契约面，而 workspace 域反过来
 // 被对话域依赖，直接 import 就是包级环。所以这一行（只做「装上游 + 交 deps + 注册槽位」）住在会话域，
-// 工作区的数据面（`WorkspaceController` / 远程绑定 / 文件资源）留在 `@morlay/dsh-workspace`。
+// 工作区的数据面（`workspaces` 契约 / 远程绑定 / 文件资源）留在 `@morlay/dsh-workspace`。
 import * as UiWorkspacePlugin from "@deepseek-ai/dsh-client-ui-workspace/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fixedSyncedConfig } from "@morlay/zephyr-app/ui";
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
-  ContextMenus,
-  ILayout,
+  ContextMenusClient,
+  LayoutClient,
   Locale,
-  Remote,
-  ClientRemoteAccess,
-  Shortcuts,
+  RemoteClient,
+  RemoteAccessClient,
+  ShortcutsClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
-import { WorkspaceController } from "@morlay/dsh-workspace/endpoint";
+import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { directoryPickerGroupName } from "@morlay/dsh-workspace/endpoint";
 
@@ -28,20 +28,20 @@ import { directoryPickerGroupName } from "@morlay/dsh-workspace/endpoint";
 export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly locale = inject(Locale);
 
-  private readonly layout = inject(ILayout);
+  private readonly layout = inject(LayoutClient);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
-  private readonly remoteAccess = inject(ClientRemoteAccess);
+  private readonly remoteAccess = inject(RemoteAccessClient);
 
-  private readonly workspaces = inject(WorkspaceController);
+  private readonly workspaces = inject(WorkspacesClient);
 
   /** 行内右键菜单：上游在它自己的行 ctx 上发布，装配期由 `adoptNamedServices` 映射成同名令牌。 */
-  private readonly contextMenus = inject(ContextMenus);
+  private readonly contextMenus = inject(ContextMenusClient);
 
   /** 会话目录读面（`sessions`）：合同在会话域的端点面，UI 只要读它。 */
   private readonly sessions = inject(SessionController);

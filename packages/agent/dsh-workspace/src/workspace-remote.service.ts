@@ -1,6 +1,9 @@
 // 上游 `WorkspaceController` 的**适配行**：`workspace` 组的远端面（以及它内部装的
 // `directoryPicker` 组）由上游那一份提供服务。
 //
+// 它是**宿主能力服务**（`extends fromCordis(<非端点契约>, …)`）：归包根 `src/*.service.ts`，`server/`
+// 只放端点实现与 api 注册行。
+//
 // **为什么交回上游**：wire 载体换成上游 `/api/remote.mux` 之后，分派只认 `ctx.typert` 的
 // remote 面（`TypertGatewayService` 扫服务实例上的 `typertRemote` 绑定与 `@Remote` 标记）——
 // 自研 `RemoteHandlers` 路由表没有读者，`workspace/*` 于是没有人认领。
@@ -14,7 +17,7 @@
 import { WorkspaceController } from "@deepseek-ai/dsh-api-workspace-controller";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { RemoteAccess, Typert } from "@morlay/zephyr-app";
+import { RemoteAccess, Typert } from "@morlay/zephyr-app/contract";
 // 兄弟面的契约走包出口：`../contract/` 会让契约类在两个子出口产物里各内联一份。
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 

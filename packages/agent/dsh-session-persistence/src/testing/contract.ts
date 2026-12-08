@@ -5,7 +5,8 @@
 // 这两条原本只在另一份拷贝里，合到一处后两边都跑。
 import { describe, expect, it } from "vitest";
 import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";
-import type { SessionEvent } from "@morlay/dsh-session/contract";
+// 事件的类型身份在上游 `types`（契约面只转出事件**类**的命名空间）。
+import type { SessionEvent } from "@deepseek-ai/dsh-session/types";
 import {
   SessionAlreadyExistsError,
   SessionAlreadyOwnedError,

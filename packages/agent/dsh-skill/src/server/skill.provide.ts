@@ -2,7 +2,7 @@ import { provide } from "@morlay/zephyr";
 import { SkillCatalogRow } from "@morlay/dsh-skill";
 import { SkillEndpointDefault } from "./skills.endpoint.ts";
 import { SkillFilesystem } from "@morlay/dsh-skill";
-import { ToolSkill } from "./tool-skill.service.ts";
+import { ToolSkill } from "@morlay/dsh-skill";
 import { SkillDefault } from "@morlay/dsh-skill";
 
 // 技能域一个 Module 装齐：注册表、工具行、`skills` 组的适配行与端点行。

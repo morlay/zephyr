@@ -1,14 +1,14 @@
 // `WorkspaceFilesEndpoint` 的**客户端形态**：只消费、不实现。
 //
-// 六个方法都**显式转发**（不用 `@RemoteClient()` 的生成转发）：这里的 wire 是位置参数
+// 六个方法都**显式转发**（不用 `@RemoteClientDecorator()` 的生成转发）：这里的 wire 是位置参数
 // （`list(sessionId, path)`、`read(sessionId, path, range)` …），而生成转发的 unary 兜底是
 // `invoke('<组>/<方法>', { request: 实参[0] })`——只包第一个实参，其余会丢。
 //
-// 挂载也归它自己（`onInit` 里 `$mount(remoteDescriptorsOf(WorkspaceFilesEndpoint))`）：右栏「文件夹」
+// 挂载也归它自己（`onInit` 里 `$mount({ package, ...remoteDescriptorsOf(WorkspaceFilesEndpoint) })`）：右栏「文件夹」
 // 标签与 `file` 资源 provider 都读 `remote.workspaceFiles`，那一面只有挂上 descriptor 之后才存在。
 //
-// `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
-// 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
+// `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(RemoteClient)`，
+// 而契约被宿主侧共用，宿主没有 `remote` 这个服务）。
 import type {
   WorkspaceByteReadOptions,
   WorkspaceDirectoryListing,
@@ -20,11 +20,11 @@ import type {
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
 } from "@deepseek-ai/dsh-api-workspace-files";
-import type { SessionId } from "@morlay/dsh-session/endpoint";
+import type { SessionId } from "@morlay/dsh-session/contract";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 
 /** `remote.<组名>` 的变更流面：本类只用这一个方法（`invoke` 只回一个值，拿不到逐帧句柄）。 */
@@ -125,10 +125,10 @@ function messageOf(error: unknown): string {
 }
 
 /** `workspaceFiles` 组的客户端契约实例。 */
-@RemoteClient()
+@RemoteClientDecorator()
 export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint implements OnInit {
   /** 转发目标：`remote.workspaceFiles`（`$mount` 之后的调用面）。 */
-  protected readonly remote = inject(Remote);
+  protected readonly remote = inject(RemoteClient);
 
   /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
   protected readonly transport = inject(RemoteTransport);
@@ -147,7 +147,10 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
    */
   async onInit(ctx: Context): Promise<void> {
     try {
-      const dispose = await this.remote.$mount(remoteDescriptorsOf(WorkspaceFilesEndpoint));
+      const dispose = await this.remote.$mount({
+        package: "@morlay/dsh-workspace",
+        ...remoteDescriptorsOf(WorkspaceFilesEndpoint),
+      });
       ctx.effect(() => dispose);
     } catch (error) {
       throw new Error(
@@ -159,17 +162,21 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
     }
   }
   /**
-   * 列一个目录：wire 是 `{ sessionId, path }`（位置实参按 `parameters` 映射成命名参数）。
+   * 列一个目录：wire 是 `{ workspaceFileScopeId: sessionId, path }`（位置实参按 `parameters` 映射成命名参数）。
    * @param sessionId - 会话身份。
    * @param path - 目标路径。
    * @returns 目录清单。
    */
   override async list(sessionId: SessionId, path: string): Promise<WorkspaceDirectoryListing> {
-    return this.checked("list", await this.invoke("list", { sessionId, path }), isDirectoryListing);
+    return this.checked(
+      "list",
+      await this.invoke("list", { workspaceFileScopeId: sessionId, path }),
+      isDirectoryListing,
+    );
   }
 
   /**
-   * 读一段文本：wire 是 `{ sessionId, path, range }`。
+   * 读一段文本：wire 是 `{ workspaceFileScopeId: sessionId, path, range }`。
    * @param sessionId - 会话身份。
    * @param path - 目标路径。
    * @param range - 行窗口。
@@ -182,13 +189,13 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
   ): Promise<WorkspaceFileText> {
     return this.checked(
       "read",
-      await this.invoke("read", { sessionId, path, range }),
+      await this.invoke("read", { workspaceFileScopeId: sessionId, path, range }),
       isFileText,
     );
   }
 
   /**
-   * 读字节：wire 是 `{ sessionId, path, options }`。
+   * 读字节：wire 是 `{ workspaceFileScopeId: sessionId, path, options }`。
    * @param sessionId - 会话身份。
    * @param path - 目标路径。
    * @param options - 字节窗口。
@@ -201,23 +208,27 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
   ): Promise<WorkspaceFileBytes> {
     return this.checked(
       "readBytes",
-      await this.invoke("readBytes", { sessionId, path, options }),
+      await this.invoke("readBytes", { workspaceFileScopeId: sessionId, path, options }),
       isFileBytes,
     );
   }
 
   /**
-   * 文件元信息：wire 是 `{ sessionId, path }`。
+   * 文件元信息：wire 是 `{ workspaceFileScopeId: sessionId, path }`。
    * @param sessionId - 会话身份。
    * @param path - 目标路径。
    * @returns 文件元信息。
    */
   override async stat(sessionId: SessionId, path: string): Promise<WorkspaceFileStat> {
-    return this.checked("stat", await this.invoke("stat", { sessionId, path }), isFileStat);
+    return this.checked(
+      "stat",
+      await this.invoke("stat", { workspaceFileScopeId: sessionId, path }),
+      isFileStat,
+    );
   }
 
   /**
-   * 搜索：wire 是 `{ sessionId, request }`。
+   * 搜索：wire 是 `{ workspaceFileScopeId: sessionId, request }`。
    * @param sessionId - 会话身份。
    * @param request - 查询与范围。
    * @returns 命中结果。
@@ -228,7 +239,7 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
   ): Promise<WorkspaceFileSearchResult> {
     return this.checked(
       "search",
-      await this.invoke("search", { sessionId, request }),
+      await this.invoke("search", { workspaceFileScopeId: sessionId, request }),
       isSearchResult,
     );
   }
@@ -254,6 +265,9 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
 
   /**
    * 一次 unary 调用：端点名由组名（契约上的 `@RemoteGroup`）与方法名拼出，不另写字符串表。
+   *
+   * `args` 的**键**是端点契约声明的那几个（`@RemoteMethod({ parameters })`，如 `workspaceFileScopeId`）：
+   * 宿主侧 `registerRemoteGroup` 按声明逐个取 `args[名字]`，键名对不上就是「每个实参都是 undefined」。
    * @param method - 方法名。
    * @param args - wire 的命名参数。
    * @returns 宿主给的原样值。

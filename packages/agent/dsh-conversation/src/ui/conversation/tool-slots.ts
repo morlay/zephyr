@@ -5,14 +5,14 @@
 import * as UiToolPlugin from "@deepseek-ai/dsh-client-ui-tool/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Remote, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { UiConversation } from "./conversation.token.ts";
 
 @Injectable()
 export class ToolSlots extends fromCordis(UiToolPlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   // 工具卡片（它的子插件）要读 `ctx.uiConversation`：按我们的模式必须是**本行显式注入**的依赖。
   private readonly uiConversation = inject(UiConversation);

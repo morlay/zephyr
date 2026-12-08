@@ -2,7 +2,7 @@
 import * as UiReferencePlugin from "@deepseek-ai/dsh-client-ui-reference/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import {
   fileReferencesGroupName,
@@ -21,7 +21,7 @@ export class ReferenceSlot extends fromCordis(UiReferencePlugin) {
 
   private readonly sessions = inject(SessionController);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly sidebarRight = inject(SidebarRight);
 

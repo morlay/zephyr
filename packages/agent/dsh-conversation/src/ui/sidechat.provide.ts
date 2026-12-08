@@ -15,13 +15,14 @@ import { inject, Injectable, provide, type Context, type ProviderList } from "@m
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
   Locale,
-  Resources,
+  ResourcesClient,
   SidebarRight,
   SidebarRightTabs,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { CommandUiRuntime } from "@morlay/dsh-command/contract";
+import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
+import { UiConversation } from "./conversation/conversation.token.ts";
 
 /** sidechat 的浏览器半行。 */
 @Injectable()
@@ -30,7 +31,7 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly resources = inject(Resources);
+  private readonly resources = inject(ResourcesClient);
 
   private readonly sidebarRight = inject(SidebarRight);
 
@@ -38,7 +39,13 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
 
   private readonly sessions = inject(SessionController);
 
-  private readonly commandUi = inject(CommandUiRuntime);
+  private readonly commandUi = inject(CommandUiClient);
+
+  /**
+   * 会话绑定面：上游那一行用它把子会话的「继承历史折叠」打开/收起（`sidechat` 资源打开时）。
+   * 与同目录其它行一样按令牌注入（它由会话界面那一行发布，名字 `uiConversation`）。
+   */
+  private readonly uiConversation = inject(UiConversation);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {
@@ -49,6 +56,8 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
       sidebarRightTabs: this.sidebarRightTabs,
       sessions: this.sessions,
       commandUi: this.commandUi,
+      // 字面键：上游按 `ctx.uiConversation` 读它。
+      uiConversation: this.uiConversation,
     });
   }
 }

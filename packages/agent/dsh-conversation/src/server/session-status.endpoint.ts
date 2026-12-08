@@ -1,8 +1,8 @@
-// 「会话已读状态」的**宿主半**：上游 `SessionStatusService`（服务名 `sessionStatus`，Remote 命名空间同名）。
+// 「会话已读状态」的**宿主半**：上游 `SessionStatusService`（服务名 `sessionStatus`，RemoteClient 命名空间同名）。
 //
 // 浏览器半（`SessionStatusSlots`）按契约的 descriptor 调 `sessionStatus/follow` 与 `sessionStatus/mark`；
 // 宿主缺这一行时 wire 上是
-// `typert gateway: sessionStatus/follow: no active Remote method exports this endpoint`，
+// `typert gateway: sessionStatus/follow: no active RemoteClient method exports this endpoint`，
 // 界面上表现为「提醒同步不了、请刷新页面重连」。
 //
 // 文件名跟着组名走（判据守「组名 → 三个面的文件名」这条映射）。
@@ -14,9 +14,9 @@
 import { SessionStatusService } from "@deepseek-ai/dsh-client-ui-session-status";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { SessionStatusEndpoint } from "@morlay/dsh-conversation/endpoint";
 
 /**
@@ -28,7 +28,7 @@ import { SessionStatusEndpoint } from "@morlay/dsh-conversation/endpoint";
 export class SessionStatusHost extends fromCordis(SessionStatusEndpoint, SessionStatusService) {
   private readonly remoteAccess = inject(RemoteAccess);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly sessionPersistence = inject(SessionPersistence);
 

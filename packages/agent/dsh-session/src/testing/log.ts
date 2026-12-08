@@ -8,7 +8,8 @@
 // 上游 0.2.3 去掉了 `@deepseek-ai/dsh-llm/brand` 子路径导出。消息 id 的类型从会话事件自己派生：
 // 上游 llm 的 `/host` 面已经有唯一 owner（`@morlay/dsh-agent`），fixtures 不再为这个名字引它。
 // 品牌是纯编译期标记（上游 `brandString` 的实现就是 `value as T`）。
-import { SESSION_FORMAT_VERSION, Session, SessionId, SessionSeq } from "@deepseek-ai/dsh-session";
+import { SESSION_FORMAT_VERSION, SessionId, SessionSeq } from "@deepseek-ai/dsh-session";
+import type { Session } from "@deepseek-ai/dsh-session";
 import type {
   SessionEvent,
   SessionEventMap,

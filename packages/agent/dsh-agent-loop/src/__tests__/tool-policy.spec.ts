@@ -3,10 +3,11 @@
 //
 // 四条行都是「挂在工具调用生命周期上的策略」，不登记工具、也不声明自己的契约：判据只能是
 // 「它们要的依赖真的都在、并且行装得上」——其中 `McpResources` 有自己的服务令牌，用它当证据。
-import { McpResources, ToolRegistry } from "@morlay/dsh-agent";
+import { McpResources } from "@morlay/dsh-agent/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
 import { AgentDirectoryDefault, SystemPromptDefault, ToolRegistryDefault } from "@morlay/dsh-agent";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { provideToolPolicy } from "../server/tool-policy.provide.ts";
+import { provideToolPolicy } from "../tool-policy.provide.ts";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -36,7 +37,7 @@ describe("tool-policy 域", () => {
       const app = await boot();
       // 令牌是**行**（`McpResources`）：上游类只是它包装的实现。
       expect(app.get(McpResources)).toBeDefined();
-      expect(app.get(ToolRegistry)).toBeDefined();
+      expect(app.get(Tools)).toBeDefined();
     },
   );
 });

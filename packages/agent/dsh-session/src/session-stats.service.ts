@@ -5,11 +5,11 @@
 import * as SessionStatsPlugin from "@deepseek-ai/dsh-session-stats";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SessionProjectionStore } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 
 @Injectable()
 export class SessionStatsDefault extends fromCordis(SessionStatsPlugin) {
-  private readonly projections = inject(SessionProjectionStore);
+  private readonly projections = inject(SessionProjections);
 
   override async onInit(ctx: Context): Promise<void> {
     // 上游按 `ctx.sessionProjections` 读；`register` 走的是同一个注册表，这里直接给契约面。

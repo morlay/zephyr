@@ -18,7 +18,7 @@ import {
   ConfigFormsInMemory,
   Locale,
   Slots,
-  UiRendererService,
+  UiRendererClient,
   provideClientConnection,
   provideClientRemote,
   provideLocale,
@@ -203,7 +203,9 @@ function mountPanel(
   const slots = app.get(Slots);
   const locale = app.get(Locale);
   // 面板与工厂都声明 `locale: 'conversation'`：注册一份空字典并由本 spec 切到中文。
-  locale.register("conversation", { zh: {} });
+  // 单语言那一档（上游写明给「不在声明合并表里的命名空间 / 语言包」用）：生成物的两参重载要求
+  // `LocaleNamespaceMap` 里的八套内置语言齐全，这里只要一份空字典。
+  locale.register("conversation", "zh", {});
   locale.setLocale("zh");
   // 根标准源：面板读的全局席位（`useConversation` / `useWorkspaces` / `useSessionStatus` …）都从这里来。
   // 真装配里由各 UI 行经 `slots.provideRoot({ hooks })` 发布；本 spec 给它们的**空投影**。
@@ -269,7 +271,7 @@ function mountPanel(
     },
     ConversationRoot,
   );
-  return app.get(UiRendererService).mount(container);
+  return app.get(UiRendererClient).mount(container);
 }
 
 /**

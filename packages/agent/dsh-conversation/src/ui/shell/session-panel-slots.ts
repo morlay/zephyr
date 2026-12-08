@@ -9,7 +9,7 @@
 import * as UiSessionPanelPlugin from "@deepseek-ai/dsh-client-ui-session-panel/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots, UiResponsiveService } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, Slots, UiResponsiveClient } from "@morlay/zephyr-app/ui";
 
 /** 会话面板行（浏览器半）：声明会话面板区的槽位并渲染 Environment 一节。 */
 @Injectable()
@@ -18,9 +18,9 @@ export class SessionPanelSlots extends fromCordis(UiSessionPanelPlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
-  private readonly uiResponsive = inject(UiResponsiveService);
+  private readonly uiResponsive = inject(UiResponsiveClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

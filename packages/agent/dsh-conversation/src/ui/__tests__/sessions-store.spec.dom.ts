@@ -81,7 +81,7 @@ async function boot(
   const host = new MockHost({ "session/list": listReply }, { ...controlStreams, ...streams });
   const app = await bootstrapApplication({
     providers: [
-      // 真 `Remote`（只换传输）：换装行排在 store 之前，装配期那次目录拉取才走 mock。
+      // 真 `RemoteClient`（只换传输）：换装行排在 store 之前，装配期那次目录拉取才走 mock。
       ...provideClientConnection(
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
@@ -240,10 +240,10 @@ describe("列表里没有的 id 不产生 binding", () => {
       expect(snapshotOf(sessions).byId[SessionId("s2")], "byId 里应当有 s2 的行").toBeDefined();
       // 上游 `binding` 只认**已物化的 scope**（`scopes.get(id)?.binding`）：没 retain 过就是 undefined。
       // 这条钉的是「不编造 binding」——编造会让 `ui-session` 把不存在的会话当 main。
-      expect(sessions.binding("s2")).toBeUndefined();
+      expect(sessions.binding(SessionId("s2"))).toBeUndefined();
       sessions.retain(SessionId("s1"), { source: "gateway" });
-      expect(sessions.binding("s1")).toBeDefined();
-      expect(sessions.binding("s2"), "retain 了 s1 也不该顺带物化 s2").toBeUndefined();
+      expect(sessions.binding(SessionId("s1"))).toBeDefined();
+      expect(sessions.binding(SessionId("s2")), "retain 了 s1 也不该顺带物化 s2").toBeUndefined();
     },
   );
 });

@@ -4,7 +4,7 @@
 // 行的形状同样取自契约（`get` 的返回类型），所以 `Workspace` 的成员变了也会在这里红。
 import { WorkspaceId } from "@deepseek-ai/dsh-workspace";
 import { Injectable } from "@morlay/zephyr";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 
 /** 一行工作区：形状直接取契约 `get` 的返回类型（不另抄一份）。 */
 export type FakeWorkspace = NonNullable<ReturnType<WorkspaceRegistry["get"]>>;
@@ -79,6 +79,9 @@ export class FakeWorkspaceRegistry extends WorkspaceRegistry {
   readonly insertBefore: WorkspaceRegistry["insertBefore"] = async () => [];
 
   readonly archiveSession: WorkspaceRegistry["archiveSession"] = async (): Promise<void> => {};
+
+  /** 归档一个工作区名下的全部会话（契约成员：替身按「没有活跃会话」回空清单）。 */
+  readonly archiveAllSessions: WorkspaceRegistry["archiveAllSessions"] = async () => [];
 
   readonly unarchiveSession: WorkspaceRegistry["unarchiveSession"] = async (): Promise<void> => {};
 

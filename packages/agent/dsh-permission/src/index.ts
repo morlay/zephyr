@@ -1,4 +1,6 @@
-export * from "./contract/index.ts";
+// 包根**不聚合** `./contract`（跨面转出会把宿主实现拖进浏览器 bundle）：契约走 `@morlay/dsh-permission/contract`。
+// 宿主能力服务（`extends fromCordis(<非端点契约>)`）归包根，装配面从 `./server` 取同一个名字。
+export * from "./tool-ask-user.service.ts";
 export * from "./permission-mode.ts";
 // permission 的主面：三个 host 侧契约 + 默认实现与装配模块。
 //

@@ -11,9 +11,8 @@
 // 上游消费方（`ui-settings-models` / `ui-settings-web-search`）读到的就是上游的 wire 形状——我们的宿主
 // 必须按同一形状收参数、回**裸值**，否则会被包第二层（`{ok,value:{ok,value}}`）。
 import type { CredentialInfo } from "@deepseek-ai/dsh-credentials/types";
-import type { AssertCoveredStrict, AssertTrue, AssertWireFace } from "@morlay/zephyr-app/ui";
-import type { AsyncReturn } from "@morlay/zephyr-app/typert";
-import { RemoteGroup, RemoteMethod, groupNameOf } from "@morlay/zephyr-app/remote";
+import type { AssertTrue, AssertWireFace } from "@morlay/zephyr-app/ui";
+import { RemoteGroup, RemoteMethod, groupNameOf } from "@morlay/zephyr-app/contract";
 // 上游宿主类（`CredentialsController`）的形状从 setting 域的契约面取：`settings/*` 端点归它承载，
 // 那一面是上游 `dsh-api-settings-controller` 的唯一本地出口（`import type`，运行期零边）。
 import type { CredentialsController as CredentialsControllerHost } from "@morlay/dsh-setting/contract";
@@ -63,34 +62,15 @@ export class CredentialsEndpoint {
 /**
  * 覆盖守卫：契约对上**宿主类** `CredentialsController` 的 wire 面。
  *
- * 本组没有 `signal`（三个方法都没有取消参数）也没有 lookup 形参，所以投影只有一步 `AsyncReturn`
- * （`set` / `unset` 回 `Promise<void>`，`describe` 回 `Promise<Record<…>>`）。
- */
-/**
- * 上游 `credentials` 这一组的 `@Remote` 方法名（**唯一一处声明**）。
+ * 方法集**不手抄**：形参面 `Pick<…, keyof CredentialsEndpoint>` 就是契约声明的那几个，于是上游给这一组
+ * 加一个 `@Remote`、我们没跟，这条守卫编译期红（手写的字面量联合则一声不响——`subagents/selectModelByUser`
+ * 就是这么漏成 404 的）。反方向（我们多了上游没有的方法）由 `AssertWireFace` 与
+ * `__tests__/remote-contract-methods.spec.ts` 对上游产物的运行期枚举一起守。
  *
- * 为什么要有这个联合：直接在 `Pick` 里写字面量时，「上游多一个 `@Remote`」不会红——`Pick` 只挑
- * 已知的那几个（`subagents/selectModelByUser` 就是这么漏成 404 的）。三份清单要对上：
- * 1. 上游真多一个方法 → 本包 `__tests__/remote-contract-methods.spec.ts` 的运行期枚举红；
- * 2. 加进联合却没实现（或签名不对）→ 下面的覆盖守卫编译期红；
- * 3. 加进契约类却没进联合 → 末尾的反方向守卫编译期红。
- * 本组是上游 `CredentialsController` 的投影（`describe` / `set` / `unset`，三个都没有取消形参）。
+ * 本组三个方法在上游**已经是** `Promise`（`describe` 回 `Promise<Record<…>>`，`set` / `unset` 回
+ * `Promise<void>`），没有 `signal` 也没有 lookup 形参，所以「宿主面 → wire 面」的那两步投影
+ * （`DropParam` / `MapParam` / `AsyncReturn`）在这里都是恒等，不再写进来。
  */
-
-export type CredentialsRemoteMethods = "describe" | "set" | "unset";
-
 export type CredentialsEndpointCovered = AssertTrue<
-  AssertWireFace<
-    Pick<AsyncReturn<CredentialsControllerHost>, CredentialsRemoteMethods>,
-    Pick<CredentialsEndpoint, CredentialsRemoteMethods>
-  >
->;
-
-/**
- * 反方向：契约类的每个成员都必须在 {@link CredentialsRemoteMethods} 里。
- *
- * 少了这一条，往契约类上加方法却不把它放进联合，就会**绕开**上面的守卫（`Pick` 看不到它）。
- */
-export type CredentialsMethodsDeclared = AssertTrue<
-  AssertCoveredStrict<CredentialsEndpoint, Pick<CredentialsEndpoint, CredentialsRemoteMethods>>
+  AssertWireFace<Pick<CredentialsControllerHost, keyof CredentialsEndpoint>, CredentialsEndpoint>
 >;

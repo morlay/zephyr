@@ -20,7 +20,7 @@ import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@mor
 import {
   ConfigForms,
   ClientConnection,
-  Remote,
+  RemoteClient,
   mockTransport,
   provideRemoteTransport,
 } from "@morlay/zephyr-app/ui";
@@ -28,7 +28,7 @@ import {
 import { RemoteDefault } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
-import { Setting } from "@morlay/zephyr-app";
+import { SettingDocumentSource } from "@morlay/zephyr-app";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { SettingsHost } from "../settings-host.ts";
 import { TYPERT_REMOTE as SETTINGS_REMOTE } from "@deepseek-ai/dsh-api-settings-controller/remote";
@@ -72,7 +72,7 @@ interface WireCall {
 }
 
 /**
- * 装整套：宿主（真 `provideSetting` + 真端点）+ 客户端（真 `Remote` 走 mock transport + 真 `SettingsHost`）。
+ * 装整套：宿主（真 `provideSetting` + 真端点）+ 客户端（真 `RemoteClient` 走 mock transport + 真 `SettingsHost`）。
  *
  * `UiThemeSchema` 必须在清单里：`ui-theme` 这个命名空间的 schema 由它的拥有者注册，设置服务面才可能把
  * `value` 算成「schema 默认 ⊕ 用户层」。少了它，宿主会给出**只有用户层**的值（旧文档里只有 `preference`
@@ -108,7 +108,7 @@ async function boot(
   });
   onTestFinished(() => app.dispose().catch(() => {}));
   const handlers = app.get(RemoteHandlers);
-  // 按**实现类**取：`app.get` 认令牌，`RemoteDefault` 与 `Remote` 是同一个令牌，拿到的是同一份实例。
+  // 按**实现类**取：`app.get` 认令牌，`RemoteDefault` 与 `RemoteClient` 是同一个令牌，拿到的是同一份实例。
   const remote = app.get(RemoteDefault);
   const wire: WireCall[] = [];
   // mock server = 真宿主端点：客户端发出的每一帧都打点，再原样打回宿主。
@@ -199,7 +199,7 @@ describe("外观行的写路径", () => {
     async () => {
       const { app, wire, configForms } = await boot();
       // `SettingsHost` 在 `onInit` 里 `$mount` 过一遍；mock transport 换掉后由测试重新 mount。
-      await app.get(Remote).$mount(SETTINGS_REMOTE);
+      await app.get(RemoteClient).$mount(SETTINGS_REMOTE);
 
       const { ctx, rows } = themeContextOf(configForms);
       // 动态调：上游 `apply` 的入参是**插件增强过的** cordis `Context`（`ctx.configForms` 这些由装了它的人
@@ -231,7 +231,7 @@ describe("外观行的写路径", () => {
 
       // ③ 落值：宿主的配置文档里存的是 light（「刷新读回」的前一半）。
       await expect
-        .poll(() => app.get(Setting).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
+        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
         .toEqual({ preference: "light" });
     },
   );
@@ -254,7 +254,7 @@ describe("旧文档 / 首启的字体字段", () => {
       await writeFile(join(root, "settings.toml"), '[ui-theme]\npreference = "dark"\n', "utf8");
 
       const { app, configForms } = await boot(root);
-      await app.get(Remote).$mount(SETTINGS_REMOTE);
+      await app.get(RemoteClient).$mount(SETTINGS_REMOTE);
       const { ctx, rows } = themeContextOf(configForms);
       Reflect.apply(themeApply, undefined, [ctx]);
       const runtime = ctx.get("theme");
@@ -271,7 +271,7 @@ describe("旧文档 / 首启的字体字段", () => {
       appearance.inject(appearance.store.create().actions).setTheme("light");
       await expect.poll(() => runtime.getTheme().preference, { timeout: 5_000 }).toBe("light");
       await expect
-        .poll(() => app.get(Setting).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
+        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
         .toEqual({ preference: "light" });
     },
   );

@@ -1,7 +1,7 @@
 import { provide } from "@morlay/zephyr";
-import { McpResources } from "@morlay/dsh-agent";
-import { RepeatToolReminder } from "../repeat-tool-reminder.service.ts";
-import { TimeoutPolicy } from "../timeout-policy.service.ts";
+import { McpResources } from "@morlay/dsh-agent/contract";
+import { RepeatToolReminder } from "./repeat-tool-reminder.service.ts";
+import { TimeoutPolicy } from "./timeout-policy.service.ts";
 
 // 工具**调用生命周期**上的三条行：重复提醒、调用超时、MCP 资源。
 //

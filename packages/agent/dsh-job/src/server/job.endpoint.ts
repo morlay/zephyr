@@ -3,36 +3,33 @@
 //
 // 组名从契约类继承（`@RemoteGroup()` 不写名字），端点名只有一个 home：`endpoint/job.endpoint.ts`。
 // descriptor 与注册到 wire 的那一步都由装载入口（`provideRemoteGroups()`）按这个类的声明统一做。
-// 上游实例由 `JobControllerRow`（适配行）提供：`fromCordis(...)` 与 `extends JobEndpoint` 都是继承，
-// 只能二选一，所以拆成两行（见那一行的注释）。
+// 上游实例由 `JobControllerRow`（适配行，挂在 `jobController` 契约的令牌上）提供：`fromCordis(...)` 与
+// `extends JobEndpoint` 都是继承，只能二选一，所以拆成两行（见那一行的注释）。
 import type { JobFollowRequest as UpstreamFollowRequest } from "@deepseek-ai/dsh-api-job-controller";
-import { SessionId } from "@morlay/dsh-session/endpoint";
+import type {
+  JobFollowFrame,
+  JobFollowRequest,
+  JobKillRequest,
+  JobKillValue,
+  JobListFrame,
+  JobListRequest,
+} from "@deepseek-ai/dsh-api-job-controller/types";
+import { SessionId } from "@morlay/dsh-session/contract";
 import { inject, Injectable } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
-import { JobControllerRow } from "@morlay/dsh-job";
-import {
-  JobEndpoint,
-  type JobFollowFrame,
-  type JobFollowRequest,
-  type JobKillRequest,
-  type JobKillValue,
-  type JobListFrame,
-  type JobListRequest,
-} from "@morlay/dsh-job/endpoint";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { JobController } from "@morlay/dsh-job/contract";
+import { JobEndpoint } from "@morlay/dsh-job/endpoint";
 
 /** `job` 组的宿主实现。 */
 @RemoteGroup()
 @Injectable()
 export class JobEndpointDefault extends JobEndpoint {
-  /** 上游 `JobController` 的适配行：它的发布面就是那个实例（`list` / `follow` / `kill`）。 */
-  private readonly controller = inject(JobControllerRow);
+  /** 上游 `JobController`（契约令牌 `jobController`）：它的发布面就是这个实例（`list` / `follow` / `kill`）。 */
+  private readonly controller = inject(JobController);
 
   override list(request: JobListRequest, signal: AbortSignal): AsyncIterable<JobListFrame> {
     // wire 上是裸字符串，上游要品牌会话身份：在边界铸一次。
-    return this.controller.list(
-      { sessionId: SessionId(request.sessionId) },
-      signal,
-    );
+    return this.controller.list({ sessionId: SessionId(request.sessionId) }, signal);
   }
 
   override follow(request: JobFollowRequest, signal: AbortSignal): AsyncIterable<JobFollowFrame> {

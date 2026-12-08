@@ -2,10 +2,10 @@
 import { LocalSandboxProvider } from "@deepseek-ai/dsh-sandbox-local";
 import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SandboxProvider } from "@morlay/dsh-sandbox/contract";
+import { Sandbox } from "@morlay/dsh-sandbox/contract";
 
 @Injectable()
-export class SandboxDefault extends fromCordis(SandboxProvider, LocalSandboxProvider) {
+export class SandboxDefault extends fromCordis(Sandbox, LocalSandboxProvider) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }

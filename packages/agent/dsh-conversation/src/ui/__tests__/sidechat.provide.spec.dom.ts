@@ -20,8 +20,10 @@ import {
   SidebarRightTabs,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { CommandUiRuntime } from "@morlay/dsh-command/contract";
+import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
+import { UiConversation } from "../conversation/conversation.token.ts";
+import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 import { provideSidechatUi } from "../sidechat.provide.ts";
 
@@ -43,7 +45,7 @@ async function mount() {
       ...provideSidebarRight(configure(SidebarRightDefault, { onScreenScope: "session" })),
       RightbarSeats,
       {
-        provide: CommandUiRuntime,
+        provide: CommandUiClient,
         useValue: {
           register(contribution: { name: string; ui?: { kind: string } }) {
             commands.push(contribution);
@@ -57,6 +59,14 @@ async function mount() {
         provide: SessionController,
         useValue: { list: { getSnapshot: () => ({ byId: {} }) }, fork: async () => ({}) },
       },
+      // 子会话资源打开时才用（本 spec 不解地址）：只要 `binding()` 给得出折叠开关就够。
+      {
+        provide: UiConversation,
+        useValue: { binding: () => ({ setInheritedHistoryFolded: () => {} }) },
+      },
+      // 上游这一行 `ctx.inject(['remote.sidechat', 'remote.session', …])`：`remote.session` 由会话组的客户端形态
+      // 挂载（它只声明 descriptor，本 spec 不发请求），缺了它这一行会一直待激活、四件注册一件都不跑。
+      SessionEndpointClient,
       ...provideSidechatUi(),
     ],
     timeoutMs: 60_000,

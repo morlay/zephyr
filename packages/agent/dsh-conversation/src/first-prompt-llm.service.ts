@@ -5,8 +5,8 @@ import {
 } from "@deepseek-ai/dsh-session-title-first-prompt-llm";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Llm } from "@morlay/dsh-agent";
-import { SessionStore } from "@morlay/dsh-session";
+import { Llm } from "@morlay/dsh-agent/contract";
+import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionTitle } from "@morlay/dsh-conversation/contract";
 import { plainRecordOf } from "./row-config.ts";
 
@@ -25,7 +25,7 @@ export class SessionTitleLlm extends fromCordis(SessionTitleLlmPlugin) {
 
   llm = inject(Llm);
 
-  sessions = inject(SessionStore);
+  sessions = inject(Sessions);
 
   /**
    * 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。

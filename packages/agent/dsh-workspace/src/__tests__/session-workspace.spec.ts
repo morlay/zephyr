@@ -6,8 +6,7 @@
 import { bootstrapApplication } from "@morlay/zephyr";
 import { RemoteHandlers } from "@morlay/zephyr-app";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { SessionWorkspace } from "@morlay/dsh-session";
-import { SessionId } from "@morlay/dsh-session/endpoint";
+import { SessionWorkspace, SessionId } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { SessionWorkspaceHost } from "../server/session-workspace.host.ts";

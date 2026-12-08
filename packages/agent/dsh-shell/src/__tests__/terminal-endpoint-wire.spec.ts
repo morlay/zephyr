@@ -13,8 +13,7 @@
  */
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { TYPERT as UPSTREAM_TERMINAL_TYPERT } from "@deepseek-ai/dsh-api-terminal-controller/typert";
-import type { RemoteDescriptor } from "@morlay/zephyr-app/remote";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { type RemoteDescriptor, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
 /** 上游宿主贡献里一个方法的最小形状（只取判据要的那几个字段）。 */

@@ -12,7 +12,7 @@ import * as AgentInstructionsPlugin from "@deepseek-ai/dsh-agent-instructions";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { AppEnv } from "@morlay/zephyr-app";
-import { WorkingDirectory, AgentDirectory } from "@morlay/dsh-agent";
+import { Agents, WorkingDirectory } from "@morlay/dsh-agent/contract";
 
 /** 指令链每段的 UTF-8 字节上限（上游 `maxBytes` 必填，schema 没有默认值）。 */
 const MAX_BYTES = 64 * 1024;
@@ -25,7 +25,7 @@ interface AgentInstructionConfig {
 
 @Injectable()
 export class AgentInstruction extends fromCordis(AgentInstructionsPlugin) {
-  agents = inject(AgentDirectory);
+  agents = inject(Agents);
 
   workingDirectory = inject(WorkingDirectory);
 

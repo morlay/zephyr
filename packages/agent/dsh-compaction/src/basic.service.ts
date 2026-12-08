@@ -1,18 +1,17 @@
 import CompactionBasicService from "@deepseek-ai/dsh-compaction-basic";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { CompactionEngine } from "@morlay/dsh-compaction/contract";
-import { Llm } from "@morlay/dsh-agent";
-import { SessionStore } from "@morlay/dsh-session";
-import { TokenMeter } from "@morlay/dsh-session";
+import { Compaction } from "@morlay/dsh-compaction/contract";
+import { Llm } from "@morlay/dsh-agent/contract";
+import { Sessions, TokenMeter } from "@morlay/dsh-session/contract";
 
 @Injectable()
-export class CompactionBasic extends fromCordis(CompactionEngine, CompactionBasicService) {
+export class CompactionBasic extends fromCordis(Compaction, CompactionBasicService) {
   llm = inject(Llm);
 
   tokenMeter = inject(TokenMeter);
 
-  sessions = inject(SessionStore);
+  sessions = inject(Sessions);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

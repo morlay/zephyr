@@ -12,9 +12,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { AgentDirectory, provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideAgent } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import {
   provideSession,
   provideSessionProjection,
@@ -35,7 +37,7 @@ import {
   provideWeb,
   WebServer,
 } from "@morlay/zephyr-app/testing";
-import { TypertGateway } from "@morlay/zephyr-app";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import {
   ClientConnectionDefault,
   Locale,
@@ -103,7 +105,7 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
     onTestFinished(() => host.dispose().catch(() => {}));
     const origin = `http://127.0.0.1:${String(host.get(WebServer).port)}`;
 
-    const handle = await host.get(AgentDirectory).create({
+    const handle = await host.get(Agents).create({
       sessionId: SESSION_ID,
       meta: { cwd: root },
     });
@@ -146,7 +148,7 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
     );
 
     // 浏览器半的 `AgentTeamUi` 自己 $mount 那份 descriptor：等 `remote.agentTeams` 真的发布出来。
-    // `Remote` 契约不列 namespace（它们是按 descriptor 动态挂上去的）：按名字取那一面。
+    // `RemoteClient` 契约不列 namespace（它们是按 descriptor 动态挂上去的）：按名字取那一面。
     const agentTeamsOf = (): AgentTeamsFace | undefined => {
       const face: unknown = Reflect.get(client.get(RemoteDefault), "agentTeams");
       return isAgentTeamsFace(face) ? face : undefined;
@@ -158,7 +160,7 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
     const agentTeams = agentTeamsOf();
 
     const enabledOf = (): boolean =>
-      host.get(SessionProjectionStore).snapshot(session).values["agentTeam"]?.enabled === true;
+      host.get(SessionProjections).snapshot(session).values["agentTeam"]?.enabled === true;
     expect(enabledOf(), "默认关").toBe(false);
 
     const response = await agentTeams?.setEnabled(String(SESSION_ID), true);

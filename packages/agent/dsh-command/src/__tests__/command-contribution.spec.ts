@@ -4,7 +4,8 @@
  * 没有假件：注册表用 `CommandRegistryDefault`（接上游 `CommandRuntime`），目录与执行器用同进程实现
  * （`RegistryCatalog` / `RegistryRunner`），agent 目录由真的 agent 循环兑现。
  */
-import type { CommandInvocation, CommandResult } from "@morlay/dsh-command/server";
+import type { CommandInvocation } from "@deepseek-ai/dsh-commands";
+import type { CommandResult } from "@deepseek-ai/dsh-commands/types";
 import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";

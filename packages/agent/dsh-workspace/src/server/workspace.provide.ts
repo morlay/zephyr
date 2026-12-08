@@ -4,10 +4,13 @@ import { DirectoryPickerNative } from "@morlay/dsh-workspace";
 import { SessionWorkspaceHost } from "./session-workspace.host.ts";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 import { WorkspaceControllerRow } from "./workspace.endpoint.ts";
-import { WorkspaceRemoteHost } from "./workspace-remote.host.ts";
+import { WorkspaceRemoteHost } from "@morlay/dsh-workspace";
 import { Workspace } from "@morlay/dsh-workspace";
 
 // 工作区域的装配面：注册表 + 目录选择 backend + `workspace`/`directoryPicker` 两个 remote 组的上游行。
+//
+// `WorkspaceRemoteHost` 是宿主能力服务（行本体在包根 `src/workspace-remote.service.ts`）：装配清单按名字取它，
+// 与它住哪一面无关。
 export const provideWorkspace = provide([
   Workspace,
   // 目录选择的 backend（上游 `NativeDirectoryPicker` 的 `directoryPicker` 服务）：上游

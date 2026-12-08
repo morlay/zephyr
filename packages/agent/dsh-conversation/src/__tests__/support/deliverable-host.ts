@@ -31,7 +31,7 @@ import { provideShell } from "@morlay/dsh-shell/server";
 import { provideStorage } from "@morlay/dsh-storage";
 import { provideStorageJson } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { provideDeliverables } from "../../server/index.ts";
 

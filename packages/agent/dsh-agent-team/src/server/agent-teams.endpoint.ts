@@ -8,13 +8,12 @@
 //
 // 组名从契约继承（`@RemoteGroup()` 不写名字）：`fromCordis` 的第一参就是契约，令牌与组名都从它来。
 import { TeamService } from "@deepseek-ai/dsh-agent-team";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { SubagentRegistry } from "@morlay/dsh-agent";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { Agents, Subagents } from "@morlay/dsh-agent/contract";
+import { Sessions, SessionProjections } from "@morlay/dsh-session/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { AgentTeamsEndpoint } from "@morlay/dsh-agent-team/endpoint";
 
 /**
@@ -26,15 +25,15 @@ import { AgentTeamsEndpoint } from "@morlay/dsh-agent-team/endpoint";
 @RemoteGroup()
 @Injectable()
 export class TeamServiceDefault extends fromCordis(AgentTeamsEndpoint, TeamService) {
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly persistence = inject(SessionPersistence);
 
-  private readonly projections = inject(SessionProjectionStore);
+  private readonly projections = inject(SessionProjections);
 
-  private readonly subagents = inject(SubagentRegistry);
+  private readonly subagents = inject(Subagents);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

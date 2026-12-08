@@ -127,7 +127,7 @@ interface ProjectionsFace {
  * @returns 读面；binding 不存在时 `undefined`。
  */
 function projectionsOf(sessions: SessionController, id: string): ProjectionsFace | undefined {
-  const binding = sessions.binding(id) as
+  const binding = sessions.binding(SessionId(id)) as
     | { session?: { projections: ProjectionsFace } }
     | undefined;
   return binding?.session?.projections;

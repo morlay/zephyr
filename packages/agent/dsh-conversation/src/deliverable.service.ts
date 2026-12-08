@@ -9,12 +9,12 @@
 // 上游两行都是**函数插件**（`export function apply`，没有 default export）：`fromCordis` 收 namespace。
 import * as WorkspaceChangesPlugin from "@deepseek-ai/dsh-workspace-changes";
 import * as DeliverablesHostPlugin from "@deepseek-ai/dsh-client-ui-deliverables";
-import { FileSystem } from "@morlay/dsh-fs";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox";
-import { SessionQuery } from "@morlay/dsh-session";
-import { SessionControllerService } from "@morlay/dsh-conversation/contract";
-import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
-import { WorkspaceFilesDefault } from "@morlay/dsh-workspace/server";
+import { Fs } from "@morlay/dsh-fs/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
+import { SessionController, SessionQuery } from "@morlay/dsh-session/contract";
+import { WorkspaceChanges } from "@morlay/dsh-conversation/contract";
+import { Subprocess } from "@morlay/dsh-subprocess/contract";
+import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
 import { Connection } from "@morlay/zephyr-app";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -25,10 +25,10 @@ import { fromCordis } from "@morlay/zephyr/compat";
  * 上游 `inject = ['subprocess', 'fs']`：两个都由装配面交进去。
  */
 @Injectable()
-export class WorkspaceChangesDefault extends fromCordis(WorkspaceChangesPlugin) {
-  private readonly subprocess = inject(SubprocessRuntime);
+export class WorkspaceChangesDefault extends fromCordis(WorkspaceChanges, WorkspaceChangesPlugin) {
+  private readonly subprocess = inject(Subprocess);
 
-  private readonly fs = inject(FileSystem);
+  private readonly fs = inject(Fs);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { subprocess: this.subprocess, fs: this.fs });
@@ -47,18 +47,19 @@ export class DeliverablesHostDefault extends fromCordis(DeliverablesHostPlugin) 
 
   private readonly sessionQuery = inject(SessionQuery);
 
-  private readonly sessionController = inject(SessionControllerService);
+  private readonly sessionController = inject(SessionController);
 
-  // 这里要的是**上游服务面**（`WorkspaceFiles` 的读/列/观察），它由沙箱那行的适配行
-  // `WorkspaceFilesDefault` 发布：注入这个令牌拿到的是上游实例本身。wire 那一侧的契约类是
-  // `WorkspaceFilesEndpoint`（`@morlay/dsh-workspace/endpoint`），与本行无关。
-  private readonly workspaceFiles = inject(WorkspaceFilesDefault);
+  // 这里要的是**上游服务面**（`WorkspaceFiles` 的读/列/观察）：注入契约令牌，由沙箱那行的适配行
+  // 实现（`WorkspaceFilesDefault`）。wire 那一侧的契约类是 `WorkspaceFilesEndpoint`
+  // （`@morlay/dsh-workspace/endpoint`），与本行无关。
+  private readonly workspaceFiles = inject(WorkspaceFiles);
 
-  private readonly fs = inject(FileSystem);
+  private readonly fs = inject(Fs);
 
-  private readonly sandboxPolicy = inject(SandboxPolicyService);
+  private readonly sandboxPolicy = inject(SandboxPolicy);
 
-  private readonly workspaceChanges = inject(WorkspaceChangesDefault);
+  /** 同文件另一行发布的契约：注入契约令牌，不注入它自己的实现类。 */
+  private readonly workspaceChanges = inject(WorkspaceChanges);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

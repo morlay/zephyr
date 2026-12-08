@@ -6,7 +6,7 @@
 // 装饰器只写元数据（不碰实例）：读持久化值、mount 上游插件、注册 schema 这三步模板由 `settingRow`
 // 的 mixin 执行，实现类只剩"声明依赖"。
 import { inject, type Context } from "@morlay/zephyr";
-import { Setting as SettingService } from "@morlay/zephyr-app";
+import { SettingDocumentSource } from "@morlay/zephyr-app";
 import { SettingSchema } from "@morlay/zephyr-app";
 import { mergeTree } from "./setting.service.ts";
 import { isSettingDocument } from "./setting-view.ts";
@@ -118,7 +118,7 @@ function isSettingOptions(value: unknown): value is SettingOptions {
 export function settingRow<T extends new (...args: any[]) => object>(Base: T): T {
   class SettingRow extends Base {
     /** 设置文档：这一行的命名空间写着它的配置。 */
-    private readonly setting = inject.optional(SettingService);
+    private readonly setting = inject.optional(SettingDocumentSource);
 
     private readonly schemas = inject(SettingSchema);
 

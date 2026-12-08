@@ -3,8 +3,18 @@
 // 套件**不起装配**：ctx 怎么造、行怎么挂都由调用方给（`createCtx` / `mount` 两个回调），
 // 套件只描述「装配好之后的行为」。用例名与断言是从源包一字不改搬来的。
 import { describe, expect, it } from "vitest";
-import { Session, SessionId, SessionLogOffset, SessionSeq } from "@deepseek-ai/dsh-session";
-import type { SessionEvent } from "@deepseek-ai/dsh-session";
+import {
+  buildSessionHeader,
+  checkSessionLog,
+  SessionId,
+  SessionLogOffset,
+  SessionSeq,
+} from "@deepseek-ai/dsh-session";
+import type { SessionEvent, SessionHeaderMeta } from "@deepseek-ai/dsh-session";
+// 造会话的两半：`SessionData` 在 `dsh-session-data`，`Session` 的**值**在 `dsh-session-store`
+// （`@deepseek-ai/dsh-session` 只是定义包，`Session` 在那里只有类型身份）。
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
 import type { Context as ZephyrContext } from "@morlay/zephyr";
 /** 套件要的那份**落盘句柄**：只声明用到的方法（不 import 落盘实现包的类型，会话域不依赖持久化）。 */
 export interface CoordinatorHandle {
@@ -34,10 +44,41 @@ import { appendLog, meta, oneTurnLog } from "./log.ts";
 /**
  * 套件要的那份 ctx：会话存储 + 落盘（其余成员（`plugin` / `parallel` / `get`）由 zephyr 的 ctx 提供）。
  */
-/** 套件要的那份**会话目录面**：只用到 `create` / `flush`（实现是谁都行）。 */
+/** 套件要的那份**会话目录面**：进账（`enter` + `announce`）与落定（`flush`），实现是谁都行。 */
 export interface CoordinatorSessions {
-  create(id: never, options?: unknown): unknown;
-  flush(session: unknown): Promise<void>;
+  enter(session: Session): () => void;
+  announce(session: Session): void;
+  flush(session: Session): Promise<boolean>;
+}
+
+/** 造一条会话的入参（旧 `sessions.create(id, options)` 的那一份）。 */
+interface CreateSessionOptions {
+  readonly seed?: readonly SessionEvent[];
+  readonly meta?: SessionHeaderMeta;
+  readonly inheritedEventCount?: SessionLogOffset;
+}
+
+/**
+ * 造一条已入账的会话。
+ *
+ * 上游 0.2.3 把「造 + 进账」拆成三步（`SessionData` → `Session.fromData` → `enter` / `announce`），
+ * `sessions.create(id, options)` 那个便捷入口没了；套件按新三步走，对用例仍是一个动作。
+ * @param sessions - 会话目录面。
+ * @param id - 会话 id。
+ * @param options - 种子 / 头信息 / 继承切点。
+ * @returns 已入账、可写的会话。
+ */
+function createSession(
+  sessions: CoordinatorSessions,
+  id: SessionId,
+  options: CreateSessionOptions = {},
+): Session {
+  const header = buildSessionHeader(id, options.meta);
+  const log = checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, "detached");
+  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  sessions.enter(session);
+  sessions.announce(session);
+  return session;
 }
 
 export type CoordinatorContext = ZephyrContext & {
@@ -240,7 +281,7 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const { ctx, fiber } = await freshCtx(fix);
       try {
-        const session = ctx.sessions.create(SessionId("live"), { meta: { cwd: WORK } });
+        const session = createSession(ctx.sessions, SessionId("live"), { meta: { cwd: WORK } });
         send(session, oneTurnLog());
         await ctx.sessions.flush(session);
 
@@ -261,7 +302,7 @@ export function runCoordinatorContract(
         const sessionFiber = await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              session = inner.sessions.create(SessionId("forked-child"), {
+              session = createSession(inner.sessions, SessionId("forked-child"), {
                 seed: oneTurnLog().slice(0, 3),
                 meta: { cwd: WORK, isSeeded: true },
                 inheritedEventCount: SessionLogOffset(3),
@@ -295,7 +336,7 @@ export function runCoordinatorContract(
         const sessionFiber = await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              session = inner.sessions.create(SessionId("delegated-child"), {
+              session = createSession(inner.sessions, SessionId("delegated-child"), {
                 meta: { cwd: WORK, parentSession: SessionId("root"), delegationDepth: 2 },
               });
             },
@@ -318,7 +359,7 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const { ctx, fiber } = await freshCtx(fix);
       try {
-        const session = ctx.sessions.create(SessionId("mutate"), { meta: { cwd: WORK } });
+        const session = createSession(ctx.sessions, SessionId("mutate"), { meta: { cwd: WORK } });
         session.append("turn/start", { turn: 1 });
         const ev = session.append("user/message", userMessageOf("mutate-user", "original"), {
           surfaceOp: "append",
@@ -344,7 +385,7 @@ export function runCoordinatorContract(
       try {
         const seed = oneTurnLog();
 
-        const forked = ctx.sessions.create(SessionId("forked"), { seed, meta: { cwd: WORK } });
+        const forked = createSession(ctx.sessions, SessionId("forked"), { seed, meta: { cwd: WORK } });
         await ctx.sessions.flush(forked);
         const loaded = await readAll(ctx, SessionId("forked"));
 
@@ -364,7 +405,7 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const first = await freshCtx(fix);
       try {
-        const s1 = first.ctx.sessions.create(SessionId("resumed"), { meta: { cwd: WORK } });
+        const s1 = createSession(first.ctx.sessions, SessionId("resumed"), { meta: { cwd: WORK } });
         send(s1, oneTurnLog());
         await first.ctx.sessions.flush(s1);
       } finally {
@@ -374,7 +415,7 @@ export function runCoordinatorContract(
       const second = await freshCtx(fix);
       try {
         const loaded = await readAll(second.ctx, SessionId("resumed"));
-        const s2 = second.ctx.sessions.create(SessionId("resumed"), {
+        const s2 = createSession(second.ctx.sessions, SessionId("resumed"), {
           seed: loaded.events,
           meta: { cwd: WORK },
         });
@@ -397,7 +438,7 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const ctx = coordinatorContextOf(fix.createCtx());
 
-      const session = ctx.sessions.create(SessionId("pre-existing"), { meta: { cwd: WORK } });
+      const session = createSession(ctx.sessions, SessionId("pre-existing"), { meta: { cwd: WORK } });
       session.append("turn/start", { turn: 1 });
       session.append("user/message", userMessageOf("pre-existing-user", "hi"), {
         surfaceOp: "append",
@@ -419,7 +460,7 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const ctx = coordinatorContextOf(fix.createCtx());
       const fiber = await fix.mount(ctx);
-      const session = ctx.sessions.create(SessionId("drain"), { meta: { cwd: WORK } });
+      const session = createSession(ctx.sessions, SessionId("drain"), { meta: { cwd: WORK } });
       session.append("turn/start", { turn: 1 });
       session.append("user/message", userMessageOf("drain-user", "buffered"), {
         surfaceOp: "append",
@@ -445,7 +486,7 @@ export function runCoordinatorContract(
         const firstFiber = await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              first = inner.sessions.create(SessionId("collide"), { meta: { cwd: WORK } });
+              first = createSession(inner.sessions, SessionId("collide"), { meta: { cwd: WORK } });
             },
             { inject: ["sessions"] },
           ),
@@ -458,7 +499,7 @@ export function runCoordinatorContract(
         await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              second = inner.sessions.create(SessionId("collide"), { meta: { cwd: "/other" } });
+              second = createSession(inner.sessions, SessionId("collide"), { meta: { cwd: "/other" } });
             },
             { inject: ["sessions"] },
           ),
@@ -478,7 +519,7 @@ export function runCoordinatorContract(
         const firstFiber = await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              firstSession = inner.sessions.create(SessionId("abandoned"), { meta: { cwd: WORK } });
+              firstSession = createSession(inner.sessions, SessionId("abandoned"), { meta: { cwd: WORK } });
             },
             { inject: ["sessions"] },
           ),
@@ -490,7 +531,7 @@ export function runCoordinatorContract(
         await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              reuse = inner.sessions.create(SessionId("abandoned"), { meta: { cwd: WORK } });
+              reuse = createSession(inner.sessions, SessionId("abandoned"), { meta: { cwd: WORK } });
             },
             { inject: ["sessions"] },
           ),

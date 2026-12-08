@@ -2,7 +2,7 @@
 // do not edit —— 事件由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { AuthorizationSettlement } from "@deepseek-ai/dsh-authorization/types";
-import type { CredentialKey } from "@morlay/zephyr-app/contract";
+import type { CredentialKey } from "@deepseek-ai/dsh-credentials/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `authorization/settled`（@mode emit）。 */

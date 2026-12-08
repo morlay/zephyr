@@ -19,13 +19,15 @@ import { CommandEndpointClient } from "@morlay/dsh-command/ui";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+import { SessionData, SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
+// 造会话的三步（上游 0.2.3 拆开了 `sessions.create`）：数据面 → `Session.fromData` → `enter` / `announce`。
+import { Session } from "@deepseek-ai/dsh-session-store";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideStorageJson } from "@morlay/dsh-storage";
 import { provideStorage } from "@morlay/dsh-storage";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { configure, bootstrapApplication, type App } from "@morlay/zephyr";
 import { AppEnv, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
@@ -33,17 +35,19 @@ import { describe } from "@morlay/dsh-conversation/testing";
 import { expect, test } from "./support/fixtures.ts";
 import { peerOf } from "./support/peers.ts";
 import { argsOf, arrayFieldOf, booleanFieldOf, stringFieldOf } from "./support/wire.ts";
-import { provideTypert, TypertGateway } from "@morlay/zephyr-app";
+import { provideTypert } from "@morlay/zephyr-app";
 import { provideApiSession } from "@morlay/dsh-conversation/server";
 import { provideSessionQuerySqlite } from "@morlay/dsh-session/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
 import { providePermissionFor } from "@morlay/dsh-permission/server";
 import { provideAttachment } from "@morlay/dsh-attachment";
-import { provideUpload } from "@morlay/dsh-upload";
-import { provideWorkingDirectory, WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { Connection, RemoteAccess, RemoteHandlers } from "@morlay/zephyr-app";
+import { provideUpload } from "@morlay/dsh-upload/server";
+import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { Connection, RemoteHandlers } from "@morlay/zephyr-app";
+import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { hostInvokerOf, LocalRemote, publishingTo } from "@morlay/zephyr-app/testing";
+import { hostInvokerOf, LocalRemote } from "@morlay/zephyr-app/testing";
 
 /** 装配结果 + 进程内传输替身（`boot` 挂上去的那一份）。 */
 type BootedApp = App & { readonly remote: LocalRemote };
@@ -112,7 +116,6 @@ async function boot(root: string): Promise<BootedApp> {
       // 装配顺序 = 依赖顺序（适配行的契约面在它自己的 mount 之后才绑上）。
       // 上游 gateway 分派前读 `remoteAccess.decide(...)`（真实实现默认 deny），这里全放行。
       { provide: RemoteAccess, useFactory: () => allowAllAccess() },
-      publishingTo(RemoteAccess, "remoteAccess"),
       { provide: Connection, useFactory: () => fakeConnection() },
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       ...provideTypert(),
@@ -133,7 +136,7 @@ async function boot(root: string): Promise<BootedApp> {
       // 子进程 seam 先装：沙箱的 bash 执行器要它。
       ...provideSubprocess(),
       ...provideShell(),
-      // 沙箱整域（含 `FileSystem` 的实现 `FsSandbox`，`working-directory` 要它）。
+      // 沙箱整域（含 `Fs` 的实现 `FsSandbox`，`working-directory` 要它）。
       ...providePermissionFor("workspace-write"),
       ...provideAgent(),
       // 循环期：要真 agent 工厂。
@@ -179,8 +182,8 @@ function commandClientOf(app: BootedApp): CommandEndpointClient {
 
 /** 会话的某个投影当前值。 */
 function projectionOf(app: App, sessionId: string, key: string): unknown {
-  const projections = app.get(SessionProjectionStore);
-  const session = app.get(SessionStore).get(SessionId(sessionId));
+  const projections = app.get(SessionProjections);
+  const session = app.get(Sessions).get(SessionId(sessionId));
   if (session === undefined) throw new Error(`会话 "${sessionId}" 不在 store 里`);
   const values = (projections.snapshot(session) as { values?: Record<string, unknown> }).values;
   return values?.[key];
@@ -298,7 +301,7 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
 
       // ③ 会话归到那个工作区（侧栏的会话树按工作区的 `sessionIds` 渲染）。
       // 会话的 cwd 落在所选目录（会话 header 是权威；上游 `create` 只写它）。
-      const session = app.get(SessionStore).get(SessionId(String(sessionId)));
+      const session = app.get(Sessions).get(SessionId(String(sessionId)));
       // 上游 `create` 原样记下传进来的 cwd（macOS 的 `/var` 与 `/private/var` 是同一个目录的两种写法），
       // 所以这里比 realpath，而不是比字面量。
       const sessionCwd = session?.header.cwd ?? "";
@@ -366,12 +369,19 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
         // 源会话所在的工作区：目录登记一次，源会话自己挂上去（`create` 那一跳的归属由上面 ② 判）。
         const registry = app.get(WorkspaceRegistry);
         const workspace = await registry.create(tmpdir);
-        const store = app.get(SessionStore);
+        const store = app.get(Sessions);
         const sourceId = SessionId("fork-source");
-        const live = store.create(sourceId, {
-          meta: meta(sourceId, tmpdir),
-          seed: [...turnLog(0, 1), ...turnLog(6, 2)],
-        });
+        // 造会话：数据面（`SessionDataDefault`）建一份落盘支撑的数据 → 实例 → 进账。
+        // **必须走数据面**：`session/fork` 要求源会话的数据由 session data service 支撑
+        // （内存里的 `ArraySessionData` 会让 fork 报 "not backed by a session data service"）。
+        const data = await app
+          .get(SessionData)
+          .create(sourceId, meta(sourceId, tmpdir), {
+            seed: [...turnLog(0, 1), ...turnLog(6, 2)],
+          });
+        const live = Session.fromData(data, { mode: "create" });
+        store.enter(live);
+        store.announce(live);
         await store.flush(live);
         await workspace.attachSession(sourceId);
 

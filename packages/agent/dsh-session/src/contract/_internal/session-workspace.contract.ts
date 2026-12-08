@@ -4,6 +4,9 @@
 // 而 `@morlay/dsh-session` **不能**依赖 `@morlay/dsh-workspace`（后者已依赖前者，反向会成环）。
 // 这里声明「解析目标 + 事后挂载 + 派生后归组」三件事，实现由 workspace 那一侧提供，装配层把它们接起来。
 //
+// 契约归属：本仓自造 —— 上游没有这个服务面（`contextServices` 的 206 个键里没有会话归属/工作区挂载这一条；
+// 这一面存在的原因是**依赖方向**：本包不能依赖 `@morlay/dsh-workspace`，反向会成环）。
+//
 // 本仓自有的端口：上游没有对应的服务名，所以不带 `@Injectable({ name })`。
 import type { SessionId } from "@deepseek-ai/dsh-session";
 import { Injectable } from "@morlay/zephyr";

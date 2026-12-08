@@ -15,7 +15,7 @@
 //
 // **这一份不在本包的 `DOMAINS` 条目里**：`@deepseek-ai/dsh-api-settings-controller` 的 owner 记的是
 // `@morlay/dsh-setting`（`devpackages/contract-generator/src/domains.ts`）。本包 `credentials` 组的上游真源
-// 写在 `src/endpoint/credentials.endpoint.ts:3`（`api/settings-controller/src/credentials.ts:71`），所以比对基准
+// 写在 `src/endpoint/_internal/credentials.endpoint.ts:3`（`api/settings-controller/src/credentials.ts:71`），所以比对基准
 // 就是那一份产物——按 `DOMAINS` 只列本包条目的话，两边都空，双向比对会假绿。
 // 同一个组名在 `dsh-setting` 也有一份契约（`src/endpoint/credentials.endpoint.ts`）：这是「一个 wire 组两份契约」
 // 的现状，本用例只保证**本包这份**与上游逐字相等，不做跨包归并（归并会让本包的绿红取决于别的包）。

@@ -12,13 +12,16 @@ import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionStore } from "@morlay/dsh-session";
+import { SessionLogOffset, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
+import { buildSessionHeader, checkSessionLog } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideTypert } from "@morlay/zephyr-app";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { ToolResultsEndpoint } from "../endpoint/_internal/tool-results.endpoint.ts";
@@ -69,9 +72,13 @@ async function boot(): Promise<App> {
 describe("toolResults/watch 的宿主面", { timeout: 30_000 }, () => {
   test("订阅上了：没有工具结果时首帧是 available:false，取消后流安静结束", async () => {
     const app = await boot();
-    const sessions = app.get(SessionStore);
-    // 真会话（`create` 会把它 enter + announce 进注册表）：作用域解析要它在册。
-    sessions.create(SessionId(SESSION));
+    const sessions = app.get(Sessions);
+    // 真会话（`enter` + `announce` 才进注册表）：作用域解析要它在册。
+    const header = buildSessionHeader(SessionId(SESSION));
+    const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    sessions.enter(session);
+    sessions.announce(session);
 
     const controller = new AbortController();
     const stream = app

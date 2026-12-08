@@ -2,8 +2,12 @@
 //
 // 这里**不装任何 LLM provider**：那是 `@morlay/dsh-agent` 的装配。设置机制（schema 注册表、
 // 配置文档）在 `@morlay/zephyr-app`；各域自己注册自己的设置项（主题、开发者工具偏好、LLM 行）。
-export * from "./contract/index.ts";
+//
+// **不聚合 `./contract`**：包根带的是服务实现与装配函数，都拖宿主依赖；消费方要契约只走
+// `@morlay/dsh-setting/contract`，否则引一次包根就把宿主实现带进前端 bundle。
 export * from "./setting.service.ts";
+// 整份文档读口的适配行（`SettingDocumentSource` → `SettingDefault` 的同一份文档）：装配面要装它。
+export * from "./setting-document.service.ts";
 export * from "./setting-loader.service.ts";
 // `setting-view.ts` 的读写原语（`effectiveValueOf` / `setPath` / `namespaceOf` …）：
 // 宿主侧的端点与别的域都用它们，是这一域公共词汇的一部分。

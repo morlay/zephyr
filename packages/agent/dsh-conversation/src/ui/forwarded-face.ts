@@ -1,7 +1,7 @@
 // 「按属性转发」的面 → 上游生成的那一型面：**唯一**的收窄点。
 //
 // 为什么需要它：上游 `remote.session` / `remote.subagents` 由 typert 从宿主声明生成（几十个成员，
-// 一半是流），我们这边只有两张真面——契约服务（`SessionEndpointClient`）与 `Remote` 上挂着的
+// 一半是流），我们这边只有两张真面——契约服务（`SessionEndpointClient`）与 `RemoteClient` 上挂着的
 // namespace。所以这一层用代理：`get` / `has` 两个陷阱把每一次属性读交给那两张面，target 是一张
 // 空白面、**永不被读**。
 //

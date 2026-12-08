@@ -2,12 +2,12 @@
 import * as UiTrajectoryPlugin from "@deepseek-ai/dsh-client-ui-trajectory/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
 import { UiConversation } from "./conversation.token.ts";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { groupNameOf } from "@morlay/zephyr-app/remote";
+import { groupNameOf } from "@morlay/zephyr-app/contract";
 import { ToolResultsEndpoint } from "@morlay/dsh-conversation/endpoint";
 
 /**
@@ -31,7 +31,7 @@ export class TrajectorySlot extends fromCordis(UiTrajectoryPlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

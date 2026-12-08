@@ -2,12 +2,12 @@
 import { SandboxedFileSystem } from "@deepseek-ai/dsh-fs-sandbox";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { FileSystem } from "@morlay/dsh-fs";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox/contract";
+import { Fs } from "@morlay/dsh-fs/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 
 @Injectable()
-export class FsSandbox extends fromCordis(FileSystem, SandboxedFileSystem) {
-  sandboxPolicy = inject(SandboxPolicyService);
+export class FsSandbox extends fromCordis(Fs, SandboxedFileSystem) {
+  sandboxPolicy = inject(SandboxPolicy);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { sandboxPolicy: this.sandboxPolicy });

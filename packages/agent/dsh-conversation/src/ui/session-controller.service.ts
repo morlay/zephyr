@@ -18,15 +18,15 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { CommandRunner } from "@morlay/dsh-command/contract";
-import { ClientConnection, Remote } from "@morlay/zephyr-app/ui";
+import { ClientConnection, RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import {
   SessionController,
   type SessionCatalogState,
   type SessionRetainHandle,
 } from "@morlay/dsh-conversation/contract";
 import { SessionId, sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { SessionEndpointClient } from "@morlay/dsh-session/ui";
-import { LiveSessionRemotes } from "./remote-session.ts";
+import { LiveSessionRemotes, type SessionFace } from "./remote-session.ts";
+import { subscribePushOf, whenNamespaceOf } from "./remote-namespace.ts";
 import { asUpstreamContext } from "./upstream-context.ts";
 
 /**
@@ -66,10 +66,22 @@ export class SessionControllerDefault extends SessionController implements OnIni
   /** 采纳进令牌表的契约面：`onInit` 里拿到上游 `ClientSessions` 之后填。 */
   [kFace]: unknown;
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
-  /** `session` 组的客户端形态：一元方法与 `control` 流都走它（组名与帧形状的 home 在契约类上）。 */
-  private readonly sessionEndpoint = inject(SessionEndpointClient);
+  /**
+   * `session` 组的调用面（`remote.session`）：一元方法与 `control` 流都走它（组名与帧形状的 home 在契约类上）。
+   *
+   * **不注入 `SessionEndpointClient`**：那是客户端形态（实现类），注入它等于把「谁实现的」写死在消费方。
+   * 这一面由它的 `onInit`（`$mount`）登记，装配清单里它排在本行之前（顺序就是依赖序）；读到就缓存。
+   * @returns 调用面；这一组还没挂上时 `undefined`（最小装配 / 用替身换掉那一行）。
+   */
+  private sessionFaceOf(): SessionFace | undefined {
+    this.face ??= remoteNamespaceOf(this.remote, sessionGroupName());
+    return this.face;
+  }
+
+  /** 缓存下来的 `remote.session` 面（`sessionFaceOf` 第一次读到后填）。 */
+  private face: SessionFace | undefined;
 
   /** `commands.execute` 的真身：我们的命令执行器。 */
   /**
@@ -90,7 +102,7 @@ export class SessionControllerDefault extends SessionController implements OnIni
     this.inner = new ClientSessions(
       asUpstreamContext(ctx),
       new LiveSessionRemotes(
-        () => this.sessionEndpoint,
+        () => this.sessionFaceOf(),
         () => {
           const runner = this.commandRunner;
           if (runner === undefined)
@@ -109,36 +121,44 @@ export class SessionControllerDefault extends SessionController implements OnIni
     // `summaries` 里有没有这个 id（`sessions.retain: unknown session …`）。
     // 不拉的话：侧栏空、`retain` 全失败、主区永远停在 hero。
     //
-    // **等 `session` 组挂上再拉**：`SessionEndpointClient.onInit` 是 async（`await this.remote.$mount(...)`），
-    // 不等的话首次 `session/list` 打在「组还没挂载」上——请求根本发不出去，症状是「首次打开会话列表是空的」，
-    // 而它一直被当成「还没加载」。`openControl()` 用的就是同一条等待。
+    // **`session` 组已经挂上才拉**：`SessionEndpointClient.onInit`（`await this.remote.$mount(...)`）在装配
+    // 清单里排在本行之前，顺序就是依赖序。首次 `session/list` 打在「组还没挂载」上时请求根本发不出去，
+    // 症状是「首次打开会话列表是空的」，而它一直被当成「还没加载」。
+    //
+    // **等这一组挂上再拉**：本行的 `onInit` 是同步的，而挂载行是异步的（装配器到那一行才 `await $mount`），
+    // 微任务级的一次读取常常早于挂载。等不到就作罢（最小装配、或用替身换掉了挂载行）——与旧口径一致：
+    // 那一面永不兑现时目录停在空态，不炸装配、也不打一条会被误读成失败的告警。
     const first = this.inner;
     void (async (): Promise<void> => {
-      await this.remote.whenNamespace(sessionGroupName());
-      // 等挂载期间可能已经卸载（`dispose()` 把 `inner` 清了）：那一份不必再拉。
+      await whenNamespaceOf(this.remote, sessionGroupName());
       if (this.inner !== first) return;
+      if (this.sessionFaceOf() === undefined) return;
       await first.refresh();
+      this.openControl();
+      return undefined;
     })().catch((error: unknown) => {
-      // 宿主没挂 「会话组」 时目录就是空的，保持空态即可，不炸装配。
       console.warn("[sessions] 首次拉取目录失败：%s", String(error));
     });
     // 宿主推的变化要喂给 `ClientSessions` 的 handle*：它自己只在构造里订阅了 manager 的投影，
     // 不接这条线的话侧栏不会跟着 added/removed/status 更新（列表停在首帧）。
     const sessions = this.inner;
     const offs = [
-      this.remote.$on(
+      subscribePushOf(
+        this.remote,
         "api-session/added",
         (summary: Parameters<ClientSessions["handleSessionAdded"]>[0]) => {
           sessions.handleSessionAdded(summary);
         },
       ),
-      this.remote.$on(
+      subscribePushOf(
+        this.remote,
         "api-session/removed",
         (id: Parameters<ClientSessions["handleSessionRemoved"]>[0]) => {
           sessions.handleSessionRemoved(id);
         },
       ),
-      this.remote.$on(
+      subscribePushOf(
+        this.remote,
         "api-session/status",
         (
           id: Parameters<ClientSessions["handleSessionStatus"]>[0],
@@ -166,7 +186,6 @@ export class SessionControllerDefault extends SessionController implements OnIni
       sessions.handleConnected();
       this.openControl();
     });
-    this.openControl();
     ctx.effect(() => () => {
       this.stopControl();
       this.stopGeneration?.();
@@ -198,27 +217,27 @@ export class SessionControllerDefault extends SessionController implements OnIni
   /**
    * 开一条 `session/control` 流（幂等：先停旧的）。
    *
-   * 等的是**这个 namespace**（不是"第一次 `$mount`"）：组是各行分别挂的，
-   * 先挂上的那个与 `session` 组无关；按名字等才不受装配顺序影响。
+   * 面按组名取（`sessionFaceOf()`）：组是各行分别挂的，读**这个** namespace 才不受别的组影响。
+   * 面不在时不开流（最小装配 / 替身换掉了那一行）：与旧口径一致，不静默开一条必失败的流。
    */
   private openControl(): void {
     this.stopControl();
     const sessions = this.inner;
     if (sessions === undefined) return;
+    const face = this.sessionFaceOf();
+    if (face === undefined) return;
     const controller = new AbortController();
     this.stopStream = () => {
       controller.abort();
     };
     void (async (): Promise<void> => {
       try {
-        await this.remote.whenNamespace(sessionGroupName());
-        if (controller.signal.aborted) return;
-        // 契约面把帧声明成裸 `sessionId` + 不透明值（跨端值不引宿主包）；上游 `handleControlFrame`
-        // 要的是 branded 的同一份帧——同一条 wire 的两种声明，这里按上游那一份转一次。
-        const frames = this.sessionEndpoint.control(
-          controller.signal,
-        );
+        const frames = controlOf(face, controller.signal);
         for await (const frame of frames) {
+          if (!isControlFrame(frame)) {
+            console.warn("[sessions] 形状不认识的 control 帧：%o", frame);
+            continue;
+          }
           sessions.handleControlFrame(frame);
         }
       } catch (error) {
@@ -302,11 +321,6 @@ export class SessionControllerDefault extends SessionController implements OnIni
     return this.sessions.sessionOf(ctx);
   }
 
-  get(id: string): ReturnType<SessionController["get"]> {
-    // 契约的入参是裸字符串（wire 上就是这么走的），上游按品牌索引：在这一处铸一次（上游那把 `SessionId()`）。
-    return this.sessions.binding(SessionId(id));
-  }
-
   binding(id: string): ReturnType<SessionController["binding"]> {
     return this.sessions.binding(SessionId(id));
   }
@@ -331,3 +345,50 @@ export class SessionControllerDefault extends SessionController implements OnIni
     return this.sessions.using(target, options, operation);
   }
 }
+
+/** 宿主推的一帧 `session/control`：类型直接取上游 `handleControlFrame` 的入参，不手抄。 */
+type ControlFrame = Parameters<ClientSessions["handleControlFrame"]>[0];
+
+/**
+ * 判一帧是不是 `handleControlFrame` 能吃的东西。
+ *
+ * 只保证「是对象」这一层：帧的字段语义归宿主（`SessionControlFrame` 与宿主是同一份类型），
+ * 宽容度由上游自己判——这里多判一层字段，就会和宿主对「新增字段」的容忍度分叉。
+ * @param value - 流里的一帧。
+ * @returns 能不能当控制帧用。
+ */
+function isControlFrame(value: unknown): value is ControlFrame {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * 判一个值是不是逐帧面（`Symbol.asyncIterator` 在不在）。
+ * @param value - `control(signal)` 的返回值。
+ * @returns 是不是逐帧面。
+ */
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return typeof value === "object" && value !== null && Symbol.asyncIterator in value;
+}
+
+/**
+ * 从 `remote.session` 面上取 `control` 并打开它。
+ *
+ * 面是 `$mount` 之后回落出来的（成员名 → 值），方法在调用点只是一个无签名的可调用值：
+ * 取不到、或返回的不是逐帧面，就当场抛（组没挂上 / 服务端版本不配对），
+ * 不让一条空流把「会话生命周期」停在旧值上。
+ * @param face - `remote.session` 面。
+ * @param signal - 取消信号。
+ * @returns 逐帧面。
+ */
+function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknown> {
+  const control: unknown = Reflect.get(face, "control");
+  if (typeof control !== "function") {
+    throw new Error(`remote.${sessionGroupName()}.control 不存在：服务端版本不配对？`);
+  }
+  const opened: unknown = control.call(face, signal);
+  if (!isAsyncIterable(opened)) {
+    throw new Error(`remote.${sessionGroupName()}.control 没有返回逐帧面：服务端版本不配对？`);
+  }
+  return opened;
+}
+

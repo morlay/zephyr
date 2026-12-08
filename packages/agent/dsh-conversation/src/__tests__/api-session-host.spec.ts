@@ -20,21 +20,21 @@ import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideStorageJson } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideStorage } from "@morlay/dsh-storage";
-import { provideUpload } from "@morlay/dsh-upload";
-import { provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideUpload } from "@morlay/dsh-upload/server";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import {
   AppEnv,
   ClientConnection,
   Connection,
-  RemoteAccess,
-  TypertGateway,
   type AppEnvValues,
   provideApiGateway,
+  provideRemoteGroups,
 } from "@morlay/zephyr-app";
+import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
 import { provideTypert } from "@morlay/zephyr-app";
 import { bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
-import { FakeConnectionHost, publishingTo } from "@morlay/zephyr-app/testing";
+import { FakeConnectionHost } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { provideApiSession } from "../server/api-session.provide.ts";
@@ -136,8 +136,9 @@ async function boot(): Promise<App> {
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       // `provideApiGateway()` 已含 `RemoteHandlersDefault`：不能再并列一条（同名服务重复注册）。
       ...provideApiGateway(),
+      // 端点描述的装载入口（`@RemoteGroup` → 执行面 + SRC 标记）：自研组没有它一个端点都不在图里。
+      ...provideRemoteGroups(),
       { provide: RemoteAccess, useFactory: () => allowAllAccess() },
-      publishingTo(RemoteAccess, "remoteAccess"),
       { provide: ClientConnection, useFactory: () => new FakeConnection() },
       // 上游浏览器行按 `ctx.connection` 严格读：把浏览器面按那个名字发布。
       // 装了 upload 行：它构造期往**宿主**连接登记路由，所以宿主面也要有。
@@ -189,4 +190,31 @@ describe("上游会话端点经自研 discovery", () => {
       items: expect.any(Array),
     });
   });
+
+  test(
+    "`fileReferences/list` 也被导出（丢登记就回 `invocation-unavailable`）",
+    { timeout: 20_000 },
+    async () => {
+      const app = await boot();
+      const gateway = app.get(TypertGateway);
+      // 判据是**端点解析得到**：`agentId` 故意给一个不存在的会话，业务上该停在宿主行自己的报错，
+      // 而不是「没人导出这个端点」——后者是这一组没被装载入口认领的症状。
+      const failure: unknown = await gateway
+        .invoke({
+          namespace: "fileReferences",
+          method: "list",
+          args: { agentId: "no-such-session", query: "" },
+          peer: peerOf(app),
+        })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      const message = failure instanceof Error ? failure.message : String(failure);
+      expect(message, "解析不到就退回 invocation-unavailable——那就是没人认领").not.toContain(
+        "invocation-unavailable",
+      );
+      expect(message, "调到了宿主行才会看到这句").toContain("没有对应的活跃 agent");
+    },
+  );
 });

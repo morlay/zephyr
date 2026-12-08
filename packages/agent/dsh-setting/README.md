@@ -5,7 +5,7 @@
 
 ## 用法
 
-- 导出：`SettingDeclaration` / `settingRow`（设置项声明与挂载模板）与 `SettingDefault`（`Setting` 服务的默认实现）、`diffTree` / `mergeTree`（用户层与下沿互逆的一对）；`Setting` 契约本身在 `@morlay/zephyr-app`，`./contract` 整份转出那一面。
+- 导出：`SettingDeclaration` / `settingRow`（设置项声明与挂载模板）与 `SettingDefault`（`Settings` 服务的默认实现）、`diffTree` / `mergeTree`（用户层与下沿互逆的一对）。两份契约都在 `@morlay/zephyr-app`：投影面 `Settings`（生成物，上游 `SettingsForms` 的 8 个成员）与本仓另立的整份文档读口 `SettingDocumentSource`（`snapshot()`，由本包的 `SettingDocumentDefault` 桥接同一份文档）。`./contract` 整份转出那一面。
 - 装配函数：`provideSetting()`（`./server`）；`settings/*` 的两端形状（组名、deps 键、方法名）在 `./endpoint`。
 - 本包**不装任何 LLM provider**：那是 agent 域的装配。本包也不拥有装配清单。
 
@@ -40,7 +40,7 @@ provider（如 `llm-pi-ai` 的路由）在设置页永远是「未配置」、�
 
 ## 用户层只存 diff
 
-`snapshot()` 与落盘的那份文档里，每个命名空间只有**相对 `schema 默认 ⊕ 装配层 base` 的差异**，不是整份生效值。
+`SettingDocumentSource.snapshot()` 与落盘的那份文档里，每个命名空间只有**相对 `schema 默认 ⊕ 装配层 base` 的差异**，不是整份生效值。
 
 - **写**：`update` / `replace` / `mutate` 交进来的都是整段生效值，落盘前减掉下沿（`SettingDefault` 的 `storedSection`）。
   减到空 ⇒ 把该命名空间从文档里删掉，不留 `{}`（上游 `removable` / `draft.user` 按「有没有这个键」判断）。

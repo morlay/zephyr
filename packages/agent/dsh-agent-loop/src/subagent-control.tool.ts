@@ -2,16 +2,16 @@
 import * as ToolSubagentControlPlugin from "@deepseek-ai/dsh-tool-subagent-control";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { AgentDirectory, ToolRegistry } from "@morlay/dsh-agent";
-import { SubagentRegistry } from "@morlay/dsh-agent/contract";
+import { Agents, Tools } from "@morlay/dsh-agent/contract";
+import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
 export class ToolSubagentControl extends fromCordis(ToolSubagentControlPlugin) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
-  subagents = inject(SubagentRegistry);
+  subagents = inject(Subagents);
 
-  agents = inject(AgentDirectory);
+  agents = inject(Agents);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

@@ -7,7 +7,7 @@
 import * as UiDeliverablesPlugin from "@deepseek-ai/dsh-client-ui-deliverables/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ConfigForms, Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { ConfigForms, Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 // 交付物行住在 deliverables 域（上游 `ui-deliverables` 归这里）；它注册进的是**会话界面**的槽位，
 // 那两个端口与对话装配令牌由会话域的 ui 面导出（deliverables → session 单向）。
 import { SidebarRight, SidebarRightTabs } from "./ports.ts";
@@ -23,7 +23,7 @@ export class DeliverablesSlots extends fromCordis(UiDeliverablesPlugin) {
 
   private readonly uiConversation = inject(UiConversation);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly sidebarRightTabs = inject(SidebarRightTabs);
 

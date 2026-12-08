@@ -5,7 +5,7 @@ import { PermissionDefault } from "@morlay/dsh-permission";
 import { UserQuestionQueueDefault } from "@morlay/dsh-permission";
 import { UserQuestionsEndpointDefault } from "./user-questions.endpoint.ts";
 import { PermissionPresetsEndpointDefault } from "./permission-presets.endpoint.ts";
-import { ToolAskUser } from "./tool-ask-user.service.ts";
+import { ToolAskUser } from "@morlay/dsh-permission";
 
 /**
  * 权限域的五行。默认档位 `workspace-write`。

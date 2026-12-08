@@ -8,7 +8,9 @@
 //
 // 为什么整组声明住契约面：`@AgentScoped()` 是**两端共用**的声明词汇，包根（`src/agent-scope.ts`）反过来
 // 转出这里——契约面够包根（`contract→root`）在面矩阵里是红，包根够契约面才是允许的那条边。
-// 键与两个实现类跟着声明一起在这里：`AgentScopedRowsDefault` 要那个不导出的键，键不出去。
+//
+// 契约归属：本仓自造 —— 上游没有这个服务面（「按 agent 装一组行」是本仓装配器的能力，上游只有
+// `AgentSetup` 的 `agentCtx`，没有把它接成一组的服务）。
 import { inject, Injectable, ScopedRows, type Context } from "@morlay/zephyr";
 
 /**

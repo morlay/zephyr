@@ -13,7 +13,7 @@
 import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { CommandRunner } from "@morlay/dsh-command/contract";
-import type { CommandExecuteValue } from "@morlay/dsh-command/contract";
+import type { CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
 import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -174,9 +174,9 @@ class RecordingCommandRunner extends CommandRunner {
   readonly calls: { sessionId: string; name: string; input?: string }[] = [];
 
   /** 下一次执行要回的结算值（默认成功）。 */
-  outcome: CommandExecuteValue["result"] = { kind: "success" };
+  outcome: CommandExecution["result"] = { kind: "success" };
 
-  async run(sessionId: SessionId, name: string, input?: string): Promise<CommandExecuteValue> {
+  async run(sessionId: SessionId, name: string, input?: string): Promise<CommandExecution> {
     this.calls.push({ sessionId, name, ...(input === undefined ? {} : { input }) });
     return { commandId: CommandId(`command-${this.calls.length}`), result: this.outcome };
   }
@@ -242,7 +242,7 @@ async function boot(): Promise<{
     providers: [
       { provide: CommandRunner, useValue: runner },
       { provide: ClientConnection, useFactory: () => new FakeConnection() },
-      // 真 `Remote` + 真 `SessionEndpointClient`（本 spec 只换传输）：分派、`whenNamespace`、
+      // 真 `RemoteClient` + 真 `SessionEndpointClient`（本 spec 只换传输）：分派、`whenNamespace`、
       // `faceOf` 包装、`remote.session` 的发布都照真跑。
       ...provideClientRemote(),
       { provide: MockHost, useValue: host },
@@ -278,7 +278,7 @@ function permissionFrame(seq: number, preset: string, type = "projection"): unkn
  * @returns 读面；binding 不存在时 `undefined`。
  */
 function seatFaceOf(sessions: SessionController) {
-  const binding = sessions.binding("s1");
+  const binding = sessions.binding(SessionId("s1"));
   // `SessionBinding` 是上游的类型：`session` 那一面按字段判过再取（缺它就是还没物化）。
   const session = recordFieldOf(binding, "session");
   const projections = recordFieldOf(session, "projections");
@@ -346,7 +346,7 @@ describe("sessions 行的目录与 binding", () => {
       service.retain(SessionId("s1"), { source: "gateway" });
       // 契约面把 `binding` 标成 `unknown`（本装配不承诺上游 `SessionBinding` 的完整面）：
       // 这里按上游真形状收窄一次，断言读的就是 `binding().session.command`。
-      const binding = service.binding("s1") as
+      const binding = service.binding(SessionId("s1")) as
         | { session?: { command(line: string): Promise<unknown> } }
         | undefined;
       expect(binding, "有目录行就必须有 binding（否则权限 chip 早退）").toBeDefined();
@@ -371,7 +371,7 @@ describe("sessions 行的目录与 binding", () => {
       // 注册表认得这条命令（`matched` 为真）但处理器结算成失败——例如 preset 名不在目录里。
       runner.outcome = { kind: "error", text: 'unknown preset "read-only"' };
 
-      const binding = service.binding("s1") as
+      const binding = service.binding(SessionId("s1")) as
         | {
             session?: {
               command(
@@ -397,7 +397,7 @@ describe("sessions 行的目录与 binding", () => {
       const service = app.get(SessionController);
       // 目录行存在 → 建 binding 时就会开 follow（`startFollow`）。
       service.retain(SessionId("s1"), { source: "gateway" });
-      const binding = service.binding("s1");
+      const binding = service.binding(SessionId("s1"));
       const eventSource = recordFieldOf(binding, "eventSource");
       expect(eventSource, "binding 必须带事件源").toBeDefined();
       // 让 fake 的 follow 推一帧 `{ type:'event', event }`（与宿主侧发的形状一致）。
@@ -506,6 +506,6 @@ describe("sessions 行的目录与 binding", () => {
   test("目录里没有的 id 不给 binding（主区因此能停在 hero）", { timeout: 20_000 }, async () => {
     const { app } = await boot();
     const service = app.get(SessionController);
-    expect(service.binding("nope")).toBeUndefined();
+    expect(service.binding(SessionId("nope"))).toBeUndefined();
   });
 });

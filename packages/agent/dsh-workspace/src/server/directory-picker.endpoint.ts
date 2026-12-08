@@ -4,21 +4,22 @@
 // 三个动词全注册（`native` backend 只服务 `pick`，`list` / `createDirectory` 由上游 controller 按
 // capability 拒绝 `directory-picker/unavailable`——不近似、不隐藏），应答是**裸值**
 // （客户端的 `remote.<组>` 面按 `result.ok` 解；「取消选择」是 `null`，也是成功）。
+//
+// 注入的是**契约**（`DirectoryPickerController`）：实现类（`DirectoryPickerControllerRow`，包根那条
+// 适配行）只出现在装配清单里。
 import type { DirectoryListing } from "@deepseek-ai/dsh-api-workspace-controller/types";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { DirectoryPickerController } from "@morlay/dsh-workspace/contract";
 import { DirectoryPickerEndpoint } from "@morlay/dsh-workspace/endpoint";
-import {
-  DirectoryPickerControllerRow,
-  isDirectoryPickerHostFace,
-} from "./directory-picker.host.ts";
+import { isDirectoryPickerHostFace } from "@morlay/dsh-workspace";
 
 /** `directoryPicker` 组的宿主实现。 */
 @RemoteGroup()
 @Injectable()
 export class DirectoryPickerEndpointRow extends DirectoryPickerEndpoint implements OnInit {
   /** 上游 controller 的适配行发布的就是 `DirectoryPickerController`（那三个动词）。 */
-  private readonly controller = inject(DirectoryPickerControllerRow);
+  private readonly controller = inject(DirectoryPickerController);
 
   onInit(): void {
     // 装配期就报「上游 controller 与 wire 面不同步」，而不是等第一次请求炸成

@@ -6,12 +6,13 @@
 import type { SidebarRightTabRegistry } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 import {
-  ContextMenus,
-  ILayout,
+  ContextMenusClient,
+  LayoutClient,
   Locale,
-  Shortcuts,
+  ShortcutsClient,
   Slots,
-  SidebarRightRow,
+  SidebarRight,
+  SidebarRightSurfaces,
   SidebarRightTabs,
   SidebarRightTabsHandle,
 } from "@morlay/zephyr-app/ui";
@@ -68,7 +69,7 @@ function tabIdOf(key: string): TabId {
 /**
  * 裸字符串 → 上游 `PaneId`。
  *
- * 反向的一跳：我们的 `SidebarRightRow.measureRoom` 只声明了 `(paneId: string) => boolean`（框架层不认识
+ * 反向的一跳：我们的 `SidebarRightSurfaces.measureRoom` 只声明了 `(paneId: string) => boolean`（框架层不认识
  * dockkit 的 id），而上游判据收品牌化的 `PaneId`；控制器喂进来的正是布局里的 pane id，所以铸一次。
  * @param paneId - 从布局取到的 pane id。
  * @returns 品牌化后的 pane 身份。
@@ -85,7 +86,14 @@ const NS = "sidebarRight";
 export class RightbarSeats implements OnInit, OnDispose {
   private readonly slots = inject(Slots);
 
-  private readonly row = inject(SidebarRightRow);
+  /** 投影面（上游 `sidebarRight` 控制器）：`mounted` / `close` / `openTab` / `tabDomain` 这些上游成员。 */
+  private readonly row = inject(SidebarRight);
+
+  /**
+   * 本层扩展面（`surfaceOf` / `measureRoom` / `reportAutoFullscreen`）：上游控制器面上没有这三个，
+   * 它们是另立的独立契约（红线④方向②），由框架的适配行桥接同一份控制器实例。
+   */
+  private readonly surfaces = inject(SidebarRightSurfaces);
 
   /** 类型注册面（上游投影）：注册 / 清单 / 订阅 / `guide` / `get` 都从它读。 */
   private readonly tabs = inject(SidebarRightTabs);
@@ -107,11 +115,13 @@ export class RightbarSeats implements OnInit, OnDispose {
 
   private readonly locale = inject(Locale);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
-  private readonly layout = inject(ILayout);
+  /** 布局面（上游 `ILayout` 的投影）：右栏的两个呈现动作 `openRightbar` / `closeRightbar` 在契约上。 */
+  private readonly layout = inject(LayoutClient);
 
-  private readonly contextMenus = inject(ContextMenus);
+
+  private readonly contextMenus = inject(ContextMenusClient);
 
   /** 每个会话一个独立视图（reference 的 retain/release 由它管）。 */
   private views: SidebarSessionViews | undefined;
@@ -150,7 +160,7 @@ export class RightbarSeats implements OnInit, OnDispose {
     ...this.storeHandle,
     create: (scopeKey?: string) => {
       if (scopeKey === undefined) return this.storeHandle.create();
-      const adopted = this.row.surfaceOf(scopeKey);
+      const adopted = this.surfaces.surfaceOf(scopeKey);
       if (adopted === undefined) return this.storeHandle.create(scopeKey);
       return {
         ...adopted,
@@ -225,7 +235,7 @@ export class RightbarSeats implements OnInit, OnDispose {
                 measureRoom: (canSplitPane) => {
                   // 上游判据的入参是品牌化的 `PaneId`，我们的契约只声明了 `string`（框架层不认识 dockkit 的 id）：
                   // 控制器拿到的 pane id 本来就来自布局，所以这里按上游那把 `brandString` 铸一次再交回去。
-                  this.row.measureRoom(sessionId, (paneId) => canSplitPane(paneIdOf(paneId)));
+                  this.surfaces.measureRoom(sessionId, (paneId) => canSplitPane(paneIdOf(paneId)));
                 },
                 hooks: {
                   contextMenuTarget: this.contextMenus.active,
@@ -351,7 +361,7 @@ export class RightbarSeats implements OnInit, OnDispose {
       // 控制器真的读这个值：`toggleFullscreen` 判「是不是已经全屏」时走 `host.autoFullscreen()`
       // （上游 `service.ts:777`）。写 no-op 就等于那条判定永远按 `false` 走。
       reportAutoFullscreen: (value) => {
-        this.row.reportAutoFullscreen(value);
+        this.surfaces.reportAutoFullscreen(value);
       },
       openTab: (kind, options) => {
         this.row.openTab(kind, options);

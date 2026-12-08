@@ -1,9 +1,8 @@
-import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { bootstrapApplication, Injectable, configure, without } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import type { SessionId } from "@morlay/dsh-session/endpoint";
-import { CommandRunner } from "@morlay/dsh-command/contract";
-import type { CommandEntry, CommandExecuteValue } from "@morlay/dsh-command/contract";
+import type { CommandDescriptor, CommandExecution } from "@deepseek-ai/dsh-commands/types";
+import { CommandRunner, commandIdOf } from "@morlay/dsh-command/contract";
 import { CommandPaletteStore, RemoteCommandRunner, provideCommandUi } from "@morlay/dsh-command/ui";
 import {
   ClientConnectionDefault,
@@ -12,7 +11,7 @@ import {
 } from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 
-const ENTRIES: readonly CommandEntry[] = [
+const ENTRIES: readonly CommandDescriptor[] = [
   { name: "model", description: "切换模型" },
   { name: "compact", description: "压缩上下文" },
   { name: "help", description: "帮助" },
@@ -28,9 +27,9 @@ const ENTRIES: readonly CommandEntry[] = [
 class FakeRunner extends CommandRunner {
   readonly ran: string[] = [];
 
-  async run(_sessionId: SessionId, name: string): Promise<CommandExecuteValue> {
+  async run(_sessionId: SessionId, name: string): Promise<CommandExecution> {
     this.ran.push(name);
-    return { commandId: CommandId(`command-${this.ran.length}`), result: { kind: "success" } };
+    return { commandId: commandIdOf(`command-${this.ran.length}`), result: { kind: "success" } };
   }
 }
 
@@ -112,9 +111,10 @@ describe("命令弹层 store", () => {
       ]);
       expect(state.selected).toBe(0);
       // 目录是**经 wire** 来的：会话 id 必须原样出现在 `commands/list` 的参数里
-      // （以前 `FakeCatalog.list()` 不接收它，这条协议细节没有任何判据）。
+      // （键是契约声明的 `agentId`——上游 `scope.wire` 的名字；以前 `FakeCatalog.list()` 不接收它，
+      // 这条协议细节没有任何判据）。
       expect(
-        calls.map((call) => call.args?.["sessionId"]),
+        calls.map((call) => call.args?.["agentId"]),
         "`commands/list` 要带会话 id",
       ).toEqual(["s1"]);
     } finally {

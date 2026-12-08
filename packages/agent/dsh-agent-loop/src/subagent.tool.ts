@@ -8,19 +8,20 @@
 import * as ToolSubagentPlugin from "@deepseek-ai/dsh-tool-subagent";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SystemPrompt, ToolRegistry } from "@morlay/dsh-agent";
-import { SessionProjectionStore } from "@morlay/dsh-session";
-import { SubagentRegistry } from "@morlay/dsh-agent/contract";
+import { SystemPrompt } from "@morlay/dsh-agent/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
+import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
 export class ToolSubagent extends fromCordis(ToolSubagentPlugin) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
-  subagents = inject(SubagentRegistry);
+  subagents = inject(Subagents);
 
   systemPrompt = inject(SystemPrompt);
 
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

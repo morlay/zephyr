@@ -2,7 +2,7 @@ import { provide } from "@morlay/zephyr";
 import { SettingEndpointDefault } from "./settings.endpoint.ts";
 import { SettingLoader } from "@morlay/dsh-setting";
 import { SettingSchema } from "@morlay/zephyr-app";
-import { SettingDefault } from "@morlay/dsh-setting";
+import { SettingDefault, SettingDocumentDefault } from "@morlay/dsh-setting";
 
 // setting 的装配面：**机制**（IO + 注册表 + 文档 + 端点）。
 //
@@ -16,7 +16,9 @@ export const provideSetting = provide([
   SettingSchema,
   // 配置文档（`<dataDir>/settings.toml`）。
   SettingDefault,
+  // 整份文档的读口（本仓自造的契约，红线④）：桥接上面那份文档，消费方是端点 / `@Setting` / `dsh-permission`。
+  SettingDocumentDefault,
   // 配置文档的 wire 面（`settings/*` 与 `credentials/*` 两组都在这份上游 descriptor 里，
-  // 归这一行的 `@RemoteGroup` 声明）。
+  // 绑定归契约 `endpoint/settings.endpoint.ts`；这一行只声明「组名从契约继承」）。
   SettingEndpointDefault,
 ]);

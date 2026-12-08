@@ -1,7 +1,7 @@
 /**
- * shell 域的真装配：`provideShell()` 装的是**上游 shell 环境注册表**（`ShellEnvRegistry`），经 `fromCordis` 接管。
+ * shell 域的真装配：`provideShell()` 装的是**上游 shell 环境注册表**（`ShellEnv`），经 `fromCordis` 接管。
  *
- * 本包**不提供** `ShellExecutor` 的实现：那个契约由沙箱域的行（`BashSandbox`）兑现，这里只声明。
+ * 本包**不提供** `Shell` 的实现：那个契约由沙箱域的行（`BashSandbox`）兑现，这里只声明。
  * 这条边界是本文件的第一条用例——执行器一旦被误装进基础清单，两个域就会在同一个 scope 上争一个令牌。
  *
  * **子进程运行时不在这里**：上游 `@deepseek-ai/dsh-subprocess` 是独立包，本仓对应 `@morlay/dsh-subprocess`
@@ -13,7 +13,8 @@ import type { DshEnvironmentKey } from "@deepseek-ai/dsh-shell";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { ShellEnvDefault, ShellEnvRegistry, ShellExecutor } from "../index.ts";
+import { Shell, ShellEnv } from "../contract/index.ts";
+import { ShellEnvDefault } from "../index.ts";
 import { provideShell, provideTerminal } from "../server/index.ts";
 
 /** 起本域的基础装配（只用 `provideShell()`：终端那份清单要沙箱策略与工作目录，不在这里）。 */
@@ -39,18 +40,18 @@ describe("shell 域的基础装配", () => {
     expect(provideShell()).toEqual([ShellEnvDefault]);
   });
 
-  test("`ShellExecutor` 在本包只有声明：基础清单与终端清单都不提供它", () => {
-    expect(provideShell()).not.toContain(ShellExecutor);
-    expect(provideTerminal()).not.toContain(ShellExecutor);
+  test("`Shell` 在本包只有声明：基础清单与终端清单都不提供它", () => {
+    expect(provideShell()).not.toContain(Shell);
+    expect(provideTerminal()).not.toContain(Shell);
     // 契约是纯声明：原型上没有自己的方法实现（实现由沙箱域的行给）。
-    expect(Object.getOwnPropertyNames(ShellExecutor.prototype)).toEqual(["constructor"]);
+    expect(Object.getOwnPropertyNames(Shell.prototype)).toEqual(["constructor"]);
   });
 });
 
-describe("shell 环境注册表（`ShellEnvRegistry`）", () => {
+describe("shell 环境注册表（`ShellEnv`）", () => {
   test("登记后出现在枚举里，注销后消失", { timeout: 20_000 }, async () => {
     const app = await boot();
-    const shellEnv = app.get(ShellEnvRegistry);
+    const shellEnv = app.get(ShellEnv);
 
     const dispose = shellEnv.register(
       contributor("dsh-spec-alpha", "DSH_SPEC_ALPHA", "测试用的环境事实"),
@@ -67,7 +68,7 @@ describe("shell 环境注册表（`ShellEnvRegistry`）", () => {
 
   test("同名贡献者重复登记直接抛错", { timeout: 20_000 }, async () => {
     const app = await boot();
-    const shellEnv = app.get(ShellEnvRegistry);
+    const shellEnv = app.get(ShellEnv);
 
     shellEnv.register(contributor("dsh-spec-dup", "DSH_SPEC_DUP_1", "第一个"));
     expect(() =>
@@ -77,7 +78,7 @@ describe("shell 环境注册表（`ShellEnvRegistry`）", () => {
 
   test("一个键被两个贡献者声明直接抛错（报出谁是 owner）", { timeout: 20_000 }, async () => {
     const app = await boot();
-    const shellEnv = app.get(ShellEnvRegistry);
+    const shellEnv = app.get(ShellEnv);
 
     shellEnv.register(contributor("dsh-spec-owner", "DSH_SPEC_SHARED", "先占"));
     expect(() =>
@@ -89,7 +90,7 @@ describe("shell 环境注册表（`ShellEnvRegistry`）", () => {
     const app = await boot();
     await expect(
       Promise.resolve().then(() =>
-        app.get(ShellEnvRegistry).register(contributor("dsh-spec-reserved", "DSH_HOME", "想抢内置键")),
+        app.get(ShellEnv).register(contributor("dsh-spec-reserved", "DSH_HOME", "想抢内置键")),
       ),
     ).rejects.toThrow(/reserved key/);
   });

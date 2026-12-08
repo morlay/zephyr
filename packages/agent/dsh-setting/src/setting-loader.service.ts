@@ -61,7 +61,7 @@ export class SettingLoader implements OnInit, OnDispose {
   /**
    * 文档路径：数据根下的 `settings.toml`（与 sessions / credentials 同一层）。
    *
-   * 公开是给服务面 `Setting.documentPath` 用的：路径只有一个 home（这里），别处不再拼第二份。
+   * 公开是给服务面 `Settings.documentPath` 用的：路径只有一个 home（这里），别处不再拼第二份。
    */
   get documentPath(): string {
     return join(this.env.values.dataDir, "settings.toml");

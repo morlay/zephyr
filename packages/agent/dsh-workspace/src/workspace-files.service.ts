@@ -1,4 +1,7 @@
-// `workspaceFiles` 组的**适配行**：上游 `WorkspaceFiles` 宿主服务（`fromCordis` 接管），只负责把它装起来。
+// `workspaceFiles` 组的**宿主服务**：上游 `WorkspaceFiles` 宿主服务（`fromCordis` 接管），只负责把它装起来。
+//
+// 它是**宿主能力服务**（`extends fromCordis(<非端点契约>, …)`）：归包根 `src/*.service.ts`，`server/` 只放
+// 端点实现与 api 注册行；装配面仍从 `./server` 取同一个名字（那一面转出本文件）。
 //
 // 上游提供方是 `@deepseek-ai/dsh-api-workspace-files`（`static inject = ['fs','sandboxPolicy','sessions','typert']`），
 // 读/列/观察的实现（分页、字节上限、NUL 判定、变更 feed、workspace 归属校验）都在它里面，本行不重写。
@@ -7,12 +10,13 @@
 // 而 `fromCordis(...)` 也是继承，不能同时继承。所以「装上游」在这里，「接 wire」在
 // `server/workspace-files.endpoint.ts`。
 import { WorkspaceFilesPlugin } from "./workspace-files.face.ts";
-import { SessionStore } from "@morlay/dsh-session";
-import { FileSystem } from "@morlay/dsh-fs";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { Fs } from "@morlay/dsh-fs/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
+import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
 
 /** 上游 `WorkspaceFiles` 里本仓要转发的成员（形状直接取上游，签名不另抄）。 */
 export type WorkspaceFilesFace = Pick<
@@ -38,16 +42,16 @@ export function isWorkspaceFilesFace(value: unknown): value is WorkspaceFilesFac
 /**
  * `remote.workspaceFiles` 的上游宿主服务。
  *
- * 适配行**发布的是上游实例**：`inject(WorkspaceFilesDefault)` 拿到的就是 `WorkspaceFiles`
+ * 适配行**发布的是上游实例**：`inject(WorkspaceFiles)`（契约令牌）拿到的就是 `WorkspaceFiles`
  * （它挂上来的那一面），wire 端点行因此直接调五个方法。
  */
 @Injectable()
-export class WorkspaceFilesDefault extends fromCordis(WorkspaceFilesPlugin) {
-  private readonly fs = inject(FileSystem);
+export class WorkspaceFilesDefault extends fromCordis(WorkspaceFiles, WorkspaceFilesPlugin) {
+  private readonly fs = inject(Fs);
 
-  private readonly sandboxPolicy = inject(SandboxPolicyService);
+  private readonly sandboxPolicy = inject(SandboxPolicy);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly typert = inject(Typert);
 

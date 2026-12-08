@@ -2,7 +2,7 @@
 //
 // 两个消费者，同一份语义：
 // - `settings/describe` 端点（给浏览器）；
-// - 服务面 `Setting.describe`（给宿主内的上游插件，例如上游 timeline 读 `locale`）。
+// - 服务面 `Settings.describe`（给宿主内的上游插件，例如上游 timeline 读 `locale`）。
 // 抄两份的后果不是「多几行」：两处视图迟早对不上，而症状是「页面里看到的与插件读到的不是一份配置」。
 import { redactSecrets } from "@deepseek-ai/dsh-settings";
 import type { SettingsNamespace, SettingsSecretView } from "@deepseek-ai/dsh-settings/types";

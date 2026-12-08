@@ -15,11 +15,11 @@ import {
   SystemPromptDefault,
   ToolRegistryDefault,
 } from "@morlay/dsh-agent";
-import { FileSystem } from "@morlay/dsh-fs";
+import { Fs } from "@morlay/dsh-fs/contract";
 import { providePtc } from "@morlay/dsh-ptc";
 import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
-import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
+import { Subprocess } from "@morlay/dsh-subprocess/contract";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";
 import { bootstrapApplication, type App, configure, type Context } from "@morlay/zephyr";
@@ -101,8 +101,8 @@ describe("ptc 域", () => {
       const app = await boot();
       const scope = freshScope(app);
       await app.get(AgentScopedRows).install(scope);
-      expect(app.get(FileSystem)).toBeDefined();
-      expect(app.get(SubprocessRuntime)).toBeDefined();
+      expect(app.get(Fs)).toBeDefined();
+      expect(app.get(Subprocess)).toBeDefined();
       expect(scope.get("ptcRuntime")).toBeInstanceOf(NodePtcRuntimeService);
     },
   );

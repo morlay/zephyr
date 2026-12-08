@@ -2,7 +2,7 @@
 import * as UiUserQuestionsPlugin from "@deepseek-ai/dsh-client-ui-user-questions/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "./conversation/conversation.token.ts";
 import { UiSession } from "./ui-session.token.ts";
@@ -14,7 +14,7 @@ import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 export class UserQuestionsSlots extends fromCordis(UiUserQuestionsPlugin) {
   private readonly sessions = inject(SessionController);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly uiSession = inject(UiSession);
 

@@ -21,5 +21,5 @@ export { SESSION_FORMAT_VERSION, SessionLogOffset } from "../contract/index.ts";
 export { SessionSkillCatalog } from "@deepseek-ai/dsh-api-session-controller";
 // `session` 组端点的宿主实现类（上游 `SessionController`）：`fromCordis` 要的是**真类**，所以出在宿主值面。
 export { default as SessionControllerPlugin } from "@deepseek-ai/dsh-api-session-controller";
-export { SessionStatsDefault } from "./session-stats.service.ts";
+export { SessionStatsDefault } from "../session-stats.service.ts";
 export { TokenMeter } from "@deepseek-ai/dsh-token-meter";

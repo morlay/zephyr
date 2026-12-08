@@ -4,7 +4,10 @@
 
 ## 用法
 
-- 导出：`CommandRegistry` / `CommandCatalog` / `CommandRunner` / `CommandContribution` 与 `@Command()` 装饰器；wire 契约在 `@morlay/dsh-command/endpoint`。
+- 导出：契约 `Commands`（`ctx.commands`）/ `CommandUiClient` 与两个端口 `CommandCatalog` / `CommandRunner`、
+  `CommandContribution` 与 `@Command()` 装饰器，都在 `@morlay/dsh-command/contract`；wire 契约在
+  `@morlay/dsh-command/endpoint`。上游词汇（`CommandDescriptor` / `CommandExecution` …）直接引
+  `@deepseek-ai/dsh-commands` 的包根与 `/types`。
 - 装配函数：宿主半 `provideCommand()`（`./server`）、浏览器半 `provideCommandUi()`（`./ui`）。本包不拥有装配清单。
 
 ## 设计

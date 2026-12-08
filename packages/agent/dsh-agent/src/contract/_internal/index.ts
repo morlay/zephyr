@@ -10,7 +10,7 @@
 //   - `launch-environment.contract.client.ts`：启动快照的最小读面。上游那个 `launchEnvironment` 是**值槽**
 //     （`interface Context { launchEnvironment?: LaunchEnvironmentSnapshot }`）不是服务：投影成服务会把实例压在
 //     同一个槽上，`launchEnvironmentOf(ctx)` 之后取到的就不是快照了。所以 `domains.ts` 里 `noContract`，读面在这里手维护。
-//   - `tool-registrations.contract.client.ts`：注册项读口（`vendor/patches` 放开的那一位）。生成物 `ToolRegistry`
+//   - `tool-registrations.contract.client.ts`：注册项读口（`vendor/patches` 放开的那一位）。生成物 `Tools`
 //     已带同一个成员，销账留给 R1（债 `20261208-注册项读口可以销账了.md`）。
 //   - `system-prompt-sections.ts`：两个约定小节名（**值**，上游按字符串匹配某一节）+ 字面量对齐守卫。
 //   - `events.ts`：`Events` 命名空间的转出壳（命名空间/内联转出生成器不保留）。

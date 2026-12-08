@@ -1,16 +1,16 @@
 // `subagents` 这一组的**宿主实现**：继承 `endpoint/` 的契约类，方法体里转发到上游 `SubagentRuntime`
-// （`SubagentRegistryDefault` 已经把那个实例挂在 `SubagentRegistry` 上，这里不重复 mount）。
+// （`SubagentRegistryDefault` 已经把那个实例挂在 `Subagents` 上，这里不重复 mount）。
 //
 // 组名从契约类继承（`@RemoteGroup()` 不写名字，`remoteGroupNameOf` 沿原型链取），
 // 端点名只有一个 home：`endpoint/subagents.endpoint.ts`。
 //
 // **实现与契约同包**：`server/` 只放 `extends <Xxx>Endpoint` 的端点实现，而那要求同包有对应的
-// `src/endpoint/` 面。本类只 `inject(SubagentRegistry)`（契约在包根），不依赖任何循环期的东西——
+// `src/endpoint/` 面。本类只 `inject(Subagents)`（契约在包根），不依赖任何循环期的东西——
 // 装配（`provideSubagentEndpoints()` 拼 loop 的子代理行）留在 `@morlay/dsh-agent-loop`。
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject, Injectable } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
-import { SubagentRegistry } from "@morlay/dsh-agent";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { Subagents } from "@morlay/dsh-agent/contract";
 import {
   SubagentsEndpoint,
   type SubagentInterruptByUserValue,
@@ -22,16 +22,16 @@ import {
 import type { SubagentPromptRequest as UpstreamPromptRequest } from "@morlay/dsh-agent/contract";
 
 /** `interruptByUser` 的 wire 形参类型（上游 `interruptByUser` 的第一个形参）。 */
-type SubagentInterruptByUserRequestId = Parameters<SubagentRegistry["interruptByUser"]>[0];
+type SubagentInterruptByUserRequestId = Parameters<Subagents["interruptByUser"]>[0];
 
 /** `selectModelByUser` 转发给上游的那份请求（品牌化的子会话身份）。 */
-type UpstreamSelectModelRequest = Parameters<SubagentRegistry["selectModelByUser"]>[0];
+type UpstreamSelectModelRequest = Parameters<Subagents["selectModelByUser"]>[0];
 
 /** `subagents` 组的宿主实现。 */
 @RemoteGroup()
 @Injectable()
 export class SubagentsEndpointDefault extends SubagentsEndpoint {
-  private readonly subagents = inject(SubagentRegistry);
+  private readonly subagents = inject(Subagents);
 
   // 回**裸值**：`RemoteResult` 由桥与客户端面各包一层，宿主再包就是双包（消费方读 `value` 会拿到 `{ok, value}`）。
   override async prompt(request: SubagentPromptRequest): Promise<SubagentPromptValue> {

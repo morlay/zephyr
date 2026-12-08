@@ -1,10 +1,11 @@
 // `subagent` 域的装配：`SubagentRegistryDefault` 接管上游 `SubagentRuntime`，
 // `resolveMaxDepth` 的三条分支（默认 / 显式 / provider 自管）都落在这里。
 //
-// 归本包：`SubagentRegistry` 的契约与适配行都在 `dsh-agent-loop`；装配里要的沙箱与工作目录是
+// 归本包：`Subagents` 的契约与适配行都在 `dsh-agent-loop`；装配里要的沙箱与工作目录是
 // **下游**（agent-loop → sandbox 是生产边），反方向不成立，所以 spec 住这边。
 import { FsSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
-import { WorkingDirectoryDefault, provideAgent, SubagentRegistry } from "@morlay/dsh-agent";
+import { Subagents } from "@morlay/dsh-agent/contract";
+import { WorkingDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
 import { SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication } from "@morlay/zephyr";
@@ -47,12 +48,12 @@ async function boot(
 
 describe("subagent 域", () => {
   test(
-    "装配后 SubagentRegistry 可解析，resolveMaxDepth 按三分支取值",
+    "装配后 Subagents 可解析，resolveMaxDepth 按三分支取值",
     { timeout: 20_000 },
     async ({ appEnv }) => {
       const { app } = await boot(appEnv);
 
-      const subagents = app.get(SubagentRegistry);
+      const subagents = app.get(Subagents);
       expect(typeof subagents.resolveMaxDepth).toBe("function");
 
       // 未显式给值 → 配置默认（上游 Config 默认 1）。

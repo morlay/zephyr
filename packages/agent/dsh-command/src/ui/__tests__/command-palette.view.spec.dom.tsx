@@ -3,7 +3,6 @@
  *
  * 装配本包的浏览器半（真目录走 wire）+ 假执行器 + 一个最小的 `Slots`/渲染宿主；不碰别的域。
  */
-import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { bootstrapApplication, Injectable, configure, without } from "@morlay/zephyr";
 import {
   ClientConnectionDefault,
@@ -16,23 +15,22 @@ import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import { act, type ReactNode } from "react";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { CommandRunner } from "@morlay/dsh-command/contract";
-import type { CommandExecuteValue } from "@morlay/dsh-command/contract";
-import type { CommandEntry } from "@morlay/dsh-command/contract";
+import { CommandRunner, commandIdOf } from "@morlay/dsh-command/contract";
+import type { CommandDescriptor, CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { CommandPaletteStore } from "@morlay/dsh-command/ui";
 import { CommandPaletteView } from "@morlay/dsh-command/ui";
 import { RemoteCommandRunner, provideCommandUi } from "@morlay/dsh-command/ui";
 
 // **两条**（不是三条）：判据是「渲染出来的是目录给的那些」，多一条就分不清是不是硬编码。
-const ENTRIES: readonly CommandEntry[] = [
+const ENTRIES: readonly CommandDescriptor[] = [
   { name: "model", description: "切换模型" },
   { name: "compact", description: "压缩上下文" },
 ];
 
 @Injectable()
 class FakeRunner extends CommandRunner {
-  async run(): Promise<CommandExecuteValue> {
-    return { commandId: CommandId(""), result: { kind: "success" } };
+  async run(): Promise<CommandExecution> {
+    return { commandId: commandIdOf(""), result: { kind: "success" } };
   }
 }
 

@@ -14,10 +14,10 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { providePermissionFor } from "@morlay/dsh-permission/server";
 import { BashSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { SessionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { RemoteTransport } from "@morlay/zephyr-app/ui";
@@ -68,7 +68,8 @@ async function boot(appEnv: AppEnvFixture): Promise<Booted> {
     appEnv,
   );
   if (two.client === undefined) throw new Error("client 没装上");
-  const sessionId = two.host.get(SessionStore).prepare().id;
+  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  const sessionId = SessionId("permission-switch");
   await two.host
     .get(AgentLoop)
     .create(
@@ -91,8 +92,8 @@ function commandClientOf(client: App): CommandEndpointClient {
 
 /** 会话的 `permissions` 投影（宿主侧注册表里的当前值）。 */
 function permissionOf(app: App, sessionId: string): unknown {
-  const projections = app.get(SessionProjectionStore);
-  const session = app.get(SessionStore).get(SessionId(sessionId));
+  const projections = app.get(SessionProjections);
+  const session = app.get(Sessions).get(SessionId(sessionId));
   if (session === undefined) throw new Error(`会话 "${sessionId}" 不在 store 里`);
   return projections.snapshot(session).values["permissions"];
 }

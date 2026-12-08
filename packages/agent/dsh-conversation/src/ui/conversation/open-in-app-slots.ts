@@ -9,11 +9,11 @@
 import * as UiOpenInAppPlugin from "@deepseek-ai/dsh-client-ui-open-in-app/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus, ILayout, Locale, Remote, Shortcuts, Slots } from "@morlay/zephyr-app/ui";
+import { ContextMenusClient, LayoutClient, Locale, RemoteClient, ShortcutsClient, Slots } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
-import { SessionControllerDefault } from "../session-controller.service.ts";
+import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SidebarRight, SidebarRightTabs } from "../ports.ts";
 
 /**
@@ -27,23 +27,23 @@ export abstract class OpenInApp {}
 
 @Injectable()
 export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin) {
-  private readonly contextMenus = inject(ContextMenus);
+  private readonly contextMenus = inject(ContextMenusClient);
 
   private readonly sidebarRight = inject(SidebarRight);
 
   private readonly sidebarRightTabs = inject(SidebarRightTabs);
 
-  private readonly sessions = inject(SessionControllerDefault);
+  private readonly sessions = inject(SessionController);
 
   private readonly slots = inject(Slots);
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
-  private readonly layout = inject(ILayout);
+  private readonly layout = inject(LayoutClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

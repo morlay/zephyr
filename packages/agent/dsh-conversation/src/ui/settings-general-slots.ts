@@ -6,9 +6,9 @@ import {
   ConfigForms,
   ClientConnection,
   Locale,
-  Remote,
-  ClientRemoteAccess,
-  Shortcuts,
+  RemoteClient,
+  RemoteAccessClient,
+  ShortcutsClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
@@ -23,13 +23,13 @@ export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {
 
   private readonly connection = inject(ClientConnection);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly configForms = inject(ConfigForms);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
-  private readonly remoteAccess = inject(ClientRemoteAccess);
+  private readonly remoteAccess = inject(RemoteAccessClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.remote.$mount(SETTINGS_REMOTE);

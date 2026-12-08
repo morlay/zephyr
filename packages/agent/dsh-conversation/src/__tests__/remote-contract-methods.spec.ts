@@ -13,9 +13,11 @@
 // **本包只判本包**：只读本包 `src/**` 与下面列出的那几份上游产物，**不扫 `packages/**`**——别的包的契约
 // 与上游对不上，由那个包自己红（`devpackages/devkit/.agents/adrs/20261202-跨包判据归audit不归包内用例.md`）。
 //
-// 前三条是本包 `DOMAINS` 条目里那三份有 remote 面的产物；**第四条不在里面**——`api/session-controller` 的 owner
-// 记的是 `@morlay/dsh-session`，而 `fileReferences` 组确实产在它那份产物里（`src/endpoint/file-references.endpoint.ts:3`
-// 记着这条上游真源）。按 `DOMAINS` 只列本包条目的话，`fileReferences` 会两边都空、双向比对假绿。
+// 四份产物逐一对应本包四个端点契约的真源（`src/endpoint/*.ts` 的 `@generated … from` 那一行）：
+// `toolResults` ← `client/ui-trajectory`、`sessionStatus` ← `client/ui-session-status`、
+// `sessionReferenceResolver` ← `context/session-reference`、`fileReferences` ← `context/file-reference`
+// （上游 0.2.3 把 `fileReferences` 从 `api/session-controller` 挪到了 file-reference 包）。
+// 漏列一份，那一组就会两边都空、双向比对假绿。
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -50,7 +52,7 @@ const UPSTREAM_PRODUCTS = [
   productOf("client/ui-trajectory"), // `toolResults` 组（`@deepseek-ai/dsh-client-ui-trajectory`）
   productOf("client/ui-session-status"), // `sessionStatus` 组（`@deepseek-ai/dsh-client-ui-session-status`）
   productOf("context/session-reference"), // `sessionReferenceResolver` 组（`@deepseek-ai/dsh-session-reference`）
-  productOf("api/session-controller"), // `fileReferences` 组（`@deepseek-ai/dsh-api-session-controller`）
+  productOf("context/file-reference"), // `fileReferences` 组（`@deepseek-ai/dsh-file-reference`）
 ];
 
 /** 本包的一次扫描（同一个文件里的用例共用：`test` 在同一个文件里串行跑，只求值一次）。 */

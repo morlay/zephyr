@@ -2,10 +2,10 @@
 import { LocalJobRegistry } from "@deepseek-ai/dsh-jobs-local";
 import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { JobRegistry } from "@morlay/dsh-job/contract";
+import { Jobs } from "@morlay/dsh-job/contract";
 
 @Injectable()
-export class JobRegistryDefault extends fromCordis(JobRegistry, LocalJobRegistry) {
+export class JobRegistryDefault extends fromCordis(Jobs, LocalJobRegistry) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }

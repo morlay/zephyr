@@ -20,14 +20,14 @@ import type {
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
 } from "@deepseek-ai/dsh-api-workspace-files";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionId } from "@morlay/dsh-session/endpoint";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { Sessions, SessionId } from "@morlay/dsh-session/contract";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
-import { WorkspaceFilesDefault, isWorkspaceFilesFace } from "./workspace-files.service.ts";
+import { isWorkspaceFilesFace } from "@morlay/dsh-workspace";
 
 /** unary 的 wire 不带信号：上游签名要一个 `AbortSignal`（流式那条会拿真正的取消信号）。 */
 const signalOf = (): AbortSignal => new AbortController().signal;
@@ -37,13 +37,13 @@ const signalOf = (): AbortSignal => new AbortController().signal;
 @Injectable()
 export class WorkspaceFilesEndpointRow extends WorkspaceFilesEndpoint implements OnInit {
   /** 上游 `WorkspaceFiles` 的适配行发布的就是 `WorkspaceFiles`（那六个方法）。 */
-  private readonly files = inject(WorkspaceFilesDefault);
+  private readonly files = inject(WorkspaceFiles);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly persistence = inject(SessionPersistence);
 
-  private readonly sandboxPolicy = inject(SandboxPolicyService);
+  private readonly sandboxPolicy = inject(SandboxPolicy);
 
   onInit(): void {
     // 装配期就报「上游实例与 wire 面不同步」，而不是等第一次请求炸成
@@ -97,11 +97,11 @@ export class WorkspaceFilesEndpointRow extends WorkspaceFilesEndpoint implements
 
   /**
    * wire 上的会话身份 → 上游要的 `WorkspaceFileScope`。
-   * @param sessionId - wire 上的 lookup id（就是会话身份）。
+   * @param sessionId - wire 上的会话身份（`workspaceFileScopeId` 那一格）。
    * @returns 会话身份与 workspace 根。
    */
   private async scopeOf(sessionId: SessionId): Promise<WorkspaceFileScope> {
-    const live: ReturnType<SessionStore["get"]> = this.sessions.get(sessionId);
+    const live = this.sessions.get(sessionId);
     const stored = live === undefined ? await this.persistence.stat(sessionId) : undefined;
     const header = live?.header ?? stored?.header;
     if (header === undefined)

@@ -3,12 +3,10 @@
 //
 // 判据只有一条：**建一个 agent 就多一份**（不是装配期一份、也不是每个会话共享一份）。
 import { tmpdir } from "node:os";
-import {
-  AgentDirectory,
-  AgentScoped,
-  provideAgent,
-  provideWorkingDirectory,
-} from "@morlay/dsh-agent";
+import { AgentScoped } from "@morlay/dsh-agent/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
@@ -67,13 +65,13 @@ describe("per-agent 装配的触发点", () => {
       try {
         expect(installed, "装配期不装（它不在应用根）").toEqual([]);
 
-        await app.get(AgentDirectory).create({
+        await app.get(Agents).create({
           sessionId: SessionId("per-agent-1"),
           meta: { cwd: appEnv.values.dataDir },
         });
         expect(installed, "第一个 agent 一份").toEqual(["probe"]);
 
-        await app.get(AgentDirectory).create({
+        await app.get(Agents).create({
           sessionId: SessionId("per-agent-2"),
           meta: { cwd: appEnv.values.dataDir },
         });

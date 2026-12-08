@@ -4,16 +4,18 @@
 // `provide('storageDomain', …)`——那条路依赖「上游 provide 的名字进根名字视图」，与我们的隔离规则冲突。
 // 这里直接组合它导出的 `DomainFacility`：后端注册表就在 `Storage.backend` 上，用我们自己的面即可。
 //
-// **契约是值令牌**（`DomainFacility`，`InjectionToken<DomainFacilityType>("storageDomain")`）：上游把它
-// 声明成 `Context` 上的一个普通值（`storageDomain?: DomainFacility`），不是服务类，所以它没有实现类。
-// 令牌的填充只能靠**行在 mount 期按名字发布**（与上游 `apply` 里那句 `provide('storageDomain', …)` 同一个名字），
-// 见 `onInit` 那一行 `ctx.reflect.provide`。
+// **这一行就是契约 `StorageDomain` 的实现**（`extends StorageDomain`）：装配第一步按契约名
+// （`storageDomain`）注册进令牌表与名字视图，于是 `inject(StorageDomain)` 与上游按 `ctx.storageDomain`
+// 读到的是同一个对象；数据面（`open` / `get` / `closeAll`）转发给 `onInit` 里建的上游 `DomainFacility`。
+//
+// **不再自己按名字发布 facility**：实现类沿用契约的注册名（`@Injectable()` 继承契约元数据），
+// 那个名字已被装配器注册成这一行，`onInit` 里再 `reflect.provide` 一次就是
+// `service "storageDomain" has been registered at <root>`。
 import { DomainFacility } from "@deepseek-ai/dsh-storage-domain";
+import type { Domain, DomainImpl } from "@deepseek-ai/dsh-storage-domain/src/domain.ts";
+import type { DomainSpec } from "@deepseek-ai/dsh-storage-domain/src/spec.ts";
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
-import { Storage } from "@morlay/dsh-storage/contract";
-
-/** 契约令牌的注册名（上游按这个名字发布 `DomainFacility`）。 */
-const STORAGE_DOMAIN_SERVICE = "storageDomain";
+import { Storage, StorageDomain } from "@morlay/dsh-storage/contract";
 
 /**
  * `DomainFacility` 需要行的三样能力：`effect`（生命周期）、`storage`（后端 + 数据面）
@@ -25,7 +27,7 @@ interface FacilityHost {
 }
 
 @Injectable()
-export class StorageDomainDefault implements OnInit {
+export class StorageDomainDefault extends StorageDomain implements OnInit {
   private readonly storage = inject(Storage);
 
   private readonly logger = inject(Logger);
@@ -47,6 +49,7 @@ export class StorageDomainDefault implements OnInit {
   }
 
   constructor(rowConfig?: { readonly backend?: string }) {
+    super();
     // 缺省 `json`：那是 `provideStorageJson` 装的后端名。换成 rdb 的部署显式给。
     this.backend = rowConfig?.backend ?? "json";
   }
@@ -58,8 +61,6 @@ export class StorageDomainDefault implements OnInit {
       { backend: this.backend, routes: {} },
     );
     this.facility = facility;
-    // 令牌注册：`inject(DomainFacility)` / `app.get(DomainFacility)` 读到的就是这一个实例。
-    ctx.reflect.provide(STORAGE_DOMAIN_SERVICE, facility);
     const unmount = this.storage.mount("domain", facility);
     ctx.effect(() => () => {
       // 卸载顺序：先关这一行自己开的 domain，再把它从 hub 上摘下来。
@@ -81,12 +82,12 @@ export class StorageDomainDefault implements OnInit {
   }
 
   /** 数据面：按 spec 打开一个 domain（转发给 facility）。 */
-  open(spec: Parameters<DomainFacility["open"]>[0]): ReturnType<DomainFacility["open"]> {
+  override open<S extends DomainSpec>(spec: S): Promise<Domain<S>> {
     return this.opened().open(spec);
   }
 
   /** 按名字取已打开的 domain（转发给 facility）。 */
-  get(name: Parameters<DomainFacility["get"]>[0]): ReturnType<DomainFacility["get"]> {
+  override get(name: string): DomainImpl | undefined {
     return this.opened().get(name);
   }
 }

@@ -1,6 +1,6 @@
 // 注册项读口的桥接行：从 `tools` 契约面背后的上游实例上取那一份注册项表。
 //
-// 为什么需要一层：`ToolRegistry` 是**上游 `ctx.tools` 的投影契约**，投影里一条不多（红线④），所以
+// 为什么需要一层：`Tools` 是**上游 `ctx.tools` 的投影契约**，投影里一条不多（红线④），所以
 // `registrations` 不在它上面；而运行期那个实例（dsh 形态是上游行自己发布的服务，A 形态是 `fromCordis`
 // 绑定的上游实例）本来就有这一位——补丁只是把它的可见性放开。
 //
@@ -9,7 +9,7 @@
 import type ToolRuntime from "@deepseek-ai/dsh-tools";
 import { inject, Injectable } from "@morlay/zephyr";
 import { ToolRegistrations } from "@morlay/dsh-agent/contract";
-import { ToolRegistry } from "@morlay/dsh-agent/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
 
 /**
  * 上游实例上的注册项表（投影契约不带这一位：按名字读、判过再用）。
@@ -41,7 +41,7 @@ type RegistrationsHolder = { readonly registrations?: ToolRuntime["registrations
 
 @Injectable()
 export class ToolRegistrationsDefault extends ToolRegistrations {
-  private readonly tools = inject(ToolRegistry);
+  private readonly tools = inject(Tools);
 
   readonly get: ToolRegistrations["get"] = (name, scope) => this.face().get(name, scope);
 

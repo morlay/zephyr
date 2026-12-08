@@ -6,7 +6,7 @@ import type { DirectoryPickerCapability } from "@deepseek-ai/dsh-host-directory-
 import { bootstrapApplication, Injectable } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideRemoteAccess, provideTypert } from "@morlay/zephyr-app";
-import { DirectoryPickerBackend } from "@morlay/dsh-workspace";
+import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { WorkspaceBroadcaster } from "../workspace-broadcaster.service.ts";
@@ -25,7 +25,7 @@ function itemsPathOf(value: unknown): readonly unknown[] | undefined {
 
 /** 假 native backend：workspace 行只要求 `ctx.directoryPicker` 有实现可读。 */
 @Injectable()
-class FakeNativePicker extends DirectoryPickerBackend {
+class FakeNativePicker extends DirectoryPicker {
   capability(): DirectoryPickerCapability {
     return { kind: "native", pick: async (): Promise<null> => null };
   }
