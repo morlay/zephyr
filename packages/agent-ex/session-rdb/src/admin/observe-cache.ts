@@ -15,7 +15,7 @@ import {
   type SessionProjectionCache,
 } from "@morlay/dsh-session/contract";
 import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
-import { SessionQueryError } from "@morlay/dsh-session";
+import { ReadonlyArraySessionData, SessionQueryError } from "@morlay/dsh-session";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { detachedSessionOf } from "../data/detached-session.ts";
 import type { SessionPersistenceRevision } from "@morlay/dsh-session-persistence/contract";
@@ -195,6 +195,12 @@ export function createObserveCache(deps: ObserveCacheDeps) {
       inheritedEventCount: loaded.inheritedEventCount,
       persistedEventCount: loaded.persistedEventCount,
       events,
+      // 只读数据面：契约要求每个观测带一份（消费方可能拿它去算投影状态）。
+      data: new ReadonlyArraySessionData({
+        header: loaded.header,
+        inheritedEventCount: loaded.inheritedEventCount,
+        events: [...events],
+      }),
       cursor,
       revision,
       ...(projections === undefined ? {} : { projections }),
@@ -270,7 +276,12 @@ export function createObserveCache(deps: ObserveCacheDeps) {
         header: structuredClone(entry.header),
         inheritedEventCount: entry.inheritedEventCount,
         events: entry.events,
-        cursor: SessionSeq(entry.events.at(-1)?.seq ?? -1),
+        data: new ReadonlyArraySessionData({
+          header: entry.header,
+          inheritedEventCount: entry.inheritedEventCount,
+          events: [...entry.events],
+        }),
+        cursor: entry.events.length === 0 ? -1 : SessionSeq(entry.events.at(-1)!.seq),
         revision: entry.revision,
         ...(projections === undefined ? {} : { projections }),
         retain: () => {

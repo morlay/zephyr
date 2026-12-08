@@ -18,7 +18,7 @@
 import { inject, Injectable, Logger } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { Locale, Remote } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
 import {
@@ -179,7 +179,7 @@ export class SessionEditorStore {
   private readonly workspace = inject(UiWorkspace);
 
   /** 上游 `remote`：派生三跳都走它的 namespace 面（`session` / `workspace`）。 */
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly logger = inject(Logger);
 
@@ -218,7 +218,7 @@ class SessionEditorController {
     private readonly sessions: SessionController,
     /** 派生成功后切到子会话：动作的落点在**新**会话，不是被派生的那个。 */
     private readonly workspace: UiWorkspace,
-    private readonly remote: Remote,
+    private readonly remote: RemoteClient,
     private readonly logger: Logger,
     private readonly t: SessionEditorTranslate,
     private readonly sessionId: SessionId,

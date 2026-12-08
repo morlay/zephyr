@@ -11,8 +11,9 @@ import { assembleContextFor } from "@morlay/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { LlmAdapter } from "@morlay/dsh-agent/server";
 import { bindScopeParent, createScope, scopeOf } from "@morlay/dsh-agent";
-import { Session } from "@morlay/dsh-session/contract";
-import { SessionId } from "@morlay/dsh-session/contract";
+import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
+import { meta } from "@morlay/dsh-session/testing";
+import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { PERSONA_PREFIX_SECTION } from "@morlay/dsh-agent/contract";
 import { renderPrompt } from "@morlay/dsh-agent";
@@ -353,7 +354,12 @@ class OverflowAdapter extends LlmAdapter {
 }
 
 function overflowHistorySeed(): readonly SessionEvent[] {
-  const session = Session.create(SessionId("reminder-overflow-seed"));
+  const session = Session.fromData(
+    new ArraySessionData(
+      checkSessionLog(SessionId("reminder-overflow-seed"), meta("reminder-overflow-seed"), [], SessionLogOffset(0), "detached"),
+    ),
+    { mode: "create" },
+  );
   for (let turn = 1; turn <= 2; turn += 1) {
     session.append("turn/start", { turn });
     session.append("step/start", { turn, step: 1 });

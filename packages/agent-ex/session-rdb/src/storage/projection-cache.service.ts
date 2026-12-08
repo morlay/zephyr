@@ -22,7 +22,7 @@ import type {
 import { recordView } from "../data/record.ts";
 import { isProjectionCheckpoint } from "./checkpoint-shape.ts";
 import { SessionProjectionCache, SessionProjections, Sessions } from "@morlay/dsh-session/contract";
-import { Events as SessionEvents } from "@morlay/dsh-session";
+import { SessionEvents } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import {
   inject,

@@ -25,11 +25,7 @@ import {
   type SessionModeRow,
   type SessionModeTriState,
 } from "@morlay/session-mode/contract";
-import {
-  FsDeleteIntentEvent,
-  FsEditIntentEvent,
-  FsWriteIntentEvent,
-} from "@morlay/dsh-fs/contract";
+import { FsEvents } from "@morlay/dsh-fs/contract";
 import { AgentCreated } from "./events.ts";
 import { deniedByList, toolGroupLabel, toolGroupOf } from "./guidance/tool-groups.ts";
 
@@ -126,11 +122,11 @@ export class SessionModeDefault extends SessionMode implements OnInit {
   private readonly created$ = new AgentCreated();
 
   // 三条意图瀑布（写 / 改 / 删）：令牌在 `@morlay/dsh-fs/contract`，与上游派发同名同形。
-  private readonly writeIntent$ = new FsWriteIntentEvent();
+  private readonly writeIntent$ = new FsEvents.FsWriteIntent();
 
-  private readonly editIntent$ = new FsEditIntentEvent();
+  private readonly editIntent$ = new FsEvents.FsEditIntent();
 
-  private readonly deleteIntent$ = new FsDeleteIntentEvent();
+  private readonly deleteIntent$ = new FsEvents.FsDeleteIntent();
 
   private store: SessionModeOverrides | undefined;
 

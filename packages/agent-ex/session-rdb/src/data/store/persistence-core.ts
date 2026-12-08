@@ -22,7 +22,7 @@ import type { Condition } from "@morlay/zephyr-rdb";
 import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Logger } from "@morlay/zephyr";
 import { Sessions } from "@morlay/dsh-session/contract";
-import { Events as SessionEvents } from "@morlay/dsh-session";
+import { SessionEvents } from "@morlay/dsh-session/contract";
 import type { Backend, EventRow, SessionRow } from "../backend.ts";
 import type { EventFilterColumns, SessionFilterColumns } from "@morlay/session-rdb/contract";
 import { RdbBackendTracker } from "./handles.ts";
@@ -61,7 +61,7 @@ export type RdbConfig =
 
 export const DEFAULT_CONFIG: RdbConfig = { type: "sqlite" };
 
-const { SessionCreated, SessionEventAppended, SessionFlush, SessionDisposed } = SessionEvents;
+const { SessionCreated, SessionEvent, SessionFlush, SessionDisposed } = SessionEvents;
 
 /** 会话落盘的数据面核心（装配 + 契约转发）。 */
 export abstract class RdbPersistenceCore extends SessionPersistence {
@@ -80,7 +80,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
   // 会话的生命周期事件：挂在字段上，装配时由框架接上本行 ctx。
   readonly created$ = new SessionCreated();
 
-  readonly event$ = new SessionEventAppended();
+  readonly event$ = new SessionEvent();
 
   readonly flush$ = new SessionFlush();
 

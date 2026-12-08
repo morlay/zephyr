@@ -10,7 +10,7 @@
 // （父会话消失 → 空态），过一帧才设成子会话 —— 那就是跳。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, Remote } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { SessionEditorStore } from "../session-editor.store.ts";
@@ -51,6 +51,8 @@ function fakeRemote(options: FakeRemoteOptions = {}): FakeRemote {
   };
   const ok = (value: unknown): unknown => ({ ok: true, value });
   const remote = {
+    // 客户端行 `onInit` 会 `$mount` 本组的 descriptor：替身给一个不记事的挂载口。
+    $mount: async () => () => {},
     session: {
       create: async (request: Readonly<Record<string, unknown>>) => {
         record("session/create", request);
@@ -177,7 +179,7 @@ async function storeWith(
   trace.length = 0;
   const app = await bootstrapApplication({
     providers: [
-      { provide: Remote, useValue: remote },
+      { provide: RemoteClient, useValue: remote },
       { provide: SessionController, useValue: sessions },
       {
         provide: UiWorkspace,

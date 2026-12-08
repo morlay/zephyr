@@ -10,6 +10,14 @@ import { LOCALE_NS, en, zh, type SessionModeLocaleKey } from "./locales.ts";
 /** 本包字典的翻译座：`t` 的键集合就是字典的键集合。 */
 export type SessionModeTranslate = (key: SessionModeLocaleKey) => string;
 
+// 命名空间在上游的类型表里（`register` / `bind` 都按它取键）。
+declare module "@deepseek-ai/dsh-client-ui-slots/client" {
+  interface LocaleNamespaceMap {
+    // 会话模式的文案。
+    "session-mode": SessionModeLocaleKey;
+  }
+}
+
 @Injectable()
 export class SessionModeLocales implements OnInit, OnDispose {
   // 字典面直接用契约类：字典名只在本包注册，不扩张上游的 namespace 类型表。

@@ -8,7 +8,7 @@
 // **别为自研组编一个假上游面**：`zephyr-app/src/contract/_internal/coverage.ts` 的头注明令禁止「只核键的弱变体」——
 // 那种守卫看起来在守、其实守不住。这里用运行期判据，因为它判的是**编译产物**。
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { remoteGroupOptionsOf, remoteMethodsOf } from "@morlay/zephyr-app/remote";
+import { remoteGroupOptionsOf, remoteMethodsOf } from "@morlay/zephyr-app/contract";
 import { isRecord } from "../data/record.ts";
 import { SessionAdminEndpoint } from "../endpoint/session-admin.endpoint.ts";
 

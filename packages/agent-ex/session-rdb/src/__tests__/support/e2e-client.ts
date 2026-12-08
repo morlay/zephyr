@@ -9,7 +9,7 @@
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { App } from "@morlay/zephyr";
-import { Locale, Remote } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { clientWithTransport } from "@morlay/zephyr-app/testing";
 import { recordView } from "../../data/record.ts";
@@ -47,9 +47,9 @@ export class ComposerStub {
   readonly trace: string[] = [];
 
   /**
-   * @param remote - 延迟取的真 `Remote`（装配要等 mount 之后才有这个令牌）。
+   * @param remote - 延迟取的真 `RemoteClient`（装配要等 mount 之后才有这个令牌）。
    */
-  constructor(private readonly remote: () => Remote) {}
+  constructor(private readonly remote: () => RemoteClient) {}
 
   /** `sessions.fork`（透传真 wire）：子会话 id 由宿主铸。 */
   async fork(opts: { sessionId: string; atSeq?: number }): Promise<string> {
@@ -165,11 +165,11 @@ const localeStub = {
  * @returns 装配面（真 store + 记录型 composer 面）。
  */
 export async function startClient(host: App): Promise<Client> {
-  // 真 `Remote` 要等 mount 之后才在装配里：stub 的那些透传成员按需取。
+  // 真 `RemoteClient` 要等 mount 之后才在装配里：stub 的那些透传成员按需取。
   let mounted: MountedRows | undefined;
   const composer = new ComposerStub(() => {
     if (mounted === undefined) throw new Error("浏览器半装配还没完成");
-    return mounted.get(Remote);
+    return mounted.get(RemoteClient);
   });
   const rows = [
     { provide: SessionController, useValue: composer },
@@ -189,5 +189,5 @@ export async function startClient(host: App): Promise<Client> {
   };
 }
 
-// `Remote` 只是为了让类型面显式：`clientWithTransport` 已经按契约名发布，这里不额外提供。
-export type { Remote };
+// `RemoteClient` 只是为了让类型面显式：`clientWithTransport` 已经按契约名发布，这里不额外提供。
+export type { RemoteClient };

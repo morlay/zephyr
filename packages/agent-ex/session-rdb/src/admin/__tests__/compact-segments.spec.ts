@@ -18,12 +18,11 @@ import {
 } from "@morlay/dsh-session/contract";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { CompactionId, compactCheckpointSource } from "@morlay/dsh-compaction";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, detachedSessionOf, expect, test } from "@morlay/session-rdb/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { SessionQuery } from "@morlay/dsh-session/contract";
-import { Session } from "@morlay/dsh-session/contract";
 import { HistoryController, history } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
@@ -345,7 +344,7 @@ describe("压缩段作为读边界", () => {
     expect(observed.events).toHaveLength(events.length);
     const prepared = query.preparedSessionOf(id);
     expect(prepared).toBeDefined();
-    const full = Session.create(id, events, meta("segments-base", "/work"), SessionLogOffset(0));
+    const full = detachedSessionOf(meta("segments-base", "/work"), events, SessionLogOffset(0));
 
     // 压缩起点 = 最后一段的段尾 summary（seq 24002）→ 窗口 = 30004 − 24002。
     expect(prepared?.seq).toBe(full.seq);
@@ -371,12 +370,12 @@ describe("压缩段作为读边界", () => {
 
   test("反证：baseSeq = 0 时整段仍严格通过，人造窗口抛端点缺失", async () => {
     const head = [...turnLog(0, 1), ...compaction(6, "c-1"), ...turnLog(8, 2)];
-    expect(() => Session.create(SessionId("strict-full"), head, meta("strict-full", "/work"), SessionLogOffset(0)))
+    expect(() => detachedSessionOf(meta("strict-full", "/work"), head, SessionLogOffset(0)))
       .not.toThrow();
     const replacement = head[7]!;
     const artificial = [{ ...replacement, seq: SessionSeq(0), time: 0 }, ...turnLog(1, 1)];
     expect(() =>
-      Session.create(SessionId("strict-window"), artificial, meta("strict-window", "/work"), SessionLogOffset(0)),
+      detachedSessionOf(meta("strict-window", "/work"), artificial, SessionLogOffset(0)),
     ).toThrow(/invalid seed event at index 0: surface replace/);
   });
 
@@ -390,7 +389,7 @@ describe("压缩段作为读边界", () => {
     using observed = await query.observeSession(id);
     expect(observed.events).toHaveLength(60);
     const prepared = query.preparedSessionOf(id);
-    const full = Session.create(id, events, meta("segments-none", "/work"), SessionLogOffset(0));
+    const full = detachedSessionOf(meta("segments-none", "/work"), events, SessionLogOffset(0));
     expect(prepared?.seq).toBe(full.seq);
     expect(prepared?.surface.nodes).toEqual(full.surface.nodes);
     // 合成标记（`session/end-seed`）只出现在 prepared 侧，按类型滤掉再逐条比。

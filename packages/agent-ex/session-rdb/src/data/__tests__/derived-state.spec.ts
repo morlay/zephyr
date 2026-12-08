@@ -3,8 +3,10 @@
 // 为什么要有这一份：上游的投影 cell 与 token-meter 折叠都按 `Session` 对象记**位置**，整段替换日志之后
 // 键还指着同一个对象，缓存不会自己失效。复位是**我们调用点的职责**（不是等上游）——所以它有判据。
 import { Logger, bootstrapApplication, Injectable } from "@morlay/zephyr";
-import { Session } from "@morlay/dsh-session/contract";
-import { SessionId } from "@morlay/dsh-session/contract";
+import type { Session } from "@morlay/dsh-session/contract";
+import { SessionLogOffset } from "@morlay/dsh-session/contract";
+import { detachedSessionOf } from "@morlay/session-rdb/testing";
+import { meta } from "@morlay/dsh-session/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionDerivedStateRdb, resetDerivedState } from "../store/derived-state.ts";
@@ -18,7 +20,7 @@ import { implOf } from "../../__tests__/support/impl.ts";
  * @returns 一份空会话。
  */
 function sessionOf(id: string): Session {
-  return Session.create(SessionId(id));
+  return detachedSessionOf(meta(id), [], SessionLogOffset(0));
 }
 
 // 复位读到的注册表形状：每份注册一张 cells。
@@ -140,8 +142,8 @@ describe("复位的调用点与装配面", () => {
     // 一份真导出件的正文（zip 由用例现打：只为了走到「覆盖导入」那条分支）。
     const { zip, strToU8 } = await import("fflate");
     const { toJsonlArtifact } = await import("../store/log/export.ts");
-    const { meta, oneTurnLogStepFirst } = await import("@morlay/dsh-session/testing");
-    const content = toJsonlArtifact(meta("source", "/work"), 0, oneTurnLogStepFirst());
+    const { meta: metaOf, oneTurnLogStepFirst } = await import("@morlay/dsh-session/testing");
+    const content = toJsonlArtifact(metaOf("source", "/work"), 0, oneTurnLogStepFirst());
     const bytes = await new Promise<Uint8Array>((resolve, reject) => {
       zip({ "session.jsonl": strToU8(content) }, (error, data) => {
         if (error === null) resolve(data);

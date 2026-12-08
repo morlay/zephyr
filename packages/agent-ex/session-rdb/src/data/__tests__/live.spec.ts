@@ -17,7 +17,7 @@ async function start(): Promise<Harness> {
 describe("live 会话的写路由", () => {
   test("会话里追加的事件在 flush 之后落到库里", async () => {
     const harness = await start();
-    const session = harness.sessionStore.create(SessionId("live-1"), { meta: { cwd: "/work" } });
+    const session = await harness.createSession(SessionId("live-1"), { meta: { cwd: "/work" } });
     session.append("turn/start", { turn: 1 });
     // 用户消息的 id 是品牌字符串（只在编译期）：用上游的构造器铸，不把字面量断言成那个品牌。
     session.append(
@@ -40,7 +40,7 @@ describe("live 会话的写路由", () => {
 
   test("已落库的 live 会话在新实例里读得到（不是进程内状态）", async () => {
     const harness = await start();
-    const session = harness.sessionStore.create(SessionId("live-2"), { meta: { cwd: "/work" } });
+    const session = await harness.createSession(SessionId("live-2"), { meta: { cwd: "/work" } });
     session.append("turn/start", { turn: 1 });
     session.append("turn/end", { turn: 1, reason: { kind: "completed" as const } });
     await harness.sessionStore.flush(session);
@@ -53,8 +53,8 @@ describe("live 会话的写路由", () => {
 
   test("多个 live 会话各自 flush 之后都能 stat 到（互不干扰）", async () => {
     const harness = await start();
-    const first = harness.sessionStore.create(SessionId("live-3"), { meta: { cwd: "/a" } });
-    const second = harness.sessionStore.create(SessionId("live-4"), { meta: { cwd: "/b" } });
+    const first = await harness.createSession(SessionId("live-3"), { meta: { cwd: "/a" } });
+    const second = await harness.createSession(SessionId("live-4"), { meta: { cwd: "/b" } });
     first.append("turn/start", { turn: 1 });
     second.append("turn/start", { turn: 1 });
     await harness.sessionStore.flush(first);

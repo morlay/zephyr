@@ -13,7 +13,9 @@ import {
   SandboxRuntimeContexts,
 } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionData } from "@morlay/dsh-session/contract";
+import { SessionId } from "@morlay/dsh-session/contract";
+import { Session } from "@morlay/dsh-session";
 import { provideSession } from "@morlay/dsh-session/server";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -56,6 +58,19 @@ function agentOf(prompt: FakePrompt, session: unknown) {
   };
 }
 
+/**
+ * 造一条**真会话**（策略文本按它读会话投影）。
+ *
+ * 上游 0.2.3 把 `sessions.prepare()` 换成数据面三步：`sessionData.create` → `Session.fromData`。
+ * 这里不需要入账（没有消费方按 id 查它），所以只走到 `fromData`。
+ * @param app - 装配好的应用。
+ * @returns 一份可读的会话。
+ */
+async function preparedSession(app: App): Promise<Session> {
+  const data = await app.get(SessionData).create(SessionId("runtime-contexts"));
+  return Session.fromData(data, { mode: "create" });
+}
+
 async function boot(): Promise<App> {
   const root = await mkdtemp(join(tmpdir(), "configurable-sandbox-rt-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -83,7 +98,7 @@ describe("运行时策略文本的接管时机", () => {
     const app = await boot();
     const prompt = new FakePrompt();
     // 真会话：`prepare()` 给的就是 Session 实例（真策略按它读会话投影）。
-    const agent = agentOf(prompt, app.get(Sessions).prepare());
+    const agent = agentOf(prompt, await preparedSession(app));
 
     // cordis 的事件面按字符串派发；`agent/created` 的模块增强不在本仓 program 里，这里只借运行期契约。
     (app.ctx as { emit(name: string, ...args: unknown[]): void }).emit("agent/created", { agent });
@@ -100,7 +115,7 @@ describe("运行时策略文本的接管时机", () => {
   test("没有审批服务时 approval:policy 是空串（空串遮蔽不了任何东西）", async () => {
     const app = await boot();
     const prompt = new FakePrompt();
-    const agent = agentOf(prompt, app.get(Sessions).prepare());
+    const agent = agentOf(prompt, await preparedSession(app));
 
     // cordis 的事件面按字符串派发；`agent/created` 的模块增强不在本仓 program 里，这里只借运行期契约。
     (app.ctx as { emit(name: string, ...args: unknown[]): void }).emit("agent/created", { agent });

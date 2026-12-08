@@ -5,14 +5,13 @@
 // 不依赖某个视图的按钮形状。
 //
 // 判据全部**读库**：子会话只继承存活前缀、父会话一条不动、两边日志都 balanced（各自能被 token-meter 重放）。
-import { Session } from "@morlay/dsh-session/contract";
-import { SessionId } from "@morlay/dsh-session/contract";
+import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { TokenMeter } from "@morlay/dsh-session/server";
 import { balanceRewindPrefix } from "@morlay/session-rdb/endpoint";
-import { Remote } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteMethodOf } from "@morlay/zephyr-app/ui";
-import { isRemoteResultWire , createSessionOf } from "@morlay/session-rdb/testing";
+import { createSessionOf, detachedSessionOf, isRemoteResultWire } from "@morlay/session-rdb/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startClient } from "../../../__tests__/support/e2e-client.ts";
@@ -35,7 +34,7 @@ function balanced(events: Parameters<typeof balanceRewindPrefix>[0]): boolean {
 // 能被 token-meter 重放：按存储坐标重建一份日志再折一遍，不该抛。
 // 一个装配只装一份 meter（同一服务名注册两次会抛）。
 function replays(meter: TokenMeter, id: string, events: readonly SessionEvent[]): void {
-  expect(() => meter.measure(Session.create(SessionId(id), [...events]))).not.toThrow();
+  expect(() => meter.measure(detachedSessionOf(meta(id), [...events], SessionLogOffset(0)))).not.toThrow();
 }
 
 describe("分叉：从某条消息 fork", () => {
@@ -58,7 +57,7 @@ describe("分叉：从某条消息 fork", () => {
     ]);
 
     // **先观测面在不在**（不改生产代码）：分叉直连上游 `session/fork`，面没挂就无从下手。
-    const remote = client.app.get(Remote);
+    const remote = client.app.get(RemoteClient);
     expect(
       () => remoteMethodOf(remote, "session", "fork"),
       "`remote.session` 没挂上：`SessionEndpointClient` 的 `$mount` 没把上游 descriptor 发布出来",

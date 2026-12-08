@@ -2,11 +2,10 @@
 // 官方列表默认不含已归档；没有全文索引时搜索是**显式失败**而不是空结果。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Session } from "@morlay/dsh-session/contract";
-import { SessionId, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
+import { SessionId, SessionLogOffset, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { SessionQuery } from "@morlay/dsh-session/contract";
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { createSessionOf, describe, detachedSessionOf, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { rdbOf } from "../../__tests__/support/impl.ts";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
@@ -238,7 +237,7 @@ describe("列表元数据", () => {
     // 会话**不进 store**：没有写路径的检查点、也没有 `session/event` 驱动替它折过投影，
     // 所以缓存里必然没有它的 cell——`cachedSnapshot` 在这里恒为 `undefined`（旧实现会退回 init 值），
     // 而 `snapshot` 会替它把整段日志折叠出来。这正是上游那句「never use it to decide behavior」的场景。
-    const session = Session.create(SessionId("meta-detached"), oneTurnLog());
+    const session = detachedSessionOf(meta("meta-detached"), oneTurnLog(), SessionLogOffset(0));
 
     // `oneTurnLog()` 的 `turn/start` 在 seq 0（不再空白），`user/message` 在 seq 1、time 2、`source.kind === "user"`。
     expect(harness.app.get(SessionQuery).getListMetadata(session)).toEqual({

@@ -7,7 +7,6 @@
 // 为什么不用 `bootstrapApplication`：它总是**新起**一个 ctx，而 `src/__tests__` 的用例要先在同一个
 // ctx 上挂自己的插件（`ctx.plugin(Storage)` / `SessionTurnOutline` / `new TokenMeter(ctx)`）
 // 再把本包的行挂上去。两套装配的差别只有这一点，别的一律走这里。
-import { createSessionOf } from "@morlay/session-rdb/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { onTestFinished } from "vitest";
 import { tmpdir } from "node:os";

@@ -12,6 +12,7 @@ export { describe, expect } from "@morlay/zephyr/testing";
 export * from "./log.ts";
 export * from "./wire.ts";
 export * from "./session.ts";
+export { detachedSessionOf } from "../data/detached-session.ts";
 
 /**
  * 挂了本包 `test` 的 spec 自动得到：

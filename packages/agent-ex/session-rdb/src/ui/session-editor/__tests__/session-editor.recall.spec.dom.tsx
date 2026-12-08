@@ -3,11 +3,11 @@
 //
 // 判据全部**读库**：父会话一条不动（旧实现会把日志截到边界）、子会话是**全新的空会话**（不含要撤的那条）、
 // 重放进去的是草稿。
-import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
+import { SessionData, SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { Remote } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteMethodOf } from "@morlay/zephyr-app/ui";
 import { startClient, type Client } from "../../../__tests__/support/e2e-client.ts";
 import {
@@ -73,7 +73,7 @@ async function boot(
 ): Promise<{ host: Host; client: Client }> {
   const host = await startHost({ apiSession: true });
   onTestFinished(() => host.dispose());
-  const live = host.ctx.sessions.create(SessionId(id), {
+  const live = await createSessionOf({ sessionData: host.app.get(SessionData), sessions: host.ctx.sessions }, SessionId(id), {
     meta: meta(id, "/work"),
     seed: [...seed],
   });
@@ -134,7 +134,7 @@ describe("撤回：点编辑 → 撤回并编辑", () => {
 
     // ③ 在子会话里改完发送：子会话里**只有**改后的那条（若 recall 重放了原文，这里会是两条）。
     // 方法按名字从动态面上取（`remoteMethodOf`：缺了当场抛），入参是这条 remote 自己声明的形状。
-    const prompt = remoteMethodOf(client.app.get(Remote), "session", "prompt");
+    const prompt = remoteMethodOf(client.app.get(RemoteClient), "session", "prompt");
     await prompt({
       requestId: "edited-send",
       sessionId: SessionId(childId),

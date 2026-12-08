@@ -18,7 +18,7 @@ import type {
   SessionUsageRange,
   SessionUsageValue,
 } from "@morlay/session-rdb/endpoint";
-import { SessionAdminEndpointClient } from "./session-admin.endpoint.client.ts";
+import { SessionAdminEndpoint } from "@morlay/session-rdb/endpoint";
 import {
   bulkDeleteValueOf,
   exportManyValueOf,
@@ -192,7 +192,7 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 @Injectable()
 export class ConversationManagerController {
-  private readonly endpoint = inject(SessionAdminEndpointClient);
+  private readonly endpoint = inject(SessionAdminEndpoint);
 
   private readonly workspace = inject(UiWorkspace);
 

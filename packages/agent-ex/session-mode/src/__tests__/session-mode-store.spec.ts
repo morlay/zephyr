@@ -18,10 +18,10 @@ import {
 } from "@morlay/session-mode";
 
 /** 域令牌的实现面：契约是**值令牌**（没有类），类型从令牌的构造签名取。 */
-type StorageDomain = InstanceType<typeof StorageDomain>;
+type StorageDomainInstance = InstanceType<typeof StorageDomain>;
 
 // 起一套真的存储栈：hub + 域行 + 上游 json 后端，根目录在这次用例的临时目录下。
-async function boot(root: string): Promise<StorageDomain> {
+async function boot(root: string): Promise<StorageDomainInstance> {
   const app = await bootstrapApplication({
     providers: [
       ...provideStorage(),
@@ -36,7 +36,7 @@ async function boot(root: string): Promise<StorageDomain> {
 // 一条"关掉再开"的读回：写与读发生在两次独立的 `open` 上（同一个后端目录）。
 async function withinLatest<T>(
   root: string,
-  run: (storage: StorageDomain, warn: string[]) => Promise<T>,
+  run: (storage: StorageDomainInstance, warn: string[]) => Promise<T>,
 ): Promise<{ value: T; warned: string[] }> {
   const storage = await boot(root);
   const warned: string[] = [];

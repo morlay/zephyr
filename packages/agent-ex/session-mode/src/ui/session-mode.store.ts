@@ -4,11 +4,11 @@
 import { inject, Injectable } from "@morlay/zephyr";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import type { SessionModeActiveState, SessionModeRoster } from "@morlay/session-mode/contract";
-import { SessionModeEndpointClient } from "./session-mode.endpoint.client.ts";
+import { SessionModeEndpoint } from "@morlay/session-mode/endpoint";
 
 @Injectable()
 export class SessionModeStore {
-  private readonly endpoint = inject(SessionModeEndpointClient);
+  private readonly endpoint = inject(SessionModeEndpoint);
 
   private roster: Promise<SessionModeRoster> | undefined;
 

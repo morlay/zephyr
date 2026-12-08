@@ -21,8 +21,8 @@ import { chmod, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";
-import { foldSurface } from "@morlay/dsh-session";
+import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
+import { detachedSessionOf } from "@morlay/session-rdb/testing";
 import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SurfaceOp } from "@morlay/dsh-session/contract";
 import {
@@ -1299,11 +1299,12 @@ describe("recomputeReplaceProvenance", () => {
     const checkpoint = events[7]!;
     expect(sourceEventSeqsOf(checkpoint)).toEqual([4, 2, 5]);
     // 用例要**改**这一格来证明 fold 的判据：按记录视图写（派生字段不在这条事件的类型面上）。
-    const checkpointFields = recordOf(checkpoint, "foldSurface 用例的检查点事件");
+    const checkpointFields = recordOf(checkpoint, "折叠判据用例的检查点事件");
     checkpointFields["sourceEventSeqs"] = [4, 5];
-    expect(() => foldSurface(events)).toThrow(/missing 2/);
+    // `foldSurface` 随上游消失：折叠判据改由 detached 会话的构造承担（`checkSessionLog` 校验同一批不变量）。
+    expect(() => detachedSessionOf(meta("fold-surface", "/work"), events, SessionLogOffset(0))).toThrow(/missing 2/);
     checkpointFields["sourceEventSeqs"] = [4, 2, 5];
-    const { nodes } = foldSurface(events);
+    const { nodes } = detachedSessionOf(meta("fold-surface", "/work"), events, SessionLogOffset(0)).surface;
 
     expect([...nodes]).toEqual([SessionSeq(7)]);
   });

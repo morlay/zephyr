@@ -8,7 +8,7 @@
 // 形态是为了避开 TDZ——装饰器实参在类初始化前求值，箭头函数体要到 `loadTypertRemote()` 调用时才执行。
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { remoteGroupOptionsOf, remoteMethodsOf } from "@morlay/zephyr-app/remote";
+import { remoteGroupOptionsOf, remoteMethodsOf } from "@morlay/zephyr-app/contract";
 import { onTestFinished } from "vitest";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { isRecord } from "../record.ts";
