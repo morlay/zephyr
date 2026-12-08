@@ -5,7 +5,7 @@ import type { Context } from "@deepseek-ai/cordis";
 import type { AgentHandle, CreateAgentFromDataOptions, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent";
 import type { Config } from "@deepseek-ai/dsh-agent-loop";
 import type { AgentOptions } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
-import type { Agent } from "@deepseek-ai/dsh-agent/types";
+import type { Agent } from "@morlay/dsh-agent/contract";
 import type { SessionData, SessionHeader, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 

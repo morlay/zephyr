@@ -208,6 +208,10 @@ export const DOMAINS: readonly DomainEntry[] = [
   {
     upstream: "@deepseek-ai/dsh-session-title",
     owner: "@morlay/dsh-conversation",
+    // `noBrand`：`SessionTitleProviderId` 的铸造器住上游**包根**（不是 `src/brand.ts` 那种纯模块），
+    // 按值转出会给契约面（两端共用）收一条到上游包根的运行期边——浏览器半引一次契约就把整份包根拖进闭包。
+    // 本仓的值面在 `@morlay/dsh-conversation` 包根（与 `dsh-compaction` 同一处置）。
+    noBrand: true,
     // 本仓历史名（**过渡**）：上游 `dsh-session-title` 里没有裸 `SessionTitle`（`.ts` 全量 grep 零命中，
     // 那个名字是本仓给投影起的别名），所以它不属于「与上游同名」那种永久例外。
     // 消费方 7 处（4 文件 + 1 spec + 2 转出）改回 `SessionTitleService` 后删掉这条。
@@ -294,7 +298,13 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 消费方 8 处（`dsh-skill` 4 + `agent-ex/session-mode` 1 + 3 个 spec）改回 `SkillRegistry` 后删掉这条。
   },
   // @morlay/dsh-storage —— 2 个上游包
-  { upstream: "@deepseek-ai/dsh-storage", owner: "@morlay/dsh-storage" },
+  {
+    upstream: "@deepseek-ai/dsh-storage",
+    owner: "@morlay/dsh-storage",
+    // `noBrand`：`storageBackendServiceKey`（令牌工厂，运行期值）已由本仓包根转出（`src/index.ts`），
+    // 契约面再转一份就是同一事实两个 home + 一条到上游包根的运行期边。
+    noBrand: true,
+  },
   { upstream: "@deepseek-ai/dsh-storage-domain", owner: "@morlay/dsh-storage" },
   // @morlay/dsh-subprocess —— 1 个上游包
   { upstream: "@deepseek-ai/dsh-subprocess", owner: "@morlay/dsh-subprocess" },
@@ -344,7 +354,13 @@ export const DOMAINS: readonly DomainEntry[] = [
   { upstream: "@deepseek-ai/dsh-client-ui-theme", owner: "@morlay/zephyr-app" },
   // **注册名必需**：测试替身 `CredentialsInMemory` 是**非适配行**，按契约 name 注册；无名则注册名从 `credentials`
   // 变成 `zephyr-credential-provider`，按名等待的一方就等不到。
-  { upstream: "@deepseek-ai/dsh-credentials", owner: "@morlay/zephyr-app" },
+  {
+    upstream: "@deepseek-ai/dsh-credentials",
+    owner: "@morlay/zephyr-app",
+    // `noBrand`：`credentialKey` / `credentialKeyId` / `parseCredentialKey` 是**带校验的函数**（不是纯铸造），
+    // 且住上游包根；契约面按值转出会把上游包根拖进浏览器闭包。值面改由本仓包根出。
+    noBrand: true,
+  },
   // **注册名必需**：上游 `SettingsForms extends Service` 且 `super(ownerContext, 'settings')`，契约按「Service 子类型」
   // 本不写 name；但上游 `dsh-timeline` 等行是按 `ctx.get('settings')` 取这个面的 → 不写 name 就全灭（施工单已定位）。
   { upstream: "@deepseek-ai/dsh-settings", owner: "@morlay/zephyr-app" },

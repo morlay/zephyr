@@ -12,6 +12,9 @@ export { SessionSkillCatalog } from "@morlay/dsh-session/server";
 // 收一条到宿主根的运行时边，而契约面被 ui 引用（判据见 `.agents/designs`）。
 // 消费方都是宿主侧（`better-session` 的标题折叠与 RDB storage takeover）。
 export { foldSessionTitle } from "@deepseek-ai/dsh-session-title";
+// 标题 provider 的品牌铸造器（**值**）：住宿主值面（包根）。契约面（两端共用）只出类型——
+// 上游那个铸造器在包根，按值从契约面转出会把整份上游包根拖进浏览器闭包。
+export { SessionTitleProviderId } from "@deepseek-ai/dsh-session-title";
 
 // 交付物与标题：它们不是独立域，属会话域的一部分（实现随包根导出）。
 export * from "./deliverable.service.ts";
