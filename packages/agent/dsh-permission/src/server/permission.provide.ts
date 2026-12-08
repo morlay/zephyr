@@ -5,6 +5,7 @@ import { PermissionDefault } from "@morlay/dsh-permission";
 import { UserQuestionQueueDefault } from "@morlay/dsh-permission";
 import { UserQuestionsEndpointDefault } from "./user-questions.endpoint.ts";
 import { PermissionPresetsEndpointDefault } from "./permission-presets.endpoint.ts";
+import { CuaAccessEndpointRow } from "./cua-access.endpoint.ts";
 import { ToolAskUser } from "@morlay/dsh-permission";
 
 /**
@@ -26,6 +27,10 @@ export const providePermission = provide([
   // 端点行的 `@RemoteGroup` 上（由装载入口统一读）。
   UserQuestionsEndpointDefault,
   PermissionPresetsEndpointDefault,
+  // `cuaAccess/*`（应用级授权）的 wire 面：上游 `@deepseek-ai/dsh-cua` 在本仓一行都没装，所以这一行
+  // 只做「有行 + 显式报错」——浏览器调到它得到一条指名道姓的错误，而不是没人应答的 404
+  // （见 `cua-access.endpoint.ts` 的 `face()`）。
+  CuaAccessEndpointRow,
 ]);
 
 /**

@@ -6,6 +6,8 @@ export { LlmEndpointDefault, provideLlmEndpoint } from "./llm.endpoint.ts";
 // `subagents` 组的宿主实现：契约（`../endpoint/subagents.endpoint.ts`）与它同在本包，
 // 端点实现因此与本组的契约同处（`server/` 只放 `extends <Xxx>Endpoint` 的那一类）。
 export { SubagentsEndpointDefault } from "./subagents.endpoint.ts";
+// `agentPresets` 组的宿主行 + 它的装配函数：契约（`../endpoint/agent-presets.endpoint.ts`）与它同在本包。
+export { AgentPresetsEndpointRow, provideAgentPresetsEndpoint } from "./agent-presets.endpoint.ts";
 export { provideWorkingDirectory } from "./working-directory.provide.ts";
 
 // 上游 llm 的**值面**：`LlmAdapter`（适配基类）、`MessageId` / `ToolCallId`（品牌铸造函数）。
