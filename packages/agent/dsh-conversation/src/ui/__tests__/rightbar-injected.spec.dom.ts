@@ -25,7 +25,9 @@ import {
   provideSidebarRight,
   provideTheme,
 } from "@morlay/zephyr-app/ui";
-import { provideSessionShell, provideSessionStatusUi, provideSessions } from "../index.ts";
+// 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈，所以按相对路径取内部细分装配。
+import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provide.ts";
+import { provideSessions } from "../sessions.provide.ts";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 
 /**

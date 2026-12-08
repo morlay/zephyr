@@ -28,7 +28,7 @@ import {
 } from "@morlay/zephyr-app/testing";
 import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
-import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
+import { provideSessionsStore } from "../sessions.provide.ts";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";
 import { PermissionPresets } from "@morlay/dsh-permission/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";

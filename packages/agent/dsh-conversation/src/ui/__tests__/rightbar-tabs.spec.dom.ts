@@ -24,12 +24,10 @@ import {
   SidebarRightSurfaces,
 } from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
-import {
-  ProjectionsDefault,
-  provideSessionShell,
-  provideSessionStatusUi,
-  provideSessions,
-} from "../index.ts";
+// 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈，所以按相对路径取内部细分装配。
+import { ProjectionsDefault } from "../projections/projections.service.ts";
+import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provide.ts";
+import { provideSessions } from "../sessions.provide.ts";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 import { isRecord, recordFieldOf } from "../../__tests__/support/wire.ts";

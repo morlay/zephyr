@@ -19,12 +19,11 @@ import {
   provideTheme,
   SidebarRightDefault,
 } from "@morlay/zephyr-app/ui";
-import {
-  ProjectionsDefault,
-  provideSessionShell,
-  provideSessionStatusUi,
-  provideSessions,
-} from "@morlay/dsh-conversation/ui";
+// 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈（数据面 / 壳 / 未读标记各一段），
+// 所以按相对路径取本包内部的细分装配。
+import { ProjectionsDefault } from "../projections/projections.service.ts";
+import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provide.ts";
+import { provideSessions } from "../sessions.provide.ts";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 

@@ -74,13 +74,17 @@ describe("交付物域", { timeout: 180_000 }, () => {
     expect(slots, "交付物行必须包装上游 UiDeliverablesPlugin").toContain("UiDeliverablesPlugin");
     expect(slots, "自持实现的标志就是 fromCordis").toContain("fromCordis");
 
-    // 装配面显式装，且恰好一次。读的是 apps 的**清单实现文件**（`client/index.ts` 只是 barrel）——
-    // 判的是装配面的**文本**，包内不 import apps 的任何东西。
+    // 装配**只有一处**：本包浏览器半的整装入口（`provideConversationUi()`）内部组合它，
+    // 装配面不再按行拼——apps 的清单里只能看到那个入口，看不到交付物这一行。
+    const entry = await readFile(join(import.meta.dirname, "../ui/conversation-ui.provide.ts"), "utf8");
+    expect(entry.match(/\.\.\.provideDeliverablesUi\(\)/g) ?? [], "整装入口组合交付物的行，恰好一次").toHaveLength(1);
+    // 读的是 apps 的**清单实现文件**（`client/index.ts` 只是 barrel）——判的是装配面的**文本**，
+    // 包内不 import apps 的任何东西。
     const assembly = await readFile(
       join(import.meta.dirname, "../../../../../apps/zephyr-custom/src/client/client.provide.ts"),
       "utf8",
     );
-    const calls = assembly.match(/\.\.\.provideDeliverablesUi\(\)/g) ?? [];
-    expect(calls, "装配面必须显式装交付物的行，且只有一处").toHaveLength(1);
+    expect(assembly, "装配面只写整装入口").toContain("...provideConversationUi()");
+    expect(assembly, "装配面不该再按行拼本包的行").not.toContain("provideDeliverablesUi");
   });
 });
