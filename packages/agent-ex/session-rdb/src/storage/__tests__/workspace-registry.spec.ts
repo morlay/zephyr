@@ -142,7 +142,7 @@ describe("official workspace registry over the rdb storage backend", () => {
     }
   });
 
-  test("keeps an archived session that was never materialized across a restart", async () => {
+  test("keeps an archived session that was created but never appended across a restart", async () => {
     const root = await mkdtemp(join(tmpdir(), "workspace-archive-ghost-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const project = join(root, "project");
@@ -154,9 +154,15 @@ describe("official workspace registry over the rdb storage backend", () => {
       await first.registry.create(project);
 
       const phantom = SessionId("phantom");
+      // 上游 0.2.3 建会话即落盘（发布序列 flush → enter → announce）：这条会话行在归档**之前**就在库里，
+      // 只是它一条事件都没有（head 停在 -1）。旧口径的「从未落盘的会话」在这个版本已不存在——判据改成
+      // 「建好但从未追加」：归档标记落在那一行上，跨越重启仍然在。
       await createSessionOf(first.ctx, phantom, { meta: meta("phantom", first.canonical) });
       await first.registry.archiveSession(phantom);
       expect(first.registry.archivedSessionIds.map(String)).toEqual(["phantom"]);
+
+      // 「归档一个库里根本没有的 id」这条幽灵路径在上游 0.2.3 也关掉了：`archiveSession` 先问会话在不在
+      // （`WorkspaceUnknownSessionError`），所以只可能归档一条真的存在、只是没有事件的会话行。
 
       const db = new DatabaseSync(dbPath);
       try {
@@ -166,8 +172,9 @@ describe("official workspace registry over the rdb storage backend", () => {
           )
           .get();
         expect(numberOf(row, "f_head_sequence")).toBe(-1);
-        expect(row?.["f_cwd"]).toBeNull();
-        expect(row?.["f_seed_length"]).toBeNull();
+        // cwd 随会话行落下（建会话即落盘）；没有事件，所以继承前缀长度还是空。
+        expect(textOf(row, "f_cwd")).toBe(first.canonical);
+        expect(recordView(row)?.["f_seed_length"]).toBeNull();
         expect(numberOf(row, "f_archived_at")).toBeGreaterThan(0);
       } finally {
         db.close();
