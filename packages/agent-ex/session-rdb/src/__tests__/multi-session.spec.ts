@@ -161,10 +161,11 @@ describe("multi-session repro (cold-path verification)", () => {
     await b.ctx.sessions.flush(parent);
 
     const N = 8;
-    // 上游把 fork 收进数据面（`parentSource` 在 `create` 的选项里）：这里按父会话存活前缀给子会话造种子。
+    // 上游把 fork 收进数据面：子会话的种子、继承切点与 `parentSource` 由父数据的 `fork` 一次算齐，
+    // 手拼 `seed` 建出来的会话不会落库（`parentSource.events` 才是存储看到的那一份）。
     const children = [];
     for (let i = 0; i < N; i++) {
-      children.push(await createSessionOf(b.ctx, SessionId(`child-${i}`), { seed: parent.snapshotEvents() }));
+      children.push(await createSessionOf(b.ctx, SessionId(`child-${i}`), { forkFrom: parent }));
     }
 
     for (const c of children) appendTurn(c, 0);
