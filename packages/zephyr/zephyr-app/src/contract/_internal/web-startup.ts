@@ -4,6 +4,7 @@
 // 本层不读环境变量。`zephyr dev` / `bootstrap.mjs` / 桌面壳这些**启动器**负责把「命令行 flag ⊕ `PORT` /
 // `HOST` 环境变量 ⊕ 缺省值」折叠成一个值再传进来。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 export interface WebStartupValues {
   readonly host?: string;

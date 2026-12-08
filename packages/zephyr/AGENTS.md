@@ -41,15 +41,29 @@
   理由：投影契约与上游同名，dsh 形态下 `inject` 拿到的是**上游实例**，我们多出来的成员在那里就是
   `undefined`，而类型上看不出来（`registerDynamic is not a function` 就是这么进的真机）。
 
-判据（可执行）：每个投影契约配一条双向守卫，两个方向都要 `true`：
+**判据（可执行）：投影契约一律是生成物，手写只允许出现在实现上。**
 
-```ts
-export type SlotsCovered = AssertTrue<AssertCoveredStrict<SlotRegistry, Slots>>; // 上游有、我们缺
-export type SlotsNoExtra = AssertTrue<AssertCoveredStrict<Slots, SlotRegistry>>; // 我们多、上游没有
+面由 [`@local/contract-generator`](../../devpackages/contract-generator/README.md) 按
+`vendor/deepseek-harness/package-exports.json` 的 `contextServices` 投影到 `src/contract/*.contract.ts`
+（`just build` 会重跑）。所以「上游有的一条不缺、一条不多」不再靠人写守卫钉：**面就是投影本身**，
+多写一条要在上游声明里加，少一条会在生成物里缺。
+
+```sh
+just audit   # 「契约面不许手写投影」：src/contract/** 里出现手写契约面即红
 ```
 
-多出来的成员不是「删掉就完」：它们是**真实需求**，正确去处是另立契约（`SlotScopes` / `SlotLedger`
-这类）并由装扩展/装配的那一侧提供实现，见 [扩展必须能在两套装配里跑](./zephyr-app/.agents/designs/20261126-扩展必须能在两套装配里跑.md)。
+判据认三种形态（细节见 `devpackages/devkit/src/audit/package-audit.ts` 的 ⑤）：
+
+| 形态 | 处置 |
+| --- | --- |
+| 生成物（首行 `// @generated`） | 面本身，唯一的常态 |
+| **本仓自造**（上游没有这个服务） | 允许手写；文件里写 `契约归属：本仓自造`，且**不写覆盖守卫**（没有可比对象） |
+| **待生成**（上游有这个面、生成器还读不到） | 文件里写 `契约归属：待生成 —— <缺哪条事实>`；销账条件就是「本文件删除」。**没有「记了债就免」这一档** |
+
+我们**额外要的**成员不是「删掉就完」：它们是真实需求，正确去处是另立 `@Injectable` 契约
+（`SlotScopes` / `SlotLedger` / `SidebarRightSurfaces` 这类）并由实现桥接同一份实例，见
+[扩展必须能在两套装配里跑](./zephyr-app/.agents/designs/20261126-扩展必须能在两套装配里跑.md)。
+判断「额外」只需要问一句：**上游的服务面上有没有这个成员**——有，就必须进生成物；没有，才另立。
 
 ## 判据（可执行的那部分）
 

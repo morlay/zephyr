@@ -5,6 +5,7 @@
 // 框架只承诺「id → 作用域」这一件事，**不解释这个 id 属于哪个域**：契约在框架层（wire 只认 id），
 // 实现在知道 id 语义的那个域。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 @Injectable()
 export abstract class ClientScopeResolver {

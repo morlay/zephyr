@@ -11,7 +11,7 @@ import { bootstrapApplication, inject, Injectable, tokenMetaOf, type App } from 
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { ApiGatewayDefault } from "../api-gateway.service.ts";
-import { Connection } from "../connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 import { provideTypert } from "../typert.provide.ts";

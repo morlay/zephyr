@@ -1,14 +1,20 @@
 // 服务端 HTTP 宿主契约：令牌按服务语义命名（上游注册名 `webServer`）。
 //
-// **手写面**（上游 `@deepseek-ai/dsh-host-webserver` 的 `webServer` 服务的投影）。面本身在这里；
-// 「上游有的一条不缺、一条不多」的判据在 `web-server.coverage.ts`——那个文件**不进发布面**：
-// 那边靠声明合并取上游类型（`Context["webServer"]`），发布出去的 `.d.mts` 里消费方解析不到它，
-// 而判据从来不是给消费方用的 API。
+// 契约归属：待生成 —— 生成器缺的那一步是「清单里 `shape: impl` 的包也算契约承载者」：
+// `vendor/deepseek-harness/package-exports.json` 里 `@deepseek-ai/dsh-host-webserver` 的 `shape` 是 `impl`
+// （`usage: superseded`：整包由本仓实现接手），生成器只在 `shape ∈ {contract, mixed}` 时要求 owner、才产契约面，
+// 于是 `contextServices.host.webServer: WebServer` 这条事实读得到、却不会被投影。把该包加进
+// `devpackages/contract-generator/src/domains.ts` 就能产出（已实测），剩下的门是**实现对齐**：
+// 生成物是上游**全量**面（`readResource` / `collectIndexInjections` / `renderIndex` / `port: number | undefined`），
+// 而本形态不装配 resource 轴、`port` 在 listen 后恒为数字——那是我方的窄化，属于实现要补的事，不是契约能省的事。
+// 销账条件：生成器产出 `web-server.contract.ts` 且 `WebServerDefault` 按它逐成员实现，本文件删除。
+//
+// 这份面里**我们多出来**的两个成员（`server` / `routesOf`）是 dev server 的交接缝，不是上游面：
+// 按红线④要另立独立 `@Injectable`；它们今天还写在同一份面里，是同一条销账条件的一部分。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { PeerScope } from "@deepseek-ai/dsh-client-connection";
 import { Injectable } from "@morlay/zephyr";
-import type { AssertCoveredStrict, AssertTrue } from "./coverage.ts";
 
 /** 一条 HTTP 路由（`exact` 路径或 `prefix` 前缀）。 */
 export interface WebRoute {
@@ -34,30 +40,6 @@ export interface WebUpgradeRoute {
   handler(req: IncomingMessage, socket: Duplex, head: Buffer): void | Promise<void>;
 }
 
-/** 本契约的面：逐条与上游同名成员对齐，窄的两处（`port` / `register`）见各自注释，缺口见 coverage 文件。 */
-interface WebServerFace {
-  readonly host: string;
-  /** 监听端口。本实现**恒为数字**（listen 之前是 `0`），比上游的 `number | undefined` 窄。 */
-  readonly port: number;
-  readonly protocol: "http:" | "https:";
-  /** 底层 http server（`listen`/`close`/`on("upgrade")` 可用；不限定实现）。 */
-  readonly server: HttpHost | undefined;
-  /** 本地客户端访问本监听器的根 URL（上游 `getOrigin`，例如 `http://127.0.0.1:3080`）。 */
-  readonly getOrigin: () => string;
-  /** 注册一条 HTTP 路由（`auth: "required"` 的路由由本服务做准入并把 peer 交给 handler）。 */
-  readonly register: (route: WebRoute) => () => void;
-  readonly registerUpgrade: (route: WebUpgradeRoute) => () => void;
-  readonly registerFallback: (
-    handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>,
-  ) => () => void;
-  /** 注册一条 index.html 的原文改写（`applyIndexTaps` 按注册顺序跑）。 */
-  readonly tapIndex: (transform: (html: string) => string) => () => void;
-  /** 按注册顺序跑已注册的 index 改写（上游由 index 的渲染方在每次响应时调）。 */
-  readonly applyIndexTaps: (html: string) => string;
-  /** 已注册的路由快照（方法而不是属性：abstract 属性在运行时没有原型痕迹，面代理取不到）。 */
-  readonly routesOf: () => readonly RegisteredRoute[];
-}
-
 /** 底层 http server 的最小面（node `http.Server` 与 `@hono/node-server` 的返回值都满足）。 */
 export interface HttpHost {
   on(
@@ -79,16 +61,20 @@ export interface RegisteredRoute {
 // 再发布一份别名——与 `SessionPersistence` / `Setting` 同一口径。
 @Injectable({ name: "webServer" })
 export abstract class WebServer {
-  abstract readonly host: WebServerFace["host"];
+  abstract readonly host: string;
 
-  abstract readonly port: WebServerFace["port"];
+  /** 监听端口。本实现**恒为数字**（listen 之前是 `0`），比上游的 `number | undefined` 窄。 */
+  abstract readonly port: number;
 
-  abstract readonly protocol: WebServerFace["protocol"];
+  abstract readonly protocol: "http:" | "https:";
 
-  abstract readonly server: WebServerFace["server"];
+  /** 底层 http server（`listen`/`close`/`on("upgrade")` 可用；不限定实现）。 */
+  abstract readonly server: HttpHost | undefined;
 
+  /** 本地客户端访问本监听器的根 URL（上游 `getOrigin`，例如 `http://127.0.0.1:3080`）。 */
   abstract getOrigin(): string;
 
+  /** 注册一条 HTTP 路由（`auth: "required"` 的路由由本服务做准入并把 peer 交给 handler）。 */
   abstract register(route: WebRoute): () => void;
 
   abstract registerUpgrade(route: WebUpgradeRoute): () => void;
@@ -97,17 +83,12 @@ export abstract class WebServer {
     handler: (req: IncomingMessage, res: ServerResponse) => void | Promise<void>,
   ): () => void;
 
+  /** 注册一条 index.html 的原文改写（`applyIndexTaps` 按注册顺序跑）。 */
   abstract tapIndex(transform: (html: string) => string): () => void;
 
+  /** 按注册顺序跑已注册的 index 改写（上游由 index 的渲染方在每次响应时调）。 */
   abstract applyIndexTaps(html: string): string;
 
+  /** 已注册的路由快照（方法而不是属性：abstract 属性在运行时没有原型痕迹，面代理取不到）。 */
   abstract routesOf(): readonly RegisteredRoute[];
 }
-
-/**
- * 与本地面 {@link WebServerFace} 的双向对齐：**不用 `implements`**（`src/contract/` 面里它被
- * `zephyr-faces/no-implements-upstream` 禁：单向关系看不见多出来的一行）。上游那边的双向判据仍住
- * `src/web/web-server.coverage.ts`（它不随这一份进契约面：判据不是消费方的 API）。
- */
-export type WebServerFaceCovered = AssertTrue<AssertCoveredStrict<WebServerFace, WebServer>>;
-

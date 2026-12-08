@@ -312,6 +312,9 @@ export async function bootstrapApplication<const L extends ProviderList>(
       ? []
       : [{ provide: Logger, useValue: propertyOf(ctx, "logger") }]),
   ];
+  // 装配器**自己构造**出来的实例（`instantiate` 的产物）：按名字采纳服务时要靠它区分
+  // 「上游发布的对象」与「我们某一行的面」（见 `adoptNamedServices`）。
+  const constructed = new Set<object>();
   const rowState: { name: string; state: "started" | "failed"; reason?: string }[] = [];
   const rows: Array<{
     readonly name: string;
@@ -343,6 +346,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
     // 宿主已经提供了这一行（同一份服务已在 ctx 上）：不重复注册，直接用宿主那份。
     if (!meta.multi && hosted(meta)) continue;
     const instance = instantiate(entry, impl);
+    if (isObjectLike(instance)) constructed.add(instance);
     if (meta.multi) {
       const list = multi.get(meta.token) ?? [];
       list.push(instance);
@@ -409,7 +413,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
       bindFace(row, instances);
       // 这一行可能在 mount 里按名字发布了服务（`ctx.reflect.provide`）：立刻采纳，
       // 后面几行的注入才拿得到。
-      adoptNamedServices(ctx, instances);
+      adoptNamedServices(ctx, instances, constructed);
     }
   } catch (error) {
     const failed = rowState.at(-1);
@@ -423,7 +427,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
     throw error;
   }
   // 上游行按名字发布的服务（没有对应行、只有令牌的，如 `sidebarRightTabs`）在这里补进令牌表。
-  adoptNamedServices(ctx, instances);
+  adoptNamedServices(ctx, instances, constructed);
   snapshot = {
     rows: rowState,
     names: [...instances.keys()].map(nameOf),
@@ -712,10 +716,23 @@ function bindFace(
  *
  * 有些能力没有对应的行（上游行在自己的 `apply` 里 `ctx.reflect.provide(name, …)`），
  * 消费侧却按令牌注入。这里扫一遍 cordis store，把「名字 → 令牌」对上。
+ *
+ * **装配器自己构造的实例不再采纳**：两个契约共享一个 cordis 名时（宿主 `Connection` 与浏览器
+ * `ClientConnection` 都指向上游 `connection`），浏览器面会按上游名把自己发布一次，而它的令牌是
+ * 浏览器面自己的——按名字再采纳一遍就把宿主令牌绑到了浏览器面上（症状是宿主行的
+ * `inject.optional(Connection)` 拿到一张没有 `rpc.intercept` 的面）。
+ *
+ * 判据用「实例是不是装配器构造的」而不是「值是不是某个令牌的面」：适配行的面**就是**上游发布的对象，
+ * 那份对象本来就该被按名字采纳给同名令牌（`assembly.spec` 那一条验的就是它）。
  * @param ctx - 根 ctx。
  * @param instances - 令牌值表。
+ * @param constructed - 装配器构造出来的实例（`instantiate` 的产物）。
  */
-function adoptNamedServices(ctx: CordisContext, instances: Map<object, unknown>): void {
+function adoptNamedServices(
+  ctx: CordisContext,
+  instances: Map<object, unknown>,
+  constructed: ReadonlySet<object>,
+): void {
   const store = propertyOf(reflectOf(ctx), "store");
   if (!isObjectLike(store)) return;
   // `ReflectService.store` 是 symbol-keyed：`Object.values` 只枚举字符串键，永远拿不到东西。
@@ -723,7 +740,10 @@ function adoptNamedServices(ctx: CordisContext, instances: Map<object, unknown>)
   for (const impl of entries) {
     if (impl === undefined || typeof impl.name !== "string") continue;
     const token = tokenNamed(impl.name);
-    if (token !== undefined && !instances.has(token)) instances.set(token, impl.value);
+    if (token === undefined || instances.has(token)) continue;
+    // 我们某一行的面不按别的名字再采纳一遍（见函数头注）。
+    if (isObjectLike(impl.value) && constructed.has(impl.value)) continue;
+    instances.set(token, impl.value);
   }
 }
 

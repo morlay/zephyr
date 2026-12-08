@@ -13,7 +13,7 @@ import type { ConnectionTrustRequest } from "@deepseek-ai/dsh-client-connection"
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { inject, Injectable, Logger, type OnDispose } from "@morlay/zephyr";
-import { Connection } from "./connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { WebServer } from "@morlay/zephyr-app/contract";

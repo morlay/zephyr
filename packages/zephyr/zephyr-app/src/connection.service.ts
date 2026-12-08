@@ -24,7 +24,7 @@ import {
 import { fromCordis } from "@morlay/zephyr/compat";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
 import { WebServer } from "@morlay/zephyr-app/contract";
-import { Connection } from "./connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 
 /**
  * 值的形状判据：本行 mount 出来的上游连接面。

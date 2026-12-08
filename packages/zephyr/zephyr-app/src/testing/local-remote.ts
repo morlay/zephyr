@@ -247,10 +247,15 @@ export class LocalRemote extends RemoteClient implements OnInit {
    * 原样结果出去。
    * @param endpoint - `<namespace>/<method>`。
    * @param args - wire 的命名参数。
+   * @param signal - 调用方的取消信号（与 `RemoteDefault.invoke` 同一个面：给了就一路带到执行面上）。
    * @returns 宿主处理器的返回值。
    */
-  async invoke(endpoint: string, args: Readonly<Record<string, unknown>>): Promise<unknown> {
-    return this.call(endpoint, args);
+  async invoke(
+    endpoint: string,
+    args: Readonly<Record<string, unknown>>,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    return this.call(endpoint, args, signal);
   }
 
   async whenMounted(): Promise<void> {}

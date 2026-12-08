@@ -7,6 +7,7 @@
 // ⚠️ **dsh 形态下本契约不存在**：`SlotsDefault` 才提供它（dsh 形态装的是上游 `SlotRegistry`）。
 // 消费方一律 `inject.optional(SlotLedger)` 并自带 absent 分支——「拿不到」不是错误，是这种形态的常态。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 位置台账（诊断用；上游没有对应能力）。 */
 @Injectable()

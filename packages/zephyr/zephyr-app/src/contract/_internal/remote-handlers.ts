@@ -7,6 +7,7 @@
 // home 在装配层（`zephyr-app`）：业务包是注册方（`register` / `publish`），装配层是消费方
 // （mux server 按表分发）；实现 `RemoteHandlersDefault` 同目录。DI 核心不认识 remote 这件事。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 一个 Remote 方法的处理器。 */
 export type RemoteHandler = (

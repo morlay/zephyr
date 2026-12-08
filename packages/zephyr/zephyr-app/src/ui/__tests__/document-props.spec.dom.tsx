@@ -15,7 +15,7 @@ import { vi } from "vitest";
 import { provideAbsentScope } from "../../testing/absent-scope.ts";
 import { provideRenderer } from "../slots.provide.ts";
 import { registerAtRuntime } from "../slot-registration.ts";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { UiRendererClient } from "@morlay/zephyr-app/contract";
 
 /** 座位组件：把两个文档级 hook 的**类型**报成可断言的属性。 */

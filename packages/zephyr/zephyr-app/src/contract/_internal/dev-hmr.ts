@@ -6,6 +6,7 @@
 //
 // `zephyr-app` 只声明这条缝；实现由开发运行时给（dev 形态的 `ServerHmr`），生产态不装。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 换树的钩子（装配面给）。 */
 export interface DevHmrHooks {

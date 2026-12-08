@@ -12,7 +12,8 @@ import { onTestFinished } from "vitest";
 import { registerAtRuntime } from "../slot-registration.ts";
 import { provideRenderer } from "../slots.provide.ts";
 import { Slot, applySlotDeclaration, slotDeclarationOf } from "../slot.decorator.ts";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+import type { SlotsRuntimeFace } from "../slot-registration.ts";
 import { slotsOfCtx } from "./support/ctx-slots.ts";
 
 /**
@@ -74,7 +75,7 @@ describe("Slots 契约面", { timeout: 10_000 }, () => {
 describe("@Slot 声明", { timeout: 10_000 }, () => {
   test("声明写在类上，应用后 scope/root 都到位；撤销按逆序", async ({ appEnv }) => {
     const slots = await slotsOf(appEnv);
-    const adapter: Parameters<Slots["installScope"]>[1] = {
+    const adapter: Parameters<SlotsRuntimeFace["installScope"]>[1] = {
       current: {
         getSnapshot: () => ({ key: undefined, hooks: {}, keyedHooks: {}, props: {} }),
         subscribe: () => () => {},
@@ -113,13 +114,17 @@ describe("@Slot 声明", { timeout: 10_000 }, () => {
     const holder = app.ctx.plugin({
       name: "probe:scope-holder",
       apply: (c: object) => {
-        slotsOfCtx(c).installScope("probe", adapter);
+        const face: SlotsRuntimeFace = slotsOfCtx(c);
+        face.installScope("probe", adapter);
       },
     });
     await holder;
     await holder.dispose();
     // 卸载后能重装 = 撤销真的跟着走了（旧实现返回 disposer、挂在 SlotsDefault 自己 fiber 上时会撞）。
-    expect(() => slotsOfCtx(app.ctx).installScope("probe", adapter)).not.toThrow();
+    expect(() => {
+      const face: SlotsRuntimeFace = slotsOfCtx(app.ctx);
+      face.installScope("probe", adapter);
+    }).not.toThrow();
   });
 
   test("`slotDeclarationOf` 读得到类上的声明", () => {

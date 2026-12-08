@@ -25,6 +25,9 @@ export * from "@morlay/zephyr-app/contract";
 // unary 的结果封装（纯类型）：界面拿远程方法的返回形状时用它，不必经宿主面 `@morlay/zephyr-app/remote`。
 export type { RemoteFailureWire, RemoteResultWire } from "@morlay/zephyr-app/contract";
 export * from "./remote-transport.ts";
+// 上游 `remote.<ns>` 那一面的**读口**（`remoteNamespaceOf` / `remoteMethodOf` / `remoteNamespaceKey`）。
+// 业务包的客户端形态与装配观测都用它：类型面没有这些成员，读法收在这里，调用方不必各写一次断言。
+export * from "./dynamic-face.ts";
 // 传输契约（`RemoteTransport` + 它的 wire 形状）在契约面，上面那条 `export * from "@morlay/zephyr-app/contract"`
 // 已经转出；这里只出生产实现行与装配函数：转发层注入 `RemoteTransport`，装配面用 `provideRemoteTransport()`。
 export * from "./mux-transport.service.ts";
@@ -61,7 +64,11 @@ export {
   type SlotEntryChildSpec,
 } from "./slot-registration.ts";
 export { View, ViewScope, positionNameOf, viewRegistrationOf } from "./view.tsx";
-export * from "./slots.contract.ts";
+// 槽位注册表的投影契约是生成物（`SlotsClient`，`@deepseek-ai/dsh-client-ui-renderer` 的 `slots` 面）：
+// 上面那条 `export * from "@morlay/zephyr-app/contract"` 已转出它，这里只补旧名的别名。
+// 「位置名只有运行期才知道」那条路用的加宽视图是 `./slot-registration.ts` 的 `SlotsRuntimeFace`（类型视图，不是契约）。
+export { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+export type { SlotsRuntimeFace } from "./slot-registration.ts";
 // `SlotLedger` / `SlotScopes`（适配面的契约）也在契约面，上面那条 `export *` 已覆盖；这里只出装配行。
 // 兜底**通用** root 标准源（名字来自上游 `AppFrame` 的硬编码）：最小装配装上它，AppFrame 就能渲染。
 // 业务兜底（`session` scope 与 root 源的真实实现）归业务域，框架不再导出。
@@ -70,13 +77,13 @@ export * from "./renderer.provide.ts";
 // 契约**本体**显式列名导出：`*Covered` / `*NoExtra` 那类守卫是**判据**、不是 API，
 // 留在契约文件内部（仓内要引用时直接引文件）。公开出口多一个类型，就是多一处要向后兼容的东西。
 export {
-  Locale,
-  type LocaleDict,
-  type LocaleDicts,
-  type LocaleSnapshot,
-} from "./locale.contract.ts";
+  LocaleClient as Locale,
+} from "@morlay/zephyr-app/contract";
 export { FileDragDefault } from "./file-drag.service.ts";
-export { ConfigForms } from "./config-forms.contract.ts";
+// **浏览器半契约的公开名 = 生成物的别名**（本轮基线的形态）：面本身由
+// `@local/contract-generator` 按上游 `contextServices` 投影到 `src/contract/*.contract.client.ts`，
+// 手写那几份已删。别名留在这里的原因只有一个：消费方（含 `apps/**`）不必为一个内部改名付代价。
+export { ConfigFormsClient as ConfigForms } from "@morlay/zephyr-app/contract";
 export { provideTheme } from "./theme.provide.ts";
 // 与 theme / layout / sidebar-right 同一档：非全链装配也要能装真 `Locale`
 // （不然只能整条 `provideClientChain()`——那条还要 DOM——或者伪造 `Locale`，见
@@ -87,6 +94,7 @@ export { provideSidebarRight } from "./sidebar-right.provide.ts";
 // 装配面要 `configure(SidebarRightDefault, { onScreenScope })`：实现类与配置类型都要出。
 export {
   SidebarRightDefault,
+  SidebarRightSurfacesDefault,
   type SidebarRightConfig,
 } from "./controller.service.ts";
 export { ConfigFormsInMemory } from "./config-forms.fake.ts";
@@ -94,16 +102,17 @@ export { ConfigFormsInMemory } from "./config-forms.fake.ts";
 export { UiResponsiveDefault } from "./ui-responsive.service.ts";
 export { provideUiResponsive } from "./ui-responsive.provide.ts";
 // 右侧栏是应用框架的位：导航面与 tab 类型注册表都由框架 app 出令牌，各域的 UI 行只认它们。
+// 投影那一半（`SidebarRightClient`）是生成物；本层扩展面 `SidebarRightSurfaces` 是另立的独立契约
+// （契约面的 `_internal/sidebar-right-surfaces.ts`，红线④方向②），由 `SidebarRightSurfacesDefault` 桥接。
 export {
-  SidebarRight,
-  SidebarRightRow,
-  type SidebarRightFace,
-  type SidebarRightSurfaces,
-} from "./sidebar-right.contract.ts";
+  SidebarRightClient as SidebarRight,
+  type SidebarRightClient as SidebarRightFace,
+  SidebarRightSurfaces,
+} from "@morlay/zephyr-app/contract";
 export {
-  SidebarRightTabs,
-  type SidebarRightTabsFace,
-} from "./sidebar-right-tabs.contract.ts";
+  SidebarRightTabsClient as SidebarRightTabs,
+  type SidebarRightTabsClient as SidebarRightTabsFace,
+} from "@morlay/zephyr-app/contract";
 // 内核句柄（`SidebarRightTabsHandle`）：`face` 从上游投影契约移出后独立成它（红线④的方向②），
 // 取实例的消费方只认这一个——它在契约面，上面那条 `export *` 已转出。
 // 装配面要按实现类定位这一行（configure / without），所以实现类也出。
@@ -111,7 +120,7 @@ export {
   SidebarRightTabsDefault,
   SidebarRightTabsHandleDefault,
 } from "./tabs.service.ts";
-export { SettingsSchema } from "./settings-schema.contract.ts";
+export { SettingsSchemaClient as SettingsSchema } from "@morlay/zephyr-app/contract";
 export { SettingsSchemaDefault } from "./settings-schema.service.ts";
 // `localStorage` / `sessionStorage` 的代理（同步内存真源 + IndexedDB 异步落盘）。
 export {

@@ -9,7 +9,7 @@
 // 这里只管登记自己那一段认领范围。`matches` 是**运行期查表**，所以 `onInit` 时表还空着也没关系。
 import type { ConnectionRpcHandlerResult, PeerScope } from "@deepseek-ai/dsh-client-connection";
 import { inject, Injectable, Logger, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Connection } from "./connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { failureOf } from "@morlay/zephyr-app/contract";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import {
@@ -70,7 +70,10 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
     this.disposeRpc = rpc.intercept(
       "/api",
       (endpoint) => this.handlers.has(endpoint),
-      async (endpoint, payload) => await this.reply(endpoint, payload),
+      // 取消信号取**两处生命周期的合成**（载体给的请求信号 + 调用方 Peer）：少传一样，处理器拿到的就是
+      // `undefined`——上游那些 `(request, signal)` 端点第一句就是 `signal.throwIfAborted()`。
+      async (endpoint, payload, signal, peer) =>
+        await this.reply(endpoint, payload, callSignalOf(signal, peer)),
     );
   }
 
@@ -152,11 +155,16 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
    * 一条已认领的 wire 调用：`payload.args` 交给路由表，结果包成 Connection 的结果面。
    * @param endpoint - `<namespace>/<method>`。
    * @param payload - wire 载荷（`{ args: 命名参数 }`）。
+   * @param signal - 这条调用的取消信号（见 {@link callSignalOf}）；没有取消方时 `undefined`。
    * @returns `{ ok: true, value }`，或失败面（`code` 取异常的 `HarnessError.code`）。
    */
-  private async reply(endpoint: string, payload: unknown): Promise<ConnectionRpcHandlerResult> {
+  private async reply(
+    endpoint: string,
+    payload: unknown,
+    signal?: AbortSignal,
+  ): Promise<ConnectionRpcHandlerResult> {
     try {
-      return { ok: true, value: await this.invoke(endpoint, argsOf(payload)) };
+      return { ok: true, value: await this.invoke(endpoint, argsOf(payload), signal) };
     } catch (error) {
       const failure = failureOf(error);
       const details: unknown = failure.details;
@@ -226,4 +234,29 @@ function isHostRpcChannel(value: unknown): value is HostRpcChannel {
 function argsOf(payload: unknown): Readonly<Record<string, unknown>> {
   const args: unknown = propertyOf(payload, "args");
   return isRecord(args) ? args : {};
+}
+
+/**
+ * 一条 wire 调用的取消信号：载体给的请求信号与调用方 Peer 的生命周期合成一条。
+ *
+ * 上游同一条路也是这个口径（`dsh-api-gateway/src/index.ts:1268` 的 `methodSignal`：把 `peer.signal`
+ * 拼进方法拿到的信号）：Peer 一撤，为它跑着的调用就该结束；客户端断开则走请求信号那一条。
+ * 两者都缺（进程内的直接调用）时交 `undefined`——`invoke` 的契约面本来就是可选，
+ * 由端点自己按「不会取消」处理，这里不替它铸一个假的空信号。
+ * @param signal - 载体给的请求信号（客户端断开时 abort）。
+ * @param peer - 调用方 Peer（只读它的 `signal`：那就是 Peer 自己的生命周期）。
+ * @returns 合成后的信号；两处都没有时 `undefined`。
+ */
+function callSignalOf(
+  signal: AbortSignal | undefined,
+  peer: PeerScopeLike | undefined,
+): AbortSignal | undefined {
+  const lifetime = peer?.signal;
+  if (lifetime === undefined) return signal;
+  return signal === undefined ? lifetime : AbortSignal.any([signal, lifetime]);
+}
+
+/** 本文件从 Peer 上读到的东西：它自己的生命周期信号（`PeerScope.signal`）。 */
+interface PeerScopeLike {
+  readonly signal: AbortSignal;
 }

@@ -25,6 +25,21 @@ class DemoEndpoint {
   async stat(request: { readonly path?: string }): Promise<unknown> {
     return { path: request.path };
   }
+
+  /**
+   * 声明了取消参数（`(path, signal)`：上游 `fileReferences/list` 那种形状）。
+   *
+   * 读 `signal.aborted` 就是判据：形参收到 `undefined` 时这一行直接抛
+   * `Cannot read properties of undefined (reading 'aborted')`——上游端点第一句常是
+   * `signal.throwIfAborted()`，同一种崩法。
+   * @param path - 第一个命名参数。
+   * @param signal - 取消信号。
+   * @returns 路径与端点看到的取消状态。
+   */
+  @Remote({ parameters: ["path"] })
+  async probe(path: string, signal: AbortSignal): Promise<unknown> {
+    return { path, aborted: signal.aborted };
+  }
 }
 
 /** 宿主实现（`registerRemoteGroup` 在 `onInit` 里注册）。 */
@@ -63,5 +78,23 @@ describe("registerRemoteGroup 的命名参数分派", () => {
     await expect(handlers.invoke("demo/stat", { request: { path: "/tmp/b" } })).resolves.toEqual({
       path: "/tmp/b",
     });
+  });
+
+  test("声明了取消参数的端点：调用方没给信号也拿到一个真信号（永不 abort）", async () => {
+    const handlers = await boot();
+    // 进程内直调 `invoke` 没有取消方：形参必须是 `AbortSignal`，不能是 `undefined`。
+    await expect(handlers.invoke("demo/probe", { path: "/tmp/a" })).resolves.toEqual({
+      path: "/tmp/a",
+      aborted: false,
+    });
+  });
+
+  test("调用方给的信号一路传到端点：取消后端点读到 aborted", async () => {
+    const handlers = await boot();
+    const controller = new AbortController();
+    controller.abort(new Error("调用方撤销"));
+    await expect(
+      handlers.invoke("demo/probe", { path: "/tmp/b" }, controller.signal),
+    ).resolves.toEqual({ path: "/tmp/b", aborted: true });
   });
 });

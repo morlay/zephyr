@@ -2,7 +2,7 @@
 //
 // 这是「组件/贡献」侧：只依赖 `ResourcesClient` 服务契约，不做服务本身的事。
 import { inject } from "@morlay/zephyr";
-import type { Slots } from "./slots.contract.ts";
+import type { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { Slot, SlotContribution } from "./slot.decorator.ts";
 import { ResourcesClient } from "@morlay/zephyr-app/contract";
 

@@ -7,7 +7,7 @@ import { inject, Injectable, type OnInit } from "@morlay/zephyr";
 import { createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { UiRendererClient } from "@morlay/zephyr-app/contract";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { ViewInstanceScope, viewInstancesOf } from "./view-instances.ts";
 
 @Injectable()

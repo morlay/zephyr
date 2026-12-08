@@ -4,7 +4,7 @@ import ApiGatewayPlugin from "@deepseek-ai/dsh-api-gateway";
 import type { ConnectionRpcResult } from "@deepseek-ai/dsh-client-connection";
 import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Connection } from "./connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
 import { RemoteAccess } from "@morlay/zephyr-app/contract";
 import { Typert } from "@morlay/zephyr-app/contract";

@@ -6,8 +6,8 @@
 // 为什么不是 `(ctx as { slots: Slots }).slots`：`ctx.slots` 的类型是上游 `SlotRegistry`（模块增强挂上来的），
 // 与本包 `Slots` 契约是投影关系；判据落在「两个方法真的是函数」上，比一句断言清楚。
 import type { App, Context } from "@morlay/zephyr";
+import type { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
-import type { Slots } from "../../slots.contract.ts";
 
 /**
  * 值的形状判据：本包的 `Slots` 面（两个按名字读的口都在就是它）。

@@ -19,7 +19,7 @@ import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 
 /** 作用域名（上游 `installScope` 的参数类型）。 */
 type SlotScopeName = Parameters<SlotRegistry["installScope"]>[0];

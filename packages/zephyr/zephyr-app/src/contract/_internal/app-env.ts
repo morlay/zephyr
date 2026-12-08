@@ -7,6 +7,7 @@
 // 开发态专属的路径（页面骨架在哪、按包的产物缓存落在哪一层）不在这里——它们住开发运行时那个包。
 import { join } from "node:path";
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 export interface AppEnvValues {
   /** 数据根（sessions、credentials、logs 都在它下面）。 */

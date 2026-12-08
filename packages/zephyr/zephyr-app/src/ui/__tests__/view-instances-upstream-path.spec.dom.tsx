@@ -19,7 +19,7 @@ import { provideAbsentScope } from "../../testing/absent-scope.ts";
 import { provideRenderer } from "../slots.provide.ts";
 import { VIEW_INSTANCE_PROP, viewInstanceFace, viewInstanceFromProps } from "../view-instances.ts";
 import { SlotProvider, SlotView, SlotViewBase } from "../slot-view.tsx";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { registerAtRuntime } from "../slot-registration.ts";
 import { ctxOfApp } from "./support/ctx-slots.ts";
 

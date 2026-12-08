@@ -13,6 +13,7 @@
 //   名字承诺「抛」而实现可能是 `undefined`，比没有这个方法更难查。
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 按作用域读 adapter / 订阅（我们这层的适配台账；dsh 形态下不存在）。 */
 @Injectable()

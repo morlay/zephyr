@@ -9,8 +9,41 @@
 // 所以这里把「擦除面」**显式**写成本层的适配面，并在入口做形状校验：调用点因此不再需要 `as never`
 // ——那个断言的实质就是「我知道运行期收的是擦除形状」，而这件事该由这一处适配写清、别处不再重复。
 import type { SlotKind, SlotScope } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type { SlotRegistry } from "@deepseek-ai/dsh-client-ui-renderer/client";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
-import type { SlotsSurface } from "./slots.contract.ts";
+
+/**
+ * 「按名字读」的那几个成员的**运行期面**（键是 `string`）。
+ *
+ * 为什么不是投影契约：契约（`slots` 服务面）现在是生成物 `SlotsClient`，它的键是上游 `SlotMap` 的
+ * 静态键集；而这条路上的位置名来自装饰器元数据或视图类，**静态上根本没有 key 的类型**。上游对未知
+ * key 的处理是「当作没装」（`entries` → `[]`、`spec` → `undefined`，不抛），所以放宽不改行为。
+ *
+ * 它只是一份**类型视图**（同一个对象的擦除面），不是服务、不是令牌：没有 `@Injectable`，也不进契约面。
+ */
+export type SlotsRuntimeFace = Omit<
+  Pick<
+    SlotRegistry,
+    | "entries"
+    | "inject"
+    | "spec"
+    | "provideRoot"
+    | "install"
+    | "installLocale"
+    | "register"
+    | "registerFactory"
+  >,
+  "entries" | "inject" | "spec" | "installScope"
+> & {
+  /** 某个位置的条目（未知 key 给空数组）。 */
+  entries(key: string): ReturnType<SlotRegistry["entries"]>;
+  /** 等某个位置被声明后再注册（未知 key 永不触发）。 */
+  inject(key: string, callback: () => unknown): () => void;
+  /** 某个位置的声明（未知 key 给 `undefined`）。 */
+  spec(key: string): ReturnType<SlotRegistry["spec"]>;
+  /** 装一个 scope adapter：作用域名同样是**运行期才知道**的（框架不认识任何具体名字）。 */
+  installScope(scope: string, adapter: Parameters<SlotRegistry["installScope"]>[1]): void;
+};
 
 /**
  * 组件位的形状判据：**React 认的组件类型**。
@@ -60,7 +93,7 @@ interface RuntimeSlotRegistrar {
  * @param slots - 本链的注册表。
  * @returns 擦除面。
  */
-function erasedFaceOf(slots: SlotsSurface): RuntimeSlotRegistrar {
+function erasedFaceOf(slots: SlotsRuntimeFace): RuntimeSlotRegistrar {
   return slots;
 }
 
@@ -73,7 +106,7 @@ function erasedFaceOf(slots: SlotsSurface): RuntimeSlotRegistrar {
  * @throws 名字为空 / 组件不可调用。
  */
 export function registerAtRuntime(
-  slots: SlotsSurface,
+  slots: SlotsRuntimeFace,
   entry: RuntimeSlotEntry,
   component: unknown,
 ): () => void {
@@ -93,7 +126,7 @@ export function registerAtRuntime(
  * @throws 组件不可调用。
  */
 export function registerFactoryAtRuntime(
-  slots: SlotsSurface,
+  slots: SlotsRuntimeFace,
   entry: object,
   factory: unknown,
 ): () => void {

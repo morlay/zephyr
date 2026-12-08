@@ -10,6 +10,7 @@ import {
   InjectionToken as InjectionTokenFromIndex,
   Logger,
   provide,
+  rootContextKey,
   without,
   type Context,
   type ProviderEntry,
@@ -167,6 +168,38 @@ describe("装配的最小闭环", () => {
     }
   });
 
+  test("自己行的面不按别的名字采纳给同名令牌（两个契约共用一个 cordis 名）", async () => {
+    /** 宿主面令牌：名字就是上游那个共享名（`Connection` 与上游 `connection` 的关系）。 */
+    const SharedFace = InjectionTokenFromIndex<{ host: string }>("spec-shared-face");
+
+    /** 浏览器面契约：名字是自己的派生名，不占共享名。 */
+    @Injectable()
+    abstract class BrowserFace {
+      abstract readonly browser: string;
+    }
+
+    /** 浏览器面的实现行：共享名没被占时按上游名把自己发布一次（真实浏览器半就是这么写的）。 */
+    @Injectable()
+    class BrowserRow extends BrowserFace implements OnInit {
+      readonly browser = "b";
+
+      onInit(ctx: Context): void {
+        if (ctx.get("spec-shared-face", false) !== undefined) return;
+        provideOf(ctx[rootContextKey]).provide("spec-shared-face", this);
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [BrowserRow] });
+    try {
+      expect(app.get(BrowserFace).browser, "浏览器面按自己的令牌取").toBe("b");
+      expect(
+        app.tryGet(SharedFace),
+        "宿主令牌不该被绑到浏览器面上：那是我们自己的行，不是上游按名字发布的服务",
+      ).toBeUndefined();
+    } finally {
+      await app.dispose();
+    }
+  });
   test("裸 cordis 插件不能直接进装配：必须经 fromCordis() 包成 Provider", async () => {
     /** 没转换的上游插件。 */
     const raw = { name: "raw-upstream", apply: () => {} };

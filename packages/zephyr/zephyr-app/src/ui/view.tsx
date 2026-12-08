@@ -4,7 +4,7 @@
 //   @View({ name: "main", root: true })    class LayoutView {             // 根位置（占据者）
 //     main = View.seat(MainView);                                         // 声明 + 渲染，同一份
 //     contents = View.seat.all(ContentView);
-//     private readonly slots = inject(Slots);                                       // 依赖就是 @Injectable 的字段注入
+//     private readonly slots: SlotsRuntimeFace = inject(Slots);                                       // 依赖就是 @Injectable 的字段注入
 //   }
 //   @View({ order: 200, id: "pin" })       class PinItem extends MainView {}   // list 位置的贡献元数据
 //   @View()                                class DemoView extends MainView {}  // 贡献：位置由 extends 决定
@@ -16,7 +16,8 @@ import { createContext, createElement, useContext } from "react";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
 import { classNameOf, isObjectLike, isRecord, propertyOf, recordOf } from "@morlay/zephyr-app/contract";
 import { registerAtRuntime, type SlotEntryChildSpec } from "./slot-registration.ts";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+import type { SlotsRuntimeFace } from "./slot-registration.ts";
 import { viewInstanceFace, viewInstanceFromProps, viewInstancesOf } from "./view-instances.ts";
 
 /** `@View` 的选项。 */
@@ -223,7 +224,7 @@ export const View: ViewDecorator = Object.assign(
 function withRegistration(ctor: new () => object): new () => object {
   const registered = class Registered extends ctor implements OnInit {
     /** 槽注册表：`inject()` 是**登记式**的（构造期登记、`resolvePending` 统一解析），所以必须是字段。 */
-    protected readonly slots = inject(Slots);
+    protected readonly slots: SlotsRuntimeFace = inject(Slots);
 
     /** 上游位置渲染时传下来的 owner props。 */
     protected viewProps: unknown;
