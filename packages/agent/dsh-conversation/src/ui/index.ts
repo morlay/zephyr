@@ -3,8 +3,8 @@
 // 这一面原本在 `@morlay/dsh-session/ui`：界面属于对话域，所以整块搬到了这里（数据面留在 `dsh-session`）。
 // **装配面只从这里取一个入口**：`provideConversationUi()` 内部按依赖顺序组合本包浏览器半的全部行
 // （数据面 / 壳 / 侧栏与主视图 / 输入区 / 旁支会话 / 交付物 / 设置 / 权限与提问）。
-// 包内自用的细分 `provideXxx`（`provideSessions` / `provideSessionShell` / `provideSettingHost` …）只在本包
-// 的用例里按相对路径取，**不从 barrel 转出**：转出去只会让装配面按行拼、还得记住先后。
+// 包内自用的细分（会话目录数据面 / 壳 / 设置入口行 / 页面位置 / 权限与提问位置 …）只在本包的用例里
+// 按相对路径取，**不从 barrel 转出**：转出去只会让装配面按行拼、还得记住先后。
 // 契约面走**包出口**（`./contract`）而不是相对路径：预编译时 `ui.js` 才会 external `contract.js`，
 // 不把 `class SessionController` 再定义一份（两份定义 = 两个令牌身份，跨包按令牌注入就会找不到）。
 export {
