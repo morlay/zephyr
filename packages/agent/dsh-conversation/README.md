@@ -3,29 +3,46 @@
 **对话域（BFF）**：会话界面 + 端点聚合。
 
 - 会话界面（`@morlay/dsh-conversation/ui`）：会话布局与各域槽位（chat / tool / attachment /
-  secret-mask / subagent / trajectory / workflow-run / deliverables 的行由各域自己提供）、客户端 `SessionController`、
-  以及 `provideSessions` / `provideSessionShell` / `provideSessionSlots` / `provideSessionShellSlots` /
-  `provideSessionInputSlots` 五个装配面。
-- 设置面分**两条清单**（顺序是硬约束）：`provideSettingHost()` 只装入口行（`configForms` /
-  `settingsSchema` 的真实现），**必须在链之前**；`provideSettingUi()` 装页面位置与输入区的模型选择器，
-  **必须在链之后**（它读 `configForms` 的面）。
+  secret-mask / subagent / trajectory / workflow-run / deliverables 的行由各域自己提供）、客户端
+  `SessionController`，以及整装入口 `provideConversationUi()`。设置面板（模型选择 / 通用 / 外观）、
+  权限面、批准弹层与用户提问的位置都在这一面里，随整装入口一起装。
 - 端点聚合（`@morlay/dsh-conversation/server`）：会话端点（上游 `SessionController` 那一族）、会话引用、
-  文件引用，以及 `toolResults/watch` 的宿主行。
+  文件引用、`toolResults/watch` 的宿主行，外加标题两行与交付物两行，整装入口 `provideConversationServer()`。
 - 本域两条浏览器端行（`ui-chat` / `ui-settings-general`）的**宿主半**：`ClientRowSettingsDefaults`
   注册它们的 `Config` 并给装配层默认值（`transcriptView` / `welcomeNoticeVersion`）。默认值只能在宿主给——
   上游这两行的浏览器半 `apply` 只吃 `ctx`，见[设计记录](../.agents/designs/20261127-上游client行的展示默认值.md)。
+
+## 用法
+
+两个面两个入口：装配面只写这两行，**行与行的先后由入口内部组合**，调用方不按顺序手拼本包的行。
+
+```ts
+// 宿主半：数据面（三份 root）+ 引用解析 + 端点 + 标题 + 交付物
+bootstrapApplication({
+  providers: [...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault))],
+});
+
+// 浏览器半：目录数据面 + 壳 + 侧栏与主视图 + 输入区 + 交付物卡片 + 设置 + 权限 / 批准 / 提问
+bootstrapApplication({ providers: [...provideConversationUi()] });
+```
+
+**例外清单**（保留的细分入口只有一个差异：装宿主面的**一部分**——不带标题与交付物那两段，
+因为它们的读者是别的包的整装用例，那些装配里没有配置域）：
+
+| 入口                        | 装的是什么                                                          | 谁在装                                                                     |
+| --------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `provideSessionRemote()`    | 数据面三份 root（store / 投影 / 查询）+ `toolResults` / `openInApp` | `dsh-skill` 的端点与引用用例、`session-rdb` 的 e2e 宿主（不装端点控制器行） |
+| `provideApiSession()`       | 上游 `SessionController` 一族 + `fileReferences` 自派发宿主面       | 同上（只验端点那一半）                                                     |
+| `provideSessionReference()` | `sessionReferenceResolver` + `candidates`                           | 同上（只有一行、不吃数据面根）                                             |
+
+其余细分 `provideXxx`（`provideSessionsStore` / `provideSessions` / `provideSessionShell` /
+`provideSessionSlots` / `provideSettingHost` / `provideSettingUi` / `provideDeliverablesUi` / …）**不转出**：
+它们只被两个整装入口组合，包内用例按相对路径取。要单独换其中一行，用 `without(<实现类>)` 表达。
 
 ## 定位：BFF 层
 
 它是**场景聚合**，不是能力包：只依赖 `dsh-*` 能力包与 `zephyr*`，**不**依赖 `agent-ex`，也不拥有
 其它域的类型与实现——那些从下层的能力包取（例如会话数据面是 `@morlay/dsh-session`）。
-
-```ts
-// 宿主侧
-bootstrapApplication({ providers: [...provideSessionRemote(), ...provideApiSession()] });
-// 浏览器侧
-bootstrapApplication({ providers: [...provideSessions(), ...provideSessionSlots()] });
-```
 
 ## 它拥有什么：四个面，没有数据面
 

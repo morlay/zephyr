@@ -45,6 +45,6 @@ export const provideSessionsStore = provide([
  * `provideClientRemote()` 只装传输与 `RemoteClient` 实现、不挂任何组的 descriptor：
  * `packages/zephyr/zephyr-app/src/client/remote/provide.ts:17`。
  * 本行这组（会话引用）的挂载由 `SessionReferenceEndpointClient` 自己的 `onInit` 做，装配面只装
- * `provideSessions()` 就够，不必再记一条 client 行。
+ * 整装入口（`provideConversationUi()`）组合本清单就够，不必再记一条 client 行。
  */
 export const provideSessions = provide([...provideSessionsStore(), SessionReferenceEndpointClient]);

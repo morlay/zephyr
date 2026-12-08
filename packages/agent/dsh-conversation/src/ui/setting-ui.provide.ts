@@ -15,8 +15,8 @@ import { SettingsModelsSlots } from "./settings-models-slots.ts";
  * 装配顺序**不需要**调用方安排：内核按每行的 `inject` 声明做拓扑排序（提供者在消费者前，同层沿用
  * 清单顺序），所以 `Locale` / `Theme` 对 `ConfigForms` 的依赖会自动把本行排到它们前面。
  *
- * 与 `provideSettingUi()` 分成两条清单的理由是**职责与生命周期**：入口行装的是上游 client 行的服务面，
- * 页面位置装的是槽位（后者依赖 `commandUi` 等链内服务）。这是契约清晰化，不是顺序约束。
+ * 与 `provideSettingUi()` 分成两段是**职责**（一个是面、一个是页面），不是给调用方的顺序约束：
+ * 两段都由 `provideConversationUi()` 按依赖顺序组合，**不从 barrel 转出**。
  */
 export const provideSettingHost = provide([SettingsHost, SettingsSchemaDefault]);
 
@@ -26,7 +26,7 @@ export const provideSettingHost = provide([SettingsHost, SettingsSchemaDefault])
  * 内部顺序：页面位置（通用页 + 模型页）→ 输入区的模型选择器（后者要 `commandUi` 有提供者）。
  *
  * 顺序同样由内核的拓扑排序决定（它读 `configForms` 与 `commandUi` 的面）；与其它清单的相对位置
- * 不靠清单位置。要剔某一行用 `without(实现类)`。
+ * 不靠清单位置。要剔某一行用 `without(实现类)`。同样只被 `provideConversationUi()` 组合，不转出。
  */
 export const provideSettingUi = provide([
   SettingsGeneralSlots,
