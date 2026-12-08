@@ -18,6 +18,7 @@
 // 末段是**上游的类型转出**：它原先内联在 `index.ts` 里（`export type { … } from "…"`），生成器重写 `index.ts`
 // 时只保留 `export * from "./x.ts"` 形态，内联转出会整段丢——搬到这里才活得过任意次生成。
 export * from "./agent-scope.ts";
+export * from "./agent-vocabulary.contract.ts";
 export * from "./composition-vocabulary.contract.ts";
 export * from "./events.ts";
 export * from "./launch-environment.contract.client.ts";

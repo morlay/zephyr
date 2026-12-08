@@ -3,8 +3,7 @@
 
 import type { SessionAccess, SessionHandle } from "@deepseek-ai/dsh-session-persistence/src/handle.ts";
 import type { SessionPersistenceCreateOptions, SessionPersistenceListOptions, SessionPersistenceOpenOptions, SessionPersistenceSnapshot, SessionPersistenceStatOptions } from "@deepseek-ai/dsh-session-persistence/src/index.ts";
-import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
-import type { SessionId } from "@morlay/dsh-session/contract";
+import type { SessionHeader, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionPersistence" })

@@ -6,8 +6,7 @@ import type { AgentHandle, CreateAgentFromDataOptions, CreateAgentOptions, Resum
 import type { Config } from "@deepseek-ai/dsh-agent-loop";
 import type { AgentOptions } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
-import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
-import type { SessionData, SessionId } from "@morlay/dsh-session/contract";
+import type { SessionData, SessionHeader, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "agentLoop" })

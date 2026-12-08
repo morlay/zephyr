@@ -3,6 +3,8 @@
 // 实现（jsonl / RDB）要抛同一批错误、收同一批 Options；两者都是两端共用面的一部分。
 export type {
   SessionAccess,
+  SessionHandle,
+  SessionStorageMetadata,
   SessionHandleAppendOptions,
   SessionHandleFlushOptions,
   SessionHandleReadOptions,
