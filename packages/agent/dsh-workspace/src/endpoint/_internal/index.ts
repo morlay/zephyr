@@ -1,7 +1,7 @@
 // **手写物的转出口**（人维护，不在生成清单里）。
 //
 // 端点面只有生成物 + 这里：
-//   - `group-names.ts`：`workspaceFilesGroupName()` / `directoryPickerGroupName()` 是
+//   - `group-names.ts`：`workspaceFilesGroupName()` / `desktopFilesGroupName()` / `directoryPickerGroupName()` 是
 //     `groupNameOf(契约类)` 的一行包装，生成器不产取值面（deps 键与按名等命名空间都按它取）。
 //     面收口（b209c4b6）时它们被删而不是搬，dsh-conversation 的 ui 全断（4 处 import）。
 //

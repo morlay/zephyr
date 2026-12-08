@@ -11,8 +11,7 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ContextMenusClient, LayoutClient, Locale, RemoteClient, ShortcutsClient, Slots } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
+import { desktopFilesGroupName, workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SidebarRight, SidebarRightTabs } from "../ports.ts";
 
@@ -55,7 +54,7 @@ export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin) {
       locale: this.locale,
       remote: this.remote,
       // 带点的名字是**字面键**：点号在名字里，不是两级属性。
-      [remoteNamespaceKey(sessionGroupName())]: this.remote,
+      [remoteNamespaceKey(desktopFilesGroupName())]: this.remote,
       [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
       shortcuts: this.shortcuts,
       layout: this.layout,
