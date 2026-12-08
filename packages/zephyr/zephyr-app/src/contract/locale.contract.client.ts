@@ -16,9 +16,7 @@ export abstract class LocaleClient {
   abstract addLanguage(input: LanguageRegistration): () => void;
   abstract register<N extends Extract<keyof LocaleNamespaceMap, string>>(ns: N, dicts: Record<BuiltInLocaleId, LocaleDictOf<N>> & Record<LocaleId, LocaleDictOf<N>>): () => void;
   abstract register(ns: string, locale: string, dict: LocaleDict): () => void;
-  abstract register(ns: string, localeOrDicts: string | Record<string, LocaleDict>, dict?: LocaleDict): () => void;
   abstract bind<N extends Extract<keyof LocaleNamespaceMap, string>>(ns: N): TranslateNS<N>;
-  abstract bind(ns: string): Translate;
   abstract bind(ns: string): Translate;
 }
 

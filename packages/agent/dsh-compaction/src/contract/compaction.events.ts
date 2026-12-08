@@ -5,7 +5,12 @@ import type { Session, SessionSeq } from "@morlay/dsh-session/contract";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `compaction/summary-error`（@mode waterfall）。 */
-export class CompactionSummaryError extends EventEmitter<[{ session: Session; sourceEventSeqs: readonly SessionSeq[]; error: unknown; signal?: AbortSignal }], boolean> {
+export class CompactionSummaryError extends EventEmitter<[{
+            session: Session;
+            sourceEventSeqs: readonly SessionSeq[];
+            error: unknown;
+            signal?: AbortSignal;
+        }], boolean> {
   constructor() {
     super("compaction/summary-error");
   }

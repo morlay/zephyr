@@ -98,7 +98,8 @@
     "@opentelemetry/core": "^2.11.0",
     "@opentelemetry/resources": "^2.11.0",
     "@opentelemetry/sdk-logs": "^0.222.0",
-    "smol-toml": "catalog:"
+    "smol-toml": "catalog:",
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@types/node": "^26.5.0",

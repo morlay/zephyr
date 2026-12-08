@@ -19,12 +19,9 @@ export abstract class SlotsClient {
   abstract entries(key: keyof SlotMap & string): readonly StoredEntry[];
   abstract entriesOfSlot(key: keyof SlotMap & string): readonly StoredEntry[];
   abstract snapshot(root?: string): LiveCompositionNode[];
-  abstract onEntryError(fn: (
-    key: string,
-    registration: StoredEntry | StoredFactory,
-    error: unknown,
-    info: { abdicated: boolean },
-  ) => void): () => void;
+  abstract onEntryError(fn: (key: string, registration: StoredEntry | StoredFactory, error: unknown, info: {
+        abdicated: boolean;
+    }) => void): () => void;
   abstract spec<K extends keyof SlotMap & string>(key: K): SlotSpec<SlotMap[K]> | undefined;
   abstract subscribe(key: keyof SlotMap & string, fn: () => void): () => void;
   abstract getVersion(key: keyof SlotMap & string): number;

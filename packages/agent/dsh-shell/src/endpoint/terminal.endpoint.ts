@@ -2,8 +2,9 @@
 // do not edit —— 端点由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { TerminalCreateRequest, TerminalEnvironment, TerminalFrame, TerminalInput, TerminalRetentionFrame, TerminalShell, WebTerminalId, WebTerminalInfo } from "@deepseek-ai/dsh-api-terminal-controller/types";
+import type { RemoteStreamHandle } from "@deepseek-ai/dsh-typert-protocol";
 import type { SessionId } from "@morlay/dsh-session/contract";
-import type { RemoteStream, RemoteStreamHandle } from "@morlay/zephyr-app/contract";
+import type { RemoteStream } from "@morlay/zephyr-app/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
 @RemoteGroup({ name: "terminal", loadTypertRemote: () => import("@deepseek-ai/dsh-api-terminal-controller/remote") })

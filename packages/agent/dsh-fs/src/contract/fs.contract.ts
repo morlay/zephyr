@@ -11,27 +11,43 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class Fs {
   abstract watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;
   abstract readonly sandboxMode: SandboxMode | undefined;
-  abstract resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<FsTarget>;
+  abstract resolve(path: string, opts?: {
+        cwd?: string;
+        signal?: AbortSignal;
+    }): Promise<FsTarget>;
   abstract processPath(target: FsTarget): string;
   abstract processPathFromHostPath(hostPath: string): string | undefined;
   abstract fileUrl(target: FsTarget): string;
   abstract contains(parent: FsTarget, child: FsTarget): boolean;
   abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;
-  abstract lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;
+  abstract lstat(path: string, opts?: {
+        cwd?: string;
+    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;
   abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;
   abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;
   abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;
-  abstract readByteRange(target: FsTarget, range: { offset: number; length: number }, signal?: AbortSignal): Promise<Uint8Array>;
+  abstract readByteRange(target: FsTarget, range: {
+        offset: number;
+        length: number;
+    }, signal?: AbortSignal): Promise<Uint8Array>;
   abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;
   abstract writeText(target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsWriteOutcome>;
   abstract writeBytes(target: FsTarget, data: Uint8Array, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsWriteBytesOutcome>;
-  abstract editText(target: FsTarget, edit: FsEditRequest, expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsEditOutcome>;
-  abstract patchText(target: FsTarget, hunks: readonly PatchHunk[], expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsEditOutcome>;
-  abstract deleteFile(target: FsTarget, expected?: { version: FsVersion }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsDeleteOutcome>;
+  abstract editText(target: FsTarget, edit: FsEditRequest, expected?: {
+        version: FsVersion;
+    }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsEditOutcome>;
+  abstract patchText(target: FsTarget, hunks: readonly PatchHunk[], expected?: {
+        version: FsVersion;
+    }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsEditOutcome>;
+  abstract deleteFile(target: FsTarget, expected?: {
+        version: FsVersion;
+    }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsDeleteOutcome>;
   abstract moveFile(source: FsTarget, destination: FsTarget, options: {
-      hunks?: readonly PatchHunk[]
-      expectedSource?: { version: FsVersion }
-      expectedDestination?: FsWriteIntent
+        hunks?: readonly PatchHunk[];
+        expectedSource?: {
+            version: FsVersion;
+        };
+        expectedDestination?: FsWriteIntent;
     }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsMoveOutcome>;
 }
 

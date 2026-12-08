@@ -17,7 +17,9 @@ export abstract class UiWorkspaceClient {
   abstract forkSession(sessionId: SessionId, onCreated?: (childId: SessionId) => void, options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration' | 'atSeq'>): Promise<SessionId>;
   abstract connectWorkspace(workspaceId: WorkspaceId, options?: Pick<StartSessionOptions, 'agentPreset'>): Promise<SessionId>;
   abstract startSession(workspaceId?: WorkspaceId, options?: StartSessionOptions): void;
-  abstract archiveSession(sessionId: SessionId, options?: { readonly stopActivity?: boolean }): Promise<void>;
+  abstract archiveSession(sessionId: SessionId, options?: {
+        readonly stopActivity?: boolean;
+    }): Promise<void>;
   abstract unarchiveSession(sessionId: SessionId): Promise<void>;
   abstract pinSession(sessionId: SessionId): Promise<void>;
   abstract unpinSession(sessionId: SessionId): Promise<void>;

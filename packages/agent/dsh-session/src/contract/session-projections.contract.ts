@@ -11,10 +11,11 @@ import { Injectable } from "@morlay/zephyr";
 @Injectable({ name: "sessionProjections" })
 export abstract class SessionProjections {
   abstract register<K extends keyof SessionProjectionMap, S>(definition: Omit<ProjectionDefinition<K, S>, 'wire'> & {
-      wire: NonNullable<ProjectionDefinition<K, S>['wire']>
+        wire: NonNullable<ProjectionDefinition<K, S>['wire']>;
     }): Promise<ProjectionHandle<S>>;
-  abstract register<K extends string, S>(definition: ProjectionDefinition<K, S> & { key: Exclude<K, keyof SessionProjectionMap> }): Promise<ProjectionHandle<S>>;
-  abstract register<K extends string, S>(definition: ProjectionDefinition<K, S>): Promise<ProjectionHandle<S>>;
+  abstract register<K extends string, S>(definition: ProjectionDefinition<K, S> & {
+        key: Exclude<K, keyof SessionProjectionMap>;
+    }): Promise<ProjectionHandle<S>>;
   abstract stateOf(session: Session, key: string): unknown;
   abstract onChanged(listener: ProjectionChangeListener): () => void;
   abstract onEventChanged(listener: ProjectionEventChangeListener): () => void;
@@ -24,7 +25,10 @@ export abstract class SessionProjections {
   abstract checkpoint(session: Session): ProjectionCheckpoint;
   abstract restoreFloor(checkpoint: ProjectionCheckpoint): SessionLogOffset | undefined;
   abstract viewCheckpoint(checkpoint: ProjectionCheckpoint, keys?: ProjectionKeySelection): Partial<SessionProjectionMap>;
-  abstract restore(checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset, header: SessionHeader, inheritedEventCount: SessionLogOffset): { snapshot: ProjectionSnapshot; checkpoint: ProjectionCheckpoint };
-  abstract hydrate(...args: Parameters<SessionProjectionRegistry["hydrate"]>): ReturnType<SessionProjectionRegistry["hydrate"]>;
+  abstract restore(checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset, header: SessionHeader, inheritedEventCount: SessionLogOffset): {
+        snapshot: ProjectionSnapshot;
+        checkpoint: ProjectionCheckpoint;
+    };
+  abstract hydrate(session: Session, checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset): ProjectionSnapshot;
 }
 

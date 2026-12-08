@@ -144,17 +144,20 @@ function signatureOfMember(
   isMethod: boolean,
 ): { readonly signature: string; readonly typeRefs: readonly string[] } | undefined {
   if (isMethod) {
-    const value = fieldNode(member, "value");
-    if (value === undefined) return undefined;
-    const params = fieldNodes(value, "params");
-    const returned = fieldNode(value, "returnType", "typeAnnotation");
+    // **两种方法形态**：class 的 `MethodDefinition`（类型在 `value` 这个 `FunctionExpression` 上）与
+    // interface 的 `TSMethodSignature`（没有 `value`，类型直接挂在成员上）。只认前者会让所有
+    // `declare module` 增补出来的方法（`typert` 的 7 个、`slots.inject`、`config-forms.whileServed`）
+    // 退回 `Parameters<X["m"]>`。
+    const holder = fieldNode(member, "value") ?? member;
+    const params = fieldNodes(holder, "params");
+    const returned = fieldNode(holder, "returnType", "typeAnnotation");
     const paramsText = params
       .map((param) => sliceNode(file, param))
       .filter((text): text is string => text !== undefined);
     if (paramsText.length !== params.length) return undefined;
     // **泛型参数要带上**：`append<K extends keyof X>(...)` 的 `<K ...>` 挂在
     // `typeParameters` 上，漏了它产物里就是 `type: K` 而 K 未声明（实测 `dsh-timeline`）。
-    const generics = sliceNode(file, fieldNode(value, "typeParameters"));
+    const generics = sliceNode(file, fieldNode(holder, "typeParameters"));
     const genericsText = generics === undefined ? "" : generics;
     const returnedText = returned === undefined ? "void" : (sliceNode(file, returned) ?? "void");
     return {
@@ -204,11 +207,10 @@ function typeRefsOf(node: Node | undefined): string[] {
       // `McpClient.ListResult` 是 `TSQualifiedName`：**左側是命名空间别名**，它的类型身份在 import 里
       // （`import type { z } from "zod"`）。签名照原文写了 `z.core.…`，不 import 它产物就是 TS2503
       // （实测 `typert` 的 `toJSONSchema`）。所以左侧也要收。
-      const head = typeName === undefined
-        ? undefined
-        : kindOf(typeName) === "TSQualifiedName"
-          ? fieldNode(typeName, "left")
-          : typeName;
+      // **`TSQualifiedName` 是嵌套的**：`z.core.JSONSchema.BaseSchema` 是三层 QualifiedName，
+      // 只取一层 `left` 得到的是下一个 QualifiedName，不是那个标识符。递归取最左。
+      let head = typeName;
+      while (head !== undefined && kindOf(head) === "TSQualifiedName") head = fieldNode(head, "left");
       if (head !== undefined && kindOf(head) === "Identifier") {
         const name = nameOf(head);
         if (name !== undefined) found.push(name);
@@ -481,9 +483,18 @@ async function sourceFiles(dir: string): Promise<string[]> {
       found.push(...(await sourceFiles(path)));
       continue;
     }
-    if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) found.push(path);
+    if (entry.name.endsWith(".ts")) found.push(path);
   }
-  return found;
+  // **`.d.ts` 优先于同名 `.ts`**：源码里的签名会省略、要推导（`register(definition) { … }` 的返回类型、
+  // 可选性、泛型默认值都可能靠实现推），`.d.ts` 是 tsc 已经定好的**成品签名**——那才是契约该抄的东西。
+  // 同一路径两者都在时只留 `.d.ts`；包里没有 `.d.ts`（上游只发源码的包）才退回 `.ts`。
+  const byBase = new Map<string, string>();
+  for (const path of found) {
+    const base = path.replace(/\.d\.ts$/u, "").replace(/\.ts$/u, "");
+    const existing = byBase.get(base);
+    if (existing === undefined || path.endsWith(".d.ts")) byBase.set(base, path);
+  }
+  return [...byBase.values()].sort();
 }
 
 /**
@@ -492,7 +503,13 @@ async function sourceFiles(dir: string): Promise<string[]> {
  * @returns 解析结果（按路径排序，稳定）。
  */
 export async function parsePackage(packageDir: string): Promise<ParsedFile[]> {
-  const files = (await sourceFiles(join(packageDir, "src"))).sort();
+  // **优先读 tsc 生成的声明树**（`target/dts`，由 `@local/dts-prepare` 产）：那里的签名是定稿——
+  // 可选性、推导出来的返回类型、泛型默认值都已经落下来了，而源码里那些还要推。
+  // 上游随源码发的 `src/*.d.ts` 只有一部分包有，而且与源码并存时容易读到两份不一致的声明。
+  // 声明树不存在（没跑 `just dts`）时退回上游源码。
+  const dtsRoot = packageDir.replace(/\/vendor\/deepseek-harness\//u, "/target/dts/vendor/deepseek-harness/");
+  const hasDts = (await readdir(join(dtsRoot, "src")).catch(() => undefined)) !== undefined;
+  const files = (await sourceFiles(join(hasDts ? dtsRoot : packageDir, "src"))).sort();
   const parsed: ParsedFile[] = [];
   for (const file of files) {
     const text = await readFile(file, "utf8");

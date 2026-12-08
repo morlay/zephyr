@@ -5,7 +5,10 @@ import type { SessionId } from "@morlay/dsh-session/contract";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `agent-loop/config-start-failed`（@mode emit）。 */
-export class AgentLoopConfigStartFailed extends EventEmitter<[{ sessionId: SessionId; error: unknown }]> {
+export class AgentLoopConfigStartFailed extends EventEmitter<[{
+            sessionId: SessionId;
+            error: unknown;
+        }]> {
   constructor() {
     super("agent-loop/config-start-failed");
   }

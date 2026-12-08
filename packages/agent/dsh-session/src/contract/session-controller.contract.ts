@@ -16,9 +16,15 @@ export abstract class SessionController {
   abstract initializeDefaultModel(): Promise<void>;
   abstract modelCatalog(): Promise<ModelCatalog>;
   abstract canOpenWorkspacePath(): boolean;
-  abstract workspaceDesktop(): { name: string; available: boolean; fileManager: 'finder' | 'explorer' | 'directory' | null };
+  abstract workspaceDesktop(): {
+        name: string;
+        available: boolean;
+        fileManager: 'finder' | 'explorer' | 'directory' | null;
+    };
   abstract openWorkspacePath(request: SessionOpenWorkspacePathRequest, signal: AbortSignal): Promise<SessionOpenWorkspacePathValue>;
-  abstract workspacePathApplications(request: { readonly path: string }, signal: AbortSignal): Promise<readonly SessionWorkspacePathApplication[]>;
+  abstract workspacePathApplications(request: {
+        readonly path: string;
+    }, signal: AbortSignal): Promise<readonly SessionWorkspacePathApplication[]>;
   abstract rename(request: SessionRenameRequest): Promise<SessionRenameValue>;
   abstract fork(request: SessionForkRequest): Promise<SessionForkValue>;
   abstract prompt(request: SessionPromptRequest, signal: AbortSignal): Promise<SessionPromptValue>;

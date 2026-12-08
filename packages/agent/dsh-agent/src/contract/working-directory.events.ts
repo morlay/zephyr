@@ -5,7 +5,11 @@ import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `working-directory/access`（@mode waterfall）。 */
-export class WorkingDirectoryAccess extends EventEmitter<[{ agent: Agent; path: string | null; signal: AbortSignal }], Promise<string>> {
+export class WorkingDirectoryAccess extends EventEmitter<[{
+            agent: Agent;
+            path: string | null;
+            signal: AbortSignal;
+        }], Promise<string>> {
   constructor() {
     super("working-directory/access");
   }

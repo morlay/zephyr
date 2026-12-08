@@ -11,13 +11,15 @@ export abstract class ContextMenusClient {
   abstract readonly opener: ObservableSnapshot<string | null>;
   abstract readonly registeredKinds: ObservableSnapshot<readonly (keyof ContextMenuTargetMap)[]>;
   abstract register<K extends keyof ContextMenuTargetMap>(contribution: MenuContribution<K>): () => void;
-  abstract open(target: ContextMenuTarget, point: MenuPoint, options?: { readonly opener: string }): void;
+  abstract open(target: ContextMenuTarget, point: MenuPoint, options?: {
+        readonly opener: string;
+    }): void;
   abstract resolve(target: ContextMenuTarget): MenuResolution;
   abstract close(): void;
   abstract notify(text: string, success?: boolean, action?: {
-    readonly label: string
-    readonly run: () => void | Promise<void>
-    readonly failureLabel: string
-  }): void;
+        readonly label: string;
+        readonly run: () => void | Promise<void>;
+        readonly failureLabel: string;
+    }): void;
 }
 

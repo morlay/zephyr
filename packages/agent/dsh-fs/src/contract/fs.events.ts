@@ -5,14 +5,18 @@ import type { FsObservation, FsTarget, FsVersion, FsWriteIntent as FsWriteIntent
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `fs/delete-intent`（@mode waterfall）。 */
-export class FsDeleteIntent extends EventEmitter<[FsTarget, object | undefined], Promise<{ version: FsVersion } | undefined>> {
+export class FsDeleteIntent extends EventEmitter<[FsTarget, object | undefined], Promise<{
+            version: FsVersion;
+        } | undefined>> {
   constructor() {
     super("fs/delete-intent");
   }
 }
 
 /** 上游 `fs/edit-intent`（@mode waterfall）。 */
-export class FsEditIntent extends EventEmitter<[FsTarget, object | undefined], Promise<{ version: FsVersion } | undefined>> {
+export class FsEditIntent extends EventEmitter<[FsTarget, object | undefined], Promise<{
+            version: FsVersion;
+        } | undefined>> {
   constructor() {
     super("fs/edit-intent");
   }

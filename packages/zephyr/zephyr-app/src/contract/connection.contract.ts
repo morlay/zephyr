@@ -15,6 +15,9 @@ export abstract class Connection {
   abstract readonly allowsRemoteAuthorities: boolean;
   abstract createSharedFetchHandler(channel: '/api'): ConnectionFetchHandler;
   abstract admit(request: ConnectionTrustRequest): PeerAdmission;
-  abstract createPeer(options: { readonly principal: Principal; readonly interactions?: 'answer' | 'none' }): PeerScope;
+  abstract createPeer(options: {
+        readonly principal: Principal;
+        readonly interactions?: 'answer' | 'none';
+    }): PeerScope;
 }
 

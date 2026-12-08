@@ -15,7 +15,10 @@ export abstract class PtcRuntime {
   abstract registerEnvironmentInitializer(program: string): () => Promise<void>;
   abstract readonly executionInstructions: string;
   abstract readonly sandboxMode: SandboxMode | undefined;
-  abstract readonly timeout: { defaultMs: number; maxMs: number } | undefined;
+  abstract readonly timeout: {
+        defaultMs: number;
+        maxMs: number;
+    } | undefined;
   abstract resolve(request: PtcRunRequest): PtcRunSpec;
   abstract run(spec: PtcRunSpec): Promise<PtcRunResult>;
 }
