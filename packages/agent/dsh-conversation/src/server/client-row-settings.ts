@@ -7,7 +7,9 @@
 //
 // **与上游同步是这一份的固有义务**，不靠人记：`__tests__/client-settings-defaults.spec.ts` 把下面每个
 // 字段的「类型 / 默认值 / volatile 标记」和两条常量都钉在上游那份上，上游一动用例就红。
-import z from "@deepseek-ai/schemastery";
+// `z` 从**框架层的宿主出口**取，不直连上游包根：`@deepseek-ai/schemastery` 这个面在本仓的承载者是
+// 框架层（`zephyr-ui` 已在占面），上层再直连就撞「上游包唯一化」判据。
+import { z } from "@morlay/zephyr-app";
 
 // ---------------------------------------------------------------------------
 // `ui-chat`
