@@ -3,7 +3,7 @@
 
 import type { TeamTaskId, TeamTaskView } from "@deepseek-ai/dsh-agent-team/client";
 import type { CreateTeamTaskRequest, UpdateTeamTaskRequest } from "@deepseek-ai/dsh-agent-team/types";
-import type { Agent } from "@morlay/dsh-agent/contract";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "agentTeams" })

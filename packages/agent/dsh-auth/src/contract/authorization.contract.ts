@@ -3,7 +3,7 @@
 
 import type { AuthorizationFlow, AuthorizationRequest } from "@deepseek-ai/dsh-authorization/src/index.ts";
 import type { AuthorizationEntry, AuthorizationOutcome } from "@deepseek-ai/dsh-authorization/types";
-import type { CredentialKey } from "@morlay/zephyr-app/contract";
+import type { CredentialKey } from "@deepseek-ai/dsh-credentials/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "authorization" })

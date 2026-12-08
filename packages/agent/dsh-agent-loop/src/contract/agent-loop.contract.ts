@@ -2,9 +2,12 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Context } from "@deepseek-ai/cordis";
+import type { AgentHandle, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent";
 import type { Config } from "@deepseek-ai/dsh-agent-loop";
-import type { Agent, AgentHandle, AgentOptions, CreateAgentOptions, ResumeAgentOptions } from "@morlay/dsh-agent/contract";
-import type { SessionHeader, SessionId } from "@morlay/dsh-session/contract";
+import type { AgentOptions } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
+import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
+import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "agentLoop" })

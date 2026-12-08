@@ -2,8 +2,8 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { UiConversation } from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type { ImageAttachmentRef } from "@deepseek-ai/dsh-attachment/types";
 import type { ConversationEventRegistry, ConversationGroupRegistry, ConversationInteractionRegistry, ConversationPromptSnapshot, ConversationViewRegistry, RequestPromptInspection, SystemPromptNode, SystemPromptState, UserTextRegistry } from "@deepseek-ai/dsh-client-ui-conversation/client";
-import type { ImageAttachmentRef } from "@morlay/dsh-attachment/contract";
 import type { SessionEvent, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 

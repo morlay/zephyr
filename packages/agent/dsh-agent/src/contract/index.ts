@@ -2,37 +2,24 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./agent-default-model.contract.ts";
-export * from "./agent-preset-registry.events.ts";
+export * as AgentPresetRegistryEvents from "./agent-preset-registry.events.ts";
 export * from "./agent-presets.contract.ts";
-export * from "./agent.events.ts";
+export * as AgentEvents from "./agent.events.ts";
 export * from "./agents.contract.ts";
 export * from "./deepseek-llm-api-extensions.contract.ts";
 export * from "./launch-environment.contract.ts";
-export * from "./llm-pi-ai.events.ts";
+export * as LlmPiAiEvents from "./llm-pi-ai.events.ts";
 export * from "./llm.brand.ts";
 export * from "./llm.contract.ts";
-export * from "./llm.events.ts";
+export * as LlmEvents from "./llm.events.ts";
 export * from "./mcp-client-host.contract.ts";
 export * from "./mcp-resources.contract.ts";
 export * from "./pi-ai-providers.contract.ts";
-export * from "./subagent.events.ts";
+export * as SubagentEvents from "./subagent.events.ts";
 export * from "./subagents.contract.ts";
 export * from "./system-prompt.contract.ts";
-export * from "./system-prompt.events.ts";
+export * as SystemPromptEvents from "./system-prompt.events.ts";
 export * from "./tools.contract.ts";
-export * from "./tools.events.ts";
+export * as ToolsEvents from "./tools.events.ts";
 export * from "./working-directory.contract.ts";
-export * from "./working-directory.events.ts";
-
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { AgentOptions } from "@deepseek-ai/dsh-agent";
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { AgentHandle } from "@deepseek-ai/dsh-agent";
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { CreateAgentOptions } from "@deepseek-ai/dsh-agent";
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { ResumeAgentOptions } from "@deepseek-ai/dsh-agent";
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { Agent } from "@deepseek-ai/dsh-agent";
-// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。
-export type { ContentBlock } from "@deepseek-ai/dsh-llm";
+export * as WorkingDirectoryEvents from "./working-directory.events.ts";

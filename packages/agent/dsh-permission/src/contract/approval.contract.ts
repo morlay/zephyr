@@ -2,9 +2,9 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ApprovalService } from "@deepseek-ai/dsh-user-approval";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { ApprovalPolicy, ApprovalRequest } from "@deepseek-ai/dsh-user-approval/src/index.ts";
 import type { ApprovalOutcome } from "@deepseek-ai/dsh-user-approval/types";
-import type { Agent } from "@morlay/dsh-agent/contract";
 import type { Session } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 

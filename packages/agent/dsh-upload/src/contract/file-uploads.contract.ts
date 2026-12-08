@@ -2,10 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { FileUploads as FileUploadsService } from "@deepseek-ai/dsh-client-file-upload";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { FileUploadReceiptId, FileUploadValue } from "@deepseek-ai/dsh-client-file-upload/client";
 import type { AgentResolver, PromptFileBinding } from "@deepseek-ai/dsh-client-file-upload/src/index.ts";
 import type { EncodedFileUploadRequest, StagedAttachment } from "@deepseek-ai/dsh-client-file-upload/types";
-import type { Agent } from "@morlay/dsh-agent/contract";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 

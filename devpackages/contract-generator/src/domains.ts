@@ -8,23 +8,19 @@
 //   - 每个上游包必须在 `package-exports.json` 里（拼错要报错）；
 //   - 每个上游包至少有一个面（`contextServices` 任一非空，或 `hasRemoteFace`），否则映射多余。
 
-/**
- * 一条契约面转出：裸名字（包根、一次一行）或**分组**（自带说明符 / 别名）。
- *
- * 分组形态解决的是「上游词汇分散在多个说明符上」：`<包>/types` 与包根各有一半，
- * 而裸名字那形态把说明符强制成包根，于是那类词汇只能手写在 `_internal/` 里兜着
- * （`dsh-session` 的 `SkillEntry` 一族、`dsh-command` 的 `CommandDescriptor` 别名就是这样）。
- *
- * ```
- * "Session"                                        // 包根、普通名（老写法，保持可用）
- * { names: ["default"], aliases: { default: "SessionControllerPlugin" } }  // 包根、default 改名
- * { names: ["SkillEntry"], specifier: "<包>/types" }                        // 语义子路径
- * ```
- */
-export type TypeReexportGroup =
-  | string
-  | {
-      // **注册名不在这里配置**：`@Injectable({ name })` 一律等于 `Context` 的键（见 `renderContract`）。
+
+/** 一个分域条目：上游包由本仓哪个包承载。 */
+export interface DomainEntry {
+  /** 上游包名（`@deepseek-ai/<pkg>`）。 */
+  readonly upstream: string;
+  /** 本仓承载它的包名（`@morlay/<pkg>`）。 */
+  readonly owner: string;
+  /**
+   * 生成什么面。缺省按清单推：有 `contextServices` 生成 contract、有 `hasRemoteFace` 生成 endpoint。
+   * 只在**要覆盖推断**时写（比如某一侧我们决定不承载）。
+   */
+  readonly faces?: readonly ("contract" | "contract-client" | "endpoint")[];
+  // **注册名不在这里配置**：`@Injectable({ name })` 一律等于 `Context` 的键（见 `renderContract`）。
   /**
    * `Context` 键 → 契约形态（**覆盖**缺省）。
    *
@@ -48,46 +44,6 @@ export type TypeReexportGroup =
    * 一条包级的字段名不够用。写了 `wrap` 却没给字段名 → 校验报错。
    */
   readonly wrappedFields?: Readonly<Record<string, string>>;
-  /**
-   * 一条转出：裸名字（包根、一次一行）或一条**分组**（自带说明符 / 别名）。
-   *
-   * 为什么要有分组形态：上游的词汇常分散在**两个说明符**上（`<包>/types` 与包根），
-   * 而原来的「名字列表」把说明符强制成包根 —— 于是那种词汇只能手写在 `_internal/` 兜着
-   * （`dsh-session` 的 `SkillEntry` 一族、`dsh-command` 的 `CommandDescriptor` 别名）。
-   * 按用户的口径「上游有的词汇就该由契约面转出」，那类手写兜必须收回生成器。
-   *
-   * ```
-   * "Session"                                   // 包根、普通名
-   * { names: ["default"], aliases: { default: "SessionControllerPlugin" } }  // 包根、default 改名
-   * { names: ["SkillEntry"], specifier: "<包>/types" }                       // 语义子路径
-   * ```
-   *
-   * **老写法（裸名字）保持可用**：现有条目一个都不用改，它们本来就是包根。
-   */
-  /**
-   * 该上游包要**转出**的类型（`export type { A, B } from "<上游>"`）。
-   *
-   * **key 是上游包名**，不是 `Context` 键（`generate.ts`: `domainEntry?.typeReexports?.[entry.name]`）。
-   * 同层其他覆盖表（`contractNames` / `eventNames`）按 `Context` 键——**别照着写**。
-   * 说明符由生成器**强制成包根**（client 面才加 `/client`），一次只出一行；所以「这个类型住上游哪个子路径」
-   * 表达不进声明，只能写在注释里（生成物带 `@generated`，写进生成物下次生成就没了）。
-   *
-   * 为什么必须显式：契约面是**门面**，门面上摆什么必须是人的意图。自动转出全部类型会摆一堆没人用的。
-   * 但漏一个就是编译错（TS2305），而错误发生在**消费方**、离这里很远。
-   *
-   * 所以有兜底：生成器会读该文件在 **git HEAD** 的内容，把手写版里已有、而这里没声明的转出
-   * **一并带出**，并留 `// TODO: 确认是否仍需转出` —— 不会漏，且暴露遗留（那份清单交人决定留不留）。
-   * 但兜底只认**同名文件**：生成物换了文件名（类名没被 `contractNames` 覆盖时就会换）就一条也带不出来。
-   */
-  readonly typeReexports?: Readonly<Record<string, readonly TypeReexportGroup[]>>;
-  /**
-   * 事件名 → 类名（**覆盖**缺省 PascalCase）。
-   *
-   * 缺省是事件名的 PascalCase 且**不去复数**（`tools/execute` → `ToolsExecute`），
-   * 而手写的类名是 `ToolExecute`（去了 s）——那是自然语言判断，机器不猜，人写例外。
-   * 与 `contractNames` / `contractShapes` / `wrappedFields` 同一套手法。
-   */
-  readonly eventNames?: Readonly<Record<string, string>>;
   /**
    * **不生成 `*.brand.ts`**（本仓已有等价的手写替代品，或者那个品牌的转出形态不适用）。
    *
@@ -114,7 +70,6 @@ export const DOMAINS: readonly DomainEntry[] = [
     upstream: "@deepseek-ai/dsh-agent",
     owner: "@morlay/dsh-agent",
     // 缺省 PascalCase 会推成 `AgentRequest`——手写版就是它，无需覆盖。此处留空示范：
-    // 只有与手写版不同的才写 `eventNames`。
     // `agents` 用本仓历史名（过渡：R1 改回 `AgentRegistry`）。
   },
   {
@@ -166,7 +121,6 @@ export const DOMAINS: readonly DomainEntry[] = [
   {
     upstream: "@deepseek-ai/dsh-tools",
     owner: "@morlay/dsh-agent",
-    eventNames: {"tools/execute":"ToolExecute","tools/change":"ToolChange"},
     // **永久覆盖**（不是过渡）：上游同一个包里 `class ToolsService implements ToolRegistry`——
     // `ToolRegistry` 就是那个「注册表面」的 interface，我们要的就是它；`ToolsService` 带 Service 后缀、
     // 读起来像实现类（例外①，同包 `Xxx` 与 `XxxService` 并存）。
@@ -208,16 +162,6 @@ export const DOMAINS: readonly DomainEntry[] = [
     // **上游词汇分散在两个说明符上**（原先手写在 `_internal/command-entry.ts`，现在收回生成器）：
     // `CommandDescriptor` / `CommandExecution` 在 `/types`（前者本仓按 `CommandEntry`、后者按
     // `CommandExecuteValue` 转出），`CommandInvocation` / `CommandResult` 在包根。
-    typeReexports: {
-      "@deepseek-ai/dsh-commands": [
-        {
-          names: ["CommandDescriptor", "CommandExecution"],
-          specifier: "@deepseek-ai/dsh-commands/types",
-          aliases: { CommandDescriptor: "CommandEntry", CommandExecution: "CommandExecuteValue" },
-        },
-        { names: ["CommandInvocation", "CommandResult"] },
-      ],
-    },
   },
   // @morlay/dsh-compaction —— 2 个上游包
   //
@@ -231,28 +175,16 @@ export const DOMAINS: readonly DomainEntry[] = [
   //
   // **一条都不裁剪**：`contextServices` 有什么产什么。
   { upstream: "@deepseek-ai/dsh-client-ui-chat", owner: "@morlay/dsh-conversation" },
-  {
-    upstream: "@deepseek-ai/dsh-client-ui-conversation",
-    owner: "@morlay/dsh-conversation",
-  },
+  { upstream: "@deepseek-ai/dsh-client-ui-conversation", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-file-actions", owner: "@morlay/dsh-conversation" },
-  {
-    upstream: "@deepseek-ai/dsh-client-ui-input-trigger",
-    owner: "@morlay/dsh-conversation",
-  },
+  { upstream: "@deepseek-ai/dsh-client-ui-input-trigger", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-model-selection", owner: "@morlay/dsh-conversation" },
-  {
-    upstream: "@deepseek-ai/dsh-client-ui-session",
-    owner: "@morlay/dsh-conversation",
-  },
+  { upstream: "@deepseek-ai/dsh-client-ui-session", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session-status", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-tool", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-trajectory", owner: "@morlay/dsh-conversation" },
-  {
-    upstream: "@deepseek-ai/dsh-client-ui-workspace",
-    owner: "@morlay/dsh-conversation",
-  },
+  { upstream: "@deepseek-ai/dsh-client-ui-workspace", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-file-reference", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-session-reference", owner: "@morlay/dsh-conversation" },
   {
@@ -268,11 +200,6 @@ export const DOMAINS: readonly DomainEntry[] = [
     upstream: "@deepseek-ai/dsh-fs",
     owner: "@morlay/dsh-fs",
     // 语义名优先：`fs` 推成 `Fs` 太短，`FileSystem` 表达了「这是文件系统面」。
-    eventNames: {
-      "fs/write-intent": "FsWriteIntentEvent",
-      "fs/edit-intent": "FsEditIntentEvent",
-      "fs/delete-intent": "FsDeleteIntentEvent",
-    },
   },
   // @morlay/dsh-job —— 2 个上游包
   { upstream: "@deepseek-ai/dsh-api-job-controller", owner: "@morlay/dsh-job" },
@@ -296,27 +223,11 @@ export const DOMAINS: readonly DomainEntry[] = [
     // - `default` 是那个包的**插件对象**，本仓按 `SessionControllerPlugin` 转出（改名）；
     // - `SessionFileReferences` / `SessionSkillCatalog` 在包根；
     // - `SkillEntry` 一族在 `/types`。
-    typeReexports: {
-      "@deepseek-ai/dsh-api-session-controller": [
-        { names: ["default"], aliases: { default: "SessionControllerPlugin" } },
-        { names: ["SessionFileReferences", "SessionSkillCatalog"] },
-        {
-          names: ["SkillEntry", "SkillListRequest", "SkillListValue"],
-          specifier: "@deepseek-ai/dsh-api-session-controller/types",
-        },
-      ],
-    },
   },
   {
     upstream: "@deepseek-ai/dsh-session",
     owner: "@morlay/dsh-session",
-    eventNames: {"session/created":"SessionCreated","session/event":"SessionEventAppended","session/flush":"SessionFlush","session/disposed":"SessionDisposed"},
     // 子路径：9 条全部声明在 `src/types.ts`（`/types` 面；包根也转出）。
-    typeReexports: {
-      // **`Session` 在列**：`dsh-sandbox` 的 `sandbox-policy-service.contract.ts:6` 与 `dsh-compaction` 的
-      // `compaction.events.ts:4` 都从本仓契约面取它（原先手写在 `_internal/index.ts:19`，缺这条就是断链）。
-      "@deepseek-ai/dsh-session": ["Session","AgentCancelCause","SessionEvent","SessionEventMap","SessionEventType","SessionHeader","SessionSeqCursor","SurfaceEvent","SurfaceEventType","SurfaceOp"],
-    },
   },
   {
     upstream: "@deepseek-ai/dsh-session-projection",
@@ -324,15 +235,11 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 上游类型名是 `SessionProjectionRegistry`（`Registry` 后缀读起来像实现类，例外①）。
     // 过渡：本仓历史名。R1（消费端改名）完成后删掉这行，改用上游名。
     // 子路径：前 5 条在包根 `src/index.ts`；`SessionProjectionMap` 在 `/types`。
-    typeReexports: {
-      "@deepseek-ai/dsh-session-projection": ["ProjectionCheckpoint","ProjectionCheckpointRow","ProjectionHandle","ProjectionKeySelection","ProjectionSnapshot","SessionProjectionMap"],
-    },
   },
   {
     upstream: "@deepseek-ai/dsh-session-projection-cache",
     owner: "@morlay/dsh-session",
     // 子路径：`CheckpointIdentity` 声明在 `src/spec.ts`（包根转出）。
-    typeReexports: { "@deepseek-ai/dsh-session-projection-cache": ["CheckpointIdentity"] },
   },
   {
     upstream: "@deepseek-ai/dsh-session-query",
@@ -340,9 +247,6 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 上游类型名是 `SessionQueryEngine`。
     // 过渡：本仓历史名。R1（消费端改名）完成后删掉这行，改用上游名。
     // 子路径：18 条在 `/types`；`SessionObservation` / `SessionObservationOptions` 在 `src/observation.ts`。
-    typeReexports: {
-      "@deepseek-ai/dsh-session-query": ["SessionEventReadRequest","SessionEventRecord","SessionEventResultFilter","SessionEventSearchDocument","SessionEventSearchPage","SessionEventTraceObservation","SessionEventWindow","SessionLineageTrace","SessionListMetadata","SessionLogSnapshot","SessionObservation","SessionObservationOptions","SessionRecord","SessionResultFilter","SessionResultRange","SessionSearchHit","SessionSearchPage","SessionSurfaceSnapshot","SessionTitleObservation","SessionTitleObservationResult"],
-    },
   },
   { upstream: "@deepseek-ai/dsh-session-query-sqlite", owner: "@morlay/dsh-session" },
   { upstream: "@deepseek-ai/dsh-token-meter", owner: "@morlay/dsh-session" },

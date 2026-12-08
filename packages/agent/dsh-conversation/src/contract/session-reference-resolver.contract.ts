@@ -2,8 +2,8 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SessionReferenceResolver as SessionReferenceResolverService } from "@deepseek-ai/dsh-session-reference";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { SessionReferenceCandidate, SessionReferenceMentionCandidate } from "@deepseek-ai/dsh-session-reference/types";
-import type { Agent } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionReferenceResolver" })

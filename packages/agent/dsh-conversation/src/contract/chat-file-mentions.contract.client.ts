@@ -2,9 +2,9 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { TurnTailOwnerProps } from "@deepseek-ai/dsh-client-ui-chat/client";
+import type { ContextMenuTriggerProps } from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import type { MarkdownFileMentions } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import type { SessionId } from "@morlay/dsh-session/contract";
-import type { ContextMenuTriggerProps } from "@morlay/zephyr-app/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "chatFileMentions" })

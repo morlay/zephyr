@@ -3,7 +3,7 @@
 
 import type { ToolResultPruner as ToolResultPrunerService } from "@deepseek-ai/dsh-compaction-tool-result-pruner";
 import type { ResolvedConfig } from "@deepseek-ai/dsh-compaction-tool-result-pruner/src/types.ts";
-import type { ContentBlock } from "@morlay/dsh-agent/contract";
+import type { ContentBlock } from "@deepseek-ai/dsh-llm/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "toolResultPruner" })

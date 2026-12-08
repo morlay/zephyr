@@ -6,7 +6,6 @@
 // 一条硬规则：**生成物不依赖 `packages/**` 里的任何手写文件**——只依赖上游包与框架层契约。
 import type { ContractMember, RemoteFacts } from "./project.ts";
 import { eventClassOf, type EventFact } from "./events.ts";
-import type { TypeReexportGroup } from "./domains.ts";
 import type { ContextService, UpstreamFacts } from "./facts.ts";
 
 /** `@generated` 头注（每个生成物都有）。 */
@@ -612,8 +611,18 @@ export function renderIndex(names: readonly string[], internal = false): string 
     lines.push("// 手写物住 ./_internal/（人维护，不在生成清单里）");
     lines.push('export * from "./_internal/index.ts";');
   }
-  for (const name of names) lines.push(`export * from "./${name}";`);
-  return lines.join("\n") + "\n";
+  for (const name of names) {
+    // **事件走命名空间**（`export * as FsEvents from "./fs.events.ts"`）：事件类名与契约类名
+    // 天生撞（`session/event` 推成 `SessionEvent`，上游同名的类型也在这一面），摊平就是 TS2308。
+    // 命名空间把「事件」与「服务契约」分在两个抽屉里：用的时候写 `FsEvents.FsWriteIntent`。
+    if (name.endsWith(".events.ts")) {
+      const stem = name.slice(0, -".events.ts".length);
+      lines.push(`export * as ${contractClassOf(stem)}Events from "./${name}";`);
+      continue;
+    }
+    lines.push(`export * from "./${name}";`);
+  }
+  return lines.join(String.fromCharCode(10)) + String.fromCharCode(10);
 }
 /**
  * 给签名的每个形参名加 `_` 前缀（`request: X, signal?: Y` → `_request: X, _signal?: Y`）。
@@ -782,47 +791,10 @@ function renamePayload(text: string, locals: ReadonlySet<string>): string {
  * @param inherited - 兜底带出的类型名（HEAD 有、人没声明）。
  * @returns 源码行（没有转出时是空数组）。
  */
-export function renderTypeReexports(
-  specifier: string,
-  declared: readonly TypeReexportGroup[],
-  inherited: readonly string[],
-  /** 本面生成物**已经导出**的名字：同名的转出会让 `index.ts` 的星号汇总撞 TS2308，跳过。 */
-  alreadyExported: ReadonlySet<string> = new Set(),
-): string[] {
-  const lines: string[] = [];
-  // **按说明符分组、一行一组**：上游词汇常分散在 `<包>/types` 与包根两个说明符上（见 `TypeReexportGroup`）。
-  // 同一说明符的多个名字合成一行，别名用 `原名 as 导出名`。
-  const bySpecifier = new Map<string, string[]>();
-  for (const group of declared) {
-    if (typeof group === "string") {
-      bySpecifier.set(specifier, [...(bySpecifier.get(specifier) ?? []), group]);
-      continue;
-    }
-    const target = group.specifier ?? specifier;
-    const rendered = group.names.map((name) => {
-      const alias = group.aliases?.[name];
-      return alias === undefined ? name : `${name} as ${alias}`;
-    });
-    bySpecifier.set(target, [...(bySpecifier.get(target) ?? []), ...rendered]);
-  }
-  for (const target of [...bySpecifier.keys()].sort()) {
-    const names = [...new Set(bySpecifier.get(target) ?? [])]
-      // **与生成物重名的跳过**（`export type { SessionFileReferences }` 与产物里那个契约类同名 → TS2308）。
-      .filter((name) => {
-        const plain = name.split(/\s+as\s+/u)[1] ?? name;
-        return !alreadyExported.has(plain);
-      })
-      .sort();
-    if (names.length === 0) continue;
-    lines.push(`export type { ${names.join(", ")} } from "${target}";`);
-  }
-  const inheritedNames = [...inherited].filter((name) => !alreadyExported.has(name)).sort();
-  if (inheritedNames.length > 0) {
-    lines.push("// TODO: 确认是否仍需转出 —— 这几条来自手写版，`typeReexports` 里没有声明。");
-    lines.push(`export type { ${inheritedNames.join(", ")} } from "${specifier}";`);
-  }
-  return lines;
-}
+export function renderTypeReexports(): string[] {
+  // **契约面不转出上游类型**：只有 brand 有独立的 `*.brand.ts`（两端共用的纯值）。
+  // 其余类型消费方直连上游——契约面 1:1 投影上游的服务面，不当类型中转站。
+  return [];}
 
 /**
  * 从源码里抽出「从指定上游说明符转出的类型名」。

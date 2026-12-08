@@ -2,9 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { UserQuestionService } from "@deepseek-ai/dsh-user-questions";
+import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { AskUserQuestionRequest, TimedUserQuestionResult } from "@deepseek-ai/dsh-user-questions/src/index.ts";
 import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/types";
-import type { Agent, ToolCallId } from "@morlay/dsh-agent/contract";
+import type { ToolCallId } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "userQuestions" })
