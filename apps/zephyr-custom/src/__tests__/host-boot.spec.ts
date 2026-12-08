@@ -23,7 +23,7 @@ import {
   type App,
 } from "@morlay/zephyr";
 import { configureWebStartup, WebServer } from "@morlay/zephyr-app/testing";
-import { ToolRegistrations } from "@morlay/dsh-agent";
+import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { customProvidersOf } from "../zephyr.provide.ts";
 
 /**
@@ -81,7 +81,7 @@ async function bootOnce(label: string): Promise<{
     .filter((row) => row.state === "failed")
     .map((row) => `${row.name}：${row.reason ?? "(无原因)"}`);
   // `provideWeb()` 真的 listen 过：端口是系统分配的那个（不是缺省 3080，否则并行 spec 会互抢）。
-  const server = app.tryGet(WebServer) as { readonly port?: number } | undefined;
+  const server = app.tryGet(WebServer);
   const port = server?.port ?? 0;
   expect(await acceptsConnection(port), `${label} 次装配后端口必须真的在听`).toBe(true);
   // 模型能看到的工具就是这些名字：它是**装配结果**，所以正反两条判据都从它身上读。
