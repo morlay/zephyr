@@ -19,7 +19,7 @@ export abstract class Agents {
   abstract create(options: CreateAgentOptions): Promise<AgentHandle>;
   abstract resume(options: ResumeAgentOptions): Promise<AgentHandle>;
   abstract register(...args: Parameters<AgentRegistry["register"]>): ReturnType<AgentRegistry["register"]>;
-  abstract enter(...args: Parameters<AgentRegistry["enter"]>): ReturnType<AgentRegistry["enter"]>;
+  abstract enter(agent: Agent): () => void;
   abstract announce(agent: Agent, source: SessionStartSource, signal?: AbortSignal): Promise<void>;
   abstract get(id: SessionId): Agent | undefined;
   abstract list(): Agent[];

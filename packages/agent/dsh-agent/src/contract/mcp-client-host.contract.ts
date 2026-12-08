@@ -16,6 +16,8 @@ export abstract class McpClientHost {
   abstract validate(input: ConfigInput, path: readonly string[]): Config;
   abstract mount(config: Config): McpServerInstance;
   abstract probe(config: Config, options?: McpProbeOptions): Promise<McpProbeResult>;
-  abstract authorization(config: StreamableHttpConfig & { oauth: McpOAuthConfig }, changed: () => void): McpOAuthAuthorization;
+  abstract authorization(config: StreamableHttpConfig & {
+        oauth: McpOAuthConfig;
+    }, changed: () => void): McpOAuthAuthorization;
 }
 

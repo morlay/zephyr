@@ -15,10 +15,7 @@ export abstract class Llm {
   abstract listProviders(): LlmProviderInfo[];
   abstract registerConfigurableProviders(entries: readonly LlmConfigurableProvider[]): DirectoryRegistrationHandle;
   abstract listConfigurableProviders(): LlmConfigurableProvider[];
-  abstract registerModelDiscovery(settingsNs: string, discover: (
-      request: LlmModelDiscoveryRequest,
-      signal?: AbortSignal,
-    ) => Promise<readonly LlmDiscoveredModel[]>): () => void;
+  abstract registerModelDiscovery(settingsNs: string, discover: (request: LlmModelDiscoveryRequest, signal?: AbortSignal) => Promise<readonly LlmDiscoveredModel[]>): () => void;
   abstract discoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal?: AbortSignal): Promise<LlmDiscoveredModel[]>;
   abstract remoteDiscoverModels(settingsNs: string, request: LlmModelDiscoveryRequest, signal: AbortSignal): Promise<LlmDiscoveredModel[]>;
   abstract providerRetryPolicy(provider: string): ResolvedRetryPolicy;

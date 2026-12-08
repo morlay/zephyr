@@ -311,8 +311,8 @@ async function endpointOf(
 async function moduleAugmentationIndex(
   upstreamRoot: string,
   manifest: Readonly<Record<string, ManifestEntry>>,
-): Promise<Map<string, readonly ParsedFile[]>> {
-  const index = new Map<string, readonly ParsedFile[]>();
+): Promise<Map<string, readonly { packageName: string; files: readonly ParsedFile[] }[]>> {
+  const index = new Map<string, readonly { packageName: string; files: readonly ParsedFile[] }[]>();
   const inDomains = new Set(DOMAINS.map((entry) => entry.upstream));
   for (const [name, entry] of Object.entries(manifest)) {
     if (inDomains.has(name)) continue;
@@ -326,7 +326,9 @@ async function moduleAugmentationIndex(
     if (relevant.length === 0) continue;
     const files = await parsePackage(join(upstreamRoot, entry.dir));
     for (const target of relevant) {
-      index.set(target, [...(index.get(target) ?? []), ...files]);
+      // **带上「这些文件属于哪个包」**：增补文件里的相对 import 要按**它自己的包**解析，
+      // 不是按被增补的那个包（`registry` 的 `./types.js` 指向 registry 的 types，不是 protocol 的）。
+      index.set(target, [...(index.get(target) ?? []), { packageName: name, files }]);
     }
   }
   return index;
@@ -389,6 +391,12 @@ export async function generateContracts(
   // 只用 `declare module '<别的包>' { interface X { … } }` 给别人声明的接口加成员。
   // 那件事**不由分域表承担**——`domains.ts` 只回答「上游包归我们的哪个包」；这里从清单自动发现。
   const augmentations = await moduleAugmentationIndex(upstreamRoot, manifest);
+  /** 某个上游包 + 某个接口的增补文件（展平）。 */
+  const augmentationFilesOf = (upstream: string, typeName: string): readonly ParsedFile[] =>
+    (augmentations.get(upstream) ?? []).flatMap((group) =>
+      moduleAugmentationFiles(group.files, upstream, typeName),
+    );
+
   // 过期生成物（带 @generated 头注、但本次不再产出的旧文件）。
   const staleReport: string[] = [];
   // **不可判定**的服务：那个名字在上游包里既没有类型声明也没有值声明。
@@ -507,7 +515,7 @@ export async function generateContracts(
         const shape =
           identity === "type" || identity === "unknown"
             ? tokenShapeOf(
-                [...(parsed ?? []), ...(augmentations.get(entry.name) ?? [])],
+                [...(parsed ?? []), ...augmentationFilesOf(entry.name, service.typeName)],
                 service.typeName,
               )
             : "face";
@@ -556,11 +564,7 @@ export async function generateContracts(
                     ...(parsed ?? []),
                     // **只并「确实增补了这个接口」的文件**（按「模块名 + 接口名」两件判）：把整包并进来
                     // 会把不相干包里的同名接口串到一起。
-                    ...moduleAugmentationFiles(
-                      augmentations.get(entry.name) ?? [],
-                      entry.name,
-                      service.typeName,
-                    ),
+                    ...augmentationFilesOf(entry.name, service.typeName),
                   ],
                   service,
                 ),
@@ -620,7 +624,13 @@ export async function generateContracts(
                 // 不排除它，这条签名就会被误判成「有拿不到出处的名字」而退回索引访问形态——
                 // 那会**丢掉泛型相关性**（`type` 与 `change` 的联动）并抹掉一串 import（实测 4 个文件）。
                 const generics = genericParamsOf(member.signature);
-                const resolvable = (member.typeRefs ?? []).every(
+                // **只看签名里真出现的名字**：`typeRefs` 扫的是整个成员节点（含方法**体**），
+                // 体里的类型（`register` 里的 `Registered`）没有说明符也不该有——照它判，整条签名会被丢掉，
+                // 于是全仓 25 个生成物退回 `Parameters<X["m"]>`。与上面 `needed` 同一口径。
+                const referenced = (member.typeRefs ?? []).filter((name) =>
+                  new RegExp("\\b" + name + "\\b", "u").test(member.signature ?? ""),
+                );
+                const resolvable = referenced.every(
                   (name) =>
                     typeSpecifiers.has(name) ||
                     BUILTIN_TYPES.has(name) ||
@@ -710,8 +720,13 @@ export async function generateContracts(
         for (const [name, specifier] of endpoint.imports) {
           const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
           const carrier = DOMAINS.find((item) => item.upstream === upstreamPackage)?.owner;
-          const fromFramework = carrier !== undefined && carrier.startsWith("@morlay/zephyr");
-          endpointImports.set(name, fromFramework ? carrier + "/contract" : specifier);
+          // **承载者出口里真的有这个名字**才换得过去：框架层只显式转出少数 wire 词汇
+          // （`RemoteStreamHandle`），不是它的全部导出面（实测 `RemoteAccessFrame` 换过去就是 TS2724）。
+          const carried =
+            carrier !== undefined &&
+            carrier.startsWith("@morlay/zephyr") &&
+            (await ensureCarrierExportsType(repoRootOf(upstreamRoot), carrier, name)) === "already";
+          endpointImports.set(name, carried ? carrier + "/contract" : specifier);
         }
         files.push({
           path: layerDir + "/src/endpoint/" + fileName,
@@ -1193,6 +1208,12 @@ const BUILTIN_TYPES = new Set([
   "Parameters", "InstanceType", "Object", "String", "Number", "Boolean", "Map", "Set",
   "WeakMap", "WeakSet", "Date", "Error", "RegExp", "Symbol", "Function", "JSON",
   "Uint8Array", "ArrayBuffer", "Iterable", "AsyncIterable", "Iterator",
+  // **运行时/宿主全局类型**：签名里出现它们不代表「有拿不到出处的上游名字」——它们由 lib.dom /
+  // @types/node 提供（`upload` 的 `Blob | Uint8Array | ReadableStream<Uint8Array>` 就是这样）。
+  "Blob", "File", "ReadableStream", "WritableStream", "TransformStream", "ReadableStreamDefaultReader",
+  "FormData", "Headers", "Request", "Response", "BodyInit", "RequestInit", "ResponseInit",
+  "URL", "URLSearchParams", "AbortController", "Event", "EventTarget", "Element", "HTMLElement",
+  "NodeJS", "Buffer", "TextEncoder", "TextDecoder",
 ]);
 
 /**

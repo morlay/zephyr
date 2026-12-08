@@ -3,6 +3,7 @@
 
 import type { TypertRegistryContract } from "@deepseek-ai/dsh-typert-protocol";
 import type { TypertContextRegistry, TypertLocalRegistry, TypertLookupRegistry, TypertRemoteRegistry, TypertResourceRegistry } from "@deepseek-ai/dsh-typert-protocol/types";
+import type { z } from "zod";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "typert" })

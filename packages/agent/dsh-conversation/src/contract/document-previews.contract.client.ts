@@ -6,8 +6,8 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "documentPreviews" })
 export abstract class DocumentPreviewsClient {
-  abstract readonly getSnapshot: readonly DocumentPreviewDefinition[];
-  abstract readonly subscribe: (() => void);
+  abstract readonly getSnapshot: () => readonly DocumentPreviewDefinition[];
+  abstract readonly subscribe: (listener: () => void) => (() => void);
   abstract register(definition: DocumentPreviewDefinition): () => void;
   abstract candidates(path: string): readonly DocumentPreviewDefinition[];
 }

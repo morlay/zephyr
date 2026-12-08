@@ -9,84 +9,135 @@ import type { LlmFailure, UserMessage } from "@deepseek-ai/dsh-llm/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `agent/assistant-stream`（@mode serial）。 */
-export class AgentAssistantStream extends EventEmitter<[{ agent: Agent; frame: AssistantStreamFrame }]> {
+export class AgentAssistantStream extends EventEmitter<[{
+            agent: Agent;
+            frame: AssistantStreamFrame;
+        }]> {
   constructor() {
     super("agent/assistant-stream");
   }
 }
 
 /** 上游 `agent/created`（@mode serial）。 */
-export class AgentCreated extends EventEmitter<[{ agent: Agent; source: SessionStartSource; signal?: AbortSignal }], undefined | Promise<undefined>> {
+export class AgentCreated extends EventEmitter<[{
+            agent: Agent;
+            source: SessionStartSource;
+            signal?: AbortSignal;
+        }], undefined | Promise<undefined>> {
   constructor() {
     super("agent/created");
   }
 }
 
 /** 上游 `agent/disposed`（@mode serial）。 */
-export class AgentDisposed extends EventEmitter<[{ agent: Agent }]> {
+export class AgentDisposed extends EventEmitter<[{
+            agent: Agent;
+        }]> {
   constructor() {
     super("agent/disposed");
   }
 }
 
 /** 上游 `agent/error`（@mode serial）。 */
-export class AgentError extends EventEmitter<[{ agent: Agent; turn: number; step: number; error: unknown }]> {
+export class AgentError extends EventEmitter<[{
+            agent: Agent;
+            turn: number;
+            step: number;
+            error: unknown;
+        }]> {
   constructor() {
     super("agent/error");
   }
 }
 
 /** 上游 `agent/inbox/claimed`（@mode serial）。 */
-export class AgentInboxClaimed extends EventEmitter<[{ agent: Agent; message: UserMessage; turn: number }]> {
+export class AgentInboxClaimed extends EventEmitter<[{
+            agent: Agent;
+            message: UserMessage;
+            turn: number;
+        }]> {
   constructor() {
     super("agent/inbox/claimed");
   }
 }
 
 /** 上游 `agent/inbox/discarded`（@mode serial）。 */
-export class AgentInboxDiscarded extends EventEmitter<[{ agent: Agent; message: UserMessage }]> {
+export class AgentInboxDiscarded extends EventEmitter<[{
+            agent: Agent;
+            message: UserMessage;
+        }]> {
   constructor() {
     super("agent/inbox/discarded");
   }
 }
 
 /** 上游 `agent/inbox/inserted`（@mode serial）。 */
-export class AgentInboxInserted extends EventEmitter<[{ agent: Agent; message: UserMessage }]> {
+export class AgentInboxInserted extends EventEmitter<[{
+            agent: Agent;
+            message: UserMessage;
+        }]> {
   constructor() {
     super("agent/inbox/inserted");
   }
 }
 
 /** 上游 `agent/pre-step`（@mode serial）。 */
-export class AgentPreStep extends EventEmitter<[{ agent: Agent; messages: UserMessage[]; turn: number; step: number; signal: AbortSignal; modelSelection: Readonly<ModelSelection> }, () => Promise<PreStepDecision>], Promise<PreStepDecision>> {
+export class AgentPreStep extends EventEmitter<[{
+            agent: Agent;
+            messages: UserMessage[];
+            turn: number;
+            step: number;
+            signal: AbortSignal;
+            modelSelection: Readonly<ModelSelection>;
+        }, () => Promise<PreStepDecision>], Promise<PreStepDecision>> {
   constructor() {
     super("agent/pre-step");
   }
 }
 
 /** 上游 `agent/request`（@mode serial）。 */
-export class AgentRequest extends EventEmitter<[{ agent: Agent; turn: number; step: number; signal: AbortSignal }, () => Promise<LlmCallConfig>], Promise<LlmCallConfig>> {
+export class AgentRequest extends EventEmitter<[{
+            agent: Agent;
+            turn: number;
+            step: number;
+            signal: AbortSignal;
+        }, () => Promise<LlmCallConfig>], Promise<LlmCallConfig>> {
   constructor() {
     super("agent/request");
   }
 }
 
 /** 上游 `agent/request-error`（@mode serial）。 */
-export class AgentRequestError extends EventEmitter<[{ agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal }, () => Promise<RequestErrorAction>], Promise<RequestErrorAction>> {
+export class AgentRequestError extends EventEmitter<[{
+            agent: Agent;
+            turn: number;
+            step: number;
+            provider: string;
+            failure: LlmFailure;
+            retryPolicy: ResolvedRetryPolicy | undefined;
+            signal: AbortSignal;
+        }, () => Promise<RequestErrorAction>], Promise<RequestErrorAction>> {
   constructor() {
     super("agent/request-error");
   }
 }
 
 /** 上游 `agent/status`（@mode serial）。 */
-export class AgentStatus extends EventEmitter<[{ agent: Agent; status: AgentStatusPayload }]> {
+export class AgentStatus extends EventEmitter<[{
+            agent: Agent;
+            status: AgentStatusPayload;
+        }]> {
   constructor() {
     super("agent/status");
   }
 }
 
 /** 上游 `agent/turn-stopping`（@mode serial）。 */
-export class AgentTurnStopping extends EventEmitter<[{ agent: Agent; turn: number; signal: AbortSignal }], Promise<void> | void> {
+export class AgentTurnStopping extends EventEmitter<[{
+            agent: Agent;
+            turn: number;
+            signal: AbortSignal;
+        }], Promise<void> | void> {
   constructor() {
     super("agent/turn-stopping");
   }

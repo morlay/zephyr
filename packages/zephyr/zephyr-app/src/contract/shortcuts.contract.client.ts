@@ -17,11 +17,11 @@ export abstract class ShortcutsClient {
   abstract registerFixed(command: ShortcutFixedCommand): () => void;
   abstract observeFixedInput(listener: (input: ShortcutFixedInput) => void): () => void;
   abstract describeBinding(binding: ShortcutBinding | null): {
-    binding: NormalizedBinding | null
-    keys: readonly string[]
-    issue: BindingIssue | null
-    conflicts: readonly ShortcutCommandId[]
-  };
+        binding: NormalizedBinding | null;
+        keys: readonly string[];
+        issue: BindingIssue | null;
+        conflicts: readonly ShortcutCommandId[];
+    };
   abstract edit(edit: ShortcutEdit, revision: ShortcutRevision): Promise<ShortcutSaveResult>;
   abstract recording(active: boolean): Promise<void>;
   abstract closeWindow(): Promise<void>;

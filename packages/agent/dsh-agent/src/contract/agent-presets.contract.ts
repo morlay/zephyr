@@ -4,7 +4,8 @@
 import type { AgentPresetRegistry } from "@deepseek-ai/dsh-agent-preset-registry";
 import type { Context } from "@deepseek-ai/cordis";
 import type { AgentPresetComposition, AgentPresetInspection } from "@deepseek-ai/dsh-agent-preset-registry/src/composition-inventory.ts";
-import type { AgentPreset } from "@deepseek-ai/dsh-agent-preset-registry/src/preset.ts";
+import type { PresetDefinition } from "@deepseek-ai/dsh-agent-preset-registry/src/definition.ts";
+import type { AgentPreset, Config } from "@deepseek-ai/dsh-agent-preset-registry/src/preset.ts";
 import type { AgentPresetDocument, AgentPresetRoster } from "@deepseek-ai/dsh-agent-preset-registry/types";
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { Session } from "@morlay/dsh-session/contract";
@@ -12,10 +13,10 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "agentPresets" })
 export abstract class AgentPresets {
-  abstract readonly config: AgentPresetRegistry["config"];
+  abstract readonly config: Config;
   abstract readonly defaultId: string | undefined;
   abstract presetForSession(session: Session): string | null;
-  abstract register(...args: Parameters<AgentPresetRegistry["register"]>): ReturnType<AgentPresetRegistry["register"]>;
+  abstract register(definition: PresetDefinition): Promise<() => Promise<void>>;
   abstract inspectCompositions(ctx?: Context): AgentPresetInspection[];
   abstract list(): Promise<AgentPreset[]>;
   abstract remoteExportList(): Promise<AgentPresetRoster>;

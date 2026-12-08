@@ -6,7 +6,10 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "cuaAccess" })
 export abstract class CuaAccess {
-  abstract ptcConfiguration(): { persistent: boolean; writable: boolean };
+  abstract ptcConfiguration(): {
+        persistent: boolean;
+        writable: boolean;
+    };
   abstract enablePersistentPtc(): Promise<void>;
   abstract applications(): Promise<CuaApplicationState>;
   abstract systemStatus(): Promise<CuaSystemPermissionState>;
