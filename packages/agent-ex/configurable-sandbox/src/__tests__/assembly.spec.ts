@@ -12,7 +12,16 @@ import { LocalFileSystem } from "@morlay/dsh-fs";
 import { FsSandbox, LocalSandboxProvider, SandboxDefault } from "@morlay/dsh-sandbox";
 import { Sandbox } from "@morlay/dsh-sandbox/contract";
 import { SandboxFile } from "@morlay/configurable-sandbox/contract";
-import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, ConfigurableSandboxProvider, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
+import {
+  ConfigurableFileSystem,
+  ConfigurableFsSandbox,
+  ConfigurableSandbox,
+  ConfigurableSandboxProvider,
+  SandboxFileDefault,
+  SandboxRulesDefault,
+  SandboxRuntimeContexts,
+  provideConfigurableSandbox,
+} from "@morlay/configurable-sandbox";
 import { bootstrapApplication, provide, without, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
