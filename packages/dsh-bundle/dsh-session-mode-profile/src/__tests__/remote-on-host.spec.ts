@@ -49,15 +49,19 @@ function rowsOf(calls: WireCall[]): readonly ProviderEntry[] {
 }
 
 describe("我们的组与宿主的上游 remote", () => {
-  test("① 不出现在上游 `remote` 上（不注册、不撞保留名）", async () => {
+  test("① 按契约组名挂上去，且不占上游保留名", async () => {
     const upstream = await mountUpstreamRemote({ mode: "default", modes: [] });
     const client = await bootstrapApplication({
       providers: rowsOf([]),
       ctx: bootstrapContextOf(upstream.ctx),
     });
     try {
-      // 装配之后，宿主的 `remote` 上不该多出我们这一组。
-      expect(upstream.ctx.get("remote.sessionMode")).toBeUndefined();
+      // 0.2.3 起「发布一组」的规范形态就是 `$mount(remoteDescriptorsOf(契约))`（挂到 `RemoteClient`，键名 `remote`）：
+      // 组名从契约继承，所以 `remote.sessionMode` 必须**在**（按名字读的消费方靠它解析），
+      // 而不撞上游保留名（`RemoteNamespaceService` 原型链上的 `remove` 曾经撞过，已改名 `removeMode`）。
+      const face = upstream.ctx.get("remote.sessionMode") as Record<string, unknown> | undefined;
+      expect(face, "装配之后 `remote.sessionMode` 必须在（挂载是客户端行自己的职责）").toBeDefined();
+      expect(Object.hasOwn(face ?? {}, "remove")).toBe(false);
     } finally {
       await client.dispose();
       await upstream.dispose();
@@ -77,8 +81,8 @@ describe("我们的组与宿主的上游 remote", () => {
       expect(result).toEqual({ mode: "default", modes: [] });
       // 无参方法：wire 载荷是 `{ args: {} }`（与上游 `{ args }` 同形）。
       expect(calls).toEqual([{ endpoint: "sessionMode/roster", payload: { args: {} } }]);
-      // 并且宿主的 `remote` 上依然没有我们这一组：转发完全不经过它。
-      expect(upstream.ctx.get("remote.sessionMode")).toBeUndefined();
+      // 转发不经过那一面：调用走的是 `transport`（`remote.sessionMode` 只是发布出去的 descriptor 面）。
+      expect(calls).toHaveLength(1);
     } finally {
       await client.dispose();
       await upstream.dispose();
