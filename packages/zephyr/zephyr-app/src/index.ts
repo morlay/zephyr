@@ -107,3 +107,6 @@ export * from "./ui-settings-preferences.service.ts";
 export * from "./setting-schema.service.ts";
 // `Setting` 装饰器与 `settingRow` 模板属**设置机制的使用方**，已搬到 `@morlay/dsh-setting`；
 // 这里只留注册表（`SettingSchema`，本包自己的 ui 也在用）。
+// 造配置 schema 的口子：上游 `schemastery` 是设置面的值；上层造 schema 经本层出口——
+// 「上游包唯一化」口径里本层是这个面的承载者（`zephyr-ui` 已占面，上层再直连即红）。
+export { default as z } from "@deepseek-ai/schemastery";
