@@ -323,7 +323,6 @@ export class SessionQueryRdb extends SessionQuery {
     };
   }
 
-
   // live 会话的落库同步点：这一步之后库里的日志才等于内存里的日志。
   private async flushLive(sessionId: SessionId): Promise<void> {
     const live = this.sessions.get(sessionId);
@@ -656,7 +655,6 @@ function eventNotFound(sessionId: SessionId, seq: number): SessionQueryError {
     "SESSION_QUERY_EVENT_NOT_FOUND",
   );
 }
-
 
 /**
  * 压缩段给出的读边界：`fromSeq` 落在某段起点之前时，抬到那一段的起点（没有则原样返回）。
