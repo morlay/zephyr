@@ -13,7 +13,7 @@ import * as baseStyles from "./base.css";
 void brandFont;
 void baseStyles;
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { UiRendererService } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-app/contract";
 import { provideClientChain } from "../provide.ts";
 import { BootPage } from "./boot-page.ts";
 
@@ -36,4 +36,4 @@ try {
   console.warn("[dsh] boot.dispose failed", error);
 }
 
-app.get(UiRendererService).mount(container);
+app.get(UiRendererClient).mount(container);

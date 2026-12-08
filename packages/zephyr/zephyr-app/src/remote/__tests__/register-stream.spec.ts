@@ -5,7 +5,7 @@
 // `[sessions] session/control 结束于错误`）。两种签名都是上游的既定形状，不是可选风格。
 import { bootstrapApplication, Injectable, inject } from "@morlay/zephyr";
 import { RemoteMethod as Remote, RemoteGroup } from "@morlay/zephyr-app/contract";
-import { registerRemoteGroup } from "../register.ts";
+import { registerRemoteGroup } from "../../register.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";

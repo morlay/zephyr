@@ -8,7 +8,8 @@ import { Connection } from "../connection/contract.ts";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
 import { RemoteAccess } from "../remote-access/remote-access.contract.ts";
 import { Typert } from "@morlay/zephyr-app/contract";
-import { TypertGateway, type InvokeRemoteRequest } from "../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 /**
  * 上游实例上我们够得到的那一条：`dispatchRpc` 在上游是私有方法（公开面只到 `invoke` / `stream`），
  * 而 `$events/result` 只有它会结算——所以自研载体按运行期形状取它，取不到就明说。

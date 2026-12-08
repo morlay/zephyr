@@ -90,7 +90,6 @@ export type {
 // （`Remote` 这个名字在两端都属于上游装载面契约）。
 export {
   Remote as RemoteMethod,
-  RemoteClient,
   RemoteGroup,
   groupNameOf,
   isRemoteGroupHost,

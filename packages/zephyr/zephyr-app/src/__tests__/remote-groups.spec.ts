@@ -19,7 +19,7 @@ import { provideRemoteGroups } from "../api-remotes/provide.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../api-gateway/remote-handlers.service.ts";
 import { callableOf, propertyOf, recordOf } from "@morlay/zephyr-app/contract";
-import { Remote, RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "../remote/index.ts";
+import { Remote, RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 
 /**
  * 取一个动态面上的成员并当方法用（`remote.<组>` 的运行期成员没有静态类型）。

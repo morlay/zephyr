@@ -11,7 +11,7 @@
  * 在这一份里**只有上游那一条**：自研 mux 不进这份清单，否则同一路径两个 upgrade。
  */
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import type { InvokeRemoteRequest } from "../typert/gateway.contract.ts";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import { peerIdOf } from "./support/stand-ins.ts";
 import { AppEnv } from "@morlay/zephyr-app";
@@ -27,7 +27,7 @@ import {
   provideWeb,
 } from "@morlay/zephyr-app/testing";
 import { Typert } from "@morlay/zephyr-app/contract";
-import { TypertGateway } from "../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 
 /**
  * 本文件的一份装配：`typert` + `remoteAccess` + `connection` + `api-gateway`（三条用例读同一份面）。

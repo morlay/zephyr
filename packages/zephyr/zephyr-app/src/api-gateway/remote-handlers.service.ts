@@ -10,7 +10,7 @@
 import type { ConnectionRpcHandlerResult, PeerScope } from "@deepseek-ai/dsh-client-connection";
 import { inject, Injectable, Logger, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { Connection } from "../connection/contract.ts";
-import { failureOf } from "../remote/remote-result.ts";
+import { failureOf } from "../remote-result.ts";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import {
   RemoteHandlers,

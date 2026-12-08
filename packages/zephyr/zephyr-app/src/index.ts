@@ -54,7 +54,7 @@ export { provideConnection } from "./connection/provide.ts";
 export { provideLoggerExporter } from "./logger-exporter/provide.ts";
 export { provideRemoteAccess } from "./remote-access/provide.ts";
 export { RemoteAccess } from "./remote-access/remote-access.contract.ts";
-export { provideTypert } from "./typert/provide.ts";
+export { provideTypert } from "./typert.provide.ts";
 export { configureWebStartup, provideWeb } from "./web/provide.ts";
 // **生产态**的装配行（`bootstrap.mjs` 调它）：静态目录投递。不引开发运行时那个包。
 export { productionProviders, type ProductionOptions } from "./production.provide.ts";
@@ -72,10 +72,9 @@ export { Remote } from "@morlay/zephyr-app/contract";
 // remote 组的**唯一消费入口**：一个 `@RemoteGroup` 声明就够（执行面 + API 面各按自己那一半）。
 export { RemoteGroupsDefault } from "./api-remotes/remote-groups.service.ts";
 export { provideRemoteGroups } from "./api-remotes/provide.ts";
-export * from "./remote/remote-result.ts";
+export * from "./remote-result.ts";
 export * from "./remote-access/remote-access.contract.ts";
-export { Typert, type TypertCovered } from "@morlay/zephyr-app/contract";
-export * from "./typert/gateway.contract.ts";
+export { Typert } from "@morlay/zephyr-app/contract";
 // **显式命名导出，不用 `export *`**：这个契约的投影判据（`*Covered` / `*NoExtra`）住在同目录的
 // `web-server.coverage.ts`，不该进公共 barrel；具名导出让「往契约文件加一个导出」必须改这一行。
 export {

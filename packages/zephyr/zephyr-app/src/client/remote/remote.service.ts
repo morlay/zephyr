@@ -9,7 +9,7 @@ import { inject, Injectable, rootContextKey, type Context } from "@morlay/zephyr
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { ClientConnection } from "@morlay/zephyr-app/contract";
 import { Remote } from "@morlay/zephyr-app/contract";
-import { failureOf } from "@morlay/zephyr-app/contract";
+import { failureOf } from "../../remote-result.ts";
 import { RemoteStream, type RemoteStreamOptions } from "@deepseek-ai/dsh-api-gateway/client";
 import { Typert } from "@morlay/zephyr-app/contract";
 import {

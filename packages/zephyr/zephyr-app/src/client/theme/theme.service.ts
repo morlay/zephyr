@@ -5,10 +5,10 @@ import { Locale } from "../locale/locale.contract.ts";
 import { Remote } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
 import { ConfigForms } from "../settings/config-forms.contract.ts";
-import { ThemeRuntime } from "@morlay/zephyr-app/contract";
+import { ThemeClient } from "@morlay/zephyr-app/contract";
 
 @Injectable()
-export class ThemeDefault extends fromCordis(ThemeRuntime, ThemePlugin) {
+export class ThemeDefault extends fromCordis(ThemeClient, ThemePlugin) {
   private readonly slots = inject(Slots);
 
   private readonly locale = inject(Locale);

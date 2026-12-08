@@ -1,13 +1,13 @@
-// resources 行：**只提供服务**（`Resources` 契约面），不碰 slot。
+// resources 行：**只提供服务**（`ResourcesClient` 契约面），不碰 slot。
 //
 // slot 的贡献是 UI 的事（`resources.contribution.ts` 的 `@Slot`）——服务与组件分开，
 // 与 Angular 的「service 不做模板贡献」同一条边界。
 import { ResourceRegistry } from "@deepseek-ai/dsh-client-resources/src/client/resources.ts";
 import { Injectable, type Context, type OnInit } from "@morlay/zephyr";
-import { Resources } from "@morlay/zephyr-app/contract";
+import { ResourcesClient } from "@morlay/zephyr-app/contract";
 
 @Injectable()
-export class ResourcesDefault extends Resources implements OnInit {
+export class ResourcesDefault extends ResourcesClient implements OnInit {
   private registry: ResourceRegistry | undefined;
 
   onInit(ctx: Context): void {
@@ -22,7 +22,7 @@ export class ResourcesDefault extends Resources implements OnInit {
     return this.registry;
   }
 
-  register(provider: Parameters<Resources["register"]>[0]): () => void {
+  register(provider: Parameters<ResourcesClient["register"]>[0]): () => void {
     return this.core.register(provider);
   }
 
@@ -30,7 +30,7 @@ export class ResourcesDefault extends Resources implements OnInit {
     this.core.pin(address, signal);
   }
 
-  source(address: string): ReturnType<Resources["source"]> {
+  source(address: string): ReturnType<ResourcesClient["source"]> {
     return this.core.source(address);
   }
 }

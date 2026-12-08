@@ -28,10 +28,10 @@ import { ApiGatewayDefault } from "../api-gateway/api-gateway.service.ts";
 import { Connection } from "../connection/contract.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../api-gateway/remote-handlers.service.ts";
-import { provideTypert } from "../typert/provide.ts";
+import { provideTypert } from "../typert.provide.ts";
 import { connectionStandIn } from "./support/stand-ins.ts";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
-import { isRemoteGroupHost, registerRemoteGroup, RemoteGroup, RemoteMethod } from "../remote/index.ts";
+import { isRemoteGroupHost, registerRemoteGroup, RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
 // -------------------------------------------------------------------------------------------------
 // 一对「上游形态」的替身：契约与上游类**不相干**，与真实那一对（`TerminalEndpoint` / `TerminalController`）同形。

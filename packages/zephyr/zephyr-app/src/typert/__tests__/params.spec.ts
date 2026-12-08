@@ -5,7 +5,7 @@
  * 四条坑各一条：去掉末尾一个 / 换一个 / 可选与 rest 形参**原样保留**（工具不猜）/ 非方法成员不参与。
  */
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import type { AsyncReturn, DropParam, MapParam } from "../params.ts";
+import type { AsyncReturn, DropParam, MapParam } from "../../params.ts";
 
 /** 结构相等（含可选位与顺序）。 */
 type Equal<Left, Right> =

@@ -3,17 +3,17 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Locale } from "../locale/locale.contract.ts";
 import { Slots } from "../renderer/slots.contract.ts";
-import { ILayout, Shortcuts, ThemeRuntime } from "@morlay/zephyr-app/contract";
+import { LayoutClient, ShortcutsClient, ThemeClient } from "@morlay/zephyr-app/contract";
 
 @Injectable()
-export class LayoutDefault extends fromCordis(ILayout, LayoutPlugin) {
+export class LayoutDefault extends fromCordis(LayoutClient, LayoutPlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly theme = inject(ThemeRuntime);
+  private readonly theme = inject(ThemeClient);
 
   private readonly locale = inject(Locale);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
   async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

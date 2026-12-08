@@ -3,7 +3,7 @@
 // dsh 形态没有我们的 `Connection`（派生名 `zephyr-connection`），所以表的拦截器挂不上；那儿能认领的只有
 // 上游 gateway 的 SRC 标记。两个标记由 `registerRemoteGroup` 挂上，这里用**上游自己的读口**
 // （`remoteMethods()`）与**上游自己的 gateway**（`invoke`：它与认领走同一份 props + 同一份标记）来验。
-import type { InvokeRemoteRequest } from "../../typert/gateway.contract.ts";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 // 走源码子路径而不是包根：这个 program 里包根的 `.` 解析不到 `remoteMethods`（类型面上的面不完整），
 // 而子路径是上游自己 `exports` 出来的（`./src/*`），本仓多处上游引用也是这个口径。
 import { remoteMethods } from "@deepseek-ai/dsh-typert-protocol/src/index.ts";
@@ -14,10 +14,10 @@ import { ApiGatewayDefault } from "../../api-gateway/api-gateway.service.ts";
 import { Connection } from "../../connection/contract.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
-import { provideTypert } from "../../typert/provide.ts";
-import { TypertGateway } from "../../typert/gateway.contract.ts";
+import { provideTypert } from "../../typert.provide.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { RemoteMethod as Remote, RemoteGroup } from "@morlay/zephyr-app/contract";
-import { registerRemoteGroup } from "../register.ts";
+import { registerRemoteGroup } from "../../register.ts";
 import { connectionStandIn, peerIdOf } from "../../__tests__/support/stand-ins.ts";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 

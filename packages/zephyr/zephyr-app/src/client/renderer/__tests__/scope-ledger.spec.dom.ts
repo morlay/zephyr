@@ -39,7 +39,7 @@ import {
   SidebarRightTabs,
   SlotScopes,
   Slots,
-  UiRendererService,
+  UiRendererClient,
 } from "@morlay/zephyr-app/client";
 
 /** 座位视图构造参数（上游 `ISessions`）：框架层不认识会话域，这里只用到它的 `retain`。 */
@@ -240,7 +240,7 @@ describe("右栏渲染出在屏会话", { timeout: 60_000 }, () => {
     let unmount: (() => void) | undefined;
     try {
       harness.probe.show(SESSION);
-  unmount = harness.app.get(UiRendererService).mount(container);
+  unmount = harness.app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(

@@ -1,6 +1,6 @@
 // 上下文菜单的行：上游 `ui-context-menu`（对外面 `ctx.contextMenus`）。
 //
-// **home 在框架层**：只依赖框架通用令牌（`ContextMenus` / `Slots` / `Locale` / `Shortcuts`），
+// **home 在框架层**：只依赖框架通用令牌（`ContextMenusClient` / `Slots` / `Locale` / `ShortcutsClient`），
 // 与 `Layout` / `Theme` 同层——右键菜单是每条界面都要的能力，挂在某个业务域下就等于
 // 「不装那个域就没有菜单」（`dsh-conversation` / `dsh-shell` / `zephyr-desktop-panel` 都在用它）。
 //
@@ -10,20 +10,20 @@
 import * as UiContextMenuPlugin from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus } from "@morlay/zephyr-app/contract";
+import { ContextMenusClient } from "@morlay/zephyr-app/contract";
 import { Locale } from "../locale/locale.contract.ts";
 import { Slots } from "../renderer/slots.contract.ts";
-import { Shortcuts } from "@morlay/zephyr-app/contract";
+import { ShortcutsClient } from "@morlay/zephyr-app/contract";
 import { fixedSyncedConfig } from "../synced-config/synced-config.ts";
 
 // 令牌是**契约**：`fromCordis(契约, 上游)` 的产物已经 `extends 契约`，`@Injectable()` 无参即复用它的令牌。
 @Injectable()
-export class ContextMenuSlots extends fromCordis(ContextMenus, UiContextMenuPlugin) {
+export class ContextMenuSlots extends fromCordis(ContextMenusClient, UiContextMenuPlugin) {
   private readonly slots = inject(Slots);
 
   private readonly locale = inject(Locale);
 
-  private readonly shortcuts = inject(Shortcuts);
+  private readonly shortcuts = inject(ShortcutsClient);
 
   override async onInit(ctx: Context): Promise<void> {
     // 上游 `inject = ['slots', 'locale', 'shortcuts']`。

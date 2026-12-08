@@ -7,7 +7,7 @@ import { bootstrapApplication, inject, Injectable } from "@morlay/zephyr";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
 import { RemoteMethod as Remote, RemoteGroup } from "@morlay/zephyr-app/contract";
-import { registerRemoteGroup } from "../register.ts";
+import { registerRemoteGroup } from "../../register.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 
