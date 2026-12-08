@@ -7,7 +7,7 @@ import type {
 import type { SettingsDescribeFace } from "@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts";
 import type { DeveloperToolsSettings } from "@deepseek-ai/dsh-client-ui-settings/src/developer-tools-settings.ts";
 import { Injectable } from "@morlay/zephyr";
-import { ConfigForms } from "./config-forms.contract.ts";
+import { ConfigFormsClient } from "@morlay/zephyr-app/contract";
 
 // **占位实现，且必须失败**：这个空实现只用来满足装配期依赖（`inject(ConfigForms)` 有东西可拿），
 // 但真实现由 `SettingsHost`（上游 `ui-settings` 行）提供。
@@ -33,7 +33,7 @@ const PLACEHOLDER_SCOPE: ConfigFormSnapshot<DeveloperToolsSettings> = Object.fre
 });
 
 @Injectable()
-export class ConfigFormsDefault extends ConfigForms {
+export class ConfigFormsDefault extends ConfigFormsClient {
   /**
    * 开发者工具开关：没有宿主设置面时恒关（`ui-conversation` 只读它决定是否注册轨迹视图）。
    *
@@ -75,8 +75,8 @@ export class ConfigFormsDefault extends ConfigForms {
    * @throws 永远：同上，本占位实现没有 mirror 可观察。
    */
   whileServed(
-    ..._args: Parameters<ConfigForms["whileServed"]>
-  ): ReturnType<ConfigForms["whileServed"]> {
+    ..._args: Parameters<ConfigFormsClient["whileServed"]>
+  ): ReturnType<ConfigFormsClient["whileServed"]> {
     throw new Error(
       `ConfigFormsDefault.whileServed()：装配里装的是占位配置面（没有真 ConfigForms 行）。` +
         `它靠 describe 镜像判断「Host 在服务哪些命名空间」，而占位实现没有镜像——` +

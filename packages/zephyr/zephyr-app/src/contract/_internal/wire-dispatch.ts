@@ -9,6 +9,7 @@
 import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 import type { ConnectionRpcResult } from "@deepseek-ai/dsh-client-connection";
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /**
  * 一条原始载荷的上游分派入口（答复由上游 gateway 内部的 `remoteEventClients` 结算）。

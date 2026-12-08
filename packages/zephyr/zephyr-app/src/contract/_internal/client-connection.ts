@@ -1,5 +1,12 @@
 // 浏览器侧的连接面（本仓自研实现，不跑上游 `client-connection` 的 `apply`）。
 //
+ // 契约归属：待生成 —— 生成器缺的那一步是「读 `apply` 里的 `ctx.provide('connection', handle)`」：
+ // 上游浏览器行在 `client/index.ts:337` 用 `ctx.provide('connection', handle)` 发布这一面，清单的
+ // `contextServices.client` 里是空的（`@deepseek-ai/dsh-client-connection` 只有 host 侧 `connection`），
+ // 于是生成器看不到它。补 `facts`/`project` 去读 `provide` 的字面名（连同它指向的 `ConnectionHandle`
+ // 类型）之后，本文件由生成物替代。
+ // 销账条件：生成器产出 `connection.contract.client.ts`，`ClientConnectionDefault` 按它实现，本文件删除。
+ //
 // 上游浏览器半的 `apply` 把传输、认证与全局钩子缠在一起，且它注册的服务名与宿主同名（`connection`）——
 // 同一份契约面装不下两个进程的角色，所以这里单独一个契约：`client-connection`。
 import type { ConnectionHandle } from "@deepseek-ai/dsh-client-connection/src/client/index.ts";
@@ -51,14 +58,14 @@ interface ClientConnectionFace {
   readonly start: ConnectionHandle["start"];
 }
 
-// 显式对齐上游注册名 `connection`（`vendor/…/client/connection/src/client/index.ts:337` 的
-// `ctx.provide('connection', handle)`）：上游浏览器行按 `ctx.connection` 严格读它。
+// **不占上游名 `connection`**：那一格归宿主面（生成物 `contract/connection.contract.ts`，上游
+// `HostConnectionService` 在构造里就 `super(ctx, 'connection')`）。两侧装进同一个 ctx 时同名只能有一个
+// （`reflect.ts:325-327`），而本仓有多处「宿主面 + 浏览器面同 app」的装配（上传 / 会话端点的全链路 spec）。
 //
-// 为什么与宿主面契约 `Connection`（`connection/contract.ts`）同名不冲突：**两侧是两个 `bootstrapApplication`、
-// 两个 ctx**（见 `testing/two-sided.ts` 的头注），cordis 的 `reflect.provide` 是 per-ctx 的，两份同名各自在
-// 自己的 store 里。真正会抛的是**同一个 ctx 里 `provide` 两次**（`reflect.ts:325-327`），所以实现行不再手工
-// `provide`——名字由装配器按 `@Injectable({ name })` 发布一次。
-@Injectable({ name: "connection" })
+// 上游浏览器行（`ui-workspace` / `ClientRemoteService`）按 `ctx.connection` 严格读这一面：真实浏览器进程里
+// 那个名字没人占，就由实现行 `ClientConnectionDefault.onInit` 按上游名发布一次；混合装配里让位给已在场的那一面
+// （见 `.agents/designs/20261123-上游023同步适配.md` 第一节）。
+@Injectable()
 export abstract class ClientConnection {
   abstract readonly interactions: ClientConnectionFace["interactions"];
 

@@ -19,7 +19,7 @@ import type {
 } from "@deepseek-ai/dsh-client-ui-settings/src/client/config-form-types.ts";
 import type { SettingsDescribeFace } from "@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts";
 import { Injectable } from "@morlay/zephyr";
-import { ConfigForms } from "./config-forms.contract.ts";
+import { ConfigFormsClient } from "@morlay/zephyr-app/contract";
 
 /**
  * 空配置快照（不可写），对任何 `T` 都是同一份：`value` 恒 `undefined`（= 没配过）。
@@ -55,7 +55,7 @@ function emptyFormOf(): ConfigForm<never> {
 
 /** 测试替身：`get()` 返回一个不可写的空表单。 */
 @Injectable()
-export class ConfigFormsInMemory extends ConfigForms {
+export class ConfigFormsInMemory extends ConfigFormsClient {
   private readonly forms = new Map<string, ConfigForm<never>>();
 
   /**
@@ -88,8 +88,8 @@ export class ConfigFormsInMemory extends ConfigForms {
    * @throws 永远：同上。
    */
   whileServed(
-    ..._args: Parameters<ConfigForms["whileServed"]>
-  ): ReturnType<ConfigForms["whileServed"]> {
+    ..._args: Parameters<ConfigFormsClient["whileServed"]>
+  ): ReturnType<ConfigFormsClient["whileServed"]> {
     throw new Error(
       `ConfigFormsInMemory.whileServed()：测试替身没有 describe 镜像可观察。` +
         `静默返回「一次都不跑」的撤销函数会让用例把「页面该出现却没出现」当成正常。`,

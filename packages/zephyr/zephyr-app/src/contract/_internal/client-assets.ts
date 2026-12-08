@@ -4,6 +4,7 @@
 // `zephyr-app` 只声明这条缝：它不认 vite、不认产物布局；谁实现由装配面装进来的行决定
 // （见 `zephyr/.agents/designs/20261113-开发构建与产物布局.md`）。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 静态投递读得到的请求面（node 的 `IncomingMessage` 满足它）。 */
 export interface ClientAssetsRequest {

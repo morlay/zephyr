@@ -5,7 +5,7 @@
 // 与其猜，不如按契约自己实现：socket 自己建，**rpc 面直接用上游的 `createWebConnectionRpc`**
 // （相关号、信封校验与失败口径都是上游的，我们只把 `fetch` 接到本进程的 origin 上）。
 import { createWebConnectionRpc } from "@deepseek-ai/dsh-client-connection/src/client/rpc.ts";
-import { Injectable, type Context, type OnInit } from "@morlay/zephyr";
+import { Injectable, rootContextKey, type Context, type OnInit } from "@morlay/zephyr";
 import { ClientConnection, type ConnectionGeneration } from "@morlay/zephyr-app/contract";
 
 /** 装配选项：`origin` 是「这个进程对外的地址」，浏览器里默认取 `location`。 */
@@ -191,7 +191,11 @@ export class ClientConnectionDefault extends ClientConnection implements OnInit 
 
   onInit(ctx: Context): void {
     this.ctx = ctx;
-    // `connection` 这个名字由**装配器**按契约的 `@Injectable({ name })` 发布，这里不再手工 `provide`：
-    // 同一个 ctx 里 provide 两次会直接抛 `service "connection" has been registered`（`reflect.ts:325-327`）。
+    // 上游浏览器行（`ui-workspace` / `ClientRemoteService`）按 `ctx.connection` 严格读这一面：真实浏览器进程里
+    // 那个名字没人占，就在这里按上游名发布一次（根 ctx：上游按属性读服务，属性表是每个 ctx 一张）。
+    // **混合装配让位**：宿主面（上游 `HostConnectionService` 在自己构造里）先占了 `connection` 时，同一个 ctx
+    // 再 provide 一次会直接抛 `service "connection" has been registered`（`reflect.ts:325-327`）。
+    if (ctx.get("connection", false) !== undefined) return;
+    ctx[rootContextKey].provide("connection", this);
   }
 }

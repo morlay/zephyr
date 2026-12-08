@@ -14,7 +14,7 @@ import type {
   CredentialRef,
 } from "@deepseek-ai/dsh-credentials/src/types.ts";
 import { Injectable } from "@morlay/zephyr";
-import { Credentials } from "../credentials.contract.ts";
+import { Credentials } from "@morlay/zephyr-app/contract";
 
 /** 内存凭证面：记录与引用都只活在这一次测试里。 */
 @Injectable()

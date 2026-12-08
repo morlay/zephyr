@@ -10,6 +10,7 @@
 // 消费方一律 `inject.optional(SidebarRightTabsHandle)` 并自带 absent 分支——「拿不到」不是错误，是常态。
 import type { SidebarRightTabRegistry } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts";
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 内核句柄：右栏 tab 类型注册表的实例本身（我们这层的取实例入口）。 */
 @Injectable()

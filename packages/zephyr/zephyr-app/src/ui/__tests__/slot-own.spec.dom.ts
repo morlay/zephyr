@@ -12,7 +12,7 @@ import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
 import { onTestFinished } from "vitest";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { provideRenderer } from "../slots.provide.ts";
 import { Slot, SlotContribution } from "../slot.decorator.ts";
 import { ctxOfApp } from "./support/ctx-slots.ts";

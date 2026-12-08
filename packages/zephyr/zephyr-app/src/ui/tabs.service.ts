@@ -9,11 +9,11 @@ import {
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { SidebarRightTabsHandle } from "@morlay/zephyr-app/contract";
-import { SidebarRightTabs } from "./sidebar-right-tabs.contract.ts";
+import { SidebarRightTabsClient } from "@morlay/zephyr-app/contract";
 
 /** `ctx.sidebarRightTabs` 的实现：包一份上游注册表（注册的生命周期跟着本行的 `ctx`）。 */
 @Injectable()
-export class SidebarRightTabsDefault extends SidebarRightTabs implements OnInit {
+export class SidebarRightTabsDefault extends SidebarRightTabsClient implements OnInit {
   /** 上游注册表：`onInit` 拿到 ctx 之后才建（它的 `register` 要往本行挂 effect）。 */
   private instance: SidebarRightTabRegistry | undefined;
 
@@ -44,7 +44,7 @@ export class SidebarRightTabsDefault extends SidebarRightTabs implements OnInit 
    * @param definition - 类型定义。
    * @returns 注销函数。
    */
-  register(definition: Parameters<SidebarRightTabs["register"]>[0]): () => void {
+  register(definition: Parameters<SidebarRightTabsClient["register"]>[0]): () => void {
     return this.face.register(definition);
   }
 

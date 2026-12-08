@@ -4,6 +4,7 @@
 // 不该知道帧怎么走。派发是 cordis 的 waterfall（`user-questions/request`，带 scope carrier），
 // 浏览器那半由本行的 `RemoteEventsSource` 接手，答复仍经 `$events/result` 回到宿主。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 /** 一次请求所属的 agent（上游 `Agent` 的这两个成员就够）。 */
 export interface ScopedAgentRef {

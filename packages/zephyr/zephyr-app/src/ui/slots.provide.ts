@@ -7,7 +7,8 @@ import { createSlotRenderer } from "@deepseek-ai/dsh-client-ui-renderer/src/clie
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { Injectable, provide, inject, type OnInit } from "@morlay/zephyr";
 import { SlotLedger } from "@morlay/zephyr-app/contract";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+import type { SlotsRuntimeFace } from "./slot-registration.ts";
 import { SlotScopes } from "@morlay/zephyr-app/contract";
 import { SlotsDefault, SlotsRegistry } from "./slots.service.ts";
 import { UiRendererDefault } from "./ui-renderer.service.ts";
@@ -15,7 +16,7 @@ import { UiRendererDefault } from "./ui-renderer.service.ts";
 /** `SlotLedger` 的实现：台账就是 `SlotsDefault` 里那张 `seenKeys`（同一份事实，只有一个 owner）。 */
 @Injectable()
 export class SlotLedgerDefault extends SlotLedger {
-  private readonly slots = inject(Slots);
+  private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   /** 经 **L2**（`@Slot` / `@SlotView` / `SlotViews.install`）注册过的位置 key。 */
   private readonly registered = new Set<string>();
@@ -42,7 +43,7 @@ export class SlotLedgerDefault extends SlotLedger {
  */
 @Injectable()
 export class SlotScopesDefault extends SlotScopes implements OnInit {
-  private readonly slots = inject(Slots);
+  private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   /** 台账本体（`onInit` 时定下来；装配期拿到的就是 `slots` 服务自己）。 */
   private registry!: SlotsRegistry;
@@ -80,7 +81,7 @@ export class SlotScopesDefault extends SlotScopes implements OnInit {
  */
 @Injectable()
 export class SlotRendererInstaller implements OnInit {
-  private readonly slots = inject(Slots);
+  private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   onInit(): void {
     // 用上游 `SlotRenderer`：keyed 位置的 `entryKey`、`session`/`session-maybe` 的 scope kit、

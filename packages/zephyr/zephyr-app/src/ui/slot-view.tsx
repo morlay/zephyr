@@ -15,7 +15,8 @@ import {
   propertyOf,
 } from "@morlay/zephyr-app/contract";
 import { registerAtRuntime, type SlotEntryChildSpec } from "./slot-registration.ts";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+import type { SlotsRuntimeFace } from "./slot-registration.ts";
 import { applySlotDeclaration, Slot } from "./slot.decorator.ts";
 import { viewInstanceFace, viewInstanceFromProps, viewInstancesOf } from "./view-instances.ts";
 
@@ -96,7 +97,7 @@ function slotViewKeyOf(ctor: unknown): object {
  * 也不需要任何装配代码——声明（装饰器）与注册（基类）各归各位。
  */
 export abstract class SlotViewBase implements OnInit {
-  private readonly slots = inject(Slots);
+  private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   /** 上游位置渲染时传下来的 owner props（`render()` 里按需读）。 */
   protected viewProps: unknown;
@@ -355,7 +356,7 @@ function isComponent(value: unknown): value is ComponentType {
  */
 @Injectable()
 export class SlotViews implements SlotViewImpl {
-  private readonly slots = inject(Slots);
+  private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   render(): ReactNode {
     return null;

@@ -13,7 +13,8 @@ import { provideClientChain } from "../index.ts";
 import { provideTheme } from "../index.ts";
 import { ConfigFormsInMemory } from "../config-forms.fake.ts";
 import { provideLayout } from "../index.ts";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
+import type { SlotsRuntimeFace } from "../slot-registration.ts";
 import { View } from "../view.tsx";
 
 /** 位置：`main`。 */
@@ -72,7 +73,7 @@ describe("位置族（@View + View.seat）", { timeout: 10_000 }, () => {
   test("seat 字段既声明子位置、又能渲染它的贡献", async () => {
     const app = await bootstrapApplication({ providers: [...provideDemo()], timeoutMs: 8_000 });
     try {
-      const slots = app.get(Slots);
+      const slots: SlotsRuntimeFace = app.get(Slots);
       // 注册要等「位置声明 → 贡献注册 → 再声明子位置」几拍：等条件到位，不猜拍数。
       await vi.waitFor(
         () => {

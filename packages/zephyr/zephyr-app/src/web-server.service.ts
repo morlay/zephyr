@@ -7,7 +7,7 @@ import type { Duplex } from "node:stream";
 import { createGzip, type Gzip } from "node:zlib";
 import { inject, Injectable, Logger, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { errnoCodeOf, isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
-import { Connection } from "./connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { trustRequestOf } from "./connection.service.ts";
 import type { WebRoute, WebUpgradeRoute } from "@morlay/zephyr-app/contract";
 import { ApiTiming, isApiTiming } from "./api-timing.service.ts";

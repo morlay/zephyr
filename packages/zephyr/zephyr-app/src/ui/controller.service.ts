@@ -30,12 +30,17 @@ import {
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/locales.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { SlotScopes } from "@morlay/zephyr-app/contract";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import type { MenuContribution } from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import { ContextMenusClient } from "@morlay/zephyr-app/contract";
-import { Locale } from "./locale.contract.ts";
+import { LocaleClient } from "@morlay/zephyr-app/contract";
 import { ResourcesClient } from "@morlay/zephyr-app/contract";
-import { SidebarRight, SidebarRightRow } from "./sidebar-right.contract.ts";
+// 投影那一半取生成物（`SidebarRightClient`）；本层扩展面的契约在 `_internal/sidebar-right-surfaces.ts`，
+// 由本文件末尾的 `SidebarRightSurfacesDefault` 桥接同一份控制器实例（红线④方向②）。
+import {
+  SidebarRightClient as SidebarRight,
+  SidebarRightSurfaces,
+} from "@morlay/zephyr-app/contract";
 import { SidebarRightTabsHandle } from "@morlay/zephyr-app/contract";
 
 /**
@@ -100,7 +105,7 @@ export interface SidebarRightConfig {
 
 /** `ctx.sidebarRight` 的实现：上游控制器的转发面 + 每资源 surface。 */
 @Injectable()
-export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDispose {
+export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispose {
   /**
    * 行配置的归一化：`configure(...)` 的 patch 要靠它落地（没有 `static Config` 时 feature 不生效）。
    *
@@ -143,7 +148,7 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
   private readonly resources = inject(ResourcesClient);
 
   /** 文案。 */
-  private readonly locale = inject(Locale);
+  private readonly locale = inject(LocaleClient);
 
   /** 槽位注册表：声明 / 注册面（上游投影）。 */
   private readonly slots = inject(Slots);
@@ -185,7 +190,12 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
     this.factory = createSidebarRightController(this.tabs.face, this.pin, this.host);
     // `mounted` 的唯一来源：session 作用域源的当前绑定（上游由座位/控制器自己驱动，我们由这里驱动）。
     this.bindOnScreen();
-    this.disposers.push(this.locale.register(NS, DICTS));
+    // 本行自己的命名空间走**单语言、非类型化**那一档（`register(ns, locale, dict)`）：上游把它写明为
+    // 「给语言包贡献与**不在声明合并表里的命名空间**用」的那一档（`ui-locale` 的 `register` 重载与
+    // 注释）。两参那一档要求 `LocaleNamespaceMap` 里有这个名字、且八套内置语言齐全——我们只有 zh/en，
+    // 也不打算为两个字典把 `rightbar` 变成全局类型表里的一项。
+    this.disposers.push(this.locale.register(NS, "zh", DICTS.zh));
+    this.disposers.push(this.locale.register(NS, "en", DICTS.en));
     // 上游那几个座位组件（`ExpandButton` / guide）读的是 `sidebarRight` 命名空间：整份搬过来。
     this.disposers.push(this.locale.register("sidebarRight", { zh, en, ja, es, fr, de, ru, pt }));
     this.registerContextMenu();
@@ -418,62 +428,36 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
     return this.core.openTabs;
   }
 
-  get tabsIn(): SidebarRightController["tabsIn"] {
-    return this.core.tabsIn.bind(this.core);
-  }
+  readonly tabsIn: SidebarRight["tabsIn"] = (sessionId) => this.core.tabsIn(sessionId);
 
-  get closeIn(): SidebarRightController["closeIn"] {
-    return this.core.closeIn.bind(this.core);
-  }
+  readonly closeIn: SidebarRight["closeIn"] = (sessionId, tabId) => this.core.closeIn(sessionId, tabId);
 
-  get openTabIn(): SidebarRightController["openTabIn"] {
-    return this.core.openTabIn.bind(this.core);
-  }
+  readonly openTabIn: SidebarRight["openTabIn"] = (sessionId, kind, options) => this.core.openTabIn(sessionId, kind, options);
 
-  get openResourceIn(): SidebarRightController["openResourceIn"] {
-    return this.core.openResourceIn.bind(this.core);
-  }
+  readonly openResourceIn: SidebarRight["openResourceIn"] = (sessionId, address, options) => this.core.openResourceIn(sessionId, address, options);
 
-  get commandTarget(): SidebarRightController["commandTarget"] {
-    return this.core.commandTarget.bind(this.core);
-  }
+  readonly commandTarget: SidebarRight["commandTarget"] = (element) => this.core.commandTarget(element);
 
-  get openTabFromTarget(): SidebarRightController["openTabFromTarget"] {
-    return this.core.openTabFromTarget.bind(this.core);
-  }
+  readonly openTabFromTarget: SidebarRight["openTabFromTarget"] = (kind, target) => this.core.openTabFromTarget(kind, target);
 
   /** 捕获持有当前 DOM 焦点的页面（焦点在右栏外时返回 `undefined`）。 */
-  get focusedTarget(): SidebarRightController["focusedTarget"] {
-    return this.core.focusedTarget.bind(this.core);
-  }
+  readonly focusedTarget: SidebarRight["focusedTarget"] = (element) => this.core.focusedTarget(element);
 
   /** 判捕获目标现在还能不能关。 */
-  get canCloseTarget(): SidebarRightController["canCloseTarget"] {
-    return this.core.canCloseTarget.bind(this.core);
-  }
+  readonly canCloseTarget: SidebarRight["canCloseTarget"] = (target) => this.core.canCloseTarget(target);
 
   /** 关一个捕获的页面（走资源清理钩子）。 */
-  get closeTarget(): SidebarRightController["closeTarget"] {
-    return this.core.closeTarget.bind(this.core);
-  }
+  readonly closeTarget: SidebarRight["closeTarget"] = (target) => this.core.closeTarget(target);
 
   /** 判捕获目标是否仍然成立（身份 + 导航 revision）。 */
-  get isTargetCurrent(): SidebarRightController["isTargetCurrent"] {
-    return this.core.isTargetCurrent.bind(this.core);
-  }
+  readonly isTargetCurrent: SidebarRight["isTargetCurrent"] = (target) => this.core.isTargetCurrent(target);
 
   /** 说明「分栏」为什么不可用（`undefined` 表示可分）。 */
-  get splitBlock(): SidebarRightController["splitBlock"] {
-    return this.core.splitBlock.bind(this.core);
-  }
+  readonly splitBlock: SidebarRight["splitBlock"] = (target) => this.core.splitBlock(target);
 
-  get registerCloseHandler(): SidebarRightController["registerCloseHandler"] {
-    return this.core.registerCloseHandler.bind(this.core);
-  }
+  readonly registerCloseHandler: SidebarRight["registerCloseHandler"] = (kind, handler) => this.core.registerCloseHandler(kind, handler);
 
-  get menuTabs(): SidebarRightController["menuTabs"] {
-    return this.core.menuTabs.bind(this.core);
-  }
+  readonly menuTabs: SidebarRight["menuTabs"] = (sessionId, paneId, tabId) => this.core.menuTabs(sessionId, paneId, tabId);
 
   /**
    * 全屏切换：**必须转发**，不能是 no-op。
@@ -482,24 +466,16 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
    * 「`commandTarget()` 取目标 → `toggleFullscreen(target)`」(`ui-sidebar-right/src/client/index.ts:227`)。
    * 座位侧照那个形状调这里；这里只做转发。
    */
-  get toggleFullscreen(): SidebarRightController["toggleFullscreen"] {
-    return this.core.toggleFullscreen.bind(this.core);
-  }
+  readonly toggleFullscreen: SidebarRight["toggleFullscreen"] = (target) => this.core.toggleFullscreen(target);
 
   /** 分栏（注入面 `splitPane` 走它）。 */
-  get split(): SidebarRightController["split"] {
-    return this.core.split.bind(this.core);
-  }
+  readonly split: SidebarRight["split"] = (paneId) => this.core.split(paneId);
 
   /** 浮窗（`float`）：把停靠的 pane 浮起来。 */
-  get float(): SidebarRightController["float"] {
-    return this.core.float.bind(this.core);
-  }
+  readonly float: SidebarRight["float"] = (tabId, rect) => this.core.float(tabId, rect);
 
   /** 停回分栏（`dock`）。 */
-  get dock(): SidebarRightController["dock"] {
-    return this.core.dock.bind(this.core);
-  }
+  readonly dock: SidebarRight["dock"] = (paneId) => this.core.dock(paneId);
 
   /**
    * 记下某个会话「停靠区够不够分栏」：转发上游工厂的 `measure`（它写控制器的 rooms 表）。
@@ -522,23 +498,17 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
     this.autoFullscreen = value;
   }
 
-  get flashOf(): SidebarRightController["flashOf"] {
-    return this.core.flashOf.bind(this.core);
-  }
+  readonly flashOf: SidebarRight["flashOf"] = (sessionId) => this.core.flashOf(sessionId);
 
   /**
    * 回退一个意图（上游 `_undo`）。
    *
    * `@internal` 不是 `private`：上游 `.d.ts` 里它就在公开面上，只是「没有面向用户的控件」。
    */
-  get _undo(): SidebarRightController["_undo"] {
-    return this.core._undo.bind(this.core);
-  }
+  readonly _undo: SidebarRight["_undo"] = () => this.core._undo();
 
   /** 前进一个意图（上游 `_redo`，同 {@link _undo}）。 */
-  get _redo(): SidebarRightController["_redo"] {
-    return this.core._redo.bind(this.core);
-  }
+  readonly _redo: SidebarRight["_redo"] = () => this.core._redo();
 
   /** 卸载：撤菜单与字典，撤销 adopt，让控制器忘掉会话。 */
   onDispose(): void {
@@ -554,5 +524,29 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
       if (isSessionKey(sessionId)) this.factory?.forget(sessionId);
     }
     this.surfaces.clear();
+  }
+}
+
+/**
+ * `SidebarRightSurfaces` 的实现（适配层）：把**同一份**控制器实例的本层扩展面交出去。
+ *
+ * 为什么不读投影契约：`SidebarRight` 是上游控制器面的投影，红线④不许它带这三个成员；实例只有实现类
+ * 自己有，所以按**实现类**注入（同一令牌，类型不同；`SidebarRightTabsHandleDefault` 同一形态）。identity 因此
+ * 天然一致——不是第二份控制器。
+ */
+@Injectable()
+export class SidebarRightSurfacesDefault extends SidebarRightSurfaces {
+  private readonly controller = inject(SidebarRightDefault);
+
+  surfaceOf(sessionId: string): ReturnType<SidebarRightSurfaces["surfaceOf"]> {
+    return this.controller.surfaceOf(sessionId);
+  }
+
+  measureRoom(sessionId: string, canSplitPane: (paneId: string) => boolean): void {
+    this.controller.measureRoom(sessionId, canSplitPane);
+  }
+
+  reportAutoFullscreen(value: boolean): void {
+    this.controller.reportAutoFullscreen(value);
   }
 }

@@ -55,11 +55,17 @@ export * from "./web-startup.ts";
 
 // 上游**没有那两个成员**（框架层红线④：多出来的能力另立契约，由适配层桥接）。
 
+// 右栏控制器的三个本层成员（`surfaceOf` / `measureRoom` / `reportAutoFullscreen`）：上游控制器面上
+// 没有它们，生成物因此也不会有——它不是投影，是我们要的能力（红线④方向②）。
+export * from "./sidebar-right-surfaces.ts";
 // 上游 `SlotRegistry` 的服务面上没有 `keys` / `declared` / `seen`（`specDynamic` 是内部方法、
 // `keys` 在原型上不存在），所以它不是投影、生成器没有对应的上游成员可投影。
 export * from "./slot-ledger.ts";
 // 上游 adapter 表是私有的 `_scopes`，对外只有渲染器内部面 `scope()`；服务面上没有这两个成员。
 export * from "./slot-scopes.ts";
+// 整份配置文档的读口（`snapshot`）：上游 `SettingsForms` 只有 `describe`，而那一份**已脱敏**——落盘、回写与
+// `@Setting` 的启动读口要的是明文，所以它不是投影。`dsh-setting` 的适配行桥接给同一份内存文档。
+export * from "./settings-document.ts";
 
 // 判据原语：生成器产契约、不产守卫（`AssertCoveredStrict` 这类是「契约 vs 上游」的类型比较，
 // 与任何上游包无关，生成器没有输入）。

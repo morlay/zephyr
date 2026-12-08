@@ -22,11 +22,11 @@ import { AppEnv } from "@morlay/zephyr-app";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 
-/** 注册项上的处理器（wire 的取消信号与 peer 本 spec 不读）。 */
+/** 注册项上的处理器（`...rest` 是 wire 的取消信号与调用方 peer，本 spec 按需给）。 */
 type CapturedHandler = (
   endpoint: string,
   payload: unknown,
-  ...rest: never[]
+  ...rest: unknown[]
 ) => Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: unknown }>;
 
 /** 表挂到 `/api` 上的那一条。 */
@@ -113,6 +113,33 @@ describe("表的 wire 入口（实例级）", () => {
 
     expect(seen, "命名参数原样进处理器").toEqual([{ scope: "ui" }]);
     expect(outcome).toEqual({ ok: true, value: { items: [{ key: "ui.theme" }] } });
+  });
+
+  test("wire 的取消信号 = 请求信号 ∪ 调用方 Peer 的生命周期", async () => {
+    const handlers = new RemoteHandlersDefault();
+    const seen: (AbortSignal | undefined)[] = [];
+    handlers.register("settings/describe", async (_args, signal) => {
+      seen.push(signal);
+      return { items: [] };
+    });
+    const { interceptor } = wireOf(handlers);
+
+    const request = new AbortController();
+    const peer = new AbortController();
+    await interceptor.handler("settings/describe", { args: {} }, request.signal, {
+      signal: peer.signal,
+    });
+    expect(seen[0]?.aborted, "刚进来时两处都没撤：端点拿到的信号不该是 aborted").toBe(false);
+    // Peer 一撤，为它跑着的调用就该结束（上游 `methodSignal` 把 `peer.signal` 拼进方法信号，同一口径）。
+    peer.abort(new Error("peer disposed"));
+    expect(seen[0]?.aborted, "Peer 撤了，端点手里的信号也要 abort").toBe(true);
+
+    request.abort(new Error("client gone"));
+    await interceptor.handler("settings/describe", { args: {} }, request.signal, undefined);
+    expect(seen[1]?.aborted, "载体断开那一条同样要传下去（没有 Peer 时它就是全部）").toBe(true);
+
+    await interceptor.handler("settings/describe", { args: {} });
+    expect(seen[2], "两处都没有（进程内直调）：保持 `undefined`，不铸假信号").toBeUndefined();
   });
 
   test("处理器抛错时回失败面：`code` 取异常上的 code，没有就 `gateway/invoke-failed`", async () => {

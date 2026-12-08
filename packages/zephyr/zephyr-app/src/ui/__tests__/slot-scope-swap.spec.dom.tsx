@@ -12,7 +12,7 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { registerAtRuntime } from "../slot-registration.ts";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { slotsOfCtx } from "./support/ctx-slots.ts";
 import { provideRenderer } from "../slots.provide.ts";
 import { UiRendererClient } from "@morlay/zephyr-app/contract";

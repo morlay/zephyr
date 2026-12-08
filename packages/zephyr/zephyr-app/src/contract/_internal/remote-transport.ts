@@ -7,6 +7,7 @@
 // 为什么转发层注入这个而不是 `Remote`：`Remote` 在 B（dsh 宿主）里是上游那份实现，
 // 它没有我们的 `invoke`；而传输是我们自己的，两套形态下语义一致。
 import { Injectable } from "@morlay/zephyr";
+// 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
 // 传输的**wire 面**（`RemoteTransportFace` / 它的三种载荷）与令牌在同一个文件里：
 //

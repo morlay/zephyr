@@ -528,10 +528,17 @@ export class RemoteDefault extends RemoteClient {
    * 生成面，而我们自己声明的组（`commands`）没有上游 `TYPERT_REMOTE` 可挂。
    * @param endpoint - `<namespace>/<method>`。
    * @param args - wire 的命名参数。
+   * @param signal - 调用方的取消信号（宿主端点会拿它当自己那一次调用的生命周期）；不传就是「不会取消」。
    * @returns 宿主给的原样结果（不包 `RemoteResult`）。
    */
-  async invoke(endpoint: string, args: Readonly<Record<string, unknown>>): Promise<unknown> {
-    return this.transport.invoke(endpoint, { args });
+  async invoke(
+    endpoint: string,
+    args: Readonly<Record<string, unknown>>,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    // 与 `faceOf` 里那条 unary 转发同一口径：调用方给了信号就一路带到传输上，别在这里丢掉——
+    // 丢掉之后宿主端点是「拿着 undefined 读 `signal.aborted`」的那一类崩溃。
+    return this.transport.invoke(endpoint, { args }, signal);
   }
 
   /** 取一个 namespace 的调用面（不存在就 `undefined`：调用方按「没挂这一组」处理）。 */

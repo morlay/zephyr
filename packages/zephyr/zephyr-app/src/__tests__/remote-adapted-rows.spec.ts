@@ -25,7 +25,7 @@ import {
 } from "@morlay/zephyr-app/ui";
 import { provideRemoteGroups } from "../remote-groups.provide.ts";
 import { ApiGatewayDefault } from "../api-gateway.service.ts";
-import { Connection } from "../connection.contract.ts";
+import { Connection } from "@morlay/zephyr-app/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 import { provideTypert } from "../typert.provide.ts";

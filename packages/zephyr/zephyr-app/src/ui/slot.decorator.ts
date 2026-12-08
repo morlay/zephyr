@@ -17,7 +17,7 @@ import {
   type RuntimeSlotEntry,
 } from "./slot-registration.ts";
 import { SlotLedger } from "@morlay/zephyr-app/contract";
-import { Slots, type SlotsSurface } from "./slots.contract.ts";
+import type { SlotsRuntimeFace } from "./slot-registration.ts";
 
 /**
  * `@Slot` 的 options：**只放与注入无关的静态贡献**（值本身在声明期就确定）。
@@ -27,13 +27,13 @@ import { Slots, type SlotsSurface } from "./slots.contract.ts";
  */
 export interface SlotDeclaration {
   /** 装 locale 面（`installLocale`，`ui-locale` 行）。 */
-  readonly locale?: Parameters<Slots["installLocale"]>[0];
+  readonly locale?: Parameters<SlotsRuntimeFace["installLocale"]>[0];
   /** 装 scope adapter（`installScope`，如 `ui-session` 的 `session`）。 */
-  readonly scope?: Readonly<Record<string, Parameters<Slots["installScope"]>[1]>>;
+  readonly scope?: Readonly<Record<string, Parameters<SlotsRuntimeFace["installScope"]>[1]>>;
   /** 贡献 root 标准源（`provideRoot`，可多条）。**不含注入**：要读注入的写 `slotRoot()` 方法。 */
   readonly root?:
-    | Parameters<Slots["provideRoot"]>[0]
-    | readonly Parameters<Slots["provideRoot"]>[0][];
+    | Parameters<SlotsRuntimeFace["provideRoot"]>[0]
+    | readonly Parameters<SlotsRuntimeFace["provideRoot"]>[0][];
   /** 注册组件（`register` / `inject` + `register`）。 */
   readonly register?: readonly SlotRegistration[];
   /** 注册组件工厂（`registerFactory` / `inject` + `registerFactory`）。 */
@@ -43,11 +43,11 @@ export interface SlotDeclaration {
 /** 需要注入的贡献：写在类方法里（`this` 上已有注入的依赖）。 */
 export interface SlotContributionMethods {
   /** root 标准源（可多条）。 */
-  slotRoot?(): Parameters<Slots["provideRoot"]>[0] | readonly Parameters<Slots["provideRoot"]>[0][];
+  slotRoot?(): Parameters<SlotsRuntimeFace["provideRoot"]>[0] | readonly Parameters<SlotsRuntimeFace["provideRoot"]>[0][];
   /** scope adapter（`session` 等）。 */
-  slotScope?(): Readonly<Record<string, Parameters<Slots["installScope"]>[1]>>;
+  slotScope?(): Readonly<Record<string, Parameters<SlotsRuntimeFace["installScope"]>[1]>>;
   /** locale 面。 */
-  slotLocale?(): Parameters<Slots["installLocale"]>[0];
+  slotLocale?(): Parameters<SlotsRuntimeFace["installLocale"]>[0];
   /** 组件注册。 */
   slotRegistrations?(): readonly SlotRegistration[];
   /** 工厂注册。 */
@@ -57,17 +57,17 @@ export interface SlotContributionMethods {
 /** 一次组件注册：目标 slot + options + 组件。 */
 export interface SlotRegistration {
   /** 目标 slot 名（`"root"`、`"sidebar.left"`…）：用 `inject` 的 key 类型（那是全集）。 */
-  readonly at: Parameters<Slots["inject"]>[0];
+  readonly at: Parameters<SlotsRuntimeFace["inject"]>[0];
   /**
    * 注册选项（`register` 的**擦除面**去掉 `name`——`at` 会覆盖进去）。
    *
-   * 为什么不用 `Parameters<Slots["register"]>[0]`：那是「按 key 推断」的那条重载，`kind` 相关的字段
+   * 为什么不用 `Parameters<SlotsRuntimeFace["register"]>[0]`：那是「按 key 推断」的那条重载，`kind` 相关的字段
    * （`id` / `key` / `select`）只在对应 kind 的键上才存在——而这里的 `at` 是运行期才知道的名字，
    * 静态上根本没有那个 key。声明处写 `id` 是正常的（`kind: "list"` 的位置都要它），所以类型取擦除面。
    */
   readonly options?: Omit<RuntimeSlotEntry, "name">;
   /** 组件。 */
-  readonly component: Parameters<Slots["register"]>[1];
+  readonly component: Parameters<SlotsRuntimeFace["register"]>[1];
   /**
    * 等目标 slot 被声明后再注册（上游 `slots.inject(name, () => register(...))` 的语义）。
    * 目标 slot 由别的行声明时必须开；`root` 是内建的，不需要。
@@ -77,9 +77,9 @@ export interface SlotRegistration {
 
 /** 一次工厂注册。 */
 export interface SlotFactoryRegistration {
-  readonly at: Parameters<Slots["inject"]>[0];
-  readonly options?: Omit<Parameters<Slots["registerFactory"]>[0], "name">;
-  readonly factory: Parameters<Slots["registerFactory"]>[1];
+  readonly at: Parameters<SlotsRuntimeFace["inject"]>[0];
+  readonly options?: Omit<Parameters<SlotsRuntimeFace["registerFactory"]>[0], "name">;
+  readonly factory: Parameters<SlotsRuntimeFace["registerFactory"]>[1];
   readonly inject?: boolean;
 }
 
@@ -123,7 +123,7 @@ export function slotDeclarationOf(instance: object): SlotDeclaration | undefined
  * @returns 逆序撤销（与安装顺序相反）。
  */
 export function applySlotDeclaration(
-  slots: SlotsSurface,
+  slots: SlotsRuntimeFace,
   declaration: SlotDeclaration,
   owner?: SlotContributionMethods,
   ledger?: SlotLedger,
@@ -134,7 +134,7 @@ export function applySlotDeclaration(
   // 两类来源合在一起：options 里的**静态**声明 + 类方法里的**带注入**声明。
   const scopes = { ...declaration.scope, ...owner?.slotScope?.() };
   const locales = [declaration.locale, owner?.slotLocale?.()].filter(
-    (item): item is Parameters<Slots["installLocale"]>[0] => item !== undefined,
+    (item): item is Parameters<SlotsRuntimeFace["installLocale"]>[0] => item !== undefined,
   );
   const fromOptions =
     declaration.root === undefined
@@ -224,7 +224,7 @@ export abstract class SlotContribution implements OnInit, OnDispose {
    *
    * 副作用：它在 `onInit` 里才就位，所以子类**不要在构造期/字段初始化里用它**。
    */
-  protected slots!: SlotsSurface;
+  protected slots!: SlotsRuntimeFace;
 
   /** 位置台账（**可选**：dsh 形态下不存在）。经本行注册的位置 key 记一笔。 */
   protected readonly slotLedger = inject.optional(SlotLedger);

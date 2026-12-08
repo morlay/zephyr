@@ -12,7 +12,7 @@ import { messageOf } from "@morlay/zephyr-app/contract";
 import { describe, expect, test as base } from "@morlay/zephyr-app/testing";
 import { provideRenderer } from "../slots.provide.ts";
 import { SlotScopes } from "@morlay/zephyr-app/contract";
-import { Slots } from "../slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { Slot, SlotContribution } from "../slot.decorator.ts";
 
 @Injectable()

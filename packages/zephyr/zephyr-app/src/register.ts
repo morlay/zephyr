@@ -55,6 +55,15 @@ async function waitForHandler(value: unknown, _endpoint: string): Promise<unknow
   return await Promise.resolve(value);
 }
 
+/**
+ * 没有取消方时给处理器的信号：**永不 abort**。
+ *
+ * 上游 `methodSignal`（`dsh-api-gateway/src/index.ts:1268`）就是这条口径（`carrier ?? NEVER_ABORTED_SIGNAL`）：
+ * 方法声明了 `signal` 就必须拿到一个真的 `AbortSignal`——`(request, signal)` 端点第一句常是
+ * `signal.throwIfAborted()`，给 `undefined` 就是那条 `Cannot read properties of undefined`。
+ */
+const NEVER_ABORTED_SIGNAL: AbortSignal = new AbortController().signal;
+
 /** 上游认得的 SRC 方法标记（`RemoteMethodMarker` 里我们会产出的那几个字段）。 */
 interface UpstreamRemoteMethodMarker {
   readonly method: string;
@@ -160,7 +169,12 @@ export function registerRemoteGroup(handlers: RemoteHandlers, instance: object):
       // 判据：方法形参比 `argsOf` 多一个、且最后一个形参名是 `signal` -> 追加；否则不追加（我们的组多是 `(request)`）。
       const wantsSignal = handler.length > argsOf(args).length;
       return await waitForHandler(
-        Reflect.apply(handler, instance, [...argsOf(args), ...(wantsSignal ? [signal] : [])]),
+        // 想收信号就收**一个真的**：调用方没给（进程内直接调 `invoke`）时给永不 abort 的那一条，
+        // 而不是把 `undefined` 塞进形参（见 {@link NEVER_ABORTED_SIGNAL}）。
+        Reflect.apply(handler, instance, [
+          ...argsOf(args),
+          ...(wantsSignal ? [signal ?? NEVER_ABORTED_SIGNAL] : []),
+        ]),
         endpoint,
       );
     });

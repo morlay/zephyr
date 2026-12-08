@@ -11,8 +11,8 @@ import * as UiContextMenuPlugin from "@deepseek-ai/dsh-client-ui-context-menu/cl
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ContextMenusClient } from "@morlay/zephyr-app/contract";
-import { Locale } from "./locale.contract.ts";
-import { Slots } from "./slots.contract.ts";
+import { LocaleClient } from "@morlay/zephyr-app/contract";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import { ShortcutsClient } from "@morlay/zephyr-app/contract";
 import { fixedSyncedConfig } from "./synced-config.ts";
 
@@ -21,7 +21,7 @@ import { fixedSyncedConfig } from "./synced-config.ts";
 export class ContextMenuSlots extends fromCordis(ContextMenusClient, UiContextMenuPlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly locale = inject(Locale);
+  private readonly locale = inject(LocaleClient);
 
   private readonly shortcuts = inject(ShortcutsClient);
 

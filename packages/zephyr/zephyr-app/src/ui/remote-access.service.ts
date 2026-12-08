@@ -3,7 +3,7 @@
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import type { AccessEffect } from "@deepseek-ai/dsh-api-remote-access/client";
 import { RemoteAccessClient } from "@morlay/zephyr-app/contract";
-import { Slots } from "./slots.contract.ts";
+import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 
 /** 「恒放行」的 observable：上游 `HostObservable<boolean>` 的形状（`source` / `useRemoteAccess` 都读它）。 */
 const ALLOWED = {
