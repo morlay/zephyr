@@ -7,7 +7,7 @@
 // `RemoteNamespaceService` 原型链上的保留名（`remove` 撞过，已改名 `removeMode`）。
 // 判据见 `dsh-bundle/dsh-session-mode-profile/src/__tests__/remote-on-host.spec.ts`。
 import { inject } from "@morlay/zephyr";
-import { RemoteTransport } from "@morlay/zephyr-app/client";
+import { RemoteTransport } from "@morlay/zephyr-app/ui";
 import { RemoteClient } from "@morlay/zephyr-app/remote";
 import { SessionModeEndpoint } from "@morlay/session-mode/endpoint";
 

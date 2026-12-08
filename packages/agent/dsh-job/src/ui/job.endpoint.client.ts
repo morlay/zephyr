@@ -7,7 +7,7 @@
 //
 // 转发走 `transport`（我们的组不经过上游 `remote` 的注册表；见 `remote-on-host` 判据）。
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/client";
+import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
 import { JobEndpoint } from "@morlay/dsh-job/endpoint";
 

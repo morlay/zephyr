@@ -30,7 +30,7 @@ import {
   provideClientRemote,
   provideLocale,
   provideRenderer,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { createElement, useSyncExternalStore, type ReactNode } from "react";

@@ -68,12 +68,33 @@ export class FakeConnectionHost extends Connection {
     },
   };
 
+  /**
+   * 认证注册表：**不建**。这份替身只验「谁往 `connection.fetch` 登记了路由」，
+   * 真 `ConnectionAuthentication` 要一个 cordis ctx 才能构造；上游那条路读它时才该改成拿真实例。
+   */
+  get authentication(): Connection["authentication"] {
+    throw new Error("spec: 不建认证注册表");
+  }
+
+  /** 只有真宿主才放行远程 authority；替身从紧（默认拒绝）。 */
+  readonly allowsRemoteAuthorities = false;
+
   createSharedFetchHandler(): never {
     throw new Error("spec: 不建共享分派器");
   }
 
   admit(_request: ConnectionTrustRequest): never {
     throw new Error("spec: 不接连接");
+  }
+
+  createPeer(options: Parameters<Connection["createPeer"]>[0]): PeerScope {
+    const candidate = {
+      ...ownerPeerOf(),
+      principal: options.principal,
+      interactions: options.interactions ?? "none",
+    };
+    if (!isPeerScope(candidate)) throw new TypeError("[spec] peer 替身形状不对");
+    return candidate;
   }
 
   readonly browserPeer = ownerPeerOf();

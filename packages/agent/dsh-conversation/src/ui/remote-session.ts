@@ -12,11 +12,11 @@ import {
   RemoteStream,
   carrierFailure,
   type RemoteStreamOptions,
-} from "@morlay/zephyr-app/client/remote";
+} from "@morlay/zephyr-app/ui";
 import type { SessionRemotes } from "@deepseek-ai/dsh-api-session-controller/src/client/sessions/remotes.ts";
 import type { CommandRunner } from "@morlay/dsh-command/contract";
 import { splitCommandLine } from "@morlay/dsh-command/endpoint";
-import type { ClientConnection, Remote } from "@morlay/zephyr-app/client";
+import type { ClientConnection, Remote } from "@morlay/zephyr-app/ui";
 import type { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { failureOf } from "@morlay/zephyr-app/remote";
 import { isForwardedFace } from "./forwarded-face.ts";

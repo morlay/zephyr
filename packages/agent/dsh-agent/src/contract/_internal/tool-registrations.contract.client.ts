@@ -13,7 +13,7 @@
 // 换成上游的公开面（或整个删掉，改由消费方读上游那一面）。
 import type ToolRuntime from "@deepseek-ai/dsh-tools";
 import { Injectable } from "@morlay/zephyr";
-import type { AssertCoveredStrict, AssertTrue } from "@morlay/zephyr-app/client";
+import type { AssertCoveredStrict, AssertTrue } from "@morlay/zephyr-app/ui";
 
 /** 上游注册项读口的形状（补丁放开的那一位）。 */
 type RegistrationsRead = ToolRuntime["registrations"];

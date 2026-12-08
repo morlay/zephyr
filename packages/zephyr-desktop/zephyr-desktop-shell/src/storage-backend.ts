@@ -1,4 +1,4 @@
-// 页面侧的**存储后端**：`localStorage` / `sessionStorage` 代理（`@morlay/zephyr-app/client` 的
+// 页面侧的**存储后端**：`localStorage` / `sessionStorage` 代理（`@morlay/zephyr-app/ui` 的
 // `installStorageShim`）落盘到主进程。
 //
 // **为什么要换后端**：页面的 `localStorage` 按 origin 隔离，桌面壳换端口（dev server 重启 / 多窗口不同
@@ -8,7 +8,7 @@
 // `void invoke(...)`（不 await）；送不到主进程只报错，不回滚页面侧的内存真源（那里已经改过了）。
 //
 // 本文件是**浏览器半**（`exports` 的 `./storage-backend`）：不引 node 与 electron，只读 `globalThis` 上的
-// 那一个属性。返回形状与 `@morlay/zephyr-app/client` 的 `StorageBackend` 同形（结构性一致：壳不进浏览器
+// 那一个属性。返回形状与 `@morlay/zephyr-app/ui` 的 `StorageBackend` 同形（结构性一致：壳不进浏览器
 // 框架的模块图），一致性由装配处的赋值检查钉住。
 import type { StorageStore } from "./ipc.ts";
 import type { StorageBridge } from "./storage-bridge.ts";

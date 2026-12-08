@@ -9,8 +9,8 @@
 // **不引开发运行时那个包**（依赖方向是「命令行 → 开发运行时 → 运行时」的单向，而且产物里不该有构建器）：
 // 这里认的地址空间只有静态目录那一条，不认识 vite、不认识 `/@fs`、不认识联邦的按请求构建。
 import { configure, provide, type ProviderList } from "@morlay/zephyr";
-import { StaticClientAssets } from "./client-assets/static-client-assets.service.ts";
-import { ServeStatic } from "./web/serve-static.service.ts";
+import { StaticClientAssets } from "./static-client-assets.service.ts";
+import { ServeStatic } from "./serve-static.service.ts";
 
 /** 生产态装配的输入。 */
 export interface ProductionOptions {

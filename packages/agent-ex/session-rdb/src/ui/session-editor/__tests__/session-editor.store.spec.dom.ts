@@ -10,7 +10,7 @@
 // （父会话消失 → 空态），过一帧才设成子会话 —— 那就是跳。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, Remote } from "@morlay/zephyr-app/client";
+import { Locale, Remote } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { SessionEditorStore } from "../session-editor.store.ts";

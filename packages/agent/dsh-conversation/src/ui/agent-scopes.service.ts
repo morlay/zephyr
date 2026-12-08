@@ -6,7 +6,7 @@
 // 本行实现框架契约 `ClientScopeResolver`，由 `Remote` **按名字晚绑定**读取：写成注入会成环
 // （本行依赖 `SessionController`，而它依赖 `Remote`），环上的 fiber 永远停在 pending。
 import { inject, Injectable } from "@morlay/zephyr";
-import { ClientScopeResolver } from "@morlay/zephyr-app/client";
+import { ClientScopeResolver } from "@morlay/zephyr-app/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 

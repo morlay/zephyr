@@ -7,7 +7,7 @@ import {
   RemoteMethod,
   remoteDescriptorsOf,
   type RemoteResultWire,
-} from "@morlay/zephyr-app/client/remote";
+} from "@morlay/zephyr-app/ui";
 import type { BatchItemResult } from "@morlay/session-rdb/contract";
 import type { SessionUsageValue } from "@morlay/session-rdb/contract";
 // 行形状、两段式搜索段与 locate / repair 的载荷：home 在契约面（`contract/session-admin.contract.ts`）。

@@ -1,4 +1,4 @@
-// `@RemoteClient()` 的转发必须真的走到**传输接缝**（真 wire 的帧形状由 `mux-seam.spec` 守）。
+// `@RemoteClientDecorator()` 的转发必须真的走到**传输接缝**（真 wire 的帧形状由 `mux-seam.spec` 守）。
 //
 // 咬住的事故：转发最初读 `remote.upstream[<group>][<method>]`，而我们的 `Remote` 实现里
 // `upstream` 恒为空对象——转发因此永远返回 `undefined`。消费方（权限 chip 的
@@ -23,8 +23,8 @@ function methodOf(face: unknown, name: string): (...args: readonly unknown[]) =>
   return method;
 }
 import {
-  Remote,
   RemoteClient,
+  RemoteClientDecorator,
   RemoteGroup,
   RemoteMethod,
   remoteDescriptorsOf,
@@ -35,7 +35,7 @@ import {
   provideClientConnection,
   provideClientRemote,
   RemoteTransport,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 
 /** 一份两端共用的组契约：一个带请求的方法、一个无参方法。 */
@@ -52,13 +52,13 @@ class DemoEndpoint {
   }
 }
 
-/** 浏览器侧的形态：不实现，靠 `@RemoteClient()` 生成转发。 */
-@RemoteClient()
+/** 浏览器侧的形态：不实现，靠 `@RemoteClientDecorator()` 生成转发。 */
+@RemoteClientDecorator()
 class DemoEndpointClient extends DemoEndpoint {
   protected readonly transport = inject(RemoteTransport);
 }
 
-describe("`@RemoteClient()` 的转发（假 transport）", { timeout: 15_000 }, () => {
+describe("`@RemoteClientDecorator()` 的转发（假 transport）", { timeout: 15_000 }, () => {
   test("契约方法的调用真的到达传输层，返回值原样透传", async () => {
     // 宿主侧：与 `registerRemoteGroup` 同一条路（这里手写 handler，只为不引业务包）。
     const seen: unknown[] = [];
@@ -87,7 +87,7 @@ describe("`@RemoteClient()` 的转发（假 transport）", { timeout: 15_000 }, 
       timeoutMs: 15_000,
     });
     try {
-      const remote = app.get(Remote);
+      const remote = app.get(RemoteClient);
       // `$mount` 是契约成员；`useTransport` 只在**实现类**上（测试换传输的专用口），`demo` 是 `$mount`
       // 之后才存在的动态面——两者都按名字取。
       methodOf(remote, "useTransport")(transport);
@@ -101,7 +101,7 @@ describe("`@RemoteClient()` 的转发（假 transport）", { timeout: 15_000 }, 
 
       // 同一份声明也能编译成 `$mount` 的 descriptors，让 `remote.<group>` 这一面存在
       // （上游那些按 namespace 读的消费方——`ui-commands` 读 `remote.commands`——靠它）。
-      await remote.$mount(remoteDescriptorsOf(DemoEndpoint));
+      await remote.$mount({ package: "spec:demo", ...remoteDescriptorsOf(DemoEndpoint) });
       // 这一面包 `RemoteResult`：上游消费方就是按 `result.ok` / `result.value` 读的。
       const demo = recordOf(propertyOf(remote, "demo"), "remote.demo");
       expect(await methodOf(demo, "echo")({ text: "again" }), "`remote.<group>` 面与契约同形").toEqual({

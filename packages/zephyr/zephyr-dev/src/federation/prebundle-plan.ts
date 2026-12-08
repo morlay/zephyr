@@ -416,7 +416,7 @@ export async function planPrebundle(options: PrebundlePlanOptions): Promise<Preb
     for (const specifier of record.scriptSpecifiers) {
       const subpath = specifier.slice(name.length).replace(/^\//u, "");
       // 出口名就是引用里那一段：包级引用是 `index`（地址 `…/index.js`），
-      // `shiki/core` 是 `core`、`@morlay/zephyr-app/client/base.css` 是 `client/base.css`
+      // `shiki/core` 是 `core`、`@morlay/zephyr-app/ui/base.css` 是 `client/base.css`
       // ——必须与 `urlOf` 生成的地址同形，否则产物在盘上、地址却落在空处。
       const exportName = subpath === "" ? "index" : subpath;
       if (planned.has(exportName)) continue;

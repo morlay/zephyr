@@ -7,7 +7,7 @@
 // - 卸载（关 tab）与窗口关闭都 `close`：view 要销毁，不残留 webContents。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { Slots } from "@morlay/zephyr-app/client";
+import { Slots } from "@morlay/zephyr-app/ui";
 import { browserPaneOf, panelBoundsOf, type PaneState } from "./panel-bridge.ts";
 import { PANEL_ID } from "./panel-slots.ts";
 import { isRecord, stringOf } from "./shape.ts";

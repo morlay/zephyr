@@ -17,8 +17,8 @@ import {
   SidebarRight,
   SidebarRightTabs,
   Slots,
-} from "@morlay/zephyr-app/client";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+} from "@morlay/zephyr-app/ui";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { WorkspaceFilesEndpointClient } from "./workspace-files.endpoint.client.ts";
 
 @Injectable()

@@ -24,7 +24,7 @@ import {
   provideLayout,
   provideSidebarRight,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { provideSessionShell, provideSessionStatusUi, provideSessions } from "../index.ts";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 

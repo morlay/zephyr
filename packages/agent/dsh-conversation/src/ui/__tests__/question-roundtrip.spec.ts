@@ -22,7 +22,7 @@ import {
   provideTypert,
   provideWeb,
 } from "@morlay/zephyr-app";
-import { muxTransport } from "@morlay/zephyr-app/client";
+import { muxTransport } from "@morlay/zephyr-app/ui";
 import { CredentialsInMemory } from "@morlay/zephyr-app/testing";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { ToolCallId } from "@morlay/dsh-agent/server";

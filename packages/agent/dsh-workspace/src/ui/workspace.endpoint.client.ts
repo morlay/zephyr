@@ -13,8 +13,8 @@
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 import type { WorkspaceRemote } from "@deepseek-ai/dsh-api-workspace-controller/client";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
 import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 

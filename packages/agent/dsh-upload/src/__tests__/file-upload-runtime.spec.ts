@@ -12,7 +12,7 @@ import {
   Remote,
   RemoteDefault,
   provideRemoteTransport,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { Connection } from "@morlay/zephyr-app/contract";
 import { bootstrapApplication, inject, Injectable, type App, type Context } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";

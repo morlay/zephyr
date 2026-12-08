@@ -7,7 +7,7 @@
 // 两条断言：① 上游 `remote` 上**没有**我们的组；② 契约方法的转发照样打到传输（wire 形状 `{ args }`）。
 import { bootstrapApplication, type ProviderEntry } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { RemoteTransport } from "@morlay/zephyr-app/client";
+import { RemoteTransport } from "@morlay/zephyr-app/ui";
 import { mountUpstreamRemote } from "@morlay/zephyr-app/testing";
 import { SessionModeEndpointClient } from "@morlay/session-mode/ui";
 import { bootstrapContextOf } from "../dsh-bundle.ts";

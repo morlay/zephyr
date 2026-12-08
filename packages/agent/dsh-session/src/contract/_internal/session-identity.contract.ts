@@ -6,7 +6,7 @@
 //
 // home 在契约面而不是 `./endpoint`：`/contract` 与 `/endpoint` 两个出口都转出这些名字，消费方零改动；
 // `endpoint → contract` 是面矩阵允许的那条边。
-import type { AssertTrue } from "@morlay/zephyr-app/client";
+import type { AssertTrue } from "@morlay/zephyr-app/ui";
 
 /** 严格相等（`Equal<A, B>` 为 `true` 当且仅当两边类型完全一致）。 */
 type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2

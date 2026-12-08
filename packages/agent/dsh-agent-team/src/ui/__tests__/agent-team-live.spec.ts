@@ -44,7 +44,7 @@ import {
   provideClientRemote,
   provideRenderer,
   RemoteDefault,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished, vi } from "vitest";
 import { provideAgentTeam } from "../../server/agent-team.provide.ts";

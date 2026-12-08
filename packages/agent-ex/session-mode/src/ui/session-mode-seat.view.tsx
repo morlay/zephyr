@@ -3,7 +3,7 @@
 // 选择器，开过 turn 之后只读。判据是宿主的 `sessionModeEditable` 投影（与服务端拒绝切换读的是同一份事实）。
 import { useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
-import { SlotView } from "@morlay/zephyr-app/client";
+import { SlotView } from "@morlay/zephyr-app/ui";
 import {
   IconAgentPresetOutlineRegular,
   IconChevronDownOutlineRegular,

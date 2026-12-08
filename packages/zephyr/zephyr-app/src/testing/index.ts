@@ -1,27 +1,29 @@
 // 测试专用出口（`@morlay/zephyr-app/testing`）：只给**测试**用，不进主出口。
 //
 // 这里包含实现（`*Default`）与内部工具——测试要能直接搭装配、看内部机制。
-// 生产代码**不许**从这里取：那是 `@morlay/zephyr-app`（契约 + 装配函数）或 `@morlay/zephyr-app/client`。
+// 生产代码**不许**从这里取：那是 `@morlay/zephyr-app`（契约 + 装配函数）或 `@morlay/zephyr-app/ui`。
 //
 // **显式清单**（不用 `export *`）：多个域 index 有同名符号，`export *` 互相遮蔽后
 // 有的名字在装配期变成 `undefined`。清单 = 测试实际用到的那些（`grep` 生成，不手写猜测）。
-export { ApiGatewayDefault } from "../api-gateway/api-gateway.service.ts";
-export { provideApiGateway } from "../api-gateway/provide.ts";
-export { RemoteGroupsDefault } from "../api-remotes/remote-groups.service.ts";
-export { provideRemoteGroups } from "../api-remotes/provide.ts";
-export { provideMuxServer } from "../api-gateway/provide.ts";
+export { ApiGatewayDefault } from "../api-gateway.service.ts";
+export { provideApiGateway } from "../api-gateway.provide.ts";
+export { RemoteGroupsHost } from "../remote-groups.host.ts";
+export { provideRemoteGroups } from "../remote-groups.provide.ts";
+export { RemoteGroupsClient } from "../ui/remote-groups.client.ts";
+export { provideClientRemoteGroups } from "../ui/remote-groups.client.ts";
+export { provideMuxServer } from "../api-gateway.provide.ts";
 export { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
-export { AppEnvDefault } from "../app-env/app-env.service.ts";
-export { provideAppEnv } from "../app-env/provide.ts";
-export { provideConnection } from "../connection/provide.ts";
-export { provideRemoteAccess } from "../remote-access/provide.ts";
+export { AppEnvDefault } from "../app-env.service.ts";
+export { provideAppEnv } from "../app-env.provide.ts";
+export { provideConnection } from "../connection.provide.ts";
+export { provideRemoteAccess } from "../remote-access.provide.ts";
 export { provideTypert } from "../typert.provide.ts";
-export { configureWebStartup, provideWeb } from "../web/provide.ts";
+export { configureWebStartup, provideWeb } from "../web.provide.ts";
 export { WebServer } from "@morlay/zephyr-app/contract";
-export { WebServerDefault } from "../web/web-server.service.ts";
+export { WebServerDefault } from "../web-server.service.ts";
 export { WebStartup } from "@morlay/zephyr-app/contract";
-export { WebStartupDefault } from "../web/web-startup.service.ts";
-export { WebRuntimeService } from "../web/web-runtime.service.ts";
+export { WebStartupDefault } from "../web-startup.service.ts";
+export { WebRuntimeService } from "../web-runtime.service.ts";
 export { mountBundleAlone, type AloneGap, type AloneReport } from "./bundle-alone.ts";
 export { mountUpstreamRemote, type UpstreamRemoteHost, type WireCall } from "./upstream-remote.ts";
 export { mountFullApp, type FullApp, type MountFullAppOptions } from "./full-app.ts";
@@ -45,7 +47,7 @@ export { CredentialsInMemory } from "./credentials-in-memory.ts";
 export { AbsentScope, absentScopeAdapter, provideAbsentScope } from "./absent-scope.ts";
 export { FakeConnectionHost, type RegisteredFetchRoute } from "./connection-host.fake.ts";
 export { PublishBrowserConnectionName } from "./browser-connection-name.ts";
-export { RemoteDefault } from "../client/remote/remote.service.ts";
+export { RemoteDefault } from "../ui/remote.service.ts";
 export { publishingTo } from "./publish-service-name.ts";
 export {
   createTestingAppEnv,

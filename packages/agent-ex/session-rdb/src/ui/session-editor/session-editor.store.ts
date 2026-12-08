@@ -18,8 +18,8 @@
 import { inject, Injectable, Logger } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { Locale, Remote } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Locale, Remote } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
 import {
   deriveAndReplay,

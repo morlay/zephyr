@@ -9,8 +9,8 @@ import type { TerminalRemote } from "@deepseek-ai/dsh-api-terminal-controller/cl
 import { ClientTerminals } from "@deepseek-ai/dsh-api-terminal-controller/client";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { WebTerminals } from "@morlay/dsh-shell/contract";
-import { Remote } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Remote } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 
 /**
  * 判一个值是不是上游 `terminal` 的客户端面（整面是方法）。

@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { AppEnvDefault } from "../app-env/app-env.service.ts";
-import { provideAppEnv } from "../app-env/provide.ts";
+import { AppEnvDefault } from "../app-env.service.ts";
+import { provideAppEnv } from "../app-env.provide.ts";
 
 describe("AppEnvDefault：装配面的配置真的生效", () => {
   test("`profileDir` / `dataDir` 覆盖进 `values`，三个派生路径跟着走", async () => {

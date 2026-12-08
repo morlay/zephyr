@@ -6,7 +6,7 @@
 // 工作区的数据面（`WorkspaceController` / 远程绑定 / 文件资源）留在 `@morlay/dsh-workspace`。
 import * as UiWorkspacePlugin from "@deepseek-ai/dsh-client-ui-workspace/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
-import { fixedSyncedConfig } from "@morlay/zephyr-app/client";
+import { fixedSyncedConfig } from "@morlay/zephyr-app/ui";
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
   ContextMenus,
@@ -16,8 +16,8 @@ import {
   ClientRemoteAccess,
   Shortcuts,
   Slots,
-} from "@morlay/zephyr-app/client";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+} from "@morlay/zephyr-app/ui";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
 import { WorkspaceController } from "@morlay/dsh-workspace/endpoint";

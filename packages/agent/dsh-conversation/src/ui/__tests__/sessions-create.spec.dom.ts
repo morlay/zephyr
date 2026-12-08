@@ -14,7 +14,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { provideSessionsStore } from "../sessions.provide.ts";
 import { MockHost, MockHostTransport, controlStreams } from "@morlay/zephyr-app/testing";
 

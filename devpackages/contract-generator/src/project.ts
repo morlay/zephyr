@@ -364,8 +364,24 @@ export function moduleAugmentationFiles(
   return files.filter((file) => pattern.test(file.source));
 }
 
-export function membersOf(files: readonly ParsedFile[], className: string): ContractMember[] {
-  const declaration = classOf(files, className);
+/**
+ * 一个契约的成员（含沿 `extends` 链补上的父接口成员）。
+ * @param files - 目标包（+ 模块增补）的解析结果。
+ * @param className - 契约名。
+ * @param externals - **跨包父接口**所在的包（父接口名 → 那个包的解析结果）。上游把面拆在多个包时
+ *   （`ClientRemote extends TypertClientRemote`），只在本包找父接口会让契约静默少一批成员。
+ * @returns 成员表（同名取先到的那一份）。
+ */
+export function membersOf(
+  files: readonly ParsedFile[],
+  className: string,
+  externals?: ReadonlyMap<string, { readonly packageName: string; readonly files: readonly ParsedFile[] }>,
+): ContractMember[] {
+  const pool =
+    externals === undefined || externals.size === 0
+      ? files
+      : [...files, ...[...externals.values()].flatMap((each) => each.files)];
+  const declaration = classOf(pool, className);
   if (declaration === undefined) return [];
   // interface 与 class 的成员形态不同，分开走（见 `interfaceMembersOf`）。
   if (kindOf(declaration) === "TSInterfaceDeclaration") {
@@ -374,7 +390,7 @@ export function membersOf(files: readonly ParsedFile[], className: string): Cont
     const collected = new Map<string, ContractMember>();
     // **父接口可能来自另一个文件**：按名字在整包里找它、取它自己的 file（切片要用对 source）。
     const fileOfDeclaration = (target: Node): ParsedFile | undefined =>
-      files.find((item) => {
+      pool.find((item) => {
         let hit = false;
         walkAll(item.program, (candidate) => {
           if (candidate === target) hit = true;
@@ -394,7 +410,7 @@ export function membersOf(files: readonly ParsedFile[], className: string): Cont
       for (const heritage of fieldNodes(node, "extends")) {
         const parentName = nameOf(fieldNode(heritage, "expression") ?? heritage);
         if (parentName === undefined) continue;
-        const parent = classOf(files, parentName);
+        const parent = classOf(pool, parentName);
         if (parent !== undefined && kindOf(parent) === "TSInterfaceDeclaration") {
           visitInterface(parent, next);
         }
@@ -402,7 +418,7 @@ export function membersOf(files: readonly ParsedFile[], className: string): Cont
     };
     // **全部声明都走一遍**：模块增补把成员分散在多处（`HostConnectionHandle` 的 `rpc` / `fetch` /
     // `admit` 在 `rpc.ts`，`authentication` 在 `authentication.ts`），只读第一份就是残缺契约。
-    for (const each of declarationsOf(files, className)) visitInterface(each, new Set());
+    for (const each of declarationsOf(pool, className)) visitInterface(each, new Set());
     return [...collected.values()];
   }
   const members: ContractMember[] = [];
@@ -410,13 +426,13 @@ export function membersOf(files: readonly ParsedFile[], className: string): Cont
     if (!MEMBER_KINDS.has(kindOf(member) ?? "")) continue;
   // 声明来自哪个文件（切片要用对 source）——`classOf` 只返回节点，这里反查一次。
   const declarationFile: ParsedFile | undefined =
-    files.find((item) => {
+    pool.find((item) => {
       let hit = false;
       walkAll(item.program, (candidate) => {
         if (candidate === declaration) hit = true;
       });
       return hit;
-    }) ?? files[0];
+    }) ?? pool[0];
     const accessibility = fieldText(member, "accessibility");
     if (accessibility === "private" || accessibility === "protected") continue;
     if (fieldValue(member, "static") === true) continue;
@@ -517,6 +533,35 @@ export async function parsePackage(packageDir: string): Promise<ParsedFile[]> {
  * @param className - 类名（`Context` 的类型名）。
  * @returns 是 `abstract class` 则为 `true`；找不到类时 `undefined`。
  */
+/**
+ * 本包**找不到声明**的父接口名（跨包 `extends` 链上的那一层）。
+ *
+ * 生成器据此把父接口所在的包也解析进来（见 `membersOf` 的 `externals`）——只在本包找父接口时，
+ * `ClientRemote extends TypertClientRemote` 这种面会静默少掉父接口的全部成员。
+ * @param files - 本包的解析结果（含父接口已补进来的包）。
+ * @param className - 契约名。
+ * @returns 缺失的父接口名（去重、稳定顺序）。
+ */
+export function missingParentsOf(files: readonly ParsedFile[], className: string): string[] {
+  const missing = new Set<string>();
+  const seen = new Set<string>();
+  const visit = (node: Node): void => {
+    for (const heritage of fieldNodes(node, "extends")) {
+      const parentName = nameOf(fieldNode(heritage, "expression") ?? heritage);
+      if (parentName === undefined || seen.has(parentName)) continue;
+      seen.add(parentName);
+      const parent = classOf(files, parentName);
+      if (parent === undefined) {
+        missing.add(parentName);
+        continue;
+      }
+      visit(parent);
+    }
+  };
+  for (const each of declarationsOf(files, className)) visit(each);
+  return [...missing];
+}
+
 export function isAbstractClass(
   files: readonly ParsedFile[],
   className: string,

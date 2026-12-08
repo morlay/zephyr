@@ -10,10 +10,10 @@ import {
   ClientRemoteAccess,
   Shortcuts,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {

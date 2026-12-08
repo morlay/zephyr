@@ -13,7 +13,7 @@ import { FileUploadRuntime as UpstreamFileUploadRuntime } from "@deepseek-ai/dsh
 import { TYPERT_REMOTE as FILE_UPLOAD_REMOTE } from "@deepseek-ai/dsh-client-file-upload/remote";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Remote } from "@morlay/zephyr-app/client";
+import { Remote } from "@morlay/zephyr-app/ui";
 // 附件的行住在 upload 域（上游 `file-upload` 归这里）；契约的消费方是会话界面的输入区，
 // 令牌由本包的 ui 面导出（upload 域不反向依赖它）。
 import { FileUploadService } from "@morlay/dsh-upload/contract";

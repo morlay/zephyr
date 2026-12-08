@@ -27,7 +27,7 @@ import { CommandsEndpoint } from "@morlay/dsh-command/endpoint";
 import type { CommandEntry, CommandExecuteValue } from "@morlay/dsh-command/contract";
 import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/client";
+import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { commandExecuteOf, commandListOf } from "./command-wire.ts";
 
 /** `commands` 组的客户端契约实例。 */

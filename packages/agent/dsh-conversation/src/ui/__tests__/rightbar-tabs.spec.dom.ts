@@ -21,7 +21,7 @@ import {
   provideTheme,
   SidebarRight,
   SidebarRightDefault,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import {
   ProjectionsDefault,

@@ -5,7 +5,7 @@
 import * as UiInputTriggerPlugin from "@deepseek-ai/dsh-client-ui-input-trigger/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Slots } from "@morlay/zephyr-app/client";
+import { Locale, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { InputTriggers } from "./input.token.ts";
 

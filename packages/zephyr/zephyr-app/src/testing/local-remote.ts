@@ -8,7 +8,8 @@
 //
 // `upstream` 是动态代理，不写死任何 namespace —— 装了哪些 `@RemoteGroup` 就能走哪些组。
 import { Injectable, rootContextKey, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote } from "@morlay/zephyr-app/contract";
+import { RemoteClient } from "@morlay/zephyr-app/contract";
+import { RemoteStream, type RemoteStreamOptions } from "@deepseek-ai/dsh-api-gateway/client";
 import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 
 /**
@@ -104,7 +105,7 @@ export interface LocalRemoteFaces {
 }
 
 @Injectable()
-export class LocalRemote extends Remote implements OnInit {
+export class LocalRemote extends RemoteClient implements OnInit {
   /**
    * @param faces - **另一个装配**的两个执行面；也可以只给 unary 那一个（`RemoteHandlers.invoke`）。
    */
@@ -286,17 +287,23 @@ export class LocalRemote extends Remote implements OnInit {
    * @param options - 端点名、实参与取消信号。
    * @returns 帧序列（带 `dispose`）。
    */
-  $stream(options: {
-    readonly name: string;
-    readonly args?: readonly unknown[];
-    readonly signal?: AbortSignal;
-  }): AsyncIterable<unknown> & { dispose(): Promise<void> } {
-    const [first] = options.args ?? [];
-    return this.streamHandle(
-      options.name,
-      { request: first },
-      options.signal ?? new AbortController().signal,
-    );
+  /**
+   * 流面：**替身不提供**。
+   *
+   * 进程内替身的路由是「`<组>/<方法>` 直打 handler 表」，没有连接代数（`RemoteStream` 要的是
+   * `Pick<ConnectionHandle, 'generation'>`）；要验流式走真 mux（`two-sided` 的 `hostStreamOpenerOf`）。
+   * 抛错而不是返回一条永远没帧的流：后者会让用例静默挂住。
+   * @param _options - 流参数（不使用）。
+   * @returns 不会返回。
+   * @throws 总是抛。
+   */
+  $stream<Item>(_options: RemoteStreamOptions<Item>): RemoteStream<Item> {
+    throw new Error("spec: 进程内 remote 替身不提供 $stream，流式用例请走真 mux");
+  }
+
+  /** 宿主事实：替身没有页面 origin。 */
+  get $host(): { home: string; isLoopback: boolean } {
+    return { home: "", isLoopback: true };
   }
 
   /**

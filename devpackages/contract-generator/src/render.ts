@@ -686,6 +686,19 @@ function prefixUnused(params: string): string {
  * @param typeOrigins - 类型名 → import 说明符（由调用方从该包源码算出）。
  * @returns 源码文本。
  */
+/** Node 内置模块的类型 → 模块名（事件签名里出现这几个名字时按这里写 import）。 */
+const NODE_BUILTIN_TYPES = new Map<string, string>([
+  ["IncomingMessage", "node:http"],
+  ["ServerResponse", "node:http"],
+  ["IncomingHttpHeaders", "node:http"],
+  ["OutgoingHttpHeaders", "node:http"],
+  ["Socket", "node:net"],
+  ["AddressInfo", "node:net"],
+  ["Stats", "node:fs"],
+  ["Readable", "node:stream"],
+  ["Writable", "node:stream"],
+]);
+
 export function renderEvents(
   facts: UpstreamFacts,
   events: readonly EventFact[],
@@ -729,7 +742,10 @@ export function renderEvents(
   // `typeOrigins` 由调用方传入（它读过该包源码，知道每个类型定义/重出在哪）。
   const bySpecifier = new Map<string, string[]>();
   for (const [alias, original] of identifiers) {
-    const specifier = typeOrigins?.get(original);
+    // **Node 内置模块的类型有固定出处**：上游用 `import { IncomingMessage, ServerResponse } from 'node:http'`
+    // 引进来的名字，在 `typeOrigins` 里偶尔取不到（那份表是文本启发式），而它们的家在 `node:*`。
+    // 这一格不是猜：内置模块的类型名与模块名都是语言事实。
+    const specifier = typeOrigins?.get(original) ?? NODE_BUILTIN_TYPES.get(original);
     // **查不到的跳过**（不硬塞错误的包名）：让它变成编译错，比塞错包名更难查。
     if (specifier === undefined) continue;
     const list = bySpecifier.get(specifier) ?? [];

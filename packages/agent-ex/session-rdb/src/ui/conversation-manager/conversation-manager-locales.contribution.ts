@@ -1,7 +1,7 @@
 // 本包字典的唯一注册处：上游 `locale.register` 对同一 namespace + locale 二次注册会抛，
 // 所以页面视图与 nav 行都只经这里 `bind`，不各自注册。
 import { inject, type Context } from "@morlay/zephyr";
-import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/client";
+import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/ui";
 import { NS, en, zh } from "./locales.ts";
 import type { ConversationManagerTranslate } from "./locales.ts";
 

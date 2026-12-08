@@ -14,12 +14,14 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
-import { provideRemoteGroups } from "../api-remotes/provide.ts";
+} from "@morlay/zephyr-app/ui";
+import { provideRemoteGroups } from "../remote-groups.provide.ts";
+// 客户端半单独一行：本 spec 断言的 `remote.<组>` 就是它挂上去的（宿主半只管执行面）。
+import { provideClientRemoteGroups } from "../ui/remote-groups.client.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
-import { RemoteHandlersDefault } from "../api-gateway/remote-handlers.service.ts";
+import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 import { callableOf, propertyOf, recordOf } from "@morlay/zephyr-app/contract";
-import { Remote, RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+import { RemoteGroup, RemoteMethod, RemoteClient, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 
 /**
  * 取一个动态面上的成员并当方法用（`remote.<组>` 的运行期成员没有静态类型）。
@@ -55,8 +57,24 @@ const PROBE_REMOTE = {
 };
 
 /** 两条通道都给时的两份**不同**绑定：哪一份生效，看 `remote.<组>` 上有哪个方法。 */
-const BOTH_REMOTE = { descriptors: [{ namespace: "probeBoth", method: "stat" }] };
-const BOTH_LAZY_REMOTE = { descriptors: [{ namespace: "probeBoth", method: "lazy" }] };
+const BOTH_REMOTE = { descriptors: [{
+      id: "probeBoth#probeBoth/stat",
+      service: "probeBoth",
+      namespace: "probeBoth",
+      method: "stat",
+      invocation: { kind: "direct" as const },
+      parameters: [],
+      result: { mode: "strict" as const },
+    }] };
+const BOTH_LAZY_REMOTE = { descriptors: [{
+      id: "probeBoth#probeBoth/lazy",
+      service: "probeBoth",
+      namespace: "probeBoth",
+      method: "lazy",
+      invocation: { kind: "direct" as const },
+      parameters: [],
+      result: { mode: "strict" as const },
+    }] };
 
 /** `probeBoth` 的惰性通道被走过几次（`descriptor` 优先时必须一直是 0）。 */
 let lazyLoads = 0;
@@ -163,6 +181,8 @@ async function boot(halves: "both" | "host" | "client" = "both"): Promise<App> {
       ...(halves === "client" ? [] : [RemoteHandlersDefault]),
       ...PROBE_ROWS,
       ...provideRemoteGroups(),
+      // 客户端半：`$mount` 出 `remote.<组>` 那一面（本 spec 的四条断言都读它）。
+      ...provideClientRemoteGroups(),
     ],
     timeoutMs: 15_000,
   });
@@ -176,7 +196,7 @@ describe("@RemoteGroup 的声明面与装载入口（阶段 0 闭环）", { time
     await expect(app.get(RemoteHandlers).invoke("probe/rows", { q: "hi" })).resolves.toEqual({
       rows: ["hi:ok"],
     });
-    const face = recordOf(propertyOf(app.get(Remote), "probe"), "remote.probe");
+    const face = recordOf(propertyOf(app.get(RemoteClient), "probe"), "remote.probe");
     expect(typeof methodOf(face, "rows"), "remote.probe 的调用面与契约同形").toBe("function");
   });
 
@@ -185,7 +205,7 @@ describe("@RemoteGroup 的声明面与装载入口（阶段 0 闭环）", { time
     lazyLoads = 0;
     const app = await boot();
     expect(lazyLoads, "descriptor 在的时候不许走惰性通道").toBe(0);
-    const face = recordOf(propertyOf(app.get(Remote), "probeBoth"), "remote.probeBoth");
+    const face = recordOf(propertyOf(app.get(RemoteClient), "probeBoth"), "remote.probeBoth");
     expect(typeof methodOf(face, "stat")).toBe("function");
     expect(propertyOf(face, "lazy"), "惰性通道那一份不该被挂上").toBeUndefined();
   });
@@ -194,7 +214,7 @@ describe("@RemoteGroup 的声明面与装载入口（阶段 0 闭环）", { time
     lazyOnlyLoads = 0;
     const app = await boot();
     expect(lazyOnlyLoads, "只有惰性通道时它必须被走过").toBe(1);
-    const face = recordOf(propertyOf(app.get(Remote), "probeLazy"), "remote.probeLazy");
+    const face = recordOf(propertyOf(app.get(RemoteClient), "probeLazy"), "remote.probeLazy");
     expect(typeof methodOf(face, "ping")).toBe("function");
   });
 
@@ -207,7 +227,7 @@ describe("@RemoteGroup 的声明面与装载入口（阶段 0 闭环）", { time
 
   test("只有客户端半（没有 RemoteHandlers）：API 面照常，缺的那一半不报错", async () => {
     const app = await boot("client");
-    const face = recordOf(propertyOf(app.get(Remote), "probe"), "remote.probe");
+    const face = recordOf(propertyOf(app.get(RemoteClient), "probe"), "remote.probe");
     expect(typeof methodOf(face, "rows")).toBe("function");
   });
 });

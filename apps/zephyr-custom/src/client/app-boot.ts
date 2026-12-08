@@ -5,8 +5,8 @@
  * 装配与挂载在框架的 `bootstrapClient` 里——入口归应用，能力归框架。
  */
 import "@morlay/zephyr-ui/brand-font.css";
-import "@morlay/zephyr-app/client/base.css";
-import { bootstrapClient } from "@morlay/zephyr-app/client";
+import "@morlay/zephyr-app/ui/base.css";
+import { bootstrapClient } from "@morlay/zephyr-app/ui";
 import { appClientProviders } from "./client.provide.ts";
 
 // `localStorage` / `sessionStorage` 的代理**装与还原都在框架的 `bootstrapClient` 里**：

@@ -15,7 +15,7 @@ import {
   Slots,
   provideClientChain,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";

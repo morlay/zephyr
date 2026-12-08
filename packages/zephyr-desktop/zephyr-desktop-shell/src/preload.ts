@@ -24,7 +24,7 @@ contextBridge.exposeInMainWorld("__DSH_DIRECTORY_PICKER__", {
 // 它**只转发**：协议白名单、单实例、权限与生命周期全在主进程那一侧（`browser-pane*.ts`）。
 contextBridge.exposeInMainWorld("__DSH_BROWSER_PANE__", browserPaneBridgeOf(ipcRenderer));
 
-// `__DSH_STORAGE__`：storage 代理的落盘后端（同步面在页面侧，见 `@morlay/zephyr-app/client` 的
+// `__DSH_STORAGE__`：storage 代理的落盘后端（同步面在页面侧，见 `@morlay/zephyr-app/ui` 的
 // `installStorageShim`）。它**只转发**：键按 appId 分桶、write 立刻改内存、去抖落盘、失败不回滚
 // 全在主进程（`storage.ts`）。消费方是页面侧的 `desktopStorageBackend()`（`./storage-backend`）。
 contextBridge.exposeInMainWorld("__DSH_STORAGE__", storageBridgeOf(ipcRenderer));

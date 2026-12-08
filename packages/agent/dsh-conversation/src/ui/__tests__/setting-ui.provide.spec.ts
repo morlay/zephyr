@@ -10,7 +10,7 @@
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
 import { SettingsGeneralSlots } from "../settings-general-slots.ts";
-import { SettingsSchemaDefault } from "@morlay/zephyr-app/client";
+import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
 import { SettingsHost } from "../settings-host.ts";
 import { SettingsModelsSlots } from "../settings-models-slots.ts";
 import { provideSettingHost, provideSettingUi } from "../setting-ui.provide.ts";

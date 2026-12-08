@@ -26,7 +26,7 @@ import {
   provideTypert,
   provideWeb,
 } from "@morlay/zephyr-app/testing";
-import { Typert } from "@morlay/zephyr-app/contract";
+import { Typert, WireDispatch } from "@morlay/zephyr-app/contract";
 import { TypertGateway } from "@morlay/zephyr-app/contract";
 
 /**
@@ -139,8 +139,8 @@ describe("api-gateway 装配面", { timeout: 20_000 }, () => {
   });
 
   test("$events/result 走上游 wire 分派（不是 Remote 方法）", async ({ app }) => {
-    const gateway = app.get(TypertGateway);
-    const outcome = await gateway.dispatchWire(
+    const wire = app.get(WireDispatch);
+    const outcome = await wire.dispatch(
       "$events/result",
       // 一个不存在的客户端：分派本身走通，由上游判定「没有对应的活跃事件流」。
       {

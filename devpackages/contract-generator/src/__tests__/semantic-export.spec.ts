@@ -32,10 +32,13 @@ describe("语义出口优先：包根具名转出 → 转出源的具名出口",
     expect(await namedSemanticExportOf(upstreamRoot, PKG, "Principal")).toBe(PKG + "/types");
   });
 
-  test("转出源在 `exports` 里**没有具名键**（只被 `./src/*` 通配覆盖）→ 不换，返回 undefined", async () => {
+  test("转出源在 `exports` 里**没有具名键**（只被 `./src/*` 通配覆盖）→ 返回空串（「只是转出」）", async () => {
     // `RemoteAccessResource` 由 `export type { … } from './remote-access.ts'` 转出，而 `./remote-access.ts`
-    // 在 `exports` 里没有具名键（只有 `./src/*`）。按判据它留在包根——**不扩大到通配深路径**。
-    expect(await namedSemanticExportOf(upstreamRoot, PKG, "RemoteAccessResource")).toBeUndefined();
+    // 在 `exports` 里没有具名键（只有 `./src/*`）。
+    // **不扩大到通配深路径**（那会把产物绑在上游文件路径上，产物闸抓不到），也不写包根 import
+    // （消费侧的工具解析不到转出层这个名字，实测 TS2305）；空串是「只是转出」的哨兵，
+    // 调用方据此让该成员退回索引访问形态。
+    expect(await namedSemanticExportOf(upstreamRoot, PKG, "RemoteAccessResource")).toBe("");
   });
 
   test("只处理包根说明符（具名出口已经是具名出口，再换就是瞎换）", async () => {

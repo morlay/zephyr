@@ -13,9 +13,9 @@ import {
   Remote,
   Resources,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { SidebarRightTabs } from "../ports.ts";
 
 @Injectable()

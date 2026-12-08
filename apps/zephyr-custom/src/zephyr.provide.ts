@@ -16,15 +16,8 @@
 import { configure, without, type ProviderEntry } from "@morlay/zephyr";
 import {
   AppEnvDefault,
-  provideApiGateway,
   provideAppEnv,
-  provideConnection,
-  provideMuxServer,
-  provideLoggerExporter,
-  provideRemoteAccess,
-  provideRemoteGroups,
-  provideTypert,
-  provideWeb,
+  provideFrameworkHost,
 } from "@morlay/zephyr-app";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideLlmEndpoint } from "@morlay/dsh-agent/server";
@@ -162,22 +155,9 @@ export function customProvidersOf(options: CustomProvidersOptions): ProviderEntr
  * @returns provider 条目。
  */
 function frameworkProviders(): ProviderEntry[] {
-  return [
-    ...provideWeb(),
-    ...provideConnection(),
-    ...provideTypert(),
-    ...provideRemoteAccess(),
-    ...provideApiGateway(),
-    // remote 组的**唯一消费入口**：读全部 `@RemoteGroup` 声明，逐个注册执行面（`RemoteHandlers`）
-    // 与 API 面（`Remote.$mount`）。紧跟 `provideApiGateway()`（它含 `RemoteHandlersDefault`）：
-    // 入口服务对它只是 optional 依赖，拓扑排序本来就会把本行摆到后面，这里的位置是同层基准。
-    // **没有它，自研组一个端点都不在表里**（浏览器调全是「没有实现」）。
-    ...provideRemoteGroups(),
-    // `/api/remote.mux` 的 upgrade：上游 api-gateway 不再自己注册（两份并存时先注册的先赢），
-    // 由这一行接管并复用上游的 `RemoteStreamMuxServer`；没有它，浏览器的流式与 `$events` 全都没有载体。
-    ...provideMuxServer(),
-    ...provideLoggerExporter(),
-  ];
+  // 8 条框架行的顺序是框架层的事实（见 `@morlay/zephyr-app` 的 `framework.provide.ts`），
+  // 装配面不再手拼、也不再靠注释维持顺序。
+  return [...provideFrameworkHost()];
 }
 
 /**

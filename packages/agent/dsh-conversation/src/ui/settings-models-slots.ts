@@ -2,13 +2,13 @@
 import * as UiSettingsModelsPlugin from "@deepseek-ai/dsh-client-ui-settings-models/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ConfigForms, fixedSyncedConfig, Locale, Remote, Slots } from "@morlay/zephyr-app/client";
+import { ConfigForms, fixedSyncedConfig, Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
 import { SettingsSchema } from "./ui-settings.token.ts";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 import { credentialsGroupName } from "@morlay/dsh-auth/endpoint";
 import { llmGroupName } from "@morlay/dsh-agent/endpoint";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
 
 @Injectable()

@@ -16,7 +16,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SessionController } from "@morlay/dsh-conversation/contract";

@@ -46,6 +46,8 @@ export const kRemoteGroupHost = Symbol.for("zephyr.remote-group-host");
  * 是在说形状还是在说位置。
  */
 export interface RemoteGroupContribution {
+  /** 拥有这些方法的 npm 包（上游 `TypertRemoteContribution.package`，`$mount` 要它）。 */
+  readonly package?: string | undefined;
   /** 这一组的方法描述表（`$mount` 逐条登记）。 */
   readonly descriptors: readonly unknown[];
 }
@@ -238,9 +240,34 @@ export function remoteStreamMethodsOf(cls: unknown): readonly string[] {
  * 产出的真解析器）。我们不生成解析器：wire 上本来就是 JSON 命名参数，没有 encode/decode 要做。
  * 所以这里**显式命名**这一格的不一致，而不是编一个假 `create()` 去凑上游类型。
  */
+/**
+ * 直通 codec：**合法的**上游 `TypertCodec`（不是只写 `mode` 的假形状）。
+ *
+ * 上游 `TypertCodec` = `TypertRemoteValue`（`create` 产出一个 `TypertSchema`）+ `mode: 'strict'` +
+ * `typeSymbol`。它的 `create()` 只在边界上取 schema，而我们的 wire 本来就是 JSON 命名参数：
+ * `parse` 原值返回，不 encode/decode 任何东西——`mode: 'strict'` 与 `decode`/`encode` 都省略时
+ * 上游按「载体已经重建好值」处理（见 `$mount` 的 `codec.mode === 'strict'` 校验）。
+ *
+ * 写全这三格是**为了让 `RemoteDescriptor` 真的能当 `InvocationDescriptor` 用**：只写 `{ mode }`
+ * 时类型上缺 `create`，`$mount` 的形参就接不住它（TS2322），而运行期又看不出差别——那种
+ * 「类型说不行、运行期没事」的缺口最后一定靠一句断言糊过去。
+ */
 export interface PassThroughCodec {
   readonly mode: "strict";
+  /** 上游按它判「这一格要不要特殊编解码」；直通一律 `unknown`。 */
+  readonly typeSymbol: string;
+  /** 边界 schema：原值进、原值出。 */
+  readonly create: () => { parse(value: unknown): unknown };
 }
+
+/** 直通 codec 的**唯一一份值**（描述符里的参数与结果都用它）。 */
+export const PASS_THROUGH_CODEC: PassThroughCodec = {
+  mode: "strict",
+  typeSymbol: "unknown",
+  create: () => ({
+    parse: (value: unknown): unknown => value,
+  }),
+};
 
 /**
  * `$mount` 吃的一份 descriptor：上游 `InvocationDescriptor` 的**字段子集**（`Pick`）+ 我们的直通 codec。
@@ -305,9 +332,9 @@ export function remoteDescriptorsOf(cls: unknown): { descriptors: readonly Remot
         name,
         wire: name,
         source: "json" as const,
-        codec: { mode: "strict" as const },
+        codec: PASS_THROUGH_CODEC,
       })),
-      result: { mode: "strict" as const },
+      result: PASS_THROUGH_CODEC,
     };
   });
   return { descriptors };

@@ -7,8 +7,8 @@
 import * as UiWorkspaceFilesPlugin from "@deepseek-ai/dsh-api-workspace-files/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Remote, Resources } from "@morlay/zephyr-app/client";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { Remote, Resources } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { WorkspaceFilesEndpointClient } from "./workspace-files.endpoint.client.ts";
 
 @Injectable()

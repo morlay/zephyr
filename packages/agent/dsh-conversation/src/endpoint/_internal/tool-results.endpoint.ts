@@ -11,7 +11,7 @@ import type {
   SessionToolResultValue,
 } from "@deepseek-ai/dsh-client-ui-trajectory";
 import type SessionToolResultsHost from "@deepseek-ai/dsh-client-ui-trajectory";
-import type { AssertCoveredStrict, AssertTrue, AssertWireFace } from "@morlay/zephyr-app/client";
+import type { AssertCoveredStrict, AssertTrue, AssertWireFace } from "@morlay/zephyr-app/ui";
 import type { AsyncReturn, DropParam } from "@morlay/zephyr-app/typert";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/remote";
 

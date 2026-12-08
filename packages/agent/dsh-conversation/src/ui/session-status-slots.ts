@@ -7,8 +7,8 @@ import * as UiSessionStatusPlugin from "@deepseek-ai/dsh-client-ui-session-statu
 import SessionStatusRemote from "@deepseek-ai/dsh-client-ui-session-status/remote";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
-import { ClientRemoteAccess, Remote, Slots } from "@morlay/zephyr-app/client";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
+import { ClientRemoteAccess, Remote, Slots } from "@morlay/zephyr-app/ui";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { namespaceOf } from "./remote-namespace.ts";

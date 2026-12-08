@@ -1,6 +1,6 @@
 // client 行（dsh 的浏览器半）：与宿主侧同一条装配形状，只是挂在 client ctx 上。
 import { bootstrapApplication, type Context, type ProviderEntry } from "@morlay/zephyr";
-import { provideClientConnection, provideRemoteTransport } from "@morlay/zephyr-app/client";
+import { provideClientConnection, provideRemoteTransport } from "@morlay/zephyr-app/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
 
 /**

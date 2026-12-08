@@ -18,7 +18,7 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { CommandRunner } from "@morlay/dsh-command/contract";
-import { ClientConnection, Remote } from "@morlay/zephyr-app/client";
+import { ClientConnection, Remote } from "@morlay/zephyr-app/ui";
 import {
   SessionController,
   type SessionCatalogState,

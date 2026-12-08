@@ -5,7 +5,7 @@
 // 被覆盖的项旁给「恢复默认」——它发的是 `setModePatch(id, null)`，只清这个字段的会话覆盖。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
-import { SlotView } from "@morlay/zephyr-app/client";
+import { SlotView } from "@morlay/zephyr-app/ui";
 import {
   Button,
   IconChevronDownOutlineRegular,

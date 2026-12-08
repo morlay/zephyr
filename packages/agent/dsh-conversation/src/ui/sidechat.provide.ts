@@ -19,7 +19,7 @@ import {
   SidebarRight,
   SidebarRightTabs,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { CommandUiRuntime } from "@morlay/dsh-command/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 

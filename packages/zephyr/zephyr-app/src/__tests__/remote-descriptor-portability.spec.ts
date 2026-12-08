@@ -11,12 +11,14 @@
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { mountUpstreamRemote, type WireCall } from "../testing/upstream-remote.ts";
-import { provideClientConnection } from "../client/connection/index.ts";
-import { provideClientRemote } from "../client/remote/provide.ts";
-import { RemoteDefault } from "../client/remote/remote.service.ts";
-import { Remote } from "@morlay/zephyr-app/contract";
+
+import { provideClientConnection, provideClientRemote } from "@morlay/zephyr-app/ui";
+import { RemoteDefault } from "../ui/remote.service.ts";
+import { RemoteClient } from "@morlay/zephyr-app/contract";
 import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { callableOf, propertyOf } from "@morlay/zephyr-app/contract";
+import type { InvocationDescriptor } from "@deepseek-ai/dsh-typert-protocol/types";
+import { PASS_THROUGH_CODEC } from "../contract/_internal/remote-decorators.ts";
 
 /**
  * 取动态面上的一格并当方法调（`remote.<ns>` 的运行期成员没有静态类型）。
@@ -42,8 +44,8 @@ const DESCRIPTOR = {
   namespace: "sessionMode",
   method: "roster",
   invocation: { kind: "direct" },
-  parameters: [{ name: "request", wire: "request", source: "json", codec: { mode: "strict" } }],
-  result: { mode: "strict" },
+  parameters: [{ name: "request", wire: "request", source: "json", codec: PASS_THROUGH_CODEC }],
+  result: PASS_THROUGH_CODEC,
 } as const;
 
 /** 计数：`descriptors` 被读了几次 —— 用来证明两边读的是**同一个对象**（拷贝会让计数不再增长）。 */
@@ -56,13 +58,13 @@ let reads = 0;
  */
 interface SharedContribution {
   readonly package: string;
-  readonly descriptors: readonly unknown[];
+  readonly descriptors: readonly InvocationDescriptor[];
 }
 
 // getter 写在字面量里：与 `defineProperty` 的 enumerable getter 同义，且不需要把返回值断言成带 getter 的类型。
 const SHARED: SharedContribution = {
   package: "@morlay/session-mode",
-  get descriptors(): readonly unknown[] {
+  get descriptors(): readonly InvocationDescriptor[] {
     reads += 1;
     return [DESCRIPTOR];
   },
@@ -120,7 +122,7 @@ describe("一份 descriptor 两边都能挂", () => {
             end: () => undefined,
           }),
       });
-      const remote = app.get(Remote);
+      const remote = app.get(RemoteClient);
       await remote.$mount(SHARED);
       const result = await methodOf(propertyOf(remote, "sessionMode"), "roster")({
         sessionId: "s1",
@@ -165,7 +167,7 @@ describe("一份 descriptor 两边都能挂", () => {
       await upstream.mount(SHARED);
       const upstreamReads = reads;
       reads = 0;
-      await app.get(Remote).$mount(SHARED);
+      await app.get(RemoteClient).$mount(SHARED);
       const ourReads = reads;
       // 拷贝会让 `descriptors` 的 getter 不再被读：两边都必须读到**这一份**。
       expect(upstreamReads).toBeGreaterThan(0);

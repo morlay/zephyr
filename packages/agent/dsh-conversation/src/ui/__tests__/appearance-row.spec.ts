@@ -23,9 +23,9 @@ import {
   Remote,
   mockTransport,
   provideRemoteTransport,
-} from "@morlay/zephyr-app/client";
-// `RemoteDefault` 只有模块入口导出（`@morlay/zephyr-app/client` 的 barrel 不带实现类）。
-import { RemoteDefault } from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
+// `RemoteDefault` 只有模块入口导出（`@morlay/zephyr-app/ui` 的 barrel 不带实现类）。
+import { RemoteDefault } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { Setting } from "@morlay/zephyr-app";

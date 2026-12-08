@@ -3,7 +3,7 @@ import * as UiSessionPlugin from "@deepseek-ai/dsh-client-ui-session/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionController } from "@morlay/dsh-conversation/contract";
-import { ClientRemoteAccess, Remote, Slots } from "@morlay/zephyr-app/client";
+import { ClientRemoteAccess, Remote, Slots } from "@morlay/zephyr-app/ui";
 import { UiSession } from "./ui-session.token.ts";
 import { errorMessageOf } from "./error-message.ts";
 

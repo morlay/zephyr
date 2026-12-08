@@ -21,8 +21,8 @@ import {
   provideRenderer,
   Remote,
   Slots,
-} from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+} from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { provideTypert } from "@morlay/zephyr-app";
 import { provideApiGateway } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";

@@ -9,7 +9,7 @@ import {
   WorkspaceCreateError,
 } from "@deepseek-ai/dsh-api-workspace-controller/client";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Remote } from "@morlay/zephyr-app/client";
+import { Remote } from "@morlay/zephyr-app/ui";
 import { WorkspaceController } from "@morlay/dsh-workspace/endpoint";
 import { WorkspaceEndpointClient } from "./workspace.endpoint.client.ts";
 

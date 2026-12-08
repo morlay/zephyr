@@ -30,6 +30,7 @@ import { eventsOf } from "./events.ts";
 import {
   contextDeclarationsOf,
   membersOf,
+  missingParentsOf,
   moduleAugmentationFiles,
   parsePackage,
   tokenShapeOf,
@@ -335,6 +336,55 @@ async function moduleAugmentationIndex(
 }
 
 /**
+ * 契约的**跨包父接口**所在的包（父接口名 → 那个包的解析结果）。
+ *
+ * 上游把一面拆在多个包时会 `interface A extends B`，而 `B` 在另一个包里
+ * （`ClientRemote extends TypertClientRemote`）。只在本包找父接口的后果是**静默少成员**：
+ * 契约编得过、消费方读 `$mount` 时才 `undefined is not a function`。
+ *
+ * **最多三轮**：父接口链可能跨两个包（A 在 X、B 在 Y、C 在 Z），每轮把新解析到的包并进池再查一次。
+ * 解析不到的（名字不在 import 表、或那个包不在清单里）留在池外——契约缺成员会由下游的覆盖守卫抓。
+ * @param files - 本包的解析结果。
+ * @param packageName - 本包名。
+ * @param typeName - 契约名。
+ * @param upstreamRoot - 上游根。
+ * @param manifest - `package-exports.json` 的 `packages`。
+ * @returns 外部包池。
+ */
+async function externalParentsOf(
+  files: readonly ParsedFile[],
+  packageName: string,
+  typeName: string,
+  upstreamRoot: string,
+  manifest: Readonly<Record<string, ManifestEntry>>,
+): Promise<Map<string, { packageName: string; files: readonly ParsedFile[] }>> {
+  const externals = new Map<string, { packageName: string; files: readonly ParsedFile[] }>();
+  if (files.length === 0) return externals;
+  const origins = typeOriginsOf(files, packageName);
+  for (let round = 0; round < 3; round += 1) {
+    const pool = [...files, ...[...externals.values()].flatMap((each) => each.files)];
+    const missing = missingParentsOf(pool, typeName).filter((name) => !externals.has(name));
+    if (missing.length === 0) break;
+    let loaded = false;
+    for (const name of missing) {
+      const specifier = origins.get(name);
+      if (specifier === undefined) continue;
+      const parentPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
+      if (parentPackage === packageName) continue;
+      const dir = manifest[parentPackage]?.dir;
+      if (typeof dir !== "string") continue;
+      externals.set(name, {
+        packageName: parentPackage,
+        files: await parsePackage(join(upstreamRoot, dir)),
+      });
+      loaded = true;
+    }
+    if (!loaded) break;
+  }
+  return externals;
+}
+
+/**
  * 一个上游包源码里 `declare module "<目标>"` 声明的目标包名。
  *
  * 文本扫（只判「有没有、指向谁」，不值得为它解析整棵树）。
@@ -547,6 +597,12 @@ export async function generateContracts(
           skipped.push(`${entry.name}#${service.key} → 值令牌（InjectionToken）`);
           continue;
         }
+        // **跨包父接口先并进来**：`ClientRemote extends TypertClientRemote` 的 `$mount` / `$on` 在父接口上，
+        // 而父接口住在另一个包——只在本包找会把它们静默丢掉（契约编得过，消费方运行期读到 `undefined`）。
+        const externals =
+          parsed === undefined
+            ? undefined
+            : await externalParentsOf(parsed, entry.name, service.typeName, upstreamRoot, manifest);
         // **成员来源三选一**：`import(...)` 型要跟路径去读那个文件；普通型从本包解析结果投影。
         const members =
           service.importPath !== undefined && entry.dir !== null
@@ -569,6 +625,7 @@ export async function generateContracts(
                   service,
                 ),
                 service.typeName,
+                externals,
               );
         const className = contractNameOf(service.key, service.side);
         const fileName = contractFileNameOf(service);
@@ -614,6 +671,8 @@ export async function generateContracts(
                         ),
                   ),
                 ),
+              // 父接口所在包的 import 表：成员的类型名在**那个包**里才有说明符。
+              externals,
              );
         const renderable =
           typeSpecifiers === undefined
@@ -1080,6 +1139,7 @@ async function signatureSpecifiersOf(
   upstreamRoot: string,
   ownerPackage: string,
   needed: ReadonlySet<string>,
+  externals?: ReadonlyMap<string, { readonly packageName: string; readonly files: readonly ParsedFile[] }>,
 ): Promise<Map<string, string>> {
   // **不要复用 `eventTypeOriginsOf`**：它已经做过一次承载者换算（把 specifier 换成
   // `@morlay/<owner>/contract`），再回到这里查 `ownerOfUpstream` 就查不到了——
@@ -1088,6 +1148,14 @@ async function signatureSpecifiersOf(
   const origins = typeOriginsOf(files, packageName);
   for (const [name, specifier] of origins) {
     if (specifier.startsWith("./") || specifier.startsWith("../")) origins.set(name, packageName);
+  }
+  // **跨包父接口的成员，其类型名在父接口那个包的 import 表里**：不并进来，`$mount` 的
+  // `TypertRemoteContribution` / `TypertDisposer` 就取不到说明符，整条签名退回
+  // `Parameters<ClientRemote["$mount"]>`（读的人跳去上游看，而工具侧又解析不了那条继承来的索引访问）。
+  for (const each of externals?.values() ?? []) {
+    for (const [name, specifier] of typeOriginsOf(each.files, each.packageName)) {
+      if (!origins.has(name)) origins.set(name, specifier);
+    }
   }
   const ownerOfUpstream = new Map<string, string>();
   for (const entry of DOMAINS) ownerOfUpstream.set(entry.upstream, entry.owner);
@@ -1156,6 +1224,14 @@ async function signatureSpecifiersOf(
       // （`Principal` → `…/types`）。判据与工具缺陷无关，见 `namedSemanticExportOf` 的注释。
       const semantic = await namedSemanticExportOf(upstreamRoot, specifier, name);
       if (semantic === undefined) continue;
+      // **包根只是「再转出一次」，而转出源在 `exports` 里没有具名键**（空串是这条的哨兵）：
+      // 写包根 import 会让消费侧的工具解析不到这个名字（实测 `RemoteAccessResource`：包根
+      // `export type { … } from './remote-access.ts'`，而那个文件只有 `./src/*` 通配覆盖）。
+      // 处置与「名字上游拿不到」同一档：删掉它，让该成员退回索引访问形态。
+      if (semantic === "") {
+        origins.delete(name);
+        continue;
+      }
       // **换完要真验**：那个出口必须真能取到它（三级证据）；取不到就退回包根并报出来。
       if (await exportsTypeFromSpecifier(upstreamRoot, semantic, name)) {
         origins.set(name, semantic);
@@ -1653,6 +1729,9 @@ export async function namedSemanticExportOf(
       if (normalizePath(value) !== target) continue;
       return packageName + "/" + key.replace(/^\.\//u, "");
     }
+    // **命中转出、但那个文件在 `exports` 里没有具名键**：返回空串（「只是转出」的哨兵）。
+    // 调用方据此让该成员退回索引访问形态——写包根的 import 在消费侧解析不到这个名字。
+    return "";
   }
   return undefined;
 }
@@ -2143,6 +2222,14 @@ async function eventTypeOriginsOf(
       // （`Principal` → `…/types`）。判据与工具缺陷无关，见 `namedSemanticExportOf` 的注释。
       const semantic = await namedSemanticExportOf(upstreamRoot, specifier, name);
       if (semantic === undefined) continue;
+      // **包根只是「再转出一次」，而转出源在 `exports` 里没有具名键**（空串是这条的哨兵）：
+      // 写包根 import 会让消费侧的工具解析不到这个名字（实测 `RemoteAccessResource`：包根
+      // `export type { … } from './remote-access.ts'`，而那个文件只有 `./src/*` 通配覆盖）。
+      // 处置与「名字上游拿不到」同一档：删掉它，让该成员退回索引访问形态。
+      if (semantic === "") {
+        origins.delete(name);
+        continue;
+      }
       // **换完要真验**：那个出口必须真能取到它（三级证据）；取不到就退回包根并报出来。
       if (await exportsTypeFromSpecifier(upstreamRoot, semantic, name)) {
         origins.set(name, semantic);

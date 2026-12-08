@@ -17,7 +17,7 @@ import {
   type App,
   type ProviderEntry,
 } from "@morlay/zephyr";
-import { ConfigForms, SidebarRightTabs } from "@morlay/zephyr-app/client";
+import { ConfigForms, SidebarRightTabs } from "@morlay/zephyr-app/ui";
 import { appClientProviders } from "../client.provide.ts";
 
 /**

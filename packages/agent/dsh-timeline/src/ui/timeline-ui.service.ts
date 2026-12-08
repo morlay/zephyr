@@ -14,7 +14,7 @@ import {
   SidebarRight,
   SidebarRightTabs,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 
 /** timeline 的浏览器半行。 */

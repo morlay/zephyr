@@ -7,7 +7,7 @@
 // 上游把网页画在渲染进程里（`<webview>` / iframe），本包把容器放在壳主进程（`WebContentsView`），
 // 浏览器半只经 `__DSH_BROWSER_PANE__` 发意图。用户看到的是同一个「浏览器」入口。
 import { Injectable, inject, type OnInit } from "@morlay/zephyr";
-import { SidebarRightTabs } from "@morlay/zephyr-app/client";
+import { SidebarRightTabs } from "@morlay/zephyr-app/ui";
 import { browserPaneOf } from "./panel-bridge.ts";
 import { PANEL_ID } from "./panel-slots.ts";
 
