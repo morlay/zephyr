@@ -165,7 +165,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
 
   private readonly channel = inject(ContextAssembler);
 
-  private readonly skill = inject.optional(Skill);
+  private readonly skill = inject.optional(Skills);
 
   private readonly applied = new WeakMap<Agent, Applied>();
 
