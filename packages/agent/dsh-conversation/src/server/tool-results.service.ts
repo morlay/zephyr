@@ -7,9 +7,11 @@
 // 为什么拆成两行：wire 端点行要 `extends ToolResultsEndpoint`（组名与方法名从契约的原型链上取），
 // 而 `fromCordis(...)` 也是继承，不能同时继承。所以「装上游」在这里，「接 wire」在
 // `server/tool-results.endpoint.ts`。
-import SessionToolResults, {
-  type SessionToolResultValue,
-} from "@deepseek-ai/dsh-client-ui-trajectory";
+// 值引与类型引**分开两条**：值引这条只有 `SessionToolResults` 一个本地名，而它进了下面的
+// `fromCordis(...)` 实参——那正是「适配行值引必需」的豁免口径（`pnpm exec devkit audit` 的值面规则 1）。
+// 合成一条时那条 `import type` 的本地名也算进来，豁免的 `every()` 不成立，规则会把这条合法适配行判红。
+import SessionToolResults from "@deepseek-ai/dsh-client-ui-trajectory";
+import type { SessionToolResultValue } from "@deepseek-ai/dsh-client-ui-trajectory";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
