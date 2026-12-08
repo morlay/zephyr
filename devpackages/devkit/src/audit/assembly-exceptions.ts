@@ -112,7 +112,7 @@ export const EXCEPTED_BUNDLES: readonly AssemblyException[] = [
   },
   {
     target: "experimental/forge-bundle",
-    reason: "变更请求面板与 worktree 开关：本部署的变更面是自己的 `provideDeliverables()`",
+    reason: "变更请求面板与 worktree 开关：本部署的变更面由对话域整装入口的交付物段提供（`provideConversationServer()` 内部）",
   },
   {
     target: "experimental/im-bundle",
@@ -156,7 +156,7 @@ export const EXCEPTED_BUNDLES: readonly AssemblyException[] = [
   {
     target: "experimental/session-titles-bundle",
     reason:
-      "按新的人类提示刷新会话标题：本部署已装 `provideSessionTitle()` + `provideSessionTitleLlm()`",
+      "按新的人类提示刷新会话标题：本部署已装对话域整装入口的标题段（`provideConversationServer()` 内部）",
   },
   {
     target: "experimental/terminal-bundle",

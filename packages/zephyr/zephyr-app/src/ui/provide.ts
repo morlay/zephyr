@@ -2,7 +2,7 @@
 // ConfigForms → Locale → FileDrag → ShortcutsClient）。
 //
 // **投影读面不在链里**：「哪条宿主流喂投影」是域的事实（本仓的 `session/control` 中继在
-// `@morlay/dsh-conversation/ui` 的 `provideProjections()`）；框架只提供通用的 `ProjectionValueStore`。
+// `@morlay/dsh-conversation/ui` 的 整装入口内部）；框架只提供通用的 `ProjectionValueStore`。
 //
 // `Slots` 必须排在 `ResourcesClient` / `Access` 之前：`SlotContribution.onInit` 里就要往注册表里写
 // （`slots.effect`），那要求 `SlotsDefault` 的行 ctx 已经就位——清单顺序就是激活顺序，写反了是启动期报错。

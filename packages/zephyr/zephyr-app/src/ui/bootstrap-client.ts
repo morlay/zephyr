@@ -3,11 +3,11 @@
 // 应用自己的 `app-boot` 只需要按依赖顺序给出清单：
 //
 //   await bootstrapClient({ providers: [
-//     ...provideSettingHost(),        // 配置面：Locale / Theme 都要它
+//     ...provideConversationUi(),     // 会话域整装入口（配置面 Locale / Theme 也在其中）
 //     ...provideClientChain(),
 //     ...provideTheme(),
 //     ...provideLayout(),
-//     ...provideSessions(),           // 业务行
+//     ...provideConversationUi(),     // 业务行
 //   ] })
 //
 // —— 启动页、`UiRenderer.mount`、卸载顺序都在这里统一；装配顺序仍由清单决定（见 `client/provide.ts`）。
