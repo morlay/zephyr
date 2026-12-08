@@ -80,7 +80,10 @@ describe("session-rdb session query replacement", () => {
     const records = await ctx.sessionQuery.listSessions();
     const byId = new Map(records.map((record) => [String(record.header.id), record]));
     expect([...byId.keys()].sort()).toEqual(["live", "persisted"]);
-    expect(byId.get("live")).toMatchObject({ live: true, persisted: false });
+    // 上游 0.2.3 是「建会话即落盘」（发布序列 flush → enter → announce），所以 live 会话也已经有那一行：
+    // 两个标记都成立。它们量的仍是两件事（进程内有没有这一份 / 库里有不有那一行），只是不再互斥；
+    // 这条用例钉的是列表的去重与合并（同一 id 只出现一次，header 以 live 那份为准）。
+    expect(byId.get("live")).toMatchObject({ live: true, persisted: true });
     expect(byId.get("persisted")).toMatchObject({ live: false, persisted: true });
   });
 
