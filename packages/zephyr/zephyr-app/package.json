@@ -14,7 +14,6 @@
     "./package.json": "./package.json",
     "./contract": "./src/contract/index.ts",
     "./endpoint": "./src/endpoint/index.ts",
-
     "./testing": "./src/testing/index.ts",
     "./ui": "./src/ui/index.ts",
     "./ui/app-boot": "./src/ui/app-boot.ts",
@@ -35,7 +34,6 @@
         "types": "./dist/endpoint.d.mts",
         "default": "./dist/endpoint.mjs"
       },
-
       "./testing": {
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
@@ -78,6 +76,7 @@
     "@deepseek-ai/dsh-settings": "workspace:^",
     "@deepseek-ai/dsh-typert-protocol": "workspace:^",
     "@deepseek-ai/dsh-typert-registry": "workspace:^",
+    "@deepseek-ai/schemastery": "workspace:^",
     "@morlay/zephyr": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/api-logs": "^0.222.0",
