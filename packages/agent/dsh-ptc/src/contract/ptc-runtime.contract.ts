@@ -2,7 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { PtcProgramFormat, PtcRunRequest, PtcRunResult, PtcRunSpec } from "@deepseek-ai/dsh-ptc-runtime/src/types.ts";
-import type { SandboxMode } from "@morlay/dsh-sandbox/contract";
+import type { SandboxMode } from "@deepseek-ai/dsh-sandbox";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "ptcRuntime" })

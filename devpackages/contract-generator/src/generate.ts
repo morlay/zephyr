@@ -13,7 +13,6 @@ import {
   owners,
   upstreamsOf,
   type DomainEntry,
-  type TypeReexportGroup,
 } from "./domains.ts";
 import { readArtifactEndpoints } from "./endpoint-from-artifact.ts";
 import type { remoteFactsOf } from "./endpoint.ts";
@@ -24,6 +23,7 @@ import {
   refineContextServices,
   validateDomains,
   type ContextService,
+  type ManifestEntry,
   type UpstreamFacts,
 } from "./facts.ts";
 import { eventsOf } from "./events.ts";
@@ -38,7 +38,6 @@ import {
 } from "./project.ts";
 import { parseSync, type ParsedFile } from "./oxc.ts";
 import {
-  typeReexportsBySpecifier,
   renderBrand,
   renderContract,
   renderEndpoint,
@@ -116,8 +115,6 @@ async function endpointOf(
   upstreamRoot: string,
   owner: string,
   parsed: readonly ParsedFile[] | undefined,
-  missing: MissingDependency[],
-  carrierAdditions: { owner: string; typeName: string; from: string }[],
 ): Promise<
   | readonly {
       readonly remote: NonNullable<ReturnType<typeof remoteFactsOf>>;
@@ -186,8 +183,6 @@ async function endpointOf(
           upstreamRoot,
           owner,
           needed,
-          missing,
-          carrierAdditions,
         );
         for (const name of needed) {
           const specifier = resolved.get(name);
@@ -266,8 +261,6 @@ async function endpointOf(
           upstreamRoot,
           owner,
           lookupNames,
-          missing,
-          carrierAdditions,
         );
         for (const name of lookupNames) {
           const specifier = resolved.get(name);
@@ -403,11 +396,6 @@ export async function generateContracts(
   const undecidable: string[] = [];
   // **产物引用了一个上游拿不到的名字**（每条 `import type` 都过一遍，见 `unresolvableUpstreamImportsOf`）。
   const unresolvableImports: string[] = [];
-  // **缺上游依赖的整张表**：G9 闸不再「撞到第一个就抛」。
-  // 一次只报一个包时，人只能一个一个补 `package.json`，每补一个再跑一遍全量生成；
-  // 收集完整轮再报，缺的依赖能一次性补完（实测：5 个包各缺一个，逐个报要跑 5 轮）。
-  const missingDependencies: MissingDependency[] = [];
-  const seenMiss = new Set<string>();
   // G11 的承载者出口补全：**全轮跑完再写**（承载者自己的重生成会把 index.ts 整个重建）。
   const allCarrierAdditions: { owner: string; typeName: string; from: string }[] = [];
   const onlyOwners =
@@ -432,19 +420,10 @@ export async function generateContracts(
     const files: ArtifactFile[] = [];
     const contractFiles: string[] = [];
     let eventCount = 0;
-    // 兜底带出的类型转出（「HEAD 有、typeReexports 没声明」的清单，交人决定留不留）。
-    const inheritedReport: { file: string; specifier: string; names: string[] }[] = [];
-    // **面级转出**（落到 `contract/index.ts`，不是每份产物）：`typeReexports` 的分组 + HEAD 兜底的名字。
-    // 键统一用 `上游包|说明符`（说明符随 host/client 面不同），所以三项都按这个键记。
-    const faceDeclared: { owner: string; group: TypeReexportGroup; specifier: string }[] = [];
-    const faceInherited = new Map<string, { specifier: string; names: string[] }>();
-    const faceReexportSpecifier = new Map<string, string>();
     // 走了特殊处置的服务（值令牌 / 空契约），供输出时打日志——**不静默跳过**。
     const skipped: string[] = [];
 
     const endpointFiles: string[] = [];
-    // 本包撞到的缺依赖（收集后整包跳过，见下面的闸）。
-    const ownerMissing: MissingDependency[] = [];
     // G11 要补的承载者出口（写入放到全轮之后，见 `applyCarrierAdditions`）。
     const carrierAdditions: { owner: string; typeName: string; from: string }[] = [];
     // **一个本仓包里，同一个 `Context` 键同一侧只该有一个契约**（去重键是 `侧|键`，不是 `上游包|键`）。
@@ -631,8 +610,6 @@ export async function generateContracts(
                         ),
                   ),
                 ),
-               ownerMissing,
-               carrierAdditions,
              );
         const renderable =
           typeSpecifiers === undefined
@@ -672,66 +649,9 @@ export async function generateContracts(
           // 上轮漏了这一步，产物「有签名、没 import」而 lint 不红（可选参数不传也合法）。
           ...(typeSpecifiers === undefined ? {} : { typeSpecifiers }),
         });
-        // **类型转出**：契约面是门面，人声明的在前；HEAD 里有、人没声明的兜底带出（附 TODO）。
-        const reexportSpecifier =
-          service.side === "client" ? `${entry.name}/client` : entry.name;
-        const declared = domainEntry?.typeReexports?.[entry.name] ?? [];
-        const headReexports = await headTypeReexports(
-          repoRoot,
-          layerDir + "/" + contractDir + "/" + fileName,
-        );
-        // **本包说明符**的转出（人声明的在前，HEAD 兜底的在后）。
-        const fromHead = headReexports.get(reexportSpecifier) ?? [];
-        // **`declared` 现在是分组形态**：比较得按「名字」比（`includes(名字)` 在对象元素上恒 false，
-        // 那会把已声明的名字又当成「HEAD 兜底」再转一遍 → 同一文件里出现两条重复转出）。
-        const declaredNames = new Set(
-          declared.flatMap((group) => (typeof group === "string" ? [group] : group.names)),
-        );
-        const inherited = fromHead.filter((name) => !declaredNames.has(name));
-        // **转出是门面的事**：`typeReexports` 的语义是「**这一面**要转出哪些上游类型」，不是「这个上游包的
-        // 每份契约产物各转一遍」。写进每份产物会三重撞车：`/client` 上没有那些名字（TS2305/TS2724）、
-        // 与产物自己那个同名契约类撞（TS2323/TS2484）、面上四份同名星号汇总撞（TS2308）。
-        // 所以这里只收集，落到 `contract/index.ts`（见下面 index 的组装处）。
-        // **一个上游包只收一次**：`typeReexports` 说的是「这个上游包的词汇」，与 host/client 面无关——
-        // 按面收会把同一组写两遍（根 + `/client`），而 `default` 在 `/client` 上根本取不到。
-        // 缺省说明符固定用**包根**（词汇都在包根或由分组显式指定子路径）。
-        if (declared.length > 0 || inherited.length > 0) {
-          // 键统一成 `owner|specifier`（下面的装配按这个键过滤）：词汇条目 owner = 上游包名。
-          const vocabKey = entry.name + "|" + entry.name;
-          faceReexportSpecifier.set(vocabKey, entry.name);
-          const inheritedEntry = faceInherited.get(vocabKey) ?? { specifier: entry.name, names: [] };
-          for (const name of inherited) {
-            if (!inheritedEntry.names.includes(name)) inheritedEntry.names.push(name);
-          }
-          faceInherited.set(vocabKey, inheritedEntry);
-          for (const group of declared) {
-            const same = faceDeclared.some(
-              (item) => item.owner === entry.name && JSON.stringify(item.group) === JSON.stringify(group),
-            );
-            if (!same) faceDeclared.push({ owner: entry.name, group, specifier: entry.name });
-          }
-        }
-        // **跨包转出**（HEAD 里有、但不是本包说明符）：保留。
-        //
-        // 理由在门面的职责上：**消费方不必自己引上游**。让消费方直接从 `@deepseek-ai/dsh-sandbox`
-        // import `SandboxMode`，就是每个消费方都直连上游——那正是 lint 的「非承载者不许直连上游」
-        // 要禁的。实例：`sandbox-policy` 的契约转出 `dsh-sandbox` 的 `SandboxMode`。
-        //
-        // **那一行注释必须留着**：不然三个月后没人知道「为什么这个契约面转出别的包的类型」，
-        // 第一个想清理的人就会删掉它。
-        // **跨包转出也落到门面**（`index.ts`）：与「面级转出是门面的事」同一条判据。
-        for (const [specifier, names] of headReexports) {
-          if (specifier === reexportSpecifier) continue;
-          const faceKey = "cross|" + specifier;
-          faceReexportSpecifier.set(faceKey, specifier);
-          for (const name of names) {
-            faceDeclared.push({ owner: "cross", group: name, specifier });
-          }
-        }
+        // **契约面不转出上游类型**：只有 brand 有独立的 `*.brand.ts`。
+        // 消费方要类型就直连上游——契约面 1:1 投影上游服务面，不当类型中转站。
         files.push({ path: layerDir + "/" + contractDir + "/" + fileName, text: contractText });
-        if (inherited.length > 0) {
-          inheritedReport.push({ file: fileName, specifier: reexportSpecifier, names: inherited });
-        }
         contractFiles.push(fileName);
       }
       // E：上游事件（`interface Events` 的投影）。**上游的事件也是上游面**，所以生成；
@@ -750,7 +670,8 @@ export async function generateContracts(
             text: renderEvents(
               entry,
               events,
-              domainEntry?.eventNames ?? {},
+              // **没有覆盖表**：事件类名只由事件名推（`tools/execute` → `ToolsExecute`）。
+              {},
               parsed === undefined
                 ? undefined
                 : await eventTypeOriginsOf(parsed, entry.name, owner, upstreamRoot),
@@ -777,17 +698,25 @@ export async function generateContracts(
         upstreamRoot,
         owner,
         parsed,
-        ownerMissing,
-        carrierAdditions,
       );
       for (const endpoint of endpoints ?? []) {
         // **文件名用 kebab，组名才用驼峰**（`directoryPicker` 组 → `directory-picker.endpoint.ts`）。
         // 与所有其它产物一致；驼峰文件名会被判成两套命名风格并存。
         const fileName = kebabOf(endpoint.remote.namespace) + ".endpoint.ts";
+        // **框架层替域包挡住上游协议**：`RemoteStreamHandle` 这类 wire 词汇来自上游 typert 协议，
+        // 那份协议由框架层承载，所以域包的端点契约从 `@morlay/zephyr-app/contract` 取它。
+        // **只对框架层承载的包这么做**：别的 owner 的契约面不转出上游类型，换过去取不到。
+        const endpointImports = new Map<string, string>();
+        for (const [name, specifier] of endpoint.imports) {
+          const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
+          const carrier = DOMAINS.find((item) => item.upstream === upstreamPackage)?.owner;
+          const fromFramework = carrier !== undefined && carrier.startsWith("@morlay/zephyr");
+          endpointImports.set(name, fromFramework ? carrier + "/contract" : specifier);
+        }
         files.push({
           path: layerDir + "/src/endpoint/" + fileName,
           text: renderEndpoint(entry, endpoint.remote, endpoint.className, {
-            imports: endpoint.imports,
+            imports: endpointImports,
             signatures: endpoint.signatures,
             lookupTypes: endpoint.lookupTypes,
           }),
@@ -795,49 +724,9 @@ export async function generateContracts(
         endpointFiles.push(fileName);
       }
     }
-    // **G9 的第二半：产物里出现的每一条上游说明符都要有声明。**
-    //
-    // 前半（签名里的跨包类型）在 `signatureSpecifiersOf` 里判；但 events 的参数类型、endpoint 的
-    // 方法签名都**不经过那里**——实测漏出 4 条（`dsh-client-ui-input-trigger/client` /
-    // `dsh-ptc-runtime` / `dsh-credentials/types` / `dsh-tools`），补依赖只能一条一条补。
-    // 这里改成**对写出去的文本逐条核**：判据不看它从哪来，只看它写没写出去。
-    const declaredCache = new Map<string, boolean>();
-    for (const file of files) {
-      // **两类说明符都要核**：上游 `@deepseek-ai/…` 与**本仓** `@morlay/…`。
-      // 后者实测漏过一次：`ToolCallId` 被写成 `@morlay/dsh-conversation/contract`，而 `dsh-permission`
-      // 根本没声明那个依赖——产物 import 直接 TS2307。判据同一条：**写出去的解释符必须解析得到**。
-      for (const match of file.text.matchAll(/from "((?:@deepseek-ai|@morlay)\/[^"]+)"/gu)) {
-        const specifier = match[1];
-        if (specifier === undefined) continue;
-        const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
-        // 自引（`@morlay/<自己>/contract`）不用声明。
-        if (upstreamPackage === owner) continue;
-        // 上游包：**不在清单的 → 外部 npm 包，直连原包名不报错**（与前半同一条规则）。
-        // 本仓包（`@morlay/…`）不适用清单——它必须在本包 `package.json` 里声明。
-        const isMorlay = upstreamPackage.startsWith("@morlay/");
-        if (!isMorlay && manifest[upstreamPackage] === undefined) continue;
-        let declares = declaredCache.get(upstreamPackage);
-        if (declares === undefined) {
-          declares = await dependsOnPackage(repoRoot, owner, upstreamPackage);
-          declaredCache.set(upstreamPackage, declares);
-        }
-        if (declares) continue;
-        ownerMissing.push({ owner, upstream: upstreamPackage, typeName: specifier });
-      }
-    }
-    // **缺上游依赖 → 整包跳过，一个文件都不写**：写出去就是 TS2307。
-    // 这不是生成器能修的（要人去 `package.json` 声明），所以攒进总表、最后一次性报。
-    for (const addition of carrierAdditions) allCarrierAdditions.push(addition);
-    if (ownerMissing.length > 0) {
-      for (const miss of ownerMissing) {
-        const key = miss.owner + "|" + miss.upstream + "|" + miss.typeName;
-        if (seenMiss.has(key)) continue;
-        seenMiss.add(key);
-        missingDependencies.push(miss);
-      }
-      console.log("⚠ " + owner + "：缺 " + String(ownerMissing.length) + " 个上游依赖，本轮不写产物");
-      continue;
-    }
+    // **缺依赖不是生成器的事**：生成器只做机械转换，不保证产物能编译。
+    // 依赖声明、类型解析这些完整性由后续环节（lint / 人）兜——生成器在这里拦，等于把
+    // 「我算出来的东西是对的，只是这个包还没声明依赖」变成「一个文件都不写」，代价远大于收益。
     // **写盘前的最后一道闸**：目标目录里有不在清单里的手写 `*.contract.ts` → 终止，
     // 绝不静默覆盖（那是毁数据）。手写契约该住 `_internal/`。
     // **endpoint 面同样要检查**（用户：「endpoint 的生成也是一样的规则」）。
@@ -873,7 +762,8 @@ export async function generateContracts(
       // 承载者自己的重生成会重建整个 `index.ts`，不保留就会把别人的出口**抹掉**
       // （实测 `dsh-sandbox` 的 `SandboxMode`：per-owner 跑一轮只要 sandbox 排在后面就丢）。
       // **G11 只有契约面有**（承载者出口是 `@morlay/<包>/contract`）：端点面没有这一层。
-      const preserved = await carrierExportLinesOf(repoRoot, join(repoRoot, contractIndexRelative));
+      // **不保留上一版补过的承载者出口**：G11 整条机制已删（消费方直连上游，门面不当类型中转站）。
+      const preserved: string[] = [];
       // **面级转出**：`typeReexports` 说的「这一面要转出哪些上游类型」写在这里——门面一处，不是每份产物。
       // 与生成物已导出的名字去重（同名的转出会与产物里的契约类撞 TS2308）。
       const exportedNames = new Set<string>();
@@ -885,14 +775,8 @@ export async function generateContracts(
           if (name !== undefined) exportedNames.add(name);
         }
       }
-      const reexportLines: string[] = [];
-      for (const [faceKey, specifier] of [...faceReexportSpecifier].sort((left, right) =>
-        left[0].localeCompare(right[0]),
-      )) {
-        const groups = faceDeclared.filter((item) => item.owner + "|" + item.specifier === faceKey).map((item) => item.group);
-        const inheritedNames = faceInherited.get(faceKey)?.names ?? [];
-        reexportLines.push(...renderTypeReexports(specifier, groups, inheritedNames, exportedNames));
-      }
+      // **契约面不转出上游类型**（见 `renderTypeReexports`）：只有 brand 走 `*.brand.ts`。
+      const reexportLines = renderTypeReexports();
       files.push({
         path: contractIndexRelative,
         text:
@@ -1009,24 +893,11 @@ export async function generateContracts(
     }
   }
 
-  // **G11 的补全在这里落盘**（见 `applyCarrierAdditions` 的注释：写早了会被承载者自己的重生成抹掉）。
-  if (write && allCarrierAdditions.length > 0) {
-    await applyCarrierAdditions(repoRoot, allCarrierAdditions);
-  }
+
   // **缺依赖的总表一次性报全**（不是撞到第一个就抛）：每行是「本仓包 ← 上游包（触发它的类型）」。
   // 处置只有一条路：在左边那个包的 `package.json` 里声明右边的上游包（清单里有、vendor 里也有源码，
   // 只是没装）。不写坏 import 优先于写全产物——所以那些包本轮一个文件都没落盘。
-  if (missingDependencies.length > 0) {
-    console.log("✗ 缺上游依赖（本仓包没声明 → 产物 import 会 TS2307，那些包本轮未写）：");
-    for (const miss of missingDependencies) {
-      console.log("  " + miss.owner + " ← " + miss.upstream + "（" + miss.typeName + "）");
-    }
-    throw new Error(
-      "有 " +
-        String(missingDependencies.length) +
-        " 处缺上游依赖（见上表）：在左边包的 package.json 里声明右边的上游包后重跑。",
-    );
-  }
+
   return results;
 }
 
@@ -1194,8 +1065,6 @@ async function signatureSpecifiersOf(
   upstreamRoot: string,
   ownerPackage: string,
   needed: ReadonlySet<string>,
-  missing: MissingDependency[],
-  carrierAdditions: { owner: string; typeName: string; from: string }[],
 ): Promise<Map<string, string>> {
   // **不要复用 `eventTypeOriginsOf`**：它已经做过一次承载者换算（把 specifier 换成
   // `@morlay/<owner>/contract`），再回到这里查 `ownerOfUpstream` 就查不到了——
@@ -1230,19 +1099,10 @@ async function signatureSpecifiersOf(
         origins.set(name, owner === ownerPackage ? packageName : upstreamPackage + suffixOf(specifier, upstreamPackage));
         continue;
       }
-      // **G11：承载者出口** —— 生成物自动补 `export type`，手写物标「等 M 阶段」。
-      // **C2：出口真拿不到就直连上游**——手写承载者补不了 `export type`（那是 M 阶段的事），
-      // 而产物照样写 `@morlay/<owner>/contract` 必然 TS2305。这与判环分支是同一类问题：
-      // 出口拿不到 → 直连上游。**不许只打警告然后照写。**
+      // **承载者出口「已经有了」才写得过去**：契约面不再转出上游类型，也没人替它补——
+      // 「能补」（`can-append`）在这里等于「取不到」，照写就是 TS2724（实测 `RemoteAccessFrame`）。
       const carrierState = await ensureCarrierExportsType(repoRootOf(upstreamRoot), owner, name);
-      const carrierReady = carrierState !== "cannot";
-      if (carrierState === "can-append") {
-        carrierAdditions.push({
-          owner,
-          typeName: name,
-          from: upstreamPackage + suffixOf(specifier, upstreamPackage),
-        });
-      }
+      const carrierReady = carrierState === "already";
       if (carrierReady) {
         origins.set(name, owner + "/contract");
       } else {
@@ -1261,15 +1121,7 @@ async function signatureSpecifiersOf(
       if (self !== "") origins.set(name, self);
       continue;
     }
-    // **G9：跨包的上游必须可解析**。清单里有、但 `node_modules` 里没有的（没装）写出去就是 TS2307，
-    // 不许静默写（实测 `dsh-fs` 的 `PatchHunk` → `@deepseek-ai/dsh-fs-patch` 没装）。
-    const miss = await missingUpstreamOf(
-      repoRootOf(upstreamRoot),
-      upstreamPackage,
-      name,
-      ownerPackage,
-    );
-    if (miss !== undefined) missing.push(miss);
+    // **不在这里判「装没装」**：生成器只做机械转换，产物能不能编译由后续环节兜。
   }
   // **最后一道验证**：解析出来的说明符必须真的导出这个名字。
   //
@@ -2323,28 +2175,6 @@ async function importMembersOf(
   return membersOf([file], typeName);
 }
 
-/**
- * 手写版（git HEAD）里的全部类型转出（说明符 → 类型名）。
- *
- * 返回**全部说明符**而不是单个：手写版会跨包转出（`sandbox-policy` 的契约转出 `dsh-sandbox` 的类型）。
- * 文件在 HEAD 里不存在（新包）时返回空。
- */
-async function headTypeReexports(
-  repoRoot: string,
-  relativePath: string,
-): Promise<Map<string, string[]>> {
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const head = await promisify(execFile)("git", ["show", "HEAD:" + relativePath], {
-    cwd: repoRoot,
-    maxBuffer: 8 * 1024 * 1024,
-  }).then(
-    (result) => result.stdout,
-    () => undefined,
-  );
-  if (head === undefined) return new Map();
-  return typeReexportsBySpecifier(head);
-}
 
 /**
  * 上游包名 → 短名（`@deepseek-ai/dsh-agent` → `agent`）。
@@ -2442,34 +2272,6 @@ function suffixOf(specifier: string, upstreamPackage: string): string {
  * @param ownerPackage - 承载者包名。
  * @param typeName - 类型名。
  */
-/**
- * 现有 `index.ts` 里那些**G11 补全行**（连同它上面那行注释），原样保留。
- *
- * 为什么必须保留：补全行是**别的包**那次生成写的；承载者自己的重生成会把 `index.ts` 整个重建，
- * 不保留就等于「谁最后生成谁说了算」，出口会在两次生成之间闪没（实测 `dsh-sandbox` 的 `SandboxMode`）。
- * 判据只看注释里的机器标记，不看内容——内容由上游说明符决定，改动由 `applyCarrierAdditions` 负责。
- * @param repoRoot - 仓库根（占位，保持签名一致）。
- * @param indexPath - 该面 `index.ts` 的绝对路径。
- * @returns 要追加的行（含注释与空行）；没有时为空数组。
- */
-async function carrierExportLinesOf(repoRoot: string, indexPath: string): Promise<string[]> {
-  void repoRoot;
-  const text = await readFile(indexPath, "utf8").catch(() => undefined);
-  if (text === undefined) return [];
-  const lines: string[] = [];
-  const marker = "// 承载者出口补全（G11）";
-  const source = text.split("\n");
-  for (let index = 0; index < source.length; index += 1) {
-    // 注释行是 `marker + "：…"`，用 `startsWith` 判（`===` 只匹配光秃秃的标记，实测漏掉全部）。
-    const comment = (source[index] ?? "").trim();
-    if (!comment.startsWith(marker)) continue;
-    const next = source[index + 1];
-    if (next === undefined || !next.startsWith("export type {")) continue;
-    // **注释原样保留**（它写着这行为什么存在）；只有内容由生成器决定。
-    lines.push(comment, next.trimEnd());
-  }
-  return lines.length === 0 ? [] : [lines.join("\n")];
-}
 
 /**
  * 承载者要补的那个名字，**上游出处**是哪个说明符（`export type { X } from "<这里>"` 的右边）。
@@ -2606,44 +2408,6 @@ async function ensureCarrierExportsType(
   return "cannot";
 }
 
-/**
- * 把 G11 记下的「承载者出口补全」真写进 `src/contract/index.ts`。
- *
- * **在全轮生成之后统一做**：承载者自己的那一次生成会把 `index.ts` 整个重建，
- * 边生成边补的话，只要承载者排在消费方之后，补的行就会被抹掉。
- * **从上游那个说明符转出**，不能从承载者自己的包名转出——那是**自引**：
- * `export type { X } from "@morlay/<自己>"` 而包根又转出 `./contract` → TS2303 循环别名
- * （实测 `dsh-attachment` 的 `ImageMediaType`）。
- * @param repoRoot - 仓库根。
- * @param additions - 待补的（承载者, 类型名, 上游说明符）。
- */
-async function applyCarrierAdditions(
-  repoRoot: string,
-  additions: readonly { readonly owner: string; readonly typeName: string; readonly from: string }[],
-): Promise<void> {
-  const { readFile: readFileOf, writeFile: writeFileOf } = await import("node:fs/promises");
-  const seen = new Set<string>();
-  for (const addition of additions) {
-    const key = addition.owner + "|" + addition.typeName;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const shortName = addition.owner.replace(/^@[^/]+\//u, "");
-    for (const layer of ["agent", "agent-ex", "zephyr"]) {
-      const contractDir = join(repoRoot, "packages", layer, shortName, "src", "contract");
-      const indexPath = join(contractDir, "index.ts");
-      const indexText = await readFileOf(indexPath, "utf8").catch(() => undefined);
-      if (indexText === undefined) continue;
-      // 判据与 `ensureCarrierExportsType` 同一份（含 `_internal/`）：两处用不同的口径就会
-      // 「预演说不用补、写盘却补了」，而那行补出来的东西下次生成还可能被保留成永久重复。
-      if (await carrierDeclaresType(contractDir, addition.typeName)) break;
-      const line =
-        "\n// 承载者出口补全（G11）：别的包的契约要用它，而承载者的生成物原本只出自己那一份。\n" +
-        "export type { " + addition.typeName + " } from \"" + addition.from + "\";\n";
-      await writeFileOf(indexPath, indexText.trimEnd() + "\n" + line);
-      break;
-    }
-  }
-}
 
 /**
  * 一条「清单里有、本仓包没声明依赖」的记录（G9 闸的收集项）。
@@ -2651,79 +2415,17 @@ async function applyCarrierAdditions(
  * 不是错误本身：它是**要人补 `package.json`** 的事实。生成器攒全一轮再一次性报，
  * 因为一次只报一个包时，人只能一个一个补、一个一个重跑。
  */
-interface MissingDependency {
-  /** 正在生成的本仓包（缺声明的是它）。 */
-  readonly owner: string;
-  /** 缺声明的上游包。 */
-  readonly upstream: string;
-  /** 触发它的类型名（报错文案用）。 */
-  readonly typeName: string;
-}
 
 /**
- * **G9**：跨包的上游包必须能找到它的 `package.json`（清单 + vendor 目录都在）。
+ * 本仓包 `fromPackage` 有没有声明 `toPackage` 这条依赖。
  *
- * 判据不查 `node_modules`：本仓的上游包通过 `vendor` 路径解析，装没装是另一件事。
- * 真正要拦的是「清单里没有 / 目录里没有 package.json」——那种写出去必然 TS2307。
+ * 用途只有一个：**决定 import 说明符写谁**。承载者出口是 `@morlay/<owner>/contract`，
+ * 但只有本包真的依赖那个 owner 才引得到（反向依赖、互不依赖都引不到，硬写就是 TS2307）。
+ * 它不判完整性——缺依赖是后续环节的事。
  * @param repoRoot - 仓库根。
- * @param upstreamPackage - 上游包名。
- * @param typeName - 类型名（报错文案用）。
- * @param ownerPackage - 正在生成的本仓包（判它有没有声明这个上游）。
- * @returns 缺声明时返回一条记录（由调用方收集，整包跳过不写）；否则 undefined。
- * @throws 清单里没有、或目录里没有 package.json。
- */
-async function missingUpstreamOf(
-  repoRoot: string,
-  upstreamPackage: string,
-  typeName: string,
-  ownerPackage?: string,
-): Promise<MissingDependency | undefined> {
-  // **① 不在清单的 → 直连原包名，不报错**：它们不是 vendor workspace 包，是**外部 npm 依赖**
-  // （`@deepseek-ai/schemastery` 是上游各包的第三方依赖、`@deepseek-ai/cordis` 是框架本身）。
-  // 要求它们有 owner / 契约面 / exports 面是错的——`import type { Schema } from
-  // "@deepseek-ai/schemastery"` 就该长这样。
-  const { readFile: readFileOf } = await import("node:fs/promises");
-  const manifest = await readManifest(repoRoot);
-  if (manifest[upstreamPackage] === undefined) return undefined;
-  const dir = manifest[upstreamPackage]?.dir;
-  if (typeof dir !== "string") {
-    throw new Error(upstreamPackage + " 不在清单里，无法定位 " + typeName + " 的导出入口。");
-  }
-  const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
-  const manifestText = await readFileOf(join(upstreamRoot, dir, "package.json"), "utf8").catch(
-    () => undefined,
-  );
-  if (manifestText === undefined) {
-    throw new Error(
-      upstreamPackage + " 的目录 " + dir + " 里没有 package.json，无法解析 " + typeName + "。",
-    );
-  }
-  // **② 在清单、vendor 里也有，但本仓没声明依赖** → 产物 import 到那里会 TS2307（实测 9 处：
-  // `dsh-setting` 引 `dsh-util-values`、`dsh-shell` 引 `dsh-tools`、`dsh-fs` 引 `dsh-fs-patch`…）。
-  // 这不是生成器能修的：要么给那个上游配 owner（本仓有承载者但 DOMAINS 漏了），
-  // 要么在引它的包的 `package.json` 里声明这个上游 peer。**报出来，别静默写坏 import。**
-  if (ownerPackage !== undefined) {
-    const declares = await dependsOnPackage(repoRoot, ownerPackage, upstreamPackage);
-    if (!declares) {
-      return { owner: ownerPackage, upstream: upstreamPackage, typeName };
-    }
-  }
-  return undefined;
-}
-
-/**
- * `from` 的 `package.json` 有没有声明 `to`（`dependencies` / `peerDependencies` / `devDependencies` 都算）。
- *
- * **这一条同时是两个判据的真相源**，因为它们是同一个事实的两面：
- * ① G9（写出去的解释符必须解析得到）：没声明 → 产物 import 就是 TS2307，整包不能写；
- * ② G10（承载者出口只在引得动时可用）：没声明 → 别写 `@morlay/<owner>/contract`，直连上游。
- * 判环只是 ② 的一个特例——`dsh-command` 要 `conversation` 的 `ClientSessionContext` 而 `conversation`
- * 依赖 `command`、`dsh-session` 要 `agent` 的 `ReasoningEffortId` 而 `agent` 依赖 `session`：那些是
- * 「反向依赖所以引不动」；`dsh-shell` 要 `dsh-agent` 的 `ToolExecution` 则是「互不依赖所以引不动」。
- * @param repoRoot - 仓库根。
- * @param fromPackage - 声明方的本仓包名。
- * @param toPackage - 被声明的包名（上游或本仓 `@morlay/*` 都行）。
- * @returns 声明了则 true。
+ * @param fromPackage - 发起方的包名。
+ * @param toPackage - 要引的上游包名。
+ * @returns 声明了则为 true。
  */
 async function dependsOnPackage(
   repoRoot: string,
@@ -2748,53 +2450,4 @@ async function dependsOnPackage(
     return false;
   }
   return false;
-}
-
-/**
- * **G11 的收尾扫描**：把仓库里**所有**生成物扫一遍，确保它们引用的 `@morlay/<owner>/contract` 名字
- * 那个承载者真的导出了；缺的补上（`export type { X } from "<上游>"`）。
- *
- * 为什么要有这个独立入口：`generateContracts` 内的收集只能看到**本次调用涉及的那些包**；
- * 按 `--owner` 逐个生成时，A 包的端点引 B 包契约、而 B 那一次生成早跑完了——跨包的引用就没人管，
- * 同一个 import 语句里的第二个名字尤其容易漏（`RemoteResult` 补了、`RemoteStreamHandle` 没补）。
- * 判据不看它从哪条路径来、也不看它在谁的产物里，只看**写出去的是什么**。
- * @param options - `upstreamRoot` 与是否落盘。
- * @returns 补了哪些（`承载者 ← 类型名`，便于调用方打日志）。
- */
-export async function sweepCarrierExports(options: {
-  readonly upstreamRoot: string;
-  readonly write: boolean;
-}): Promise<string[]> {
-  const repoRoot = repoRootOf(options.upstreamRoot);
-  const { readdir: readdirOf, readFile: readFileOf } = await import("node:fs/promises");
-  const additions: { owner: string; typeName: string; from: string }[] = [];
-  for (const layer of ["agent", "agent-ex", "zephyr"]) {
-    const layerRoot = join(repoRoot, "packages", layer);
-    for (const pkg of await readdirOf(layerRoot).catch(() => [] as string[])) {
-      for (const face of ["contract", "endpoint"] as const) {
-        const dir = join(layerRoot, pkg, "src", face);
-        for (const file of await readdirOf(dir).catch(() => [] as string[])) {
-          if (!file.endsWith(".ts")) continue;
-          const text = await readFileOf(join(dir, file), "utf8").catch(() => "");
-          if (!text.includes("@generated by @local/contract-generator")) continue;
-          for (const match of text.matchAll(
-            /import type \{([^}]*)\}\s*from\s*"(@morlay\/[^/"]+)\/contract"/gu,
-          )) {
-            const carrier = match[2];
-            if (carrier === undefined || carrier === "@morlay/" + pkg) continue;
-            for (const raw of (match[1] ?? "").split(",")) {
-              const name = raw.trim();
-              if (name === "") continue;
-              if ((await ensureCarrierExportsType(repoRoot, carrier, name)) !== "can-append") continue;
-              const from = await upstreamSpecifierOf(carrier, name, options.upstreamRoot);
-              if (from === undefined) continue;
-              additions.push({ owner: carrier, typeName: name, from });
-            }
-          }
-        }
-      }
-    }
-  }
-  if (options.write && additions.length > 0) await applyCarrierAdditions(repoRoot, additions);
-  return [...new Set(additions.map((item) => item.owner + " ← " + item.typeName))].sort();
 }

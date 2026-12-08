@@ -51,7 +51,7 @@ export interface UpstreamFacts {
 }
 
 /** `package-exports.json` 的形状（只声明用到的字段）。 */
-interface ManifestEntry {
+export interface ManifestEntry {
   readonly dir?: unknown;
   /** `installed` / `uninstalled` / `superseded` / `excluded` / `not-in-workspace`（清单预计算）。 */
   readonly usage?: unknown;

@@ -4,8 +4,8 @@
 import type { JobKillValue } from "@deepseek-ai/dsh-api-job-controller/client";
 import type { JobsSource } from "@deepseek-ai/dsh-api-job-controller/src/client/model.ts";
 import type { JobId } from "@deepseek-ai/dsh-jobs/types";
+import type { RemoteResult } from "@deepseek-ai/dsh-typert-protocol/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
-import type { RemoteResult } from "@morlay/zephyr-app/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "jobs" })

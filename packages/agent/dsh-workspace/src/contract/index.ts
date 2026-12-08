@@ -6,5 +6,5 @@ export * from "./directory-picker.contract.ts";
 export * from "./workspace-controller.contract.ts";
 export * from "./workspace-files.contract.ts";
 export * from "./workspace-registry.contract.ts";
-export * from "./workspace.events.ts";
+export * as WorkspaceEvents from "./workspace.events.ts";
 export * from "./workspaces.contract.client.ts";

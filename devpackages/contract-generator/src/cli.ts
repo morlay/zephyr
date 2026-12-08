@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
- import { generateContracts, sweepCarrierExports } from "./generate.ts";
+ import { generateContracts } from "./generate.ts";
 
 // 预演 / 迁移用 CLI（**缺省不写产物**，只打印会生成什么）：
 //
@@ -14,15 +14,10 @@ import { resolve } from "node:path";
 const positional: string[] = [];
 const owners: string[] = [];
 let write = false;
-let g11 = false;
 for (let index = 2; index < process.argv.length; index += 1) {
   const argument = process.argv[index];
   if (argument === "--write") {
     write = true;
-    continue;
-  }
-  if (argument === "--g11") {
-    g11 = true;
     continue;
   }
   if (argument === "--owner") {
@@ -39,16 +34,6 @@ const [upstreamRoot, ...packages] = positional;
 if (upstreamRoot === undefined) {
   console.error("用法: cli.ts <upstreamRoot> [--write] [--owner <本仓包名>…] [上游包名…]");
   process.exit(1);
-}
-if (g11) {
-  // 只跑收尾（`--g11 --write`）：扫全仓生成物补承载者出口，不重新生成任何契约。
-  // **必须在 `generateContracts` 之前**：那个函数碰到「还没迁移完的包」会按手写冲突闸中止，
-  // 而收尾扫描与它无关。
-  const added = await sweepCarrierExports({ upstreamRoot: resolve(upstreamRoot), write });
-  if (added.length === 0) console.log("G11：没有要补的承载者出口");
-  for (const item of added) console.log("G11 补：" + item);
-  if (!write) console.log("（预演：没写盘，加 --write 才落）");
-  process.exit(0);
 }
 const artifacts = await generateContracts({
   upstreamRoot: resolve(upstreamRoot),

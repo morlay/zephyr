@@ -2,4 +2,4 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./fs.contract.ts";
-export * from "./fs.events.ts";
+export * as FsEvents from "./fs.events.ts";

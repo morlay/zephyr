@@ -2,8 +2,8 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./chat-file-mentions.contract.client.ts";
-export * from "./client-ui-conversation.events.ts";
-export * from "./client-ui-workspace.events.ts";
+export * as ClientUiConversationEvents from "./client-ui-conversation.events.ts";
+export * as ClientUiWorkspaceEvents from "./client-ui-workspace.events.ts";
 export * from "./conversation.contract.client.ts";
 export * from "./document-previews.contract.client.ts";
 export * from "./file-actions.contract.client.ts";

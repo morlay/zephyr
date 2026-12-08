@@ -4,8 +4,8 @@
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { AgentTerminal, AgentTerminalRequest } from "@deepseek-ai/dsh-api-terminal-controller/src/agent.ts";
 import type { TerminalCreateRequest, TerminalEnvironment, TerminalFrame, TerminalInput, TerminalRetentionFrame, TerminalScreenPage, TerminalScreenRequest, TerminalShell, WebTerminalId, WebTerminalInfo } from "@deepseek-ai/dsh-api-terminal-controller/types";
+import type { RemoteStream } from "@deepseek-ai/dsh-typert-protocol/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
-import type { RemoteStream } from "@morlay/zephyr-app/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "terminalController" })

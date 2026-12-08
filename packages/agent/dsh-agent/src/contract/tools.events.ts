@@ -5,14 +5,14 @@ import type { PostToolDecision, PreToolDecision, ToolDispatchExecution, ToolExec
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `tools/change`（@mode waterfall）。 */
-export class ToolChange extends EventEmitter {
+export class ToolsChange extends EventEmitter {
   constructor() {
     super("tools/change");
   }
 }
 
 /** 上游 `tools/execute`（@mode waterfall）。 */
-export class ToolExecute extends EventEmitter<[ToolDispatchExecution], Promise<ToolExecutionResult>> {
+export class ToolsExecute extends EventEmitter<[ToolDispatchExecution], Promise<ToolExecutionResult>> {
   constructor() {
     super("tools/execute");
   }

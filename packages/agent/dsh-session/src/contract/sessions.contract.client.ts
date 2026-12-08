@@ -6,8 +6,8 @@ import type { AgentContext, SessionBinding, SessionFace, SessionListState, Sessi
 import type { ObservableSnapshot } from "@deepseek-ai/dsh-client-store/src/client/contract.ts";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type { SubagentAddress } from "@deepseek-ai/dsh-subagent/client";
+import type { RemoteResult } from "@deepseek-ai/dsh-typert-protocol/types";
 import type { WorkspaceId } from "@deepseek-ai/dsh-workspace/types";
-import type { RemoteResult } from "@morlay/zephyr-app/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessions" })

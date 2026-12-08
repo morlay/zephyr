@@ -2,8 +2,8 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SettingsDocumentOpenValue } from "@deepseek-ai/dsh-api-settings-controller/types";
+import type { SettingsDescribeValue, SettingsNamespaceView, SettingsPathOpView } from "@deepseek-ai/dsh-settings/types";
 import type { JsonValue } from "@deepseek-ai/dsh-util-values";
-import type { SettingsDescribeValue, SettingsNamespaceView, SettingsPathOpView } from "@morlay/zephyr-app/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "settingsController" })

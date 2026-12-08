@@ -2,7 +2,7 @@
 // do not edit —— 事件由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Session } from "@deepseek-ai/dsh-session";
-import type { SessionEvent } from "@deepseek-ai/dsh-session/types";
+import type { SessionEvent as SessionEventPayload } from "@deepseek-ai/dsh-session/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `session/created`（@mode emit）。 */
@@ -20,7 +20,7 @@ export class SessionDisposed extends EventEmitter<[Session]> {
 }
 
 /** 上游 `session/event`（@mode emit）。 */
-export class SessionEventAppended extends EventEmitter<[Session, SessionEvent]> {
+export class SessionEvent extends EventEmitter<[Session, SessionEventPayload]> {
   constructor() {
     super("session/event");
   }
