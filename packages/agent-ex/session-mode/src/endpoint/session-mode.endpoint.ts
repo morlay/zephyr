@@ -2,7 +2,9 @@
 //
 // 两端共用同一份声明：宿主侧实现它（`server/`），浏览器侧按消费它（`ui/` 的 `@RemoteClient()`）。
 // **不继承 `RemoteClientBase`**：那个基类带 `inject(Remote)`，而 `Remote` 只有浏览器侧有。
-import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/ui";
+// 契约面（`/contract`）而不是浏览器半那个桶（`/ui`）：端点面属宿主半，引 `/ui` 会把上游 client UI 行
+// 与它们的 CSS 一路拖进宿主进程（同 `session-rdb` 的 `session-admin.endpoint.ts`）。
+import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import type {
   SessionModeActiveState,
