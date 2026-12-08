@@ -55,7 +55,12 @@ export async function createSessionOf<T extends { readonly sessionData: SessionD
           at: options.at ?? SessionSeq(options.forkFrom.seq - 1),
           ...(options.meta === undefined ? {} : { meta: options.meta }),
         });
-  const session = Session.fromData(data, { mode: "create" });
+  // 投影解释器按 store 登记的那一份传进去：`Session` 在构造时就要用它折消息（缺了会在 append
+  // 需要投影的事件时抛「requires a message projection」）。
+  const session = Session.fromData(data, {
+    mode: "create",
+    projections: ctx.sessions.messageProjections,
+  });
   await data.flush();
   ctx.sessions.enter(session);
   ctx.sessions.announce(session);
