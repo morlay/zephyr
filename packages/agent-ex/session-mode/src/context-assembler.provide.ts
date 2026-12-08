@@ -2,7 +2,7 @@
 // 工作区指令与技能目录走官方行，不经这里；本行只管"装配结果上换文本 / 丢文本 / 把降级的改到 reminder 里"。
 import type { Agent } from "@morlay/dsh-agent/contract";
 import type { AssembledSection } from "@morlay/dsh-agent/contract";
-import { SystemPrompt } from "@morlay/dsh-agent";
+import { SystemPrompt } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/zephyr";
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import { ContextAssemblerDefault } from "./context-assembler.service.ts";

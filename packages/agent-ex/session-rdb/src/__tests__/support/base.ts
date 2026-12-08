@@ -7,11 +7,13 @@
 // 为什么不用 `bootstrapApplication`：它总是**新起**一个 ctx，而 `src/__tests__` 的用例要先在同一个
 // ctx 上挂自己的插件（`ctx.plugin(Storage)` / `SessionTurnOutline` / `new TokenMeter(ctx)`）
 // 再把本包的行挂上去。两套装配的差别只有这一点，别的一律走这里。
+import { createSessionOf } from "@morlay/session-rdb/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { onTestFinished } from "vitest";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionStore } from "@morlay/dsh-session/contract";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { SessionStorePlugin } from "@morlay/dsh-session/server";
 import {
   createSessionContext,
@@ -20,8 +22,8 @@ import {
 import { persistenceOf, queryOf } from "./impl.ts";
 import { recordView } from "../../data/record.ts";
 import { SessionProjectionRegistry } from "@morlay/dsh-session/server";
-import { SessionProjectionStore, SessionQuery } from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionProjections, SessionQuery } from "@morlay/dsh-session/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { bootstrapApplication } from "@morlay/zephyr";
@@ -133,7 +135,7 @@ export interface MountedRows {
  * 等价于源 spec 的 `const ctx = new Context();`：**唯一**一处真 cordis ctx。
  *
  * 用直接构造（`new SessionStore(ctx)` 在构造里注册 `sessions`）而不是 `ctx.plugin`：后者异步生效，
- * 而用例在下一行就要 `ctx.sessions.create(...)`。
+ * 而用例在下一行就要 `await createSessionOf(ctx, ...)`。
  *
  * 返回的就是会话域 testing 面交出来的那份 ctx（同一份 `sessions` 保证）：本包**不再**加宽它——
  * 装配之后那几个服务由 {@link mountedContextOf} 确认，所以这里断言不出话。
@@ -200,7 +202,7 @@ function mountedContextOf(ctx: SessionTestContext, app: App): MountedContext {
   serviceOf(app, SessionPersistence, persistenceOf, "sessionPersistence");
   serviceOf(app, SessionQuery, queryOf, "sessionQuery");
   serviceOf(app, SessionDerivedStateRdb, identity, "sessionDerivedState");
-  serviceOf(app, SessionProjectionStore, identity, "sessionProjections");
+  serviceOf(app, SessionProjections, identity, "sessionProjections");
   // 会话存储走的是 ctx：`createCtx` 已经装过它，装配器因此**跳过**这一条值条目（宿主已有的服务不重复
   // 注册），令牌表里就没有它——只能按 ctx 那一格判。
   if (Reflect.get(ctx, "sessions") === undefined) {
@@ -405,13 +407,15 @@ export async function mountOnto(
       : (ctx.get("sessionProjections", false) ?? new SessionProjectionRegistry(ctx));
 
   const rows: RowEntry[] = [
-    { provide: SessionStore, useValue: sessionStore },
+    { provide: Sessions, useValue: sessionStore },
     ...(projections === undefined
       ? []
-      : [{ provide: SessionProjectionStore, useValue: projections }]),
+      : [{ provide: SessionProjections, useValue: projections }]),
     // 顺序 = 依赖：持久化最前（其余行都读它）；storage 接管紧随（它拿同一个库的句柄），
     // 检查点排在接管之后（检查点行与 KV 域落同一个库）。
     SessionPersistenceRdb,
+    // 数据面那一格（`ctx.sessionData`）：造会话的三步里第一格，落盘行起来之后才装得上。
+    SessionDataDefault,
     ...(ctx.get("storage", false) === undefined ? [] : [StorageTakeoverDefault as RowEntry]),
     ...(projections === undefined || options.projectionCache === false
       ? []

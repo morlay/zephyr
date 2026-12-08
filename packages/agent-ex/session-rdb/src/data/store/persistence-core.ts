@@ -8,7 +8,8 @@ import {
   SessionLogOffset,
 } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SessionHeader, SessionId } from "@morlay/dsh-session/contract";
-import { SessionPersistenceRevision, SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { SessionPersistenceRevision } from "@morlay/dsh-session-persistence";
 import type {
   SessionAccess,
   SessionHandle,
@@ -20,7 +21,8 @@ import type {
 import type { Condition } from "@morlay/zephyr-rdb";
 import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Logger } from "@morlay/zephyr";
-import { Events as SessionEvents, SessionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { Events as SessionEvents } from "@morlay/dsh-session";
 import type { Backend, EventRow, SessionRow } from "../backend.ts";
 import type { EventFilterColumns, SessionFilterColumns } from "@morlay/session-rdb/contract";
 import { RdbBackendTracker } from "./handles.ts";
@@ -71,7 +73,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
 
   private readonly appEnv = inject(AppEnv);
 
-  protected readonly sessions = inject(SessionStore);
+  protected readonly sessions = inject(Sessions);
 
   protected readonly logger = inject(Logger);
 

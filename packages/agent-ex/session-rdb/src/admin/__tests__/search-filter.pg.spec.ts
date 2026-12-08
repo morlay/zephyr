@@ -4,7 +4,8 @@
 // 日常回归不跑（容器不在时整组 skip）：本包其余用例只覆盖 SQLite，方言差异由 zephyr-rdb 自己守。
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { asRdbStore, openRdbBackend } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
+import { openRdbBackend } from "@morlay/session-rdb";
 import { createPostgresTestDatabase } from "@morlay/zephyr-rdb/testing";
 import { concat, E, fragment } from "@morlay/zephyr-rdb";
 import { describe, expect, storedEventOf, test } from "@morlay/session-rdb/testing";

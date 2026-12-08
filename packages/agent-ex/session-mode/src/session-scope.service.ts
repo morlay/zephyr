@@ -4,9 +4,9 @@
 // 执行层 guard（技能面），以及官方几条注入面（行级的 `agent/pre-step` 上按 agent 查表丢）。
 // PTC 出现时（装配里有 PTC 执行器的专属 section）再把 `tools:sdk` 换成稳定骨架——判据是运行时事实。
 import type { Agent } from "@morlay/dsh-agent/contract";
-import { ToolRegistrations, ToolRegistry } from "@morlay/dsh-agent";
+import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import type { MessageSource, UserMessage } from "@morlay/dsh-agent/contract";
-import { Skill } from "@morlay/dsh-skill";
+import { Skills } from "@morlay/dsh-skill/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import {
@@ -158,7 +158,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
 
   readonly preStep$ = new AgentPreStep();
 
-  private readonly tools = inject(ToolRegistry);
+  private readonly tools = inject(Tools);
 
   // 注册项的表（不是根注册表的条目）：PTC 根下 `getAll()` 只有 `run_code`，枚举注册项只能读这一行。
   private readonly registrations = inject(ToolRegistrations);

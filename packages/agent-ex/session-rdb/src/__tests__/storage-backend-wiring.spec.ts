@@ -20,8 +20,9 @@ import {
 } from "@morlay/zephyr-app";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { Storage, StorageDomainDefault, provideStorage } from "@morlay/dsh-storage";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
+import { Storage } from "@morlay/dsh-storage/contract";
+import { StorageDomainDefault, provideStorage } from "@morlay/dsh-storage";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
@@ -72,7 +73,7 @@ describe("storage 后端接管与 storage 域在同一份清单里", () => {
     expect(app.ctx.get("storage.backend.rdb", false)).toBeDefined();
     // 同一个 hub 上的域行（KV 域按它的路由表找 `rdb`）。
     // 域令牌是**值令牌**（没有实现类）：解析得到上游 `DomainFacility` 实例，按它的方法面判。
-    expect(typeof app.get(DomainFacility).open).toBe("function");
+    expect(typeof app.get(StorageDomain).open).toBe("function");
   });
 
   test("rdb 后端真的可用：KV 单元开在会话库上", async () => {

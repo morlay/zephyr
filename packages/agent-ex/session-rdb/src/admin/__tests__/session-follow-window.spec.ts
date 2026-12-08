@@ -10,7 +10,7 @@
 //
 // 只在这里引 vendor 的 `WebController` / `HistoryController`：判据就长在那两个文件上（窗口怎么开、帧怎么拼），
 // 换一份实现来测等于测自己（与 `session-observation-window.spec` 同一口径）。
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionId, type SessionEvent, type SessionObservation } from "@morlay/dsh-session/contract";
 import { SessionTurnOutline } from "@morlay/dsh-session";
@@ -73,7 +73,7 @@ async function harness(): Promise<Harness> {
 // 一条已经落盘、且**写路径见过**的会话：检查点行因此存在（常态）。
 async function preparedSession(harnessed: Harness, id: SessionId): Promise<void> {
   const { ctx, cache } = harnessed;
-  ctx.sessions.create(id, { meta: meta(String(id), "/work"), seed: longLog() });
+  await createSessionOf(ctx, id, { meta: meta(String(id), "/work"), seed: longLog() });
   const live = ctx.sessions.get(id);
   if (live === undefined) throw new Error("session was not created");
   await ctx.sessions.flush(live);

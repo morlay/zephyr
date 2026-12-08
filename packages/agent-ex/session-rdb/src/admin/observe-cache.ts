@@ -2,7 +2,7 @@
 //
 // 观测与点观测都在这里（它们共用同一份切面与租约）；查询行只负责把日志读给它。
 // `Session` 是运行期类（`Session.create`），home 在包根（宿主值面）。
-import { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import {
   SessionLogOffset,
   SessionSeq,
@@ -14,9 +14,10 @@ import {
   type SessionObservationOptions,
   type SessionProjectionCache,
 } from "@morlay/dsh-session/contract";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionQueryError } from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { detachedSessionOf } from "../data/detached-session.ts";
 import type { SessionPersistenceRevision } from "@morlay/dsh-session-persistence/contract";
 
 /**
@@ -41,8 +42,8 @@ interface PreparedEntry {
 /** 观测缓存要的端口：读日志与刷盘是查询行的能力，缓存只管切面与租约。 */
 export interface ObserveCacheDeps {
   persistence(): SessionPersistence;
-  sessions(): SessionStore;
-  projections(): SessionProjectionStore | undefined;
+  sessions(): Sessions;
+  projections(): SessionProjections | undefined;
   /**
    * 投影检查点缓存（`sessionProjectionCache` 那一行）。窗口读没有可折叠的 Session，投影只能从它这里取
    * 检查点行；没装或没有该会话的行时，窗口给不出投影，读退回整段（慢但正确）。
@@ -208,17 +209,11 @@ export function createObserveCache(deps: ObserveCacheDeps) {
 
   // 条目上的 detached Session 按需建：投影折叠要它，只读 header / 游标的消费方不必付这份代价。
   function sessionOf(entry: PreparedEntry): Session {
-    entry.session ??= Session.create(
-      entry.header.id,
-      // 有压缩段：只回放压缩点之后的日志（`baseSeq` 告诉 Session 这段的 `seed[0]` 是哪个绝对 seq）。
-      entry.baseSeq === undefined ? entry.events : entry.events.slice(entry.baseSeq),
+    // 有压缩段：只回放压缩点之后的日志（窗口构造已随上游下线，见 `detachedSessionOf` 的说明）。
+    entry.session ??= detachedSessionOf(
       entry.header,
+      entry.baseSeq === undefined ? entry.events : entry.events.slice(entry.baseSeq),
       entry.inheritedEventCount,
-      // 第五个参数是消息解释器：日志里有 `image/offload` 这类投影事件时，缺它构造就抛裸 Error。
-      // 解释器的唯一 home 是会话存储的注册表（插件注册在它上面），这里照抄给 detached 会话。
-      deps.sessions().messageProjections,
-      // 第六位：压缩起点（无段时 undefined → 默认 0）。
-      entry.baseSeq,
     );
     return entry.session;
   }

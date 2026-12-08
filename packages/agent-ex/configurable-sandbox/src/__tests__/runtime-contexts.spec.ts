@@ -13,7 +13,7 @@ import {
   SandboxRuntimeContexts,
 } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { SessionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
 import { provideSession } from "@morlay/dsh-session/server";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -83,7 +83,7 @@ describe("运行时策略文本的接管时机", () => {
     const app = await boot();
     const prompt = new FakePrompt();
     // 真会话：`prepare()` 给的就是 Session 实例（真策略按它读会话投影）。
-    const agent = agentOf(prompt, app.get(SessionStore).prepare());
+    const agent = agentOf(prompt, app.get(Sessions).prepare());
 
     // cordis 的事件面按字符串派发；`agent/created` 的模块增强不在本仓 program 里，这里只借运行期契约。
     (app.ctx as { emit(name: string, ...args: unknown[]): void }).emit("agent/created", { agent });
@@ -100,7 +100,7 @@ describe("运行时策略文本的接管时机", () => {
   test("没有审批服务时 approval:policy 是空串（空串遮蔽不了任何东西）", async () => {
     const app = await boot();
     const prompt = new FakePrompt();
-    const agent = agentOf(prompt, app.get(SessionStore).prepare());
+    const agent = agentOf(prompt, app.get(Sessions).prepare());
 
     // cordis 的事件面按字符串派发；`agent/created` 的模块增强不在本仓 program 里，这里只借运行期契约。
     (app.ctx as { emit(name: string, ...args: unknown[]): void }).emit("agent/created", { agent });

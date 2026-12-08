@@ -1,9 +1,9 @@
 // 从源包搬来的 `session-query.spec.ts`：用例、断言、参数表一律不动，只换 preamble 与 import。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { SessionQuery } from "@morlay/dsh-session";
+import { SessionQuery } from "@morlay/dsh-session/contract";
 import { SessionQueryError } from "@morlay/dsh-session";
 import { currentSurfaceEvents, traceEvent } from "@morlay/dsh-session";
 import {
@@ -11,7 +11,8 @@ import {
   SessionSeq,
   type SessionEvent,
 } from "@morlay/dsh-session/contract";
-import { SessionPersistenceRdb, SessionQueryRdb, asRdbStore, type RdbConfig } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
+import { SessionPersistenceRdb, SessionQueryRdb, type RdbConfig } from "@morlay/session-rdb";
 import {
   mount as mountHarness,
   type MountedContext as Context,
@@ -74,7 +75,7 @@ describe("session-rdb session query replacement", () => {
     onTestFinished(() => dispose());
     const persistence = ctx.sessionPersistence;
     await persistence.createAndAppend(meta("persisted"), oneTurnLog());
-    ctx.sessions.create(SessionId("live"), { meta: meta("live"), seed: oneTurnLog() });
+    await createSessionOf(ctx, SessionId("live"), { meta: meta("live"), seed: oneTurnLog() });
 
     const records = await ctx.sessionQuery.listSessions();
     const byId = new Map(records.map((record) => [String(record.header.id), record]));

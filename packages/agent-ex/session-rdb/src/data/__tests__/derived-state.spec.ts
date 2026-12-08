@@ -3,7 +3,7 @@
 // 为什么要有这一份：上游的投影 cell 与 token-meter 折叠都按 `Session` 对象记**位置**，整段替换日志之后
 // 键还指着同一个对象，缓存不会自己失效。复位是**我们调用点的职责**（不是等上游）——所以它有判据。
 import { Logger, bootstrapApplication, Injectable } from "@morlay/zephyr";
-import { Session } from "@morlay/dsh-session";
+import { Session } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";

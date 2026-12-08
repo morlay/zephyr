@@ -8,7 +8,7 @@
 // 所以这里**校验一次**而不是整份断言：按本包用到的成员逐项判「在不在、是不是函数」，不齐就抛带信息的错；
 // 调用点拿到的是判过的类型（`is AgentScope` 的类型守卫），断言不落到调用点。
 import type { Agent } from "@morlay/dsh-agent/contract";
-import type { SystemPrompt, ToolRegistry } from "@morlay/dsh-agent/contract";
+import type { SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
 
 /** 分节表的读口（`sections.get(name)`）：上游这一面只在运行期有，契约类上没有。 */
 interface SectionTable {
@@ -17,7 +17,7 @@ interface SectionTable {
 
 /** 本包在 agent ctx 上用到的四个面（多了不判，少了就报）。 */
 export interface AgentScope {
-  readonly tools: Pick<ToolRegistry, "register" | "restrict" | "guard" | "setRoot">;
+  readonly tools: Pick<Tools, "register" | "restrict" | "guard" | "setRoot">;
 
   readonly systemPrompt: Pick<
     SystemPrompt,

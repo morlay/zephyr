@@ -3,7 +3,7 @@
 //
 // 替身只剩一件：上游 composer 的刷新面。**归档不在这里造假**：`archiveSession` 走 storage 接管
 // 那条真写穿（workspace 域的 global → `syncSessionFlags` → 会话行的 `f_archived_at`），与生产同一条路。
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import type { WorkspaceDomainState } from "@morlay/dsh-workspace/contract";
 import { clientWithTransport } from "@morlay/zephyr-app/testing";

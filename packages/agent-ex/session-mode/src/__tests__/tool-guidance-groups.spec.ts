@@ -8,10 +8,11 @@
 // （working-directory → fs → 沙箱 → subprocess）的是**来源行**（`SkillFilesystem`），不是注册表本身。
 // 替掉注册表会让「注册了什么」这个判据读到自己造的数组——那正是本 spec 要判的东西。
 import { defineTool } from "@morlay/dsh-agent";
-import { ToolRegistrations, ToolRegistry } from "@morlay/dsh-agent";
+import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { Skill, SkillDefault } from "@morlay/dsh-skill";
+import { SkillDefault } from "@morlay/dsh-skill";
+import { Skills } from "@morlay/dsh-skill/contract";
 import {
   bootstrapApplication,
   configure,
@@ -53,7 +54,7 @@ function webSearchTool() {
  */
 @Injectable()
 export class SeedTools implements OnInit {
-  private readonly tools = inject(ToolRegistry);
+  private readonly tools = inject(Tools);
 
   onInit(): void {
     this.tools.register(webSearchTool());
@@ -124,7 +125,7 @@ describe("ToolGuidance 的 groups 开关", () => {
 
   test("晚注册的工具也一样：组说明走 describe_tool，注册表仍是空的", async () => {
     const app = await boot();
-    app.get(ToolRegistry).register(
+    app.get(Tools).register(
       defineTool({
         name: "read_mcp_resource",
         description: "Read an MCP resource.",

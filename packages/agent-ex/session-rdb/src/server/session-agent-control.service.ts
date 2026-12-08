@@ -10,7 +10,7 @@
 // `orderByDependencies` 与 `optional-inject-order.spec`）。不按服务名在调用时现读：那样每次都要
 // 绕开类型去看 cordis 的服务表，且装配顺序变成"没人检查的约定"。
 import { SessionId } from "@morlay/dsh-session/contract";
-import { AgentDirectory, type Agent } from "@morlay/dsh-agent/contract";
+import { Agents, type Agent } from "@morlay/dsh-agent/contract";
 import { inject, Injectable } from "@morlay/zephyr";
 import { SessionAgentControl, type SessionAgentLike } from "@morlay/session-rdb/contract";
 
@@ -22,7 +22,7 @@ import { SessionAgentControl, type SessionAgentLike } from "@morlay/session-rdb/
  */
 @Injectable()
 export class SessionAgentControlDefault extends SessionAgentControl {
-  private readonly directory = inject.optional(AgentDirectory);
+  private readonly directory = inject.optional(Agents);
 
   get(id: string): SessionAgentLike | undefined {
     const agent = this.directory?.get(SessionId(id));

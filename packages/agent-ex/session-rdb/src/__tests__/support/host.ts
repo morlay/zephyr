@@ -6,8 +6,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { without } from "@morlay/zephyr";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionData, Sessions } from "@morlay/dsh-session/contract";
+import type { Session, SessionId } from "@morlay/dsh-session/contract";
+import { createSessionOf, type CreateSessionOptions } from "@morlay/session-rdb/testing";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { StorageTakeoverDefault } from "@morlay/session-rdb";
@@ -30,7 +32,9 @@ export interface Harness {
   /** 装配面（按令牌取服务、卸载）。 */
   readonly app: MountedRows;
   readonly root: string;
-  readonly sessionStore: SessionStore;
+  readonly sessionStore: Sessions;
+  /** 造一条落盘会话（数据面三步的便捷入口，见 `@morlay/session-rdb/testing`）。 */
+  createSession(id: SessionId, options?: CreateSessionOptions): Promise<Session>;
   dispose(): Promise<void>;
 }
 
@@ -38,7 +42,7 @@ export interface Harness {
 export interface Instance {
   readonly app: MountedRows;
   readonly persistence: SessionPersistence;
-  readonly sessions: SessionStore;
+  readonly sessions: Sessions;
   dispose(): Promise<void>;
 }
 
@@ -51,7 +55,9 @@ export async function startHarness(): Promise<Harness> {
   return {
     app,
     root: app.dataDir ?? "",
-    sessionStore: app.get(SessionStore),
+    sessionStore: app.get(Sessions),
+    createSession: (id, options) =>
+      createSessionOf({ sessionData: app.get(SessionData), sessions: app.get(Sessions) }, id, options),
     dispose: () => app.dispose(),
   };
 }
@@ -66,7 +72,7 @@ export async function startAt(root: string): Promise<Instance> {
   return {
     app,
     persistence: app.get(SessionPersistence),
-    sessions: app.get(SessionStore),
+    sessions: app.get(Sessions),
     dispose: () => app.dispose(),
   };
 }

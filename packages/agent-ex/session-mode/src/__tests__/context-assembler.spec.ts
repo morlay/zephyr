@@ -1,5 +1,5 @@
 // 提示词通道：装配结果上的文本改写（`replace` / `suppress`）、降级 section 的按步条目、以及按会话的开关。
-import { SystemPrompt } from "@morlay/dsh-agent";
+import { SystemPrompt } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { assembleContextFor } from "@morlay/dsh-agent";
 import { provideAgent } from "@morlay/dsh-agent";
@@ -9,7 +9,8 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
-import { ContextAssembler, RULES_SECTION } from "@morlay/session-mode";
+import { ContextAssembler } from "@morlay/session-mode/contract";
+import { RULES_SECTION } from "@morlay/session-mode";
 import { ContextChannel, provideContextAssembler } from "@morlay/session-mode";
 
 interface Booted {

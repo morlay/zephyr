@@ -1,14 +1,14 @@
 // 一致性可发现：派生统计表（t_session_usage / t_session_counts / t_event_usage）与事件行对不上时，
 // 校验入口逐类报出来；**只报告不自动修**（重算归 organize），所以同一份漂移查两次结论一样。
 import { join } from "node:path";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
 import { openDatabase, type Database } from "@morlay/zephyr-rdb";
 import type { DatabaseSync } from "node:sqlite";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { checkConsistency, repairDerivations } from "../consistency.ts";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 import { numberOf, openInitializedSqlite } from "../../__tests__/support/sqlite.ts";

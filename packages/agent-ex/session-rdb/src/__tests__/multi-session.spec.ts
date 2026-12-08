@@ -3,11 +3,11 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 
 import { SessionId } from "@morlay/dsh-session/contract";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import { createMessage } from "@morlay/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
@@ -70,7 +70,7 @@ describe("multi-session repro (cold-path verification)", () => {
     const b = await mount(path);
     const N = 12;
     const sessions: Session[] = [];
-    for (let i = 0; i < N; i++) sessions.push(b.ctx.sessions.create(SessionId(`live-${i}`)));
+    for (let i = 0; i < N; i++) sessions.push(await createSessionOf(b.ctx, SessionId(`live-${i}`)));
 
     for (let round = 0; round < 2; round++) {
       for (const s of sessions) appendTurn(s, round);
@@ -96,8 +96,8 @@ describe("multi-session repro (cold-path verification)", () => {
       const path = await freshDbPath();
       const b1 = await mount(path);
       const b2 = await mount(path);
-      const s1 = b1.ctx.sessions.create(SessionId("inst-1"));
-      const s2 = b2.ctx.sessions.create(SessionId("inst-2"));
+      const s1 = await createSessionOf(b1.ctx, SessionId("inst-1"));
+      const s2 = await createSessionOf(b2.ctx, SessionId("inst-2"));
       appendTurn(s1, 0);
       appendTurn(s2, 0);
 
@@ -118,7 +118,7 @@ describe("multi-session repro (cold-path verification)", () => {
     const b = await mount(path);
     const N = 20;
     const sessions: Session[] = [];
-    for (let i = 0; i < N; i++) sessions.push(b.ctx.sessions.create(SessionId(`p-${i}`)));
+    for (let i = 0; i < N; i++) sessions.push(await createSessionOf(b.ctx, SessionId(`p-${i}`)));
 
     for (const s of sessions) appendTurn(s, 0);
     await Promise.all(sessions.map((s) => b.ctx.sessions.flush(s)));
@@ -135,7 +135,7 @@ describe("multi-session repro (cold-path verification)", () => {
   test("append + load racing on one id stays consistent (cold path)", async () => {
     const path = await freshDbPath();
     const b = await mount(path);
-    const s = b.ctx.sessions.create(SessionId("race"));
+    const s = await createSessionOf(b.ctx, SessionId("race"));
 
     for (let k = 0; k < 4; k++) {
       appendTurn(s, k);
@@ -156,7 +156,7 @@ describe("multi-session repro (cold-path verification)", () => {
     const path = await freshDbPath();
     const b = await mount(path);
 
-    const parent = b.ctx.sessions.create(SessionId("parent"));
+    const parent = await createSessionOf(b.ctx, SessionId("parent"));
     appendTurn(parent, 0);
     await b.ctx.sessions.flush(parent);
 
@@ -183,11 +183,10 @@ describe("multi-session repro (cold-path verification)", () => {
   test("subagent-style: parallel children + parent all append interleaved, then all reload intact", async () => {
     const path = await freshDbPath();
     const b = await mount(path);
-    const parent = b.ctx.sessions.create(SessionId("parent-2"));
+    const parent = await createSessionOf(b.ctx, SessionId("parent-2"));
     const N = 6;
-    const children = Array.from({ length: N }, (_, i) =>
-      b.ctx.sessions.create(SessionId(`sib-${i}`)),
-    );
+    const children = [];
+    for (let i = 0; i < N; i++) children.push(await createSessionOf(b.ctx, SessionId(`sib-${i}`)));
 
     appendTurn(parent, 0);
     for (const c of children) appendTurn(c, 0);

@@ -8,7 +8,7 @@ import {
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { LlmAdapter } from "@morlay/dsh-agent/server";
 import { SessionId } from "@morlay/dsh-session/contract";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import { JsonlSessionPersistence } from "@morlay/dsh-session-persistence";
 import { contextFaceOf, type TestContext } from "./support/context.ts";
 import { isRecord } from "../record.ts";

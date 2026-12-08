@@ -14,11 +14,10 @@ import type {
   FsWriteIntent,
   FsWriteOutcome,
 } from "@morlay/dsh-fs/contract";
-import type { FileSystemConfig as UpstreamFsConfig } from "@morlay/dsh-fs";
 import { LocalFileSystem } from "@morlay/dsh-fs";
 import type { SandboxExecutionPolicy, SandboxMode } from "@morlay/dsh-sandbox/contract";
-import { SandboxPolicyService } from "@morlay/dsh-sandbox";
-import { FileSystem } from "@morlay/dsh-fs";
+import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
+import { Fs } from "@morlay/dsh-fs/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
@@ -37,8 +36,9 @@ export function upstreamFsConfigOf(settings: SandboxSettings) {
   return { cwd: settings.cwd, diffBasisMaxBytes: settings.diffBasisMaxBytes };
 }
 
-// 上游构造面的 ctx 类型：直接推导，不把 `@deepseek-ai/cordis` 引成依赖。
+// 上游构造面的两种类型：直接推导，不把 `@deepseek-ai/cordis` 与上游的 Config 名引成依赖。
 type UpstreamFsContext = ConstructorParameters<typeof LocalFileSystem>[0];
+type UpstreamFsConfig = ConstructorParameters<typeof LocalFileSystem>[1];
 
 // deps 上的名字：上游实例按 `ctx.get("sandboxRules")` / `ctx.get("sandboxPolicy")` 读它们。
 const RULES_DEP = "sandboxRules";
@@ -57,9 +57,9 @@ function isSandboxRules(value: unknown): value is SandboxRules {
 /**
  * 判据：值是策略面（`defaultMode` 与 `resolve` 是这份代码真正用的两格）。
  * @param value - 候选值。
- * @returns 能不能当 `SandboxPolicyService` 用。
+ * @returns 能不能当 `SandboxPolicy` 用。
  */
-function isSandboxPolicy(value: unknown): value is SandboxPolicyService {
+function isSandboxPolicy(value: unknown): value is SandboxPolicy {
   return stringOf(value, "defaultMode") !== undefined && hasMethodOf(value, "resolve");
 }
 
@@ -84,7 +84,7 @@ function requiredServiceOf<T>(
 export class ConfigurableFileSystem extends LocalFileSystem {
   private readonly rules: SandboxRules;
 
-  private readonly policy: SandboxPolicyService;
+  private readonly policy: SandboxPolicy;
 
   private readonly compiled = new Map<string, CompiledRules>();
 
@@ -231,11 +231,11 @@ export class ConfigurableFileSystem extends LocalFileSystem {
 }
 
 @Injectable()
-export class ConfigurableFsSandbox extends fromCordis(FileSystem, ConfigurableFileSystem) {
+export class ConfigurableFsSandbox extends fromCordis(Fs, ConfigurableFileSystem) {
   // 注入字段必须是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
   private readonly rulesSource = inject(SandboxRules);
 
-  private readonly sandboxPolicyFace = inject(SandboxPolicyService);
+  private readonly sandboxPolicyFace = inject(SandboxPolicy);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, upstreamFsConfigOf(this.rulesSource.settings()), {

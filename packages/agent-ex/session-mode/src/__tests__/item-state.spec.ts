@@ -11,7 +11,8 @@ import { assembleContextFor } from "@morlay/dsh-agent";
 import type { TestContext } from "./support/context.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
-import { asModeConfig, type ModeConfig } from "@morlay/session-mode";
+import { asModeConfig } from "@morlay/session-mode/contract";
+import type { ModeConfig } from "@morlay/session-mode/contract";
 // 装配入口是 `bootstrapApplication` + `app.get(Token)`：一次 bootstrap 拿到真 cordis 根 ctx（`App.ctx`），
 // 卸载走 `app.dispose()`。为什么不再有「逐行挂」的第二套内核：它与 `bootstrapApplication` 里的装配重复，
 // 而且总会新起一个根 ctx，与「复用同一个 ctx」的用法冲突。

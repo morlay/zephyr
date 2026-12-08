@@ -7,7 +7,7 @@
 // 这里**没有分支原语**：fork 归上游 `session/fork`，撤回/重试是「派生新会话」（本包只剩数据面）。
 // 这一行原来叫 `SessionBranchRdb`、目录叫 `data/store/branch/`（那时它还是分支契约的实现行）；
 // 现在它只做一件事，所以按职责改名，目录也并进这个文件。
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
 import { recordView } from "../record.ts";
 
@@ -18,7 +18,7 @@ export { liveEventsOf, replaceLiveSessionLog, truncateLiveSession } from "./live
 // 派生状态的复位：投影注册表按**契约令牌**取，其余两条按名字在调用时读（读的是上游 private 面 / 晚挂载的服务）。
 @Injectable()
 export class SessionDerivedStateRdb implements OnInit {
-  private readonly projections = inject.optional(SessionProjectionStore);
+  private readonly projections = inject.optional(SessionProjections);
 
   private readonly logger = inject(Logger);
 

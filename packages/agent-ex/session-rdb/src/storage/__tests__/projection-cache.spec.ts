@@ -1,4 +1,4 @@
-import { describe, expect, storedEventOf, test } from "@morlay/session-rdb/testing";
+import { describe, expect, storedEventOf, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -211,7 +211,7 @@ describe("session-rdb projection cache 写回时机", () => {
     const { ctx, dbPath, dispose } = await harness();
     try {
       const id = SessionId("no-change");
-      ctx.sessions.create(id, { meta: meta("no-change"), seed: threeTurnLog() });
+      await createSessionOf(ctx, id, { meta: meta("no-change"), seed: threeTurnLog() });
       const live = ctx.sessions.get(id)!;
       await ctx.sessions.flush(live);
       live.append("turn/start", { turn: 4 });
@@ -241,7 +241,7 @@ describe("session-rdb projection cache replacement", () => {
     const { ctx, cache, dispose } = await harness();
     try {
       const id = SessionId("set-keys");
-      ctx.sessions.create(id, { meta: meta("set-keys") });
+      await createSessionOf(ctx, id, { meta: meta("set-keys") });
       const live = ctx.sessions.get(id)!;
       // 显式改名：没有引用任何 `user/message`（`messageSeqs` 空表，类型就是契约上的 `SessionSeq[]`）。
       const titleMessageSeqs: SessionSeq[] = [];
@@ -276,7 +276,7 @@ describe("session-rdb projection cache replacement", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       const id = SessionId("created");
 
-      ctx.sessions.create(id, {
+      await createSessionOf(ctx, id, {
         meta: meta("created"),
         seed: [
           storedEventOf({
@@ -301,7 +301,7 @@ describe("session-rdb projection cache replacement", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       const id = SessionId("turn-end");
 
-      ctx.sessions.create(id, { meta: meta("turn-end"), seed: threeTurnLog().slice(0, 6) });
+      await createSessionOf(ctx, id, { meta: meta("turn-end"), seed: threeTurnLog().slice(0, 6) });
       const turns = await waitFor(() => {
         const value = cachedTurns({ ctx, cache, dispose }, "turn-end");
         return value !== undefined && value.length > 0 ? value : undefined;
@@ -321,7 +321,7 @@ describe("session-rdb projection cache replacement", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       const id = SessionId("blank");
-      const live = ctx.sessions.create(id, {
+      const live = await createSessionOf(ctx, id, {
         meta: meta("blank"),
         seed: [
           storedEventOf({
@@ -356,7 +356,7 @@ describe("session-rdb projection cache replacement", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       const id = SessionId("titled");
 
-      ctx.sessions.create(id, {
+      await createSessionOf(ctx, id, {
         meta: meta("titled"),
         seed: [
           ...threeTurnLog(),
@@ -401,7 +401,7 @@ describe("session-rdb projection cache replacement", () => {
     try {
       await new Promise((resolve) => setTimeout(resolve, 20));
       const id = SessionId("stale");
-      first.ctx.sessions.create(id, { meta: meta("stale"), seed: threeTurnLog() });
+      await createSessionOf(first.ctx, id, { meta: meta("stale"), seed: threeTurnLog() });
       const live = first.ctx.sessions.get(id)!;
       await first.ctx.sessions.flush(live);
       await waitFor(() => first.cache.cachedSnapshot(live.header));
@@ -430,7 +430,7 @@ describe("session-rdb projection cache replacement", () => {
     const { ctx, cache, dispose } = await harness();
     try {
       const id = SessionId("live");
-      ctx.sessions.create(id, { meta: meta("live"), seed: threeTurnLog() });
+      await createSessionOf(ctx, id, { meta: meta("live"), seed: threeTurnLog() });
       const live = ctx.sessions.get(id)!;
       await ctx.sessions.flush(live);
       await cache.write(live);
@@ -444,7 +444,7 @@ describe("session-rdb projection cache replacement", () => {
     const { ctx, cache, dbPath, dispose } = await harness();
     try {
       const id = SessionId("live");
-      ctx.sessions.create(id, { meta: meta("live"), seed: threeTurnLog() });
+      await createSessionOf(ctx, id, { meta: meta("live"), seed: threeTurnLog() });
       const live = ctx.sessions.get(id)!;
       await ctx.sessions.flush(live);
       await cache.write(live);

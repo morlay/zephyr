@@ -2,7 +2,8 @@
 //
 // 内容在**构造时**快照到实例上（工厂闭包），装配期构造完就与任何静态字段脱钩：同一条用例里
 // 先后装两个 app（各带不同规则）也互不干扰。`text` 为 `undefined` 模拟文件不存在。
-import { SandboxFile, SandboxRules, SandboxRulesDefault } from "@morlay/configurable-sandbox";
+import { SandboxFile, SandboxRules } from "@morlay/configurable-sandbox/contract";
+import { SandboxRulesDefault } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, Injectable, Logger, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv, type TestingAppEnv } from "@morlay/zephyr-app/testing";

@@ -2,9 +2,9 @@
 //
 // 另两条导入后的不变量：`f_seed_length` 收在新 head 之内（未种子的导入件不留旧种子）；导入的会话是
 // **根会话**（父引用与子代理标记都不落库），否则悬空的子代理父引用会被 `organize` 当孤儿删掉。
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";

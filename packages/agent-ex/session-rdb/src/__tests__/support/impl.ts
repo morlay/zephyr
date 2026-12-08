@@ -2,7 +2,7 @@
 //
 // 为什么不是一句 `as Impl`：装配装错（换成别的实现、或行压根没装上）时，断言会让类型照旧成立，
 // 症状要等到运行期某次调用才出（`undefined is not a function`），报错点离病因很远。`instanceof` 当场就炸。
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { SessionPersistenceRdb, SessionQueryRdb } from "@morlay/session-rdb";
 
 /**

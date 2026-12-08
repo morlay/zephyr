@@ -1,9 +1,9 @@
 // 会话行查询的判据：两段式搜索顺序、过滤条件进同一个 WHERE、分页夹取（L1，纯函数与 SQL 渲染），
 // 以及真装配 + 真库上的前缀段的索引代价、过滤下推与两段式回退（L2）。
 import { join } from "node:path";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLog, titleEvent, turnLog, twoTurnLog } from "@morlay/dsh-session/testing";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { E, render } from "@morlay/zephyr-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";

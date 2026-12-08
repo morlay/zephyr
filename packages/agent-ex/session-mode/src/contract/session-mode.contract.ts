@@ -3,7 +3,7 @@
 // 以及 `tool-guidance` 与按 agent 那两行的注入判据。**消费者注入的是这一份契约，不是实现类**——
 // 实现类只该出现在装配清单里（判据：`zephyr-agent/inject-contract`）。
 import type { Agent, LlmCallConfig } from "@morlay/dsh-agent/contract";
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionId } from "@morlay/dsh-session/endpoint";
 import { Injectable } from "@morlay/zephyr";
 import type { ModeConfig, SessionModeRole } from "./mode-config.ts";

@@ -20,7 +20,7 @@ import {
   type FsWriteIntent,
 } from "@morlay/dsh-fs/contract";
 /** `FsVersion` 是铸造函数（值）：契约面只出类型，值在包根。 */
-import { FsVersion } from "@morlay/dsh-fs";
+import { FsVersion } from "@morlay/dsh-fs/contract";
 import { defineTool } from "@morlay/dsh-agent";
 import type { TestContext } from "./support/context.ts";
 import { eventBusOf } from "./support/events.ts";
@@ -28,15 +28,8 @@ import { isRecord } from "../record.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 import { volatileForm } from "../../../../../vendor/deepseek-harness/packages/settings/settings/src/schema.ts";
-import {
-  SESSION_MODE_TABLE,
-  SessionModeDefault,
-  sessionModeDomainSpec,
-  sessionModeEditableProjection,
-  type ModeConfig,
-  type SessionModeProviderConfig,
-  type SessionModeRole,
-} from "@morlay/session-mode";
+import type { ModeConfig, SessionModeRole } from "@morlay/session-mode/contract";
+import { SESSION_MODE_TABLE, SessionModeDefault, sessionModeDomainSpec, sessionModeEditableProjection, type SessionModeProviderConfig } from "@morlay/session-mode";
 
 /** 行 config 里的模式表：本仓的**输入形状**（字段可省，归一化由实现做）。 */
 type ModeTable = NonNullable<SessionModeProviderConfig["modes"]>;

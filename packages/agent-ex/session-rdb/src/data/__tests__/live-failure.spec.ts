@@ -1,6 +1,6 @@
-import { Events } from "@morlay/dsh-session";
+import { SessionEvents } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
-import { describe, expect, storedEventOf, test } from "@morlay/session-rdb/testing";
+import { describe, expect, storedEventOf, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { meta, oneTurnLog } from "@morlay/dsh-session/testing";
 import {
   createCtx,
@@ -43,7 +43,7 @@ async function failingLiveSession(ctx: Context) {
   const handle = await ctx.sessionPersistence.create(meta("s1", "/a"));
   await handle.append(oneTurnLog());
   await handle.close();
-  return ctx.sessions.create(SessionId("s1"), { meta: meta("s1", "/b"), seed: [] });
+  return await createSessionOf(ctx, SessionId("s1"), { meta: meta("s1", "/b"), seed: [] });
 }
 
 describe("live 会话的持久化失败态", () => {
@@ -61,7 +61,7 @@ describe("live 会话的持久化失败态", () => {
 
       // 走令牌而不是事件名字符串：`EventEmitter` 依赖装配期注入的 ctx（`onInit` 填 `bus`），
       // 所以这里按它自己的生命周期把 ctx 交给它，再 emit。
-      const appended = new Events.SessionEventAppended();
+      const appended = new SessionEvents.SessionEvent();
       appended.onInit(ctx);
       appended.emit(live, storedEventOf(oneTurnLog()[0]));
       await waitFor(() => logs.some((entry) => entry.message.includes("dropping events")));

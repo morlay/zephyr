@@ -5,7 +5,7 @@
 //
 // 两份定义的形状按 `./session-projection-port.ts` 的窄面写：本包的键是自有的，上不了上游那张投影表
 // （上表要 `declare module` 上游包，扩展层不引上游），所以单元按运行期真用到的那几个字段描述。
-import type { Session } from "@morlay/dsh-session";
+import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionHeader } from "@morlay/dsh-session/contract";
 import { z } from "zod";
 import type { LoggedEvent, UnitDefinition } from "./session-projection-port.ts";

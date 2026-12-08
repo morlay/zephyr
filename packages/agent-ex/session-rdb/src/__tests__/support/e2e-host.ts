@@ -16,17 +16,18 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import {
-  AgentDirectory,
+  Agents,
   type AssistantMessage,
   type UserMessage,
 } from "@morlay/dsh-agent/contract";
 import { MessageId } from "@deepseek-ai/dsh-llm";
-import { Session } from "@morlay/dsh-session";
+import { Session } from "@morlay/dsh-session/contract";
 import { SessionId, type SessionEvent, type SessionHeader } from "@morlay/dsh-session/contract";
 import { SessionTurnOutline } from "@morlay/dsh-session";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { FakeWorkspaceRegistry } from "@morlay/dsh-workspace/testing";
 import { SessionWorkspaceHost, WorkspaceBroadcaster } from "@morlay/dsh-workspace/server";
 import { provideAttachment } from "@morlay/dsh-attachment";
@@ -35,9 +36,9 @@ import { provideApiSession } from "@morlay/dsh-conversation/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
 // 这里本该是 `@morlay/dsh-subprocess` 的 `SubprocessDefault`（`dsh-shell` 拆包时它搬走了），
 // 而本包没声明那个依赖——加依赖是打包面的决定，不在「清引用」的范围里。
-import { SubprocessDefault } from "@morlay/dsh-shell";
+import { SubprocessDefault } from "@morlay/dsh-subprocess";
 import { provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { provideUpload } from "@morlay/dsh-upload";
+import { provideUpload } from "@morlay/dsh-upload/server";
 import {
   Connection,
   RemoteAccess,
@@ -53,7 +54,7 @@ import {
   SessionAdminEndpointDefault,
   SessionAgentControlDefault,
 } from "@morlay/session-rdb/server";
-import { SessionAgentControl } from "@morlay/session-rdb";
+import { SessionAgentControl } from "@morlay/session-rdb/contract";
 import type { App } from "@morlay/zephyr";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { createCtx, mountRows, type MountedContext, type RowEntry, type RowList } from "./base.ts";
@@ -353,7 +354,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       services:
         options.withoutAgents === true || options.apiSession === true
           ? []
-          : [{ provide: AgentDirectory, useValue: agentDirectory }],
+          : [{ provide: Agents, useValue: agentDirectory }],
     },
   );
   // 面的取法与消费方一致：按契约令牌拿，不按行的构造面拿。

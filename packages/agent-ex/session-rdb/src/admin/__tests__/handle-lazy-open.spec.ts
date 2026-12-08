@@ -3,7 +3,7 @@ import { rdbOf } from "../../__tests__/support/impl.ts";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
-import { SessionQuery } from "@morlay/dsh-session";
+import { SessionQuery } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { onTestFinished } from "vitest";

@@ -1,11 +1,11 @@
 // PTC 装配下 `describe_tool` 必须真的注册在工具注册表里——骨架（`renderSkeleton`）在 system 里
 // 承诺了它，模型在程序里一定会调；没注册时上游把调用当未知工具拒掉，模型只能瞎猜参数。
-import { ToolRegistrations, ToolRegistry } from "@morlay/dsh-agent";
+import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { defineTool } from "@morlay/dsh-agent";
 import { bootstrapApplication } from "@morlay/zephyr";
-import { SessionMode } from "@morlay/session-mode";
+import { SessionMode } from "@morlay/session-mode/contract";
 import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { agentScopeOf } from "../agent-scope.ts";
@@ -31,7 +31,7 @@ describe("PTC：describe_tool 是常驻工具", () => {
       timeoutMs: 30_000,
     });
     onTestFinished(() => app.dispose().catch(() => {}));
-    const tools = app.get(ToolRegistry);
+    const tools = app.get(Tools);
     for (const name of ["read", "bash"]) tools.register(toolOf(name));
     const agent = await app
       .get(AgentLoop)

@@ -4,7 +4,7 @@
 // **不起真的 agent-browser mcp 子进程**：这两条命令在测试机上不存在，stdio 一开就 ENOENT，
 // 上游把失败记进日志并进入重连循环（定时器 unref，不影响退出）——那正是要验的「缺 bin 不失败」。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { ToolRegistry } from "@morlay/dsh-agent";
+import { Tools } from "@morlay/dsh-agent/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { AgentBrowserUse, AgentDesktopUse } from "@morlay/agent-use";
 import { provideAgentUse } from "@morlay/agent-use";
@@ -32,7 +32,7 @@ function configOf(row: object): unknown {
 describe("agent-use 的两条 MCP 客户端行", () => {
   test("两条同装：都能取到，且不是同一个实例", async () => {
     const app = await bootstrapApplication({
-      providers: [{ provide: ToolRegistry, useValue: toolRegistryStub }, ...provideAgentUse()],
+      providers: [{ provide: Tools, useValue: toolRegistryStub }, ...provideAgentUse()],
       timeoutMs: 8_000,
     });
     try {
@@ -62,7 +62,7 @@ describe("agent-use 的两条 MCP 客户端行", () => {
   test("configure 改 args：装出来的配置真的变了，没改的字段仍是默认值", async () => {
     const app = await bootstrapApplication({
       providers: [
-        { provide: ToolRegistry, useValue: toolRegistryStub },
+        { provide: Tools, useValue: toolRegistryStub },
         ...provideAgentUse(
           configure(AgentBrowserUse, {
             args: ["mcp", "--headed"],
@@ -92,7 +92,7 @@ describe("agent-use 的两条 MCP 客户端行", () => {
     // 命令指向必然不存在的可执行文件：ENOENT 由上游按 failOnStartupError: false 吞掉。
     const app = await bootstrapApplication({
       providers: [
-        { provide: ToolRegistry, useValue: toolRegistryStub },
+        { provide: Tools, useValue: toolRegistryStub },
         ...provideAgentUse(
           configure(AgentBrowserUse, {
             command: "dsh-agent-use-missing-browser-bin",

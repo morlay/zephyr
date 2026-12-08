@@ -1,4 +1,4 @@
-import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { StorageHub as Storage } from "@morlay/dsh-storage";
 import { StorageDomainPlugin as StorageDomain } from "@morlay/dsh-storage";
-import type { WorkspaceRegistry } from "@morlay/dsh-workspace";
+import type { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { WorkspacePlugin as Workspace } from "@morlay/dsh-workspace";
 import { meta } from "@morlay/dsh-session/testing";
 import {
@@ -88,7 +88,7 @@ async function harness(
 
 async function seedSession(ctx: Context, id: string, cwd: string): Promise<SessionId> {
   const sessionId = SessionId(id);
-  const live = ctx.sessions.create(sessionId, { meta: meta(id, cwd) });
+  const live = await createSessionOf(ctx, sessionId, { meta: meta(id, cwd) });
   await ctx.sessions.flush(live);
   return sessionId;
 }
@@ -154,7 +154,7 @@ describe("official workspace registry over the rdb storage backend", () => {
       await first.registry.create(project);
 
       const phantom = SessionId("phantom");
-      first.ctx.sessions.create(phantom, { meta: meta("phantom", first.canonical) });
+      await createSessionOf(first.ctx, phantom, { meta: meta("phantom", first.canonical) });
       await first.registry.archiveSession(phantom);
       expect(first.registry.archivedSessionIds.map(String)).toEqual(["phantom"]);
 
@@ -195,7 +195,7 @@ describe("official workspace registry over the rdb storage backend", () => {
     try {
       await first.registry.create(project);
       const phantom = SessionId("late");
-      const live = first.ctx.sessions.create(phantom, { meta: meta("late", first.canonical) });
+      const live = await createSessionOf(first.ctx, phantom, { meta: meta("late", first.canonical) });
       await first.registry.archiveSession(phantom);
 
       await first.ctx.sessions.flush(live);

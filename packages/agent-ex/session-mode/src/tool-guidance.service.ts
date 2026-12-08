@@ -10,7 +10,7 @@
 import type { Agent } from "@morlay/dsh-agent/contract";
 import type { ToolDefinition } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
-import { ToolRegistrations } from "@morlay/dsh-agent";
+import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { SHORT_TOOL_DESCRIPTIONS } from "./guidance/groups.ts";
 import { constantMessage, latestConstantText, renderConstantReminder } from "./reminder.ts";
 import { SessionMode } from "@morlay/session-mode/contract";

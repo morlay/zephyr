@@ -1,6 +1,6 @@
 // 为什么留在根 `__tests__/`：标题既由 data 面写路径维护（`t_sessions` 列 + rewind 收回），又经 storage 面投影检查点直取（`cachedSnapshot`），跨两面。
 
-import { describe, expect, storedEventOf, test } from "@morlay/session-rdb/testing";
+import { describe, expect, storedEventOf, test , createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -48,7 +48,7 @@ describe("session title as session data", () => {
       // 令牌不相等，装配里没有它）。`ctx.get(名字)` 只回 `unknown`，取回来还得再断言一次。
       const cache = await waitFor(() => fiber.get(SessionProjectionCacheRdb));
       const id = SessionId("titled");
-      ctx.sessions.create(id, {
+      await createSessionOf(ctx, id, {
         meta: meta("titled"),
         seed: [...oneTurnLog(), titleEvent("直取标题", 6)],
       });

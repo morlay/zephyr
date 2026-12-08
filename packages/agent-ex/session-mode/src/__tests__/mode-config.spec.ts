@@ -1,13 +1,8 @@
 // ModeConfig 的两个边界：配置 + session → 生效；ViewModel 相对配置的差异 → session。
 // 这里只测纯函数，不碰 host / 面板——边界明确、每个断言都能说出"为什么"。
 import { describe, expect, test } from "@morlay/session-mode/testing";
-import {
-  applyDraft,
-  asModeConfig,
-  diffModeConfig,
-  resolveModeConfig,
-  type ModeConfig,
-} from "@morlay/session-mode";
+import { applyDraft, asModeConfig, diffModeConfig, resolveModeConfig } from "@morlay/session-mode/contract";
+import type { ModeConfig } from "@morlay/session-mode/contract";
 // 源包的 `SessionMode` 就是本仓归一化之后的 `ModeConfig`（同名同形）。
 type SessionMode = ModeConfig;
 

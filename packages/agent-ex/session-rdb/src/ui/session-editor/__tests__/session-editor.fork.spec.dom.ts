@@ -5,14 +5,14 @@
 // 不依赖某个视图的按钮形状。
 //
 // 判据全部**读库**：子会话只继承存活前缀、父会话一条不动、两边日志都 balanced（各自能被 token-meter 重放）。
-import { Session } from "@morlay/dsh-session";
+import { Session } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { TokenMeter } from "@morlay/dsh-session/server";
 import { balanceRewindPrefix } from "@morlay/session-rdb/endpoint";
 import { Remote } from "@morlay/zephyr-app/ui";
 import { remoteMethodOf } from "@morlay/zephyr-app/ui";
-import { isRemoteResultWire } from "@morlay/session-rdb/testing";
+import { isRemoteResultWire , createSessionOf } from "@morlay/session-rdb/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startClient } from "../../../__tests__/support/e2e-client.ts";
@@ -43,7 +43,7 @@ describe("分叉：从某条消息 fork", () => {
     const host = await startHost({ apiSession: true });
     onTestFinished(() => host.dispose());
     const id = "fork-parent";
-    const live = host.ctx.sessions.create(SessionId(id), {
+    const live = await createSessionOf(host.ctx, SessionId(id), {
       meta: meta(id, "/work"),
       seed: threeTurnLog(),
     });

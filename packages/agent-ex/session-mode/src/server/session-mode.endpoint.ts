@@ -3,7 +3,7 @@
 // 注册到 wire 的事不在这里：`@RemoteGroup` 的声明就是这一组的全部声明，装载入口（zephyr-app 的
 // `RemoteGroupsDefault`）读它并统一注册执行面。
 import type { Agent } from "@morlay/dsh-agent/contract";
-import { AgentDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/remote";
@@ -37,7 +37,7 @@ export class SessionModeEndpointDefault extends SessionModeEndpoint {
 
   private readonly scope = inject(SessionScope);
 
-  private readonly directory = inject(AgentDirectory);
+  private readonly directory = inject(Agents);
 
   override async roster(): Promise<SessionModeRoster> {
     return this.modes.roster();

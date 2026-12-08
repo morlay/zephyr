@@ -10,10 +10,10 @@
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { SessionId } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { RemoteHandlers } from "@morlay/zephyr-app";
-import { asRdbStore } from "@morlay/session-rdb";
+import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "./support/host.ts";

@@ -10,7 +10,7 @@
 // 判据（为什么这不是换个说法的断言）：`wire` 与 `apply` 的形状由本文件声明，注册表在运行期只读这几个字段
 // （`key` / `stateSchema` / `init` / `apply` / `wire.view` / `wire.viewSchema` / `stateVersion`），
 // 与类型表无关；键冲突与版本号仍由上游自己校验并抛。
-import type { SessionProjectionStore } from "@morlay/dsh-session/contract";
+import type { SessionProjections } from "@morlay/dsh-session/contract";
 import type { ProjectionHandle, SessionHeader, SessionLogOffset } from "@morlay/dsh-session/contract";
 
 /** 一条会话事件在本包里的读面：类型 + 数据（数据由读的一方自己收窄）。 */
@@ -57,7 +57,7 @@ function isUnitRegistry(value: unknown): value is UnitRegistry {
  * @returns 只认 `register` 的窄面。
  * @throws Error 这不是一个投影注册表时抛（`sessionProjections` 换过实现、或注入错了服务）。
  */
-export function unitRegistryOf(registrations: SessionProjectionStore): UnitRegistry {
+export function unitRegistryOf(registrations: SessionProjections): UnitRegistry {
   const value: unknown = registrations;
   if (isUnitRegistry(value)) return value;
   throw new Error(

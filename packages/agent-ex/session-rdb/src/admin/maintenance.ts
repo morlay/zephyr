@@ -2,7 +2,7 @@
 //
 // 判据：删除与整理都先排水、再判有没有运行中的写者，拒绝比猜安全（派生表可销毁重建）。
 import { SessionId as toSessionId, type SessionId } from "@morlay/dsh-session/contract";
-import type { SessionStore } from "@morlay/dsh-session";
+import type { Sessions } from "@morlay/dsh-session/contract";
 import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
@@ -13,7 +13,7 @@ export interface MaintenanceDeps {
   ready(): Promise<void>;
   backend(): Backend;
   readonly tracker: RdbBackendTracker;
-  sessions(): SessionStore;
+  sessions(): Sessions;
   /** live 路由的记账回收（会话删除 / 孤儿回收时）。 */
   forgetLive(id: SessionId): void;
   drainLiveWrites(): Promise<unknown[]>;
