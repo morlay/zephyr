@@ -1,14 +1,16 @@
-// **跨包转出链**：`session` / `fileReferences` 两组的认领动作是宿主行 `onInit` 里的
-// `this.depTypert.remotes.register(SESSION_CONTROLLER_REMOTE)`，而那个常量要经两次转出才到上游产物：
+// **跨包转出链**：`session` / `fileReferences` 两组要用上游的端点描述（`SESSION_CONTROLLER_REMOTE`），
+// 而本地那个名字要经两次转出才到上游产物：
 //
-//   dsh-conversation/src/server/session.endpoint.ts
-//     import { SESSION_CONTROLLER_REMOTE } from "./session-controller.remote.ts"   ← 同包相对
 //   dsh-conversation/src/server/session-controller.remote.ts
 //     export { SESSION_CONTROLLER_REMOTE } from "@morlay/dsh-session/endpoint"      ← 跨包
-//   dsh-session/src/endpoint/session-controller.remote.ts
+//   dsh-session/src/endpoint/index.ts
+//     export * from "./_internal/index.ts"                                        ← 同包相对
+//   dsh-session/src/endpoint/_internal/index.ts
+//     export * from "./session-controller.remote.ts"                              ← 同包相对
+//   dsh-session/src/endpoint/_internal/session-controller.remote.ts
 //     export { TYPERT_REMOTE as SESSION_CONTROLLER_REMOTE } from "@deepseek-ai/…/remote"  ← 上游
 //
-// 这条链断在哪一步，认领就差集里的一条「有行但没装上」——而它其实是好的。
+// 这条链断在哪一步，差集里就多一条「有行但没装上」——而它其实是好的。
 // 所以判据不豁免、不硬编码：把链的解析做成纯函数，用**真实文件内容**喂它。
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -60,39 +62,27 @@ function reexportOf(
 }
 
 describe("跨包转出链：认领实参追到上游产物", () => {
-  test("真实文件里确实有这条链的三跳（前提成立，否则下面的解析是空谈）", async () => {
+  test("真实文件里确实有这条链的前两跳（前提成立，否则下面的解析是空谈）", async () => {
     const conversation = await sourceOf(
       "packages/agent/dsh-conversation/src/server/session-controller.remote.ts",
     );
     const sessionDomain = await sourceOf(
       "packages/agent/dsh-session/src/endpoint/_internal/session-controller.remote.ts",
     );
-    const host = await sourceOf(
-      "packages/agent/dsh-conversation/src/server/session.endpoint.ts",
-    );
-    expect(conversation, "第一跳：同包相对").toContain(
+    expect(conversation, "第一跳：跨包，指向会话域的出口").toContain(
       'export { SESSION_CONTROLLER_REMOTE } from "@morlay/dsh-session/endpoint"',
     );
     expect(sessionDomain, "第二跳：到上游产物").toContain(
       'export { TYPERT_REMOTE as SESSION_CONTROLLER_REMOTE } from "@deepseek-ai/dsh-api-session-controller/remote"',
     );
-    // 认领动作本身（r3 拆行后字段名从 `depTypert` 收成 `typert`）。
-    expect(host, "认领动作本身").toContain("this.typert.remotes.register(SESSION_CONTROLLER_REMOTE)");
+    // 第三跳（认领动作）由 `provideRemoteGroups()` 按 `@RemoteGroup` 声明做，仓里不再有手写 register 样本。
   });
 
   test("三跳全通：本地常量 → 上游说明符", () => {
     const index = buildUpstreamIndex({
       entries: ENTRIES,
       reexports: [
-        // 第一跳（同包相对）：dsh-conversation 的转发文件
-        reexportOf(
-          "@morlay/dsh-conversation",
-          "src/server/session-controller.remote.ts",
-          "SESSION_CONTROLLER_REMOTE",
-          "SESSION_CONTROLLER_REMOTE",
-          "@morlay/dsh-session/endpoint",
-        ),
-        // 第二跳：会话域的 endpoint 出口再转一次的入口
+        // 第一跳：会话域的 endpoint 出口再转一次的入口
         reexportOf(
           "@morlay/dsh-session",
           "src/endpoint/index.ts",
@@ -100,7 +90,7 @@ describe("跨包转出链：认领实参追到上游产物", () => {
           "SESSION_CONTROLLER_REMOTE",
           "./_internal/session-controller.remote.ts",
         ),
-        // 第三跳：到上游产物（这里重命名了一次：`TYPERT_REMOTE` → `SESSION_CONTROLLER_REMOTE`）
+        // 第二跳：到上游产物（这里重命名了一次：`TYPERT_REMOTE` → `SESSION_CONTROLLER_REMOTE`）
         reexportOf(
           "@morlay/dsh-session",
           "src/endpoint/_internal/session-controller.remote.ts",
@@ -113,10 +103,10 @@ describe("跨包转出链：认领实参追到上游产物", () => {
     expect(
       resolveUpstreamSpecifier(
         {
-          pkg: "@morlay/dsh-conversation",
-          file: "src/server/session.endpoint.ts",
+          pkg: "@morlay/dsh-session",
+          file: "src/ui/session.endpoint.client.ts",
           local: "SESSION_CONTROLLER_REMOTE",
-          specifier: "./session-controller.remote.ts",
+          specifier: "@morlay/dsh-session/endpoint",
         },
         index,
       ),
@@ -141,7 +131,7 @@ describe("跨包转出链：认领实参追到上游产物", () => {
       resolveUpstreamSpecifier(
         {
           pkg: "@morlay/dsh-conversation",
-          file: "src/server/session.endpoint.ts",
+          file: "src/server/api-session.provide.ts",
           local: "SessionControllerPlugin",
           specifier: "@morlay/dsh-session/server",
         },

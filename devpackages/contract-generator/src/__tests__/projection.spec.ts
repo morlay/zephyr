@@ -86,7 +86,9 @@ describe("契约投影的两支（`contractShapes` 显式声明，不靠 AST 的
         className: "Probe",
         shape: "project",
         wrappedField: "probeService",
-        typeSpecifiers: new Map([["Probe", "@deepseek-ai/dsh-probe/src/registry.ts"]]),
+        typeSpecifiers: new Map([
+          ["Probe", { specifier: "@deepseek-ai/dsh-probe/src/registry.ts", imported: "Probe" }],
+        ]),
       },
     );
     expect(text).toContain('import type { Probe as ProbeUpstream } from "@deepseek-ai/dsh-probe/src/registry.ts";');
@@ -114,7 +116,7 @@ describe("契约投影的两支（`contractShapes` 显式声明，不靠 AST 的
         className: "Probe",
         shape: "project",
         wrappedField: "probeService",
-        typeSpecifiers: new Map([["Context", "@deepseek-ai/cordis"]]),
+        typeSpecifiers: new Map([["Context", { specifier: "@deepseek-ai/cordis", imported: "Context" }]]),
       },
     );
     expect(text).toContain(

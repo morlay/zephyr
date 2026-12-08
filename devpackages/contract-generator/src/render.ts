@@ -4,7 +4,7 @@
 // 头注写明 @generated，正文与手写版逐字可比。
 //
 // 一条硬规则：**生成物不依赖 `packages/**` 里的任何手写文件**——只依赖上游包与框架层契约。
-import type { ContractMember, RemoteFacts } from "./project.ts";
+import type { ContractMember, ImportOrigin, RemoteFacts } from "./project.ts";
 import { eventClassOf, type EventFact } from "./events.ts";
 import type { ContextService, UpstreamFacts } from "./facts.ts";
 
@@ -130,13 +130,16 @@ export function renderContract(
     /** `wrap` 那一支的包装字段名。 */
     readonly wrappedField: string;
     /**
-     * 签名里出现的类型名 → import 说明符（由调用方从该包源码 + 本仓承载者算出）。
+     * 签名里出现的类型名（**局部名**）→ 出处（import 说明符 + 那里的导出名）。
+     *
+     * 两件都要：`import type { Context as ClientContext }` 的局部名是 `ClientContext`（签名里用它），
+     * 而那个包导出的是 `Context`——只记说明符就会把局部名当导出名写进产物（TS2305）。
      *
      * **不传就是缺陷**：成员签名抄的是原文（`spec: JobSpec`），那些类型名需要 import，
      * 没有它就只是「有签名、没 import」的半成品——而 lint 不会红（这是可选参数）。
      * 上轮就是这么漏的，见 `signatureSpecifiersOf` 的注释。
      */
-    readonly typeSpecifiers?: ReadonlyMap<string, string>;
+    readonly typeSpecifiers?: ReadonlyMap<string, ImportOrigin>;
     /**
      * 服务类型（`TimelineStorage` 这种）该从哪个出口 import。
      *
@@ -181,8 +184,8 @@ export function renderContract(
   // 那一条退回 `AgentRegistry["register"]` 索引访问（手写版本来就这么写）。
   const cordisIndexed = (signature: string): boolean =>
     [...(typeSpecifiers ?? [])].some(
-      ([name, specifier]) =>
-        specifier === "@deepseek-ai/cordis" &&
+      ([name, origin]) =>
+        origin.specifier === "@deepseek-ai/cordis" &&
         new RegExp("(?:^|[^\\w.$])" + name + "\\[", "u").test(signature),
     );
   const lines: string[] = [headerOf(facts.name, "契约")];
@@ -220,12 +223,16 @@ export function renderContract(
         if (!new RegExp("\\b" + name.replace(/[$]/gu, "\\$&") + "\\b", "u").test(member.signature)) {
           continue;
         }
-        const specifier = typeSpecifiers.get(name);
-        if (specifier === undefined) continue;
-        const imported = name === className ? `${name} as ${upstreamAliasOf(name)}` : name;
-        const list = bySpecifier.get(specifier) ?? [];
-        if (!list.includes(imported)) list.push(imported);
-        bySpecifier.set(specifier, list);
+        const origin = typeSpecifiers.get(name);
+        if (origin === undefined) continue;
+        // **两个名字合成一句 import**：`imported` 是那个说明符上的**导出名**，`target` 是本文件里的
+        // **局部名**（签名抄的就是它）。两者不同就得写 `X as Y`——
+        // `import type { Context as ClientContext } from "@deepseek-ai/cordis"`（上游的别名 import）。
+        const target = name === className ? upstreamAliasOf(name) : name;
+        const clause = origin.imported === target ? target : `${origin.imported} as ${target}`;
+        const list = bySpecifier.get(origin.specifier) ?? [];
+        if (!list.includes(clause)) list.push(clause);
+        bySpecifier.set(origin.specifier, list);
       }
     }
     for (const specifier of [...bySpecifier.keys()].sort()) {
@@ -703,7 +710,7 @@ export function renderEvents(
   facts: UpstreamFacts,
   events: readonly EventFact[],
   names: Readonly<Record<string, string>>,
-  typeOrigins?: ReadonlyMap<string, string>,
+  typeOrigins?: ReadonlyMap<string, ReadonlyMap<string, ImportOrigin>>,
 ): string {
   const lines: string[] = [headerOf(facts.name, "事件")];
   // **事件类的名字可能与载荷类型同名**（上游 `domain/changed` 的载荷就叫 `DomainChanged`）。
@@ -723,34 +730,50 @@ export function renderEvents(
   // **这是文本启发式**：从签名原文里抽「大写开头的标识符」，`Promise` / `Object` / `Array` 这类
   // 内置排除。它不知道上游到底导出了哪些名字——**抽错了就是编译错**（那会被 lint 立刻抓住），
   // 抽漏了同样是编译错。改这里的人要知道：这不是类型信息，是猜。
-  // 别名 → 原始名（原始名用于查 `typeOrigins`，别名用于写 import 与载荷文本）。
-  const identifiers = new Map<string, string>();
+  // **按定义处决定 import 说明符**：签名里的类型可能在**别的上游包**（`SessionId` 来自
+  // `dsh-session`，而事件属于 `dsh-agent-loop`）。统一写 `from "${facts.name}"` 会得到
+  // TS2614（该包不导出那个名字）。
+  //
+  // `typeOrigins` 是**按事件**给的表（调用方按「事件声明所在文件」算出）：整包表会把同名的另一处
+  // 当成这个签名的出处（`dsh-client-connection` 的 `ServerResponse` 就是这样被指到上游 RPC 信封的）。
+  // 局部名（载荷文本里用的）→ 出处（说明符 + 那里的导出名）。
+  const identifiers = new Map<string, ImportOrigin>();
   for (const event of events) {
+    const origins = typeOrigins?.get(event.name);
     for (const text of [...event.parameters, event.returned]) {
       for (const match of text.matchAll(/\b[A-Z][A-Za-z0-9_]*\b/gu)) {
         const name = match[0];
         // 排除内置与已提供的名字。
         if (name === "Promise" || name === "ReadonlyArray" || name === "Array") continue;
         if (name === "Object" || name === "String" || name === "Number") continue;
-        identifiers.set(payloadNameOf(name), name);
+        // **Node 内置模块的类型有固定出处**：上游用 `import { IncomingMessage, ServerResponse } from 'node:http'`
+        // 引进来的名字，在 `typeOrigins` 里偶尔取不到（那份表是文本启发式），而它们的家在 `node:*`。
+        // 这一格不是猜：内置模块的类型名与模块名都是语言事实。
+        const builtin = NODE_BUILTIN_TYPES.get(name);
+        const origin =
+          origins?.get(name) ??
+          (builtin === undefined ? undefined : { specifier: builtin, imported: name });
+        // **查不到的跳过**（不硬塞错误的包名）：让它变成编译错，比塞错包名更难查。
+        if (origin === undefined) continue;
+        const alias = payloadNameOf(name);
+        const previous = identifiers.get(alias);
+        if (previous !== undefined && previous.specifier !== origin.specifier) {
+          // 同一个载荷名在两个事件里解析到不同出口：一个文件只能有一行 import。保留先出现的那条并报出来，
+          // 另一条留给上游（真出现时应当靠别名拆开，不该在这里静默改语义）。
+          console.log("⚠ 载荷类型名的出口不一致，保留第一条：" + alias + " ← " + previous.specifier + "（另一处：" + origin.specifier + "）");
+          continue;
+        }
+        identifiers.set(alias, origin);
       }
     }
   }
-  // **按定义处决定 import 说明符**：签名里的类型可能在**别的上游包**（`SessionId` 来自
-  // `dsh-session`，而事件属于 `dsh-agent-loop`）。统一写 `from "${facts.name}"` 会得到
-  // TS2614（该包不导出那个名字）。
-  // `typeOrigins` 由调用方传入（它读过该包源码，知道每个类型定义/重出在哪）。
   const bySpecifier = new Map<string, string[]>();
-  for (const [alias, original] of identifiers) {
-    // **Node 内置模块的类型有固定出处**：上游用 `import { IncomingMessage, ServerResponse } from 'node:http'`
-    // 引进来的名字，在 `typeOrigins` 里偶尔取不到（那份表是文本启发式），而它们的家在 `node:*`。
-    // 这一格不是猜：内置模块的类型名与模块名都是语言事实。
-    const specifier = typeOrigins?.get(original) ?? NODE_BUILTIN_TYPES.get(original);
-    // **查不到的跳过**（不硬塞错误的包名）：让它变成编译错，比塞错包名更难查。
-    if (specifier === undefined) continue;
-    const list = bySpecifier.get(specifier) ?? [];
-    list.push(alias === original ? alias : `${original} as ${alias}`);
-    bySpecifier.set(specifier, list);
+  for (const [alias, origin] of identifiers) {
+    const list = bySpecifier.get(origin.specifier) ?? [];
+    // 两种别名可能同时发生，合成一句 import：`imported` 是那个说明符上的**导出名**，
+    // `alias` 是本文件里的**局部名**（载荷文本用的那个，可能带 `Payload` 后缀——见 `payloadNameOf`）。
+    list.push(origin.imported === alias ? alias : `${origin.imported} as ${alias}`);
+    bySpecifier.set(origin.specifier, list);
   }
   for (const specifier of [...bySpecifier.keys()].sort()) {
     const list = bySpecifier.get(specifier) ?? [];

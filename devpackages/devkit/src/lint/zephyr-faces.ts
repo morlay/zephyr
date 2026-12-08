@@ -78,6 +78,8 @@ interface Node {
   readonly typeAnnotation?: Node;
   /** `ClassDeclaration.implements`（实现子句数组）。 */
   readonly implements?: readonly Node[];
+  /** `TSClassImplements.expression`（实现子句里被实现的那个名字）。 */
+  readonly expression?: Node;
 }
 
 /**
@@ -206,6 +208,38 @@ function exportKeysOf(pkgDir: string): ReadonlySet<string> {
   }
   const set: ReadonlySet<string> = new Set(keys);
   exportKeysCache.set(pkgDir, set);
+  return set;
+}
+
+
+/** 已读过的文件 → 它从 `@deepseek-ai/*` 引进来的本地名（同一文件只读一次盘）。 */
+const upstreamLocalsCache = new Map<string, ReadonlySet<string>>();
+
+/**
+ * 这个文件从 `@deepseek-ai/*` 引进来的**本地名**（`import { A as B }` 记 B）。
+ *
+ * 为什么读原文而不走 AST 收集：一条规则实例一次 `create`，而 `implements` 子句要判的那个名字
+ * 在文件**开头**的 import 里；为它攒一遍子树的 visitor 反而更绕。这里只认 `import … from "@deepseek-ai/…"`
+ * 这一种形状（契约面引上游只有这一种写法），`import type` 同样算。
+ * @param filename - 当前文件的绝对路径。
+ * @returns 上游本地名集合；文件读不到时给空集。
+ */
+function upstreamLocalsOf(filename: string): ReadonlySet<string> {
+  const cached = upstreamLocalsCache.get(filename);
+  if (cached !== undefined) return cached;
+  // oxlint-disable-next-line node/no-sync -- 规则接口同步，见 exportKeysOf 的同一条注
+  const text = existsSync(filename) ? readFileSync(filename, "utf8") : "";
+  const locals = new Set<string>();
+  for (const match of text.matchAll(
+    /^\s*import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']@deepseek-ai\/[^"']+["']/gmu,
+  )) {
+    for (const name of (match[1] ?? "").matchAll(/\b([A-Za-z_$][\w$]*)\b(?:\s+as\s+([A-Za-z_$][\w$]*))?/gu)) {
+      locals.add(name[2] ?? name[1] ?? "");
+    }
+  }
+  locals.delete("");
+  const set: ReadonlySet<string> = locals;
+  upstreamLocalsCache.set(filename, set);
   return set;
 }
 
@@ -450,12 +484,24 @@ export default {
       },
     },
     // ── 契约面：不许 `implements` 上游接口 ────────────────────────────────────────────────────────────
+    //
+    // **本轮基线之后的判据**：契约面上的投影面**一律是生成物**（`src/contract/*.contract.ts`，带
+    // `@generated` 头注），生成器逐成员 `abstract` 投影、从不 `implements`；手写只允许出现在实现上。
+    // 两处都没有 `implements <上游>` 的位置：
+    //
+    //   - 生成物里它是多余的（成员已经是投影出来的）；
+    //   - 手写面里它是**不够的**：`implements` 单向（只查「我们有没有上游要求的成员」），方向②
+    //     「我们多了一个成员」它看不见——那个成员在 dsh 形态下是 `undefined`，类型上却一声不响。
+    //
+    // 所以规则收窄到**只咬上游接口**：`implements <本仓自己的面>`（`_internal/` 里那些本层扩展面，
+    // 例如 `SidebarRightRow implements SidebarRightSurfaces`）是正常写法，不该被这条挡。
+    // 判据的 home 见 `packages/zephyr/AGENTS.md` 红线④。
     "no-implements-upstream": {
       meta: {
         type: "problem",
         docs: {
           description:
-            "`implements <上游接口>` 是单向的，看不见上游多出成员：改用 `AssertCoveredStrict<上游, 契约>`",
+            "契约面不许 `implements <上游接口>`：投影面是生成物（从不 implements）；手写面进 `_internal/` 记债 + 双向守卫",
         },
       },
       create(context: RuleContext) {
@@ -467,12 +513,22 @@ export default {
             if (!/\/src\/contract\//u.test(path)) return;
             const implemented = node.implements;
             if (!Array.isArray(implemented) || implemented.length === 0) return;
+            const upstream = upstreamLocalsOf(context.filename);
+            const hit = implemented.some((clause) => {
+              const expression = clause.expression;
+              return expression?.type === "Identifier" && typeof expression.name === "string"
+                ? upstream.has(expression.name)
+                : false;
+            });
+            if (!hit) return;
             context.report({
               node,
               message:
-                "`implements <上游接口>` 是**单向**的：它只查「我们有没有它要求的成员」，" +
-                "看不见上游多出一个成员（运行期那条上游行读 `ctx.x.新成员` 就是 undefined，编译期却一声不响）。" +
-                "契约面改成逐成员投影 + `export type XxxCovered = AssertTrue<AssertCoveredStrict<上游接口, 契约>>`。",
+                "`implements <上游接口>` 两头都不是这一层该有的写法：生成物里它是多余的（成员已经投影出来了），" +
+                "手写面里它是**单向**的（只查「我们有没有上游要求的成员」，看不见「我们多了一个」——" +
+                "多出来的那个在 dsh 形态下是 `undefined`，类型上看不出来）。" +
+                "投影面交给 `@local/contract-generator`（`domains.ts` 加 owner、读不到声明就补 facts/project）；" +
+                "生成器还读不到的写 `契约归属：待生成 —— <缺哪条事实>`；上游没有这个面才允许手写，并写 `契约归属：本仓自造`。",
             });
           },
         };

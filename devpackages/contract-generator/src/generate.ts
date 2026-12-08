@@ -36,6 +36,7 @@ import {
   tokenShapeOf,
   typeOriginsOf,
   type ContractMember,
+  type ImportOrigin,
 } from "./project.ts";
 import { parseSync, type ParsedFile } from "./oxc.ts";
 import {
@@ -186,7 +187,9 @@ async function endpointOf(
           needed,
         );
         for (const name of needed) {
-          const specifier = resolved.get(name);
+          // **端点面不写别名 import**：这些名字来自 typert 产物，产物那侧的 import 段是它自己的声明
+          // （`endpoint-from-artifact.ts` 按局部名读）。这里只取说明符。
+          const specifier = resolved.get(name)?.specifier;
           if (specifier !== undefined) imports.set(name, specifier);
         }
       }
@@ -234,21 +237,25 @@ async function endpointOf(
           const found = await subpathOfType(upstreamRoot, entry.upstream, name).catch(() => "");
           if (found !== "") candidates.push(found);
         }
-        // **候选多于一个 → 不猜**（`RemoteStream` 在 gateway 是单参数、typert-protocol 是双参数，详见注释）。
-        // **候选多于一个 → 不猜**（`RemoteStream` 在 gateway 是单参数、typert-protocol 是双参数）。
-        // 退回 `Parameters/ReturnType` 形态需要上游那个 Remote 的**类型**，而 `<包>/remote` 的 default
-        // 是插件值（`InstanceType<…>` 过不了约束，实测 TS2344）——那是另一件事，先保持现状（U 阶段账）。
-        if (candidates.length !== 1) continue;
-        const original = artifact.imports.get(name);
-        if (original === undefined) continue;
-        // 原始说明符也要验：产物里写的可能是包根，而那个名字其实在 `./client`（实测 `RemoteStream`）。
-        if (await exportsTypeFromSpecifier(upstreamRoot, original, name)) {
-          imports.set(name, original);
+        // **候选多于一个时，按「wire 词汇的家」定夺**：`RemoteStream` 上游有两份——
+        // `dsh-api-gateway/client` 的**运行时载具**（`class RemoteStream<Item>`，单参数，浏览器侧 `$stream` 用）
+        // 与 `dsh-typert-protocol` 的**wire 类型**（`type RemoteStream<Out, In = never>`，双参数）。
+        // 端点签名是 wire 面（`RemoteStream<TerminalFrame, TerminalInput>`），所以取 typert 协议那份；
+        // 写成载具那份就是 TS2314（实测 `terminal.endpoint.ts`）。
+        // 剩下的多义名字仍然不猜：退回 `Parameters/ReturnType` 形态需要上游那个 Remote 的**类型**，
+        // 而 `<包>/remote` 的 default 是插件值（`InstanceType<…>` 过不了约束，实测 TS2344）——那是另一件事。
+        const wireHome = candidates.filter((each) => each.startsWith("@deepseek-ai/dsh-typert-protocol"));
+        if (candidates.length !== 1 && wireHome.length !== 1) continue;
+        const picked = (candidates.length === 1 ? candidates : wireHome)[0];
+        if (picked === undefined) continue;
+        // 入选的那个说明符也要验：它可能是包根，而那个名字其实在 `./client`。
+        if (await exportsTypeFromSpecifier(upstreamRoot, picked, name)) {
+          imports.set(name, picked);
           continue;
         }
-        const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(original)?.[1] ?? original;
-        const resolvedUpstream = await subpathOfType(upstreamRoot, upstreamPackage, name).catch(() => "");
-        imports.set(name, resolvedUpstream === "" ? original : resolvedUpstream);
+        const pickedPackage = /^(@[^/]+\/[^/]+)/u.exec(picked)?.[1] ?? picked;
+        const resolvedUpstream = await subpathOfType(upstreamRoot, pickedPackage, name).catch(() => "");
+        imports.set(name, resolvedUpstream === "" ? picked : resolvedUpstream);
       }
       // **`source: 'lookup'` 的形参：类型要换成 wire 类型**（`codec.typeSymbol`），不是宿主形参类型。
       // 说明符走与契约签名同一套三步（承载者出口 → 语义入口 → 包根），顺带把 import 补进 `imports`。
@@ -264,7 +271,7 @@ async function endpointOf(
           lookupNames,
         );
         for (const name of lookupNames) {
-          const specifier = resolved.get(name);
+          const specifier = resolved.get(name)?.specifier;
           if (specifier !== undefined) imports.set(name, specifier);
         }
       }
@@ -367,7 +374,8 @@ async function externalParentsOf(
     if (missing.length === 0) break;
     let loaded = false;
     for (const name of missing) {
-      const specifier = origins.get(name);
+      // 父接口在哪个包：看**说明符**（别名只改名字，不改出处）。
+      const specifier = origins.get(name)?.specifier;
       if (specifier === undefined) continue;
       const parentPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
       if (parentPackage === packageName) continue;
@@ -523,6 +531,12 @@ export async function generateContracts(
         parsed === undefined ? new Map() : contextDeclarationsOf(parsed);
       const services = refineContextServices([...declarations.values()], entry.contextServices);
       for (const service of services) {
+        // **`faces` 是覆盖推断的唯一开关**：不写就按清单推（有 contextServices 就产契约），
+        // 写了就只产列出来的那些。`[]` = 这一面我们**不承载**（手写在 `_internal/` 里，见
+        // `dsh-agent` 的 `launch-environment`：值槽不是服务，投影成抽象类会把实例压回快照槽）。
+        const faces = domainEntry?.faces;
+        const face = service.side === "client" ? "contract-client" : "contract";
+        if (faces !== undefined && !faces.includes(face)) continue;
         // **同一个键同一侧只生成一份**：不是赢家就跳过（见上面 `winnerOf`）。
         const winner = winnerOf.get(service.side + "|" + service.key);
         if (winner !== undefined && winner.upstream !== entry.name) {
@@ -608,6 +622,7 @@ export async function generateContracts(
           service.importPath !== undefined && entry.dir !== null
             ? await importMembersOf(
                 join(upstreamRoot, entry.dir),
+                parsed ?? [],
                 service.declaredIn,
                 service.importPath,
                 service.typeName,
@@ -696,7 +711,11 @@ export async function generateContracts(
                     generics.has(name) ||
                     name === service.typeName,
                 );
-                return resolvable ? member : { ...member, signature: undefined };
+                // **人工指定的「走索引访问」成员**（`domains.ts` 的 `indexedAccessMembers`）：
+                // 泛型约束依赖别的上游包的 declaration merging 时，抄原文就是 TS2344。
+                const forcedIndexed =
+                  domainEntry?.indexedAccessMembers?.[service.key]?.includes(member.name) === true;
+                return resolvable && !forcedIndexed ? member : { ...member, signature: undefined };
               });
         // **注册名 = `Context` 的键，一律写、无例外**（用户的判据）：
         //
@@ -707,11 +726,17 @@ export async function generateContracts(
         // 两条注册路径也都成立：适配行（`fromCordis` + Service 类）走 `mount()` → `new upstream(ctx)` →
         // 上游构造里自己 `super(ctx, name)`；非适配行（自造实现）走 `bootstrap` 的 `provide(meta.name, instance)`
         // ——注册的正是契约名 = 键，也正是它要替代的那个服务。
+        const faceShape = shapeOf(domainEntry, service.key);
         const contractText = renderContract(entry, service, renderable, {
           className,
-          shape: shapeOf(domainEntry, service.key),
-          // **一律等于 `Context` 的键**（名字就是那个键，见上面的注释）。
-          injectableName: service.key,
+          shape: faceShape,
+          // **`project` 一律等于 `Context` 的键**（名字就是那个键，见上面的注释）。
+          //
+          // **`wrap` 不写 name**：它的语义是「包一个上游实例」，而那个实例是 cordis `Service` 子类，
+          // 构造里 `super(ctx, '键')` 自己就注册了同一个名字。契约再写一次 name，装配期就是两处往同一个
+          // 名字上注册（实测 `service "webTerminals" has been registered at <root>`：
+          // 行注册契约实例、`new ClientTerminals(ctx, …)` 注册上游实例，后者必炸）。
+          ...(faceShape === "wrap" ? {} : { injectableName: service.key }),
           wrappedField: wrappedFieldOf(domainEntry, service.key, service.typeName),
           ...(serviceSpecifier === undefined ? {} : { serviceSpecifier }),
           // **必须传**：签名叫的是原文（`spec: JobSpec`），那些类型名各自要有 import。
@@ -734,6 +759,23 @@ export async function generateContracts(
           // 于是三面（contract / events / endpoint）排序后自然按包聚在一起：
           // `agent.contract.ts` / `agent.events.ts` / `agent-default-model.contract.ts`。
           const eventFile = shortNameOf(entry.name) + ".events.ts";
+          // **载荷类型名按「事件声明所在文件」解析**：整包表里同名的另一处会盖掉局部绑定
+          // （`dsh-client-connection` 的 `ServerResponse`：`connection/request` 里是 `node:http` 的，
+          // 而 `rpc-schema` / `client/api` 转出的是上游 RPC 信封的同名接口——类型上不报错，语义是另一回事）。
+          // 单文件表取不到的，再用整包表兜底（签名里用到的类型多半由声明文件自己 import）。
+          const wholeOrigins = await eventTypeOriginsOf(parsed, entry.name, owner, upstreamRoot);
+          const originsPerEvent = new Map<string, ReadonlyMap<string, ImportOrigin>>();
+          for (const event of events) {
+            const declared = parsed.find((file) => file.path === event.declaredIn);
+            const local =
+              declared === undefined
+                ? undefined
+                : await eventTypeOriginsOf([declared], entry.name, owner, upstreamRoot);
+            originsPerEvent.set(
+              event.name,
+              local === undefined ? wholeOrigins : new Map([...wholeOrigins, ...local]),
+            );
+          }
           files.push({
             path: layerDir + "/" + contractDir + "/" + eventFile,
             text: renderEvents(
@@ -741,9 +783,7 @@ export async function generateContracts(
               events,
               // **没有覆盖表**：事件类名只由事件名推（`tools/execute` → `ToolsExecute`）。
               {},
-              parsed === undefined
-                ? undefined
-                : await eventTypeOriginsOf(parsed, entry.name, owner, upstreamRoot),
+              originsPerEvent,
             ),
           });
           contractFiles.push(eventFile);
@@ -768,7 +808,9 @@ export async function generateContracts(
         owner,
         parsed,
       );
-      for (const endpoint of endpoints ?? []) {
+      // **`faces` 不含 `endpoint` 就不产端点**（与契约那一支同一条开关）。
+      const endpointFaces = domainEntry?.faces;
+      for (const endpoint of endpointFaces !== undefined && !endpointFaces.includes("endpoint") ? [] : (endpoints ?? [])) {
         // **文件名用 kebab，组名才用驼峰**（`directoryPicker` 组 → `directory-picker.endpoint.ts`）。
         // 与所有其它产物一致；驼峰文件名会被判成两套命名风格并存。
         const fileName = kebabOf(endpoint.remote.namespace) + ".endpoint.ts";
@@ -1128,10 +1170,14 @@ async function withOwnersFirst(
  * 反例（实测）：`dsh-compaction` 的事件载荷 `Session` 被写成 `@deepseek-ai/dsh-session`，
  * 而本仓 `@morlay/dsh-session` 承载那个面——那违反 `just audit` 的「非承载者不许直连上游」。
  * 生成器此前只看上游包名、不看我们的分层，所以每一处载荷类型都可能直连上游。
+ * **别名 import 走通式**：上游 `import type { Context as ClientContext } from '@deepseek-ai/cordis'`
+ * 里，签名用的是局部名 `ClientContext`，而那个包导出的是 `Context`。所以这里**两条名字分工**：
+ * 表的键是局部名（签名/渲染按它查），凡是要「去上游找这个名字」的地方一律用 `imported`（原名）。
+ * 找错一边就是「拿局部名当导出名」——产物写 `import type { ClientContext } from "@deepseek-ai/cordis"`（TS2305）。
  * @param files - 该上游包的解析结果。
  * @param packageName - 上游包名。
  * @param upstreamRoot - 上游根（查该包的各子路径导出）。
- * @returns 类型名 → 说明符。
+ * @returns 局部名 → 出处（说明符 + 那里的导出名）。
  */
 async function signatureSpecifiersOf(
   files: readonly ParsedFile[],
@@ -1140,26 +1186,29 @@ async function signatureSpecifiersOf(
   ownerPackage: string,
   needed: ReadonlySet<string>,
   externals?: ReadonlyMap<string, { readonly packageName: string; readonly files: readonly ParsedFile[] }>,
-): Promise<Map<string, string>> {
+): Promise<Map<string, ImportOrigin>> {
   // **不要复用 `eventTypeOriginsOf`**：它已经做过一次承载者换算（把 specifier 换成
   // `@morlay/<owner>/contract`），再回到这里查 `ownerOfUpstream` 就查不到了——
   // 结果「本包自己就是承载者」的自引判断失效（实测生成了 `@morlay/dsh-job/contract` 自引）。
   // 这里要的是**原始**说明符。
   const origins = typeOriginsOf(files, packageName);
-  for (const [name, specifier] of origins) {
-    if (specifier.startsWith("./") || specifier.startsWith("../")) origins.set(name, packageName);
+  for (const [name, origin] of origins) {
+    if (origin.specifier.startsWith("./") || origin.specifier.startsWith("../")) {
+      origins.set(name, { ...origin, specifier: packageName });
+    }
   }
   // **跨包父接口的成员，其类型名在父接口那个包的 import 表里**：不并进来，`$mount` 的
   // `TypertRemoteContribution` / `TypertDisposer` 就取不到说明符，整条签名退回
   // `Parameters<ClientRemote["$mount"]>`（读的人跳去上游看，而工具侧又解析不了那条继承来的索引访问）。
   for (const each of externals?.values() ?? []) {
-    for (const [name, specifier] of typeOriginsOf(each.files, each.packageName)) {
-      if (!origins.has(name)) origins.set(name, specifier);
+    for (const [name, origin] of typeOriginsOf(each.files, each.packageName)) {
+      if (!origins.has(name)) origins.set(name, origin);
     }
   }
   const ownerOfUpstream = new Map<string, string>();
   for (const entry of DOMAINS) ownerOfUpstream.set(entry.upstream, entry.owner);
-  for (const [name, specifier] of origins) {
+  for (const [name, origin] of origins) {
+    const specifier = origin.specifier;
 
     // **只处理签名真正引用到的类型**：
     // `typeOriginsOf` 建的是**整包**的 import 表，里面有大量与本次契约无关的名字
@@ -1179,17 +1228,46 @@ async function signatureSpecifiersOf(
       // 依赖 `dsh-agent`；`dsh-shell` 的 `ToolExecution` 由 `dsh-agent` 承载，两个包互不依赖，同样引不动。
       // 这种情况下契约文件从上游引，就是它该做的事（契约本来就是上游声明的投影）。
       if (!(await dependsOnPackage(repoRootOf(upstreamRoot), ownerPackage, owner))) {
-        origins.set(name, owner === ownerPackage ? packageName : upstreamPackage + suffixOf(specifier, upstreamPackage));
+        origins.set(name, {
+          ...origin,
+          specifier:
+            owner === ownerPackage
+              ? packageName
+              : upstreamPackage + suffixOf(specifier, upstreamPackage),
+        });
         continue;
       }
       // **承载者出口「已经有了」才写得过去**：契约面不再转出上游类型，也没人替它补——
       // 「能补」（`can-append`）在这里等于「取不到」，照写就是 TS2724（实测 `RemoteAccessFrame`）。
-      const carrierState = await ensureCarrierExportsType(repoRootOf(upstreamRoot), owner, name);
+      // 判据用的是**原名**：承载者要转出的就是那个名字。
+      const carrierState = await ensureCarrierExportsType(
+        repoRootOf(upstreamRoot),
+        owner,
+        origin.imported,
+      );
       const carrierReady = carrierState === "already";
       if (carrierReady) {
-        origins.set(name, owner + "/contract");
+        origins.set(name, { ...origin, specifier: owner + "/contract" });
       } else {
-        origins.set(name, owner === ownerPackage ? packageName : upstreamPackage + suffixOf(specifier, upstreamPackage));
+        // **直连上游也得本包声明了那个上游包**：上面那道护栏管的是承载者，这里是它的另一半——
+        // 承载者拿不到时写出去的说明符是**上游子路径**（`upstreamPackage + suffixOf(…)`，实测
+        // `@deepseek-ai/dsh-attachment/types`），而本包只声明了承载者（`@morlay/dsh-attachment`），
+        // 那条子路径在 pnpm 里根本没链接——写出去就是 TS2307。
+        //
+        // 处置与其他「名字拿不到」同一档：`origins` 里不放它，让该成员退回索引访问形态
+        // （`Parameters<X["m"]>`：形态差一点，但永远正确）。**不补承载者出口当类型中转站**——
+        // 那条 G11 机制已删（消费方直连上游，门面不当类型中转站）。
+        if (await resolvesFromPackage(repoRootOf(upstreamRoot), ownerPackage, upstreamPackage)) {
+          origins.set(name, {
+            ...origin,
+            specifier:
+              owner === ownerPackage
+                ? packageName
+                : upstreamPackage + suffixOf(specifier, upstreamPackage),
+          });
+        } else {
+          origins.delete(name);
+        }
       }
       continue;
     }
@@ -1200,8 +1278,8 @@ async function signatureSpecifiersOf(
       // **找不到就不写**（不是抛）：走到这里说明那个名字在上游自己的入口里也没声明
       // （`LlmAdapter` 就是这样——它是上游的**基类**，不进任何 exports 入口）。抛会把整轮生成打断，
       // 而正确处置是「该成员退回索引访问形态」：`origins` 里不放它，`renderable` 就会那么做。
-      const self = await subpathOfType(upstreamRoot, packageName, name).catch(() => "");
-      if (self !== "") origins.set(name, self);
+      const self = await subpathOfType(upstreamRoot, packageName, origin.imported).catch(() => "");
+      if (self !== "") origins.set(name, { ...origin, specifier: self });
       continue;
     }
     // **不在这里判「装没装」**：生成器只做机械转换，产物能不能编译由后续环节兜。
@@ -1212,17 +1290,19 @@ async function signatureSpecifiersOf(
   // 而包里真正声明它的入口是 `./types` / `./client`（实测 `LocaleSnapshot` / `ThemeSnapshot` /
   // `Principal` / `RemoteAccessResource` / `TypertResourceKind` 都被写成包根 → TS2305/TS2724）。
   // 判据同端点面那条：**写出去的说明符要验证**，验不过就用 `subpathOfType` 找真入口。
+  // **验证按原名**（`origin.imported`）：别名 import 的局部名在那两个上游包里根本不存在。
   for (const name of needed) {
-    const specifier = origins.get(name);
-    if (specifier === undefined) continue;
+    const origin = origins.get(name);
+    if (origin === undefined) continue;
+    const specifier = origin.specifier;
     if (!/^@[^/]+\/[^/]+$/u.test(specifier)) continue;
     // **严格判**（`viaWildcard = false`）：要的是「根**真的**导出了它」，不是「也许能从 `export *` 摸到」。
     // 上游根常常 `export * from './client/index.ts'`，宽松判会把「根摸得到」当成「根导出了」，
     // 于是 `LocaleSnapshot` 这类实际住在 `./client` 的名字被写成包根（TS2305）。
-    if (await exportsTypeFromSpecifier(upstreamRoot, specifier, name, false)) {
+    if (await exportsTypeFromSpecifier(upstreamRoot, specifier, origin.imported, false)) {
       // **语义出口优先**：包根只是「具名 type 转出」，而那个转出源在 `exports` 里有具名出口 → 用那个出口
       // （`Principal` → `…/types`）。判据与工具缺陷无关，见 `namedSemanticExportOf` 的注释。
-      const semantic = await namedSemanticExportOf(upstreamRoot, specifier, name);
+      const semantic = await namedSemanticExportOf(upstreamRoot, specifier, origin.imported);
       if (semantic === undefined) continue;
       // **包根只是「再转出一次」，而转出源在 `exports` 里没有具名键**（空串是这条的哨兵）：
       // 写包根 import 会让消费侧的工具解析不到这个名字（实测 `RemoteAccessResource`：包根
@@ -1233,8 +1313,8 @@ async function signatureSpecifiersOf(
         continue;
       }
       // **换完要真验**：那个出口必须真能取到它（三级证据）；取不到就退回包根并报出来。
-      if (await exportsTypeFromSpecifier(upstreamRoot, semantic, name)) {
-        origins.set(name, semantic);
+      if (await exportsTypeFromSpecifier(upstreamRoot, semantic, origin.imported)) {
+        origins.set(name, { ...origin, specifier: semantic });
         continue;
       }
       console.log(
@@ -1242,9 +1322,9 @@ async function signatureSpecifiersOf(
       );
       continue;
     }
-    const resolved = await subpathOfType(upstreamRoot, specifier, name).catch(() => "");
+    const resolved = await subpathOfType(upstreamRoot, specifier, origin.imported).catch(() => "");
     if (resolved !== "" && resolved !== specifier) {
-      origins.set(name, resolved);
+      origins.set(name, { ...origin, specifier: resolved });
       continue;
     }
     // **重找也找不到 → 这个名字上游根本拿不到**（实测 `TypertResourceKind`：上游只有 `types.d.ts` 声明它，
@@ -1266,13 +1346,14 @@ async function signatureSpecifiersOf(
     // 以及 `Item`（泛型实参 / 数组元素里的名字）——它们都在同一个包里声明。
     // **递归完整**：`typeRefsOf` 本来就走整棵子树（泛型实参、联合/交叉、数组元素、函数类型、
     // 索引访问、条件/映射类型都在内），缺的不是遍历深度，是**这张表只记 import 过的名字**。
+    // 走到这一格说明这个名字**不在上游的 import 表里**，没有别名可还原：局部名就是原名。
     const self = await subpathOfType(upstreamRoot, packageName, name).catch(() => "");
     if (self !== "") {
-      origins.set(name, self);
+      origins.set(name, { specifier: self, imported: name });
       continue;
     }
     const carrier = await carrierExportingTypeOf(repoRootOf(upstreamRoot), name, ownerPackage);
-    if (carrier !== undefined) origins.set(name, carrier);
+    if (carrier !== undefined) origins.set(name, { specifier: carrier, imported: name });
   }
   return origins;
 }
@@ -1489,7 +1570,18 @@ export async function specifierOfDeclaredImport(
   const naive = packageName + "/" + importPath.replace(/^\.\//u, "");
   const { resolve: resolveOf } = await import("node:path");
   const absolute = resolveOf(dirname(declaredIn), importPath);
-  const relativePath = relativePathOf(packageDir, absolute);
+  // **声明可能在声明树里**（`parsePackage` 优先读 `target/dts`，`declaredIn` 就落在那个镜像根下）：
+  // 目标文件那时不在 `vendor/` 的包目录里，按包目录算相对路径得到 `../…`，会被下面当成「包外」退回
+  // 朴素拼法（`…/contract/sessions.ts`，`exports` 里没有这个键）。判据真正要的是「相对包根 `src` 的那一段」
+  // ——`exports` 的具名键全按 `src/<段>` 铺，所以镜像根也从同名那一段切。
+  const underPackage = relativePathOf(packageDir, absolute);
+  const relativePath =
+    underPackage !== undefined && !underPackage.startsWith("..")
+      ? underPackage
+      : (() => {
+          const at = absolute.lastIndexOf("/src/");
+          return at < 0 ? undefined : "src/" + absolute.slice(at + "/src/".length);
+        })();
   if (relativePath === undefined || relativePath.startsWith("..")) return naive;
   const packageJsonText = await readFile(join(packageDir, "package.json"), "utf8").catch(
     () => undefined,
@@ -2190,49 +2282,56 @@ async function findTypeInWildcard(
  *
  * @param files - 该包的解析结果。
  * @param packageName - 本包名（上游包名）。
- * @returns 类型名 → 说明符。
+ * @returns 局部名 → 出处（说明符 + 那里的导出名；别名 import 的还原与契约面同一套）。
  */
 async function eventTypeOriginsOf(
   files: readonly ParsedFile[],
   packageName: string,
   ownerPackage: string | undefined,
   upstreamRoot: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, ImportOrigin>> {
   const origins = typeOriginsOf(files, packageName);
   const ownerOfUpstream = new Map<string, string>();
   for (const entry of DOMAINS) ownerOfUpstream.set(entry.upstream, entry.owner);
-  for (const [name, specifier] of origins) {
-    if (specifier.startsWith("./") || specifier.startsWith("../")) {
-      origins.set(name, packageName);
+  for (const [name, origin] of origins) {
+    if (origin.specifier.startsWith("./") || origin.specifier.startsWith("../")) {
+      origins.set(name, { ...origin, specifier: packageName });
       continue;
     }
     // **承载者优先**（与 `signatureSpecifiersOf` 同一条红线）：
     // `@deepseek-ai/dsh-session` 在本仓有 `@morlay/dsh-session` 承载，别的包不许直连上游那一面。
-    const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(specifier)?.[1] ?? specifier;
+    const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(origin.specifier)?.[1] ?? origin.specifier;
     const owner = ownerOfUpstream.get(upstreamPackage);
-    if (owner !== undefined && owner !== ownerPackage) origins.set(name, owner + "/contract");
+    if (owner === undefined || owner === ownerPackage) continue;
+    // **承载者出口里真有这个名字才换过去**（与 `signatureSpecifiersOf` 同一条判据）：
+    // 承载者的契约面只投影服务面、不转出上游类型，没转出的名字写 `…/contract` 就是 TS2305/TS2724。
+    // 实测 `UserMessage`：定义在 `dsh-llm`，`dsh-session` 只是重转出它，`@morlay/dsh-session/contract`
+    // 里没有——这种名字保留上游说明符（事件载荷没有「退回索引访问」那条退路，写错就是编译错）。
+    // 判据用的是**原名**：承载者要转出的就是那个名字。
+    const carrierReady =
+      (await ensureCarrierExportsType(repoRootOf(upstreamRoot), owner, origin.imported)) === "already";
+    if (carrierReady) origins.set(name, { ...origin, specifier: owner + "/contract" });
   }
-  // **事件载荷里的类型名同样要验证说明符**（与契约签名同一条判据）。
+  // **事件载荷里的类型名同样要验证说明符**（与契约签名同一条判据，但有一处处置不同：见下面哨兵那一格）。
   // 事件参数是**文本**（不是 AST 引用），落到包根而真身在 `./client` 的例子实测有：
   // `LocaleSnapshot`（`dsh-client-locale` 的 `src/client/index.ts`）、`ThemeSnapshot`（同理）。
-  for (const [name, specifier] of origins) {
+  for (const [name, origin] of origins) {
+    const specifier = origin.specifier;
     if (!/^@[^/]+\/[^/]+$/u.test(specifier)) continue;
-    if (await exportsTypeFromSpecifier(upstreamRoot, specifier, name, false)) {
+    if (await exportsTypeFromSpecifier(upstreamRoot, specifier, origin.imported, false)) {
       // **语义出口优先**：包根只是「具名 type 转出」，而那个转出源在 `exports` 里有具名出口 → 用那个出口
       // （`Principal` → `…/types`）。判据与工具缺陷无关，见 `namedSemanticExportOf` 的注释。
-      const semantic = await namedSemanticExportOf(upstreamRoot, specifier, name);
+      const semantic = await namedSemanticExportOf(upstreamRoot, specifier, origin.imported);
       if (semantic === undefined) continue;
-      // **包根只是「再转出一次」，而转出源在 `exports` 里没有具名键**（空串是这条的哨兵）：
-      // 写包根 import 会让消费侧的工具解析不到这个名字（实测 `RemoteAccessResource`：包根
-      // `export type { … } from './remote-access.ts'`，而那个文件只有 `./src/*` 通配覆盖）。
-      // 处置与「名字上游拿不到」同一档：删掉它，让该成员退回索引访问形态。
-      if (semantic === "") {
-        origins.delete(name);
-        continue;
-      }
+      // **包根只是「再转出一次」，而转出源在 `exports` 里没有具名键**（空串是这条的哨兵）。
+      // 契约成员那边据此删掉名字、退回 `X["m"]` 索引访问形态；**事件载荷没有那条退路**——
+      // 名字写不出去就是 TS2304。而包根那句 `export type { X } from './events.ts'` 对 TS 是**真出口**，
+      // 解析不到的只是工具（债 `20261210`）。所以这里**留包根**。
+      // 实测：`dsh-storage-domain` 的 `DomainChanged`、`dsh-fs` 的 `FsTarget` 都走这一支。
+      if (semantic === "") continue;
       // **换完要真验**：那个出口必须真能取到它（三级证据）；取不到就退回包根并报出来。
-      if (await exportsTypeFromSpecifier(upstreamRoot, semantic, name)) {
-        origins.set(name, semantic);
+      if (await exportsTypeFromSpecifier(upstreamRoot, semantic, origin.imported)) {
+        origins.set(name, { ...origin, specifier: semantic });
         continue;
       }
       console.log(
@@ -2240,9 +2339,9 @@ async function eventTypeOriginsOf(
       );
       continue;
     }
-    const resolved = await subpathOfType(upstreamRoot, specifier, name).catch(() => "");
+    const resolved = await subpathOfType(upstreamRoot, specifier, origin.imported).catch(() => "");
     if (resolved !== "" && resolved !== specifier) {
-      origins.set(name, resolved);
+      origins.set(name, { ...origin, specifier: resolved });
       continue;
     }
     // **重找也找不到 → 这个名字上游根本拿不到**（实测 `TypertResourceKind`：上游只有 `types.d.ts` 声明它，
@@ -2252,17 +2351,39 @@ async function eventTypeOriginsOf(
   return origins;
 }
 /**
- * `import("<路径>").X` 型的成员面：**相对声明所在文件**解析路径，落在包内就读那个文件投影。
+ * 一个模块路径的**去扩展名主干**（`.ts` / `.d.ts` / `.tsx` 都剥掉）。
  *
- * 上游 5 个 `Context` 成员是这种形态（`inputTriggers: import("./contract.ts").InputTriggerServiceContract`）。
+ * 为什么要它：同一个模块在两个地方两种写法——`Context` 声明里是 `import("./x.ts")`（源码后缀），
+ * 而解析池是从**声明树**（`target/dts`，全 `.d.ts`）读的。按扩展名逐字比永远对不上。
+ * @param path - 文件绝对路径。
+ * @returns 去掉扩展名的路径。
+ */
+function moduleStemOf(path: string): string {
+  return path.replace(/\.d\.ts$/u, "").replace(/\.[cm]?tsx?$/u, "");
+}
+
+/**
+ * `import("<路径>").X` 型的成员面：**相对声明所在文件**解析路径，落在包内就投影那个模块。
+ *
+ * 上游有 9 个 `Context` 成员是这种形态（`sessions: import('./contract/sessions.ts').ISessions`、
+ * `inputTriggers: import("./contract.ts").InputTriggerServiceContract`）。
  * `./contract.ts` 是相对**声明所在文件**的，不是相对包根——按包根拼会找不到。
+ *
+ * **为什么先在解析池里找**：池读的是声明树（`target/dts/vendor/…/`，文件全是 `.d.ts`），而声明里的
+ * `import("./x.ts")` 写的是源码后缀；拿路径去磁盘上读既落在 `vendor/` 之外（被「落在包外」挡掉），
+ * 后缀也对不上——两条都落在空结果上，于是**整面客户端契约静默变成空令牌**（实测 9 份：
+ * `sessions` / `workspaces` / `uiSession` / `uiConversation` / `conversation` / `fileActions` /
+ * `inputTriggers` / `layout` / `uiResponsive`，其中 `ISessions` 上游有 15 个成员）。
  * @param packageDir - 该上游包的目录（绝对路径）。
+ * @param parsed - 该包的解析结果（**同一棵树**：声明树存在时就是声明树）。
+ * @param declaredIn - 声明所在文件（绝对路径）。
  * @param importPath - `import("<路径>")` 的说明符。
  * @param typeName - 类型名。
  * @returns 成员列表；路径解析不出来或落在包外时为空。
  */
 async function importMembersOf(
   packageDir: string,
+  parsed: readonly ParsedFile[],
   declaredIn: string | undefined,
   importPath: string,
   typeName: string,
@@ -2274,13 +2395,29 @@ async function importMembersOf(
   // 指 `src/client/index.ts` 那一层。按包根拼会找不到（实测过）。
   const base = declaredIn === undefined ? packageDir : dirOf(declaredIn);
   const target = resolvePath(base, importPath);
-  // **落在包外**（跨包）→ 本卡不处理（那要先溯源分域，见报告）。
-  if (!target.startsWith(resolvePath(packageDir))) return [];
-  const text = await readFileOf(target, "utf8").catch(() => undefined);
-  if (text === undefined) return [];
-  // oxlint-disable-next-line node/no-sync -- oxc-parser 只有同步入口（纯 CPU 解析，不碰 IO）
-  const file = parseSync(target, text);
-  return membersOf([file], typeName);
+  // ① 池里同模块那一份（后缀按主干比）。
+  const stem = moduleStemOf(target);
+  const inPool = parsed.filter((file) => moduleStemOf(file.path) === stem);
+  if (inPool.length > 0) {
+    const members = membersOf(inPool, typeName);
+    if (members.length > 0) return members;
+  }
+  // ② 那个模块只转出、类型本体在别的文件（桶文件）→ 退回整包池。
+  const fromPackage = membersOf(parsed, typeName);
+  if (fromPackage.length > 0) return fromPackage;
+  // ③ 池外（`src` 之外的模块）→ 读盘。`vendor/` 与声明树两个根都要认，后缀两种都试。
+  const roots = [
+    resolvePath(packageDir),
+    resolvePath(packageDir.replace(/\/vendor\/deepseek-harness\//u, "/target/dts/vendor/deepseek-harness/")),
+  ];
+  if (!roots.some((root) => target.startsWith(root))) return [];
+  for (const path of [target, target.replace(/\.ts$/u, ".d.ts")]) {
+    const text = await readFileOf(path, "utf8").catch(() => undefined);
+    if (text === undefined) continue;
+    // oxlint-disable-next-line node/no-sync -- oxc-parser 只有同步入口（纯 CPU 解析，不碰 IO）
+    return membersOf([parseSync(path, text)], typeName);
+  }
+  return [];
 }
 
 
@@ -2470,6 +2607,18 @@ async function carrierDeclaresType(contractDir: string, typeName: string): Promi
   const indexText = await readFile(join(contractDir, "index.ts"), "utf8").catch(() => undefined);
   if (indexText === undefined) return false;
   if (declaresExportOf(indexText, typeName)) return true;
+  // **只被命名空间转出的文件不算出口**（形如 `export * as SessionEvents from "./session.events.ts"`）：
+  // 那个文件里的名字只从 `SessionEvents.SessionEvent` 摸得到，**顶层没有这个成员**。
+  // 判据落在「那个文件是不是**只以命名空间形态**出现」：同一份声明既 `export *` 又 `export * as` 时
+  // （少见但合法）仍算转出——顶层那个 `export *` 才是答案。
+  const internalIndexText = await readFile(
+    join(contractDir, "_internal", "index.ts"),
+    "utf8",
+  ).catch(() => "");
+  const namespaceOnly = new Set([
+    ...namespaceOnlyFilesOf(indexText),
+    ...namespaceOnlyFilesOf(internalIndexText),
+  ]);
   // **`_internal/index.ts` 也是转出点**：手写契约的转出清单常写在那里（`dsh-session` 的 `Session`、
   // `dsh-session-persistence` 的整套词汇）。原先这个循环跳过一切 `index.ts`，于是「经 `_internal/index.ts`
   // 的 `export *`/`export type` 转出」又被判成「没转出」——本函数头注里说的那个误判，只修了 `readdir`
@@ -2477,11 +2626,40 @@ async function carrierDeclaresType(contractDir: string, typeName: string): Promi
   for (const dir of [contractDir, join(contractDir, "_internal")]) {
     for (const name of await readdir(dir).catch(() => [] as string[])) {
       if (!name.endsWith(".ts")) continue;
+      // 命名空间转出的那份：它的名字不上顶层（见上面 `namespaceOnly`）。
+      if (namespaceOnly.has(name)) continue;
       const text = await readFile(join(dir, name), "utf8").catch(() => "");
       if (declaresExportOf(text, typeName)) return true;
     }
   }
   return false;
+}
+
+/**
+ * 一份 `index.ts` 里**只以命名空间形态转出**的文件名（相对它自己的 `./x.ts`）。
+ *
+ * `export * as Ns from "./x.events.ts"` 把 `x.events.ts` 的全部导出收进**一个命名空间** `Ns`：
+ * 顶层拿不到 `x.events.ts` 里的任何名字。所以「承载者出口有没有 `SessionEvent`」的答案是**没有**
+ * （实测：`@morlay/dsh-session/contract` 只有 `SessionEvents.SessionEvent`，而契约照写顶层 import 就是 TS2724）。
+ *
+ * 同一份声明既 `export *` 又 `export * as`（少见但合法）时**不算**「只命名空间转出」——顶层那个才算数。
+ * @param indexText - 那一面的 `index.ts` 全文（空串 = 没有这一层）。
+ * @returns 文件名集合（`session.events.ts`）。
+ */
+function namespaceOnlyFilesOf(indexText: string): Set<string> {
+  const topLevel = new Set<string>();
+  const namespaced = new Set<string>();
+  for (const match of indexText.matchAll(/export\s+\*\s+as\s+[\w$]+\s+from\s*["']([^"']+)["']/gu)) {
+    const specifier = match[1];
+    if (specifier !== undefined) namespaced.add(specifier.replace(/^\.\//u, ""));
+  }
+  // 顶层形态：`export * from` / `export type * from` / `export { A, B } from`（`export * as …` 不匹配：
+  // 它在 `*` 之后是 ` as `，不是 `from`）。
+  for (const match of indexText.matchAll(/export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s*from\s*["']([^"']+)["']/gu)) {
+    const specifier = match[1];
+    if (specifier !== undefined) topLevel.add(specifier.replace(/^\.\//u, ""));
+  }
+  return new Set([...namespaced].filter((name) => !topLevel.has(name)));
 }
 
 /** 承载者出口的检查结果（`ensureCarrierExportsType`）。 */
@@ -2523,6 +2701,47 @@ async function ensureCarrierExportsType(
  * 不是错误本身：它是**要人补 `package.json`** 的事实。生成器攒全一轮再一次性报，
  * 因为一次只报一个包时，人只能一个一个补、一个一个重跑。
  */
+
+/**
+ * 本仓包 `fromPackage` 里**解析得到** `toPackage` 吗——判据是解析面，不是 `dependencies` 里有没有写。
+ *
+ * 为什么不能只看 `dependencies`：写出去的说明符能不能编译，由**模块解析**决定，而解析面比 `dependencies` 宽：
+ *
+ * ```
+ * ① 包自己的 node_modules（pnpm 只链**直接依赖**，但 peer 与传递链接也在里面）；
+ * ② 仓库根 node_modules（hoist）；
+ * ③ 根 `tsconfig.json` 的 `paths`（`@deepseek-ai/dsh-sandbox` 只有这一条：它由 `dsh-permission` 的推断类型
+ *    需要而显式指回仓库里唯一那份源码）。
+ * ```
+ *
+ * 实测两边的差别：`@deepseek-ai/dsh-sandbox` 在 `dsh-ptc` 里**没声明、也没链**，但 `paths` 兜住了（可写）；
+ * 而 `@deepseek-ai/dsh-attachment/types` 在 `dsh-conversation` 里三条都不成立（写了就是 TS2307）。
+ * @param repoRoot - 仓库根。
+ * @param fromPackage - 发起方（本仓包名）。
+ * @param toPackage - 要引的上游包名。
+ * @returns 解析得到则为 true。
+ */
+async function resolvesFromPackage(
+  repoRoot: string,
+  fromPackage: string,
+  toPackage: string,
+): Promise<boolean> {
+  const { access } = await import("node:fs/promises");
+  const exists = async (path: string): Promise<boolean> =>
+    access(path).then(
+      () => true,
+      () => false,
+    );
+  const layerDir = await layerDirOf(repoRoot, fromPackage);
+  if (layerDir !== undefined && (await exists(join(repoRoot, layerDir, "node_modules", toPackage)))) {
+    return true;
+  }
+  if (await exists(join(repoRoot, "node_modules", toPackage))) return true;
+  // `paths` 的键就是包名（`"@deepseek-ai/dsh-sandbox": [...]`）：按**键**判，不猜它指向哪。
+  const tsconfig = await readFile(join(repoRoot, "tsconfig.json"), "utf8").catch(() => "");
+  // 带引号比：`paths` 的键在 JSON 里就是这么写的，裸 `includes` 会被 `…/dsh-sandbox-extra` 命中。
+  return tsconfig.includes('"' + toPackage + '"');
+}
 
 /**
  * 本仓包 `fromPackage` 有没有声明 `toPackage` 这条依赖。

@@ -27,6 +27,14 @@ export interface EventFact {
   readonly parameters: readonly string[];
   /** 返回类型文本（`void` 也要能表达）。 */
   readonly returned: string;
+  /**
+   * 声明它的那个文件（`ParsedFile.path`）。
+   *
+   * 载荷类型名要按**这个文件**的 import 表解析，不能按整包表：整包表里同名的另一处会盖掉局部绑定
+   * （`dsh-client-connection` 的 `ServerResponse`：`connection/request` 指 `node:http` 那个，
+   * 而 `rpc-schema` / `client/api` 转出的是上游 RPC 信封的同名接口）。
+   */
+  readonly declaredIn: string;
 }
 
 /**
@@ -132,7 +140,7 @@ export function eventsOf(files: readonly ParsedFile[]): EventFact[] {
                     typeof returnAnnotation["end"] === "number" ? returnAnnotation["end"] : 0,
                   )
                   .trim() || "void");
-          found.push({ name, mode, parameters, returned });
+          found.push({ name, mode, parameters, returned, declaredIn: file.path });
         }
       }
     });
