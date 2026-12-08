@@ -2025,8 +2025,12 @@ describe("SessionPersistenceSqlite: edge cases", () => {
     let session!: Session;
     await ctx.plugin(
       Object.assign(
-        async (inner: Context) => {
-          session = await createSessionOf(inner, SessionId("hmr-collide"));
+        (inner: Context) => {
+          // 这一格只要一条「同名但在另一个进程里已落盘」的会话：不走持久化建（那一步要 `sessionData`），
+          // 造一份 detached 的再入账，冲突留到 `flush` 由落盘行判（用例判的就是那条守卫）。
+          session = detachedSessionOf(meta("hmr-collide"), [], SessionLogOffset(0));
+          inner.sessions.enter(session);
+          inner.sessions.announce(session);
         },
         { inject: ["sessions"] },
       ),
