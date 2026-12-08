@@ -50,7 +50,7 @@ import {
   provideSessionPersistence,
   SessionPersistenceDefault,
 } from "@morlay/dsh-session-persistence";
-import { SessionQuerySqlite } from "@morlay/dsh-session";
+import { SessionDataDefault, SessionQuerySqlite } from "@morlay/dsh-session";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { provideBetterSession } from "@morlay/session-rdb/server";
 import { provideSessionMode, provideSessionModeEndpoints } from "@morlay/session-mode";
@@ -182,6 +182,9 @@ function sessionCoreProviders(dataDir: string): ProviderEntry[] {
     // RDB 版同名接管（`sessionProjectionCache`），两者同时装会抛
     // `service "sessionProjectionCache" has been registered`。检查点必须与会话日志同库同事务，
     // 撤回时才能按水位截断；KV 版是 json 后端时代的第二条写路径。
+    // 会话数据面那一格（`ctx.sessionData`）：上游 0.2.3 把「造会话」拆到它上面，`AgentLoopService` 的
+    // `static inject` 就要它——缺这一行装配期直接报「既没交 deps、也不在 store 里的依赖：sessionData」。
+    SessionDataDefault,
     ...provideTokenMeter(),
     // `provideSessionsHost()` 不装：它就是 `provideSession()` 的真 store 行，而 `provideSessionRemote()`
     // 已经带上了（同名服务注册两次会直接抛 `service "sessions" has been registered`）。

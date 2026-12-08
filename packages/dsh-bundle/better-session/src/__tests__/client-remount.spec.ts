@@ -143,7 +143,7 @@ function declareUpstreamPositions(slots: Slots): void {
  */
 function entriesByPosition(slots: Slots): Record<string, (string | undefined)[]> {
   // `entries(key: string)` 在投影契约上已经放宽到运行期 key（`Slots` 的 `Key`），条目就是上游的 `StoredEntry`。
-  const of = (name: string): (string | undefined)[] =>
+  const of = (name: Parameters<Slots["entries"]>[0]): (string | undefined)[] =>
     slots.entries(name).map((entry) => entry.options.key ?? entry.options.id);
   return {
     "conversation.chat.node": of("conversation.chat.node"),
