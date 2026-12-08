@@ -8,7 +8,6 @@ export * as ClientUiThemeEvents from "./client-ui-theme.events.ts";
 export * from "./config-forms.contract.client.ts";
 export * from "./connection.contract.ts";
 export * from "./context-menus.contract.client.ts";
-export * from "./credentials.brand.ts";
 export * from "./credentials.contract.ts";
 export * as CredentialsEvents from "./credentials.events.ts";
 export * from "./file-drag.contract.client.ts";

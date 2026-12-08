@@ -12,7 +12,6 @@ export * from "./input-triggers.contract.client.ts";
 export * from "./model-directories.contract.client.ts";
 export * from "./session-reference-resolver.contract.ts";
 export * from "./session-status.contract.ts";
-export * from "./session-title.brand.ts";
 export * from "./session-title.contract.ts";
 export * from "./ui-conversation.contract.client.ts";
 export * from "./ui-session.contract.client.ts";

@@ -7,7 +7,8 @@
 //
 // 库句柄从**会话持久化**那一行取（`storageRepository()`）：KV 域与会话表必须同一个库，
 // 否则事务跨不起来（导入 / 撤回里两边一起写）。
-import { storageBackendServiceKey, Storage } from "@morlay/dsh-storage/contract";
+import { Storage } from "@morlay/dsh-storage/contract";
+import { storageBackendServiceKey } from "@morlay/dsh-storage";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
 import { asRdbStore } from "@morlay/session-rdb/contract";

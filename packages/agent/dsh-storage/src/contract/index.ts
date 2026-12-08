@@ -3,5 +3,4 @@
 export * from "./_internal/index.ts";
 export * from "./storage-domain.contract.ts";
 export * as StorageDomainEvents from "./storage-domain.events.ts";
-export * from "./storage.brand.ts";
 export * from "./storage.contract.ts";
