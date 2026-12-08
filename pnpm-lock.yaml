@@ -2706,6 +2706,9 @@ importers:
       '@deepseek-ai/dsh-typert-registry':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/typert/registry
+      '@deepseek-ai/schemastery':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/vendor/schemastery
       '@morlay/zephyr':
         specifier: workspace:^
         version: link:../zephyr
