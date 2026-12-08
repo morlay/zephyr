@@ -1635,6 +1635,9 @@ importers:
       '@deepseek-ai/dsh-workspace-changes':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/deliverables/workspace-changes
+      '@deepseek-ai/schemastery':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/vendor/schemastery
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../dsh-agent
