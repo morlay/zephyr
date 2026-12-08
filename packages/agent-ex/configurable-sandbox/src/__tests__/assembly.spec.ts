@@ -12,7 +12,7 @@ import { LocalFileSystem } from "@morlay/dsh-fs";
 import { FsSandbox, LocalSandboxProvider, SandboxDefault } from "@morlay/dsh-sandbox";
 import { Sandbox } from "@morlay/dsh-sandbox/contract";
 import { SandboxFile } from "@morlay/configurable-sandbox/contract";
-import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
+import { ConfigurableFileSystem, ConfigurableFsSandbox, ConfigurableSandbox, ConfigurableSandboxProvider, SandboxFileDefault, SandboxRulesDefault, SandboxRuntimeContexts, provideConfigurableSandbox } from "@morlay/configurable-sandbox";
 import { bootstrapApplication, provide, without, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -35,6 +35,31 @@ async function boot(
   return app;
 }
 
+// 「换成本包的实现」判在**受限命令行**上，不判类名：`fromCordis(契约, 上游类)` 发布的实例是上游实现类
+// 的实例，装配清单里那一行（适配行）只是它的宿主——所以实例的类是 `ConfigurableSandboxProvider`，
+// 不是行类 `ConfigurableSandbox`（行类只出现在清单与 `without(...)` 里）。
+type ConfinePolicy = Parameters<Sandbox["confine"]>[1];
+
+// 规则与 runner 一起给：`runnerCommand` 让 `confine` 直接用它、不探测平台链（用例不启子进程，
+// 判据也不随宿主平台变）；`rw /cache` 是本包要追加进受限命令行的那一条。
+const RULES_TOML = [
+  'access = ["rw /cache"]',
+  'runnerCommand = ["bwrap"]',
+  'runnerFailureSignatures = ["bwrap: "]',
+].join("\n");
+
+/**
+ * 装配后的 `sandbox` 上跑一次 `confine`。
+ * @param app - 装配结果。
+ * @param workspaceRootValue - 策略的工作区根。
+ * @returns 受限命令行。
+ */
+async function confinedArgvOf(app: App, workspaceRootValue: string): Promise<readonly string[]> {
+  const policy: ConfinePolicy = { mode: "workspace-write", workspaceRoot: workspaceRootValue };
+  const { argv } = await app.get(Sandbox).confine(["true"], policy);
+  return argv;
+}
+
 describe("装配面", () => {
   test("对照组：官方两行在位时两个令牌是官方实现", async () => {
     const app = await boot([
@@ -52,12 +77,15 @@ describe("装配面", () => {
       ...policyOf(root),
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provide([SandboxDefault, FsSandbox])(without(SandboxDefault), without(FsSandbox)),
-      fakeSandboxFileOf(undefined),
+      fakeSandboxFileOf(RULES_TOML),
       ...provideConfigurableSandbox(without(SandboxFileDefault)),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
     expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
+    // 类身份只能说「是本包的上游实现类」；规则真的进了受限命令行才算「本包兑现了这个令牌」：
+    // 官方实现只给 runner profile，`--bind-try`（`rw` 那一条）只可能来自本包。
+    expect((await confinedArgvOf(app, root)).join(" ")).toContain("--bind-try /cache /cache");
   });
 
   test("只剔一个：另一个仍由官方兑现（without 按实现类定位）", async () => {
@@ -70,7 +98,8 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(without(SandboxFileDefault), without(ConfigurableFsSandbox)),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
+    // 配置文件缺失 = 一条规则都没有：装配照旧起得来（空规则不阻断），令牌仍是本包实现。
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
     expect(app.get(Fs)).toBeInstanceOf(LocalFileSystem);
   });
 
@@ -84,7 +113,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandbox);
+    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
     expect(app.get(Fs)).toBeInstanceOf(ConfigurableFileSystem);
   });
 
