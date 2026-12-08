@@ -697,6 +697,9 @@ importers:
       '@deepseek-ai/dsh-agent-preset-registry':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/preset/agent-preset-registry
+      '@deepseek-ai/dsh-attachment':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
       '@deepseek-ai/dsh-deepseek-llm-api-extensions':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/llm/deepseek-llm-api-extensions
@@ -721,6 +724,15 @@ importers:
       '@deepseek-ai/dsh-scope':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/scope
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       '@deepseek-ai/dsh-system-prompt':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/system-prompt
@@ -804,9 +816,18 @@ importers:
       '@deepseek-ai/dsh-repeat-tool-reminder':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/guard/repeat-tool-reminder
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
       '@deepseek-ai/dsh-session-checkpoint-policy':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/session-checkpoint-policy
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       '@deepseek-ai/dsh-spill':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/spill/spill
@@ -874,6 +895,9 @@ importers:
 
   packages/agent/dsh-agent-team:
     dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/agent
       '@deepseek-ai/dsh-agent-team':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/team/agent-team
@@ -914,9 +938,6 @@ importers:
       '@morlay/dsh-subprocess':
         specifier: workspace:^
         version: link:../dsh-subprocess
-      '@morlay/session-mode':
-        specifier: workspace:^
-        version: link:../../agent-ex/session-mode
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -973,6 +994,9 @@ importers:
 
   packages/agent/dsh-command:
     dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/agent
       '@deepseek-ai/dsh-client-ui-commands':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-commands
@@ -1019,6 +1043,9 @@ importers:
       '@deepseek-ai/dsh-compaction-tool-result-pruner':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/compaction/compaction-tool-result-pruner
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/llm/llm
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../dsh-agent
@@ -1044,6 +1071,9 @@ importers:
 
   packages/agent/dsh-conversation:
     dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/agent
       '@deepseek-ai/dsh-api-remote-access':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/api/remote-access
@@ -1134,6 +1164,9 @@ importers:
       '@deepseek-ai/dsh-host-open-in-app':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/host/open-in-app
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/llm/llm
       '@deepseek-ai/dsh-message-quotes':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/message-quotes
@@ -1243,6 +1276,15 @@ importers:
       '@deepseek-ai/dsh-commands':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/interaction/commands
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       '@deepseek-ai/dsh-tool-testkit':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/test-support/tool-testkit
@@ -1326,6 +1368,9 @@ importers:
 
   packages/agent/dsh-permission:
     dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/agent
       '@deepseek-ai/dsh-attachment':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
@@ -1393,6 +1438,9 @@ importers:
 
   packages/agent/dsh-ptc:
     dependencies:
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/llm/llm
       '@deepseek-ai/dsh-ptc-runtime':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/ptc-runtime/ptc-runtime
@@ -1497,6 +1545,9 @@ importers:
 
   packages/agent/dsh-session:
     dependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/vendor/cordis
       '@deepseek-ai/dsh-agent':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/agent
@@ -1512,6 +1563,12 @@ importers:
       '@deepseek-ai/dsh-llm':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/llm/llm
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-data-persisted':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/session/session-data-persisted
       '@deepseek-ai/dsh-session-format':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/session-format
@@ -1533,6 +1590,9 @@ importers:
       '@deepseek-ai/dsh-session-stats':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/session-stats
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       '@deepseek-ai/dsh-session-title':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/session-title
@@ -1567,6 +1627,9 @@ importers:
 
   packages/agent/dsh-session-persistence:
     dependencies:
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
       '@deepseek-ai/dsh-session-persistence-jsonl':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/session/session-persistence-jsonl
@@ -1644,6 +1707,9 @@ importers:
       '@deepseek-ai/dsh-tools':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/tools
+      '@deepseek-ai/dsh-typert-protocol':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/typert/protocol
       '@morlay/dsh-subprocess':
         specifier: workspace:^
         version: link:../dsh-subprocess
@@ -1814,6 +1880,12 @@ importers:
 
   packages/agent/dsh-upload:
     dependencies:
+      '@deepseek-ai/dsh-agent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/agent
+      '@deepseek-ai/dsh-attachment':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
       '@deepseek-ai/dsh-typert-protocol':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/typert/protocol
@@ -1839,6 +1911,15 @@ importers:
       '@deepseek-ai/dsh-client-file-upload':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/file-upload
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       vitest:
         specifier: 5.x
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -1885,6 +1966,9 @@ importers:
       '@deepseek-ai/dsh-host-directory-picker-native':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/host/directory-picker-native
+      '@deepseek-ai/dsh-native-command':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/util/native-command
       '@morlay/dsh-fs':
         specifier: workspace:^
         version: link:../dsh-fs
@@ -1913,6 +1997,15 @@ importers:
       '@deepseek-ai/dsh-host-directory-picker':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/host/directory-picker
+      '@deepseek-ai/dsh-session':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session
+      '@deepseek-ai/dsh-session-data':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-data
+      '@deepseek-ai/dsh-session-store':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/core/session-store
       '@deepseek-ai/dsh-workspace':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/workspace/workspace
