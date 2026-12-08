@@ -8,8 +8,10 @@
 //    `rg` 很难搜到，于是很容易被判成「没有消费方」删掉 —— 删了立刻报上面那句装配期错误（实测）。
 //
 // 读法（消费方）三种形态都算：`inject: ['remote.x']`、`whenNamespace("x")`、`remoteNamespaceOf(remote, "x")`。
-// 挂法两种：我们自己的 `$mount(remoteDescriptorsOf(<契约>))`（组名从契约的 `@RemoteGroup` 读）、
-// 以及挂**上游贡献**的（`$mount(SESSION_CONTROLLER_REMOTE)` 这类，组名静态看不出，走白名单 + 证据）。
+// 挂法两种：我们自己的 `$mount(remoteDescriptorsOf(<契约>))`——紧邻形态，或把同一份产物展开进选项
+// （`$mount({ package, ...remoteDescriptorsOf(<契约>) })`，见 {@link MOUNT_PATTERNS}）——组名从契约的
+// `@RemoteGroup` 读；以及挂**上游贡献**的（`$mount(TYPERT_REMOTE)` / `$mount(SESSION_CONTROLLER_REMOTE)`
+// 这类，组名静态看不出，走白名单 + 证据）。
 //
 // **为什么是工具（audit 规则），不是包内用例**：判据跨包（扫 `packages/**` 全部承载者），把它放进任何一个
 // 单包的 `__tests__` 都会让那个包的 `just test` 绿红取决于别的包的状态 —— 局部不闭环。用户裁决原话：
@@ -36,16 +38,29 @@ export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
     "dsh-session 的 client 行 `$mount(SESSION_CONTROLLER_REMOTE)`（上游 session-controller）",
   llm: "dsh-agent 的 ui 行 `$mount(TYPERT_REMOTE)`（`llm.endpoint.client.ts`，上游 `@deepseek-ai/dsh-llm/remote`；消费方是上游设置页的 `inject: ['remote.llm']`）",
   agentTeams: "dsh-agent-team 的 ui 行自己挂上游那份（`agent-team.ui.ts` 的 onInit：先挂面再装行）",
+  commands:
+    "dsh-command 的 ui 行 `$mount(TYPERT_REMOTE)`（`commands.endpoint.client.ts`，上游 `@deepseek-ai/dsh-commands/remote`；消费方是上游 ui-commands / ui-plan / session-controller client 的 `inject: ['remote.commands']`）",
+  job: "dsh-job 的 ui 行 `$mount(TYPERT_REMOTE)`（`job.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-job-controller/remote`；消费方是上游 job-controller client 的 `inject: ['remote', 'remote.job']`）",
 };
 
 /** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
 export const CONSUMERS: Readonly<Record<string, string>> = {
-  job: "上游 jobs-client（inject: remote.job）",
+  job: "上游 job-controller 的 client 行（`api/job-controller/src/client` 的 `inject: ['remote', 'remote.job']`，`ui-jobs` 经它读）",
   subagents: "dsh-conversation 的 remote-session（whenNamespace: subagents）",
   sessionReferenceResolver: "上游 ui-reference（remote.sessionReferenceResolver）",
-  commands: "上游 ui-commands（remote.commands）",
+  commands:
+    "上游 ui-commands / ui-plan / session-controller client（`inject: ['remote.commands']`，调 `remote.commands.list/execute`）",
+  sessionAdmin:
+    "conversation-manager 控制器注入 `SessionAdminEndpoint` 契约（`conversation-manager.controller.ts`），转发走 `session-admin.endpoint.client.ts` 的 RemoteClient（`remote.sessionAdmin` 这一面）",
+  sessionMode:
+    "session-mode 的 store 注入 `SessionModeEndpoint` 契约（`session-mode.store.ts`），转发走 `session-mode.endpoint.client.ts` 的 RemoteClient（`remote.sessionMode` 这一面）",
   workspaceFiles:
     "上游 ui-sidebar-documentpreview / ui-open-in-app（inject: remote.workspaceFiles）",
+  desktopFiles:
+    "上游 ui-open-in-app（`inject: [..., 'remote.desktopFiles']`，`open-path.ts` 读那一面）与 ui-file-actions（`ctx.inject` 同名列）",
+  fileUploads: "上游 client/file-upload 的 `runtime.ts`（`remote.fileUploads.upload(...)`）",
+  session:
+    "上游 session-controller / ui-deliverables / ui-chat / ui-plan / ui-model-selection 的 `inject: [..., 'remote.session']`",
   workspace: "上游 ClientWorkspaceModel 与我们的 workspace-controller（remote.workspace）",
   terminal: "我们的终端消费方（remote.terminal.attach）",
 };
@@ -194,11 +209,21 @@ async function contractGroupsIn(
   return found;
 }
 
+/**
+ * `$mount` 的两种写法（组名都在第一个捕获组里，值是契约类名）。
+ *
+ * 第一种是紧邻形态；第二种把同一份产物展开进选项对象——`[^{}]` 挡住跨对象误配，上限挡住跨语句误配。
+ */
+const MOUNT_PATTERNS: readonly RegExp[] = [
+  /\$mount\(\s*remoteDescriptorsOf\((\w+)\)/g,
+  /\$mount\(\{\s*[^{}]{0,600}?\.\.\.remoteDescriptorsOf\((\w+)\)/g,
+];
+
 /** 一次判定的中间结果：两条判据各取所需。 */
 interface SourceFacts {
   /** 契约类名 → 组名。 */
   readonly contractGroups: ReadonlyMap<string, string>;
-  /** `$mount(remoteDescriptorsOf(<契约类>))` 的每一处。 */
+  /** `$mount` 里带上 `remoteDescriptorsOf(<契约类>)` 的每一处（两种写法，见 {@link MOUNT_PATTERNS}）。 */
   readonly mountSites: readonly MountSite[];
   /** 按名字读 `remote.<组>` 的组名。 */
   readonly readers: ReadonlySet<string>;
@@ -230,9 +255,15 @@ async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFac
     for (const match of source.matchAll(/remoteNamespaceOf\([^,]+,\s*['"]([\w.]+)['"]\)/g)) {
       if (match[1] !== undefined) readers.add(match[1]);
     }
-    for (const match of source.matchAll(/\$mount\(remoteDescriptorsOf\((\w+)\)/g)) {
-      const cls = match[1];
-      if (cls !== undefined) mountSites.push({ file, cls });
+    // 两种写法都算挂载：`$mount(remoteDescriptorsOf(<契约>))`，以及把同一份产物展开进选项
+    // `$mount({ package, ...remoteDescriptorsOf(<契约>) })`。后者是「一份绑定 + 额外字段」的常见写法
+    // （`$mount` 只读 `descriptors`，`package` 那类字段不参与），组名同样从契约的 `@RemoteGroup` 推出；
+    // 不认它会把这些包判成「没挂」，而它们是挂了（`dsh-job` / `dsh-command` / `dsh-workspace` 实测）。
+    for (const pattern of MOUNT_PATTERNS) {
+      for (const match of source.matchAll(pattern)) {
+        const cls = match[1];
+        if (cls !== undefined) mountSites.push({ file, cls });
+      }
     }
   }
   return { contractGroups, mountSites, readers };

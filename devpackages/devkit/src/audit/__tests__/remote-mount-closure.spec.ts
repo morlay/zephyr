@@ -136,4 +136,42 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
       "read-without-mount:byWhenNamespace",
     ]);
   });
+
+  test("⑦ 对象形态的展开同样算挂载点：`$mount({ package, ...remoteDescriptorsOf(X) })`", async () => {
+    const report = await findRemoteMountViolations([
+      contractFile("JobEndpoint", "job"),
+      {
+        file: "packages/agent/dsh-probe/src/ui/spread.endpoint.client.ts",
+        source: [
+          "export class JobEndpointClient {",
+          "  onInit(): void {",
+          "    this.remote.$mount({",
+          '      package: "@morlay/dsh-probe",',
+          "      ...remoteDescriptorsOf(JobEndpoint),",
+          "    });",
+          "  }",
+          "}",
+        ].join("\n"),
+      },
+    ]);
+    expect(report.mounted).toEqual(["job"]);
+    expect(report.violations).toEqual([]);
+  });
+
+  test("⑧ 只有 `$mount({})`、或展开的不是 `remoteDescriptorsOf`：不算挂载点（不许放宽成「见到 $mount 就算挂」）", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      contractFile("FooEndpoint", "foo"),
+      {
+        file: "packages/agent/dsh-probe/src/ui/not-a-mount.ts",
+        source: [
+          "export const empty = () => this.remote.$mount({});",
+          'export const other = () =>',
+          '  this.remote.$mount({ package: "@morlay/dsh-probe", ...descriptorsOf(FooEndpoint) });',
+        ].join("\n"),
+      },
+    ]);
+    expect(report.mounted).toEqual(["job"]);
+    expect(report.violations).toEqual([]);
+  });
 });
