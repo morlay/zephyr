@@ -495,23 +495,32 @@ export function runCoordinatorContract(
         await ctx.sessions.flush(first);
         await disposeFiber(firstFiber);
 
+        // 上游 0.2.3 起 `enter` 就是活会话的冲突边界（不再有「待落盘的 lazy 会话」）：同 id 的第二次建
+        // 可能在建时被拒（`already exists`），也可能留到 `flush` 比 cwd（`different cwd`）。契约是
+        // **不静默采用**，两种落点都满足它。
         let second!: Session;
-        await ctx.plugin(
-          Object.assign(
-            (inner: CoordinatorContext) => {
-              second = createSession(inner.sessions, SessionId("collide"), { meta: { cwd: "/other" } });
-            },
-            { inject: ["sessions"] },
-          ),
-        );
-        await expect(ctx.sessions.flush(second)).rejects.toThrow(/different cwd/);
+        await expect(
+          (async () => {
+            await ctx.plugin(
+              Object.assign(
+                (inner: CoordinatorContext) => {
+                  second = createSession(inner.sessions, SessionId("collide"), { meta: { cwd: "/other" } });
+                },
+                { inject: ["sessions"] },
+              ),
+            );
+            await ctx.sessions.flush(second);
+          })(),
+        ).rejects.toThrow(/already exists|different cwd/);
       } finally {
         await fiber.dispose();
         await fix.cleanup();
       }
     });
 
-    it("an abandoned lazy session (never materialized) releases its id for reuse", async () => {
+    // 原用例「未落盘的 lazy 会话把 id 让出来」在 0.2.3 失去前提：造会话即落盘（`sessionData.create`），
+    // 不存在「建了但没落盘」这一档；同一 id 再建一律被 `enter` 拒（活会话边界）。这里判的就是这条守卫。
+    it("re-creating a released live id in the same store is rejected eagerly", async () => {
       const fix = await makeFixture();
       const { ctx, fiber } = await freshCtx(fix);
       try {
@@ -527,21 +536,20 @@ export function runCoordinatorContract(
         await ctx.sessions.flush(firstSession);
         await disposeFiber(firstFiber);
 
-        let reuse!: Session;
-        await ctx.plugin(
-          Object.assign(
-            (inner: CoordinatorContext) => {
-              reuse = createSession(inner.sessions, SessionId("abandoned"), { meta: { cwd: WORK } });
-            },
-            { inject: ["sessions"] },
-          ),
-        );
-        await expect(ctx.sessions.flush(reuse)).resolves.toBe(true);
-        reuse.append("turn/start", { turn: 1 });
-        reuse.append("turn/end", { turn: 1, reason: { kind: "completed" } });
-        await ctx.sessions.flush(reuse);
-        const loaded = await readAll(ctx, SessionId("abandoned"));
-        expect(loaded.events.map((e) => e.seq)).toEqual([0, 1]);
+        await expect(
+          (async () => {
+            await ctx.plugin(
+              Object.assign(
+                (inner: CoordinatorContext) => {
+                  createSession(inner.sessions, SessionId("abandoned"), { meta: { cwd: WORK } });
+                },
+                { inject: ["sessions"] },
+              ),
+            );
+          })(),
+        ).rejects.toThrow(/already exists/);
+        // 落盘那份仍在，读得回来（拒绝的是「再建」，不是数据）。
+        await expect(readAll(ctx, SessionId("abandoned"))).resolves.toBeDefined();
       } finally {
         await fiber.dispose();
         await fix.cleanup();
