@@ -10,6 +10,7 @@ import {
   SessionLogOffset,
   SessionSeq,
 } from "@morlay/dsh-session/contract";
+import { SessionData } from "@morlay/dsh-session/contract";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import {
   SESSION_QUERY_READ_WINDOW_MAX,
@@ -98,6 +99,11 @@ export class SessionQueryRdb extends SessionQuery {
   // 检查点缓存（窗口读的投影基线只能从这里取）：与上面同理按可选服务取，缺席时窗口读退回整段。
   private readonly projectionCache = inject.optional(SessionProjectionCache);
 
+  // 数据面那一格（`ctx.sessionData`）：观测交出去的只读数据面只在 `fork` 那一刻用它——
+  // 上游 `session/fork` 就是拿 `observeSession(...).data.fork(...)` 造子会话的。可选，缺席时 `fork`
+  // 退回数组实现的行为（原样抛上游的 `SESSION_DATA_SERVICE_UNAVAILABLE`）。
+  private readonly sessionData = inject.optional(SessionData);
+
   // 冷会话观察缓存：按 `(persistenceIdentity, revision)` 命中，容量来自落盘行。
 
   // 冷会话观察缓存容量（源包同名字段：查询行按它建缓存）。
@@ -110,6 +116,7 @@ export class SessionQueryRdb extends SessionQuery {
   private readonly observe = createObserveCache({
     persistence: () => this.persistence,
     sessions: () => this.sessions,
+    sessionData: () => this.sessionData,
     projections: () => this.projections,
     projectionCache: () => this.projectionCache,
     cacheSize: () => this.preparedSessionCacheSize,

@@ -15,9 +15,10 @@ import {
   type SessionProjectionCache,
 } from "@morlay/dsh-session/contract";
 import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
-import { ReadonlyArraySessionData, SessionQueryError } from "@morlay/dsh-session";
+import { SessionQueryError } from "@morlay/dsh-session";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { detachedSessionOf } from "../data/detached-session.ts";
+import { observedSessionDataOf, type SessionDataSource } from "../data/observed-session-data.ts";
 import type { SessionPersistenceRevision } from "@morlay/dsh-session-persistence/contract";
 
 /**
@@ -43,6 +44,8 @@ interface PreparedEntry {
 export interface ObserveCacheDeps {
   persistence(): SessionPersistence;
   sessions(): Sessions;
+  /** 数据面服务（`ctx.sessionData` 那一行）：观测交出去的只读数据面只在 `fork` 那一刻用它。 */
+  sessionData: SessionDataSource;
   projections(): SessionProjections | undefined;
   /**
    * 投影检查点缓存（`sessionProjectionCache` 那一行）。窗口读没有可折叠的 Session，投影只能从它这里取
@@ -195,12 +198,15 @@ export function createObserveCache(deps: ObserveCacheDeps) {
       inheritedEventCount: loaded.inheritedEventCount,
       persistedEventCount: loaded.persistedEventCount,
       events,
-      // 只读数据面：契约要求每个观测带一份（消费方可能拿它去算投影状态）。
-      data: new ReadonlyArraySessionData({
-        header: loaded.header,
-        inheritedEventCount: loaded.inheritedEventCount,
-        events: [...events],
-      }),
+      // 只读数据面：契约要求每个观测带一份（消费方可能拿它去算投影状态，上游 `session/fork` 也在这里取源）。
+      data: observedSessionDataOf(
+        {
+          header: loaded.header,
+          inheritedEventCount: loaded.inheritedEventCount,
+          events: [...events],
+        },
+        deps.sessionData,
+      ),
       cursor,
       revision,
       ...(projections === undefined ? {} : { projections }),
@@ -276,11 +282,14 @@ export function createObserveCache(deps: ObserveCacheDeps) {
         header: structuredClone(entry.header),
         inheritedEventCount: entry.inheritedEventCount,
         events: entry.events,
-        data: new ReadonlyArraySessionData({
-          header: entry.header,
-          inheritedEventCount: entry.inheritedEventCount,
-          events: [...entry.events],
-        }),
+        data: observedSessionDataOf(
+          {
+            header: entry.header,
+            inheritedEventCount: entry.inheritedEventCount,
+            events: [...entry.events],
+          },
+          deps.sessionData,
+        ),
         cursor: entry.events.length === 0 ? -1 : SessionSeq(entry.events.at(-1)!.seq),
         revision: entry.revision,
         ...(projections === undefined ? {} : { projections }),
