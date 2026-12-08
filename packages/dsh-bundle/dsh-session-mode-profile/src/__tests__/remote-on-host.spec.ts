@@ -59,9 +59,10 @@ describe("我们的组与宿主的上游 remote", () => {
       // 0.2.3 起「发布一组」的规范形态就是 `$mount(remoteDescriptorsOf(契约))`（挂到 `RemoteClient`，键名 `remote`）：
       // 组名从契约继承，所以 `remote.sessionMode` 必须**在**（按名字读的消费方靠它解析），
       // 而不撞上游保留名（`RemoteNamespaceService` 原型链上的 `remove` 曾经撞过，已改名 `removeMode`）。
-      const face = upstream.ctx.get("remote.sessionMode") as Record<string, unknown> | undefined;
+      const face: unknown = upstream.ctx.get("remote.sessionMode");
       expect(face, "装配之后 `remote.sessionMode` 必须在（挂载是客户端行自己的职责）").toBeDefined();
-      expect(Object.hasOwn(face ?? {}, "remove")).toBe(false);
+      // 保留名判据只关心「这一格有没有 `remove`」：实例上没有这一格就说明没撞。
+      expect(Object.getOwnPropertyNames(Object(face))).not.toContain("remove");
     } finally {
       await client.dispose();
       await upstream.dispose();
