@@ -9,6 +9,7 @@ export type {
   SessionEventMap,
   SessionEventType,
   SessionHeader,
+  SessionHeaderMeta,
   SessionSeqCursor,
   SurfaceEvent,
   SurfaceEventType,

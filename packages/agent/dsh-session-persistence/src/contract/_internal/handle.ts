@@ -13,6 +13,7 @@ export type {
   SessionPersistenceListOptions,
   SessionPersistenceOpenOptions,
   SessionPersistenceRevision,
+  SessionPersistenceSnapshot,
   SessionPersistenceStatOptions,
 } from "@deepseek-ai/dsh-session-persistence";
 
