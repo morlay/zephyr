@@ -47,7 +47,7 @@ export class ScopedToolGuidance implements OnInit {
 @Injectable()
 export class ScopedAgentRequest implements OnInit {
   /** 本 agent 的模型请求（瀑布）：字段事件，绑这一行所在的 ctx。 */
-  readonly request$ = new Events.AgentRequest();
+  readonly request$: Events.AgentRequest = new Events.AgentRequest();
 
   /** 模式本体：**可选**——只装 `ToolGuidance` 的极简装配没有它，那时不做默认模型兜底。 */
   private readonly modes = inject.optional(SessionMode);

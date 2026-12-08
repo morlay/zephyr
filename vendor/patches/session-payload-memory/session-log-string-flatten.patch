@@ -1,8 +1,8 @@
-diff --git a/packages/core/session/src/index.ts b/packages/core/session/src/index.ts
-index ea6c337f55..d2bf812b88 100644
---- a/packages/core/session/src/index.ts
-+++ b/packages/core/session/src/index.ts
-@@ -517,6 +517,25 @@ export function pluginRecordOf(event: SessionEvent): PluginRecord | undefined {
+diff --git a/packages/core/session-store/src/index.ts b/packages/core/session-store/src/index.ts
+index 19d3f587f2..a148709416 100644
+--- a/packages/core/session-store/src/index.ts
++++ b/packages/core/session-store/src/index.ts
+@@ -172,6 +172,25 @@ export function pluginRecordOf(event: SessionEvent): PluginRecord | undefined {
    return { type, seq: event.seq, time: event.time, data: event.data }
  }
  
@@ -28,7 +28,7 @@ index ea6c337f55..d2bf812b88 100644
  /** Copy live append inputs before sequence assignment. */
  function snapshotAppend(
    type: SessionEventType,
-@@ -526,8 +545,7 @@ function snapshotAppend(
+@@ -181,8 +200,7 @@ function snapshotAppend(
  ) {
    const surfaceOp = opts?.surfaceOp
    const sourceEventSeqs = opts?.sourceEventSeqs
@@ -38,7 +38,7 @@ index ea6c337f55..d2bf812b88 100644
    const surface = snapshotJsonValue({
      ...sourceEventSeqs === undefined ? {} : { sourceEventSeqs },
      ...surfaceOp === undefined ? {} : { surfaceOp },
-@@ -928,10 +946,7 @@ export class Session {
+@@ -431,10 +449,7 @@ export class Session implements SessionInterface {
     */
    #appendRecord(type: PluginRecordType, data: unknown): SessionSeq {
      this.publicationEntry()

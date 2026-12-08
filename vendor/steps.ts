@@ -146,6 +146,8 @@ export const patch: Step[] = [
   // 字符串（截断的工具结果、拼接的流、切过的 prompt）会让那个 buffer 活到日志被回收为止，长会话因此只增不减。
   // 追加时再 `structuredClone` 一次，让字符串自己拥有字节、父 buffer 随即可回收；代价是每次 append 多一遍复制，
   // 换的是长会话有界。
+  // 上游 0.2.3-alpha.4 把这段实现从 `packages/core/session/src/index.ts` 挪到 `packages/core/session-store/src/index.ts`
+  // （判据未变：两处追加入口仍是 `snapshotJsonValue` + throw）。销账条件：上游自己 `structuredClone` 之后再删本补丁。
   { type: "git", patch: "session-payload-memory/session-log-string-flatten.patch" },
   // `connection/src/client/rpc.ts` 按值用到 `RpcId`，而 `client/api.ts` / `client/index.ts` 又把它**从这里**
   // 再导出（类型面）。类型被当值处理时（我们这边 `verbatimModuleSyntax: false`）这条链断在 `client/rpc.ts`：
@@ -205,8 +207,8 @@ export const patch: Step[] = [
   //   因此可能比全量路径低（缓存行是别人算过的水位），但值逐个相等、永远不是错的，客户端本来就让实时流覆盖它。
   //   我们这侧 `session-rdb` 的观测缓存是这条窗口路的同形实现，`'cache'` 也在那里接上（缺行同样退回整段）。
   // **文件归属**：`packages/session-query/session-query/src/observation.ts` 归本补丁（它在这里先登记）；
-  // `session-base-seq.patch` 只带 `core/session` 的 index / types / validation 三个文件，**不自带**该文件——
-  // 两条补丁共改一个文件会让后一条无法独立回退（同步时再撞一次）。
+  // 原本与之配对的能力层补丁（`session-base-seq.patch`）这一版已摘（见下方该步骤位置的说明），
+  // 所以这个文件现在只由本补丁改。
   // · **盖不住就回退**：`historyPage` 把"扫描停到窗口下界"（`cut === fromSeq > 0`，即 `hasMore=false`）
   //   报成 `clipped`，`events()` 随即做一次**显式第二遍**全量读重算——不放大窗口重试（放大多少都是猜，
   //   正确性优先，且回退本身就是"窗口选小了"的信号）。
@@ -223,23 +225,13 @@ export const patch: Step[] = [
   // `assistantOutput` 与事件订阅仍走整段（它们要的是整段语义，不是一页）。销账条件：上游自己给
   // observation/history 开窗口读口时删本补丁。
   { type: "git", patch: "session-window-read/session-window-observation.patch" },
-  // **会话窗口构造（`baseSeq`）**：压缩过的会话只需从压缩点之后构造 `Session`，不必为 log-only 的旧事件
-  // 付一次 seed 校验 + surface 折叠。全部**可选**、默认 0，不传时行为逐字节不变：
-  // · `validateSeedEvent` 的期望 seq 变成 `baseSeq + index`（错误信息同步；0 时与原句一字不差），
-  //   `acceptSeedEvents` / `validateInheritedCut` / `needsInheritedSeedMarker` / `checkSessionLog` 透传；
-  // · `checkSessionLog` 的 `SurfaceManager` 起点是 `SessionLogOffset(baseSeq)`（`SurfaceManager` 上游本来就
-  //   按 `seq - baseSeq` 索引日志，缺的只是会话层把它当 0 写死）；
-  // · `Session` 记住 `baseSeq`：`seq` 是 `baseSeq + log.length`、`eventAt` / `snapshotEvents` 按绝对 seq
-  //   取下标、批量与单条 append 的 seq 都从这里起算；派生消息缓存的 `log[seq]` 随之平移；
-  // · `Session.create` / `fromRestore` / 私有 constructor 与 `SessionStore.prepare` 加可选 `baseSeq` 并透传，
-  //   `CreateSessionOptions` / `RestoredSessionOptions`（即 `PrepareSessionOptions` 两臂）各加可选字段。
-  // **顺序**：它改的 `index.ts` 与 `observation.ts` 分别被 `session-log-string-flatten` 与
-  // `session-window-observation` 改过，所以登记在两者之后（补丁的上下文带前者的改动）。
-  // 窗口读**还没**接上它：`session-query` 的 `windowLease` 里有 TODO——等本仓 `session-rdb` 的段表读面开了，
-  // 有压缩段时传 `end_seq + 1` 造窗口 Session（投影侧 `restore`/`hydrate` 本来就支持 `baseSeq > 0`，但要求每个
-  // registration 的 checkpoint row 可用，否则按「re-read from seq 0」抛错）。销账条件：上游自己给 `prepare` 开
-  // 范围（或 `baseSeq`）时删本补丁。
-  { type: "git", patch: "session-window-read/session-base-seq.patch" },
+  // **会话窗口构造（`baseSeq`）这一版没有打**：0.2.3-alpha.4 把日志数组从 `Session` 挪进了
+  // `ReadonlyArraySessionData`（`packages/core/session-data/src/data-array.ts`），`seq` / `eventAt` /
+  // `snapshotEvents` 全假定事件从 seq 0 起；而 `SurfaceManager` 的 `baseSeq` 上游已经自己做出来了
+  // （`packages/core/session-store/src/surface.ts`），补丁里最大那块反而不必移植。
+  // 重做落点、原补丁的语义与消费方依赖写在 `packages/agent-ex/.agents/debts/20261201-全量观察契约下的读取与常驻成本.md`。
+  // 恢复条件：按那份债把 `baseSeq` 移植到数据面（`checkSessionLog` 结果带起点 + data-array 索引平移 +
+  // `SessionStore.prepare` 透传），再登记回本清单。
   {
     type: "exports",
     // 生成物出口：目标是 `prebuild` 阶段写出的 `.ts`（不是 `lib/*.js`），所以按出口名显式改指。

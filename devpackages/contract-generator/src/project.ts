@@ -485,16 +485,7 @@ async function sourceFiles(dir: string): Promise<string[]> {
     }
     if (entry.name.endsWith(".ts")) found.push(path);
   }
-  // **`.d.ts` 优先于同名 `.ts`**：源码里的签名会省略、要推导（`register(definition) { … }` 的返回类型、
-  // 可选性、泛型默认值都可能靠实现推），`.d.ts` 是 tsc 已经定好的**成品签名**——那才是契约该抄的东西。
-  // 同一路径两者都在时只留 `.d.ts`；包里没有 `.d.ts`（上游只发源码的包）才退回 `.ts`。
-  const byBase = new Map<string, string>();
-  for (const path of found) {
-    const base = path.replace(/\.d\.ts$/u, "").replace(/\.ts$/u, "");
-    const existing = byBase.get(base);
-    if (existing === undefined || path.endsWith(".d.ts")) byBase.set(base, path);
-  }
-  return [...byBase.values()].sort();
+  return found.sort();
 }
 
 /**
