@@ -72,8 +72,6 @@ interface LoadedLog {
   readonly header: SessionHeader;
   readonly inheritedEventCount: SessionLogOffset;
   readonly events: readonly SessionEvent[];
-  // 压缩段的读起点（最后一段 `end_seq + 1`）：有段时 Session 从压缩点构造，`seed[0]` 的绝对 seq 就是它。
-  readonly baseSeq?: SessionLogOffset;
 }
 import { availabilityOf, currentSurfaceSeqs, searchDocumentOf } from "./filters.ts";
 
@@ -218,12 +216,15 @@ export class SessionQueryRdb extends SessionQuery {
   /** 读一次完整日志并按上游语义回放校验（`Session.create` 在重建时抛错就是坏日志）。 */
   async readSession(sessionId: SessionId): Promise<SessionLogSnapshot> {
     const loaded = await this.loadLog(sessionId);
-    // 有压缩段时从压缩点构造：`Session` 只回放压缩点之后的日志（快照仍返回整段，契约不变）。
-    const baseSeq = loaded.baseSeq;
+    // 整段构造：压缩点的**窗口构造**随上游 0.2.3-alpha.4 下线（`Session.fromData` 只认 seq 从 0 连续的日志），
+    // 所以这里不再按段切——代价是回放跑整段日志，账记在
+    // `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`。段边界仍只在窗口读那条路上生效。
+    // 投影解释器按 store 登记的那一份传：日志里有必须折消息的事件时，缺了会在构造期直接抛。
     detachedSessionOf(
       loaded.header,
-      baseSeq === undefined ? loaded.events : loaded.events.slice(baseSeq),
+      loaded.events,
       loaded.inheritedEventCount,
+      this.sessions.messageProjections,
     );
     return {
       session: structuredClone(loaded.header),
@@ -246,12 +247,10 @@ export class SessionQueryRdb extends SessionQuery {
     // 只有冷读配平（与上游 `corpus.load` 同形）：live 会话的轮次可能正开着，补 closer 等于把正在跑的
     // 轮次读成「已中断闭合」，`cursor` 还会越过库 head。冷读的写者已经没了，尾部未闭合就是中断。
     const live = this.sessions.get(sessionId) !== undefined;
-    const baseSeq = await this.segmentBaseSeq(sessionId);
     return {
       header: loaded.meta,
       inheritedEventCount: SessionLogOffset(loaded.inheritedEventCount),
       events: live ? events : [...events, ...interruptedTurnClosers(events)],
-      ...(baseSeq === undefined ? {} : { baseSeq }),
     };
   }
 
@@ -324,11 +323,6 @@ export class SessionQueryRdb extends SessionQuery {
     };
   }
 
-  // 压缩起点：读段表（没有段就是 undefined，读路径与今天一致）。
-  private async segmentBaseSeq(sessionId: SessionId): Promise<SessionLogOffset | undefined> {
-    const segments = await asRdbStore(this.persistence).readModel().listSegments(String(sessionId));
-    return segments.length === 0 ? undefined : segmentBaseSeqOf(segments);
-  }
 
   // live 会话的落库同步点：这一步之后库里的日志才等于内存里的日志。
   private async flushLive(sessionId: SessionId): Promise<void> {
@@ -663,21 +657,6 @@ function eventNotFound(sessionId: SessionId, seq: number): SessionQueryError {
   );
 }
 
-/**
- * 会话的压缩起点：最后一段的 `f_end_seq`（段尾那条 `compaction/summary` 自己的 seq）。
- *
- * **为什么是段尾而不是段尾 + 1**：`compaction/summary` 是压缩**后的新内容**（摘要），它是上下文的一部分，
- * 必须进窗口；被替换掉、不该进窗口的是它之前的那些旧消息。所以窗口起点就是 summary 自己。
- * 注意别和 replace 的 `endSeq` 混：那是"被盖住的 surface 区间终点"，段表的 `f_end_seq` 是"这段压缩的收官
- * 事件"，两者只在这个 summary 恰好也是 replace 承载者时才重合。
- * 没有段返回 undefined（调用方据此保持默认 0，读路径与今天一致）。
- * @param segments - 本会话的压缩段（段号升序）。
- * @returns 压缩起点（绝对 seq），或 undefined。
- */
-function segmentBaseSeqOf(segments: readonly SegmentRow[]): SessionLogOffset | undefined {
-  const last = segments.at(-1);
-  return last === undefined ? undefined : SessionLogOffset(last.fEndSeq);
-}
 
 /**
  * 压缩段给出的读边界：`fromSeq` 落在某段起点之前时，抬到那一段的起点（没有则原样返回）。

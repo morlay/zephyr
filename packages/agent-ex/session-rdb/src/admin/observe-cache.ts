@@ -33,8 +33,6 @@ interface PreparedEntry {
   readonly header: SessionHeader;
   readonly inheritedEventCount: SessionLogOffset;
   readonly events: readonly SessionEvent[];
-  // 压缩起点（有段才有）：detached Session 从这里构造。
-  readonly baseSeq?: SessionLogOffset;
   // 按需建：只要 header / 游标 / 事件、不要投影的消费方不必付一次全量折叠。
   session?: Session;
   refs: number;
@@ -61,8 +59,6 @@ export interface ObserveCacheDeps {
     header: SessionHeader;
     inheritedEventCount: SessionLogOffset;
     events: readonly SessionEvent[];
-    // 压缩段的读起点：有段时 detached Session 从压缩点构造（无段不传，行为与今天一致）。
-    baseSeq?: SessionLogOffset;
   }>;
   // 一段 seq 窗口（`fromSeq` 含、`toSeq` 不含）：窗口观察只读这一段，不读整段日志。
   loadLogWindow(
@@ -151,7 +147,6 @@ export function createObserveCache(deps: ObserveCacheDeps) {
         header: loaded.header,
         inheritedEventCount: loaded.inheritedEventCount,
         events: Object.freeze([...loaded.events]),
-        ...(loaded.baseSeq === undefined ? {} : { baseSeq: loaded.baseSeq }),
         refs: 0,
       };
       storePrepared(sessionId, entry);
@@ -221,11 +216,16 @@ export function createObserveCache(deps: ObserveCacheDeps) {
 
   // 条目上的 detached Session 按需建：投影折叠要它，只读 header / 游标的消费方不必付这份代价。
   function sessionOf(entry: PreparedEntry): Session {
-    // 有压缩段：只回放压缩点之后的日志（窗口构造已随上游下线，见 `detachedSessionOf` 的说明）。
+    // 整段构造：压缩点的**窗口构造**随上游 0.2.3-alpha.4 下线（`Session.fromData` 只认 seq 从 0 连续的
+    // 日志），所以这里不再按段切——代价是折叠跑整段日志，账记在
+    // `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`。段边界仍在窗口读那条路上生效
+    // （`loadLogWindow` 的 `floor: "segment"`），构造这条读路径只保证正确。
+    // 投影解释器按 store 登记的那一份传：日志里若有必须折消息的事件（如 `image/offload`），缺了直接抛。
     entry.session ??= detachedSessionOf(
       entry.header,
-      entry.baseSeq === undefined ? entry.events : entry.events.slice(entry.baseSeq),
+      entry.events,
       entry.inheritedEventCount,
+      deps.sessions().messageProjections,
     );
     return entry.session;
   }
