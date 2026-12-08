@@ -8,7 +8,7 @@
 //
 // 装配面**不写补洞行**：客户端会调而宿主没有的端点，缺什么就把对应域装起来。
 //
-// 分十组而不是一个长数组：每组是一个装配单元（「会话」「任务」「工具」…），读的人按组找，
+// 分组而不是一个长数组：每组是一个装配单元（「会话」「任务」「工具」…），读的人按组找，
 // 顺序只在 `customProvidersOf` 里出现一次（依赖顺序：提供方在前）。
 //
 // `LaunchEnvironment` 不在这里：它的读者是按上游服务名取值的 `launchEnvironmentOf(ctx)`，
@@ -55,7 +55,6 @@ import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { provideBetterSession } from "@morlay/session-rdb/server";
 import { provideSessionMode, provideSessionModeEndpoints } from "@morlay/session-mode";
 import { UiSettingsPreferences, UiThemeSchema } from "@morlay/zephyr-app";
-import { provideSessionTitle, provideSessionTitleLlm } from "@morlay/dsh-conversation/server";
 import { provideLlmProviders } from "@morlay/dsh-agent";
 import { LlmPiAi } from "@morlay/dsh-agent";
 import { provideSetting } from "@morlay/dsh-setting/server";
@@ -65,7 +64,6 @@ import { provideSkill, SkillCatalogRow } from "@morlay/dsh-skill/server";
 import { StorageDomainDefault, provideStorage } from "@morlay/dsh-storage";
 import { provideAgentUse } from "@morlay/agent-use";
 import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
-import { provideDeliverables } from "@morlay/dsh-conversation/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { provideToolWeb, provideWebAccess } from "@morlay/dsh-web-access/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
@@ -133,15 +131,14 @@ export function customProvidersOf(options: CustomProvidersOptions): ProviderEntr
     ...provideSessionModeEndpoints(),
     // 配置域要 `Llm`；会话的标题 / 日志 / 命令反馈行又要配置域的 `deepseekLlmApiExtensions`。
     ...settingsProviders(),
-    ...sessionFeatureProviders(),
     ...instructionProviders(),
     ...environmentProviders(),
     ...uploadProviders(),
     ...taskProviders(),
     ...workspaceProviders(),
-    // 会话端点（上游 `session/*` 控制器）：要 `fileUploads`、工作区注册表与会话三份 root 的面，
-    // 所以排在它们之后（排前面时上游读到的 `ctx.workspaceRegistry` 是适配行的壳）。
-    ...sessionEndpointProviders(),
+    // 对话域宿主半：要 `fileUploads`、工作区注册表与会话三份 root 的面，所以排在它们之后
+    // （排前面时上游读到的 `ctx.workspaceRegistry` 是适配行的壳）。
+    ...conversationHostProviders(),
     ...toolProviders(),
     ...deploymentProviders(options),
   ];
@@ -195,15 +192,6 @@ function sessionCoreProviders(dataDir: string): ProviderEntry[] {
 }
 
 /**
- * 会话域的**特性**行：标题 / 日志 / 命令反馈 / 端点。
- *
- * 它们要配置域的 `deepseekLlmApiExtensions`（LLM 的 API 扩展注册表）与 agent 域的 `Llm`，
- * 所以排在配置域与 agent 域之后。
- */
-function sessionFeatureProviders(): ProviderEntry[] {
-  return [...provideSessionTitle(), ...provideSessionTitleLlm()];
-}
-
 /** agent 指令 / 压缩 / 技能 / 工具输出。 */
 function instructionProviders(): ProviderEntry[] {
   return [
@@ -242,10 +230,6 @@ function environmentProviders(): ProviderEntry[] {
     ...providePtc(),
     ...provideAttachment(),
     ...provideAgentUse(),
-    // 交付物：工作区变更的数据源 + `/api/present.host` 那四条路由。
-    // 路由行要 `connection`（zephyr-app）/ `sessionQuery` / `sessionController` / `workspaceFiles` /
-    // `fs` / `sandboxPolicy` / `workspaceChanges`——前六件在本函数的同级或更早各组里，所以排在这里。
-    ...provideDeliverables(),
   ];
 }
 
@@ -255,13 +239,15 @@ function uploadProviders(): ProviderEntry[] {
 }
 
 /**
- * 会话端点（上游 `SessionController` 那一族）：与 `provideSessionRemote()` 并列装，两者内部无相互
- * import（会成环）。它要 `fileUploads`、工作区分辨等面，所以排在装配的后段。
+ * 对话域的**宿主半**：数据面 / 引用解析 / 会话端点 / 标题 / 交付物——一包一个整装入口，
+ * 行与行的先后由它内部组合（装配面不再按顺序手拼）。放在装配后段：端点控制器行要 `fileUploads`、
+ * 工作区分辨等面，标题行要 agent 域的 `Llm`，交付物路由要 `workspaceFiles` / `sandboxPolicy`。
+ *
+ * 两个 `without` 都是**本部署的实现取舍**（也是这一面唯一的装配差异）：`SessionQuerySqlite` 由 RDB
+ * 查询实现顶上（见 `sessionCoreProviders`）；`SessionDataDefault` 那段已经装过一条（同名再注册会抛
+ * `service "sessionData" has been registered`）。
  */
-function sessionEndpointProviders(): ProviderEntry[] {
-  // 试验：三段合成一次调用（放在装配后段）。
-  // 两个 `without` 各自成对：`SessionQuerySqlite` 由 RDB 查询实现顶上（见 `sessionCoreProviders`）；
-  // `SessionDataDefault` 上面那段已经装过一条（同名再注册会抛 `service "sessionData" has been registered`）。
+function conversationHostProviders(): ProviderEntry[] {
   return [
     ...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault)),
   ];

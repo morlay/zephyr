@@ -213,6 +213,11 @@ export class FileReferenceServiceRow extends fromCordis(
  *
  * 三段：先装子插件要用的 `fileReferences` 服务（上游 `LocalFileReferenceService`，我们只引用实现），
  * 再装会话组的端点行，最后装 `fileReferences` 组的宿主面（自派发，见那个文件）。见债：子插件的装配口径。
+ *
+ * **保留为细分入口的理由**（宿主面的部分栈）：它只是端点那一半——数据面根（store / 投影 / 查询）与
+ * 标题 / 交付物行都不在这里。别的包的整装用例（`dsh-skill` 的端点与引用用例、`session-rdb` 的 e2e 宿主）
+ * 用 `provideSessionRemote()` + `provideSessionReference()` + 它拼出自己的宿主栈，不装上游标题那两行；
+ * 应用装配面只用 `provideConversationServer()`。
  */
 export const provideApiSession = provide([
   // 装配位置**这一票不动**（仍在应用根）：它内部按 `scopeOf(ctx)` 分层。按 scope 装配要连着

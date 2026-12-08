@@ -6,6 +6,9 @@ import { SessionReferenceDefault } from "./session-reference-resolver.endpoint.t
 // **归属：会话域**（`sessionReferenceResolver` 是会话引用的解析面）。
 // 它要 `SessionQuery`（本域）与 `Agents`（agent 域）——`dsh-session` 本就已经依赖 `dsh-agent`，
 // 放在这里不新增反向依赖；放在 agent 包才是错位（会话概念寄居在 agent 域里）。
+//
+// **保留为细分入口的理由**（宿主面的部分栈）：只有引用解析这一行、不吃数据面根的三份 root——
+// `dsh-skill` 的引用用例只装它 + 端点半；应用装配面只用 `provideConversationServer()`。
 const providers = (): ProviderList => [SessionReferenceDefault];
 
 export const provideSessionReference = provide(providers());

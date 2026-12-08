@@ -33,7 +33,7 @@ import { provideStorageJson } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
-import { provideDeliverables } from "../../server/index.ts";
+import { provideDeliverables } from "../../server/deliverable.provide.ts";
 
 /**
  * 起一棵「交付物域够用」的行树。

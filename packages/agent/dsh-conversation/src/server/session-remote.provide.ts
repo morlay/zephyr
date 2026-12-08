@@ -16,6 +16,10 @@ import { ToolResultsEndpointRow } from "./tool-results.endpoint.ts";
 // 所以单独成清单，由应用装配显式装上。
 //
 // **自带它读的三份 root**（真 store / 投影 / 查询）：装配面只装这一面，不必再单列那三个。
+//
+// **保留为细分入口的理由**（宿主面的部分栈）：它只是数据面 + wire 行——端点控制器行（要 agent / 附件 /
+// 上传 / 工作区整套）在 `provideApiSession()` 里，标题与交付物两段在 `provideConversationServer()` 里。
+// 别的包的整装用例用它拼「够用的数据面」（不装上游标题行）；应用装配面只用 `provideConversationServer()`。
 export const provideSessionRemote = provide([
   ...provideSession(),
   ...provideSessionProjection(),
