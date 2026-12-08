@@ -30,6 +30,7 @@ import { ToolExecutorNative } from "@morlay/dsh-agent-loop/server";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideCommandCompact, provideCompactionBasic } from "@morlay/dsh-compaction";
 import { provideJob } from "@morlay/dsh-job/server";
+import { provideTimeline } from "@morlay/dsh-timeline";
 import { provideJobIdleGuard } from "@morlay/dsh-job";
 import { PERMISSION_PRESETS, type PermissionMode } from "@morlay/dsh-permission";
 import { provideAskUserTool, providePermissionFor } from "@morlay/dsh-permission/server";
@@ -348,9 +349,17 @@ function agentProviders(): ProviderEntry[] {
   ];
 }
 
-/** 任务面：job（外加开发态换树要用的「job 忙不忙」判据）。 */
+/** 任务面：job（外加开发态换树要用的「job 忙不忙」判据）与 timeline 的宿主半。 */
 function taskProviders(): ProviderEntry[] {
-  return [...provideJob(), ...provideJobIdleGuard()];
+  return [
+    ...provideJob(),
+    ...provideJobIdleGuard(),
+    // timeline（上游实验包）的宿主半：任务树 / 进度条 / 定时报告的**副作用行**（不发布服务）。
+    // 它注入 `agents` / `sessions` / `sessionProjections` / `tools` / `llm` / `systemPrompt` 六个面——
+    // 全部由上面 agent 域与会话核心提供，所以排在这两段之后；浏览器半在 client 清单里，
+    // 缺任何一半时：宿主有工具但没有右栏页签，或反之（面板报「remote.timeline 没挂上」）。
+    ...provideTimeline(),
+  ];
 }
 
 /** 工作区 / 目录选择（host 面）。 */
