@@ -61,7 +61,8 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
     expect(endpointFileNameOf("fileUploads", "server")).toBe("file-uploads.endpoint.ts");
   });
 
-  test("三面按组名对齐的一个都不报", async () => {
+  // 正例①：字面形态 `@RemoteClient()`（旧写法，仍是绿的）。
+  test("三面按组名对齐的一个都不报（字面 `@RemoteClient()` 形态）", async () => {
     const report = await findEndpointFileViolations(CORRECT);
     expect(report.violations).toEqual([]);
     expect(report.files, "三面各一份，都真的被判了").toBe(3);
@@ -220,5 +221,92 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
     expect(violations.map((violation) => [violation.className, violation.problem])).toEqual([
       ["TerminalRow", "misplaced"],
     ]);
+  });
+
+  // **r3：客户端行（`@RemoteClientDecorator()` + `onInit` 里 `$mount`）住 `src/ui/` 是合法形态**。
+  // 过去只认 `@RemoteClient()`，于是 14 个 `src/ui/*.endpoint.client.ts` 被当成宿主行要求搬去 `src/server/`。
+  // 正例②：别名形态 `@RemoteClientDecorator()`（现在所有能力层 / 扩展层客户端行写的都是它）。
+  test("`@RemoteClientDecorator()` 的客户端行住 `src/ui/<组>.endpoint.client.ts` → 绿", async () => {
+    const decoratorClient = [
+      "/** 客户端行（现在的规范形态）。 */",
+      "@RemoteClientDecorator()",
+      "export class CommandEndpointClient extends CommandEndpoint {",
+      "  protected readonly remote = inject(RemoteClient);",
+      "  async onInit(ctx: Context): Promise<void> {",
+      "    ctx.effect(() => this.remote.$mount(remoteDescriptorsOf(CommandEndpoint)));",
+      "  }",
+      "}",
+    ].join("\n");
+    const report = await findEndpointFileViolations([
+      CONTRACT_FILE,
+      { file: "packages/agent/dsh-probe/src/server/commands.endpoint.ts", source: HOST },
+      { file: "packages/agent/dsh-probe/src/ui/commands.endpoint.client.ts", source: decoratorClient },
+    ]);
+    expect(report.violations).toEqual([]);
+    expect(report.files, "三面都真的被判了").toBe(3);
+  });
+
+  // 反例 1：同一份客户端行放 `src/server/` —— 那才是「位置不对」，并指出该住 `src/ui/`。
+  test("客户端行放进 `src/server/` → 红（misplaced，该住 `src/ui/`）", async () => {
+    const { violations } = await findEndpointFileViolations([
+      CONTRACT_FILE,
+      {
+        file: "packages/agent/dsh-probe/src/server/commands.endpoint.client.ts",
+        source: CLIENT,
+      },
+    ]);
+    expect(violations).toEqual([
+      {
+        file: "packages/agent/dsh-probe/src/server/commands.endpoint.client.ts",
+        className: "CommandEndpointClient",
+        face: "client",
+        group: "commands",
+        expected: "src/ui/commands.endpoint.client.ts",
+        problem: "misplaced",
+      },
+    ]);
+  });
+
+  // 装饰器本身也要认：文件名没带 `.endpoint.client.ts` 时，靠 `@RemoteClientDecorator()` 认出「这是客户端行」，
+  // 于是红的是「名字不对」而不是「宿主行住错地方」（后者会把人引去搬文件，方向反了）。
+  test("靠 `@RemoteClientDecorator()` 认出客户端行：文件名不对就红在 `name`，不是 `misplaced`", async () => {
+    const rename = await findEndpointFileViolations([
+      CONTRACT_FILE,
+      {
+        file: "packages/agent/dsh-probe/src/ui/commands.client-row.ts",
+        source: [
+          "/** 客户端行。 */",
+          "@RemoteClientDecorator()",
+          "export class CommandEndpointClient extends CommandEndpoint {}",
+        ].join("\n"),
+      },
+    ]);
+    expect(rename.violations.map((violation) => [violation.problem, violation.face, violation.expected])).toEqual([
+      ["name", "client", "commands.endpoint.client.ts"],
+    ]);
+  });
+
+  // 反例 2：客户端行住对了目录，但文件名漏了 `.client` 那一段。
+  test("客户端行取名 `<组>.endpoint.ts`（漏 `.client`）→ 红（name）", async () => {
+    const { violations } = await findEndpointFileViolations([
+      CONTRACT_FILE,
+      { file: "packages/agent/dsh-probe/src/ui/commands.endpoint.ts", source: CLIENT },
+    ]);
+    expect(violations.map((violation) => [violation.problem, violation.face, violation.expected])).toEqual([
+      ["name", "client", "commands.endpoint.client.ts"],
+    ]);
+  });
+
+  // 手写契约住同面的 `_internal/`：那也是「这一组的契约面」，不算缺契约（`toolResults` 就是这个形状）。
+  test("契约住 `src/endpoint/_internal/<组>.endpoint.ts` → 不算缺契约", async () => {
+    const report = await findEndpointFileViolations([
+      {
+        file: "packages/agent/dsh-probe/src/endpoint/_internal/commands.endpoint.ts",
+        source: CONTRACT,
+      },
+      { file: "packages/agent/dsh-probe/src/server/commands.endpoint.ts", source: HOST },
+      CLIENT_FILE,
+    ]);
+    expect(report.violations).toEqual([]);
   });
 });

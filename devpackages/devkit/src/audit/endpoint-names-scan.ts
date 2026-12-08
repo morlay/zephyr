@@ -33,8 +33,14 @@ if (violations.length === 0) {
       "      ↳ " +
         (violation.problem === "unknown-group"
           ? "组名解析不出来：实现类要 `extends` 契约类（`@RemoteGroup({ name })` 只在契约上写一次）"
+          : violation.problem === "missing-contract"
+            ? "这一组的契约面没落盘：该有 `src/endpoint/" +
+              violation.expected +
+              "`（手写契约住同面 `src/endpoint/_internal/`）"
           : violation.problem === "misplaced"
-            ? "端点宿主行必须住 `src/server/`：该放 " + violation.expected
+            ? (violation.face === "client"
+                ? "浏览器半的客户端行（`onInit` 里 `$mount` 那一份）必须住 `src/ui/`：该放 "
+                : "端点宿主行必须住 `src/server/`：该放 ") + violation.expected
             : "组名是 `" + violation.group + "`：文件该叫 " + violation.expected),
     );
   }
