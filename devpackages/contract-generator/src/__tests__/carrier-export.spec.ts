@@ -11,8 +11,15 @@ import { dirname, join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { carrierExportingTypeOf } from "../generate.ts";
 
-/** 造一个最小仓库根（含本仓包与承载者），跑完删掉（不用钩子：`vitest/no-hooks` 在本仓是 error）。 */
-async function withRepo(run: (root: string) => Promise<void>): Promise<void> {
+/**
+ * 造一个最小仓库根（含本仓包与承载者），跑完删掉（不用钩子：`vitest/no-hooks` 在本仓是 error）。
+ * @param run - 拿到仓库根之后的断言函数。
+ * @param extraIndexLines - 追加到承载者 `index.ts` 的转出行（用不同的出口形态钉判据）。
+ */
+async function withRepo(
+  run: (root: string) => Promise<void>,
+  extraIndexLines: readonly string[] = [],
+): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "contract-generator-carrier-"));
   try {
     const files: Readonly<Record<string, string>> = {
@@ -23,11 +30,15 @@ async function withRepo(run: (root: string) => Promise<void>): Promise<void> {
       }),
       // 承载者：`SessionId` **只在 `_internal/` 里转出**，`index.ts` 只是 `export *` 它。
       "packages/agent/dsh-session/package.json": JSON.stringify({ name: "@morlay/dsh-session" }),
-      "packages/agent/dsh-session/src/contract/index.ts": 'export * from "./_internal/index.ts";',
+      "packages/agent/dsh-session/src/contract/index.ts":
+        ['export * from "./_internal/index.ts";', ...extraIndexLines].join("\n"),
       "packages/agent/dsh-session/src/contract/_internal/index.ts":
         'export * from "./session-identity.contract.ts";',
       "packages/agent/dsh-session/src/contract/_internal/session-identity.contract.ts":
         'export type SessionId = import("@deepseek-ai/dsh-session").SessionId;',
+      // 命名空间转出的那份：文件里**声明了** `SessionEvent`，但顶层只从 `SessionEvents.SessionEvent` 摸得到。
+      "packages/agent/dsh-session/src/contract/session.events.ts":
+        'export class SessionEvent { readonly type = "session"; }',
     };
     for (const [relative, text] of Object.entries(files)) {
       const path = join(root, relative);
@@ -62,5 +73,28 @@ describe("本仓契约面转出的类型 → 承载者出口", () => {
       await writeFile(path, JSON.stringify({ name: "@morlay/dsh-probe", dependencies: {} }), "utf8");
       expect(await carrierExportingTypeOf(root, "SessionId", "@morlay/dsh-probe")).toBeUndefined();
     });
+  });
+
+  test("只被 `export * as Ns` 转出的文件不算出口（顶层没有那个名字）", async () => {
+    // 实测缺陷：`@morlay/dsh-session/contract` 对 `session.events.ts` 写的是 **命名空间转出**
+    // （`export * as SessionEvents from "./session.events.ts"`），那里只有 `SessionEvents.SessionEvent`；
+    // 判据按「那个文件里声明了它」判成「承载者已转出」，产物写顶层 import 就是 TS2724。
+    await withRepo(
+      async (root) => {
+        expect(await carrierExportingTypeOf(root, "SessionEvent", "@morlay/dsh-probe")).toBeUndefined();
+      },
+      ['export * as SessionEvents from "./session.events.ts";'],
+    );
+  });
+
+  test("同一份文件既 `export *` 又 `export * as` 时仍算转出（顶层那个才是答案）", async () => {
+    await withRepo(
+      async (root) => {
+        expect(await carrierExportingTypeOf(root, "SessionEvent", "@morlay/dsh-probe")).toBe(
+          "@morlay/dsh-session/contract",
+        );
+      },
+      ['export * as SessionEvents from "./session.events.ts";', 'export * from "./session.events.ts";'],
+    );
   });
 });

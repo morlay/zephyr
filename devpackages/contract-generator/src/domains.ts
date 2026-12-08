@@ -55,6 +55,16 @@ export interface DomainEntry {
    * "@deepseek-ai/dsh-workspace"` 就是**两个同名导出来自两个模块**：TS2308。
    */
   readonly noBrand?: true;
+  /**
+   * `Context` 键 → **强制退回索引访问形态**的成员名。
+   *
+   * 用在「抄不到可用签名」的那一类：签名的泛型约束依赖**别的上游包**的 declaration merging，
+   * 而我们没有引那个包，裸契约里 `EmptyMap[K]` 不满足约束（TS2344）。判据做不成机械检查——
+   * 「这个空接口有没有同包或跨包的合并」要跨包看源码，猜错的代价是误伤一片正常签名
+   * （实测按「空接口」一刀切会把 `Storage.mount<K extends keyof StorageForms>` 这类**正确**的泛型
+   * 相关性打掉）。所以这一格是人的判断，不是推断。
+   */
+  readonly indexedAccessMembers?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -91,11 +101,19 @@ export const DOMAINS: readonly DomainEntry[] = [
   {
     upstream: "@deepseek-ai/dsh-deepseek-llm-api-extensions",
     owner: "@morlay/dsh-agent",
+    // 两个 `register*` 的泛型约束依赖 `DeepSeekLlmApiExtensionMap` 的**跨包** declaration merging
+    // （合并声明散在 `llm-deepseek` / `session-log-deepseek` 等包里）：裸契约里那张表是空的，
+    // `Provider<EmptyMap[K]>` 直接 TS2344。退回 `Parameters<X["m"]>`（与已知那 7 处同形）。
+    indexedAccessMembers: { deepseekLlmApiExtensions: ["register", "registerHeader"] },
     // 本仓历史名（过渡：R1 改回 `DeepSeekLlmApiExtensionRegistry`）。
   },
   {
     upstream: "@deepseek-ai/dsh-launch-environment",
     owner: "@morlay/dsh-agent",
+    // **不产任何面**：契约/端点都不该有（读面手写在 `contract/_internal/launch-environment.contract.client.ts`）。
+    // 不写这一格时 `contextServices` 会推出一份 `launch-environment.contract.ts`，与手写那份**同名类**撞（TS2308），
+    // 而它投影出来的是服务——正是下面那条注释说的错形态。
+    faces: [],
     // **不产契约**：上游那个键是**值槽**（`interface Context { launchEnvironment?: LaunchEnvironmentSnapshot }`，
     // 清单自己标 `shape: "values"`），不是服务。投影成 `@Injectable({ name: "launchEnvironment" })` 会把
     // 服务实例压在快照槽上——`launchEnvironmentOf(ctx)` 之后取到的就不是快照了。最小读面住 `_internal/`。
@@ -219,6 +237,12 @@ export const DOMAINS: readonly DomainEntry[] = [
   {
     upstream: "@deepseek-ai/dsh-api-session-controller",
     owner: "@morlay/dsh-session",
+    // `search` 的返回是 `RemoteResult<…>`：它展开到 `RemoteFailure`，而 `RemoteFailure` 是
+    // `RemoteErrorDetailsMap` 的映射类型——各个上游包都往**包根**
+    // `declare module '@deepseek-ai/dsh-typert-protocol'` 上增补错误码。生成器把签名里的类型换到语义出口
+    // （`/types`）之后，那些增补看不见了：与实现侧（上游自己从包根 import）**同形不同身份**（TS2322）。
+    // 退回 `Parameters<ISessions["search"]>` 就沿用上游那条 import，身份与实现侧一致。
+    indexedAccessMembers: { sessions: ["search"] },
     // **上游词汇分散在三个说明符上**（原先手写在 `_internal/index.ts` 末三行，现在收回生成器）：
     // - `default` 是那个包的**插件对象**，本仓按 `SessionControllerPlugin` 转出（改名）；
     // - `SessionFileReferences` / `SessionSkillCatalog` 在包根；
@@ -249,6 +273,9 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 子路径：18 条在 `/types`；`SessionObservation` / `SessionObservationOptions` 在 `src/observation.ts`。
   },
   { upstream: "@deepseek-ai/dsh-session-query-sqlite", owner: "@morlay/dsh-session" },
+  // `sessionData` 是上游 0.2.3 新拆出来的一格（`AgentLoopService` 的 `static inject` 里就有它）：
+  // 会话数据面的创建/打开入口，由 `session-data-persisted` 那个插件提供。
+  { upstream: "@deepseek-ai/dsh-session-data", owner: "@morlay/dsh-session" },
   { upstream: "@deepseek-ai/dsh-token-meter", owner: "@morlay/dsh-session" },
   // @morlay/dsh-session-persistence —— 1 个上游包
   { upstream: "@deepseek-ai/dsh-session-persistence", owner: "@morlay/dsh-session-persistence" },

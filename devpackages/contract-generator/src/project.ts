@@ -706,25 +706,52 @@ export function contextDeclarationsOf(
   return out;
 }
 /**
- * 该包源码里「类型名 → import 说明符」的映射。
+ * 一个名字在**上游源码里的出处**。
+ *
+ * 为什么不是「说明符」一件：别名 import（`import type { Context as ClientContext } from '@deepseek-ai/cordis'`）
+ * 里，签名用的**局部名**与那个包**真正导出的名字**不是一个。只记说明符，就会把局部名当导出名写进产物
+ * ——`import type { ClientContext } from "@deepseek-ai/cordis"` 是 TS2305，而报错位置在产物里、离根因很远。
+ *
+ * 于是口径分两件：**用 `imported` 去那个说明符上找名字，用局部名（表的键）去写签名**。
+ * 产物因此写成 `import type { Context as ClientContext } from "@deepseek-ai/cordis"`：名字与语义都对得上。
+ */
+export interface ImportOrigin {
+  /** import 说明符（`@deepseek-ai/cordis` / 本包名 / 上游内部的相对路径）。 */
+  readonly specifier: string;
+  /** 那个说明符上**真正导出的名字**：别名 import（`X as Y`）时是 `X`，其余情况等于局部名。 */
+  readonly imported: string;
+}
+
+/**
+ * 该包源码里「类型名 → 出处（说明符 + 那里的导出名）」的映射。
  *
  * 用途：events 的签名里出现的类型可能在**别的上游包**（`SessionId` 来自 `dsh-session`，
  * 而事件属于 `dsh-agent-loop`）。只按「都从本包 import」写会得到 TS2614。
  *
  * 口径：
  * - 本包**定义**的名字（`export class` / `interface` / `type X =` / `enum`）→ 包名本身；
- * - 本包**从别处 import** 的（`import type { X } from "spec"`）→ 那个 `spec`；
+ * - 本包**从别处 import** 的（`import type { X } from "spec"`）→ 那个 `spec`；**别名 import 记原名**
+ *   （`X as Y` → 键 `Y`、`imported` 是 `X`）；
  * - 本包**从别处 import 后又 re-export** 的 → 那个 `spec`（消费者该从定义处取，不是从转发处）；
  * - 查不到的不入表（调用方会跳过它，让它变成编译错而不是塞错包名）。
  * @param files - 该包的解析结果。
  * @param packageName - 本包名（本包定义的类型用它）。
- * @returns 类型名 → 说明符。
+ * @returns 类型名（局部名）→ 出处。
  */
 export function typeOriginsOf(
   files: readonly ParsedFile[],
   packageName: string,
-): Map<string, string> {
-  const origins = new Map<string, string>();
+): Map<string, ImportOrigin> {
+  const origins = new Map<string, ImportOrigin>();
+  // **两趟：先「本地定义 + 转发转出」（兜底），再用 `import` 覆盖（局部名的真实绑定）。**
+  //
+  // `export type { X } from './rpc.ts'` **不绑定局部名**，同文件的 `import type { X } from 'node:http'`
+  // 才决定签名里那个 `X` 指谁。一趟里按语句顺序收，后出现的 `export … from` 会盖掉前面的 `import`
+  // ——实测 `dsh-client-connection` 的 `connection/request(request: IncomingMessage, response: ServerResponse)`：
+  // `ServerResponse` 被指到上游 RPC 信封的同名接口（`{ type: 'server-response', rpcId, result }`），
+  // 而签名要的是 `node:http` 的响应对象。类型上不报错，语义是另一回事——错得看不见。
+  //
+  // 第一趟只收 export / 本地定义。
   for (const file of files) {
     for (const statement of fieldNodes(file.program, "body")) {
       const kind = kindOf(statement);
@@ -740,25 +767,36 @@ export function typeOriginsOf(
           declaredKind === "FunctionDeclaration"
         ) {
           const name = nameOf(fieldNode(declaration, "id"));
-          if (name !== undefined) origins.set(name, packageName);
+          if (name !== undefined) origins.set(name, { specifier: packageName, imported: name });
         }
         // `export { X } from "spec"` / `export type { X } from "spec"` —— 转发，取定义处的 spec。
+        //
+        // 键仍是 `local`（= 源模块里的名字）：转发**不绑定局部名**，而签名里能出现的就是这个名字；
+        // `export { X as Y } from "spec"` 的 `Y` 只是对外转出名，本文件的签名用不到它。
         const source = fieldText(statement, "source", "value");
         if (source !== undefined) {
           for (const specifier of fieldNodes(statement, "specifiers")) {
             const local = nameOf(fieldNode(specifier, "local"));
-            if (local !== undefined) origins.set(local, source);
+            if (local !== undefined) origins.set(local, { specifier: source, imported: local });
           }
         }
       }
-      // 本包 import 的：`import type { X } from "spec"`。
-      if (kind === "ImportDeclaration") {
-        const source = fieldText(statement, "source", "value");
-        if (source === undefined) continue;
-        for (const specifier of fieldNodes(statement, "specifiers")) {
-          const local = nameOf(fieldNode(specifier, "local"));
-          if (local !== undefined) origins.set(local, source);
-        }
+    }
+  }
+  // 第二趟：`import` 覆盖（`import type { X } from "spec"`）。
+  for (const file of files) {
+    for (const statement of fieldNodes(file.program, "body")) {
+      if (kindOf(statement) !== "ImportDeclaration") continue;
+      const source = fieldText(statement, "source", "value");
+      if (source === undefined) continue;
+      for (const specifier of fieldNodes(statement, "specifiers")) {
+        const local = nameOf(fieldNode(specifier, "local"));
+        if (local === undefined) continue;
+        // **别名 import 的通式**：`import type { Context as ClientContext } from '@deepseek-ai/cordis'`
+        // 的局部名是 `ClientContext`（签名里出现的就是它），而那个包导出的是 `Context`。
+        // 表按局部名建（签名按它查），出处记**原名**（去那个说明符上找的就是它）。
+        const imported = nameOf(fieldNode(specifier, "imported")) ?? local;
+        origins.set(local, { specifier: source, imported });
       }
     }
   }

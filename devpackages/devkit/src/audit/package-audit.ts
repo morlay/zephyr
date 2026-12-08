@@ -16,7 +16,6 @@ import {
   isContractOrEndpointFace,
   isBackendOnlyUpstreamSpecifier,
   isNodeBuiltinSpecifier,
-  unguardedProjectionsOf,
   FACE_EDGES,
   isForbiddenFaceEdge,
   isParentSpecifier,
@@ -993,29 +992,60 @@ for (const entry of imports) {
       );
     }
   }
-  // ⑤ 引上游必须有类型守卫（只判契约面）：`abstract class` 投影上游服务，光有 import 不算对齐。
-  //    守卫三种写法（`AssertCoveredStrict` / `AssertWireFace` / `implements <上游接口>`）与「为什么单向可能不够」
-  //    见 `rules.ts` 的 `unguardedProjectionsOf`。
-  //
-  //    **守卫按类核、命中全列**：一个文件里常有好几个投影类，「文件里有守卫」不等于每个类都有。
-  if (!/(^|[\\/])src[\\/]contract[\\/]/u.test(entry.file)) continue;
-  const contractText = await readFile(entry.file, "utf8");
-  // **生成物免这条**：整个文件由生成器产 ⇒ 类与 import 是同一次投影的两面，
-  // `AssertCoveredStrict<上游, 自己>` 守的是「成员等于它自己的成员」，同义反复
-  // （19 个 endpoint + 27 个 contract 的守卫早已按这个理由删掉）。
-  // **手写契约照旧红**（`src/contract/_internal/` 里那些也一样）：这条判据防的正是手写绕过承载者。
-  if (isGeneratedArtifact(contractText)) continue;
-  const unguarded = unguardedProjectionsOf(contractText, entry.upstreamLocals);
-  for (const name of unguarded) {
-    report(
-      "契约面引上游必须有类型守卫：" +
-        relative(cwd, entry.file) +
-        "  的 `" +
-        name +
-        "` 引了上游却没有 `AssertCoveredStrict<上游, " +
-        name +
-        ">` / `AssertWireFace<…>` / `implements <上游接口>`",
-    );
+
+}
+
+// ⑤ **契约面不许手写投影**：投影契约一律由生成器产，手写只允许出现在实现上。
+//
+// 口径（框架层红线④）：上游有服务面 ⇒ 面由 `@local/contract-generator` 按
+// `vendor/deepseek-harness/package-exports.json` 的 `contextServices` 投影出来。三种形态：
+//   a. **生成物**（首行 `// @generated`）→ 免：类与 import 是同一次投影的两面，加守卫是同义反复
+//      （19 个 endpoint + 27 个 contract 的守卫早已按这个理由删掉）。
+//   b. **本仓自造**（上游没有这个服务，是另立的能力）→ 允许手写，但文件里必须有一行
+//      `契约归属：本仓自造`，且**不许写覆盖守卫**（没有可比对象，写了是假守卫）。
+//   c. **待生成**（上游有这个面、生成器还读不到）→ 文件里必须有一行
+//      `契约归属：待生成 —— <缺哪条事实>`：把缺口写成一行可查的账，销账条件就是「本文件删除」。
+//      **没有「记了债就免」这一档**——那等于承认契约可以手写。
+//
+// 为什么独立一遍：手写契约正住在 `_internal/`，而上面那遍按「面入口纪律」把 `_internal/` 整枝跳过了。
+//
+// **本轮只判框架层**：能力层还有 6 份手写投影面要按同一条口径收（`dsh-sandbox` 的 `sandbox-file` /
+// `sandbox-rules`、`dsh-session` 的 `context-assembler` / `session-mode` / `session-scope` /
+// `session-agent-control`），那是 L2 逐包迁移的活；判据在那边逐包打开时一起收掉，别一次把两层同时打红。
+if (group === "zephyr") {
+  for (const entry of imports) {
+    if (!isContractOrEndpointFace(entry.file)) continue;
+    const contractText = await readFile(entry.file, "utf8");
+    if (isGeneratedArtifact(contractText)) continue;
+    // **空体类（`{}`）是令牌不是契约面**：没有成员就没有「投影」可言。
+    const faceNames = [
+      ...contractText.matchAll(/export abstract class (\w+)[^{]*\{([\s\S]*?)\n?\}/gu),
+    ]
+      .filter((match) => (match[2] ?? "").trim() !== "")
+      .map((match) => match[1] ?? "");
+    if (faceNames.length === 0) continue;
+    const ownership = /契约归属：\s*(本仓自造|待生成)/u.exec(contractText)?.[1];
+    if (ownership === undefined) {
+      report(
+        "契约面不许手写投影：" +
+          relative(cwd, entry.file) +
+          "  的 `" +
+          faceNames.join(" / ") +
+          "` 是手写契约。上游有这个服务面 → 由生成器产（`devpackages/contract-generator/src/domains.ts` 加 owner；" +
+          "读不到声明就补 `facts` / `project`）；上游没有 → 文件里写 `契约归属：本仓自造` 并删掉任何覆盖守卫。",
+      );
+      continue;
+    }
+    if (ownership === "本仓自造" && /Assert(?:CoveredStrict|WireFace)</u.test(contractText)) {
+      report(
+        "自造契约不写覆盖守卫：" +
+          relative(cwd, entry.file) +
+          "  的 `" +
+          faceNames.join(" / ") +
+          "` 声明了 `契约归属：本仓自造`（上游没有这个面），却仍写了 `AssertCoveredStrict` / `AssertWireFace`：" +
+          "没有可比对象时那种守卫只会永远绿着骗人。",
+      );
+    }
   }
 }
 
