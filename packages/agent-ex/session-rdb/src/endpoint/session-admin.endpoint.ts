@@ -2,12 +2,16 @@
 //
 // 源包的五条 HTTP 路由（`/api/morlay/v1/session/{rows,delete,import,export,organize,usage}`）在这里
 // 收成一组 remote 方法：路径定动作的那层由方法名承担，错误码走 `RemoteResultWire` 的 `error.code`。
+// 从**契约面**取，不从 `/ui` 取：`/ui` 是浏览器半那个桶（它一路拖到上游 client UI 行与 CSS），
+// 而 `RemoteGroup` / `RemoteMethod` / `remoteDescriptorsOf` / `RemoteResultWire` 都是**两端共用**的词汇，
+// 它们的家在 `@morlay/zephyr-app/contract`（`/ui` 自己也是从那里转出的）。端点面属宿主半，引 `/ui` 就把
+// 整条浏览器半拖进宿主进程。
 import {
   RemoteGroup,
   RemoteMethod,
   remoteDescriptorsOf,
   type RemoteResultWire,
-} from "@morlay/zephyr-app/ui";
+} from "@morlay/zephyr-app/contract";
 import type { BatchItemResult } from "@morlay/session-rdb/contract";
 import type { SessionUsageValue } from "@morlay/session-rdb/contract";
 // 行形状、两段式搜索段与 locate / repair 的载荷：home 在契约面（`contract/session-admin.contract.ts`）。
