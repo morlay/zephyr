@@ -2,9 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { AgentRegistry } from "@deepseek-ai/dsh-agent";
-import type { AgentFactory, AgentHandle, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent/src/index.ts";
+import type { AgentFactory, AgentHandle, CreateAgentFromDataOptions, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent/src/index.ts";
 import type { SessionStartSource } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
 import type { Agent, TurnBoundaryProjection } from "@deepseek-ai/dsh-agent/types";
+import type { SessionData } from "@deepseek-ai/dsh-session-data";
 import type { Session, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -18,6 +19,7 @@ export abstract class Agents {
   abstract setFactory(factory: AgentFactory): () => void;
   abstract create(options: CreateAgentOptions): Promise<AgentHandle>;
   abstract resume(options: ResumeAgentOptions): Promise<AgentHandle>;
+  abstract createFromData(data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle>;
   abstract register(...args: Parameters<AgentRegistry["register"]>): ReturnType<AgentRegistry["register"]>;
   abstract enter(agent: Agent): () => void;
   abstract announce(agent: Agent, source: SessionStartSource, signal?: AbortSignal): Promise<void>;

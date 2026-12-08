@@ -38,6 +38,14 @@ export class CuaAccessEndpoint {
   revoke(_id: CuaApplicationId): Promise<void> {
     throw new Error("契约类未实现");
   }
+  @RemoteMethod({ parameters: ["blocked"] })
+  setSystemInputBlocked(_blocked: boolean): Promise<void> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: [] })
+  systemInputConfiguration(): Promise<{ blocked: boolean | null; writable: boolean }> {
+    throw new Error("契约类未实现");
+  }
   @RemoteMethod({ parameters: [] })
   systemStatus(): Promise<CuaSystemPermissionState> {
     throw new Error("契约类未实现");

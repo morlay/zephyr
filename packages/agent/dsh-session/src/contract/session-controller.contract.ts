@@ -2,7 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ApiSessionAgentResult } from "@deepseek-ai/dsh-api-session-controller/src/agent.ts";
-import type { ModelCatalog, SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionControlFrame, SessionCreateRequest, SessionCreateValue, SessionEventFrame, SessionEventsPage, SessionFollowFrame, SessionFollowRequest, SessionForkRequest, SessionForkValue, SessionListRequest, SessionListValue, SessionObserveEventRequest, SessionOpenWorkspacePathRequest, SessionOpenWorkspacePathValue, SessionPageRequest, SessionProjectionFrame, SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSelectModelValue, SessionState, SessionStateRequest, SessionUpdateQueueRequest, SessionUpdateQueueValue, SessionWaitRequest, SessionWaitValue, SessionWorkspacePathApplication } from "@deepseek-ai/dsh-api-session-controller/types";
+import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionControlFrame, SessionCreateRequest, SessionCreateValue, SessionEventFrame, SessionEventsPage, SessionFollowFrame, SessionFollowRequest, SessionForkRequest, SessionForkValue, SessionListRequest, SessionListValue, SessionObserveEventRequest, SessionPageRequest, SessionProjectionFrame, SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSelectModelValue, SessionState, SessionStateRequest, SessionUpdateQueueRequest, SessionUpdateQueueValue, SessionWaitRequest, SessionWaitValue } from "@deepseek-ai/dsh-api-session-controller/types";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
@@ -13,18 +13,6 @@ export abstract class SessionController {
   abstract search(request: SessionSearchRequest, signal: AbortSignal): Promise<SessionSearchValue>;
   abstract create(request: SessionCreateRequest): Promise<SessionCreateValue>;
   abstract selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue>;
-  abstract initializeDefaultModel(): Promise<void>;
-  abstract modelCatalog(): Promise<ModelCatalog>;
-  abstract canOpenWorkspacePath(): boolean;
-  abstract workspaceDesktop(): {
-        name: string;
-        available: boolean;
-        fileManager: 'finder' | 'explorer' | 'directory' | null;
-    };
-  abstract openWorkspacePath(request: SessionOpenWorkspacePathRequest, signal: AbortSignal): Promise<SessionOpenWorkspacePathValue>;
-  abstract workspacePathApplications(request: {
-        readonly path: string;
-    }, signal: AbortSignal): Promise<readonly SessionWorkspacePathApplication[]>;
   abstract rename(request: SessionRenameRequest): Promise<SessionRenameValue>;
   abstract fork(request: SessionForkRequest): Promise<SessionForkValue>;
   abstract prompt(request: SessionPromptRequest, signal: AbortSignal): Promise<SessionPromptValue>;

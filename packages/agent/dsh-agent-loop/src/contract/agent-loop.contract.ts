@@ -2,10 +2,11 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Context } from "@deepseek-ai/cordis";
-import type { AgentHandle, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent";
+import type { AgentHandle, CreateAgentFromDataOptions, CreateAgentOptions, ResumeAgentOptions } from "@deepseek-ai/dsh-agent";
 import type { Config } from "@deepseek-ai/dsh-agent-loop";
 import type { AgentOptions } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
+import type { SessionData } from "@deepseek-ai/dsh-session-data";
 import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
@@ -15,6 +16,7 @@ export abstract class AgentLoop {
   abstract readonly config: Config;
   abstract create(id: SessionId, options?: AgentOptions, meta?: Pick<SessionHeader, 'cwd'>): Promise<Agent>;
   abstract createAgent(ownerCtx: Context, options: CreateAgentOptions): Promise<AgentHandle>;
+  abstract createFromData(ownerCtx: Context, data: SessionData, options: CreateAgentFromDataOptions): Promise<AgentHandle>;
   abstract resume(ownerCtx: Context, options: ResumeAgentOptions): Promise<AgentHandle>;
 }
 

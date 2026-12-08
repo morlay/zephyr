@@ -2,6 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Session } from "@deepseek-ai/dsh-session";
+import type { ReadonlySessionData } from "@deepseek-ai/dsh-session-data";
 import type { ProjectionKeySelection, ProjectionSnapshot } from "@deepseek-ai/dsh-session-projection";
 import type { Config } from "@deepseek-ai/dsh-session-projection-cache";
 import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session/types";
@@ -12,7 +13,7 @@ export abstract class SessionProjectionCache {
   abstract readonly config: Config;
   abstract cachedSnapshot(meta: SessionHeader, keys?: ProjectionKeySelection): ProjectionSnapshot | undefined;
   abstract cachedPredecessorTitle(meta: SessionHeader): ProjectionSnapshot | undefined;
-  abstract hydratePrepared(session: Session, events: readonly SessionEvent[]): ProjectionSnapshot;
+  abstract hydratePrepared(session: Session | ReadonlySessionData, events: readonly SessionEvent[]): ProjectionSnapshot;
   abstract write(session: Session): Promise<void>;
   abstract coldSnapshot(meta: SessionHeader, inheritedEventCount: SessionLogOffset, events: readonly SessionEvent[]): ProjectionSnapshot;
 }

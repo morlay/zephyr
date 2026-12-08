@@ -25,3 +25,10 @@ export class WorkspaceArchiveNotice extends EventEmitter<[SessionId], Promise<Ar
     super("workspace/archive-notice");
   }
 }
+
+/** 上游 `workspace/sessions-archived`（@mode waterfall）。 */
+export class WorkspaceSessionsArchived extends EventEmitter {
+  constructor() {
+    super("workspace/sessions-archived");
+  }
+}

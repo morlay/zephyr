@@ -3,7 +3,6 @@
 export * from "./_internal/index.ts";
 export * as ApiSessionControllerEvents from "./api-session-controller.events.ts";
 export * from "./session-controller.contract.ts";
-export * from "./session-file-references.contract.ts";
 export * from "./session-projection-cache.contract.ts";
 export * from "./session-projections.contract.ts";
 export * from "./session-query.contract.ts";

@@ -3,6 +3,7 @@
 
 import type { SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
 import type { Session } from "@deepseek-ai/dsh-session";
+import type { ReadonlySessionData } from "@deepseek-ai/dsh-session-data";
 import type { ProjectionChangeListener, ProjectionCheckpoint, ProjectionDefinition, ProjectionEventChangeListener, ProjectionHandle, ProjectionKeySelection, ProjectionSnapshot } from "@deepseek-ai/dsh-session-projection/src/index.ts";
 import type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
 import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session/types";
@@ -20,6 +21,7 @@ export abstract class SessionProjections {
   abstract onChanged(listener: ProjectionChangeListener): () => void;
   abstract onEventChanged(listener: ProjectionEventChangeListener): () => void;
   abstract snapshot(session: Session, keys?: ProjectionKeySelection): ProjectionSnapshot;
+  abstract snapshotData(data: ReadonlySessionData, keys?: ProjectionKeySelection): ProjectionSnapshot;
   abstract cachedSnapshot(session: Session, keys?: ProjectionKeySelection): ProjectionSnapshot | undefined;
   abstract summaryKeys(...args: Parameters<SessionProjectionRegistry["summaryKeys"]>): ReturnType<SessionProjectionRegistry["summaryKeys"]>;
   abstract checkpoint(session: Session): ProjectionCheckpoint;
@@ -29,6 +31,6 @@ export abstract class SessionProjections {
         snapshot: ProjectionSnapshot;
         checkpoint: ProjectionCheckpoint;
     };
-  abstract hydrate(session: Session, checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset): ProjectionSnapshot;
+  abstract hydrate(session: Session | ReadonlySessionData, checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset): ProjectionSnapshot;
 }
 

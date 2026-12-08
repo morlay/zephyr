@@ -23,6 +23,7 @@ export abstract class UiWorkspaceClient {
   abstract unarchiveSession(sessionId: SessionId): Promise<void>;
   abstract pinSession(sessionId: SessionId): Promise<void>;
   abstract unpinSession(sessionId: SessionId): Promise<void>;
+  abstract archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[]>;
   abstract pickDirectory(): Promise<string | null>;
   abstract listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>;
   abstract createDirectory(path: string, name: string): Promise<string>;

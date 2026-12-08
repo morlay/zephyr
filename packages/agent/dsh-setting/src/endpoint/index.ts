@@ -2,4 +2,5 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./credentials.endpoint.ts";
+export * from "./models.endpoint.ts";
 export * from "./settings.endpoint.ts";
