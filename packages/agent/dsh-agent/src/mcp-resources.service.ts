@@ -1,11 +1,11 @@
-// McpResources（工具/策略实现行）。
+// McpResources（工具/策略实现行）：契约在前（`mcpResources` 令牌与名字从契约来），上游 `McpResourceRuntime` 是它包装的实现。
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { McpResourceRuntime } from "@deepseek-ai/dsh-mcp-resources";
-import { Tools } from "@morlay/dsh-agent/contract";
+import { McpResources, Tools } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class McpResources extends fromCordis(McpResourceRuntime) {
+export class McpResourcesDefault extends fromCordis(McpResources, McpResourceRuntime) {
   tools = inject(Tools);
 
   override async onInit(ctx: Context): Promise<void> {

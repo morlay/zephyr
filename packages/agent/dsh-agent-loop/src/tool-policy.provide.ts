@@ -1,11 +1,15 @@
 import { provide } from "@morlay/zephyr";
-import { McpResources } from "@morlay/dsh-agent/contract";
+import { McpResourcesDefault } from "@morlay/dsh-agent";
 import { RepeatToolReminder } from "./repeat-tool-reminder.service.ts";
 import { TimeoutPolicy } from "./timeout-policy.service.ts";
 
 // 工具**调用生命周期**上的三条行：重复提醒、调用超时、MCP 资源。
 //
-// 它们都不是工具本身（工具定义在上游插件里），所以没有自己的注册表，也没有自己的契约。
+// 它们都不是工具本身（工具定义在上游插件里），所以没有自己的注册表。MCP 资源行**有**契约
+// （`mcpResources`，上游 `dsh-mcp-resources` 的投影）：它在清单里装的是实现类
+// `McpResourcesDefault`（`extends fromCordis(McpResources, McpResourceRuntime)`）。
+// **清单里不许装契约抽象类**：装配器会 instantiate 它并按契约名 `reflect.provide` 一个空壳，
+// 消费方（上游 `registerServerContext`）随即读到 `mcpResources.register is not a function`。
 //
 // 装配位置**这一票不动**（都还在应用根）：它们内部用 `agent.ctx` / `scopeOf(ctx)` 把状态按 agent
 // 分开。按 scope 装配（`@AgentScoped()`）要连着它们的消费方一起量，见
@@ -13,5 +17,5 @@ import { TimeoutPolicy } from "./timeout-policy.service.ts";
 export const provideToolPolicy = provide([
   { provide: RepeatToolReminder, config: { thresholds: [3, 5, 8], argumentsPreviewChars: 500 } },
   TimeoutPolicy,
-  McpResources,
+  McpResourcesDefault,
 ]);
