@@ -21,12 +21,10 @@ import {
 } from "@morlay/zephyr-app/ui";
 import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
-import {
-  ConversationSlots,
-  provideSessionShell,
-  provideSessionStatusUi,
-  provideSessions,
-} from "../index.ts";
+import { ConversationSlots } from "../index.ts";
+// 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈，所以按相对路径取内部细分装配。
+import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provide.ts";
+import { provideSessions } from "../sessions.provide.ts";
 // `WorkspaceSlots` 不在 `ui` 包出口上（那是装配函数面），测试按相对路径取本包内部的适配行。
 import { WorkspaceSlots } from "../shell/index.ts";
 

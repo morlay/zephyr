@@ -26,7 +26,7 @@ import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } fr
 import { bootTwoSided, clientWithTransport, emptyStream } from "@morlay/zephyr-app/testing";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/dsh-conversation/testing";
 import { SessionController } from "@morlay/dsh-conversation/ui";
-import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
+import { provideSessionsStore } from "../sessions.provide.ts";
 import { recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
 
 /**

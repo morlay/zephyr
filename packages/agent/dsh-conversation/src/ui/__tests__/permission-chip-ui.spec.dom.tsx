@@ -18,7 +18,7 @@ import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { CommandRunner } from "@morlay/dsh-command/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/ui";
-import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
+import { provideSessionsStore } from "../sessions.provide.ts";
 import { bootstrapApplication, configure, Injectable, type App } from "@morlay/zephyr";
 import {
   ClientConnectionDefault,

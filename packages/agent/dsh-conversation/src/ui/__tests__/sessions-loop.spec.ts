@@ -9,7 +9,7 @@ import { muxTransport, RemoteDefault } from "@morlay/zephyr-app/ui";
 import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { ClientConnectionDefault } from "@morlay/zephyr-app/ui";
 import { provideClientConnection } from "@morlay/zephyr-app/ui";
-import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
+import { provideSessionsStore } from "../sessions.provide.ts";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { closeMux, serveMux } from "./support/mux-serve.ts";

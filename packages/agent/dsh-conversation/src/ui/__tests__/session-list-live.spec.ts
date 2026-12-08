@@ -45,7 +45,8 @@ import {
   provideClientRemote,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
-import { provideSessionsStore, SessionController } from "@morlay/dsh-conversation/ui";
+import { SessionController } from "@morlay/dsh-conversation/ui";
+import { provideSessionsStore } from "../sessions.provide.ts";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished, vi } from "vitest";
