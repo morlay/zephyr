@@ -90,7 +90,7 @@ async function boot(groups?: boolean): Promise<App> {
  * @returns 名字以 `tool-group-` 开头的那些（应为空）。
  */
 async function groupSkillNames(app: App): Promise<string[]> {
-  const skills = await app.get(Skill).list();
+  const skills = await app.get(Skills).list();
   return skills.map((skill) => skill.name).filter((name) => name.startsWith("tool-group-"));
 }
 
@@ -99,14 +99,14 @@ describe("ToolGuidance 的 groups 开关", () => {
     const app = await boot();
     // 先证明**读面是活的**：往真注册表塞一条再读回来。
     // 否则「注册表里没有 tool-group-*」是个白断——注册表哪怕整个坏掉，它也是空的。
-    const unregister = app.get(Skill).register({
+    const unregister = app.get(Skills).register({
       name: "probe-skill",
       description: "探针",
       content: "探针正文",
       source: "runtime",
     });
     expect(
-      (await app.get(Skill).list()).map((skill) => skill.name),
+      (await app.get(Skills).list()).map((skill) => skill.name),
       "注册表读面必须先活着",
     ).toContain("probe-skill");
     unregister();
