@@ -29,8 +29,12 @@ const facts: UpstreamFacts = {
 /**
  * 造一个夹具上游包（`src/**` 下摆好源码），跑完删掉（不用钩子：`vitest/no-hooks` 在本仓是 error）。
  * @param run - 用例主体，入参是包目录。
+ * @param extra - 额外摆进去的文件（相对 `src` 的路径 → 源码）；只给需要的用例。
  */
-async function withProbePackage(run: (packageDir: string) => Promise<void>): Promise<void> {
+async function withProbePackage(
+  run: (packageDir: string) => Promise<void>,
+  extra: Readonly<Record<string, string>> = {},
+): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "contract-generator-value-"));
   try {
     const sources: Readonly<Record<string, string>> = {
@@ -38,15 +42,12 @@ async function withProbePackage(run: (packageDir: string) => Promise<void>): Pro
       "src/client/service.ts": ["export interface ILayout {", "  measure(): number;", "}"].join("\n"),
       // **深路径里的值**：真值令牌住的正是这种位置（实测 `src/tool-registration.ts`）。
       "src/tool-registration.ts": "export const CuaPrograms = { register(): void {} };",
-      // **`.d.ts` 一律不参与判断**（上游构建残留）。给同一个名字补一个 interface：
-      // 读它就会把值翻成「有类型身份」，值令牌那一支就永远进不去。
-      "src/tool-registration.d.ts": "export interface CuaPrograms { register(): void }",
       // `__tests__` 跳过：名字只在这里出现 → 判不出。
       "src/__tests__/probe.spec.ts": "export const TestOnlyValue = 1;",
       // **同名值 + 同名类型**：类型身份优先（有它就是类型，永不令牌）。
       "src/mixed.ts": ["export const MixedThing = { a: 1 };", "export type MixedThing = { a: number };"].join("\n"),
     };
-    for (const [relative, text] of Object.entries(sources)) {
+    for (const [relative, text] of Object.entries({ ...sources, ...extra })) {
       const path = join(root, relative);
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, text, "utf8");
@@ -68,13 +69,19 @@ describe("判据：上游那个名字的**声明身份**（不看怎么发布它
     });
   });
 
-  test("`.d.ts` 不参与判断：它里面的同名 interface 不许把值翻成类型", async () => {
-    await withProbePackage(async (packageDir) => {
-      const files = await parsePackage(packageDir);
-      // 夹具里 `src/tool-registration.d.ts` 声明了 `interface CuaPrograms`；`.ts` 侧只有 const。
-      expect(files.some((file) => file.path.endsWith(".d.ts"))).toBe(false);
-      expect(upstreamValueOnlyOf(files, "CuaPrograms")).toBe("value");
-    });
+  test("`.d.ts` 与 `.ts` 一视同仁：声明树（`target/dts`）本身就是 `.d.ts`", async () => {
+    await withProbePackage(
+      async (packageDir) => {
+        const files = await parsePackage(packageDir);
+        // **声明身份只看「有没有类型声明」，不看它是 `.ts` 还是 `.d.ts`**：上游声明树整个是 `.d.ts`，
+        // 而「上游源码里不该有 `.d.ts`」是同步链的红线（残留文件会让这里读到与源码不同步的两份声明），
+        // 不在生成器里兜。
+        expect(files.some((file) => file.path.endsWith(".d.ts"))).toBe(true);
+        expect(upstreamValueOnlyOf(files, "CuaPrograms")).toBe("type");
+      },
+      // 同一个名字在 `.d.ts` 侧补一个 interface：读它就把值翻成「有类型身份」。
+      { "src/tool-registration.d.ts": "export interface CuaPrograms { register(): void }" },
+    );
   });
 
   test("同名值 + 同名类型 → `type`（有类型身份就永远不用 `InjectionToken`）", async () => {

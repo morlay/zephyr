@@ -65,7 +65,7 @@ describe("跨包转出链：认领实参追到上游产物", () => {
       "packages/agent/dsh-conversation/src/server/session-controller.remote.ts",
     );
     const sessionDomain = await sourceOf(
-      "packages/agent/dsh-session/src/endpoint/session-controller.remote.ts",
+      "packages/agent/dsh-session/src/endpoint/_internal/session-controller.remote.ts",
     );
     const host = await sourceOf(
       "packages/agent/dsh-conversation/src/server/session.endpoint.ts",
@@ -98,12 +98,12 @@ describe("跨包转出链：认领实参追到上游产物", () => {
           "src/endpoint/index.ts",
           "SESSION_CONTROLLER_REMOTE",
           "SESSION_CONTROLLER_REMOTE",
-          "./session-controller.remote.ts",
+          "./_internal/session-controller.remote.ts",
         ),
         // 第三跳：到上游产物（这里重命名了一次：`TYPERT_REMOTE` → `SESSION_CONTROLLER_REMOTE`）
         reexportOf(
           "@morlay/dsh-session",
-          "src/endpoint/session-controller.remote.ts",
+          "src/endpoint/_internal/session-controller.remote.ts",
           "SESSION_CONTROLLER_REMOTE",
           "TYPERT_REMOTE",
           "@deepseek-ai/dsh-api-session-controller/remote",
