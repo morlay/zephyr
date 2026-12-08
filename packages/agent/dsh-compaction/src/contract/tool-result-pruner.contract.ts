@@ -2,7 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { PruneResult, ResolvedConfig } from "@deepseek-ai/dsh-compaction-tool-result-pruner/src/types.ts";
-import type { ContentBlock } from "@deepseek-ai/dsh-llm/types";
+import type { ContentBlock } from "@morlay/dsh-agent/contract";
 import type { Session } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 

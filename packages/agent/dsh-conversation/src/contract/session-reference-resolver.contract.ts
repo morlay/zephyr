@@ -2,9 +2,8 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
-import type { ContentBlock } from "@deepseek-ai/dsh-llm/types";
 import type { PreparedReferencedMessage, SessionReferenceCandidate, SessionReferenceInput, SessionReferenceMentionCandidate } from "@deepseek-ai/dsh-session-reference/types";
-import type { LlmCallConfig } from "@morlay/dsh-agent/contract";
+import type { ContentBlock, LlmCallConfig } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionReferenceResolver" })

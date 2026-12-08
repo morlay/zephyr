@@ -4,8 +4,7 @@
 import type { UiConversation } from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { SessionBinding } from "@deepseek-ai/dsh-api-session-controller/client";
 import type { ConversationBinding, ConversationEventRegistry, ConversationGroupRegistry, ConversationInteractionRegistry, ConversationPromptSnapshot, ConversationViewRegistry, RequestPromptInspection, SystemPromptNode, SystemPromptState, UserTextRegistry } from "@deepseek-ai/dsh-client-ui-conversation/client";
-import type { SessionEvent } from "@deepseek-ai/dsh-session/types";
-import type { SessionId } from "@morlay/dsh-session/contract";
+import type { SessionEvent, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "uiConversation" })

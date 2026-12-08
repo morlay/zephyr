@@ -1,0 +1,50 @@
+// 会话面的**上游词汇**：契约签名里出现的类型，不是 Context 服务，生成器产不出它们（没有服务可投影）。
+//
+// 为什么集中在契约面：扩展层与 ui 面**只许引能力层的出口**（`packages/agent-ex/AGENTS.md` 判据②），
+// 直接引 `@deepseek-ai/*` 会在扩展层收一条上游依赖边。类型一律走 `/types` 或 `src/*.ts` 这类纯类型面——
+// 擦除后不建运行期绑定，契约面（两端共用）也就不会把上游运行时拖进浏览器闭包。
+export type {
+  AgentCancelCause,
+  SessionEvent,
+  SessionEventMap,
+  SessionEventType,
+  SessionHeader,
+  SessionSeqCursor,
+  SurfaceEvent,
+  SurfaceEventType,
+  SurfaceOp,
+} from "@deepseek-ai/dsh-session/types";
+
+// 查询面（`SessionQuery` 契约的入参与返回值）。
+export type {
+  SessionEventReadRequest,
+  SessionEventRecord,
+  SessionEventResultFilter,
+  SessionEventSearchDocument,
+  SessionEventSearchPage,
+  SessionEventTraceObservation,
+  SessionEventWindow,
+  SessionLineageTrace,
+  SessionListMetadata,
+  SessionLogSnapshot,
+  SessionRecord,
+  SessionResultFilter,
+  SessionResultRange,
+  SessionSearchHit,
+  SessionSearchPage,
+  SessionSurfaceSnapshot,
+  SessionTitleObservation,
+  SessionTitleObservationResult,
+} from "@deepseek-ai/dsh-session-query/types";
+export type { SessionObservation, SessionObservationOptions } from "@deepseek-ai/dsh-session-query";
+
+// 投影面（`SessionProjections` / `SessionProjectionCache` 的入参与快照）。
+export type {
+  ProjectionCheckpoint,
+  ProjectionCheckpointRow,
+  ProjectionHandle,
+  ProjectionKeySelection,
+  ProjectionSnapshot,
+} from "@deepseek-ai/dsh-session-projection";
+export type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
+export type { CheckpointIdentity } from "@deepseek-ai/dsh-session-projection-cache";

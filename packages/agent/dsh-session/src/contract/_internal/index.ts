@@ -15,6 +15,7 @@
 export * from "./event-pair.ts";
 export * from "./session-format.contract.ts";
 export * from "./session-identity.contract.ts";
+export * from "./session-vocabulary.contract.ts";
 export * from "./session-workspace.contract.ts";
 export type { Session } from "@deepseek-ai/dsh-session";
 export type { default as SessionControllerPlugin } from "@deepseek-ai/dsh-api-session-controller";

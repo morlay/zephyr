@@ -9,3 +9,4 @@
 // `DirectoryPicker` 的公开面上，生成物 `DirectoryPicker`（`src/contract/directory-picker.contract.ts`）
 // 已经投影出来，手写那份是同一个面的第二份投影（同注册名 `directoryPicker`）。
 export * from "./workspace-id.ts";
+export * from "./workspace-vocabulary.contract.ts";
