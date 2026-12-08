@@ -4,9 +4,9 @@
 // 宿主立刻抛 `signal.addEventListener is not a function`（客户端看到的是
 // `[sessions] session/control 结束于错误`）。两种签名都是上游的既定形状，不是可选风格。
 import { bootstrapApplication, Injectable, inject } from "@morlay/zephyr";
-import { Remote, RemoteGroup } from "../decorators.ts";
+import { RemoteMethod as Remote, RemoteGroup } from "@morlay/zephyr-app/contract";
 import { registerRemoteGroup } from "../register.ts";
-import { RemoteHandlers } from "../../api-gateway/remote-handlers.contract.ts";
+import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -16,14 +16,14 @@ import { onTestFinished } from "vitest";
 class DemoEndpoint {
   /** 带请求：`follow(request, signal)`（`session/follow` 的形状）。 */
   @Remote({ mode: "stream" })
-  async *follow(request: { readonly id?: string }, signal: AbortSignal): AsyncGenerator<unknown> {
+  async *follow(request: { readonly id?: string }, signal: AbortSignal): AsyncGenerator {
     yield { got: "request", id: request.id, aborted: signal.aborted };
     yield { got: "still-a-signal", hasListener: typeof signal.addEventListener === "function" };
   }
 
   /** 不带请求：`control(signal)`（`session/control` 的形状）。 */
   @Remote({ mode: "stream" })
-  async *control(signal: AbortSignal): AsyncGenerator<unknown> {
+  async *control(signal: AbortSignal): AsyncGenerator {
     yield { got: "signal", hasListener: typeof signal.addEventListener === "function" };
   }
 }
@@ -92,7 +92,7 @@ describe("registerRemoteGroup 的流式分派", () => {
 class DemoParamsEndpoint {
   /** 多形参流：wire 传 `{ sessionId, path }`，宿主必须收到**两个位置实参** + 信号。 */
   @Remote({ mode: "stream", parameters: ["sessionId", "path"] })
-  async *changes(sessionId: string, path: string, signal: AbortSignal): AsyncGenerator<unknown> {
+  async *changes(sessionId: string, path: string, signal: AbortSignal): AsyncGenerator {
     yield {
       got: "positional",
       sessionId,
@@ -103,7 +103,7 @@ class DemoParamsEndpoint {
 
   /** 显式 `parameters: []` 的零参流（`session/control` 的形状）：只吃信号。 */
   @Remote({ mode: "stream", parameters: [] })
-  async *watch(signal: AbortSignal): AsyncGenerator<unknown> {
+  async *watch(signal: AbortSignal): AsyncGenerator {
     yield { got: "signal-only", isSignal: typeof signal.addEventListener === "function" };
   }
 }

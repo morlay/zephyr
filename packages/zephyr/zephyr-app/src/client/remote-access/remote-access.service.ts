@@ -1,8 +1,9 @@
 // 我们的实现：**不设访问限制**（本装配里 remote-access 的授权由 Host 侧决定，
 // 浏览器端只给稳定的读面——读 `globalThis` 的那套基线注入在本仓不可用）。
 import { inject, Injectable, type Context } from "@morlay/zephyr";
+import type { AccessEffect } from "@deepseek-ai/dsh-api-remote-access/client";
+import { ClientRemoteAccess } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
-import { RemoteAccess, type AccessEffect } from "./remote-access.contract.ts";
 
 /** 「恒放行」的 observable：上游 `HostObservable<boolean>` 的形状（`source` / `useRemoteAccess` 都读它）。 */
 const ALLOWED = {
@@ -11,7 +12,7 @@ const ALLOWED = {
 };
 
 @Injectable()
-export class RemoteAccessDefault extends RemoteAccess {
+export class RemoteAccessDefault extends ClientRemoteAccess {
   private readonly slots = inject(Slots);
 
   constructor() {

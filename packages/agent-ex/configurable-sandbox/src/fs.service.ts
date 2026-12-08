@@ -2,7 +2,8 @@
 //
 // 与官方 `fs-sandbox` 同一威胁模型（受信代码 + 模型可控路径）；内核级隔离仍归 `ctx.sandbox`。
 // 规则里的相对路径相对**会话工作区**解析：读写两侧同一个基准，读被拒的文件才不会在写路径上被放行。
-import { FsError } from "@morlay/dsh-fs/contract";
+/* `FsError` 是**值**（`instanceof` / `new`）：契约面只出类型，值在包根（宿主值面）。 */
+import { FsError } from "@morlay/dsh-fs";
 import type {
   FsDeleteOutcome,
   FsEditOutcome,
@@ -16,12 +17,13 @@ import type {
 import type { FileSystemConfig as UpstreamFsConfig } from "@morlay/dsh-fs";
 import { LocalFileSystem } from "@morlay/dsh-fs";
 import type { SandboxExecutionPolicy, SandboxMode } from "@morlay/dsh-sandbox/contract";
-import { SandboxPolicy } from "@morlay/dsh-sandbox";
+import { SandboxPolicyService } from "@morlay/dsh-sandbox";
 import { FileSystem } from "@morlay/dsh-fs";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SandboxRules, type SandboxSettings } from "./contract/sandbox-rules.contract.ts";
+import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
 import { isPathUnder } from "./containment.ts";
+import { hasMethodOf, serviceNamedOf, stringOf } from "./shape.ts";
 import {
   compileRules,
   isDenied,
@@ -42,19 +44,54 @@ type UpstreamFsContext = ConstructorParameters<typeof LocalFileSystem>[0];
 const RULES_DEP = "sandboxRules";
 const POLICY_DEP = "sandboxPolicy";
 
+/**
+ * 判据：值是规则面（`source` 是这份代码真正调的那一格）。
+ * @param value - 候选值。
+ * @returns 能不能当 `SandboxRules` 用。
+ */
+function isSandboxRules(value: unknown): value is SandboxRules {
+  // 判据查**这份代码真正调的两格**：`source()`（编规则）与 `settings()`（交给官方基类的配置）。
+  return hasMethodOf(value, "source") && hasMethodOf(value, "settings");
+}
+
+/**
+ * 判据：值是策略面（`defaultMode` 与 `resolve` 是这份代码真正用的两格）。
+ * @param value - 候选值。
+ * @returns 能不能当 `SandboxPolicyService` 用。
+ */
+function isSandboxPolicy(value: unknown): value is SandboxPolicyService {
+  return stringOf(value, "defaultMode") !== undefined && hasMethodOf(value, "resolve");
+}
+
+/**
+ * 按名字取一个**必需**的服务（装配清单保证它在，缺了就是装配错误）。
+ * @param ctx - 上游 ctx。
+ * @param name - 服务名。
+ * @param judge - 判据。
+ * @returns 服务面。
+ * @throws 没有它（或形状不对）。
+ */
+function requiredServiceOf<T>(
+  ctx: unknown,
+  name: string,
+  judge: (value: unknown) => value is T,
+): T {
+  const found = serviceNamedOf(ctx, name, judge);
+  if (found === undefined) throw new TypeError(`[sandbox] 装配里没有 ${name}（或形状不对）`);
+  return found;
+}
 @Injectable()
 export class ConfigurableFileSystem extends LocalFileSystem {
   private readonly rules: SandboxRules;
 
-  private readonly policy: SandboxPolicy;
+  private readonly policy: SandboxPolicyService;
 
   private readonly compiled = new Map<string, CompiledRules>();
 
   constructor(ctx: UpstreamFsContext, config: UpstreamFsConfig) {
     super(ctx, config);
-    const read = (ctx as unknown as { get(name: string, strict?: boolean): unknown }).get.bind(ctx);
-    this.rules = read(RULES_DEP) as SandboxRules;
-    this.policy = read(POLICY_DEP) as SandboxPolicy;
+    this.rules = requiredServiceOf(ctx, RULES_DEP, isSandboxRules);
+    this.policy = requiredServiceOf(ctx, POLICY_DEP, isSandboxPolicy);
   }
 
   override get sandboxMode(): SandboxMode {
@@ -198,7 +235,7 @@ export class ConfigurableFsSandbox extends fromCordis(FileSystem, ConfigurableFi
   // 注入字段必须是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
   private readonly rulesSource = inject(SandboxRules);
 
-  private readonly sandboxPolicyFace = inject(SandboxPolicy);
+  private readonly sandboxPolicyFace = inject(SandboxPolicyService);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, upstreamFsConfigOf(this.rulesSource.settings()), {

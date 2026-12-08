@@ -5,17 +5,19 @@
  * （`RegistryCatalog` / `RegistryRunner`），agent 目录由真的 agent 循环兑现。
  */
 import type { CommandInvocation, CommandResult } from "@morlay/dsh-command/server";
+import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
-import { Command } from "../index.ts";
 import {
+  Command,
   CommandCatalog,
-  CommandRegistryDefault,
   CommandRunner,
   type CommandContribution,
-} from "../index.ts";
+} from "../contract/index.ts";
+// 实现类走包根（它是服务实现，不在契约面上）。
+import { CommandRegistryDefault } from "../index.ts";
 import { RegistryCatalog, RegistryRunner } from "@morlay/dsh-command/server";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
@@ -62,10 +64,12 @@ async function commandApp(): Promise<App> {
     timeoutMs: 20_000,
   });
   // 目录与执行器都按 agent 作用域解析：建一个真的空闲 agent（`announce` 会进目录）。
-  await app.get(AgentLoop).create(SESSION, {
-    provider: "deepseek-official",
-    model: "deepseek-flash",
-  });
+  await app.get(AgentLoop).create(
+    SESSION,
+    { provider: "deepseek-official", model: "deepseek-flash" },
+    // 第三个参数是会话首条 header 的 `cwd`：这组用例不碰文件系统，给系统临时目录即可。
+    { cwd: tmpdir() },
+  );
   return app;
 }
 

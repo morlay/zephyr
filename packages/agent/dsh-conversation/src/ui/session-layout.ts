@@ -3,14 +3,15 @@ import * as UiSessionPlugin from "@deepseek-ai/dsh-client-ui-session/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionController } from "@morlay/dsh-conversation/contract";
-import { Remote, RemoteAccess, Slots } from "@morlay/zephyr-app/client";
+import { ClientRemoteAccess, Remote, Slots } from "@morlay/zephyr-app/client";
 import { UiSession } from "./ui-session.token.ts";
+import { errorMessageOf } from "./error-message.ts";
 
 @Injectable()
 export class SessionLayout extends fromCordis(UiSession, UiSessionPlugin) {
   private readonly sessions = inject(SessionController);
 
-  private readonly remoteAccess = inject(RemoteAccess);
+  private readonly remoteAccess = inject(ClientRemoteAccess);
 
   private readonly slots = inject(Slots);
 
@@ -38,7 +39,7 @@ export class SessionLayout extends fromCordis(UiSession, UiSessionPlugin) {
       });
     } catch (error) {
       // 带阶段的错误：不然上游 `apply` 里的失败会被错误边界吞成空白页。
-      throw new Error(`SessionLayout.mount 失败：${(error as Error).message}`, { cause: error });
+      throw new Error(`SessionLayout.mount 失败：${errorMessageOf(error)}`, { cause: error });
     }
   }
 }

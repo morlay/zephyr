@@ -14,12 +14,12 @@ import {
   provideClientConnection,
   Locale,
   Remote,
-  RemoteAccess,
+  ClientRemoteAccess,
   SettingsSchema,
   Shortcuts,
   provideRenderer,
 } from "@morlay/zephyr-app/client";
-import { Connection, RemoteHandlers, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import { Connection, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import {
   bootTwoSided,
   clientWithTransport,
@@ -27,13 +27,19 @@ import {
   provideLocalRemote,
 } from "@morlay/zephyr-app/testing";
 import { provideClientRemote } from "@morlay/zephyr-app/client";
-import { CommandUi } from "@morlay/dsh-command/ui";
+import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";
-import { Permission } from "@morlay/dsh-permission";
+import { PermissionPresetService } from "@morlay/dsh-permission";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { providePermissionUi } from "../permission-ui.provide.ts";
-import { namespaceOf } from "../remote-namespace.ts";
+import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
+import { arrayFieldOf, booleanFieldOf, recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
+
+/** `permissionPresets` namespace 面里本 spec 用到的方法。 */
+interface PermissionPresetsFace {
+  catalog(): Promise<unknown>;
+}
 import { emptyStream } from "@morlay/zephyr-app/testing";
 import { PERMISSION_PRESETS_REMOTE } from "@morlay/dsh-permission/endpoint";
 
@@ -65,7 +71,7 @@ async function boot(): Promise<App> {
   const two = await bootTwoSided({
     createHost: () => [
       {
-        provide: Permission,
+        provide: PermissionPresetService,
         useFactory: () => ({
           catalog: () => ({
             options: [
@@ -84,6 +90,7 @@ async function boot(): Promise<App> {
       },
       RemoteHandlersDefault,
       PermissionPresetsEndpointDefault,
+      ...provideRemoteGroups(),
       // 会话目录的宿主应答（空目录）：客户端的真 store 首拉走这条路。
       HostSessionEndpoints,
     ],
@@ -113,14 +120,14 @@ async function boot(): Promise<App> {
         // 命令 UI：本 spec 的判据是权限行自己的装配与两条 face，命令面板不在被测面内。
         // 这里给一个**真契约**的空面（不是 `undefined`：上游分支会读 `decorate` / `dismiss`）。
         {
-          provide: CommandUi,
+          provide: CommandUiRuntime,
           useFactory: () => ({
             register: () => () => {},
             decorate: () => () => {},
             dismiss: () => {},
           }),
         },
-        { provide: RemoteAccess, useFactory: () => ({ can: () => true }) },
+        { provide: ClientRemoteAccess, useFactory: () => ({ can: () => true }) },
         {
           provide: Locale,
           useFactory: () => ({
@@ -231,13 +238,17 @@ describe("UiPermission 的装配", () => {
         namespaceOf(remote, "permissionPresets"),
         "`$mount` 之后 remote.permissionPresets 必须存在",
       ).toBeDefined();
-      const face = namespaceOf(remote, "permissionPresets") as { catalog(): Promise<unknown> };
-      const result = (await face.catalog()) as {
-        ok?: boolean;
-        value?: { options?: readonly { value?: string }[] };
-      };
-      expect(result.ok).toBe(true);
-      expect(result.value?.options?.map((option) => option.value)).toEqual([
+      const face = namespaceOf(remote, "permissionPresets");
+      if (!hasNamespaceMembers<PermissionPresetsFace>(face, ["catalog"])) {
+        throw new Error("remote.permissionPresets 面缺 `catalog`：`$mount` 没跑？");
+      }
+      const result: unknown = await face.catalog();
+      expect(booleanFieldOf(result, "ok")).toBe(true);
+      expect(
+        (arrayFieldOf(recordFieldOf(result, "value"), "options") ?? []).map((option) =>
+          stringFieldOf(option, "value"),
+        ),
+      ).toEqual([
         "read-only",
         "workspace-write",
         "danger-full-access",

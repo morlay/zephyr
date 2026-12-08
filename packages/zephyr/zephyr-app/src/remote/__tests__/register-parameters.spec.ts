@@ -4,9 +4,9 @@
 // `args.request` 交出去——不按契约声明的 `parameters` 逐个取，宿主的方法永远收不到 `agent`
 // （症状是每个上传都报「会话 "undefined" 没有 agent」）。
 import { bootstrapApplication, inject, Injectable } from "@morlay/zephyr";
-import { RemoteHandlers } from "../../api-gateway/remote-handlers.contract.ts";
+import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
-import { Remote, RemoteGroup } from "../decorators.ts";
+import { RemoteMethod as Remote, RemoteGroup } from "@morlay/zephyr-app/contract";
 import { registerRemoteGroup } from "../register.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";

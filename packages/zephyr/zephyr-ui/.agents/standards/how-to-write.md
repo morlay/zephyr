@@ -14,7 +14,7 @@
 
 ## 包面与 client 半
 
-- **本包不是装配行，没有 `./client` 出口**：出口只有 `.`（浏览器组件库）、`./testing`（测试替身面）、`./reference`（host 侧引用纯函数）与 `./brand-font.css`。加了 `./client` 就等于告诉装载面「这是一条 client 行」。`apply(ctx)` 由内联它的那一行在 `onInit` 里调。
+- **本包不是装配行**：出口是 `.`（浏览器组件库）、`./client`（同一份浏览器面的面出口，与 `.` 同源）、`./testing`（测试替身面）与 `./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。`apply(ctx)` 由内联它的那一行在 `onInit` 里调。取舍见 [ADR-开 `./client` 出口，并收起 `./reference` 面](../adrs/20261208-开client出口与收起reference面.md)。
 - **服务与依赖都在 `apply` 之前就位**：本包不在 `apply` 里等依赖（不用 `ctx.inject` / `ctx.plugin` 那套手写装配）——调用方的 `onInit` 已经保证了顺序。
 - **运行期挂的服务不能注入，只能按名读**：`apply` 里 `new` 出来的服务（`schemaFormHints`）挂在**根 ctx** 上，消费方用 `schemaFormHintsOf(ctx)` 读。别把它写成契约类令牌 + `inject()`：本包没有 `provide([...])` 清单，`bootstrapApplication` 的 `ProvidersCoverage` 会在**编译期**拒绝，运行期根本走不到。判据是 `src/client/__tests__/hints-injection.spec.ts` 里那条用 `@ts-expect-error` 钉住的用例——错误真消失时它会报「未使用的 expect-error」，所以别用 `as never` 抹掉。
 - **client 半的运行时依赖写进 `dependencies`**：React 与上游 client 包在本包的产物里都是裸说明符，由联邦链打成**独立产物**并按 `/_zephyr/@modules/…` 的地址外置（见[设计 客户端资源的联邦式预编译](../../../zephyr-app/.agents/designs/20261013-客户端资源的联邦式预编译.md)）。没有「平台基线替你提供某个包」这回事：漏声明就是解析不到。

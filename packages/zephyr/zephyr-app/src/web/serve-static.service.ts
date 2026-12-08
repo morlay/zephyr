@@ -8,8 +8,8 @@
 // prefix `/_zephyr/@modules` + fallback，其余路径一律 404。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { inject, Injectable, type Context, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { CLIENT_MODULES_PREFIX, ClientAssets } from "../client-assets/client-assets.contract.ts";
-import { WebServer } from "./web-server.contract.ts";
+import { CLIENT_MODULES_PREFIX, ClientAssets } from "@morlay/zephyr-app/contract";
+import { WebServer } from "@morlay/zephyr-app/contract";
 
 /** 仓库路径（打包形态下不存在，放过去只会让人在几百条请求里猜）。 */
 const REPO_PATH = /^\/(?:packages|vendor|apps|devpackages|node_modules)(?:\/|$)/u;

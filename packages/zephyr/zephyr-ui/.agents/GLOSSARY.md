@@ -93,9 +93,9 @@ union 字段行尾的那个小下拉：带标签的挂在标签行上（选它�
 `apply` 在运行期挂到根 ctx 上的服务（`src/client/schema-form/hints.ts`）：字段文案、候选键、候选值三类注册。消费方按 `schemaFormHintsOf(ctx)` 读，不能 `inject`。
 
 **引用解析**：
-`findReferences` / `parseReferenceToken`（host 侧，出口 `./reference`）与 `parseReference` / `formatReference` / `ReferenceMarkdown`（浏览器侧，出口 `.`）。
+`findReferences` / `parseReferenceToken` / `parseReference` / `formatReference` 与渲染件 `ReferenceMarkdown`：实现住 `src/client/reference.ts` / `reference-markdown.tsx`，随浏览器面（出口 `.` 与 `./client`）一起出。**没有单独的 `./reference` 出口**：包根不许跨面转出，host 侧要用就先把纯函数挪进共享面再按面开口。
 
 ### 装配形态
 
 **内联库**（inline lib）：
-随消费方一起进页面的库：没有 `provide([...])` 清单、没有 `./client` 出口、不写 `dsh.bundle`，装配只靠消费方调 `apply`。
+随消费方一起进页面的库：没有 `provide([...])` 清单、不写 `dsh.bundle`、没有 `dsh.client`（**那才是 client 行的判据**，不是有没有 `./client` 出口），装配只靠消费方调 `apply`。

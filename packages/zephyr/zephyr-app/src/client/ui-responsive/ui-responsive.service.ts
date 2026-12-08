@@ -9,14 +9,14 @@
 // 读不到那两个 props（`useMobile` 恒 `undefined`，界面上是「手机上不收敛的布局」，不报错）。
 // 上游这个 client 半是**默认导出的 `Service` 子类**（不是 `name/inject/apply` 的函数插件）：按类交给 `fromCordis`
 // 才会走 `new upstream(ctx, config)` 那条路（`apply` 形态找不到 `apply`）。
-import UiResponsiveService from "@deepseek-ai/dsh-client-ui-responsive/client";
+import UiResponsivePlugin from "@deepseek-ai/dsh-client-ui-responsive/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
+import { UiResponsiveService } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
-import { UiResponsive } from "./ui-responsive.contract.ts";
 
 @Injectable()
-export class UiResponsiveDefault extends fromCordis(UiResponsive, UiResponsiveService) {
+export class UiResponsiveDefault extends fromCordis(UiResponsiveService, UiResponsivePlugin) {
   private readonly slots = inject(Slots);
 
   override async onInit(ctx: Context): Promise<void> {

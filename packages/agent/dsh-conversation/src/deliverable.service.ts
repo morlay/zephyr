@@ -10,10 +10,10 @@
 import * as WorkspaceChangesPlugin from "@deepseek-ai/dsh-workspace-changes";
 import * as DeliverablesHostPlugin from "@deepseek-ai/dsh-client-ui-deliverables";
 import { FileSystem } from "@morlay/dsh-fs";
-import { SandboxPolicy } from "@morlay/dsh-sandbox";
+import { SandboxPolicyService } from "@morlay/dsh-sandbox";
 import { SessionQuery } from "@morlay/dsh-session";
 import { SessionControllerService } from "@morlay/dsh-conversation/contract";
-import { Subprocess } from "@morlay/dsh-shell";
+import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
 import { WorkspaceFilesDefault } from "@morlay/dsh-workspace/server";
 import { Connection } from "@morlay/zephyr-app";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
@@ -26,7 +26,7 @@ import { fromCordis } from "@morlay/zephyr/compat";
  */
 @Injectable()
 export class WorkspaceChangesDefault extends fromCordis(WorkspaceChangesPlugin) {
-  private readonly subprocess = inject(Subprocess);
+  private readonly subprocess = inject(SubprocessRuntime);
 
   private readonly fs = inject(FileSystem);
 
@@ -56,7 +56,7 @@ export class DeliverablesHostDefault extends fromCordis(DeliverablesHostPlugin) 
 
   private readonly fs = inject(FileSystem);
 
-  private readonly sandboxPolicy = inject(SandboxPolicy);
+  private readonly sandboxPolicy = inject(SandboxPolicyService);
 
   private readonly workspaceChanges = inject(WorkspaceChangesDefault);
 

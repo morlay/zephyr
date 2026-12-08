@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { StorageDomain } from "@morlay/dsh-storage/contract";
+import { DomainFacility } from "@morlay/dsh-storage/contract";
 import { provideSessionMode } from "../../session-mode.provide.ts";
 import { ContextChannel } from "../../context-assembler.provide.ts";
 import { ContextAssemblerDefault } from "../../context-assembler.service.ts";
@@ -25,13 +25,16 @@ import { ToolGuidance } from "../../tool-guidance.service.ts";
 import { SessionModeDefault } from "../../session-mode.service.ts";
 
 /** 测试装配的选项（都可省）。 */
+/** `configure` 的补丁类型：从它自己的签名取（`DeepPartial<ConfigOf<P>>`），不另抄一份。 */
+type PatchOf<C extends new (...args: never[]) => unknown> = Parameters<typeof configure<C>>[1];
+
 export interface SessionModeTestOptions {
   /** 通道配置（`keep` / `suppress` / `replace`）；`false` 表示不装通道那一行。 */
-  readonly channel?: Record<string, unknown> | false;
+  readonly channel?: PatchOf<typeof ContextChannel> | false;
   /** 工具说明的配置；`false` 表示不装那一行。 */
-  readonly guidance?: Record<string, unknown> | false;
+  readonly guidance?: PatchOf<typeof ToolGuidance> | false;
   /** 模式本体的配置；`false` 表示不装那一行。 */
-  readonly modes?: Record<string, unknown> | false;
+  readonly modes?: PatchOf<typeof SessionModeDefault> | false;
   /** 通道本体：`false` 表示不装，也可以给一个自己的实现类替掉默认那份（spec 用记录器时）。 */
   readonly assembler?: false | (new () => unknown);
   /** 提示词配置（透传给 `SystemPromptDefault`）。 */
@@ -59,7 +62,7 @@ function storageProviders(option: SessionModeTestOptions["storage"]): ProviderEn
   if (option === undefined) return [];
   if ("domain" in option) {
     // 域令牌直接给一个值（替身，或外面已经起好的一套真栈的包装）：不装 hub、也不装真域行。
-    return [{ provide: StorageDomain, useValue: option.domain }];
+    return [{ provide: DomainFacility, useValue: option.domain }];
   }
   // 真后端：hub + 域行 + 上游 json 后端，根目录落在临时目录下（与装配面的顺序一致：后端在域行之后）。
   return [
@@ -103,19 +106,19 @@ export function sessionModeTestProviders(options: SessionModeTestOptions = {}): 
         : [without(ContextAssemblerDefault)]),
     options.channel === false
       ? without(ContextChannel)
-      : configure(ContextChannel, (options.channel ?? {}) as never),
+      : configure(ContextChannel, options.channel ?? {}),
     options.guidance === false
       ? without(ToolGuidance)
-      : configure(ToolGuidance, (options.guidance ?? {}) as never),
+      : configure(ToolGuidance, options.guidance ?? {}),
     options.modes === false
       ? without(SessionModeDefault)
-      : configure(SessionModeDefault, (options.modes ?? {}) as never),
+      : configure(SessionModeDefault, options.modes ?? {}),
   ];
   // `provideSessionMode` 本身就是 `provide(list, defaults)` 的产物：features 直接传给它，
   // 不要在外面再包一层 provide（否则服务会被注册两次）。
   const replacement =
     options.assembler === undefined || options.assembler === false ? [] : [options.assembler];
-  // 存储域排在模式行之前装：`SessionModeDefault` 的 `inject.optional(StorageDomain)` 因此解析到真实现。
+  // 存储域排在模式行之前装：`SessionModeDefault` 的 `inject.optional(DomainFacility)` 因此解析到真实现。
   return [
     ...base,
     // 数据根是部署值：测试直接给值（`modes/*.toml` 与 storages 都落在它下面）。

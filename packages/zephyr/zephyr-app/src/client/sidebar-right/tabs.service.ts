@@ -8,7 +8,7 @@ import {
   type SidebarRightTabDefinition,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
-import { SidebarRightTabsHandle } from "./sidebar-right-tabs-handle.contract.ts";
+import { SidebarRightTabsHandle } from "@morlay/zephyr-app/contract";
 import { SidebarRightTabs } from "./sidebar-right-tabs.contract.ts";
 
 /** `ctx.sidebarRightTabs` 的实现：包一份上游注册表（注册的生命周期跟着本行的 `ctx`）。 */

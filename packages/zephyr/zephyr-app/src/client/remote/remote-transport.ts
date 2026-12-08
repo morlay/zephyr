@@ -5,67 +5,143 @@
 //   宿主   `{ type:'item', streamId, value }`（结果）→ `{ type:'end' }`
 // 这里只抽象成 `invoke()`：实现可以是 mux（生产）、内存（测试）。
 import type { ConnectionWebSocket } from "@deepseek-ai/dsh-client-connection/src/client/socket.ts";
-import type { ClientConnection } from "@morlay/zephyr-app/contract";
+// 传输的 wire 形状（`RemoteTransportFace` 那几个）住契约面：令牌与形状是同一件事的两半，而令牌
+// 在 `@morlay/zephyr-app/contract`，形状留在实现面就是「契约引实现」那条反边。
+import type {
+  ClientConnection,
+  RemoteInvocation,
+  RemoteOutcome,
+  RemoteTransportFace,
+} from "@morlay/zephyr-app/contract";
+import { isRecord } from "@morlay/zephyr-app/contract";
 
-/** 一次 remote 调用。 */
-export interface RemoteTransportFace {
-  /**
-   * 调用一个 remote 方法。
-   * @param endpoint - `<namespace>/<method>`。
-   * @param payload - wire 载荷（上游要求 `{ args: <plain object> }`）。
-   * @returns 宿主的返回值。
-   */
-  invoke(endpoint: string, payload: object, signal?: AbortSignal): Promise<unknown>;
-
-  /**
-   * 打开一个**流式** remote 方法（`workspace/follow` 这类，宿主逐帧回 `item`）。
-   * @param endpoint - `<namespace>/<method>`。
-   * @param payload - wire 载荷（`{ args: <plain object> }`）。
-   * @param signal - 取消信号：abort 时向宿主发 `cancel` 并结束迭代。
-   * @returns 宿主逐帧产出的值。
-   */
-  openStream(endpoint: string, payload: object, signal: AbortSignal): RemoteStreamFace;
-
-  /**
-   * 订阅宿主的推送（events 流，读到 `api-session/*` 那类帧时回调）。
-   * @param deliver - 收到一帧时调用它（`channel` + 载荷）。
-   * @returns 退订函数。
-   */
-  subscribe?(deliver: (channel: string, ...args: unknown[]) => void): () => void;
-
-  /**
-   * 注册**要答复**的转发事件（上游 `waterfall` 帧：审批、用户提问）。
-   *
-   * 与 {@link RemoteTransportFace.subscribe} 的区别是返回值：这里每个请求都要给一个结果，
-   * 传输层负责把它送回宿主（上游 wire 是 unary 端点 `$events/result`）。
-   * @param handle - 收到一条请求时调用它，返回本次的结论。
-   * @returns 退订函数。
-   */
-  answer?(handle: (invocation: RemoteInvocation) => Promise<RemoteOutcome>): () => void;
+/**
+ * 一条 mux 帧（`/api/remote.mux` 上的 JSON 文本）。
+ *
+ * 只列这里真正读的三项：形状校验见 {@link muxFrameOf}，读不到就当这帧不存在（不猜、不断言）。
+ */
+interface MuxFrame {
+  readonly type?: string;
+  readonly streamId?: string;
+  readonly value?: unknown;
+  /** `type: "error"` 帧上的一句人读文案（`{ error: { message } }`）。 */
+  readonly error?: { readonly message?: string | undefined } | undefined;
 }
 
-/** 一段宿主发来的转发事件参数（上游 `waterfall` 帧的客户端面）。 */
-export interface RemoteInvocation {
-  /** 原始事件名（`approval/request`）。 */
-  readonly event: string;
-  /** 宿主给这次请求的关联 id（答复时带回去）。 */
-  readonly eventId: string;
-  /** 请求所属的 agent（客户端据此找到对应的会话作用域）。 */
-  readonly agentId: string;
-  /** 已投影成 JSON 安全的请求（**没有** `agent` / `signal`）。 */
-  readonly request: Readonly<Record<string, unknown>>;
-  /** 这条请求的取消信号（宿主撤回、或载体换代时 abort）。 */
-  readonly signal: AbortSignal;
+/**
+ * mux 文本 → 帧。
+ * @param text - 收到的文本。
+ * @returns 帧（只留认识的字段）。
+ * @throws 不是 JSON 对象（调用方吞掉并跳过这一帧）。
+ */
+function muxFrameOf(text: string): MuxFrame {
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) throw new TypeError("[remote] mux 帧不是 JSON 对象");
+  return {
+    ...(typeof parsed["type"] === "string" ? { type: parsed["type"] } : {}),
+    ...(typeof parsed["streamId"] === "string" ? { streamId: parsed["streamId"] } : {}),
+    ...("value" in parsed ? { value: parsed["value"] } : {}),
+    ...messageFaceOf(parsed["error"]),
+  };
 }
 
-/** 一条请求的结论（上游 `TypertRemoteEventOutcome` 的线上形状）。 */
-export type RemoteOutcome =
-  | { readonly kind: "result"; readonly value?: unknown }
-  | { readonly kind: "next" }
+/**
+ * `{ message }` 这一格（`type: "error"` 帧上的文案）。
+ * @param value - 帧上的 `error` 字段。
+ * @returns 可以并进 `MuxFrame` 的那一格；形状不认识就不带这个键。
+ */
+function messageFaceOf(value: unknown): {
+  readonly error?: { readonly message?: string | undefined } | undefined;
+} {
+  if (!isRecord(value)) return {};
+  const message = value["message"];
+  return { error: typeof message === "string" ? { message } : {} };
+}
+
+/**
+ * `$events` 流的帧体（`api/gateway/src/stream-protocol.ts`）。
+ *
+ * 四个事件都是同一条流上的帧，读它们之前要先过 {@link streamFrameOf}：上游把载荷编码成 JSON，
+ * 浏览器这侧拿到的是 `unknown`。字段一律收成「有就是 string / 数组 / 表」，缺了给空值——
+ * 各分支自己判必填项（`emit` 要 `event`，`waterfall` 还要 `eventId` 与 `agentId`）。
+ */
+interface StreamFrame {
+  readonly type: string;
+  readonly clientId?: string;
+  readonly event?: string;
+  readonly args: readonly unknown[];
+  readonly eventId?: string;
+  readonly agentId?: string;
+  readonly request: Record<string, unknown>;
+}
+
+/**
+ * 帧体 → `StreamFrame`。
+ * @param value - `MuxFrame.value`。
+ * @returns 收好的帧；没有 `type` 时 `undefined`（认不出的事件一律不看）。
+ */
+function streamFrameOf(value: unknown): StreamFrame | undefined {
+  if (!isRecord(value) || typeof value["type"] !== "string") return undefined;
+  const args = value["args"];
+  const request = value["request"];
+  return {
+    type: value["type"],
+    ...(typeof value["clientId"] === "string" ? { clientId: value["clientId"] } : {}),
+    ...(typeof value["event"] === "string" ? { event: value["event"] } : {}),
+    args: Array.isArray(args) ? args : [],
+    ...(typeof value["eventId"] === "string" ? { eventId: value["eventId"] } : {}),
+    ...(typeof value["agentId"] === "string" ? { agentId: value["agentId"] } : {}),
+    request: isRecord(request) ? request : {},
+  };
+}
+
+/** unary 的一档结果（`server-response` 封套里的 `result`；失败档把 `error` 摊平成同层字段）。 */
+type RpcResult =
+  | { readonly ok: true; readonly value?: unknown }
   | {
-      readonly kind: "rejected";
-      readonly error: { readonly name: string; readonly message: string };
+      readonly ok: false;
+      readonly code?: string | undefined;
+      readonly message?: string | undefined;
+      readonly details?: unknown;
     };
+
+/** unary 的响应封套。 */
+interface RpcEnvelope {
+  readonly rpcId?: string;
+  readonly result?: RpcResult;
+}
+
+/**
+ * unary 的响应 → 封套。
+ * @param value - `response.json()` 的结果。
+ * @returns 封套（只留认识的字段）。
+ * @throws 不是 JSON 对象。
+ */
+function envelopeOf(value: unknown): RpcEnvelope {
+  if (!isRecord(value)) throw new TypeError("[remote] unary 响应不是 JSON 对象");
+  const result = value["result"];
+  return {
+    ...(typeof value["rpcId"] === "string" ? { rpcId: value["rpcId"] } : {}),
+    ...(isRecord(result) ? { result: rpcResultOf(result) } : {}),
+  };
+}
+
+/**
+ * 结果档 → `RpcResult`（`ok` 只有 `=== true` 才算成功）。
+ * @param value - 封套里的 `result`。
+ * @returns 结果。
+ */
+function rpcResultOf(value: Record<string, unknown>): RpcResult {
+  if (value["ok"] === true) return { ok: true, ...("value" in value ? { value: value["value"] } : {}) };
+  const error = value["error"];
+  const face = isRecord(error) ? error : {};
+  return {
+    ok: false,
+    code: typeof face["code"] === "string" ? face["code"] : undefined,
+    message: typeof face["message"] === "string" ? face["message"] : undefined,
+    details: face["details"],
+  };
+}
 
 /**
  * 日志里给的一行错误摘要：**不带栈**。
@@ -77,20 +153,6 @@ export type RemoteOutcome =
  */
 function summaryOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * 一条逻辑流的客户端面：下行逐帧 + **上行**（`send` / `end`）。
- *
- * 上行不是所有流都要（`workspace/follow` 只下行），但双向流（终端的 `terminal/attach`）靠它把键入
- * 送给宿主——上游的 `RemoteStreamHandle` 就是 `AsyncIterable & { send, end, dispose }` 这个形状。
- */
-export interface RemoteStreamFace extends AsyncIterable<unknown> {
-  /** 送一条上行帧（宿主按方法声明的 uplink codec 校验）。 */
-  send(item: unknown): void;
-
-  /** 半关上行（宿主那边的 uplink 迭代结束）。 */
-  end(): void;
 }
 
 /** 一条逻辑流在客户端的下行缓冲。 */
@@ -119,7 +181,8 @@ export type RemoteFetch = (input: string | URL, init: RequestInit) => Promise<Re
  * @returns 传输实现。
  */
 export function muxTransport(
-  connectionOf?: () => ClientConnection,
+  // 只用到 `openWebSocket`（见 `ensure`）：替身因此不必兑现整张 `ClientConnection` 面。
+  connectionOf?: () => Pick<ClientConnection, "openWebSocket">,
   fetchOf?: RemoteFetch,
 ): RemoteTransportFace {
   let socket: ConnectionWebSocket | undefined;
@@ -264,14 +327,9 @@ export function muxTransport(
     });
     socket.addEventListener("message", (event: { readonly data: unknown }) => {
       try {
-        let frame: {
-          type?: string;
-          streamId?: string;
-          value?: unknown;
-          error?: { message?: string };
-        };
+        let frame: MuxFrame;
         try {
-          frame = JSON.parse(String(event.data)) as typeof frame;
+          frame = muxFrameOf(String(event.data));
         } catch {
           return;
         }
@@ -281,52 +339,40 @@ export function muxTransport(
           // 上游 `$events` 流的帧形状（`api/gateway/src/stream-protocol.ts`）：
           //   `{type:'ready', clientId, host}` → `{type:'emit', event, args}`
           //   `{type:'waterfall', event, eventId, agentId, request}` → `{type:'cancel', eventId}`
-          const value = frame.value as
-            | {
-                readonly type?: string;
-                readonly clientId?: string;
-                readonly event?: string;
-                readonly args?: readonly unknown[];
-                readonly eventId?: string;
-                readonly agentId?: string;
-                readonly request?: Record<string, unknown>;
-              }
-            | undefined;
-          if (typeof value?.type !== "string") return;
+          const value = streamFrameOf(frame.value);
+          if (value === undefined) return;
           if (value.type === "ready") {
             clientId = value.clientId;
             return;
           }
           if (value.type === "cancel") {
             const eventId = value.eventId;
-            if (typeof eventId === "string") deliveries.get(eventId)?.abort();
+            if (eventId !== undefined) deliveries.get(eventId)?.abort();
             return;
           }
           if (value.type === "emit") {
-            if (typeof value.event !== "string") return;
-            eventDeliver?.(value.event, ...((value.args ?? []) as unknown[]));
+            if (value.event === undefined) return;
+            eventDeliver?.(value.event, ...value.args);
             return;
           }
           if (value.type !== "waterfall") return;
-          if (
-            typeof value.event !== "string" ||
-            typeof value.eventId !== "string" ||
-            typeof value.agentId !== "string"
-          )
+          if (value.event === undefined || value.eventId === undefined || value.agentId === undefined)
             return;
           const handler = answerHandler;
           if (handler === undefined) return;
           const eventId = value.eventId;
+          // 三个字段先落到局部 const：闭包里读属性会丢掉外面的判据（TS 不为属性路径保住收窄）。
+          const { event: eventPayload, agentId, request } = value;
           const controller = new AbortController();
           deliveries.set(eventId, controller);
           void (async () => {
             let outcome: RemoteOutcome = { kind: "next" };
             try {
               outcome = await handler({
-                event: value.event as string,
+                event: eventPayload,
                 eventId,
-                agentId: value.agentId as string,
-                request: value.request ?? {},
+                agentId,
+                request,
                 signal: controller.signal,
               });
             } catch (error) {
@@ -464,19 +510,7 @@ export function muxTransport(
     });
     if (!response.ok)
       throw new Error(`transport failure for /api/${endpoint}: HTTP ${response.status}`);
-    const envelope = (await response.json()) as {
-      readonly rpcId?: string;
-      readonly result?:
-        | { readonly ok: true; readonly value?: unknown }
-        | {
-            readonly ok: false;
-            readonly error?: {
-              readonly code?: string;
-              readonly message?: string;
-              readonly details?: unknown;
-            };
-          };
-    };
+    const envelope = envelopeOf(await response.json());
     if (envelope.rpcId !== rpcId)
       throw new Error(
         `rpcId mismatch for ${endpoint}: sent ${rpcId}, got ${String(envelope.rpcId)}`,
@@ -485,10 +519,9 @@ export function muxTransport(
     if (result === undefined)
       throw new Error(`transport failure for /api/${endpoint}: 响应没有 result`);
     if (!result.ok) {
-      const error = result.error ?? {};
-      throw Object.assign(new Error(error.message ?? `${endpoint} 调用失败`), {
-        code: error.code,
-        details: error.details,
+      throw Object.assign(new Error(result.message ?? `${endpoint} 调用失败`), {
+        code: result.code,
+        details: result.details,
       });
     }
     return result.value;
@@ -553,7 +586,7 @@ export function muxTransport(
       send(JSON.stringify({ type: "open", streamId, endpoint, payload }));
 
       return {
-        async *[Symbol.asyncIterator](): AsyncGenerator<unknown> {
+        async *[Symbol.asyncIterator](): AsyncGenerator {
           try {
             for (;;) {
               if (queue.length > 0) {

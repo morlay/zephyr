@@ -19,7 +19,7 @@ import {
   WebServer,
 } from "@morlay/zephyr-app/testing";
 import { AppEnv } from "@morlay/zephyr-app";
-import { RemoteHandlers } from "../remote-handlers.contract.ts";
+import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 
 /** 注册项上的处理器（wire 的取消信号与 peer 本 spec 不读）。 */

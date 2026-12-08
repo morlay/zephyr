@@ -5,7 +5,7 @@
 // 这个 helper 只负责"起得来、拿得到端口、拆得干净"，不替任何一层决定装什么。
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
 import { configureWebStartup } from "../web/provide.ts";
-import { WebServer } from "../web/web-server.contract.ts";
+import { WebServer } from "@morlay/zephyr-app/contract";
 
 /** `mountFullApp` 的输入。 */
 export interface MountFullAppOptions {

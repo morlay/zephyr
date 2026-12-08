@@ -15,13 +15,16 @@ export { provideFsTools } from "./fs-tools.provide.ts";
 // `workspaceFiles` 的宿主面属 workspace 域（`@morlay/dsh-workspace/server`）：沙箱不认识它。
 export * from "./sandbox.provide.ts";
 
-// 本包契约与上游同名（`SandboxPolicy`）：包根只出本包这一份。
-export { SandboxPolicy } from "./contract/index.ts";
-// 上游 `SandboxPolicyService`：本包的 `SandboxPolicyDefault` 经 `fromCordis` 接管它，域内 spec 要按它断言
-// 「令牌解析出的是上游那个类」。包根只转这一个上游词（全仓消费方从包根取的上游符号就它一个）。
-export { SandboxPolicyService } from "@deepseek-ai/dsh-sandbox-policy";
+// 契约类名与上游那个类同名（`SandboxPolicyService`）：包根转出的是**契约**（令牌，走上面的 `export *`）；
+// 上游那份按 `SandboxPolicyServiceUpstream` 转出，只给域内 spec 的 `instanceof` 用——
+// 令牌是抽象契约，`instanceof` 判不了它自己（实例是上游那个类）。
+export { SandboxPolicyService as SandboxPolicyServiceUpstream } from "@deepseek-ai/dsh-sandbox-policy";
 // 上游 `fs-observation-policy` 的插件（观察策略）：归沙箱域。与同名契约 `FsObservationPolicy` 区分开。
 export * as FsObservationPolicyPlugin from "@deepseek-ai/dsh-fs-observation-policy";
+
+// 上游沙箱策略的两个**纯函数**（路径归一 `canonicalPath` / 可写根 `writableRoots`）：值是宿主侧用的，
+// 契约面只出类型（前端不碰）。所以它们搬到这里——包根是宿主值面。
+export { canonicalPath, writableRoots } from "@deepseek-ai/dsh-sandbox";
 
 // **上游词一个都不从包根透出**：全仓 `from "@morlay/dsh-sandbox"` 的消费方只取本包的符号
 // （`Sandbox` / `SandboxDefault` / `SandboxPolicy` / `SandboxPolicyDefault` / `FsSandbox` / `BashSandbox` /

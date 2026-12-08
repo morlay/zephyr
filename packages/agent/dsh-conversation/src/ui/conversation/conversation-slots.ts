@@ -13,12 +13,12 @@ import {
   fixedSyncedConfig,
   Locale,
   Slots,
-  UiResponsive,
+  UiResponsiveService,
 } from "@morlay/zephyr-app/client";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
 import { UiConversation } from "./conversation.token.ts";
-import { FileUpload } from "./conversation.token.ts";
+import { FileUploadService } from "./conversation.token.ts";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 
 @Injectable()
@@ -40,9 +40,9 @@ export class ConversationSlots extends fromCordis(
 
   private readonly configForms = inject(ConfigForms);
 
-  private readonly fileUpload = inject(FileUpload);
+  private readonly fileUpload = inject(FileUploadService);
 
-  private readonly uiResponsive = inject(UiResponsive);
+  private readonly uiResponsive = inject(UiResponsiveService);
 
   override async onInit(ctx: Context): Promise<void> {
     // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`busyEnter` / `maxConcurrentFileUploads`）。

@@ -6,7 +6,7 @@
 // 路由表由**注册它的那一行**（`ClientModulesDefault`）在装配收尾打印——`WebRuntimeService` 跑在前面，
 // 那时表还是空的（一个事实一个 home：谁注册谁报告）。
 import { inject, Injectable, Logger, type OnInit } from "@morlay/zephyr";
-import { WebServer } from "./web-server.contract.ts";
+import { WebServer } from "@morlay/zephyr-app/contract";
 
 @Injectable()
 export class WebRuntimeService implements OnInit {

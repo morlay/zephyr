@@ -3,9 +3,14 @@
 // 三个函数各管一件事：起一套真栈（`bootStorage`）、给真栈套一层计数（`counting`）、
 // 一个可注入写失败的域替身（`memoryDomain`，判"存储写失败"那条用它）。
 import { join } from "node:path";
-import { StorageDomain } from "@morlay/dsh-storage/contract";
+import { DomainFacility } from "@morlay/dsh-storage/contract";
 import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
+import { SessionId } from "@morlay/dsh-session/endpoint";
+import { SESSION_MODE_TABLE, sessionModeDomainSpec } from "../../session-mode-store.ts";
+
+/** 域令牌的实现面：契约是**值令牌**（没有类），类型从令牌的构造签名取。 */
+type StorageDomain = InstanceType<typeof DomainFacility>;
 
 /** 一套真存储栈：`app` 用来卸载，`storage` 就是域令牌的实现。 */
 export interface StorageStack {
@@ -26,7 +31,7 @@ export async function bootStorage(root: string): Promise<StorageStack> {
     ],
     timeoutMs: 10_000,
   });
-  return { app, storage: app.get(StorageDomain) };
+  return { app, storage: app.get(DomainFacility) };
 }
 
 /** 表句柄的运行时面（测试只碰得到这几个成员）。 */
@@ -65,25 +70,30 @@ export function counting(storage: StorageDomain): Counting {
   const reads: string[] = [];
   const tables: TableHandle[] = [];
   const domain: object = {
-    async open(spec: Parameters<StorageDomain["open"]>[0]): Promise<OpenedDomain> {
-      const domainRef = (await storage.open(spec)) as unknown as OpenedDomain;
+    async open(spec: typeof sessionModeDomainSpec): Promise<OpenedDomain> {
+      // 真域句柄按它的**真类型**接住：外面这层只转发那几个方法（键按 `SessionId` 造一次）。
+      const domainRef = await storage.open(spec);
       return {
         name: domainRef.name,
         close: () => domainRef.close(),
         table(name: string): TableHandle {
-          const table = domainRef.table(name);
-          tables.push(table);
-          return {
+          if (name !== SESSION_MODE_TABLE) {
+            throw new Error(`counting：只包装 ${SESSION_MODE_TABLE} 这张表，拿到的是 ${name}`);
+          }
+          const table = domainRef.table(SESSION_MODE_TABLE);
+          const handle: TableHandle = {
             get(key: string) {
               reads.push(key);
-              return table.get(key);
+              return table.get(SessionId(key));
             },
-            put: (key: string, value: unknown) => table.put(key, value),
-            delete: (key: string) => table.delete(key),
+            put: (key: string, value: unknown) => table.put(SessionId(key), value),
+            delete: (key: string) => table.delete(SessionId(key)),
             get size() {
               return table.size;
             },
           };
+          tables.push(handle);
+          return handle;
         },
       };
     },

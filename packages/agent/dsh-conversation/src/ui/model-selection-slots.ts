@@ -6,14 +6,14 @@
 // 只把它的外部服务按上游注册名接上（`sessions` / `slots` / `locale` / `remote` / 「会话组」 /
 // 「子代理组」 / `commandUi` / `uiResponsive`——后三项是 alpha.3 起上游 inject 里多出来的）。
 //
-// `commandUi` 用真的契约（`@morlay/dsh-command` 的 `CommandUi`，实现是上游 `ui-commands` 那一行）：
+// `commandUi` 用真的契约（`@morlay/dsh-command/ui` 的 `CommandUiRuntime`，实现是上游 `ui-commands` 那一行）：
 // 空面会让 `/model` 的贡献被吞掉——`/` 面板里就没有它，而且不报错。
 import * as UiModelSelectionPlugin from "@deepseek-ai/dsh-client-ui-model-selection/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots, UiResponsive } from "@morlay/zephyr-app/client";
+import { Locale, Remote, Slots, UiResponsiveService } from "@morlay/zephyr-app/client";
 import { SessionController } from "@morlay/dsh-session/endpoint";
-import { CommandUi } from "@morlay/dsh-command/ui";
+import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { subagentsGroupName } from "@morlay/dsh-agent/endpoint";
@@ -29,9 +29,9 @@ export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin) {
 
   private readonly remote = inject(Remote);
 
-  private readonly commandUi = inject(CommandUi);
+  private readonly commandUi = inject(CommandUiRuntime);
 
-  private readonly uiResponsive = inject(UiResponsive);
+  private readonly uiResponsive = inject(UiResponsiveService);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

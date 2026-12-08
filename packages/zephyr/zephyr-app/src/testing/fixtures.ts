@@ -12,7 +12,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base } from "@morlay/zephyr/testing";
-import { AppEnv, type AppEnvValues } from "../app-env/app-env.contract.ts";
+import { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
 
 /** `TestingAppEnv` 的可覆盖项。 */
 export interface TestingAppEnvOptions {
@@ -106,7 +106,7 @@ export const test = base.extend<AppEnvFixtures>({
     });
     await use(env);
     // 先卸载依赖这棵目录的东西（应用 / 服务 / host），**再**删目录——顺序见文件头。
-    for (const cleanup of cleanups.reverse()) await cleanup();
+    for (const cleanup of [...cleanups].toReversed()) await cleanup();
     await rm(root, { recursive: true, force: true });
   },
 });

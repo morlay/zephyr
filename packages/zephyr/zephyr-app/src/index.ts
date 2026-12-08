@@ -16,24 +16,36 @@ export * from "./toml.ts";
 export { AppEnvDefault } from "./app-env/app-env.service.ts";
 export { provideAppEnv } from "./app-env/provide.ts";
 // 装配层自己的契约（DI 核心不认识它们）：部署参数、wire 路由表、凭证、契约覆盖判据。
-export * from "./app-env/app-env.contract.ts";
-export * from "./api-gateway/remote-handlers.contract.ts";
+// 契约一律走契约面出口（`@morlay/zephyr-app/contract`）：包根只**转出**共享面的名字，不碰它的实现。
+export { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
+export {
+  RemoteHandlers,
+  type RemoteEventListener,
+  type RemoteHandler,
+  type RemoteStreamHandler,
+} from "@morlay/zephyr-app/contract";
 export * from "./credentials/credentials.contract.ts";
 export type {
   AssertCoveredStrict,
   AssertTrue,
   AssertWireFace,
+  ExtraWireMembers,
   MismatchedWireMembers,
   Unassignable,
   Uncovered,
-} from "./contract-coverage.ts";
+} from "@morlay/zephyr-app/contract";
 // 三条**空契约**：前端资产怎么出、开发态何时换树、换树前谁还算忙。**只声明、不含实现**——
 // dev 的实现住在开发运行时那个包；prod 的实现是静态目录投递（`StaticClientAssets`，不引构建链）。
-export * from "./client-assets/client-assets.contract.ts";
-export * from "./dev-hmr/dev-hmr.contract.ts";
-export * from "./idle-guard/idle-guard.contract.ts";
+export {
+  CLIENT_MODULES_PREFIX,
+  ClientAssets,
+  type ClientAssetsRequest,
+  type ClientAssetsResponse,
+} from "@morlay/zephyr-app/contract";
+export { DevHmr, type DevHmrHooks } from "@morlay/zephyr-app/contract";
+export { IdleGuard } from "@morlay/zephyr-app/contract";
 export { provideApiGateway } from "./api-gateway/provide.ts";
-export { RemoteQuestions, type ScopedAgentRef } from "./api-gateway/remote-questions.contract.ts";
+export { RemoteQuestions, type ScopedAgentRef } from "@morlay/zephyr-app/contract";
 export { provideMuxServer } from "./api-gateway/provide.ts";
 
 export { RemoteHandlersDefault } from "./api-gateway/remote-handlers.service.ts";
@@ -49,20 +61,31 @@ export { productionProviders, type ProductionOptions } from "./production.provid
 export { StaticClientAssets } from "./client-assets/static-client-assets.service.ts";
 export { ServeStatic } from "./web/serve-static.service.ts";
 export * from "./connection/contract.ts";
-export * from "./connection/client.contract.ts";
-export * from "./remote/remote.contract.ts";
-export * from "./api-remotes/remote-descriptor.contract.ts";
-// remote 的**装载机制**（按提供者登记的清单逐个 `$mount`）：它只认 `Remote` 的 `$mount`，
-// 是运行时事实，所以留在本包；开发运行时的路由装配是它的消费方。
-export { mountRemotes, type RemotesContext } from "./api-remotes/mount.ts";
+export {
+  ClientConnection,
+  type ClientConnectionCovered,
+  type ClientConnectionNoExtra,
+  type ConnectionGeneration,
+} from "@morlay/zephyr-app/contract";
+// 上游装载面契约（`remote.<ns>` 那一面）。
+export { Remote } from "@morlay/zephyr-app/contract";
+// remote 组的**唯一消费入口**：一个 `@RemoteGroup` 声明就够（执行面 + API 面各按自己那一半）。
+export { RemoteGroupsDefault } from "./api-remotes/remote-groups.service.ts";
+export { provideRemoteGroups } from "./api-remotes/provide.ts";
 export * from "./remote/remote-result.ts";
 export * from "./remote-access/remote-access.contract.ts";
-export * from "./typert/typert.contract.ts";
+export { Typert, type TypertCovered } from "@morlay/zephyr-app/contract";
 export * from "./typert/gateway.contract.ts";
 // **显式命名导出，不用 `export *`**：这个契约的投影判据（`*Covered` / `*NoExtra`）住在同目录的
 // `web-server.coverage.ts`，不该进公共 barrel；具名导出让「往契约文件加一个导出」必须改这一行。
-export { WebServer, type HttpHost, type RegisteredRoute } from "./web/web-server.contract.ts";
-export * from "./web/web-startup.contract.ts";
+export {
+  WebServer,
+  type HttpHost,
+  type RegisteredRoute,
+  type WebRoute,
+  type WebUpgradeRoute,
+} from "@morlay/zephyr-app/contract";
+export { WebStartup, type WebStartupConfig, type WebStartupValues } from "@morlay/zephyr-app/contract";
 // 设置项的**注册机制**：schema 注册表 + `@Setting` 装饰器。各域用它注册自己的设置项，
 // setting 包只留数据面（`settings.toml` 的读写）。
 export * from "./setting.contract.ts";

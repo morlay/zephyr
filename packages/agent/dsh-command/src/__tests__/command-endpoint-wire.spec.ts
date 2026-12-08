@@ -8,6 +8,7 @@
  * 与 **handler 收到的东西**（宿主那半）。
  */
 import type { CommandInvocation, CommandResult } from "@morlay/dsh-command/server";
+import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
@@ -15,15 +16,17 @@ import { provideAgent } from "@morlay/dsh-agent";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { RemoteHandlers, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
-import { Command, CommandRegistryDefault } from "../index.ts";
+import { Command } from "../contract/index.ts";
+import { CommandRegistryDefault } from "../index.ts";
 import {
   CommandEndpointDefault,
   RegistryCatalog,
   RegistryRunner,
 } from "@morlay/dsh-command/server";
-import { CommandEndpoint } from "../endpoint/index.ts";
+import { CommandsEndpoint } from "../endpoint/index.ts";
+import { commandExecuteOf } from "../ui/command-wire.ts";
 
 /** 会话身份：agent 目录与命令目录都按它寻址。 */
 const SESSION = SessionId("s1");
@@ -62,18 +65,21 @@ async function commandApp(): Promise<App> {
       RegistryRunner,
       ProbeCommand,
       CommandEndpointDefault,
+      // 执行面由装载入口按端点行的 `@RemoteGroup` 声明注册。
+      ...provideRemoteGroups(),
     ],
     timeoutMs: 20_000,
   });
   await app
     .get(AgentLoop)
-    .create(SESSION, { provider: "deepseek-official", model: "deepseek-flash" });
+    // 第三个参数是会话首条 header 的 `cwd`：这条用例只走 wire，不碰文件系统。
+    .create(SESSION, { provider: "deepseek-official", model: "deepseek-flash" }, { cwd: tmpdir() });
   return app;
 }
 
 describe("commands 组的 wire 形状", () => {
   test("descriptor：`execute` 的三个位置参数按上游的名字声明（不是 `request`）", () => {
-    const descriptor = remoteDescriptorsOf(CommandEndpoint).descriptors.find(
+    const descriptor = remoteDescriptorsOf(CommandsEndpoint).descriptors.find(
       (one) => one.method === "execute",
     );
     expect(descriptor?.parameters.map((parameter) => parameter.name)).toEqual([
@@ -88,11 +94,14 @@ describe("commands 组的 wire 形状", () => {
     try {
       const handlers = app.get(RemoteHandlers);
       // ① 上游形状：三个扁平字段 → 命令真的跑了，且整行被拆成「名字 + 输入」。
-      const executed = (await handlers.invoke("commands/execute", {
-        sessionId: String(SESSION),
-        line: "/probe v2",
-        submittedAttachments: [],
-      })) as { result: { kind: string } };
+      // 返回值按契约解一次（`commandExecuteOf`：与客户端形态同一个解码点，不另写一份形状）。
+      const executed = commandExecuteOf(
+        await handlers.invoke("commands/execute", {
+          sessionId: String(SESSION),
+          line: "/probe v2",
+          submittedAttachments: [],
+        }),
+      );
       expect(executed.result.kind).toBe("success");
       expect(app.get(ProbeCommand).handled).toEqual(["v2"]);
       // ② 旧形状（`{ request: {...} }`）：宿主拿不到会话，必须**明确报错**而不是静默丢写。

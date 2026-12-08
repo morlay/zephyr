@@ -9,7 +9,7 @@
 import * as UiOpenInAppPlugin from "@deepseek-ai/dsh-client-ui-open-in-app/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus, Layout, Locale, Remote, Shortcuts, Slots } from "@morlay/zephyr-app/client";
+import { ContextMenus, ILayout, Locale, Remote, Shortcuts, Slots } from "@morlay/zephyr-app/client";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
@@ -43,7 +43,7 @@ export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin) {
 
   private readonly shortcuts = inject(Shortcuts);
 
-  private readonly layout = inject(Layout);
+  private readonly layout = inject(ILayout);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

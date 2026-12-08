@@ -10,10 +10,10 @@ import type {
   SettingsDescriptor,
   SettingsForms,
   SettingsPathOp,
-} from "@deepseek-ai/dsh-settings";
-import type { SettingsNamespace } from "@deepseek-ai/dsh-settings/types";
+} from "@deepseek-ai/dsh-settings/src/index.ts";
+import type { SettingsNamespace } from "@deepseek-ai/dsh-settings/src/types.ts";
 import { Injectable } from "@morlay/zephyr";
-import type { AssertCoveredStrict, AssertTrue } from "./contract-coverage.ts";
+import type { AssertCoveredStrict, AssertTrue } from "@morlay/zephyr-app/contract";
 
 /**
  * 配置文档：命名空间 → 该命名空间的配置树。

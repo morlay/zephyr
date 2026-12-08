@@ -4,7 +4,7 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import * as ToolFsPlugin from "@deepseek-ai/dsh-tool-fs";
 import { FileSystem } from "@morlay/dsh-fs";
 import { AgentScoped, SystemPrompt, ToolRegistry, WorkingDirectory } from "@morlay/dsh-agent";
-import { SandboxPolicy } from "./contract/index.ts";
+import { SandboxPolicyService } from "@morlay/dsh-sandbox/contract";
 
 @AgentScoped()
 @Injectable()
@@ -18,7 +18,7 @@ export class ToolFs extends fromCordis(ToolFsPlugin) {
   workingDirectory = inject(WorkingDirectory);
 
   // 上游在 apply 里读 `ctx.sandboxPolicy` 判定「文件系统是否被约束」：受限时必须显式交进去。
-  sandboxPolicy = inject(SandboxPolicy);
+  sandboxPolicy = inject(SandboxPolicyService);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

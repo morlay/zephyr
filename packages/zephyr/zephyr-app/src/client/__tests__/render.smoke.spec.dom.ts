@@ -12,10 +12,10 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
 import {
   ConfigFormsInMemory,
-  Layout,
+  ILayout,
   SlotScopes,
   Slots,
-  UiRenderer,
+  UiRendererService,
   provideClientChain,
   provideLayout,
   provideTheme,
@@ -44,7 +44,7 @@ describe("渲染冒烟（happy-dom）", () => {
     });
     let unmount: (() => void) | undefined;
     try {
-      expect(app.tryGet(Layout), "Layout 契约应由 layout 行提供").toBeDefined();
+    expect(app.tryGet(ILayout), "ILayout 契约应由 layout 行提供").toBeDefined();
       const slots = app.get(Slots);
       // `session` scope 与 root 标准源由业务行（`ui-session`）或兜底行提供：
       // 框架链只装渲染面，所以这条测试把兜底行一起装上（等价于「没有业务 UI 的最小装配」）。
@@ -54,9 +54,9 @@ describe("渲染冒烟（happy-dom）", () => {
         app.get(SlotScopes).scopeOf("session"),
         "session adapter 应已装（provideAbsentScope 提供）",
       ).toBeDefined();
-      const node = slots.renderSlot("root" as never, {});
+      const node = slots.renderSlot("root", {});
       expect(node, "renderSlot('root') 应返回 React 树").toBeDefined();
-      unmount = app.get(UiRenderer).mount(container);
+      unmount = app.get(UiRendererService).mount(container);
       // React 的 createRoot 是异步提交：**等条件而不是等时间**——固定等一个宏任务在全仓并发下
       // 会变成「单跑绿、整批红」（本文件实测过）。
       await vi.waitFor(

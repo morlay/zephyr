@@ -2,5 +2,5 @@
 // owner）；`fileUpload` 归 upload 域。
 export { UiConversation } from "@morlay/dsh-conversation/contract";
 
-// `FileUpload` 的**契约**归 upload 域（服务由那一域的运行时提供），这里转出，行与本文件其余令牌一起用。
-export { FileUpload } from "@morlay/dsh-upload/ui";
+// `FileUploadService` 的**契约**归 upload 域（服务由那一域的运行时提供），这里转出，行与本文件其余令牌一起用。
+export { FileUploadService } from "@morlay/dsh-upload/ui";

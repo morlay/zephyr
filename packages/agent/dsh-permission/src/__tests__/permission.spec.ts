@@ -9,7 +9,7 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { UserQuestionQueue } from "../contract/user-question-queue.contract.ts";
+import { UserQuestionService } from "../contract/user-question-service.contract.ts";
 import { UserQuestionQueueDefault } from "../user-question-queue.service.ts";
 
 /** 指向临时目录的运行环境。 */
@@ -33,10 +33,10 @@ async function boot(
 }
 
 describe("permission 域的用户提问", () => {
-  test("装配后 UserQuestionQueue 可解析", { timeout: 20_000 }, async ({ appEnv }) => {
+  test("装配后 UserQuestionService 可解析", { timeout: 20_000 }, async ({ appEnv }) => {
     const { app } = await boot(appEnv);
 
-    const questions = app.get(UserQuestionQueue);
+    const questions = app.get(UserQuestionService);
     expect(typeof questions.ask).toBe("function");
   });
 
@@ -45,7 +45,7 @@ describe("permission 域的用户提问", () => {
     { timeout: 20_000 },
     async ({ appEnv }) => {
       const { app } = await boot(appEnv);
-      const questions = app.get(UserQuestionQueue);
+      const questions = app.get(UserQuestionService);
 
       await expect(questions.ask({ questions: [] })).rejects.toMatchObject({
         name: "UserQuestionError",

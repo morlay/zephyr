@@ -5,11 +5,11 @@
 //
 // 为什么拆成两行：wire 端点行要 `extends WorkspaceFilesEndpoint`（组名与方法名从契约的原型链上取），
 // 而 `fromCordis(...)` 也是继承，不能同时继承。所以「装上游」在这里，「接 wire」在
-// `server/workspace-files-endpoint.service.ts`。
+// `server/workspace-files.endpoint.ts`。
 import { WorkspaceFilesPlugin } from "./workspace-files.face.ts";
 import { SessionStore } from "@morlay/dsh-session";
 import { FileSystem } from "@morlay/dsh-fs";
-import { SandboxPolicy } from "@morlay/dsh-sandbox";
+import { SandboxPolicyService } from "@morlay/dsh-sandbox";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
@@ -30,7 +30,7 @@ export function isWorkspaceFilesFace(value: unknown): value is WorkspaceFilesFac
     value !== null &&
     typeof value === "object" &&
     ["read", "readBytes", "stat", "list", "search", "changes"].every(
-      (name) => name in value && typeof (value as Record<string, unknown>)[name] === "function",
+      (name) => name in value && typeof Reflect.get(value, name) === "function",
     )
   );
 }
@@ -45,7 +45,7 @@ export function isWorkspaceFilesFace(value: unknown): value is WorkspaceFilesFac
 export class WorkspaceFilesDefault extends fromCordis(WorkspaceFilesPlugin) {
   private readonly fs = inject(FileSystem);
 
-  private readonly sandboxPolicy = inject(SandboxPolicy);
+  private readonly sandboxPolicy = inject(SandboxPolicyService);
 
   private readonly sessions = inject(SessionStore);
 

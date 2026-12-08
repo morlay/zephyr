@@ -2,7 +2,7 @@
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import * as ToolFsSearchPlugin from "@deepseek-ai/dsh-tool-fs-search";
-import { Subprocess } from "@morlay/dsh-shell";
+import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
 import {
   AgentScoped,
   SystemPrompt as SystemPromptContract,
@@ -17,7 +17,7 @@ export class ToolFsSearch extends fromCordis(ToolFsSearchPlugin) {
 
   systemPrompt = inject(SystemPromptContract);
 
-  subprocess = inject(Subprocess);
+  subprocess = inject(SubprocessRuntime);
 
   workingDirectory = inject(WorkingDirectory);
 

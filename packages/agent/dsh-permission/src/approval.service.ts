@@ -1,12 +1,12 @@
 // 用户批准：上游 `ApprovalService` 经 `fromCordis` 接管。
-import { ApprovalService } from "@deepseek-ai/dsh-user-approval";
+import { ApprovalService as ApprovalServiceUpstream } from "@deepseek-ai/dsh-user-approval";
 import { SessionProjectionStore } from "@morlay/dsh-session";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Approval } from "./contract/approval.contract.ts";
+import { ApprovalService } from "@morlay/dsh-permission/contract";
 
 @Injectable()
-export class ApprovalDefault extends fromCordis(Approval, ApprovalService) {
+export class ApprovalDefault extends fromCordis(ApprovalService, ApprovalServiceUpstream) {
   sessionProjections = inject(SessionProjectionStore);
 
   override async onInit(ctx: Context): Promise<void> {

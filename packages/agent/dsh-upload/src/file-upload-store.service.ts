@@ -3,11 +3,11 @@
 import { FileUploads } from "@deepseek-ai/dsh-client-file-upload";
 import { AgentDirectory } from "@morlay/dsh-agent";
 import { AttachmentStore } from "@morlay/dsh-attachment";
-import { CommandRegistry } from "@morlay/dsh-command";
+import { CommandRegistry } from "@morlay/dsh-command/contract";
 import { Connection } from "@morlay/zephyr-app";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { FileUploadStore } from "./contract/file-upload-store.contract.ts";
+import { FileUploadStore } from "@morlay/dsh-upload/contract";
 
 @Injectable()
 export class FileUploadStoreDefault extends fromCordis(FileUploadStore, FileUploads) {

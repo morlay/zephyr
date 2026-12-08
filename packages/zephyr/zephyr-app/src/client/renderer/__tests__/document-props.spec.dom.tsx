@@ -14,8 +14,9 @@ import { createElement, type ReactNode } from "react";
 import { vi } from "vitest";
 import { provideAbsentScope } from "../../../testing/absent-scope.ts";
 import { provideRenderer } from "../slots.provide.ts";
+import { registerAtRuntime } from "../slot-registration.ts";
 import { Slots } from "../slots.contract.ts";
-import { UiRenderer } from "../ui-renderer.contract.ts";
+import { UiRendererService } from "@morlay/zephyr-app/contract";
 
 /** 座位组件：把两个文档级 hook 的**类型**报成可断言的属性。 */
 function DocumentPropsProbe(props: {
@@ -43,23 +44,22 @@ describe("挂载时发布文档级标准 props", { timeout: 30_000 }, () => {
     });
     try {
       const slots = app.get(Slots);
-      slots.register(
+      registerAtRuntime(
+        slots,
         {
           name: "root",
           id: "document-props-shell",
           children: { "conversation.input.left": { kind: "list", scope: "root" } },
-        } as never,
-        Shell as never,
+        },
+        Shell,
       );
-      slots.register(
-        {
-          name: "conversation.input.left",
-          id: "document-props-probe",
-          scope: "root",
-        } as never,
-        DocumentPropsProbe as never,
+      registerAtRuntime(
+        slots,
+        // `scope` 不在这里：它是位置**声明**（`children` 那一格）的一部分，不是注册选项。
+        { name: "conversation.input.left", id: "document-props-probe" },
+        DocumentPropsProbe,
       );
-      const unmount = app.get(UiRenderer).mount(container);
+  const unmount = app.get(UiRendererService).mount(container);
       try {
         await vi.waitFor(
           () => {

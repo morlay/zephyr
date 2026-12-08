@@ -8,7 +8,7 @@
 // 「粘贴图片 → chip 变红、没有上传请求」（实测栈落在 `pumpFileUploads`）。
 //
 // 所以按 `fromCordis` 的 **Service 分支**接（与 `WebTerminalsDefault` 用根 ctx 建 `ClientTerminals` 同一落点）：
-// 服务由根 fiber 拥有，兄弟行与更深的 fiber 都读得到；契约面（`FileUpload`）就是那个实例。
+// 服务由根 fiber 拥有，兄弟行与更深的 fiber 都读得到；契约面（`FileUploadService`）就是那个实例。
 import { FileUploadRuntime as UpstreamFileUploadRuntime } from "@deepseek-ai/dsh-client-file-upload/src/client/runtime.ts";
 import { TYPERT_REMOTE as FILE_UPLOAD_REMOTE } from "@deepseek-ai/dsh-client-file-upload/remote";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
@@ -16,10 +16,10 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { Remote } from "@morlay/zephyr-app/client";
 // 附件的行住在 upload 域（上游 `file-upload` 归这里）；契约的消费方是会话界面的输入区，
 // 令牌由本包的 ui 面导出（upload 域不反向依赖它）。
-import { FileUpload } from "../contract/index.ts";
+import { FileUploadService } from "@morlay/dsh-upload/contract";
 
 @Injectable()
-export class FileUploadRuntime extends fromCordis(FileUpload, UpstreamFileUploadRuntime) {
+export class FileUploadRuntime extends fromCordis(FileUploadService, UpstreamFileUploadRuntime) {
   private readonly remote = inject(Remote);
 
   override async onInit(ctx: Context): Promise<void> {

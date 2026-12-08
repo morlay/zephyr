@@ -1,18 +1,19 @@
 // shell 执行器：上游 `SandboxBashExecutor` 经 `fromCordis` 接管。
-import SandboxBashExecutor from "@deepseek-ai/dsh-bash-sandbox";
+import { SandboxBashExecutor } from "@deepseek-ai/dsh-bash-sandbox";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ShellExecutor, Subprocess } from "@morlay/dsh-shell";
-import { Sandbox } from "./contract/sandbox.contract.ts";
-import { SandboxPolicy } from "./contract/index.ts";
+import { ShellExecutor } from "@morlay/dsh-shell";
+import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
+import { SandboxProvider } from "@morlay/dsh-sandbox/contract";
+import { SandboxPolicyService } from "@morlay/dsh-sandbox/contract";
 
 @Injectable()
 export class BashSandbox extends fromCordis(ShellExecutor, SandboxBashExecutor) {
-  subprocess = inject(Subprocess);
+  subprocess = inject(SubprocessRuntime);
 
-  sandbox = inject(Sandbox);
+  sandbox = inject(SandboxProvider);
 
-  sandboxPolicy = inject(SandboxPolicy);
+  sandboxPolicy = inject(SandboxPolicyService);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

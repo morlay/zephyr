@@ -23,7 +23,7 @@ import {
   provideWeb,
 } from "@morlay/zephyr-app/testing";
 import { TypertGateway } from "../../typert/gateway.contract.ts";
-import { RemoteQuestions } from "../remote-questions.contract.ts";
+import { RemoteQuestions } from "@morlay/zephyr-app/contract";
 /** 一条要答复的请求（本 spec 只用到这一样）。 */
 const QUESTION = { questions: [{ id: "q1", question: "继续吗？" }] };
 /** 起好的宿主。 */
@@ -64,7 +64,7 @@ function clientOf(port: number) {
     () =>
       ({
         openWebSocket: (path: string) => new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-      }) as never,
+      }),
     fetchOf,
   );
 }

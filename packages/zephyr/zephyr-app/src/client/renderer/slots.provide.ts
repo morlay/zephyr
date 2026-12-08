@@ -6,9 +6,9 @@
 import { createSlotRenderer } from "@deepseek-ai/dsh-client-ui-renderer/src/client/scoped-slots.tsx";
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { Injectable, provide, inject, type OnInit } from "@morlay/zephyr";
-import { SlotLedger } from "./slot-ledger.contract.ts";
+import { SlotLedger } from "@morlay/zephyr-app/contract";
 import { Slots } from "./slots.contract.ts";
-import { SlotScopes } from "./slot-scopes.contract.ts";
+import { SlotScopes } from "@morlay/zephyr-app/contract";
 import { SlotsDefault, SlotsRegistry } from "./slots.service.ts";
 import { UiRendererDefault } from "./ui-renderer.service.ts";
 
@@ -31,7 +31,7 @@ export class SlotLedgerDefault extends SlotLedger {
 
   declared(name: string): boolean {
     // 声明查上游 `spec`（同一份事实，不另建台账）。
-    return this.slots.spec(name as never) !== undefined;
+    return this.slots.spec(name) !== undefined;
   }
 }
 

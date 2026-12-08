@@ -5,10 +5,10 @@
 // 而那段声明要靠下面这行空导入才进 program——发布出去的 `.d.mts` 里没有这条链，消费方解析不到。
 // 空导入只为把上游的 `declare module` 扩展带进 program（运行期零边）：我们已声明的宿主侧
 // `@deepseek-ai/dsh-api-remote-access` import 了那个包的类型，于是增强落在这个 program 里。
-import type {} from "@deepseek-ai/dsh-api-remote-access";
+
 import type { Context } from "@morlay/zephyr";
-import type { AssertCoveredStrict, AssertTrue } from "../contract-coverage.ts";
-import { WebServer } from "./web-server.contract.ts";
+import type { AssertCoveredStrict, AssertTrue } from "@morlay/zephyr-app/contract";
+import { WebServer } from "@morlay/zephyr-app/contract";
 
 /** 上游 `webServer` 服务的面（契约 `WebServer` 是它的投影）。 */
 type UpstreamWebServer = Context["webServer"];
@@ -22,7 +22,7 @@ type UpstreamWebServer = Context["webServer"];
  *   `frontend-static` / `webworker-runtime` 是它的消费者，两者都不在我们的装配里）；
  * - `renderIndex`：= `applyIndexTaps(renderIndexInjections(html, injections))`，依赖上面那条与上游
  *   `renderIndexInjections`；
- * - `readResource`：resource 型路由（`WebResourceRoute` / `WebResource`）整条不在 `route.types.ts` 里，
+ * - `readResource`：resource 型路由（`WebResourceRoute` / `WebResource`）整条不在契约面的 `WebRoute` 里，
  *   单独补一个方法只能返回假 `Response`。
  *
  * 我们这条链的 index 由 `serve-static` 直接给静态文件（不跑注入表、不跑 tap），`applyIndexTaps` /

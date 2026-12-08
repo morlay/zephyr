@@ -1,10 +1,11 @@
 // 沙箱策略：上游 `SandboxPolicyService` 经 `fromCordis` 接管。
-import { SandboxPolicyService } from "@deepseek-ai/dsh-sandbox-policy";
+// 契约类名与上游那个类同名（都叫 `SandboxPolicyService`）：上游那份按 `Upstream` 前缀取，契约是令牌。
+import { SandboxPolicyService as UpstreamSandboxPolicyService } from "@deepseek-ai/dsh-sandbox-policy";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { AppEnv } from "@morlay/zephyr-app";
 import { SessionProjectionStore } from "@morlay/dsh-session";
-import { SandboxPolicy, type SandboxMode } from "./contract/index.ts";
+import { SandboxPolicyService, type SandboxMode } from "@morlay/dsh-sandbox/contract";
 
 /** 沙箱的策略输入：部署默认模式与 `workspace-write` 的兜底根。 */
 export interface SandboxConfig {
@@ -20,7 +21,7 @@ export interface SandboxConfig {
 }
 
 @Injectable()
-export class SandboxPolicyDefault extends fromCordis(SandboxPolicy, SandboxPolicyService) {
+export class SandboxPolicyDefault extends fromCordis(SandboxPolicyService, UpstreamSandboxPolicyService) {
   sessionProjections = inject(SessionProjectionStore);
 
   /**
