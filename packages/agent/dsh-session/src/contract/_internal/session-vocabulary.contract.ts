@@ -39,6 +39,9 @@ export type {
 } from "@deepseek-ai/dsh-session-query/types";
 export type { SessionObservation, SessionObservationOptions } from "@deepseek-ai/dsh-session-query";
 
+// 数据面词汇：观测交出去的只读数据面（`SessionObservation.data`）与 fork 的入参。
+export type { ReadonlySessionData, SessionForkOptions } from "@deepseek-ai/dsh-session-data";
+
 // 投影面（`SessionProjections` / `SessionProjectionCache` 的入参与快照）。
 export type {
   ProjectionCheckpoint,
