@@ -52,17 +52,22 @@
   },
   "dependencies": {
     "@morlay/dsh-fs": "workspace:^",
+    "@morlay/dsh-attachment": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
     "@morlay/dsh-setting": "workspace:^",
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-fs-local": "workspace:^",
+    "@deepseek-ai/dsh-llm": "workspace:^",
+    "@deepseek-ai/dsh-subagent": "workspace:^",
+    "@deepseek-ai/dsh-working-directory": "workspace:^",
     "@morlay/dsh-auth": "workspace:^",
-    "@morlay/dsh-session": "workspace:^"
+    "@morlay/dsh-session": "workspace:^",
+    "vitest": "5.x"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-timer": "workspace:^",
     "@deepseek-ai/dsh-agent": "workspace:^",
     "@deepseek-ai/dsh-agent-default-model": "workspace:^",

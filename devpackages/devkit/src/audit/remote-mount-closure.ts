@@ -1,0 +1,340 @@
+// `remote.<组>` 的**读 ↔ 挂**闭合：两条互为反面的判据，跨包、全仓。
+//
+// ① 有人按名字读 `remote.<组>`，就必须有人挂那一组 —— 漏挂的症状是装配期
+//    `既没交 deps、也不在 store 里的依赖：remote.job`，或者运行期 `remote.subagents is not mounted yet`。
+// ② 每个 `$mount(remoteDescriptorsOf(<契约>))` 的组名，都要在「谁在读这个名字」的清单里 —— 这层看起来像
+//    多余（转发根本不经过它），但它的职责是 `publishNamespace`：把 `remote.<组>` 注册成 cordis 服务名，
+//    给**按名字读**的消费方。那些消费方在 `vendor/**` 里、以 `inject: ['remote.job']` 这类字符串写在数组里，
+//    `rg` 很难搜到，于是很容易被判成「没有消费方」删掉 —— 删了立刻报上面那句装配期错误（实测）。
+//
+// 读法（消费方）三种形态都算：`inject: ['remote.x']`、`whenNamespace("x")`、`remoteNamespaceOf(remote, "x")`。
+// 挂法两种：我们自己的 `$mount(remoteDescriptorsOf(<契约>))`（组名从契约的 `@RemoteGroup` 读）、
+// 以及挂**上游贡献**的（`$mount(SESSION_CONTROLLER_REMOTE)` 这类，组名静态看不出，走白名单 + 证据）。
+//
+// **为什么是工具（audit 规则），不是包内用例**：判据跨包（扫 `packages/**` 全部承载者），把它放进任何一个
+// 单包的 `__tests__` 都会让那个包的 `just test` 绿红取决于别的包的状态 —— 局部不闭环。用户裁决原话：
+// 「这种测试边界错误了吧，没办法保证局部闭环」。归属与 CI 时序见
+// `devpackages/devkit/.agents/adrs/20261202-跨包判据归audit不归包内用例.md`。
+//
+// **两条判据共用一次扫描**：整树 `readdir` + 逐文件 `readFile` 只做一遍，两条判据在内存里各取所需。
+// 剪枝（`SKIPPED_DIRS`）与并发上限（`READ_CONCURRENCY`）是为性能定的，不是可选项：
+// 递归列举不跳目录会把判据从毫秒级拖成分钟级。
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative } from "node:path";
+import { parse } from "oxc-parser";
+import { declaredGroupOf } from "./endpoint-file-names.ts";
+import { isAstNode, propertyOf, stringOf } from "../shape.ts";
+
+/**
+ * 挂**上游贡献**的组名（静态看不出，必须写清证据）。
+ *
+ * 这些组的 descriptor 来自上游（`TYPERT_REMOTE` 产物），不是我们的契约，所以扫源码推不出组名。
+ * 白名单里每一项都要能指到「哪一行的哪个 `$mount`」。
+ */
+export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
+  session:
+    "dsh-session 的 client 行 `$mount(SESSION_CONTROLLER_REMOTE)`（上游 session-controller）",
+  llm: "dsh-agent 的 ui 行 `$mount(TYPERT_REMOTE)`（`llm.endpoint.client.ts`，上游 `@deepseek-ai/dsh-llm/remote`；消费方是上游设置页的 `inject: ['remote.llm']`）",
+  agentTeams: "dsh-agent-team 的 ui 行自己挂上游那份（`agent-team.ui.ts` 的 onInit：先挂面再装行）",
+};
+
+/** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
+export const CONSUMERS: Readonly<Record<string, string>> = {
+  job: "上游 jobs-client（inject: remote.job）",
+  subagents: "dsh-conversation 的 remote-session（whenNamespace: subagents）",
+  sessionReferenceResolver: "上游 ui-reference（remote.sessionReferenceResolver）",
+  commands: "上游 ui-commands（remote.commands）",
+  workspaceFiles:
+    "上游 ui-sidebar-documentpreview / ui-open-in-app（inject: remote.workspaceFiles）",
+  workspace: "上游 ClientWorkspaceModel 与我们的 workspace-controller（remote.workspace）",
+  terminal: "我们的终端消费方（remote.terminal.attach）",
+};
+
+/**
+ * 扫描时**整棵不进的目录**：产物（`node_modules` / `dist` / `target`）与测试自己（`__tests__`）。
+ *
+ * 这是 `readdir(recursive)` 做不到的剪枝：递归列举不会跳目录，走进去会把判据从毫秒级拖成分钟级。
+ */
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
+  "node_modules",
+  "dist",
+  "target",
+  "__tests__",
+]);
+
+/** 读文件的并发上限：串行读上千个文件是这条判据唯一会超预算的原因。 */
+export const READ_CONCURRENCY = 32;
+
+/** 一份待判的源文件（读盘那一步在 {@link scanRemoteMountClosure}，判据只吃文本）。 */
+export interface RemoteMountSource {
+  /** 仓库相对路径（`/` 分隔）。 */
+  readonly file: string;
+  /** 源码全文。 */
+  readonly source: string;
+}
+
+/** 一处 `$mount(remoteDescriptorsOf(<契约类>))`。 */
+export interface MountSite {
+  /** 出现这处挂载的文件（排错用）。 */
+  readonly file: string;
+  /** 契约类名；组名要靠契约表解析（类与挂载点可能不在同一个文件）。 */
+  readonly cls: string;
+}
+
+/** 一条不合规。 */
+export interface RemoteMountViolation {
+  /**
+   * `read-without-mount`：有人按名字读、没人挂；`mount-without-reader`：挂了但没登记谁在读；
+   * `unresolved-contract`：挂载点的契约没有 `@RemoteGroup({ name })`；
+   * `dead-judgment`：一个挂载点都没扫到（判据自己失效，**不许当通过**）。
+   */
+  readonly kind:
+    | "read-without-mount"
+    | "mount-without-reader"
+    | "unresolved-contract"
+    | "dead-judgment";
+  /** 涉及的组名（`dead-judgment` 为空串）。 */
+  readonly group: string;
+  /** 证据文件（挂载点 / 契约所在的文件；读者无文件可指时为空串）。 */
+  readonly file: string;
+  /** 一句人话（报告直接打这一行）。 */
+  readonly detail: string;
+}
+
+/** 一次判定的结果。 */
+export interface RemoteMountReport {
+  /** 扫了多少份源文件。 */
+  readonly files: number;
+  /** 挂出来的组名（升序）。 */
+  readonly mounted: readonly string[];
+  /** 按名字读的组名（升序）。 */
+  readonly readers: readonly string[];
+  /** 不合规的那些（按 kind → group 升序）。 */
+  readonly violations: readonly RemoteMountViolation[];
+}
+
+/**
+ * 递归列目录下的 `.ts`（剪掉 {@link SKIPPED_DIRS}）。
+ * @param dir 目录绝对路径。
+ * @returns 文件的绝对路径。
+ */
+async function sourceFilesOf(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      if (SKIPPED_DIRS.has(entry.name)) return [];
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return await sourceFilesOf(path);
+      return entry.name.endsWith(".ts") ? [path] : [];
+    }),
+  );
+  return nested.flat();
+}
+
+/**
+ * 按上限并发地跑 `fn`（保序）。
+ * @param items 待处理的项。
+ * @param limit 同时在跑的上限。
+ * @param fn 每一项的处理。
+ * @returns 与 `items` 同序的结果。
+ */
+export async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next;
+        next += 1;
+        const item = items[index];
+        if (item === undefined) continue;
+        results[index] = await fn(item);
+      }
+    }),
+  );
+  return results;
+}
+
+/**
+ * 一份源码里「类名 → 组名」的对应（`@RemoteGroup({ name })` 声明在契约类上）。
+ *
+ * 用 AST 而不是字面正则：装饰器多一个字段（`TypertRemote` / `loadTypertRemote`）或换行写，正则就全扫不到，
+ * 而症状是「按名字读的组没人挂」这种**指向别处**的红。
+ * @param file 仓库相对路径（`oxc` 按它认方言）。
+ * @param source 源码。
+ * @returns 类名与组名（按出现顺序）。
+ */
+async function contractGroupsIn(
+  file: string,
+  source: string,
+): Promise<readonly (readonly [string, string])[]> {
+  const { program } = await parse(file, source);
+  const found: (readonly [string, string])[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (!isAstNode(node)) return;
+    if (node.type === "ClassDeclaration") {
+      const name = stringOf(propertyOf(node, "id"), "name");
+      const group = declaredGroupOf(propertyOf(node, "decorators"));
+      if (name !== undefined && group !== "") found.push([name, group]);
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "type" || key === "parent") continue;
+      visit(value);
+    }
+  };
+  visit(program);
+  return found;
+}
+
+/** 一次判定的中间结果：两条判据各取所需。 */
+interface SourceFacts {
+  /** 契约类名 → 组名。 */
+  readonly contractGroups: ReadonlyMap<string, string>;
+  /** `$mount(remoteDescriptorsOf(<契约类>))` 的每一处。 */
+  readonly mountSites: readonly MountSite[];
+  /** 按名字读 `remote.<组>` 的组名。 */
+  readonly readers: ReadonlySet<string>;
+}
+
+/**
+ * 收齐判据要的全部事实（一次遍历，两条判据共用）。
+ * @param sources 待判的源文件。
+ * @returns 契约表、挂载点、读者。
+ */
+async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFacts> {
+  const contractGroups = new Map<string, string>();
+  const readers = new Set<string>();
+  const mountSites: MountSite[] = [];
+  for (const { file, source } of sources) {
+    // 组名从 AST 取；只有提到 `@RemoteGroup` 的文件才值得解析（全仓一千多份，契约一百来份）。
+    if (source.includes("@RemoteGroup")) {
+      for (const [cls, group] of await contractGroupsIn(file, source))
+        contractGroups.set(cls, group);
+    }
+    // 消费方的三种读法。只认「按名字读服务」的字符串：`Symbol("remote.next")` 这类描述不是服务名
+    // （排除掉，否则假红）。
+    for (const match of source.matchAll(/(?<!Symbol\()['"]remote\.(\w+)['"]/g)) {
+      if (match[1] !== undefined) readers.add(match[1]);
+    }
+    for (const match of source.matchAll(/whenNamespace\(['"](\w+)['"]\)/g)) {
+      if (match[1] !== undefined) readers.add(match[1]);
+    }
+    for (const match of source.matchAll(/remoteNamespaceOf\([^,]+,\s*['"]([\w.]+)['"]\)/g)) {
+      if (match[1] !== undefined) readers.add(match[1]);
+    }
+    for (const match of source.matchAll(/\$mount\(remoteDescriptorsOf\((\w+)\)/g)) {
+      const cls = match[1];
+      if (cls !== undefined) mountSites.push({ file, cls });
+    }
+  }
+  return { contractGroups, mountSites, readers };
+}
+
+/**
+ * 把挂载点解析成组名。
+ * @param facts 事实。
+ * @returns `mounted` 是挂出来的组名；`unresolved` 是契约上没有 `@RemoteGroup({ name })` 的那些（**不能当通过**）。
+ */
+function mountedOf(facts: SourceFacts): { mounted: Set<string>; unresolved: MountSite[] } {
+  const mounted = new Set<string>();
+  const unresolved: MountSite[] = [];
+  for (const site of facts.mountSites) {
+    const group = facts.contractGroups.get(site.cls);
+    if (group === undefined) unresolved.push(site);
+    else mounted.add(group);
+  }
+  return { mounted, unresolved };
+}
+
+/**
+ * 判一组源文件的「读 ↔ 挂」闭合（两条判据，互为反面）。
+ *
+ * 自检也在这里：一个挂载点都没扫到时返回 `dead-judgment`——剪枝剪坏了必须红，不许静默通过。
+ * @param sources 待判的源文件。
+ * @returns 挂出来的组、按名字读的组，以及不合规的那些。
+ */
+export async function findRemoteMountViolations(
+  sources: readonly RemoteMountSource[],
+): Promise<RemoteMountReport> {
+  const facts = await factsOf(sources);
+  const { mounted, unresolved } = mountedOf(facts);
+  const violations: RemoteMountViolation[] = [];
+  // 判据 ①：读了没挂。上游贡献的那几个组静态看不出，靠白名单；其余一律要有我们的 `$mount`。
+  const known = new Set([...mounted, ...Object.keys(UPSTREAM_MOUNTED)]);
+  for (const group of facts.readers) {
+    if (known.has(group)) continue;
+    violations.push({
+      kind: "read-without-mount",
+      group,
+      file: "",
+      detail:
+        "有人按名字读 `remote." +
+        group +
+        "`，但没有任何 client 行 `$mount` 它（装配期会报「不在 store 里的依赖」）",
+    });
+  }
+  // 判据 ② 的前置：挂载点的契约必须声明组名，否则组名推不出来，判据会在这一步瞎掉。
+  for (const site of unresolved) {
+    violations.push({
+      kind: "unresolved-contract",
+      group: "",
+      file: site.file,
+      detail:
+        "挂载点的契约没有 `@RemoteGroup({ name })`：" + site.cls + "（组名推不出来，判据失效）",
+    });
+  }
+  // 判据 ②：挂了没人读。剪枝剪到扫不到任何挂载点时下面那句天然为空 —— `dead-judgment` 才是「判据没失效」的证据。
+  if (mounted.size === 0) {
+    violations.push({
+      kind: "dead-judgment",
+      group: "",
+      file: "",
+      detail: "一个 `$mount(remoteDescriptorsOf(…))` 挂载点都没扫到：判据失效，别当通过",
+    });
+  }
+  for (const group of mounted) {
+    if (CONSUMERS[group] !== undefined) continue;
+    violations.push({
+      kind: "mount-without-reader",
+      group,
+      file: "",
+      detail:
+        "组挂了 `$mount`（发布 `remote." +
+        group +
+        "`）但没写清谁在读：登记到 `CONSUMERS`（每条都要能指名道姓）",
+    });
+  }
+  violations.sort((left, right) =>
+    left.kind === right.kind
+      ? left.group.localeCompare(right.group)
+      : left.kind.localeCompare(right.kind),
+  );
+  return {
+    files: sources.length,
+    mounted: [...mounted].sort(),
+    readers: [...facts.readers].sort(),
+    violations,
+  };
+}
+
+/**
+ * 扫一遍 `packages/**`，判「`remote.<组>` 的读 ↔ 挂」闭合。
+ * @param root 仓库根（绝对路径）。
+ * @returns 判了多少份源文件，以及不合规的那些。
+ */
+export async function scanRemoteMountClosure(root: string): Promise<RemoteMountReport> {
+  const files = await sourceFilesOf(join(root, "packages"));
+  const sources = await mapLimit(files, READ_CONCURRENCY, async (file) => ({
+    file: relative(root, file).split("\\").join("/"),
+    source: await readFile(file, "utf8"),
+  }));
+  return await findRemoteMountViolations(sources);
+}
