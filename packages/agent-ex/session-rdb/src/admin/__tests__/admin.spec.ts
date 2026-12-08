@@ -1,7 +1,8 @@
 // 管理面的非 wire 行为：整理（回收孤儿 + 重算统计 + VACUUM）、归档标记、删除的三条拒绝理由，
 // 以及整理 / 删除 / flush 三个动作的可观测结果（停写不变量、重算报告、真屏障）。
 import { join } from "node:path";
-import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
+import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
+import { SessionId, SessionLogOffset, type SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
@@ -235,7 +236,19 @@ describe("管理面", () => {
     const persistence = harness.app.get(SessionPersistence);
     // 先按 cwd=/a 落一份，再用同名 cwd=/b 的 live 会话触发 id 冲突：这个会话的持久化是终态失败。
     await seed(harness, "broken", "/a");
-    const session = await harness.createSession(SessionId("broken"), { meta: { cwd: "/b" } });
+    // 走 `sessionData.create` 的会话在建那一刻就拿到写句柄（存在性检查也在那一步做），撞 id 会直接抛
+    // `SessionAlreadyExistsError`，到不了「句柄初始化失败」这条失败态；所以这里用上游为「把已读日志折成数据」
+    // 留的那条路（`ArraySessionData`）造 live 会话：没有写句柄，announce 时 `ensureHandle` 才去比对库里的行。
+    const log = checkSessionLog(
+      SessionId("broken"),
+      meta("broken", "/b"),
+      [],
+      SessionLogOffset(0),
+      "snapshot",
+    );
+    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    harness.sessionStore.enter(session);
+    harness.sessionStore.announce(session);
     // 这一条会等句柄创建失败（失败态在这里定下来）。
     await expect(harness.sessionStore.flush(session)).rejects.toThrow(/different cwd/);
 
