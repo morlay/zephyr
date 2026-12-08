@@ -21,6 +21,7 @@ import {
 } from "@morlay/zephyr-app";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideLlmEndpoint } from "@morlay/dsh-agent/server";
+import { provideAgentPresetsEndpoint } from "@morlay/dsh-agent/server";
 import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
@@ -334,6 +335,8 @@ function agentProviders(): ProviderEntry[] {
     // 上游的 native 行与之在同一个 scope 上互斥（`setExecutor` 抛 "Only one tool executor may be
     // registered in each scope"），所以在这里剔掉。执行器选择的语义归 `@morlay/dsh-agent-loop`。
     ...provideAgent(),
+    // agentPresets 组的 wire 行：它按上游名读 provideAgent() 那一行发布的 roster。
+    ...provideAgentPresetsEndpoint(),
     ...provideCommand(),
     // 执行器只有一个：本部署选 PTC，剔掉 native 那条。
     ...provideAgentLoop(without(ToolExecutorNative)),
