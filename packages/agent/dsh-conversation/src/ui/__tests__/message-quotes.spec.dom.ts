@@ -40,7 +40,7 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
 async function boot(withRow: boolean): Promise<Slots> {
   const app = await bootstrapApplication({
     providers: [
-      // 真 client 链（`Slots` / `Locale` / `Remote` 都是真实现）：本 spec 只换传输
+      // 真 client 链（`Slots` / `Locale` / `RemoteClient` 都是真实现）：本 spec 只换传输
       // （装配期可能有人 `$on`，换掉才不会有 socket 噪音）。
       ...provideClientChain(configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" })),
       // `ui-theme` 在 apply 期同步读 `configForms`：顺序由装配面写出来。
@@ -100,7 +100,7 @@ function probeRoot(
  * @param name - 位置 key。
  * @returns 每个注册项的 `key`。
  */
-function keysOf(slots: Slots, name: string): (string | undefined)[] {
+function keysOf(slots: Slots, name: Parameters<Slots["entries"]>[0]): (string | undefined)[] {
   return slots.entries(name).map((entry) => entry.options.key);
 }
 

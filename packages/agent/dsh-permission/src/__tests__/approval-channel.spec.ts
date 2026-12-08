@@ -1,13 +1,15 @@
 // 批准**通道**的装配判据：装上权限域之后，沙箱升级请求不再停在「没有批准服务」，而是真的进了
-// 本仓的 `ApprovalService`（`ctx.approval`）——它是被工具行按名字读到的，不是上游工具自带的。
+// 本仓的 `Approval`（`ctx.approval`）——它是被工具行按名字读到的，不是上游工具自带的。
 //
-// 这条用例不需要 UI 应答者，也不需要开 turn：`ApprovalService.request` 在 turn 之外**拒绝**（审计对
+// 这条用例不需要 UI 应答者，也不需要开 turn：`Approval.request` 在 turn 之外**拒绝**（审计对
 // 必须落在 turn 内），所以执行以拒绝结束、命令一条没跑。这正是「有通道但此刻不能问」的 fail-closed。
 import { ToolCallId } from "@morlay/dsh-agent/server";
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
-import { AgentDirectory, provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
@@ -60,7 +62,7 @@ describe("沙箱升级走的批准通道", () => {
     { timeout: 30_000 },
     async ({ appEnv }) => {
       const app = await boot(appEnv);
-      const { agent } = await app.get(AgentDirectory).create({
+      const { agent } = await app.get(Agents).create({
         sessionId: SessionId("approval-channel"),
         meta: { cwd: appEnv.values.dataDir },
       });

@@ -26,11 +26,11 @@ import {
   provideClientChain,
   provideClientConnection,
   provideTheme,
-  RemoteDefault,
+  RemoteClient,
   Slots,
   muxTransport,
 } from "@morlay/zephyr-app/ui";
-import { CommandUiRuntime } from "@morlay/dsh-command/ui";
+import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "../../contract/index.ts";
 import { provideSessionsStore } from "../sessions.provide.ts";
@@ -38,6 +38,7 @@ import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
 import { SubagentsEndpointClient } from "@morlay/dsh-agent/ui";
+import { ModelsEndpoint } from "@morlay/dsh-setting/endpoint";
 import { closeMux, serveMux } from "./support/mux-serve.ts";
 import { request as httpRequest } from "node:http";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
@@ -144,8 +145,11 @@ class ConnectionReset extends EventEmitter {
  */
 @Injectable()
 class SocketTransport {
-  /** 换装点是 `RemoteDefault` 自己的方法（契约不列它）：按实现类注入，不靠断言。 */
-  private readonly remote = inject(RemoteDefault);
+  /**
+   * 换装点（`useTransport`）只在实现类上（契约不列它）：注入**契约**，按实现面读那一个方法。
+   * 读不到就当场抛——换装失败的症状是"第一条 `session/control` 走的是默认传输"，很难从结果反推。
+   */
+  private readonly remote = inject(RemoteClient);
 
   private readonly connection = inject(ClientConnection);
 
@@ -157,7 +161,13 @@ class SocketTransport {
 
   onInit(): void {
     const origin = this.options.origin;
-    this.remote.useTransport(
+    const remote = this.remote;
+    const useTransport: unknown = Reflect.get(remote, "useTransport");
+    if (typeof useTransport !== "function") {
+      throw new Error("RemoteClient 的实现缺 useTransport：provideClientRemote() 换掉了实现？");
+    }
+    useTransport.call(
+      remote,
       muxTransport(
         () => this.connection,
         (input, init) => httpPost(`${origin}${new URL(String(input), origin).pathname}`, init),
@@ -266,6 +276,8 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         },
       ],
     }));
+    // 模型目录组（`models`）与旧入口都登记：前者是 alpha.3 起上游那一行真正读的那个。
+    handlers.register("models/catalog", async () => CATALOG);
     handlers.register("session/modelCatalog", async () => CATALOG);
     handlers.register("session/selectModel", async (args: Record<string, unknown>) => {
       const provider = stringFieldOf(args.request, "provider") ?? "";
@@ -314,7 +326,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         ConnectionReset,
         ...provideSessionsStore(),
         {
-          provide: CommandUiRuntime,
+          provide: CommandUiClient,
           useFactory: () => ({
             register: () => () => {},
             decorate: () => () => {},
@@ -324,6 +336,9 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         // 座位的目录服务 inject `remote.subagents`（alpha.3 起子代理也能换模型）：这个名字要靠
         // `SubagentsEndpointClient` 挂上组（真装配里在 `conversation-ui.provide.ts`）。
         SubagentsEndpointClient,
+        // `models` 组的宿主实例：`RemoteGroupsClient` 只扫**已装配的实例**（没有它这一组挂不上，
+        // 上游那一行停在待激活、座位不注册）。
+        { provide: ModelsEndpoint, useValue: new ModelsEndpoint() },
         ModelSelectionSlots,
       ],
       timeoutMs: 20_000,

@@ -12,10 +12,11 @@
  * 各包自己的 spec 装不出这个问题（它们只装自己那几行），所以在**本包自己那份整装**上判
  * （清单见 `./support/host.ts`，与 apps 的那份等价但只含本包的依赖域）。
  */
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
-import { SessionStore } from "@morlay/dsh-session";
+import { SessionId } from "@morlay/dsh-session/contract";
 import { describe, test } from "@morlay/dsh-conversation/testing";
 import { mountConversationHost } from "./support/host.ts";
 
@@ -34,10 +35,10 @@ describe("整包装配下建会话", { timeout: 180_000 }, () => {
 
     // 直接走 `AgentLoop.create`：撞名发生在**建 agent** 那一步（上游 `file-reference-local` 在
     // `agent.ctx.inject(...)` 里注册 prompt 段落），与 wire 上的准入策略无关。
-    const store = app.get(SessionStore);
     const loop = app.get(AgentLoop);
     const spawn = async (): Promise<void> => {
-      const id = store.prepare().id;
+      // 会话身份由调用方铸（上游 0.2.3 去掉了 `sessions.prepare()`：它只做「预留一个 id」）。
+      const id = SessionId(`session-create-${randomUUID()}`);
       await loop.create(
         id,
         { provider: "deepseek-official", model: "deepseek-flash" },

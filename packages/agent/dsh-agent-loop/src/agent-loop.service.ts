@@ -4,12 +4,12 @@ import { AgentScopedRows } from "@morlay/dsh-agent/contract";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Llm } from "@morlay/dsh-agent/contract";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionProjectionStore } from "@morlay/dsh-session";
-import { ToolRegistry } from "@morlay/dsh-agent";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
-import { AgentDirectory } from "@morlay/dsh-agent/contract";
-import { SystemPrompt } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { SystemPrompt } from "@morlay/dsh-agent/contract";
 /** 上游 `AgentSetup`：`(agentCtx, agent) => commit | void`（从工厂签名派生，不另引一份上游类型）。 */
 type AgentSetup = NonNullable<Parameters<AgentLoopService["createAgent"]>[1]["setup"]>;
 /** 包装位置：上游实例上这两个方法（`mount()` 的返回值按它们收窄）。 */
@@ -66,12 +66,12 @@ function isInstallContext(value: object): value is Context {
 
 @Injectable()
 export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
-  agents = inject(AgentDirectory);
-  sessions = inject(SessionStore);
+  agents = inject(Agents);
+  sessions = inject(Sessions);
   llm = inject(Llm);
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
   systemPrompt = inject(SystemPrompt);
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
   /** per-agent 装配的装行能力：声明了 scope 的行（`@AgentScoped()`）由它在每个 agent 的 scope 里装。 */
   private readonly scopedRows = inject(AgentScopedRows);
   override async onInit(ctx: Context): Promise<void> {

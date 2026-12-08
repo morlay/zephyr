@@ -1,16 +1,19 @@
 // `commands` 组的 wire 值 → 契约形状：客户端形态**唯一的解码点**。
 //
 // 为什么要有这一层：`RemoteTransport.invoke` 的返回面是 `unknown`（载荷编解码归载具），而契约声明的是
-// `CommandListValue` / `CommandExecuteValue`——两者之间不做 `as`，按字段判过再交出去（判不过就抛，
+// 上游词汇 `CommandDescriptor[]` / `CommandExecution`——两者之间不做 `as`，按字段判过再交出去（判不过就抛，
 // 让形状漂移在调用点炸，而不是在消费方拿着 `undefined` 继续跑）。
 //
-// 品牌（`definitionId` / `commandId` / `sourceEventSeq`）走上游自己的铸造函数，不另写 `as`。
-import { CommandDefinitionId } from "@deepseek-ai/dsh-commands";
-import type { CommandInputDescriptor, CommandResult } from "@deepseek-ai/dsh-commands/types";
+// 品牌（`definitionId` / `commandId` / `sourceEventSeq`）只从各域的**契约面**取（`./contract`）：
+// 上游把铸造器放在宿主包根上，这里值引一次就把宿主运行时拖进浏览器 bundle。
+import type {
+  CommandDescriptor,
+  CommandExecution,
+  CommandInputDescriptor,
+  CommandResult,
+} from "@deepseek-ai/dsh-commands/types";
+import { commandDefinitionIdOf, commandIdOf } from "@morlay/dsh-command/contract";
 import { SessionSeq } from "@morlay/dsh-session/contract";
-// 品牌铸造直连上游 `brand.ts` 子路径（只 type import `Branded`、运行期恒等，前端安全）。
-import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
-import type { CommandEntry, CommandExecuteValue } from "@morlay/dsh-command/contract";
 
 /**
  * 判一张普通表（非 `null`、非数组）。
@@ -38,7 +41,7 @@ function fieldOf(value: unknown, key: string): unknown {
  * @returns 目录（未知会话时是空数组）。
  * @throws 不是数组、或有条目形状不对时。
  */
-export function commandListOf(value: unknown): readonly CommandEntry[] {
+export function commandListOf(value: unknown): readonly CommandDescriptor[] {
   if (!Array.isArray(value)) throw new Error("commands/list 的返回值不是数组");
   return value.map((entry: unknown, index) => commandEntryWireOf(entry, index));
 }
@@ -49,7 +52,7 @@ export function commandListOf(value: unknown): readonly CommandEntry[] {
  * @param index - 它在数组里的位置（报错用）。
  * @returns 契约形状的条目。
  */
-function commandEntryWireOf(value: unknown, index: number): CommandEntry {
+function commandEntryWireOf(value: unknown, index: number): CommandDescriptor {
   const name = fieldOf(value, "name");
   const description = fieldOf(value, "description");
   if (typeof name !== "string" || typeof description !== "string") {
@@ -61,7 +64,7 @@ function commandEntryWireOf(value: unknown, index: number): CommandEntry {
     name,
     description,
     ...(typeof definitionId === "string"
-      ? { definitionId: CommandDefinitionId(definitionId) }
+      ? { definitionId: commandDefinitionIdOf(definitionId) }
       : {}),
     ...(input === undefined ? {} : { input: commandInputOf(input, index) }),
   };
@@ -89,13 +92,13 @@ function commandInputOf(value: unknown, index: number): CommandInputDescriptor {
  * @returns 契约形状的结果。
  * @throws 形状不对时（没有配对 id 或结果不是判别式联合的一支）。
  */
-export function commandExecuteOf(value: unknown): CommandExecuteValue {
+export function commandExecuteOf(value: unknown): CommandExecution {
   const commandId = fieldOf(value, "commandId");
   const result = fieldOf(value, "result");
   if (typeof commandId !== "string") {
     throw new Error("commands/execute 的返回值缺 commandId（生命周期配对 id）");
   }
-  return { commandId: CommandId(commandId), result: commandResultOf(result) };
+  return { commandId: commandIdOf(commandId), result: commandResultOf(result) };
 }
 
 /**

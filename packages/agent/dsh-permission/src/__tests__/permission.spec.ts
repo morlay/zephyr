@@ -1,5 +1,5 @@
 /**
- * permission 域的真装配：真 `UserQuestionService` + 真投影注册表，只要求临时目录之外无外部依赖。
+ * permission 域的真装配：真 `UserQuestions` + 真投影注册表，只要求临时目录之外无外部依赖。
  *
  * 行为断言落在 `ask` 的**本地校验**上（不需要 UI 应答者，也不联网）：
  * 空问题清单被拒、声明的 approve 不属于本题选项被拒、已取消的请求立刻以取消结束。
@@ -9,7 +9,7 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { UserQuestionService } from "../contract/user-question-service.contract.ts";
+import { UserQuestions } from "../contract/user-questions.contract.ts";
 import { UserQuestionQueueDefault } from "../user-question-queue.service.ts";
 
 /** 指向临时目录的运行环境。 */
@@ -33,10 +33,10 @@ async function boot(
 }
 
 describe("permission 域的用户提问", () => {
-  test("装配后 UserQuestionService 可解析", { timeout: 20_000 }, async ({ appEnv }) => {
+  test("装配后 UserQuestions 可解析", { timeout: 20_000 }, async ({ appEnv }) => {
     const { app } = await boot(appEnv);
 
-    const questions = app.get(UserQuestionService);
+    const questions = app.get(UserQuestions);
     expect(typeof questions.ask).toBe("function");
   });
 
@@ -45,7 +45,7 @@ describe("permission 域的用户提问", () => {
     { timeout: 20_000 },
     async ({ appEnv }) => {
       const { app } = await boot(appEnv);
-      const questions = app.get(UserQuestionService);
+      const questions = app.get(UserQuestions);
 
       await expect(questions.ask({ questions: [] })).rejects.toMatchObject({
         name: "UserQuestionError",

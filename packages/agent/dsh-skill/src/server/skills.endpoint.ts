@@ -8,7 +8,7 @@ import { SessionId, SkillsEndpoint } from "@morlay/dsh-session/endpoint";
 import type { SkillListRequest, SkillListValue } from "@morlay/dsh-session/contract";
 import { SkillCatalogHost } from "@morlay/dsh-skill";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 
 /** `skills` 组的宿主实现（组名沿契约基类取）。 */
 @RemoteGroup()

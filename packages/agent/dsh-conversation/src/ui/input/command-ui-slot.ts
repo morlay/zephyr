@@ -7,7 +7,7 @@
 // **放在输入区这一组**：它 `static inject` 的头一项就是 `inputTriggers`，与 `InputTriggerSlot` 同源；
 // 排在它后面（`InputTriggers` 的令牌由那一行提供）。
 import { inject, Injectable, type Context } from "@morlay/zephyr";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 // 上游 ui-commands 的适配基类在 command 域（那边 owning）：本行只补会话侧的注入。
 import { CommandUiRow } from "@morlay/dsh-command/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
@@ -21,7 +21,7 @@ export class CommandUiSlot extends CommandUiRow {
 
   private readonly sessions = inject(SessionController);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly locale = inject(Locale);
 

@@ -6,8 +6,8 @@
 //
 // 转发走 `transport`（我们的组不经过上游 `remote` 的注册表）。
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
-import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { SubagentsEndpoint } from "@morlay/dsh-agent/endpoint";
 
 /**
@@ -19,10 +19,10 @@ function messageOf(value: unknown): string {
   return value instanceof Error ? value.message : String(value);
 }
 /** `subagents` 组的客户端契约实例。 */
-@RemoteClient()
+@RemoteClientDecorator()
 export class SubagentsEndpointClient extends SubagentsEndpoint implements OnInit {
   /** `remote.subagents` 这一面（发布给按名字读的消费方）。 */
-  protected readonly remote = inject(Remote);
+  protected readonly remote = inject(RemoteClient);
 
   /** 传输：转发走它。 */
   protected readonly transport = inject(RemoteTransport);
@@ -33,7 +33,10 @@ export class SubagentsEndpointClient extends SubagentsEndpoint implements OnInit
    */
   async onInit(ctx: Context): Promise<void> {
     try {
-      const dispose = await this.remote.$mount(remoteDescriptorsOf(SubagentsEndpoint));
+      const dispose = await this.remote.$mount({
+        package: "@morlay/dsh-agent",
+        ...remoteDescriptorsOf(SubagentsEndpoint),
+      });
       ctx.effect(() => dispose);
     } catch (error) {
       throw new Error(

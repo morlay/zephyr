@@ -3,7 +3,9 @@
 // 只做这一件事：下游 spec 不必各自 `new CordisContext()` + `new SessionStore(ctx)`。
 // 它**不**装 apps 的清单、也不装 llm / tools / 端点行——那些是各自域的事（要就自己往这个 ctx 上挂）。
 import { CordisContext } from "@morlay/zephyr";
-import { SessionStore } from "@deepseek-ai/dsh-session";
+// 服务面是接口（`@deepseek-ai/dsh-session`），实现类在 `dsh-session-store`：一个取类型、一个取构造器。
+import type { SessionStore as SessionStoreFace } from "@deepseek-ai/dsh-session";
+import { SessionStore } from "@deepseek-ai/dsh-session-store";
 import type { Context } from "@morlay/zephyr";
 
 /**
@@ -13,7 +15,7 @@ import type { Context } from "@morlay/zephyr";
  * 把它们挂到 Context 上，`vendor/**` 不进我们的 program 时读不到。
  */
 export type SessionTestContext = Context & {
-  readonly sessions: SessionStore;
+  readonly sessions: SessionStoreFace;
   get(name: string, strict?: boolean): unknown;
   provide(name: string, value: unknown): () => void;
 };

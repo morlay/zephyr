@@ -7,7 +7,7 @@
 // 实例**自有**字段，所以要拿到注册表就得自己构造实例；登记发生在装配期（provider 的 `onInit`），
 // 撤销随行卸载（`onDispose`）。
 import { inject, Injectable, type Context } from "@morlay/zephyr";
-import { CommandRegistry } from "../command-registry.contract.ts";
+import { Commands } from "../commands.contract.ts";
 import type { CommandContribution } from "./command-contribution.ts";
 
 /**
@@ -51,7 +51,7 @@ function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
 }
 
 /**
- * 把类声明成一条命令贡献：装配期登记进 `CommandRegistry`，行卸载时撤销。
+ * 把类声明成一条命令贡献：装配期登记进 `Commands`（`ctx.commands`），行卸载时撤销。
  *
  * ```ts
  * @Command()
@@ -69,7 +69,7 @@ export function Command(): <T extends CommandClass<CommandContribution>>(target:
     // 再手写一个只转发的构造是冗余的（也会让 `no-useless-constructor` 报红）。
     class CommandProvider extends target {
       /** 注册表：构造期占位，装配期解析（`inject` 只在 Provider 自有的字段生效）。 */
-      private readonly registry = inject(CommandRegistry);
+      private readonly registry = inject(Commands);
 
       /** 这一条的撤销函数：`onDispose` 里调一次，行卸载即从注册表里摘掉。 */
       private release: (() => void) | undefined;

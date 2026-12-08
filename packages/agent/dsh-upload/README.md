@@ -4,8 +4,11 @@
 
 ## 用法
 
-- 导出：`FileUploadStore` 契约（`registerAgentResolver` / `resolve` / `bindPrompt` / `retirePrompt`）与行 `FileUploadStoreDefault`。
-- 装配函数：`provideUpload()`（`./server`）。行的 `deps`：`AgentDirectory` / `AttachmentStore` / `CommandRegistry` / `Connection`。
+- 导出：`FileUploads` 契约（`./contract`：`registerAgentResolver` / `upload` / `uploadStream` / `uploadImageStream` / `resolve` /
+  `bindPrompt` / `retirePrompt`）与行 `FileUploadStoreDefault`（包根）；浏览器半的契约是 `FileUploadClient`
+  （`./contract`，服务名 `fileUpload`），上行是 `./ui` 的 `FileUploadRuntime`。
+- 装配函数：`provideUpload()`（`./server`）。行的 `deps`：`Agents`（`@morlay/dsh-agent/contract`）/ `Attachments`
+  （`@morlay/dsh-attachment/contract`）/ `Commands`（`@morlay/dsh-command/contract`）/ `Connection`（`@morlay/zephyr-app`）。
 - 本包不拥有装配清单，也不登记谁消费这一行（上层装配面负责）。
 
 ## 设计

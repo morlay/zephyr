@@ -24,12 +24,14 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { hasMethods } from "./support/wire.ts";
 import {
-  Setting,
+  SettingDocumentSource,
   SettingSchema,
+  Settings,
   UiSettingsPreferences,
   UiThemeSchema,
   parseToml,
 } from "@morlay/zephyr-app";
+import { SettingDefault } from "../setting.service.ts";
 import { provideSetting } from "../server/setting.provide.ts";
 import { settingsNamespaceOf as ns } from "../setting-view.ts";
 
@@ -104,7 +106,7 @@ interface DescribeValue {
  */
 /** 把 wire 的 `RemoteResult` 解成值（三个端点都包了这层，客户端正是读 `.ok` 再取 `.value`）。 */
 /** 按名字读到的 `settings` 服务面（上游 timeline 就是 `ctx.get("settings")` 这么读它）。 */
-type SettingFace = Pick<Setting, "describe" | "configure">;
+type SettingFace = Pick<Settings, "describe" | "configure">;
 
 /**
  * 这个值够不够当设置服务面：判据只落在本 spec 会调的 `describe` 上。
@@ -190,14 +192,14 @@ function isDescribeValue(value: unknown): value is DescribeValue {
  * @param name - 命名空间名。
  * @returns revision；命名空间不存在时 `-1`。
  */
-function revisionOf(setting: Setting, name: string): number {
+function revisionOf(setting: SettingDefault, name: string): number {
   return setting.describe().find((item) => item.ns === name)?.revision ?? -1;
 }
 
 describe("配置面", () => {
   test("`update` 深合并（保留其余键），`replace` 整段覆盖（不留旧键）", async () => {
     const { app } = await boot();
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
     await setting.update(ns("llm-deepseek"), { a: { b: 1 } });
     await setting.update(ns("llm-deepseek"), { a: { c: 2 } });
     // 写的返回值与上游同签名（`void`）：要视图就读文档（`snapshot` 是用户层，这里没有 schema 可减）。
@@ -208,7 +210,7 @@ describe("配置面", () => {
 
   test("`expectedRevision` 不匹配时抛 `settings/conflict`，`undefined` 表示不校验", async () => {
     const { app } = await boot();
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
     await setting.update(ns("llm-deepseek"), { a: 1 });
     const first = revisionOf(setting, "llm-deepseek");
     await expect(setting.update(ns("llm-deepseek"), { a: 2 }, first - 1)).rejects.toThrow(
@@ -223,7 +225,7 @@ describe("配置面", () => {
   // `snapshot` 是我们多出来的读口（上游没有）；上游那条读法是 `describe`，两条都能读到写进去的值。
   test("`describe` 与 `snapshot` 读得到同一份写", async () => {
     const { app } = await boot();
-    const setting = app.get(Setting);
+    const setting = app.get(SettingDefault);
     await setting.replace(ns("llm-deepseek"), { model: "deepseek-flash" });
     const described = setting.describe().find((item) => item.ns === "llm-deepseek");
     expect(described?.value).toEqual({ model: "deepseek-flash" });
@@ -231,11 +233,21 @@ describe("配置面", () => {
     expect(described?.revision).toBe(revisionOf(setting, "llm-deepseek"));
   });
 
+  // 整份文档读口是**另立的契约**（红线④）：它必须桥接到同一份文档，不能自己攒一份状态。
+  test("`snapshot` 的两个入口（实现类 / 契约）读的是同一份文档", async () => {
+    const { app } = await boot();
+    await app.get(SettingDefault).replace(ns("llm-deepseek"), { model: "deepseek-flash" });
+    const viaContract = app.get(SettingDocumentSource);
+    expect(viaContract.snapshot()).toEqual(app.get(SettingDefault).snapshot());
+    expect(viaContract.snapshot()["llm-deepseek"]).toEqual({ model: "deepseek-flash" });
+    // 整份文档契约上**只有** `snapshot`：投影成员留在生成物那一份（dsh 形态下 `inject(Settings)` 拿的是上游实例）。
+    expect(hasMethods(viaContract, ["describe"])).toBe(false);
+  });
   test("`replace` 后 `snapshot` 读得回，落盘是 TOML（人可读、可手改）", async () => {
     const { app, root } = await boot();
-    await app.get(Setting).replace(ns("llm-deepseek"), { apiKey: "sk-1", model: "deepseek-flash" });
+    await app.get(SettingDefault).replace(ns("llm-deepseek"), { apiKey: "sk-1", model: "deepseek-flash" });
 
-    expect(app.get(Setting).snapshot()).toEqual({
+    expect(app.get(SettingDefault).snapshot()).toEqual({
       "llm-deepseek": { apiKey: "sk-1", model: "deepseek-flash" },
     });
 
@@ -370,12 +382,12 @@ describe("配置文档的落盘与重建", () => {
 
   test("`replace` 落盘；重建整套实例后仍读得回（重启不丢）", { timeout: 20_000 }, async () => {
     const first = await boot();
-    await first.app.get(Setting).replace(ns("fake-provider"), { apiKey: "sk-persist" });
+    await first.app.get(SettingDefault).replace(ns("fake-provider"), { apiKey: "sk-persist" });
     // `SettingLoader.onDispose` 会 await 写盘队列；先卸载，模拟进程结束。
     await first.app.dispose();
 
     const second = await boot(first.root);
-    expect(second.app.get(Setting).snapshot()).toMatchObject({
+    expect(second.app.get(SettingDefault).snapshot()).toMatchObject({
       "fake-provider": { apiKey: "sk-persist" },
     });
     await second.app.dispose();
@@ -388,7 +400,7 @@ describe("命名空间视图的用户层", () => {
     { timeout: 20_000 },
     async () => {
       const { app } = await boot();
-      await app.get(Setting).replace(ns("ui-theme"), { preference: "dark" });
+      await app.get(SettingDefault).replace(ns("ui-theme"), { preference: "dark" });
 
       const described = unwrap(
         await app.get(RemoteHandlers).invoke("settings/describe", {}),
@@ -641,7 +653,7 @@ describe("视图的三层（schema 默认 → 装配层 → 用户层）", () =>
     { timeout: 20_000 },
     async () => {
       const { app } = await boot(undefined, [FakeLayeredSetting]);
-      await app.get(Setting).replace(ns("fake-layered"), {
+      await app.get(SettingDefault).replace(ns("fake-layered"), {
         providers: { openai: { baseURL: "https://api.openai.com/v1" } },
       });
 

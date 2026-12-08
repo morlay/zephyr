@@ -4,10 +4,10 @@
 // 等命名空间（`remote.whenNamespace`）、谁会把它塞进 deps 键。而组名的字面量只许出现在装饰器里，
 // 所以这里只做 `groupNameOf` 转发——消费方写 `xxxGroupName()` 就不会出现第二份会漂的字面量。
 //
-// `fileReferences` 那一组的三份声明都并到了 `@morlay/dsh-session/endpoint`（上游 descriptor 是
-// `api-session-controller` 的 `sessionFileReferences`，`DOMAINS` 归会话域），这里只按那个生成物取组名。
+// `fileReferences` 那一组的生成物跟着上游 `@deepseek-ai/dsh-file-reference` 走：它在**本包的 `./endpoint`**
+// （分域改了，端点不再由会话域产出），这里按同包的相对路径取组名。
 import { groupNameOf } from "@morlay/zephyr-app/contract";
-import { FileReferencesEndpoint } from "@morlay/dsh-session/endpoint";
+import { FileReferencesEndpoint } from "../file-references.endpoint.ts";
 import { SessionReferenceResolverEndpoint } from "../session-reference-resolver.endpoint.ts";
 import { SessionStatusEndpoint } from "../session-status.endpoint.ts";
 

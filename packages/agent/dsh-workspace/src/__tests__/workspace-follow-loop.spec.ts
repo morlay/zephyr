@@ -1,14 +1,15 @@
 // workspace 的流式链路（纯 node）：descriptor 里 `mode: 'stream'` 的方法要返回逐帧迭代面，
 // 且 `abort` 要透传到传输层。**假 transport** 就够：真 wire 的帧形状由 `mux-seam.spec` 守着。
 //
-// home 在本包：验的是 `workspace` 组的 wire 面（上游 `dsh-api-workspace-controller` 的 descriptor），
+// home 在本包：验的是 `workspace` 组的 wire 面（本包 `endpoint/` 的 `@RemoteGroup` 契约），
 // 那归 workspace 域；框架层不该知道这个业务组（判据见 `packages/zephyr/zephyr-app/.agents/designs/20261124-层能力清单.md`）。
 //
-// 已知债：换成我们自己 `@RemoteGroup` 契约 + `remoteDescriptorsOf(<Endpoint>)` 编译出的 descriptor 后，
-// 这条路径拿不到首帧（见 `packages/zephyr/zephyr/.agents/debts/20261201-自编译descriptor的流式面不出帧.md`）。
+// descriptor 由契约自己编译（`remoteDescriptorsOf(WorkspaceEndpoint)`，与宿主侧 `registerRemoteGroup` 同一份
+// 声明）：`$mount` 收 `{ package, ...descriptors }`，**不**挂上游 `TYPERT_REMOTE`（那是上游控制器的声明）。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { TYPERT_REMOTE as WORKSPACE_REMOTE } from "@deepseek-ai/dsh-api-workspace-controller/remote";
 import { describe, expect, test } from "@morlay/zephyr/testing";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 import {
   RemoteDefault,
   ClientConnectionDefault,
@@ -84,7 +85,10 @@ describe("workspace follow 流（假 transport）", { timeout: 15_000 }, () => {
       // `remote.<组名>` 是按名字回落的面（挂上之后才有）：用 `remoteNamespaceOf` 读、按「有 `follow`」收窄。
       const remote = app.get(RemoteDefault);
       remote.useTransport(transport);
-      await remote.$mount(WORKSPACE_REMOTE);
+      await remote.$mount({
+        package: "@morlay/dsh-workspace",
+        ...remoteDescriptorsOf(WorkspaceEndpoint),
+      });
 
       const controller = new AbortController();
       const face = remoteNamespaceOf(remote, "workspace");

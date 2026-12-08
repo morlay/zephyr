@@ -11,7 +11,7 @@
  * 2. 挂上之后，开关确实注册进了菜单槽位。
  *
  * **全链路，只替外部世界**：host 侧是真 `provideAgentTeam()`（上游 `TeamService` 适配行 + 工具行 +
- * 那份 descriptor 的提供者登记），client 侧是真 `Remote`（`LocalRemote` 接 host 的执行面）。
+ * 那份 descriptor 的提供者登记），client 侧是真 `RemoteClient`（`RemoteDefault` 接 host 的执行面）。
  */
 import { type App } from "@morlay/zephyr";
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import {
   ConfigFormsInMemory,
   provideLocale,
   provideRenderer,
-  Remote,
+  RemoteDefault,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
@@ -94,8 +94,9 @@ async function boot(): Promise<App> {
 describe("模型菜单里的「启用智能体团队协作」开关", () => {
   test("AgentTeamUi 挂上 agentTeams 那组 remote，开关才注册进菜单", async () => {
     const app = await boot();
-    const remote = app.get(Remote);
-    // 上游那份 descriptor 由 `AgentTeamUi` 自己 `$mount`：真 `Remote` 上那一面必须读得到。
+    // `whenNamespace` 只在实现类上（契约不列它）：按实现类取（同一个令牌同一份实例）。
+    const remote = app.get(RemoteDefault);
+    // 上游那份 descriptor 由 `AgentTeamUi` 自己 `$mount`：真 `RemoteClient` 上那一面必须读得到。
     await remote.whenNamespace("agentTeams");
     expect(
       remoteNamespaceOf(remote, "agentTeams"),

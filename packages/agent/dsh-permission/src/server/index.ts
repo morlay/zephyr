@@ -4,7 +4,8 @@
 // `remote.<group>.<method>`；这里注册同名组，mux 才能把帧路由进来。
 export * from "./user-questions.endpoint.ts";
 export * from "./permission-presets.endpoint.ts";
-export * from "./tool-ask-user.service.ts";
+// `ToolAskUser` 是宿主能力服务（`extends fromCordis(<非端点契约>)`）：按面的规矩归包根，装配面仍从这里取。
+export * from "../tool-ask-user.service.ts";
 export {
   provideAskUserTool,
   providePermission,

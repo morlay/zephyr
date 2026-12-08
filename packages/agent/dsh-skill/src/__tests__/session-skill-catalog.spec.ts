@@ -8,7 +8,8 @@ import { provideAgent } from "@morlay/dsh-agent";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { WorkingDirectoryDefault, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import {
   AppEnv,
@@ -36,7 +37,7 @@ async function boot(appEnv: AppEnvFixture): Promise<RemoteHandlers> {
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       ...provideApiGateway(),
       { provide: AppEnv, useValue: appEnv },
-      // 顺序即装配顺序：`provideSkill()` 里的工具行要 `ToolRegistry`，它由 `provideAgent()` 里的适配行给。
+      // 顺序即装配顺序：`provideSkill()` 里的工具行要 `Tools`，它由 `provideAgent()` 里的适配行给。
       ...provideAgent(),
       // 技能域一个装配函数装齐：注册表、工具行、适配行与 `skills` 端点行。
       ...provideSkill(),

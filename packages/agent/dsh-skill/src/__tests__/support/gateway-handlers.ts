@@ -3,7 +3,8 @@
 // 为什么需要：`session/*` 现在由**上游** `SessionController` 提供、经 `typertGateway` 分派，
 // 而我们的 handler 表只剩自研端点（`workspace/*` 等）。spec 里凡是 `handlers.invoke("session/…")`
 // 的地方都要走 gateway；与其每处各写一遍，不如共用这一份。
-import { Connection, RemoteHandlers, TypertGateway } from "@morlay/zephyr-app";
+import { RemoteHandlers } from "@morlay/zephyr-app";
+import { Connection, TypertGateway } from "@morlay/zephyr-app/contract";
 import type { App } from "@morlay/zephyr";
 
 /**

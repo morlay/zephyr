@@ -6,7 +6,7 @@
  * 判据是**行为**，不是实现细节：
  * 1. 宿主给的终端限制真的回来了（不是替身常量、不是 `undefined`）；
  * 2. `webTerminals` 建得出来，且它用的那一面确实挂着；
- * 3. **没有宿主时明确失败**（`{ ok: false }` + 说清缺什么），而不是静默成 `undefined`——
+ * 3. **没有宿主时明确失败**（抛错 + 说清缺什么），而不是静默成 `undefined`——
  *    这条替掉了旧的「只装 client 时 `mounted` 为 false」：中间态不是行为，失败路径才是。
  *
  * **只替外部世界**：不 spawn 真进程（`attach` 会起真 shell，本 spec 不开那条流），
@@ -16,8 +16,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { Remote } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { onTestFinished } from "vitest";
 import { configure, type App } from "@morlay/zephyr";
 import {
@@ -123,18 +122,19 @@ async function boot(): Promise<App> {
 describe("terminal 组的客户端面（全链路）", () => {
   test("挂载后消费方读得到那一面；宿主拒绝时结构化失败（不静默成 undefined）", async () => {
     const app = await boot();
-    const remote = app.get(Remote);
+    const remote = app.get(RemoteClient);
     const client = app.get(TerminalEndpointClient);
     expect(client.mounted, "客户端形态的 onInit 必须把这一组挂上").toBe(true);
-    await remote.whenNamespace("terminal");
     expect(
       remoteNamespaceOf(remote, "terminal"),
       "挂载之后 remote.terminal 必须存在（右栏终端打开就靠它）",
     ).toBeDefined();
     // 调用**真的出去了**：宿主侧按会话解析 agent（本 spec 不建会话），失败的调用必须给出失败面，
     // 不能把 `{ ok: true, value: undefined }` 当成「没有限制」传给界面。
-    const result = await client.environment(SessionId("no-such-session"), undefined);
-    expect(result.ok, "解析不到会话时必须失败").toBe(false);
+    await expect(
+      client.environment(SessionId("no-such-session"), undefined),
+      "解析不到会话时必须失败",
+    ).rejects.toThrow();
   });
 
   test("webTerminals 建得出来，且它用的 terminal 面确实挂着", async () => {
@@ -162,11 +162,10 @@ describe("terminal 组的客户端面（全链路）", () => {
     try {
       const client = app.get(TerminalEndpointClient);
       expect(client.mounted, "挂载是客户端自己的事：没有宿主也照样挂面").toBe(true);
-      const result = await client.environment(SessionId("session-1"), undefined);
-      expect(result.ok, "调用必须明确失败，不能静默给 undefined").toBe(false);
-      expect(JSON.stringify(result), "失败面要说清缺什么").toContain(
-        "没有宿主接 terminal/environment",
-      );
+      await expect(
+        client.environment(SessionId("session-1"), undefined),
+        "调用必须明确失败，不能静默给 undefined",
+      ).rejects.toThrow("没有宿主接 terminal/environment");
     } finally {
       await app.dispose().catch(() => {});
     }

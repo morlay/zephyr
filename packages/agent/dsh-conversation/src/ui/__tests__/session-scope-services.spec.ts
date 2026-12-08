@@ -8,7 +8,6 @@
 // 这个 ctx 是上游 `createScope()` 建的**真 cordis ctx**（`fiber.ctx.extend(…)`），而兄弟行的服务名
 // 在我们的名字表里——所以 `scope()` 是唯一能补齐的地方，本 spec 就钉这一条。
 import {
-  without,
   bootstrapApplication,
   configure,
   Injectable,
@@ -22,11 +21,10 @@ import {
   provideClientRemote,
 } from "@morlay/zephyr-app/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { provideSessionsStore } from "../sessions.provide.ts";
-import { MockHost, MockHostTransport, emptyStream } from "@morlay/zephyr-app/testing";
+import { MockHost, MockHostTransport, controlStreams } from "@morlay/zephyr-app/testing";
 import { methodOf } from "./support/private-face.ts";
 
 /** 一行目录（上游 `session/list` 的 `{ items }`，必需字段齐全）。 */
@@ -43,25 +41,15 @@ const ROWS = {
   ],
 };
 
-/** 目录面替身：本 spec 的被测面是 scope 读面，不是列表拉取。 */
-@Injectable()
-class FakeSessionRemote {
-  /** `session/control`：本 spec 断的不是这条流，给一条只随 abort 收尾的空流。 */
-  control(signal: AbortSignal): AsyncIterable<never> {
-    return emptyStream(signal);
-  }
-  async list(): Promise<unknown> {
-    return ROWS;
-  }
-
-  async create(): Promise<unknown> {
-    return { sessionId: "s1" };
-  }
-
-  async readPage(): Promise<unknown> {
-    return { records: [], hasMore: false };
-  }
-}
+/**
+ * mock 宿主的应答表：**只替接缝外侧**（wire 那一端），`session` 组本身走真
+ * `SessionEndpointClient`（它 `$mount` 上游 descriptor，`remote.session` 面随之存在）。
+ */
+const HANDLERS = {
+  "session/list": () => ROWS,
+  "session/create": () => ({ sessionId: "s1" }),
+  "session/page": () => ({ records: [], hasMore: false }),
+};
 
 /** 兄弟行：像 `ui-conversation` 那样按名字发布自己的服务（`ctx.provide('conversation', …)`）。 */
 const conversationRow = {
@@ -87,18 +75,18 @@ class ConversationRow extends fromCordis(conversationRow) {
 async function boot(): Promise<{ app: App; sessions: SessionController }> {
   const app = await bootstrapApplication({
     providers: [
-      { provide: SessionEndpointClient, useFactory: () => new FakeSessionRemote() },
-      // `sessions` 行要 `Remote`（转发面与 `$on`）：真的 `RemoteDefault` + 只换传输（本 spec 不走 wire）。
-      // `session` 那组没人 `$mount`（目录面是替身），于是 `remote.session` 真的是 `undefined`——
-      // 这正好钉住"会话组没挂上"时上游那一路不炸（`?` / 存在性判断）。
+      // `sessions` 行要 `RemoteClient`（转发面与 `$on`）：真的 `RemoteDefault` + 只换传输（本 spec 不走 wire）。
+      // 换装行排在消费方之前：`sessions` 行的 `onInit` 会立刻开 `session/control`。
       ...provideClientConnection(
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
-      { provide: MockHost, useValue: new MockHost({}) },
+      { provide: MockHost, useValue: new MockHost(HANDLERS, controlStreams) },
       MockHostTransport,
       ConversationRow,
-      ...provideSessionsStore(without(SessionEndpointClient)),
+      // `session` 组的客户端形态（`SessionEndpointClient`）随数据面一起装：它 `$mount` 那一组 descriptor，
+      // `remote.session` 面才存在（本行与目录行都按组名读它）。
+      ...provideSessionsStore(),
     ],
     timeoutMs: 20_000,
   });

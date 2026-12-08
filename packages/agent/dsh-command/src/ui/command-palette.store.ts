@@ -4,15 +4,15 @@
 // 绑定（可能是走 remote 的实现，也可能是测试里的假实现），所以这个模块能单独跑起来。
 import { inject, Injectable } from "@morlay/zephyr";
 import { SessionId } from "@morlay/dsh-session/endpoint";
+import type { CommandDescriptor } from "@deepseek-ai/dsh-commands/types";
 import { CommandCatalog, CommandRunner } from "@morlay/dsh-command/contract";
-import type { CommandEntry } from "@morlay/dsh-command/contract";
 
 /** 一个会话的命令弹层状态。 */
 export interface CommandPaletteState {
   readonly open: boolean;
   readonly query: string;
   readonly selected: number;
-  readonly entries: readonly CommandEntry[];
+  readonly entries: readonly CommandDescriptor[];
 }
 
 const CLOSED: CommandPaletteState = { open: false, query: "", selected: 0, entries: [] };
@@ -66,7 +66,7 @@ export class CommandPaletteStore {
   }
 
   /** 过滤后的可见项：空查询给全部，否则按名字与说明做包含匹配。 */
-  visibleOf(state: CommandPaletteState): readonly CommandEntry[] {
+  visibleOf(state: CommandPaletteState): readonly CommandDescriptor[] {
     const query = state.query.trim().toLowerCase();
     if (query === "") return state.entries;
     return state.entries.filter(

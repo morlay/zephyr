@@ -8,7 +8,10 @@ import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -28,11 +31,13 @@ describe("`sessionStats` 投影", { timeout: 20_000 }, () => {
     });
     onTestFinished(() => app.dispose().catch(() => {}));
 
-    // `prepare()` 返回的就是 Session 实例（`get(id)` 那条路要等 store 落定，这里用不着）。
-    const session = app.get(SessionStore).prepare();
+    // 造一条**不挂 store** 的会话（`fromData` 走的是 `prepare` 内部同一条路）：投影快照只需要一个 Session。
+    const header = buildSessionHeader(SessionId("stats-demo"));
+    const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
 
     const values = (
-      app.get(SessionProjectionStore).snapshot(session) as {
+      app.get(SessionProjections).snapshot(session) as {
         values?: Record<string, unknown>;
       }
     ).values;

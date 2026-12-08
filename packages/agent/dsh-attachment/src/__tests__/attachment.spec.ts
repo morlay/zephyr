@@ -4,12 +4,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { provideAttachment, AttachmentStore, AttachmentStoreDefault } from "@morlay/dsh-attachment";
+import { provideAttachment, AttachmentStoreDefault } from "@morlay/dsh-attachment";
+import { Attachments } from "@morlay/dsh-attachment/contract";
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 
-async function boot(): Promise<{ store: AttachmentStore; root: string }> {
+async function boot(): Promise<{ store: Attachments; root: string }> {
   const root = await mkdtemp(join(tmpdir(), "dsh-attachment-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const app = await bootstrapApplication({
@@ -17,7 +18,7 @@ async function boot(): Promise<{ store: AttachmentStore; root: string }> {
     timeoutMs: 10_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  return { store: app.get(AttachmentStore), root };
+  return { store: app.get(Attachments), root };
 }
 
 describe("attachment 域", () => {

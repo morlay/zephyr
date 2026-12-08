@@ -3,12 +3,12 @@ import WorkspaceRegistryService from "@deepseek-ai/dsh-workspace";
 import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
 
 @Injectable()
 export class Workspace extends fromCordis(WorkspaceRegistry, WorkspaceRegistryService) {
-  storageDomain = inject(DomainFacility);
+  storageDomain = inject(StorageDomain);
 
   sessionPersistence = inject(SessionPersistence);
 

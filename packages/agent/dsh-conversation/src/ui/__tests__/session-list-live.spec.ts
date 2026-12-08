@@ -9,7 +9,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
-import { AgentDirectory, provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideCommand } from "@morlay/dsh-command/server";
@@ -21,7 +23,7 @@ import {
 } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { provideUpload } from "@morlay/dsh-upload";
+import { provideUpload } from "@morlay/dsh-upload/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import {
@@ -35,7 +37,7 @@ import {
   provideWeb,
   WebServer,
 } from "@morlay/zephyr-app/testing";
-import { TypertGateway } from "@morlay/zephyr-app";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import {
   ClientConnectionDefault,
   muxTransport,
@@ -72,7 +74,7 @@ async function bootHost(root: string): Promise<App> {
       ...provideSessionQuerySqlite(),
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       ...provideAgent(),
-      // `AgentDirectory.create` 要一份创建工厂（用户点「新建会话」走的就是这一行）。
+      // `Agents.create` 要一份创建工厂（用户点「新建会话」走的就是这一行）。
       ...provideAgentLoop(),
       ...provideAttachment(),
       ...provideCommand(),
@@ -140,7 +142,7 @@ describe("新建会话（真宿主 + 真浏览器半）", { timeout: 30_000 }, (
     );
 
     // 宿主侧建会话：与用户在界面上点「新建会话」走的是同一行。
-    await host.get(AgentDirectory).create({
+    await host.get(Agents).create({
       sessionId: SessionId("live-1"),
       meta: { cwd: root },
     });

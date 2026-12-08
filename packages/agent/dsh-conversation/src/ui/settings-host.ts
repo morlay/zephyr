@@ -4,14 +4,14 @@
 import { UiSettingsPlugin } from "@morlay/zephyr-ui";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ConfigForms, Remote } from "@morlay/zephyr-app/ui";
+import { ConfigForms, RemoteClient } from "@morlay/zephyr-app/ui";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class SettingsHost extends fromCordis(ConfigForms, UiSettingsPlugin) {
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   override async onInit(ctx: Context): Promise<void> {
     // **失败点前移**：挂不上远端就整行走不完 apply，`ConfigForms` 不会注册，症状最后表现为

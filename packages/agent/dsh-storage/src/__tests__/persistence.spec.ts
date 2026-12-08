@@ -2,14 +2,14 @@
 // 记录真的落成 `<root>/demo.json`，换一个应用再装一次还能读回来。
 //
 // 没有假件：被测的就是本包这份行（`StorageJsonDefault`）+ 上游 json 后端；hub 用本仓的
-// `StorageDefault`（同一个上游 `Storage`）。契约是 `@morlay/dsh-storage` 的 `Storage`，
+// `StorageDefault`（同一个上游 `Storage`）。契约是 `@morlay/dsh-storage/contract` 的 `Storage`，
 // 这里不另造一份。
 import { readFile } from "node:fs/promises";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Storage, StorageDefault } from "@morlay/dsh-storage";
-import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
+import { Storage } from "@morlay/dsh-storage/contract";
+import { provideStorageJson, StorageDefault, StorageJsonDefault } from "@morlay/dsh-storage";
 import { bootstrapApplication, type App, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";

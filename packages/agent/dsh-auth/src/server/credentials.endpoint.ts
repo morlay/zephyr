@@ -6,7 +6,7 @@ import { credentialRef } from "@morlay/dsh-auth";
 import type { CredentialInfo } from "@deepseek-ai/dsh-credentials";
 import { Credentials } from "@morlay/zephyr-app";
 import { inject } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { CredentialsEndpoint } from "@morlay/dsh-auth/endpoint";
 
 /** 一次 `describe` 的扇出上限（上游同值：`credentials.ts:36`）。 */

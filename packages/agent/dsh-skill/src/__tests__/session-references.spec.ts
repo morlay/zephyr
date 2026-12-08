@@ -19,11 +19,13 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSkill } from "@morlay/dsh-skill/server";
-import { SessionPersistence, SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
+import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideStorage } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { WorkingDirectoryDefault, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { bootstrapApplication, Injectable, type App, configure } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
@@ -31,14 +33,14 @@ import {
   provideApiGateway,
   provideConnection,
   provideRemoteAccess,
+  provideRemoteGroups,
   provideTypert,
 } from "@morlay/zephyr-app";
 import { WebServerDefault, WebStartup } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { SessionQuery } from "@morlay/dsh-session";
-import { SessionStore } from "@morlay/dsh-session";
+import { SessionQuery, Sessions } from "@morlay/dsh-session/contract";
 import { provideSessionRemote } from "@morlay/dsh-conversation/server";
 import {
   arrayFieldOf,
@@ -107,6 +109,9 @@ async function boot(
       // 会话引用的宿主面与端点：都要上面那些的面。
       ...provideSessionReference(),
       ...provideApiSession(),
+      // 端点描述的装载入口（`@RemoteGroup` → 执行面）：自研组没有它一个端点都不在图里，
+      // 而 `fileReferences/*` 就是自派发宿主面的一员。production 走 `provideFrameworkHost()`，同一行。
+      ...provideRemoteGroups(),
       Startup0,
       WebServerDefault,
     ],
@@ -185,7 +190,7 @@ describe("@ 引用的候选端点", { timeout: 30_000 }, () => {
     );
 
     // 1) live header 必须就是盘上那一份：手工 prepare 新 header 是 `SESSION_QUERY_SOURCE_CONFLICT` 的来源。
-    const live = second.app.get(SessionStore).get(SessionId(sessionId));
+    const live = second.app.get(Sessions).get(SessionId(sessionId));
     expect(live, "恢复分支必须把会话放进 live store").toBeDefined();
     // 比**关键字段**而不是整个对象：`stat` 的快照由上游从日志首行重建，可能带上 `formatStatus`
     // 这类展示字段，而 live header 是创建时那一份。判据是"同一份身份与目录"。

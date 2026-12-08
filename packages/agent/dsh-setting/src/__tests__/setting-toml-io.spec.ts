@@ -11,7 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlersDefault, Setting } from "@morlay/zephyr-app";
+import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import { SettingDefault } from "@morlay/dsh-setting";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { at } from "./support/wire.ts";
@@ -53,7 +54,7 @@ describe("配置文档落在 settings.toml", () => {
   test("写盘产生 settings.toml，不产生 settings.json", async () => {
     const root = await makeRoot();
     const app = await boot(root);
-    await app.get(Setting).replace(ns("llm-deepseek"), { model: "deepseek-flash" });
+    await app.get(SettingDefault).replace(ns("llm-deepseek"), { model: "deepseek-flash" });
     // 卸载时 `SettingLoader` 等写盘队列清空：此刻文件应已在。
     await app.dispose();
 
@@ -72,10 +73,10 @@ describe("配置文档落在 settings.toml", () => {
 
     const app = await boot(root);
     // 不读：用户层是空的（旧文件里的键一个都不进来）。
-    expect(app.get(Setting).snapshot()).toEqual({});
+    expect(app.get(SettingDefault).snapshot()).toEqual({});
 
     // 写一次之后旧文件仍然一字未动（它是用户本地数据，不迁、不搬、不删）。
-    await app.get(Setting).replace(ns("llm-deepseek"), { model: "from-toml" });
+    await app.get(SettingDefault).replace(ns("llm-deepseek"), { model: "from-toml" });
     await app.dispose();
     expect(await readFile(join(root, "settings.json"), "utf8")).toBe(legacy);
     expect(await readFile(join(root, DOCUMENT), "utf8")).toContain('model = "from-toml"');
@@ -84,7 +85,7 @@ describe("配置文档落在 settings.toml", () => {
   test("null 往返不丢（reasoningEfforts.off 这类：合法但 wire 拼写为空）", async () => {
     const root = await makeRoot();
     const first = await boot(root);
-    await first.get(Setting).replace(ns("llm-pi-ai"), {
+    await first.get(SettingDefault).replace(ns("llm-pi-ai"), {
       providers: {
         ollama: { models: [{ id: "m", reasoningEfforts: { off: null, high: "high" } }] },
       },
@@ -93,7 +94,7 @@ describe("配置文档落在 settings.toml", () => {
 
     const second = await boot(root);
     // 逐字读回：少了 `off` 这一档就是「模型不再提供 off」= 行为变化。
-    expect(second.get(Setting).snapshot()["llm-pi-ai"]).toEqual({
+    expect(second.get(SettingDefault).snapshot()["llm-pi-ai"]).toEqual({
       providers: {
         ollama: { models: [{ id: "m", reasoningEfforts: { off: null, high: "high" } }] },
       },
@@ -104,7 +105,7 @@ describe("配置文档落在 settings.toml", () => {
     const root = await makeRoot();
     const persona = "第一行\n第二行\n\n第四行";
     const first = await boot(root);
-    await first.get(Setting).replace(ns("session-mode"), { persona });
+    await first.get(SettingDefault).replace(ns("session-mode"), { persona });
     await first.dispose();
 
     // 人可读的那条规则：含换行的值写成 `"""…"""`（单行转义也往返无损，多行只为人手改）。
@@ -112,7 +113,7 @@ describe("配置文档落在 settings.toml", () => {
     expect(text).toContain('persona = """');
 
     const second = await boot(root);
-    expect(at(second.get(Setting).snapshot(), "session-mode", "persona")).toBe(persona);
+    expect(at(second.get(SettingDefault).snapshot(), "session-mode", "persona")).toBe(persona);
   });
 
   test("坏 toml 故意吞：退到空文档、照常起得来，写一次就覆盖掉坏内容", async () => {
@@ -121,12 +122,12 @@ describe("配置文档落在 settings.toml", () => {
 
     const app = await boot(root);
     // 读不懂的文档按「没有」处理：配置退到默认，人不会被一个逗号拦在门外。
-    expect(app.get(Setting).snapshot()).toEqual({});
+    expect(app.get(SettingDefault).snapshot()).toEqual({});
 
-    await app.get(Setting).replace(ns("llm-deepseek"), { model: "recovered" });
+    await app.get(SettingDefault).replace(ns("llm-deepseek"), { model: "recovered" });
     await app.dispose();
     // 覆盖之后文件重新可读（坏内容不残留）。
     const third = await boot(root);
-    expect(third.get(Setting).snapshot()).toEqual({ "llm-deepseek": { model: "recovered" } });
+    expect(third.get(SettingDefault).snapshot()).toEqual({ "llm-deepseek": { model: "recovered" } });
   });
 });

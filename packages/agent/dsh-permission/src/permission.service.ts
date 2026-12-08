@@ -1,12 +1,12 @@
-// 权限预设：上游 `PermissionPresetService` 经 `fromCordis` 接管。
+// 权限预设：上游 `PermissionPresets` 经 `fromCordis` 接管。
 import { PermissionPresetService as PermissionPresetServiceUpstream } from "@deepseek-ai/dsh-permission-presets";
 import { Injectable, inject, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Setting, SettingSchema } from "@morlay/zephyr-app";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
-import { ShellExecutor } from "@morlay/dsh-shell";
-import { ApprovalService, PermissionPresetService } from "@morlay/dsh-permission/contract";
+import { SettingDocumentSource, SettingSchema } from "@morlay/zephyr-app";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
+import { Shell } from "@morlay/dsh-shell/contract";
+import { Approval, PermissionPresets } from "@morlay/dsh-permission/contract";
 
 /**
  * 默认档位（新会话的初始权限）在设置文档里的命名空间。
@@ -23,22 +23,22 @@ export interface PermissionConfig {
 }
 
 @Injectable()
-export class PermissionDefault extends fromCordis(PermissionPresetService, PermissionPresetServiceUpstream) {
-  shell = inject(ShellExecutor);
+export class PermissionDefault extends fromCordis(PermissionPresets, PermissionPresetServiceUpstream) {
+  shell = inject(Shell);
 
-  approval = inject(ApprovalService);
+  approval = inject(Approval);
 
-  sessions = inject(SessionStore);
+  sessions = inject(Sessions);
 
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
 
-  agents = inject(AgentDirectory);
+  agents = inject(Agents);
 
   /**
    * 设置文档的**用户层**：用户选过的默认档位落在这里（只含相对下沿的差异）。
    * optional：只有权限域的装配（spec）没有设置模块，那时只用装配给的默认档位。
    */
-  private readonly setting = inject.optional(Setting);
+  private readonly setting = inject.optional(SettingDocumentSource);
 
   /**
    * 配置 schema 注册表：声明本命名空间的 `Config` 与装配层（base）。

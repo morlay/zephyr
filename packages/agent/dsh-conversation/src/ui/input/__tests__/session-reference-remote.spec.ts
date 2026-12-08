@@ -12,7 +12,7 @@ import {
   provideClientConnection,
   provideClientRemote,
   mockTransport,
-  Remote,
+  RemoteClient,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -49,7 +49,7 @@ describe("客户端 @ 会话候选的 remote 绑定", { timeout: 15_000 }, () =>
       timeoutMs: 8_000,
     });
     onTestFinished(() => app.dispose().catch(() => {}));
-    const remote = app.get(Remote);
+    const remote = app.get(RemoteClient);
     // `session-controller` 的那份 descriptor 由 `ClientRemoteModule` 自己挂；这里只替传输。
     const calls: { endpoint: string; args: unknown }[] = [];
     // `useTransport` 是 `RemoteDefault`（本装配的实现）的成员，契约不列它：按实现类取（同一个令牌同一份实例）。

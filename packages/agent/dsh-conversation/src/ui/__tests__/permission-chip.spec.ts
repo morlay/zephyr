@@ -8,6 +8,7 @@
 // 任何一环失败都被吞成静默。这条 spec 把每一环都换成真实现（`sessions` 服务、`RemoteCommandRunner`
 // → 契约转发 → `CommandEndpointDefault` → `CommandRegistryDefault` → 上游 `CommandRuntime`），
 // 唯一替身是目录读取（`FakeSessionRemote`），于是"是宿主没实现，还是前端没发出去"一眼可分。
+import { randomUUID } from "node:crypto";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { provideAgent } from "@morlay/dsh-agent";
@@ -16,34 +17,41 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { providePermissionFor } from "@morlay/dsh-permission/server";
 import { BashSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { without, Injectable, type App } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { SessionEndpointClient } from "@morlay/dsh-session/ui";
+import { inject, Injectable, type App } from "@morlay/zephyr";
+import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport, emptyStream } from "@morlay/zephyr-app/testing";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/dsh-conversation/testing";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
 import { recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
 
-/** 目录读取的替身：本 spec 的被测面是"那一行命令"，不是列表拉取。 */
+/**
+ * 目录读取的替身（**宿主侧**的应答表）：本 spec 的被测面是"那一行命令"，不是列表拉取。
+ *
+ * 替的是**接缝外侧**（wire 那一端）：client 侧仍是真 `SessionEndpointClient`，它的 descriptor 照真挂，
+ * 只有 `session/list` 的回值由这里给。
+ */
 @Injectable()
-class FakeSessionRemote {
-  /** `session/control`：本 spec 断的不是这条流，给一条只随 abort 收尾的空流。 */
-  control(signal: AbortSignal): AsyncIterable<never> {
-    return emptyStream(signal);
-  }
+class SessionDirectoryStub {
   private rows: readonly string[] = [];
 
+  /**
+   * 换掉目录里的行。
+   * @param ids - 会话 id。
+   */
   setRows(ids: readonly string[]): void {
     this.rows = ids;
   }
 
-  async list(): Promise<unknown> {
-    // 上游 `session/list` 的响应是 `{ items: SessionSummary[] }`。
+  /**
+   * 上游 `session/list` 的响应体。
+   * @returns `{ items: SessionSummary[] }`。
+   */
+  listValue(): unknown {
     return {
       items: this.rows.map((sessionId) => ({
         sessionId,
@@ -54,13 +62,22 @@ class FakeSessionRemote {
       })),
     };
   }
+}
 
-  async create(): Promise<unknown> {
-    return { sessionId: "s1" };
-  }
+/**
+ * 把 stub 注册成 `session` 组的两个端点：unary `list` 与流式 `control`。
+ *
+ * 真装配里这两条由上游 `SessionController` 提供；本 spec 不要那整条链，只要目录可读。
+ */
+@Injectable()
+class StubSessionEndpoints {
+  private readonly handlers = inject(RemoteHandlers);
 
-  async readPage(): Promise<unknown> {
-    return { entries: [], hasMore: false };
+  private readonly directory = inject(SessionDirectoryStub);
+
+  onInit(): void {
+    this.handlers.register("session/list", async () => this.directory.listValue());
+    this.handlers.registerStream("session/control", (_args, signal) => emptyStream(signal));
   }
 }
 
@@ -76,14 +93,16 @@ async function boot(appEnv: AppEnvFixture): Promise<{
   /** 后端装配：宿主档位在这一侧的投影里。 */
   host: App;
   sessionId: string;
-  directory: FakeSessionRemote;
+  directory: SessionDirectoryStub;
 }> {
-  // 目录替身：用例用它改「宿主目录里有哪些行」（装配里交给 `SessionEndpointClient` 令牌）。
-  const directoryFake = new FakeSessionRemote();
+  // 目录替身：用例用它改「宿主目录里有哪些行」（宿主侧的 `session/list` 应答从它读）。
+  const directoryFake = new SessionDirectoryStub();
   const two = await bootTwoSided(
     {
       createHost: () => [
         RemoteHandlersDefault,
+        { provide: SessionDirectoryStub, useValue: directoryFake },
+        StubSessionEndpoints,
         ...provideSession(),
         ...provideSessionProjection(),
         { provide: AppEnv, useValue: appEnv },
@@ -103,18 +122,19 @@ async function boot(appEnv: AppEnvFixture): Promise<{
       // client = sessions + 命令执行器；传输由 `clientWithTransport` 接到 host 的执行面上。
       createClient: (booted) =>
         clientWithTransport(booted, [
-          { provide: SessionEndpointClient, useFactory: () => directoryFake },
           CommandEndpointClient,
           RemoteCommandRunner,
-          ...provideSessionsStore(without(SessionEndpointClient)),
+          // 会话组客户端形态随数据面一起装（它 `$mount` 那一组 descriptor，`remote.session` 面才存在）。
+          ...provideSessionsStore(),
         ]),
       // 卸载跟着 fixture 的清理链走：它跑在「删临时目录」之前（`onTestFinished` 更晚，见 `fixtures.ts`）。
     },
     appEnv,
   );
   if (two.client === undefined) throw new Error("client 没装上");
-  // 会话建在**后端**：`SessionStore` / `AgentLoop` 是宿主那侧的行。
-  const sessionId = two.host.get(SessionStore).prepare().id;
+  // 会话建在**后端**：`Sessions` / `AgentLoop` 是宿主那侧的行。
+  // 会话身份由调用方铸（上游 0.2.3 去掉了 `sessions.prepare()`：它只做「预留一个 id」）。
+  const sessionId = SessionId(`permission-chip-${randomUUID()}`);
   await two.host
     .get(AgentLoop)
     .create(
@@ -134,8 +154,8 @@ async function boot(appEnv: AppEnvFixture): Promise<{
 
 /** 会话的 `permissions` 投影当前值。 */
 function permissionOf(app: App, sessionId: string): string | undefined {
-  const projections = app.get(SessionProjectionStore);
-  const session = app.get(SessionStore).get(SessionId(sessionId));
+  const projections = app.get(SessionProjections);
+  const session = app.get(Sessions).get(SessionId(sessionId));
   if (session === undefined) throw new Error(`会话 "${sessionId}" 不在 store 里`);
   // 投影快照是上游的类型：要读的那两层（`values` → 某个键 → `currentValue`）判过再取。
   const values = recordFieldOf(projections.snapshot(session), "values");
@@ -162,7 +182,7 @@ type ChipBinding =
  */
 function bindingOf(sessions: SessionController, id: string): ChipBinding {
   sessions.retain(SessionId(id), { source: "gateway" });
-  return sessions.binding(id);
+  return sessions.binding(SessionId(id));
 }
 
 // 这条曾经是 skip：那时宿主的 `CommandEndpointDefault` 与客户端的 `CommandEndpointClient` 装在同一份清单里，

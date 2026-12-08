@@ -6,10 +6,5 @@ export { RegistryCatalog } from "./registry-catalog.ts";
 export { RegistryRunner } from "./registry-runner.ts";
 export { provideCommand } from "./command.provide.ts";
 
-// 上游门面：**只出被消费的**那一个类型 `CommandDescriptor`；`CommandInvocation` / `CommandResult` 是两端
-// 共用的词汇，home 在契约面的 `_internal/command-entry.ts`（经 `@morlay/dsh-command/contract` 转出），
-// 上游其余符号（`CommandId` / `CommandDefinitionId` / `parseCommand` / `name` …）没有消费方，不再整包透传
-// ——要用的人直接引 `@deepseek-ai/dsh-commands`。
-export type { CommandDescriptor } from "@deepseek-ai/dsh-commands";
-// 这里反向转出，宿主侧的老入口不用改；**走包名出口**：`_internal/` 是契约面的内部布局，不在面之间直连。
-export type { CommandInvocation, CommandResult } from "@morlay/dsh-command/contract";
+// 上游词汇（`CommandDescriptor` / `CommandInvocation` / `CommandResult` …）**不在这里转出**：
+// 它们的 home 是上游自己（`@deepseek-ai/dsh-commands` 的包根与 `/types`），要用的地方直接引那一处。

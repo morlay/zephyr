@@ -18,6 +18,8 @@ import { WorkspaceCommands } from "@deepseek-ai/dsh-api-workspace-controller/src
 import { defaultWorkspaceDirectory } from "@deepseek-ai/dsh-api-workspace-controller/src/default-directory.ts";
 import { workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
 import type {
+  WorkspaceArchiveAllSessionsRequest,
+  WorkspaceArchiveAllSessionsValue,
   WorkspaceArchiveSessionRequest,
   WorkspaceArchiveValue,
   WorkspaceCreateRequest,
@@ -36,7 +38,7 @@ import type {
   WorkspaceValue,
 } from "@deepseek-ai/dsh-api-workspace-controller/types";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
@@ -55,6 +57,7 @@ type WorkspaceCommandsFace = Pick<
   | "insertBefore"
   | "insertSessionBefore"
   | "archiveSession"
+  | "archiveAllSessions"
   | "unarchiveSession"
   | "pinSession"
   | "unpinSession"
@@ -123,6 +126,17 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
     request: WorkspaceArchiveSessionRequest,
   ): Promise<WorkspaceArchiveValue> {
     const value = await this.commands().archiveSession(request);
+    this.broadcaster.broadcast({
+      type: "archived",
+      archivedSessionIds: value.archivedSessionIds,
+    });
+    return value;
+  }
+
+  override async archiveAllSessions(
+    request: WorkspaceArchiveAllSessionsRequest,
+  ): Promise<WorkspaceArchiveAllSessionsValue> {
+    const value = await this.commands().archiveAllSessions(request);
     this.broadcaster.broadcast({
       type: "archived",
       archivedSessionIds: value.archivedSessionIds,

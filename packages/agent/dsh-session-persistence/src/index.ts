@@ -1,10 +1,9 @@
-// 会话持久化：契约 + 落盘实现 + 装配模块。
-export * from "./contract/index.ts";
+// 会话持久化：落盘实现 + 装配模块。
+//
+// **不聚合 `./contract`**：包根带的是服务实现与装配函数，都拖宿主依赖；消费方要契约（`SessionPersistence`）
+// 只走 `@morlay/dsh-session-persistence/contract`，否则引一次包根就把宿主实现带进前端 bundle。
 export * from "./session-persistence.service.ts";
 export * from "./session-persistence.provide.ts";
-
-// 与本包契约同名的上游符号：显式导出本包的，覆盖上游那份（TS 显式优先，运行时也只出我们的契约）。
-export { SessionPersistence } from "./contract/session-persistence.contract.ts";
 
 // 包根**不**转出上游的整份导出：只显式列出宿主侧要用的那几个运行期值（**宿主值面**）。
 // 契约面（`./contract`）只出类型与抽象类投影——那里的一条上游值边会把上游运行时拖进引契约面的每个

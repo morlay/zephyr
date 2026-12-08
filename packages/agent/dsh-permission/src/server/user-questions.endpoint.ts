@@ -1,4 +1,4 @@
-// `userQuestions` 组的**宿主侧实现**：转发到上游 `UserQuestionService` 的那条真队列。
+// `userQuestions` 组的**宿主侧实现**：转发到上游 `UserQuestions` 的那条真队列。
 //
 // 两条方法的语义都在上游服务里（`answer` 往 agent 的下一轮 steer 一条 reply；`attachWait` 把
 // 一条前台等待挂到调用方的流上），这里只做 agent 解析与品牌转换；应答是**裸值**（不再包 `RemoteResult`）。
@@ -7,10 +7,10 @@
 // `mode: "stream"`，`registerRemoteGroup` 自己走 `registerStream`——这里不再有第二处注册点。
 import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/types";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { AgentDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { inject } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
-import { UserQuestionService } from "@morlay/dsh-permission/contract";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { UserQuestions } from "@morlay/dsh-permission/contract";
 import {
   UserQuestionsEndpoint,
   type UserQuestionsCallId,
@@ -18,9 +18,9 @@ import {
 /** `userQuestions` 组的宿主实现。 */
 @RemoteGroup()
 export class UserQuestionsEndpointDefault extends UserQuestionsEndpoint {
-  private readonly questions = inject(UserQuestionService);
+  private readonly questions = inject(UserQuestions);
 
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
   override async answer(
     agentId: SessionId,

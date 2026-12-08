@@ -4,11 +4,11 @@
 // 判据只读注册表自己的事实（`turnBoundaryOf(...).openTurnStartSeq`），不看会话里的消息内容。
 import { Injectable, inject } from "@morlay/zephyr";
 import { IdleGuard } from "@morlay/zephyr-app";
-import { AgentDirectory } from "@morlay/dsh-agent/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 
 @Injectable({ multi: true })
 export class AgentIdleGuard extends IdleGuard {
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
   /**
    * @returns 没有开着的 turn 就是空闲。

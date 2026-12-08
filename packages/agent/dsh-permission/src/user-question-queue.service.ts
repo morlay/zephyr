@@ -1,4 +1,4 @@
-// 用户提问：上游 `UserQuestionService` 经 `fromCordis` 接管。
+// 用户提问：上游 `UserQuestions` 经 `fromCordis` 接管。
 //
 // 上游服务内部用 `ctx.get('agents')` 做「调用方是不是注册表里的 exact live agent」这一判断，
 // 而它自己的 `static inject` 只有 `sessions`——所以 `agents` 必须由我们随 mount 放进行作用域，
@@ -11,12 +11,12 @@
 import { UserQuestionService as UserQuestionServiceUpstream, UserQuestionError } from "@deepseek-ai/dsh-user-questions";
 import { RemoteQuestions } from "@morlay/zephyr-app";
 import type { ScopedAgentRef } from "@morlay/zephyr-app";
-import { AgentDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { scopeTarget } from "@morlay/dsh-agent";
-import { SessionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { UserQuestionService } from "@morlay/dsh-permission/contract";
+import { UserQuestions } from "@morlay/dsh-permission/contract";
 /** 上游实例上的 `ask`（注入方拿到的就是那个实例）。 */
 interface QuestionFace {
   ask: (request: QuestionRequest) => Promise<unknown>;
@@ -52,9 +52,9 @@ interface QuestionItem {
   readonly options?: readonly { readonly label: string }[];
 }
 @Injectable()
-export class UserQuestionQueueDefault extends fromCordis(UserQuestionService, UserQuestionServiceUpstream) {
-  private readonly sessions = inject(SessionStore);
-  private readonly agents = inject(AgentDirectory);
+export class UserQuestionQueueDefault extends fromCordis(UserQuestions, UserQuestionServiceUpstream) {
+  private readonly sessions = inject(Sessions);
+  private readonly agents = inject(Agents);
   /**
    * 请求侧：把问题直接推到浏览器的帧队列（不经 cordis 的事件派发）。
    *

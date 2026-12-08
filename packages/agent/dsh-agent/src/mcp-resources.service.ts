@@ -2,11 +2,11 @@
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { McpResourceRuntime } from "@deepseek-ai/dsh-mcp-resources";
-import { ToolRegistry } from "@morlay/dsh-agent/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
 
 @Injectable()
 export class McpResources extends fromCordis(McpResourceRuntime) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { tools: this.tools });

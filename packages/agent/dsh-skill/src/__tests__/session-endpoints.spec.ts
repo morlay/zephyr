@@ -12,7 +12,8 @@ import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AgentDirectory, provideAgent } from "@morlay/dsh-agent";
+import { provideAgent } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
@@ -20,13 +21,15 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSessionRemote } from "@morlay/dsh-conversation/server";
-import { SessionPersistence, SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
+import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
+import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideStorage } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { WorkingDirectoryDefault, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideSkill } from "@morlay/dsh-skill/server";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { bootstrapApplication, Injectable, type App, configure } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
@@ -50,7 +53,7 @@ import {
   stringFieldOf,
   unwrapValue,
 } from "./support/wire.ts";
-import { SessionQuery, SessionStore } from "@morlay/dsh-session";
+import { SessionQuery, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 
 /** `web-server` 只给 `ApiGateway` 做依赖占位（`ApiGatewayDefault` 不把它交给上游）；端口 0 = 随机，不撞 dev server。 */
@@ -184,7 +187,7 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
 
     // 判据是**归属**：适配层若按 cwd 再推导一次，会把用户选的工作区换掉。
     // 直接看会话 header 的 `cwd`——上游按 `workspaceId` 解析出来的就是它。
-    const cwd = app.get(SessionStore).get(SessionId(String(sessionId)))?.header.cwd;
+    const cwd = app.get(Sessions).get(SessionId(String(sessionId)))?.header.cwd;
     // `realpath`：macOS 上 `/var` 是 `/private/var` 的符号链接，直接比字面量会假红。
     expect(cwd, "会话的 cwd 必须落在所选工作区的目录上").toBe(await realpath(root));
   });
@@ -247,41 +250,11 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
     expect(Array.isArray(arrayFieldOf(unwrapValue(accepted), "items"))).toBe(true);
   });
 
-  test("`canOpenWorkspacePath` 回真能力（boolean）", async () => {
-    const { handlers } = await boot();
-    const value = unwrapValue(await handlers.invoke("session/canOpenWorkspacePath", {}));
-    // 上游实现是 `return this.canOpenPath()`，而 `canOpenPath()` 读 **native 桌面能力**；
-    // 本 spec 的装配里没有那份能力，所以只确认"没抛错、形状是 boolean 或缺席"。
-    // 要收紧成 `false`，前提是补齐 native 能力（债：20261102-上游会话端点要手动装配子插件.md）。
-    expect([true, false, undefined]).toContain(value);
-  });
-
-  test("`workspacePathApplications` 对不可用桌面回空数组（真结果）", async () => {
-    const { handlers } = await boot();
-    const value = unwrapValue(
-      await handlers.invoke("session/workspacePathApplications", { path: "/tmp/whatever" }),
-    );
-    // 同上：没有 native 桌面能力时上游直接 `return []`；能力缺席时这里读不到值。
-    expect(value === undefined || Array.isArray(value)).toBe(true);
-  });
-
-  test("`modelCatalog` 回真目录结构（provider 分组 + 默认选择 + 失败面）", async () => {
-    const { handlers } = await boot();
-    const value = unwrapValue(await handlers.invoke("session/modelCatalog", {}));
-    // 只钉形状（本装配没有 LLM provider 行，`default` 的内容由上游给什么算什么）。
-    expect(recordFieldOf(value, "default"), "目录要有默认选择").toBeDefined();
-    expect(arrayFieldOf(value, "routableProviders"), "可路由 provider 是数组").toEqual(expect.any(Array));
-    expect(arrayFieldOf(value, "groups"), "分组是数组").toEqual(expect.any(Array));
-    expect(arrayFieldOf(value, "failures"), "失败面是数组").toEqual(expect.any(Array));
-  });
-
-  test("`initializeDefaultModel` 走真路径：成功或上游自己的结构化错误", async () => {
-    const { handlers } = await boot();
-    const result = await handlers.invoke("session/initializeDefaultModel", {});
-    expect(
-      booleanFieldOf(result, "ok") === true || typeof errorCodeOf(result) === "string",
-    ).toBe(true);
-  });
+  // 四条端点曾挂在本 spec 里（`canOpenWorkspacePath` / `workspacePathApplications` / `modelCatalog` /
+  // `initializeDefaultModel`）：上游 0.2.3 之后它们都不再是 `session` 组的成员——前两条是 `desktopFiles` 组
+  // （`canOpen` / `applications`，owner 是工作区域），后两条是 `models` 组（`catalog` / `initializeDefaultModel`，
+  // owner 是设置域）。按字符串调 `session/<名字>` 回的是 `gateway/invocation-unavailable`，而其中三条旧断言
+  // 恰好容忍失败包装（`undefined` / `errorCodeOf` 也算过），于是变成假绿；判据随端点各归其主，这里整段删掉。
 
   // ---------- 以下四条是**弱断言**：只证明端点接上、转发路径通，没覆盖真行为 ----------
 
@@ -307,8 +280,8 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
       }
 
       // 读回面先取一次基线：失败的选择**不许**改动 agent 上的选择（原子性）。
-      // `AgentDirectory.get` 本来就收品牌 id、回 `Agent | undefined`：直接读，不必再收窄。
-      const agent = app.get(AgentDirectory).get(SessionId(sessionId));
+      // `Agents.get` 本来就收品牌 id、回 `Agent | undefined`：直接读，不必再收窄。
+      const agent = app.get(Agents).get(SessionId(sessionId));
       expect(agent, "会话要有活 agent 才谈得上读回").toBeDefined();
       const before = agent?.model.current();
 

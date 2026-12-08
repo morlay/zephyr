@@ -1,6 +1,6 @@
 import { provide } from "@morlay/zephyr";
 import { TeamServiceDefault } from "./agent-teams.endpoint.ts";
-import { ToolAgentTeam } from "./team.service.ts";
+import { ToolAgentTeam } from "@morlay/dsh-agent-team";
 
 // 顺序即依赖：工具行按 `agentTeams` 判断成员身份，服务行必须在前。
 //

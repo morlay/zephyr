@@ -6,7 +6,7 @@
  * 现在方法名的 home 只有契约类上的 `@RemoteMethod()` 实参，判据因此是「契约类派生出的方法集 ==
  * 上游 `namespace === "settings"` 的 descriptor 方法集」，两头都不写死字符串。
  */
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { SettingsEndpoint } from "../endpoint/settings.endpoint.ts";
 import { SETTINGS_REMOTE } from "../endpoint/index.ts";

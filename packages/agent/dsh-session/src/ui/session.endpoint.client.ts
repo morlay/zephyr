@@ -13,9 +13,8 @@
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClient, groupNameOf } from "@morlay/zephyr-app/remote";
+import { RemoteClient, RemoteTransport, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { RemoteClientDecorator, groupNameOf } from "@morlay/zephyr-app/contract";
 import { SESSION_CONTROLLER_REMOTE, SessionEndpoint } from "@morlay/dsh-session/endpoint";
 import type {
   SessionControlFrame,
@@ -60,10 +59,10 @@ interface SessionStreamFace {
 }
 
 /** `session` 组的客户端契约实例。 */
-@RemoteClient()
+@RemoteClientDecorator()
 export class SessionEndpointClient extends SessionEndpoint implements OnInit {
   /** 转发目标：`@RemoteClient()` 生成的方法都走 `remote.<组名>` 面（`face()`）；流式方法自己转发同一面。 */
-  protected readonly remote = inject(Remote);
+  protected readonly remote = inject(RemoteClient);
 
   /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
   protected readonly transport = inject(RemoteTransport);
@@ -84,8 +83,7 @@ export class SessionEndpointClient extends SessionEndpoint implements OnInit {
       const dispose = await this.remote.$mount(SESSION_CONTROLLER_REMOTE);
       ctx.effect(() => dispose);
       // 这一组要能被 `static inject: ['remote.session']` 的行**按名字**读到（上游若干行这么写）：
-      // 「哪个 ns 要提前可读」只有本域知道，所以由本行发布，不放在框架的 `onInit` 里。
-      this.remote.publishNamespace(this.groupName());
+      // `$mount` 登记完就自动发布 `remote.<ns>`（框架 `RemoteDefault.$mount` 的那一步），本行不再自己发。
     } catch (error) {
       throw new Error(`挂载 remote.${this.groupName()} 失败：${messageOf(error)}`, {
         cause: error,

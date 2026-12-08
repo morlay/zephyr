@@ -20,15 +20,15 @@ import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
 
 ## 依赖
 
-服务行的 `deps`：`AgentDirectory` / `SessionStore` / `SessionPersistenceStore` / `SessionProjectionStore` /
-`SubagentRegistry`。
+服务行的 `deps`：`Agents` / `Sessions` / `SessionPersistence` / `SessionProjections` / `Subagents`（契约都走各自的
+`/contract` 面）。
 
 工具行按「这个 agent 是不是 Team 成员」在 `agent/created` 上装工具：**没加入团队的会话不会有团队工具**；
 上游普通 `subagent` / `subagent_fork` 本包不动（上游那套 profile 会禁掉它们，本包不禁）。
 
 ## 出口
 
-`.`：`TeamServiceDefault` / `ToolAgentTeam`；`./server`：`provideAgentTeam`；`./ui`：Agent Teams 的浏览器行。本包不拥有装配清单与行间取舍。
+`.`：`ToolAgentTeam`；`./server`：`TeamServiceDefault` / `provideAgentTeam`；`./ui`：Agent Teams 的浏览器行。本包不拥有装配清单与行间取舍。
 
 ## 设计
 

@@ -13,7 +13,8 @@ import type { DirectoryPickerCapability } from "@deepseek-ai/dsh-host-directory-
 import { bootstrapApplication, Injectable, configure } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideRemoteAccess, provideTypert } from "@morlay/zephyr-app";
-import { DirectoryPickerBackend, Workspace } from "@morlay/dsh-workspace";
+import { Workspace } from "@morlay/dsh-workspace";
+import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 import { SessionStoreDefault } from "@morlay/dsh-session";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { provideStorage } from "@morlay/dsh-storage";
@@ -27,7 +28,7 @@ import { WorkspaceControllerRow } from "../server/workspace.endpoint.ts";
 
 /** 目录选择不参与这条用例，但要满足 controller 的依赖。 */
 @Injectable()
-class NoopPicker extends DirectoryPickerBackend {
+class NoopPicker extends DirectoryPicker {
   capability(): DirectoryPickerCapability {
     return { kind: "native", pick: async (): Promise<null> => null };
   }
@@ -62,6 +63,9 @@ async function boot(): Promise<{ handlers: RemoteHandlers; dataDir: string }> {
   return { handlers: app.get(RemoteHandlers), dataDir };
 }
 
+// `Workspace` 行注入 `StorageDomain`（上游 `static inject` 要 `storageDomain`）：令牌由 `provideStorage()`
+// 里那一行提供（`StorageDomainDefault extends StorageDomain`，装配器按契约名注册它），所以这两条
+// 能在本包里真跑——装配缺提供者时它们会在 `bootstrapApplication` 就红。
 describe("workspace/create 的真装配", { timeout: 30_000 }, () => {
   test("落到持久化，并让活跃的 follow 流收到 upsert", async () => {
     const { handlers, dataDir } = await boot();

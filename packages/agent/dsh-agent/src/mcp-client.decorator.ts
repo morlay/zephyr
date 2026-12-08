@@ -12,7 +12,7 @@
 import * as McpClientPlugin from "@deepseek-ai/dsh-mcp-client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ToolRegistry } from "@morlay/dsh-agent/contract";
+import { Tools } from "@morlay/dsh-agent/contract";
 
 /** 一条 MCP 客户端行的声明。 */
 export interface McpClientOptions {
@@ -150,7 +150,7 @@ export function McpClient<T extends abstract new (...args: never[]) => object>(
     class McpClientRow {
       private readonly row = new Base();
 
-      private readonly tools = inject(ToolRegistry);
+      private readonly tools = inject(Tools);
 
       /** 这一行的有效配置。 */
       declare readonly config: McpClientPlugin.Config;

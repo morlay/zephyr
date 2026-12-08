@@ -3,8 +3,8 @@
  * 我们的行只负责把上游声明的四个依赖（llm/sessionPersistence/sessions/tools）接上。
  *
  * 策略没有可调用 API，行为只发生在边界上：每次模型请求、工具派发、每步开始前都
- * `sessions.flush(session)`（上游 `SessionStore.flush` 会派发 `session/flush`）。
- * 因此用**同一个真 `SessionStore`** 的 `session/flush` 事件计数观察它：
+ * `sessions.flush(session)`（上游 `Sessions.flush` 会派发 `session/flush`）。
+ * 因此用**同一个真 `Sessions`** 的 `session/flush` 事件计数观察它：
  * 装上策略时一轮对话至少刷新一次；不装时一次都没有——对照组证明次数来自策略本身。
  *
  * 唯一假件是不联网的 LLM adapter（外部能力）。
@@ -13,20 +13,21 @@
  * 没有任何边界刷新（模型照常被调用）。两个方向一起才能证明刷新次数来自策略本身。
  */
 import { tmpdir } from "node:os";
-import type { UserMessage } from "@morlay/dsh-agent";
+import type { UserMessage } from "@deepseek-ai/dsh-llm/types";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
 import { bootstrapApplication, configure, without } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { Llm } from "@morlay/dsh-agent";
+import { Llm } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "../contract/index.ts";
-import { provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";
 import { RemoteHandlersDefault } from "@morlay/zephyr-app";
-import { SessionStore } from "@morlay/dsh-session";
+import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideAgentLoop } from "../index.ts";
@@ -115,8 +116,8 @@ async function runOneTurn(
   const adapter = new FakeLlmAdapter();
   app.get(Llm).registerAdapter(["deepseek-official"], adapter);
 
-  // 会话标识用存储铸出来的真值（`prepare()` 不注册进目录，正好交给下一行去建）。
-  const sessionId = app.get(SessionStore).prepare().id;
+  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  const sessionId = SessionId("checkpoint-demo");
   const agent = await app
     .get(AgentLoop)
     .create(

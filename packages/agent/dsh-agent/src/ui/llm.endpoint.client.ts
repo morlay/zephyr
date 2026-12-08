@@ -9,8 +9,8 @@
 // `session-endpoint.client.ts` 同一做法：契约只管组名与类型，不再编译第二份 descriptor。
 import { TYPERT_REMOTE } from "@deepseek-ai/dsh-llm/remote";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
-import { RemoteClient, groupNameOf } from "@morlay/zephyr-app/remote";
+import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { RemoteClientDecorator, groupNameOf } from "@morlay/zephyr-app/contract";
 import { LlmEndpoint } from "@morlay/dsh-agent/endpoint";
 
 /**
@@ -23,10 +23,10 @@ function messageOf(value: unknown): string {
 }
 
 /** `llm` 组的客户端契约实例。 */
-@RemoteClient()
+@RemoteClientDecorator()
 export class LlmEndpointClient extends LlmEndpoint implements OnInit {
   /** `remote.llm` 这一面（发布给按名字读的上游消费方）。 */
-  protected readonly remote = inject(Remote);
+  protected readonly remote = inject(RemoteClient);
 
   /** 传输：契约方法转发走它。 */
   protected readonly transport = inject(RemoteTransport);

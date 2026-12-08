@@ -9,7 +9,7 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { AgentLoopDefault, AgentSessionEvents, ToolExecutorNative } from "../index.ts";
 
 /** 上游 `Agent` 的类型面（vendor 的模块增强，本仓 program 看不到整份形状）。 */
-export type Agent = import("@morlay/dsh-agent/contract").Agent;
+export type Agent = import("@deepseek-ai/dsh-agent/types").Agent;
 
 /** 循环本体那一份（默认 `agents: []`）。 */
 // 与真装配同一份「补发会话事件」行：少了它，测试里的注入会每步重发（上游的判据靠它）。

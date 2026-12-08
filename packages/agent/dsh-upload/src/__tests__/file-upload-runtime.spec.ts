@@ -5,45 +5,19 @@
 // `ConversationController` 里 `this.ctx` 是会话 scope ctx（`ClientSessions.createScope` 建的），沿链只到根，
 // 于是抛 `cannot get property "fileUpload" without inject`——真机现象是「粘贴图片 → chip 变红、没有上传请求」。
 // 这个 spec 用**同一形状**的 ctx 复现那条读法（no-op 子插件 + `fiber.ctx.extend`，与 `createScope` 一致）。
-import { FileUploadService } from "../contract/index.ts";
+import { FileUploadClient } from "../contract/index.ts";
 import { provideFileUploadUi } from "../ui/file-upload.provide.ts";
 import {
   ClientConnection,
-  Remote,
+  RemoteClient,
   RemoteDefault,
   provideRemoteTransport,
 } from "@morlay/zephyr-app/ui";
-import { Connection } from "@morlay/zephyr-app/contract";
 import { bootstrapApplication, inject, Injectable, type App, type Context } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 
-/** 假连接面（**宿主面**）：上传行构造期会往宿主登记一条流式路由。 */
-@Injectable()
-class FakeHostConnection extends Connection {
-  readonly rpc: Connection["rpc"] = {
-    handle: () => async () => {},
-    intercept: () => async () => {},
-  };
-
-  readonly fetch: Connection["fetch"] = {
-    register:
-      (_route: Parameters<Connection["fetch"]["register"]>[0]): (() => Promise<void>) =>
-      async () => {},
-  };
-
-  createSharedFetchHandler(): never {
-    throw new Error("spec: 不建共享分派器");
-  }
-
-  admit(_request: never): never {
-    throw new Error("spec: 不接连接");
-  }
-
-  readonly browserPeer = {};
-}
-
-/** 假连接面（**浏览器面**）：`Remote` 行构造期只用到这一面的形状（本 spec 不建连）。 */
+/** 假连接面（**浏览器面**）：`RemoteClient` 行构造期只用到这一面的形状（本 spec 不建连）。 */
 @Injectable()
 class FakeConnection extends ClientConnection {
   readonly interactions = "none" as const;
@@ -63,9 +37,7 @@ class FakeConnection extends ClientConnection {
   readonly rpc = { call: async () => ({ ok: true as const, value: undefined }) };
 
   readonly fetch = {
-    register:
-      (_route: Parameters<Connection["fetch"]["register"]>[0]): (() => void) =>
-      () => {},
+    register: (): (() => void) => () => {},
   };
 
   readonly openWebSocket = (): never => {
@@ -88,7 +60,7 @@ interface FileUploadFace {
   readonly uploadImage?: unknown;
 }
 
-/** `Remote` 契约不列 namespace：`remote.fileUploads` 按它的形状断言一次。 */
+/** `RemoteClient` 契约不列 namespace：`remote.fileUploads` 按它的形状断言一次。 */
 interface RemoteWithFileUploads {
   readonly fileUploads?: { readonly upload?: unknown };
 }
@@ -96,11 +68,11 @@ interface RemoteWithFileUploads {
 /**
  * 消费方行（会话界面的替身）：在自己这一行的 fiber 下建一个更深的 ctx，再按名字严格读 `fileUpload`。
  *
- * `inject(FileUploadService)` 只为**排序**（提供者先 mount）与「同一个实例」的判据，读服务本身走 cordis store。
+ * `inject(FileUploadClient)` 只为**排序**（提供者先 mount）与「同一个实例」的判据，读服务本身走 cordis store。
  */
 @Injectable()
 class FileUploadReader {
-  private readonly face = inject(FileUploadService);
+  private readonly face = inject(FileUploadClient);
 
   /** 按名字严格读到的面（读不到时上游那条链就是抛错）。 */
   strict?: FileUploadFace;
@@ -113,7 +85,7 @@ class FileUploadReader {
   }
 
   /** 契约令牌拿到的面。 */
-  get contract(): FileUploadService {
+  get contract(): FileUploadClient {
     return this.face;
   }
 }
@@ -125,12 +97,11 @@ class FileUploadReader {
 async function boot(): Promise<{
   app: App;
   reader: FileUploadReader;
-  remote: Remote & RemoteWithFileUploads;
+  remote: RemoteClient & RemoteWithFileUploads;
 }> {
   const app = await bootstrapApplication({
     providers: [
       FakeConnection,
-      FakeHostConnection,
       RemoteDefault,
       // `RemoteDefault` 直接入清单（没走 `provideClientRemote()`），传输行要单独给。
       ...provideRemoteTransport(),
@@ -143,7 +114,7 @@ async function boot(): Promise<{
   return {
     app,
     reader: app.get(FileUploadReader),
-    remote: app.get(Remote) as Remote & RemoteWithFileUploads,
+    remote: app.get(RemoteClient) as RemoteClient & RemoteWithFileUploads,
   };
 }
 

@@ -2,6 +2,7 @@
 import { provide } from "@morlay/zephyr";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { provideProjections } from "./projections/provide.ts";
+import { SessionGroupMount } from "./session-group.mount.ts";
 import { SessionControllerDefault } from "./session-controller.service.ts";
 import { SessionReferenceEndpointClient } from "./session-reference-resolver.endpoint.client.ts";
 
@@ -18,11 +19,12 @@ import { SessionReferenceEndpointClient } from "./session-reference-resolver.end
  * 按它注入，不反向依赖对话聚合层。
  */
 export const provideSessionsStore = provide([
-  ...provideProjections(),
-  // `session` 组的客户端面：`SessionControllerDefault` 的 `control` 流走它。
-  // 排在它前面——少这一行，装配期就报「没有提供者：session-endpoint」；
-  // 那一组的 wire 描述符由它自己的 `onInit` 挂上（客户端形态自己挂自己那一组，没有额外的 binding 行）。
+  // `session` 组的挂载行：`remote.session` 面由它登记，后面两行的 `onInit` 直接读那一面
+  // （不按名字等，顺序就是依赖序）。
+  SessionGroupMount,
+  // `session` 组的客户端形态：上游行按名字读 `remote.session`，这一行负责把它发布出去。
   SessionEndpointClient,
+  ...provideProjections(),
   SessionControllerDefault,
 ]);
 
@@ -40,7 +42,7 @@ export const provideSessionsStore = provide([
  * `session-controller` 那一组。那一组的上游 descriptor（`SESSION_CONTROLLER_REMOTE`）挂在这里：
  * `packages/agent/dsh-session/src/ui/session.endpoint.client.ts:52-58` 的 `SessionEndpointClient.onInit`
  * （`this.remote.$mount(SESSION_CONTROLLER_REMOTE)` 在 54 行，随后 `publishNamespace` 发 `remote.session`）。
- * `provideClientRemote()` 只装传输与 `Remote` 实现、不挂任何组的 descriptor：
+ * `provideClientRemote()` 只装传输与 `RemoteClient` 实现、不挂任何组的 descriptor：
  * `packages/zephyr/zephyr-app/src/client/remote/provide.ts:17`。
  * 本行这组（会话引用）的挂载由 `SessionReferenceEndpointClient` 自己的 `onInit` 做，装配面只装
  * `provideSessions()` 就够，不必再记一条 client 行。

@@ -18,9 +18,10 @@ import type {
   SubagentSelectModelByUserValue,
 } from "@morlay/dsh-agent/endpoint";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { SessionStoreDefault } from "@morlay/dsh-session";
+import { SessionDataDefault, SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
-import { provideAgent, SubagentRegistry, WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { Subagents } from "@morlay/dsh-agent/contract";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import {
   AppEnv,
@@ -33,7 +34,7 @@ import {
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { AgentLoopDefault, ToolExecutorNative } from "../index.ts";
-import { provideSubagentEndpoints } from "../server/index.ts";
+import { provideSubagentEndpoints } from "../index.ts";
 // 端点实现住 `dsh-agent`（与 `subagents` 的契约同处）；本 spec 测的是本包的整装形态。
 import { SubagentsEndpointDefault } from "@morlay/dsh-agent/server";
 
@@ -49,6 +50,8 @@ async function boot(): Promise<App> {
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       ...provideApiGateway(),
 
+      // 上游 0.2.3 起造会话要经 `ctx.sessionData`（`AgentLoopDefault` 的 `static inject` 里有它）。
+      SessionDataDefault,
       SessionStoreDefault,
       { provide: AppEnv, useValue: createTestingAppEnv({ root: ROOT }) },
       ...provideAgent(),
@@ -79,7 +82,7 @@ interface SelectModelCall {
 }
 
 /**
- * `SubagentRegistry` 的替身：只记 `selectModelByUser` 收到了什么。
+ * `Subagents` 的替身：只记 `selectModelByUser` 收到了什么。
  *
  * 其余成员（`prompt` / `interrupt` / …）本 spec 不碰，只把这一条记下来：字段全在、
  * 子会话身份是品牌化的 `SessionId`、可选字段按 `exactOptionalPropertyTypes` 逐字段展开。
@@ -108,10 +111,10 @@ class RecordingSubagents {
 }
 
 /**
- * 起一套把 `SubagentRegistry` 换成替身的装配：只装端点要的那两条（handler 表 + 端点本身）。
+ * 起一套把 `Subagents` 换成替身的装配：只装端点要的那两条（handler 表 + 端点本身）。
  *
  * 类令牌用 `useFactory` 给实例（`useValue` 的静态覆盖检查会把替身当成「另一个类型」，
- * 报 `SubagentRegistry` 没有提供者）。
+ * 报 `Subagents` 没有提供者）。
  * @param subagents - 记调用的替身。
  * @returns 起好的应用。
  */
@@ -120,7 +123,7 @@ async function bootWithFake(subagents: RecordingSubagents): Promise<App> {
     providers: [
       { provide: AppEnv, useValue: createTestingAppEnv({ root: ROOT }) },
       RemoteHandlersDefault,
-      { provide: SubagentRegistry, useFactory: () => subagents },
+      { provide: Subagents, useFactory: () => subagents },
       SubagentsEndpointDefault,
       ...provideRemoteGroups(),
     ],

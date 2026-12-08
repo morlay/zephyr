@@ -5,7 +5,7 @@
 import * as UiFileActionsPlugin from "@deepseek-ai/dsh-client-ui-file-actions/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus, Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { ContextMenusClient, Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
@@ -18,13 +18,13 @@ export abstract class FileActions {}
 
 @Injectable()
 export class FileActionsSlots extends fromCordis(FileActions, UiFileActionsPlugin) {
-  private readonly contextMenus = inject(ContextMenus);
+  private readonly contextMenus = inject(ContextMenusClient);
 
   private readonly slots = inject(Slots);
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

@@ -22,7 +22,8 @@ import {
   provideTheme,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { CommandUiRuntime } from "@morlay/dsh-command/ui";
+import { CommandUiClient } from "@morlay/dsh-command/contract";
+import { ModelsEndpoint } from "@morlay/dsh-setting/endpoint";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { ReactNode } from "react";
@@ -226,6 +227,8 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
         ],
       }),
       // 宿主给的目录（wire 上是裸值，`RemoteDefault` 自己包成 `{ ok, value }`）。
+      // 模型目录组（`models`）由 `RemoteGroupsClient` 按上游 descriptor 挂上后从这里读。
+      "models/catalog": () => CATALOG,
       "session/modelCatalog": () => CATALOG,
       "session/selectModel": (payload) => {
         calls.push({ endpoint: "session/selectModel", payload });
@@ -236,7 +239,7 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
   );
   const app = await bootstrapApplication({
     providers: [
-      // 真 client 链（`Remote` / `Slots` / `Locale` 都是真实现）：只把连接面换成本 spec 的
+      // 真 client 链（`RemoteClient` / `Slots` / `Locale` 都是真实现）：只把连接面换成本 spec 的
       // `FakeConnection`（接缝外侧：socket 代由用例推进，真做要真服务端）。
       ...provideClientChain(without(ClientConnectionDefault)),
       // `ui-theme` 在 apply 期同步读 `configForms`，所以「真 configForms → theme」这个顺序由装配面写出来。
@@ -250,7 +253,7 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
       ...provideSessionsStore(),
       // `/model` 弹层注册进命令 UI：座位不用它，但本行注入它，缺了装配期就报。
       {
-        provide: CommandUiRuntime,
+        provide: CommandUiClient,
         useFactory: () => ({
           register: () => () => {},
           decorate: () => () => {},
@@ -260,6 +263,9 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
       // 座位的目录服务（上游 `ModelDirectoryResolver`）inject `remote.subagents`（alpha.3 起：子代理也能换模型），
       // 而这个名字要靠 `SubagentsEndpointClient` 把组挂上——真装配里它在 `conversation-ui.provide.ts` 里。
       SubagentsEndpointClient,
+      // `models` 组的宿主实例：`RemoteGroupsClient` 只扫**已装配的实例**，没有它这一组挂不上，
+      // 上游那一行就停在待激活（座位与 `/model` 都不注册）。
+      { provide: ModelsEndpoint, useValue: new ModelsEndpoint() },
       ModelSelectionSlots,
     ],
     timeoutMs: 8_000,

@@ -7,7 +7,7 @@ import { LocalAttachmentStore } from "@deepseek-ai/dsh-attachment-local";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { AppEnv } from "@morlay/zephyr-app";
-import { AttachmentStore } from "@morlay/dsh-attachment/contract";
+import { Attachments } from "@morlay/dsh-attachment/contract";
 
 /** 行配置的去向：`dshHome` 是本行给的那一位，其余字段原样交给上游 schema。 */
 interface AttachmentRowConfig {
@@ -15,7 +15,7 @@ interface AttachmentRowConfig {
 }
 
 @Injectable()
-export class AttachmentStoreDefault extends fromCordis(AttachmentStore, LocalAttachmentStore) {
+export class AttachmentStoreDefault extends fromCordis(Attachments, LocalAttachmentStore) {
   /** 部署的数据根：附件仓落 `<dataDir>/attachments/v1`（上游在 config 上拼这一段）。 */
   private readonly appEnv = inject.optional(AppEnv);
 

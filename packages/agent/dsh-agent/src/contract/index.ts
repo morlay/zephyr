@@ -7,7 +7,6 @@ export * from "./agent-presets.contract.ts";
 export * as AgentEvents from "./agent.events.ts";
 export * from "./agents.contract.ts";
 export * from "./deepseek-llm-api-extensions.contract.ts";
-export * from "./launch-environment.contract.ts";
 export * as LlmPiAiEvents from "./llm-pi-ai.events.ts";
 export * from "./llm.brand.ts";
 export * from "./llm.contract.ts";

@@ -11,15 +11,15 @@ import { onTestFinished } from "vitest";
 import { bootstrapApplication, type App, type ProviderList } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault, SettingSchema } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
+import { provideAgent } from "@morlay/dsh-agent";
 import {
-  AgentDirectory,
+  Agents,
   Llm,
   SystemPrompt,
   ToolRegistrations,
-  ToolRegistry,
-  provideAgent,
-} from "@morlay/dsh-agent";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+  Tools,
+} from "@morlay/dsh-agent/contract";
+import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSetting } from "@morlay/dsh-setting/server";
@@ -106,10 +106,10 @@ describe("timeline 的宿主半", () => {
   test("装得起来：六个注入面都在，上游的五个工具注册上了", { timeout: 120_000 }, async () => {
     const { app } = await boot();
     // 六个注入面就是 `timeline.service.ts` 里 `inject` 的那六个：缺一个上游 `mount` 会在装配期点名。
-    expect(app.get(AgentDirectory)).toBeDefined();
-    expect(app.get(SessionStore)).toBeDefined();
-    expect(app.get(SessionProjectionStore)).toBeDefined();
-    expect(app.get(ToolRegistry)).toBeDefined();
+    expect(app.get(Agents)).toBeDefined();
+    expect(app.get(Sessions)).toBeDefined();
+    expect(app.get(SessionProjections)).toBeDefined();
+    expect(app.get(Tools)).toBeDefined();
     expect(app.get(Llm)).toBeDefined();
     expect(app.get(SystemPrompt)).toBeDefined();
     // 产出全在注册项上（这一行不发布服务）：五个工具缺一个就是模型少一件能力。

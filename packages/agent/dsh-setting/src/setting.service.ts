@@ -19,7 +19,7 @@ import type {
 } from "@deepseek-ai/dsh-settings";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import {
-  Setting,
+  Settings,
   SettingSchema,
   type SettingDocument,
   type SettingNamespaceView,
@@ -38,7 +38,7 @@ import {
 import { SettingLoader } from "./setting-loader.service.ts";
 
 @Injectable()
-export class SettingDefault extends Setting {
+export class SettingDefault extends Settings {
   private readonly loader = inject(SettingLoader);
 
   /** 各命名空间的配置 schema（写盘时要从它取**默认层**与**装配层**，diff 才有减数）。 */
@@ -82,6 +82,10 @@ export class SettingDefault extends Setting {
    * 当前的**用户层**（返回副本，调用方改它不影响落盘）。
    *
    * 每份命名空间里只有相对 `schema 默认 ⊕ 装配层` 的差异；生效值 = 那两层再合上它。
+   *
+   * **不是上游成员**：上游 `SettingsForms` 只有 `describe`，那一份已脱敏。消费方经
+   * `SettingDocumentSource`（另立的契约）注入，由 `SettingDocumentDefault` 桥接回这里——文档的 owner
+   * 只有本类一处，所以读口不另存一份状态。
    * @returns 用户层文档。
    */
   snapshot(): SettingDocument {

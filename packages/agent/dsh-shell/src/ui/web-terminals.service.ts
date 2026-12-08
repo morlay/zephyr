@@ -3,14 +3,13 @@
 // 上游那个包没有 apply——`ClientTerminals` 就是个 `Service` 子类，要有人 `new` 出来
 // （构造里 `super(ctx, 'webTerminals')`）。整条链只有右栏的终端 tab 用它。
 //
-// 契约在 `contract/web-terminals.contract.ts`（`WebTerminals`），本行兑现它。**实现留在 `ui/`**：
+// 契约在 `contract/web-terminals.contract.client.ts`（`WebTerminalsClient`），本行兑现它。**实现留在 `ui/`**：
 // 它注入 `TerminalEndpointClient`（客户端形态），放包根会反过来触 `root → ui` 那条红线。
 import type { TerminalRemote } from "@deepseek-ai/dsh-api-terminal-controller/client";
 import { ClientTerminals } from "@deepseek-ai/dsh-api-terminal-controller/client";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
-import { WebTerminals } from "@morlay/dsh-shell/contract";
-import { Remote } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { WebTerminalsClient } from "@morlay/dsh-shell/contract";
+import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 
 /**
  * 判一个值是不是上游 `terminal` 的客户端面（整面是方法）。
@@ -25,14 +24,14 @@ function isTerminalRemote(value: unknown): value is TerminalRemote {
 
 
 /**
- * `webTerminals` 的实现行（契约在 `contract/web-terminals.contract.ts`）。
+ * `webTerminals` 的实现行（契约在 `contract/web-terminals.contract.client.ts`）。
  *
  * 留在 `ui/` 是因为它注入 `TerminalEndpointClient`——那是客户端形态，放包根会反过来触 `root → ui`。
  */
 @Injectable()
-export class WebTerminalsDefault extends WebTerminals implements OnInit {
+export class WebTerminalsDefault extends WebTerminalsClient implements OnInit {
   /** 上游组的注册表（`remote.terminal` 由 `$mount` 在它上面登记）。契约，不是实现类。 */
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
   /**
    * 这一组的调用面（`remote.terminal`）。
    *

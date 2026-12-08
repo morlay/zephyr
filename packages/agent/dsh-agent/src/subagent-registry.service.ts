@@ -2,15 +2,15 @@
 import { SubagentRuntime } from "@deepseek-ai/dsh-subagent";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SessionProjectionStore } from "@morlay/dsh-session";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { WorkingDirectory } from "@morlay/dsh-agent/contract";
-import { SubagentRegistry } from "@morlay/dsh-agent/contract";
+import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class SubagentRegistryDefault extends fromCordis(SubagentRegistry, SubagentRuntime) {
+export class SubagentRegistryDefault extends fromCordis(Subagents, SubagentRuntime) {
   workingDirectory = inject(WorkingDirectory);
 
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

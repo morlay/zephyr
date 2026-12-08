@@ -1,24 +1,24 @@
 // 上游 `SessionManager` 要的三组面：`session` 以**会话域的 `SessionEndpointClient`** 为主，
-// `commands` / `subagents` 接 `Remote` 的 namespace。
+// `commands` / `subagents` 接 `RemoteClient` 的 namespace。
 //
-// 为什么一元方法不走 namespace：`Remote.session` 要 `$mount` 之后才存在，而 `SessionRemote`
+// 为什么一元方法不走 namespace：`RemoteClient.session` 要 `$mount` 之后才存在，而 `SessionRemote`
 // 是装配时就有的契约服务（所有 spec 的替身都实现它）。接 namespace 会让测试替身失效
 // （「会话组还没挂上时 `list` 不是函数」），也会把"装配期就能用"变成"必须等 $mount"。
 //
 // 为什么流式方法反过来走 namespace：`follow` / `control` 这类长流只在真机上有生成面，
 // 契约服务不声明它们——声明了，每个只关心目录的替身都得再实现一遍空流。
-// 流面（`RemoteStream` / `carrierFailure` / `RemoteStreamOptions`）的承载者是框架层：从它的浏览器 remote 面取。
+// 流面（`RemoteStream` / `carrierFailure` / `RemoteStreamOptions`）的承载者是上游 gateway 的 client 面：
+// 框架层不再转出它们（`@morlay/zephyr-app/typert` 那一面已删），调用方直接引上游那一条出口。
 import {
   RemoteStream,
   carrierFailure,
   type RemoteStreamOptions,
-} from "@morlay/zephyr-app/ui";
+} from "@deepseek-ai/dsh-api-gateway/client";
 import type { SessionRemotes } from "@deepseek-ai/dsh-api-session-controller/src/client/sessions/remotes.ts";
 import type { CommandRunner } from "@morlay/dsh-command/contract";
 import { splitCommandLine } from "@morlay/dsh-command/endpoint";
-import type { ClientConnection, Remote } from "@morlay/zephyr-app/ui";
-import type { SessionEndpointClient } from "@morlay/dsh-session/ui";
-import { failureOf } from "@morlay/zephyr-app/remote";
+import type { ClientConnection, RemoteClient } from "@morlay/zephyr-app/ui";
+import { failureOf } from "@morlay/zephyr-app/contract";
 import { isForwardedFace } from "./forwarded-face.ts";
 import { namespaceOf } from "./remote-namespace.ts";
 
@@ -46,27 +46,25 @@ function forwarded(outcome: unknown): unknown {
 }
 
 /**
- * 逐帧句柄（`follow` / `control`）：这类返回值是 async iterable，不能包成 `RemoteResult`。
- * @param value - 服务方法或 namespace 方法的返回值。
- * @returns 是不是逐帧面。
+ * `session` 组的调用面（`remote.session`）：`$mount` 之后由 `RemoteClient` 回落出来，成员名 → 方法。
+ *
+ * 类型只到「表」这一层：成员各自的方法签名由 {@link LiveSessionRemotes} 按 `Reflect.get` 取用，
+ * 收窄到具体签名会把「这一组还没挂上」从运行期事实变成类型断言。
  */
-function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-  if (typeof value !== "object" || value === null) return false;
-  return typeof Reflect.get(value, Symbol.asyncIterator) === "function";
-}
+export type SessionFace = Record<string, unknown>;
 
 /** 上游 `SessionRemotes` 的活实现。 */
 export class LiveSessionRemotes implements SessionRemotes {
   /**
-   * @param sessionRemoteOf - 取 `session` 组的客户端形态（装配期就有）。
+   * @param sessionRemoteOf - 取 `session` 组的调用面（`remote.session`；那一组还没 `$mount` 时 `undefined`）。
    * @param commandRunnerOf - 取我们的 `CommandRunner` 契约服务（上游 `commands.execute` 映射到它）。
-   * @param remoteOf - 取 `Remote` 面（`subagents` 这个 namespace 从这里来）。
+   * @param remoteOf - 取 `RemoteClient` 面（`subagents` 这个 namespace 从这里来）。
    * @param connectionOf - 取连接面：上游 `RemoteStream` 用它跟连接代换代（没装就给单代）。
    */
   constructor(
-    private readonly sessionRemoteOf: () => SessionEndpointClient,
+    private readonly sessionRemoteOf: () => SessionFace | undefined,
     private readonly commandRunnerOf: () => CommandRunner,
-    private readonly remoteOf: () => Remote,
+    private readonly remoteOf: () => RemoteClient,
     private readonly connectionOf: () => ClientConnection | undefined,
   ) {}
 
@@ -75,7 +73,7 @@ export class LiveSessionRemotes implements SessionRemotes {
    *
    * 上游的流消费方（`SessionEventStream`、`session/control`）传的是
    * `{ name, open, ended }` 并要求逐帧带 `generation`（换代时据它重发基线）；
-   * 我们 `Remote.$stream` 的签名是另一个形状（`args` + 裸帧），转发过去只会拿到空流，
+   * 我们 `RemoteClient.$stream` 的签名是另一个形状（`args` + 裸帧），转发过去只会拿到空流，
    * 于是 `session/follow` 永远停在 `loading`——事件窗口与投影都收不到帧。
    */
   get $stream(): SessionRemotes["$stream"] {
@@ -87,38 +85,33 @@ export class LiveSessionRemotes implements SessionRemotes {
   }
 
   /**
-   * `session` 面：契约服务有的方法走契约服务（一元结果包成上游要的 `RemoteResult`），
-   * 没有的回落到 `Remote.session` namespace。
+   * `session` 面：**直接转发 `remote.session` 那一面**（组契约的客户端形态由它 `$mount` 登记）。
    *
-   * **流式方法原样转发**：契约的客户端形态也有 `follow` / `control`（逐帧句柄），包成 `RemoteResult`
-   * 会把流拍平成 `{ ok, value }`——消费方随后拿到 `stream is not async iterable`。
+   * 这一面自己就带结果封装（`RemoteDefault` 的 face 把宿主结果包成 `RemoteResult`）与逐帧句柄
+   * （`follow` / `control` 原样返回），所以这里只做一层**有 `has` 陷阱的代理**：
+   * 上游按 `in` 探测成员（`'list' in remote.session`）时才判断得到，别在 `undefined` 上调下去。
    */
   get session(): SessionRemotes["session"] {
-    const service = this.sessionRemoteOf();
+    const face = this.sessionRemoteOf();
+    if (face === undefined) {
+      throw new Error(
+        "remote.session 面没接上：SessionEndpointClient 的 `$mount` 还没跑（装配顺序）？",
+      );
+    }
     // target 是空对象：`get` / `has` 全被下面两个陷阱接住，不会被读。
-    // 这层代理叫 `proxy`：内层读到的上游面才叫 `face`（两层不是一个东西，别用同一个名字）。
     const proxy: object = new Proxy({}, {
       get: (_target, property) => {
-        const value: unknown = Reflect.get(service, property);
-        if (typeof value === "function") {
-          return (...args: never[]): unknown => {
-            const result: unknown = value.apply(service, args);
-            return isAsyncIterable(result) ? result : forwarded(result);
-          };
-        }
-        const face = this.rawOf("session") ?? {};
-        const streamed: unknown = Reflect.get(face, property);
-        // 流式方法原样转发：帧（`snapshot` / `event` / `projection`）不能包 `RemoteResult`。
-        if (typeof streamed !== "function") return streamed;
-        return (...args: never[]): unknown => streamed.apply(face, args);
+        const value: unknown = Reflect.get(face, property);
+        // 流式方法与一元方法都原样转发：封装在 face 上（`RemoteResult`），再包一层就是两层。
+        if (typeof value !== "function") return value;
+        return (...args: never[]): unknown => value.apply(face, args);
       },
-      has: (_target, property) =>
-        Reflect.has(service, property) || Reflect.has(this.rawOf("session") ?? {}, property),
+      has: (_target, property) => Reflect.has(face, property),
     });
-    // 锚是契约服务的一元方法（`ClientSessions` 构造后就拉目录用的那个）：它答得出，说明这一面接上了。
+    // 锚是这一组的一元方法（`ClientSessions` 构造后就拉目录用的那个）：它答得出，说明面接上了。
     if (!isForwardedFace<SessionRemotes["session"]>(proxy, "list")) {
       throw new Error(
-        "remote.session 面没接上：契约服务缺 `list`——装配顺序或端点契约变了？",
+        "remote.session 面没接上：缺 `list`——装配顺序或端点契约变了？",
       );
     }
     return proxy;
@@ -152,7 +145,7 @@ export class LiveSessionRemotes implements SessionRemotes {
     return { execute };
   }
 
-  /** `subagents` namespace（走 `Remote`）：每次读成员才解析（`$mount` 之前不读）。 */
+  /** `subagents` namespace（走 `RemoteClient`）：每次读成员才解析（`$mount` 之前不读）。 */
   get subagents(): SessionRemotes["subagents"] {
     // 同上：外层是代理（`proxy`），内层读到的上游面是 `face`。
     const proxy: object = new Proxy({}, {
@@ -179,7 +172,7 @@ export class LiveSessionRemotes implements SessionRemotes {
   }
 
   /**
-   * `Remote` 上的一个 namespace 原始面：`$mount` 之前读不到，给 `undefined`。
+   * `RemoteClient` 上的一个 namespace 原始面：`$mount` 之前读不到，给 `undefined`。
    * @param key - `session` / `subagents`。
    * @returns 当前面，或 `undefined`。
    */

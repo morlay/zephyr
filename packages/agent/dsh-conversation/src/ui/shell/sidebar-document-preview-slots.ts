@@ -7,11 +7,11 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
   ConfigForms,
-  FileDragDefault,
+  FileDragClient,
   fixedSyncedConfig,
   Locale,
-  Remote,
-  Resources,
+  RemoteClient,
+  ResourcesClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
@@ -24,11 +24,11 @@ export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlu
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly configForms = inject(ConfigForms);
 
-  private readonly resources = inject(Resources);
+  private readonly resources = inject(ResourcesClient);
 
   /**
    * tab 类型注册表：令牌带上游注册名 `sidebarRightTabs`，与 `ctx.get('sidebarRightTabs')` 同一份实例。
@@ -43,7 +43,7 @@ export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlu
    *
    * 这条边进依赖图（类令牌有提供者），所以**不靠行序**：那一行排在清单哪里都行。
    */
-  private readonly fileDrag = inject(FileDragDefault);
+  private readonly fileDrag = inject(FileDragClient);
 
   override async onInit(ctx: Context): Promise<void> {
     // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`office` / `excel` 两档上限）：没通道时给"未配置"。

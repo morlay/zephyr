@@ -7,8 +7,8 @@
 // 三层都按 schema 的 `role('secret')` 脱敏，`secrets` 如实给出每个密钥位「有没有值」：密钥只写不读，
 // UI 靠它渲染「已设置 / 未设置」，读回的永远是抹掉之后的树。
 import { inject } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
-import { Setting, type SettingDocument } from "@morlay/zephyr-app";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
+import { SettingDocumentSource, Settings, type SettingDocument } from "@morlay/zephyr-app";
 import { SettingSchema, type ConfigSchema } from "@morlay/zephyr-app";
 import type { RedactedSecret } from "@deepseek-ai/dsh-settings";
 import type { SettingsNamespaceView, SettingsPathOpView } from "@deepseek-ai/dsh-settings/types";
@@ -31,9 +31,16 @@ type NamespaceView = SettingsNamespaceView;
 type JsonValue = SettingsNamespaceView["schema"];
 
 /** `settings` 组的宿主实现（继承契约：方法名 / wire 名 / 形参只有契约一处声明）。 */
-@RemoteGroup({ loadTypertRemote: () => import("@deepseek-ai/dsh-api-settings-controller/remote") })
+@RemoteGroup()
 export class SettingEndpointDefault extends SettingsEndpoint {
-  private readonly setting = inject(Setting);
+  /**
+   * 配置文档的**整份读口**（本仓自造的独立契约）：`describe` 要按用户层算 `value`，而契约上的 `describe`
+   * 只回脱敏后的视图。文档的 owner 只有 `SettingDefault` 一处，这里注入的是桥接行。
+   */
+  private readonly document = inject(SettingDocumentSource);
+
+  /** 上游 `SettingsForms` 的投影：`update` / `replace` 与本端点的 `describe` 走它。 */
+  private readonly setting = inject(Settings);
 
   /** 各命名空间的配置 schema（provider 行注册；没注册的给最小 object schema）。 */
   private readonly schemas = inject(SettingSchema);
@@ -58,7 +65,7 @@ export class SettingEndpointDefault extends SettingsEndpoint {
     // 回**裸值**：上游客户端读的 `response.ok` 那一层是**桥与客户端面**包的（`faceOf` / `RemoteHandlersRpcBridge`）。
     // 宿主再包一层就是双包——客户端会读到 `{ ok, value: { ok, value } }`，`response.error.message` 直接炸。
     {
-      const document = this.setting.snapshot();
+      const document = this.document.snapshot();
       // 命名空间既可能以嵌套对象出现（`{"ui-theme": {"preference": "dark"}}`），也可能以**点号扁平键**
       // 出现（`{"ui-theme.preference": "dark"}`，上游 `SettingsForms` 的写法）。两种都归到同一个 ns。
       const names = new Set<string>([
@@ -80,7 +87,7 @@ export class SettingEndpointDefault extends SettingsEndpoint {
    */
   override async mutate(ns: string, ops: readonly PathOp[]): Promise<NamespaceView> {
     {
-      const document = this.setting.snapshot();
+      const document = this.document.snapshot();
       const current = document[ns];
       const value: SettingDocument = isSettingDocument(current) ? structuredClone(current) : {};
       for (const op of ops) {
@@ -110,7 +117,7 @@ export class SettingEndpointDefault extends SettingsEndpoint {
   ): Promise<NamespaceView> {
     await this.setting.update(settingsNamespaceOf(ns), patch, expectedRevision);
     this.syncRevision(ns);
-    return this.viewOf(ns, this.setting.snapshot()[ns]);
+    return this.viewOf(ns, this.document.snapshot()[ns]);
   }
 
   /**
@@ -125,7 +132,7 @@ export class SettingEndpointDefault extends SettingsEndpoint {
   ): Promise<NamespaceView> {
     await this.setting.replace(settingsNamespaceOf(ns), section, expectedRevision);
     this.syncRevision(ns);
-    return this.viewOf(ns, this.setting.snapshot()[ns]);
+    return this.viewOf(ns, this.document.snapshot()[ns]);
   }
 
   /**
@@ -178,7 +185,7 @@ export class SettingEndpointDefault extends SettingsEndpoint {
 /**
  * 抹掉密钥，并把值收成 wire 要的可序列化形状。
  *
- * 算法在 `../setting-view.ts`（服务面 `Setting.describe` 用的是同一份）；这里只多一步收口：
+ * 算法在 `../setting-view.ts`（服务面 `Settings.describe` 用的是同一份）；这里只多一步收口：
  * 视图字段要求可序列化值（`JsonValue`），而抹密钥不改变可序列化性。
  * @param schema - 该命名空间的活 schema。
  * @param value - 要抹的值。

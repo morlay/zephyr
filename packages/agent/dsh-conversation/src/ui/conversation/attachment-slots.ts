@@ -5,13 +5,13 @@
 import * as UiAttachmentPlugin from "@deepseek-ai/dsh-client-ui-attachment/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { FileDragDefault, Slots } from "@morlay/zephyr-app/ui";
+import { FileDragClient, Slots } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class AttachmentSlots extends fromCordis(UiAttachmentPlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly fileDrag = inject(FileDragDefault);
+  private readonly fileDrag = inject(FileDragClient);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

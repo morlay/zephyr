@@ -5,23 +5,28 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { SessionStore } from "@morlay/dsh-session";
-import { SessionId } from "@morlay/dsh-session/endpoint";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { Sessions, SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import { provideSession } from "@morlay/dsh-session/server";
-import { provideAttachment, AttachmentStore, AttachmentStoreDefault } from "@morlay/dsh-attachment";
+import { provideAttachment, AttachmentStoreDefault } from "@morlay/dsh-attachment";
+import { Attachments } from "@morlay/dsh-attachment/contract";
+// 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`）：
+// `sessions.create()` 那个便捷入口没了。
+import { buildSessionHeader, checkSessionLog } from "@deepseek-ai/dsh-session";
+import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
+import { Session } from "@deepseek-ai/dsh-session-store";
 import { CommandRegistryDefault } from "@morlay/dsh-command";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { bootstrapApplication, Injectable, type App, configure } from "@morlay/zephyr";
 import { RemoteHandlers } from "@morlay/zephyr-app";
-import { Connection, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { describe, expect, test } from "@morlay/zephyr/testing";
+import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import { describe, expect, FakeConnectionHost, test } from "@morlay/zephyr-app/testing";
 import { onTestFinished } from "vitest";
 
 const SESSION = "s1";
 
 /** 一份 agent 的形状（`@deepseek-ai/dsh-agent#Agent` 是外部类型）。 */
-type AgentHandle = NonNullable<ReturnType<AgentDirectory["get"]>>;
+type AgentHandle = NonNullable<ReturnType<Agents["get"]>>;
 
 /**
  * 假 agent：`session` 用**真 `Session`**（`Agent.session` 要的是那个类——它带私有成员、按名义类型比对，
@@ -31,7 +36,7 @@ type AgentHandle = NonNullable<ReturnType<AgentDirectory["get"]>>;
  * @param session - 真会话实例。
  * @returns 满足 `Agent` 的替身。
  */
-function agentOf(session: ReturnType<SessionStore["get"]>): AgentHandle {
+function agentOf(session: Session): AgentHandle {
   if (session === undefined) throw new Error("upload spec: 会话没建成");
   const notTouched = (name: string): never => {
     throw new Error(`upload spec 不碰 agent.${name}`);
@@ -81,60 +86,37 @@ function unused(): never {
  * ——收据的建立 / 消费 / 过期都在 agent 身份上，本 spec 只判端点自身的输入输出，那段生命周期没跑过。
  */
 @Injectable()
-class FakeAgentDirectory extends AgentDirectory {
-  readonly currentInitiator: AgentDirectory["currentInitiator"] = () => undefined;
+class FakeAgentDirectory extends Agents {
+  readonly currentInitiator: Agents["currentInitiator"] = () => undefined;
 
-  readonly requireInitiator: AgentDirectory["requireInitiator"] = unused;
+  readonly requireInitiator: Agents["requireInitiator"] = unused;
 
-  readonly withInitiator: AgentDirectory["withInitiator"] = unused;
+  readonly withInitiator: Agents["withInitiator"] = unused;
 
-  readonly withoutInitiator: AgentDirectory["withoutInitiator"] = unused;
+  readonly withoutInitiator: Agents["withoutInitiator"] = unused;
 
-  readonly setFactory: AgentDirectory["setFactory"] = unused;
+  readonly setFactory: Agents["setFactory"] = unused;
 
-  readonly create: AgentDirectory["create"] = unused;
+  readonly create: Agents["create"] = unused;
 
-  readonly resume: AgentDirectory["resume"] = unused;
+  readonly createFromData: Agents["createFromData"] = unused;
 
-  readonly register: AgentDirectory["register"] = unused;
+  readonly resume: Agents["resume"] = unused;
 
-  readonly enter: AgentDirectory["enter"] = unused;
+  readonly register: Agents["register"] = unused;
 
-  readonly announce: AgentDirectory["announce"] = unused;
+  readonly enter: Agents["enter"] = unused;
 
-  readonly get: AgentDirectory["get"] = (sessionId) => {
+  readonly announce: Agents["announce"] = unused;
+
+  readonly get: Agents["get"] = (sessionId) => {
     const agent = currentAgent;
     return String(sessionId) === SESSION && agent !== undefined ? agent : undefined;
   };
 
-  readonly list: AgentDirectory["list"] = () => (currentAgent === undefined ? [] : [currentAgent]);
+  readonly list: Agents["list"] = () => (currentAgent === undefined ? [] : [currentAgent]);
 
-  readonly turnBoundaryOf: AgentDirectory["turnBoundaryOf"] = unused;
-}
-
-/** 假连接面（**宿主面**）：上游构造期会往宿主登记一条流式上传路由。 */
-@Injectable()
-class FakeConnection extends Connection {
-  readonly rpc: Connection["rpc"] = {
-    handle: () => async () => {},
-    intercept: () => async () => {},
-  };
-
-  readonly fetch: Connection["fetch"] = {
-    register:
-      (_route: Parameters<Connection["fetch"]["register"]>[0]): (() => Promise<void>) =>
-      async () => {},
-  };
-
-  createSharedFetchHandler(): never {
-    throw new Error("spec: 不建共享分派器");
-  }
-
-  admit(_request: never): never {
-    throw new Error("spec: 不接连接");
-  }
-
-  readonly browserPeer = {};
+  readonly turnBoundaryOf: Agents["turnBoundaryOf"] = unused;
 }
 
 /** 起一套真附件存储（临时 `dshHome`）+ 真上传行 + 本包的 wire 端点。 */
@@ -152,15 +134,21 @@ async function boot(): Promise<{ app: App; root: string }> {
       // wire 端点要一张 handler 表（`fileUploads/upload` 注册在它上面）。
       RemoteHandlersDefault,
       FakeAgentDirectory,
-      FakeConnection,
+      FakeConnectionHost,
       ...provideUpload(),
       ...provideRemoteGroups(),
     ],
     timeoutMs: 10_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  // 真会话：`Agent.session` 要的是 `Session` 类实例，替身造不出全形。
-  currentAgent = agentOf(app.get(SessionStore).create(SessionId(SESSION)));
+  // 一条真会话（`Agent.session` 要的是 `Session` 类实例，替身造不出全形；`enter` + `announce` 才进注册表）。
+  const sessions = app.get(Sessions);
+  const header = buildSessionHeader(SessionId(SESSION));
+  const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
+  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  sessions.enter(session);
+  sessions.announce(session);
+  currentAgent = agentOf(session);
   return { app, root };
 }
 
@@ -193,18 +181,18 @@ describe("fileUploads/upload 的 wire 端点", () => {
     async () => {
       const { app } = await boot();
       const handlers = app.get(RemoteHandlers);
-      const store = app.get(AttachmentStore);
+      const store = app.get(Attachments);
       const bytes = new TextEncoder().encode("上传正文\n");
 
       const first = uploadValueOf(
         await handlers.invoke("fileUploads/upload", {
-          agent: SESSION,
+          agentId: SESSION,
           request: { data: Buffer.from(bytes).toString("base64"), name: "note.txt" },
         }),
       );
       const second = uploadValueOf(
         await handlers.invoke("fileUploads/upload", {
-          agent: SESSION,
+          agentId: SESSION,
           request: { data: Buffer.from(bytes).toString("base64"), name: "note.txt" },
         }),
       );
@@ -225,7 +213,7 @@ describe("fileUploads/upload 的 wire 端点", () => {
     // 裸值协议下失败是异常（与上游 `@Remote` 一致），错误信息里要能看出是哪个会话。
     await expect(
       handlers.invoke("fileUploads/upload", {
-        agent: "nope",
+        agentId: "nope",
         request: { data: Buffer.from(new Uint8Array([1])).toString("base64") },
       }),
     ).rejects.toThrow(/会话 "nope" 没有 agent/u);

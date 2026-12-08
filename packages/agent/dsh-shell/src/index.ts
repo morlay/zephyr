@@ -1,5 +1,7 @@
-// shell 域的包根：契约 + 行 + 装配模块（聚合 `./contract`）。
-export * from "./contract/index.ts";
+// shell 域的包根：行 + 装配模块。
+//
+// **不聚合 `./contract`**：包根带的是服务实现与装配函数，都拖宿主依赖；消费方要契约只走
+// `@morlay/dsh-shell/contract`，否则引一次包根就把宿主实现带进前端 bundle。
 export * from "./shell-env.service.ts";
 // `terminal` 是**端点契约的服务端实现**（`extends fromCordis(TerminalEndpoint, TerminalController)`），
 // 按三层表归 `./server`（`src/server/terminal.service.ts`），不在包根。

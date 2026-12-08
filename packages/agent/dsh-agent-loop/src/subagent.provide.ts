@@ -9,7 +9,7 @@ import { ToolSubagentFork } from "./subagent-fork.tool.ts";
 /**
  * **headless 子代理**：注册表 + 两种运行方式 + 三条工具行。
  *
- * 不含 `remote.subagents` 的 wire 端点——那是 `provideSubagentEndpoints()`。
+ * 不含 `remote.subagents` 的 wire 端点——那是 `provideSubagentEndpoints()`（同住包根）。
  */
 export const provideSubagent = provide([
   SubagentRegistryDefault,

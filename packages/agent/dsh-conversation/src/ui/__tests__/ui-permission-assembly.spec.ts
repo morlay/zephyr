@@ -13,10 +13,10 @@ import {
   ConfigForms,
   provideClientConnection,
   Locale,
-  Remote,
-  ClientRemoteAccess,
+  RemoteClient,
+  RemoteAccessClient,
   SettingsSchema,
-  Shortcuts,
+  ShortcutsClient,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
 import { Connection, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
@@ -27,10 +27,10 @@ import {
   provideLocalRemote,
 } from "@morlay/zephyr-app/testing";
 import { provideClientRemote } from "@morlay/zephyr-app/ui";
-import { CommandUiRuntime } from "@morlay/dsh-command/ui";
+import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";
-import { PermissionPresetService } from "@morlay/dsh-permission";
+import { PermissionPresets } from "@morlay/dsh-permission/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { providePermissionUi } from "../permission-ui.provide.ts";
 import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
@@ -71,7 +71,7 @@ async function boot(): Promise<App> {
   const two = await bootTwoSided({
     createHost: () => [
       {
-        provide: PermissionPresetService,
+        provide: PermissionPresets,
         useFactory: () => ({
           catalog: () => ({
             options: [
@@ -120,14 +120,14 @@ async function boot(): Promise<App> {
         // 命令 UI：本 spec 的判据是权限行自己的装配与两条 face，命令面板不在被测面内。
         // 这里给一个**真契约**的空面（不是 `undefined`：上游分支会读 `decorate` / `dismiss`）。
         {
-          provide: CommandUiRuntime,
+          provide: CommandUiClient,
           useFactory: () => ({
             register: () => () => {},
             decorate: () => () => {},
             dismiss: () => {},
           }),
         },
-        { provide: ClientRemoteAccess, useFactory: () => ({ can: () => true }) },
+        { provide: RemoteAccessClient, useFactory: () => ({ can: () => true }) },
         {
           provide: Locale,
           useFactory: () => ({
@@ -137,7 +137,7 @@ async function boot(): Promise<App> {
           }),
         },
         {
-          provide: Shortcuts,
+          provide: ShortcutsClient,
           useFactory: () => ({
             catalog: { getSnapshot: () => [], subscribe: () => () => {} },
             register: () => () => {},
@@ -187,7 +187,7 @@ describe("remote 的 $mount（ui-permission 的前提）", () => {
         timeoutMs: 20_000,
       });
       try {
-        const remote = app.get(Remote);
+        const remote = app.get(RemoteClient);
         await remote.$mount(PERMISSION_PRESETS_REMOTE);
         const face = namespaceOf(remote, "permissionPresets");
         expect(face, "`$mount` 之后 remote.permissionPresets 必须存在").toBeDefined();
@@ -206,7 +206,7 @@ describe("remote 的 $mount（真 RemoteDefault）", () => {
     async () => {
       const app = await bootstrapApplication({
         providers: [
-          // 只装 Remote 的实现（`provideClientRemote()` 就是它那几行），不装 client chain：
+          // 只装 RemoteClient 的实现（`provideClientRemote()` 就是它那几行），不装 client chain：
           // 后者会拖 theme（构建期依赖，单测装不起来）。
           ...provideClientRemote(),
           ...provideClientConnection(),
@@ -214,7 +214,7 @@ describe("remote 的 $mount（真 RemoteDefault）", () => {
         timeoutMs: 20_000,
       });
       try {
-        const remote = app.get(Remote);
+        const remote = app.get(RemoteClient);
         await remote.$mount(PERMISSION_PRESETS_REMOTE);
         const face = namespaceOf(remote, "permissionPresets");
         expect(face, "`RemoteDefault.$mount` 之后必须有这条 face").toBeDefined();
@@ -233,7 +233,7 @@ describe("UiPermission 的装配", () => {
     async () => {
       const app = await boot();
       // `$mount` 之后命名空间必须在：上游 `PermissionCatalogDirectory` 的构造里直接读它。
-      const remote = app.get(Remote);
+      const remote = app.get(RemoteClient);
       expect(
         namespaceOf(remote, "permissionPresets"),
         "`$mount` 之后 remote.permissionPresets 必须存在",
@@ -258,7 +258,7 @@ describe("UiPermission 的装配", () => {
 
   test("两条 face 都跟着 `$mount` 就位（摊平后不能丢任何一条）", { timeout: 20_000 }, async () => {
     const app = await boot();
-    const remote = app.get(Remote);
+    const remote = app.get(RemoteClient);
     // 装配没抛错本身也是一条判据：`fromCordis` 会逐条核对 `'remote.permissionPresets'` /
     // `'remote.settings'`，缺一个当场失败。
     expect(namespaceOf(remote, "permissionPresets")).toBeDefined();

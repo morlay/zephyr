@@ -10,7 +10,7 @@ import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
 import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ToolRegistrations, ToolRegistry } from "@morlay/dsh-agent";
+import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 // 上游 native 根注册表（class 从 `./src/*` 出口取：包根只转类型）。测试直接装它，不牵 `dsh-agent-loop` 那条依赖边。
 import { NativeToolRegistry } from "@deepseek-ai/dsh-tools/src/native-registry.ts";
 import { projectToolSchema } from "@morlay/dsh-agent";
@@ -26,8 +26,8 @@ import {
   AgentScopedRows,
   AgentScopedRowsDefault,
   WorkingDirectoryDefault,
-  provideWorkingDirectory,
 } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { bootstrapApplication, type App, type Context, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -65,7 +65,7 @@ async function boot(): Promise<{ app: App; root: string }> {
   // 上游 alpha.3 起 `ctx.tools.execute()` 只跑**选中的根注册表**的条目：没有根就是
   // `TOOL_REGISTRY_UNAVAILABLE`。这条用例走真执行路径，所以根得装上（native 根把各作用域的注册项
   // 当作模型面的条目，与生产装配里的 `ToolExecutorNative` 是同一份上游类）。
-  app.get(ToolRegistry).setRoot(new NativeToolRegistry());
+  app.get(Tools).setRoot(new NativeToolRegistry());
   return { app, root };
 }
 

@@ -21,6 +21,7 @@ import {
   provideTheme,
   SidebarRight,
   SidebarRightDefault,
+  SidebarRightSurfaces,
 } from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import {
@@ -104,14 +105,12 @@ async function mount() {
     logs.push(args.map(String).join(" "));
   });
   const host = new MockHost({
+    // **裸值**：mock 顶的是宿主那一端，结果封装（`{ ok, value }`）由 `RemoteDefault` 的 face 加。
     "session/list": () => ({
-      ok: true,
-      value: {
-        items: [
-          { sessionId: A, title: "会话 A", updatedAt: 0 },
-          { sessionId: B, title: "会话 B", updatedAt: 0 },
-        ],
-      },
+      items: [
+        { sessionId: A, title: "会话 A", updatedAt: 0 },
+        { sessionId: B, title: "会话 B", updatedAt: 0 },
+      ],
     }),
   });
   const app = await bootstrapApplication({
@@ -133,6 +132,8 @@ async function mount() {
   // 会话目录是首帧请求拉回来的（微任务级）：切会话前等它落地，否则 `retain` 找不到那个会话。
   await new Promise((resolve) => setTimeout(resolve, 0));
   const row = app.get(SidebarRight);
+  // 本层扩展面的契约（另立的那一份）：与控制器是**同一份**实例，桥接由框架的适配行做。
+  const faces = app.get(SidebarRightSurfaces);
   // `factory` 是 `SidebarRightDefault` 的私有成员（切在屏会话的口）：取出来判过再调。
   const factory = faceOf(row, "factory", "SidebarRightDefault");
   const show = methodOf(factory, "show", "SidebarRightDefault.factory");
@@ -140,9 +141,10 @@ async function mount() {
   return {
     app,
     row,
+    faces,
     logs,
     show: (id: string) => Reflect.apply(show, factory, [SessionId(id)]),
-    // `surfaceOf` 是我们那层的扩展面（`SidebarRightRow`），契约不列它：取出来判过再调。
+    // `surfaceOf` 是我们那层的扩展面（`SidebarRightSurfaces`），投影契约不列它：取出来判过再调。
     surfaceOf: (id: string): SurfaceFace | undefined => surfaceFaceOf(surfaceOf, row, id),
   };
 }
@@ -189,6 +191,18 @@ describe("右栏 tab 状态按会话", { timeout: 60_000 }, () => {
     }
   });
 
+  // 红线④：扩展面是**另立的契约**（`SidebarRightSurfaces`），由框架的适配行桥接同一份控制器实例。
+  // 桥错了（比如各自攒一份）的症状是「座位拿到的 store 不是控制器 adopt 过的那一份」——渲染期才炸。
+  test("扩展面契约与控制器是同一份实例：`surfaceOf` 给同一个 store", async () => {
+    const { app, faces, surfaceOf } = await mount();
+    try {
+      const viaContract = faces.surfaceOf(A);
+      expect(viaContract, "扩展面契约没桥接上：surfaceOf 给不出 store").toBeDefined();
+      expect(viaContract, "两份实例：契约给的不是控制器 adopt 过的那一份").toBe(surfaceOf(A));
+    } finally {
+      await app.dispose();
+    }
+  });
   test("布局写盘，且能被**下一个** store 句柄读回（关掉再打开 / 换窗口的恢复路径）", async () => {
     const { app, row, surfaceOf } = await mount();
     try {

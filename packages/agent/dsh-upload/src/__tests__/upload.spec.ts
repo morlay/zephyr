@@ -5,13 +5,20 @@
 // 构造没有依赖）。本包的行是真的：不假实现、不断实现身份。
 import { FILE_UPLOAD_PATH } from "@deepseek-ai/dsh-client-file-upload/src/protocol.ts";
 import { CommandRegistryDefault } from "@morlay/dsh-command";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { AttachmentStore, AttachmentStoreDefault, provideAttachment } from "@morlay/dsh-attachment";
-import { FileUploadStore } from "@morlay/dsh-upload";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { Attachments } from "@morlay/dsh-attachment/contract";
+import { AttachmentStoreDefault, provideAttachment } from "@morlay/dsh-attachment";
+import { FileUploads } from "@morlay/dsh-upload/contract";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { Connection, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import { RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { bootstrapApplication, configure, Injectable, type App } from "@morlay/zephyr";
-import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
+import {
+  describe,
+  expect,
+  FakeConnectionHost,
+  test,
+  type AppEnvFixture,
+} from "@morlay/zephyr-app/testing";
 
 /**
  * 假 agent 目录：这条 spec 不解析会话，只要满足上游 `static inject` 的名字。
@@ -25,7 +32,7 @@ import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/t
  * 本 spec 里这两件事一次都没跑过（它只判 `registerAgentResolver` 的单槽语义与路由登记）。
  */
 @Injectable()
-class FakeAgentDirectory extends AgentDirectory {
+class FakeAgentDirectory extends Agents {
   private readonly notWired = (): never => {
     throw new Error("upload spec 不碰 agent 目录");
   };
@@ -33,66 +40,40 @@ class FakeAgentDirectory extends AgentDirectory {
   // **用属性而不是 accessor**：契约面由生成器投影上游方法面，这些成员是**方法声明**；
   // accessor 覆写方法声明是 TS2423（`defines instance member function …, but extended class
   // defines it as instance member accessor`）。函数值属性覆写方法声明是合法的，且这里全都在抛。
-  readonly currentInitiator: AgentDirectory["currentInitiator"] = this.notWired;
+  readonly currentInitiator: Agents["currentInitiator"] = this.notWired;
 
-  readonly requireInitiator: AgentDirectory["requireInitiator"] = this.notWired;
+  readonly requireInitiator: Agents["requireInitiator"] = this.notWired;
 
-  readonly withInitiator: AgentDirectory["withInitiator"] = this.notWired;
+  readonly withInitiator: Agents["withInitiator"] = this.notWired;
 
-  readonly withoutInitiator: AgentDirectory["withoutInitiator"] = this.notWired;
+  readonly withoutInitiator: Agents["withoutInitiator"] = this.notWired;
 
-  readonly setFactory: AgentDirectory["setFactory"] = this.notWired;
+  readonly setFactory: Agents["setFactory"] = this.notWired;
 
-  readonly create: AgentDirectory["create"] = this.notWired;
+  readonly create: Agents["create"] = this.notWired;
 
-  readonly resume: AgentDirectory["resume"] = this.notWired;
+  readonly createFromData: Agents["createFromData"] = this.notWired;
 
-  readonly register: AgentDirectory["register"] = this.notWired;
+  readonly resume: Agents["resume"] = this.notWired;
 
-  readonly enter: AgentDirectory["enter"] = this.notWired;
+  readonly register: Agents["register"] = this.notWired;
 
-  readonly announce: AgentDirectory["announce"] = this.notWired;
+  readonly enter: Agents["enter"] = this.notWired;
 
-  readonly turnBoundaryOf: AgentDirectory["turnBoundaryOf"] = this.notWired;
+  readonly announce: Agents["announce"] = this.notWired;
 
-  get(): ReturnType<AgentDirectory["get"]> {
+  readonly turnBoundaryOf: Agents["turnBoundaryOf"] = this.notWired;
+
+  get(): ReturnType<Agents["get"]> {
     return undefined;
   }
 
-  list(): ReturnType<AgentDirectory["list"]> {
+  list(): ReturnType<Agents["list"]> {
     return [];
   }
 }
-
-/** 假连接面（**宿主面**）：只兑现上游构造期用到的那一处——往宿主登记一条 streaming 路由。 */
-@Injectable()
-class FakeConnection extends Connection {
-  readonly routes: { readonly path: string }[] = [];
-
-  readonly fetch: Connection["fetch"] = {
-    register: (route) => {
-      this.routes.push(route);
-      return async () => {};
-    },
-  };
-
-  readonly rpc: Connection["rpc"] = {
-    handle: () => async () => {},
-    intercept: () => async () => {},
-  };
-
-  createSharedFetchHandler(): never {
-    throw new Error("spec: 不建共享分派器");
-  }
-
-  admit(_request: never): never {
-    throw new Error("spec: 不接连接");
-  }
-
-  readonly browserPeer = {};
-}
-
-async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: FakeConnection }> {
+/** 宿主连接面替身：`@morlay/zephyr-app/testing` 里那份共用件（它按 `path` 记下登记进来的路由）。 */
+async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: FakeConnectionHost }> {
   const app = await bootstrapApplication({
     // 顺序即装配顺序：`CommandRegistryDefault` 的契约面在它 onInit 之后才就位，
     // 所以 `fileUploads` 行（构造期就读 `ctx.commands`）必须排在它后面。
@@ -102,7 +83,7 @@ async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: Fake
       // 以前这里是替身：`saveFile`/`readImage` 全抛、`fileHostPath` 恒 `undefined`——
       // 上传这条链在这个包里一次都没碰过磁盘（判据见 `.agents/standards/how-to-verify.md`）。
       ...provideAttachment(configure(AttachmentStoreDefault, { dshHome: appEnv.values.dataDir })),
-      FakeConnection,
+      FakeConnectionHost,
       CommandRegistryDefault,
       RemoteHandlersDefault,
       ...provideUpload(),
@@ -112,20 +93,20 @@ async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: Fake
   // 卸载登记在 `appEnv.onCleanup`：fixture 先卸它、再删临时目录（`onTestFinished` 跑在删目录之后，
   // 那会把 sessions / cache 写回已删的路径）。
   appEnv.onCleanup(() => app.dispose());
-  // 按**契约**取：`FakeConnection` 的令牌是它继承的 `Connection`（`app.get` 认令牌、不认实现类）。
-  return { app, connection: app.get(FakeConnection) };
+  // 按**契约**取：`FakeConnectionHost` 的令牌是它继承的 `Connection`（`app.get` 认令牌、不认实现类）。
+  return { app, connection: app.get(FakeConnectionHost) };
 }
 
 describe("fileUploads：上游单槽 resolver 语义", () => {
   test("装配期把上游的上传路由登记进连接面（这一行接的是上游实例）", async ({ appEnv }) => {
     const { app, connection } = await boot(appEnv);
-    expect(typeof app.get(FileUploadStore).registerAgentResolver).toBe("function");
+    expect(typeof app.get(FileUploads).registerAgentResolver).toBe("function");
     expect(connection.routes.map((route) => route.path)).toEqual([FILE_UPLOAD_PATH]);
   });
 
   test("已登记时再次登记直接抛错；注销后可重新登记", async ({ appEnv }) => {
     const { app } = await boot(appEnv);
-    const uploads = app.get(FileUploadStore);
+    const uploads = app.get(FileUploads);
     const resolve = async (): Promise<never> => {
       throw new Error("spec: 不解析会话");
     };
@@ -139,7 +120,7 @@ describe("fileUploads：上游单槽 resolver 语义", () => {
 
   test("disposer 只撤自己那次登记：别人已经接管时它不再动槽位", async ({ appEnv }) => {
     const { app } = await boot(appEnv);
-    const uploads = app.get(FileUploadStore);
+    const uploads = app.get(FileUploads);
     const first = async (): Promise<never> => {
       throw new Error("spec: 第一版解析器");
     };
@@ -160,7 +141,7 @@ describe("fileUploads：上游单槽 resolver 语义", () => {
   // 上传链在这个包里一次都没碰过磁盘——「附件到底写到哪儿」没有任何判据。
   test("附件真的落到本用例的数据根下（不写用户的真实 ~/.dsh）", async ({ appEnv }) => {
     const { app } = await boot(appEnv);
-    const store = app.get(AttachmentStore);
+    const store = app.get(Attachments);
     const saved = await store.saveFile({
       data: new TextEncoder().encode("附件正文\n"),
       name: "note.txt",

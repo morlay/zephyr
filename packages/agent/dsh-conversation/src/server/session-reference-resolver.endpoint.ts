@@ -9,8 +9,8 @@
 import { SessionReferenceResolver } from "@deepseek-ai/dsh-session-reference";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SessionQuery } from "@morlay/dsh-session";
-import { AgentDirectory } from "@morlay/dsh-agent";
+import { SessionQuery } from "@morlay/dsh-session/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 /** 上游 `SessionReferenceResolver` 里本行要转发的成员（形状直接取上游）。 */
 type SessionReferenceFace = Pick<SessionReferenceResolver, "remoteExportCandidates">;
 /**
@@ -45,7 +45,7 @@ export class SessionReferenceDefault extends fromCordis(
   SessionReferenceResolver,
 ) {
   private readonly sessionQuery = inject(SessionQuery);
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
   override async onInit(ctx: Context): Promise<void> {
     // 配置走 `mount` 的第二个参数：上游 `Config` 在 `mount` 里按 schema 归一化（`maxReferenceBytes` 必填）。
     const resolver = await this.mount(

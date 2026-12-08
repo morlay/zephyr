@@ -1,9 +1,9 @@
 import { configure, provide } from "@morlay/zephyr";
 import { AgentLoopDefault } from "./agent-loop.service.ts";
 import { AgentSessionEvents } from "./agent-session-events.service.ts";
-import { provideSessionCheckpointPolicy } from "./server/checkpoint-policy.provide.ts";
-import { provideToolOutput } from "./server/tool-output.provide.ts";
-import { provideToolPolicy } from "./server/tool-policy.provide.ts";
+import { provideSessionCheckpointPolicy } from "./checkpoint-policy.provide.ts";
+import { provideToolOutput } from "./tool-output.provide.ts";
+import { provideToolPolicy } from "./tool-policy.provide.ts";
 import { provideSubagent } from "./subagent.provide.ts";
 import { ToolExecutorNative } from "./tool-executor.service.ts";
 

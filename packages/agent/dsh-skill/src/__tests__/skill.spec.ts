@@ -13,7 +13,7 @@ import { provideSkillFilesystem } from "../server/filesystem.provide.ts";
 // `SkillModule` 会把工具行（`tool-skill`）一并带上，而工具行要 agent 栈；这组用例只要注册表本身，
 // 所以显式列注册表这一行（装配面本来只认 Provider）。
 import { SkillDefault } from "../skill.service.ts";
-import { Skill } from "../contract/skill.contract.ts";
+import { Skills } from "@morlay/dsh-skill/contract";
 
 /** 一个只报一条技能的 provider。 */
 const SKILL: SkillDefinition = {
@@ -50,7 +50,7 @@ describe("skill 域", () => {
   test("装配后契约令牌可解析，注册表拒绝同名 provider", async () => {
     const { app } = await boot();
 
-    const contract = app.get(Skill);
+    const contract = app.get(Skills);
     expect(typeof contract.registerProvider).toBe("function");
     // 契约面只露出 `registerProvider`；同名 provider 只能有一个，是注册表自己的规则。
     contract.registerProvider(() => providerOf("dup-provider"));
@@ -61,7 +61,7 @@ describe("skill 域", () => {
 
   test("撤销注册后名字被释放：同名 provider 可以重新登记", async () => {
     const { app } = await boot();
-    const contract = app.get(Skill);
+    const contract = app.get(Skills);
 
     const dispose = contract.registerProvider(() => providerOf("reusable-provider"));
     expect(() => contract.registerProvider(() => providerOf("reusable-provider"))).toThrow(

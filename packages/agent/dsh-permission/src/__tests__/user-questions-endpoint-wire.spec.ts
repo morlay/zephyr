@@ -7,8 +7,8 @@
  */
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { TYPERT as UPSTREAM_TYPERT } from "@deepseek-ai/dsh-user-questions/typert";
-import type { RemoteDescriptor } from "@morlay/zephyr-app/remote";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import type { RemoteDescriptor } from "@morlay/zephyr-app/contract";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { UserQuestionsEndpoint } from "@morlay/dsh-permission/endpoint";
 
 /** 上游宿主贡献里一个方法的最小形状（只取判据要的字段）。 */

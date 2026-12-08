@@ -3,8 +3,8 @@
 // 两个调用点（`commands.endpoint.ts` 的 wire 方法、`registry-runner.ts` 的同进程端口）用同一份，
 // 差别只有报错前缀（`where`）。
 import type CommandRuntime from "@deepseek-ai/dsh-commands";
+import type { CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { splitCommandLine } from "@morlay/dsh-command/endpoint";
-import type { CommandExecuteValue } from "@morlay/dsh-command/contract";
 
 /** 一次命令执行要的东西。 */
 export interface CommandRun {
@@ -27,7 +27,7 @@ export interface CommandRun {
  * @returns 注册表的结算值（`commandId` + `result`）；处理器自己结算的失败在 `result.kind` 上。
  * @throws 名字解析不到时抛错（上游对语法错或未知名字返回 `undefined`）。
  */
-export async function runCommand(options: CommandRun): Promise<CommandExecuteValue> {
+export async function runCommand(options: CommandRun): Promise<CommandExecution> {
   const line = options.line;
   // 上游 `execute` 要一个 signal（它的 typert 客户端可以按调用传），但我们的入口链上**没有取消源**：
   // `CommandRunner.run` 不带 signal，wire 上一元的 `@RemoteMethod` 走 `RemoteHandlers.invoke(args)`，

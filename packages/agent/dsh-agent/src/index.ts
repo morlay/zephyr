@@ -4,12 +4,11 @@
 // 带远端的装配）；`./ui`（若有）只放浏览器面。测试因此能按层跑：headless → + server → + ui。
 // **循环期的实现在 `@morlay/dsh-agent-loop`**：一轮里的执行器、检查点、工具输出与调用策略、
 // 子代理派生都归它；这里只留"agent 是什么"以及边界声明（`@McpClient`）。
-export * from "./contract/index.ts";
+// 包根**不聚合** `./contract`（跨面转出会把宿主实现拖进浏览器 bundle）：契约走 `@morlay/dsh-agent/contract`。
 
 /** headless 装配：目录 / 模型 / 提示词 / 工具注册表（不带 wire）。 */
 export { provideAgent } from "./agent.provide.ts";
-/** headless 装配：工作目录行。 */
-export { provideWorkingDirectory } from "./server/working-directory.provide.ts";
+// 工作目录行在 `./server`（装配面从那面取 `provideWorkingDirectory`）：包根不转出装配函数。
 // `working_directory` 工具行随上游 `tool-working-directory` 包一起下线（0.2.3：模型不再改目录，
 // 改由宿主侧 `ctx.workingDirectory.set` / SDK `setWorkingDirectory`）。
 
@@ -50,7 +49,7 @@ export { bindScopeParent, createScope, scopeOf, scopeTarget } from "@deepseek-ai
 // `ToolCallId`）会加载上游运行时，仍只出在 `./server`。
 
 // per-agent 装配契约（02 会并入本包）。
-export * from "./contract/index.ts";
+// 包根**不聚合** `./contract`（跨面转出会把宿主实现拖进浏览器 bundle）：契约走 `@morlay/dsh-agent/contract`。
 
 // 骨架的**默认实现**（随包根导出；`./server` 只有 wire 与装配）。
 export * from "./agent-directory.service.ts";

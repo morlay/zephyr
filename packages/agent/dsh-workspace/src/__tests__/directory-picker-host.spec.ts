@@ -6,14 +6,14 @@ import type { DirectoryPickerCapability } from "@deepseek-ai/dsh-host-directory-
 import { bootstrapApplication, Injectable } from "@morlay/zephyr";
 import { RemoteHandlers } from "@morlay/zephyr-app";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { DirectoryPickerBackend } from "@morlay/dsh-workspace";
+import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { DirectoryPickerControllerRow } from "../server/directory-picker.host.ts";
+import { DirectoryPickerControllerRow } from "../directory-picker-controller.service.ts";
 import { DirectoryPickerEndpointRow } from "../server/directory-picker.endpoint.ts";
 
 @Injectable()
-class FakeNativePicker extends DirectoryPickerBackend {
+class FakeNativePicker extends DirectoryPicker {
   readonly picks: AbortSignal[] = [];
 
   /** 下一次 pick 的返回值（`null` = 用户关掉对话框）。 */
@@ -43,7 +43,7 @@ async function boot(): Promise<{ handlers: RemoteHandlers; picker: FakeNativePic
     timeoutMs: 10_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  // 按**契约**取（`app.get` 认令牌）：替身的令牌是它继承的 `DirectoryPickerBackend`。
+  // 按**契约**取（`app.get` 认令牌）：替身的令牌是它继承的 `DirectoryPicker`。
   return {
     handlers: app.get(RemoteHandlers),
     picker: app.get(FakeNativePicker),

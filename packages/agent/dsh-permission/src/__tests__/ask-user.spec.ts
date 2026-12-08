@@ -8,7 +8,9 @@
 //   「装了转发事件源、只是暂时没有客户端」是另一种拓扑：请求会被挂起、等客户端连上补发，见债务记录。
 import { ToolCallId } from "@morlay/dsh-agent/server";
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
-import { AgentDirectory, provideAgent, provideWorkingDirectory } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
+import { provideAgent } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { provideFsTools, provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -122,7 +124,7 @@ describe("ask_user_question 的提问闭环", () => {
     { timeout: 30_000 },
     async ({ appEnv }) => {
       const app = await boot(appEnv);
-      const { agent } = await app.get(AgentDirectory).create({
+      const { agent } = await app.get(Agents).create({
         sessionId: SessionId("ask-user"),
         meta: { cwd: appEnv.values.dataDir },
       });
@@ -161,7 +163,7 @@ describe("ask_user_question 的提问闭环", () => {
     { timeout: 30_000 },
     async ({ appEnv }) => {
       const app = await boot(appEnv);
-      const { agent } = await app.get(AgentDirectory).create({
+      const { agent } = await app.get(Agents).create({
         sessionId: SessionId("ask-user-unanswered"),
         meta: { cwd: appEnv.values.dataDir },
       });
@@ -185,7 +187,7 @@ describe("ask_user_question 的提问闭环", () => {
     { timeout: 30_000 },
     async ({ appEnv }) => {
       const app = await bootWithGateway(appEnv);
-      const { agent } = await app.get(AgentDirectory).create({
+      const { agent } = await app.get(Agents).create({
         sessionId: SessionId("ask-user-pending"),
         meta: { cwd: appEnv.values.dataDir },
       });

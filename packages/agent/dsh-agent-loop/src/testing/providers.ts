@@ -2,7 +2,7 @@ import { configure, type ProviderList } from "@morlay/zephyr";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideShell } from "@morlay/dsh-shell/server";
-import { provideWorkingDirectory } from "@morlay/dsh-agent";
+import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "../agent-loop.provide.ts";
 
 /**

@@ -7,8 +7,7 @@
 // 所以表面靠**运行期枚举**上游的 `TYPERT.invocations` 来守：这是上游唯一的机器可读方法表。
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { TYPERT as UPSTREAM_TYPERT } from "@deepseek-ai/dsh-subagent/typert";
-import type { RemoteDescriptor } from "@morlay/zephyr-app/remote";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { type RemoteDescriptor, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { SubagentsEndpoint } from "@morlay/dsh-agent/endpoint";
 
 /** 上游宿主贡献里一个方法的最小形状（`namespace` 用来只挑本组那几条）。 */

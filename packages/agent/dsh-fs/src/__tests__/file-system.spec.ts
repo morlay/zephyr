@@ -1,4 +1,4 @@
-// `FileSystem` 契约的局部闭环：契约面能被一个**真的**上游后端兑现。
+// `Fs` 契约的局部闭环：契约面能被一个**真的**上游后端兑现。
 //
 // 本包没有自己的实现（实现是沙箱域那条行），所以这里用上游 `@deepseek-ai/dsh-fs-local` 当兑现方：
 // 它没有沙箱耦合，能在测试里直接 mount。断言走契约声明的四个成员（`resolve` / `processPath` /
@@ -14,7 +14,7 @@ import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
-import { FileSystem } from "../contract/index.ts";
+import { Fs } from "../contract/index.ts";
 import { bootstrapApplication, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -22,16 +22,16 @@ import { onTestFinished, vi } from "vitest";
 
 /** 测试内的兑现方：上游本地文件系统经 `fromCordis` 接管到本包的契约令牌。 */
 @Injectable()
-class LocalFs extends fromCordis(FileSystem, LocalFileSystem) {
+class LocalFs extends fromCordis(Fs, LocalFileSystem) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }
 }
 
-async function boot(): Promise<FileSystem> {
+async function boot(): Promise<Fs> {
   const app = await bootstrapApplication({ providers: [LocalFs], timeoutMs: 10_000 });
   onTestFinished(() => app.dispose().catch(() => {}));
-  return app.get(FileSystem);
+  return app.get(Fs);
 }
 
 /** 轮询时钟的间隔：既让「投递」在有界时间内发生，也让「撤销后不再投递」的窗口足够宽。 */
@@ -61,7 +61,7 @@ function usePollingObservation(): void {
   });
 }
 
-describe("FileSystem 契约：上游后端真能兑现", () => {
+describe("Fs 契约：上游后端真能兑现", () => {
   test("`resolve` 给出规范路径，`processPath` / `fileUrl` 与它一致", async () => {
     const root = await mkdtemp(join(tmpdir(), "dsh-fs-"));
     onTestFinished(() => rm(root, { recursive: true, force: true }));
@@ -88,15 +88,16 @@ describe("FileSystem 契约：上游后端真能兑现", () => {
     onTestFinished(async () => await close?.());
 
     // 目标还不存在也能开出观察：`watch` 解析出关闭函数，就是契约说的「观察已激活」。
-    close = await fs.watch(target, changed, new AbortController().signal);
-    expect(typeof close).toBe("function");
+    const stop = await fs.watch(target, changed, new AbortController().signal);
+    close = stop;
+    expect(typeof stop).toBe("function");
 
     // 目标出现 → 观察真的投递：走的是后端自己的「watcher 事件 → changed」那一段，只把事件源换成了轮询。
     await writeFile(absent, "hello\n", "utf8");
     await vi.waitFor(() => expect(changed).toHaveBeenCalled(), { timeout: POLL_MS * 40 });
 
     // 撤销：关掉之后再写不再投递。去掉这次 `close()`，下面的窗口里会多出一次投递 → 必红。
-    await close();
+    await stop();
     close = undefined;
     changed.mockClear();
     await writeFile(absent, "again\n", "utf8");

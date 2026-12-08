@@ -7,6 +7,9 @@
 //
 // 所以**不写** `@Injectable({ name: "launchEnvironment" })`：那个名字上是**快照值**（`ctx.get(…)` 读它），
 // 按别名再发一份会把服务实例压在同一个槽上——之后 `launchEnvironmentOf(ctx)` 取到的就不是快照了。
+//
+// 契约归属：本仓自造 —— 上游那个 `launchEnvironment` 键上是**快照值**，没有服务面可投影
+// （生成器对这条上游服务显式写 `faces: []`：投影成抽象类会把实例压回快照槽）。
 import type { LaunchEnvironmentSnapshot } from "@deepseek-ai/dsh-launch-environment";
 import { Injectable } from "@morlay/zephyr";
 

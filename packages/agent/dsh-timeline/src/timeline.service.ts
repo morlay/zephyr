@@ -1,6 +1,7 @@
 // 上游 timeline（实验包）的宿主半：任务树 / 进度条 / 定时报告。
 //
-// 只做装配行：上游 `inject` 的六个名字按名字交进 `mount` 的 deps（我们的令牌就是同名契约），
+// 只做装配行：上游 `inject` 的六个名字按名字交进 `mount` 的 deps（我们的令牌就是同名契约：
+// `agents` / `sessions` / `sessionProjections` / `tools` / `llm` / `systemPrompt`），
 // 于是内核能给这一行排出依赖边（拓扑序）、缺谁在装配期点名。配置走上游 `Config` 的 schema 默认值
 // （`fromCordis` 拿 `{}` 过一遍 schema），本行不加 `configure`。
 //
@@ -8,19 +9,19 @@
 import * as TimelinePlugin from "@deepseek-ai/dsh-timeline";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { AgentDirectory, Llm, SystemPrompt, ToolRegistry } from "@morlay/dsh-agent";
-import { SessionProjectionStore, SessionStore } from "@morlay/dsh-session";
+import { Agents, Llm, SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
+import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 
 /** timeline 的宿主半行。 */
 @Injectable()
 export class TimelineDefault extends fromCordis(TimelinePlugin) {
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
-  private readonly projections = inject(SessionProjectionStore);
+  private readonly projections = inject(SessionProjections);
 
-  private readonly tools = inject(ToolRegistry);
+  private readonly tools = inject(Tools);
 
   private readonly llm = inject(Llm);
 

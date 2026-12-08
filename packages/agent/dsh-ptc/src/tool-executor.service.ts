@@ -18,16 +18,16 @@
 // scope`）：这一行声明了 `@AgentScoped()`，根装进**每个 agent 的 scope**——上游 `setRoot` / `selectRoot` 本来就
 // 按 `scopeOf(ctx)` 分层，agent 选最近的自己那一份，root 的 native 不影响它。
 import * as PtcExecutorPlugin from "@deepseek-ai/dsh-tool-registry-ptc";
-import { SystemPrompt, ToolRegistry } from "@morlay/dsh-agent";
+import { AgentScoped } from "@morlay/dsh-agent";
+import { SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { PtcRuntime } from "@morlay/dsh-ptc/contract";
-import { AgentScoped } from "@morlay/dsh-agent";
 
 @AgentScoped()
 @Injectable()
 export class ToolExecutorPtc extends fromCordis(PtcExecutorPlugin) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
   systemPrompt = inject(SystemPrompt);
 

@@ -2,7 +2,7 @@
 //
 // 上游导出的是「一个类 + 一个 `apply`」（alpha.3 起从「执行器」改成「根注册表」）：
 //
-//   export class NativeToolRegistry implements ToolRegistry { register/include/get/getAll }
+//   export class NativeToolRegistry implements Tools { register/include/get/getAll }
 //   export function apply(ctx) { ctx.tools.setRoot(new NativeToolRegistry()) }
 //
 // **为什么仍然需要 `fromCordis`**：`apply` 按 **cordis ctx 语义**写（`ctx.tools.setRoot(...)` 读的是服务实例
@@ -16,11 +16,11 @@
 import * as ToolExecutorNativePlugin from "@deepseek-ai/dsh-tool-registry-native";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ToolRegistry } from "@morlay/dsh-agent";
+import { Tools } from "@morlay/dsh-agent/contract";
 
 @Injectable()
 export class ToolExecutorNative extends fromCordis(ToolExecutorNativePlugin) {
-  tools = inject(ToolRegistry);
+  tools = inject(Tools);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { tools: this.tools });

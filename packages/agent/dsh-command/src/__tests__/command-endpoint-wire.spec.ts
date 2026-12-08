@@ -1,13 +1,16 @@
 /**
- * `commands` 组的**wire 形状**判据：`execute` 是三个位置参数（会话 / 整行 / 附件），不是「一个请求对象」。
+ * `commands` 组的**wire 形状**判据：`execute` 是三个扁平参数（`agentId` / 整行 / 附件），不是「一个请求对象」。
  *
  * 为什么要有这条：上游的消费方全都按位置调（`ui-commands` 的 `ctx.remote.commands.execute(sessionId, line, attachments)`、
  * `ui-plan` 的 `execute(sessionId, '/plan off', [])`、会话面的 `execute(this.sessionId, line, [])`）。契约里曾漏了
  * `parameters` 声明，descriptor 于是把第一个实参编成 `request` —— 整行与附件都丢，宿主只收到一个字符串，
  * 真机症状是 `commands/execute: 缺少会话或命令名`。这里同时钉两层：**descriptor 的参数名**（客户端那半）
  * 与 **handler 收到的东西**（宿主那半）。
+ *
+ * 第一个参数在 wire 上叫 `agentId`（上游 `scope.wire` 就是这个名字；值是本仓的会话 id，宿主按它解析 agent）。
  */
-import type { CommandInvocation, CommandResult } from "@morlay/dsh-command/server";
+import type { CommandInvocation } from "@deepseek-ai/dsh-commands";
+import type { CommandResult } from "@deepseek-ai/dsh-commands/types";
 import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
@@ -17,7 +20,7 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { Command } from "../contract/index.ts";
 import { CommandRegistryDefault } from "../index.ts";
 import {
@@ -78,12 +81,12 @@ async function commandApp(): Promise<App> {
 }
 
 describe("commands 组的 wire 形状", () => {
-  test("descriptor：`execute` 的三个位置参数按上游的名字声明（不是 `request`）", () => {
+  test("descriptor：`execute` 的三个参数按上游的 wire 名声明（不是 `request`）", () => {
     const descriptor = remoteDescriptorsOf(CommandsEndpoint).descriptors.find(
       (one) => one.method === "execute",
     );
     expect(descriptor?.parameters.map((parameter) => parameter.name)).toEqual([
-      "sessionId",
+      "agentId",
       "line",
       "submittedAttachments",
     ]);
@@ -97,7 +100,7 @@ describe("commands 组的 wire 形状", () => {
       // 返回值按契约解一次（`commandExecuteOf`：与客户端形态同一个解码点，不另写一份形状）。
       const executed = commandExecuteOf(
         await handlers.invoke("commands/execute", {
-          sessionId: String(SESSION),
+          agentId: String(SESSION),
           line: "/probe v2",
           submittedAttachments: [],
         }),

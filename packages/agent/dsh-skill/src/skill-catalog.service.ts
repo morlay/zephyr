@@ -1,10 +1,9 @@
 // `skills` 组的上游适配行：把上游 `SessionSkillCatalog`（`TypertRemoteService`，namespace `skills`）接管成
 // 本仓的契约令牌 `SkillCatalogHost`。端点行（`server/skills.endpoint.ts`）只按契约注入它。
 import { SessionSkillCatalog } from "@morlay/dsh-conversation";
-import { AgentDirectory } from "@morlay/dsh-agent";
-import { SessionQuery } from "@morlay/dsh-session";
-import { Skill } from "@morlay/dsh-skill/contract";
-import { WorkingDirectory } from "@morlay/dsh-agent";
+import { Agents, WorkingDirectory } from "@morlay/dsh-agent/contract";
+import { SessionQuery } from "@morlay/dsh-session/contract";
+import { Skills } from "@morlay/dsh-skill/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
@@ -19,7 +18,7 @@ export abstract class SkillCatalogHost {
 /** 适配行：`fromCordis(契约, 上游类)`，deps 随 `mount` 交出。 */
 @Injectable()
 export class SkillCatalogRow extends fromCordis(SkillCatalogHost, SessionSkillCatalog) {
-  private readonly agents = inject(AgentDirectory);
+  private readonly agents = inject(Agents);
 
   private readonly sessionQuery = inject(SessionQuery);
 
@@ -28,7 +27,7 @@ export class SkillCatalogRow extends fromCordis(SkillCatalogHost, SessionSkillCa
   private readonly workingDirectory = inject(WorkingDirectory);
 
   /** `skills`：上游服务用 `ctx.get('skills')` 取技能注册表（可选读）。 */
-  private readonly skills = inject(Skill);
+  private readonly skills = inject(Skills);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

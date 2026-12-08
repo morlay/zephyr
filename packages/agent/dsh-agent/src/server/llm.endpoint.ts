@@ -9,7 +9,7 @@
 // **这里不注册**：执行面（`<组>/<方法>` 可调）与 API 面（`remote.<组>`）由装载入口 `RemoteGroupsDefault`
 // （装配清单里的 `provideRemoteGroups()`）读 `@RemoteGroup` 的声明统一做。
 import { provide, inject, Injectable } from "@morlay/zephyr";
-import { RemoteGroup } from "@morlay/zephyr-app/remote";
+import { RemoteGroup } from "@morlay/zephyr-app/contract";
 
 import { LlmEndpoint } from "@morlay/dsh-agent/endpoint";
 import { Llm } from "@morlay/dsh-agent/contract";

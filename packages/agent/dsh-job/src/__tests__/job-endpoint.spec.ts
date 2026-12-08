@@ -5,7 +5,7 @@
 // - `job/kill` 对不认识的任务回上游自己的失败面（`job/not-found`），不是「没实现」。
 import { JobControllerRow, JobRegistryDefault } from "../index.ts";
 import { JobEndpointDefault } from "@morlay/dsh-job/server";
-import { SessionId } from "@morlay/dsh-session/endpoint";
+import { SessionId } from "@morlay/dsh-session/contract";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideTypert } from "@morlay/zephyr-app";

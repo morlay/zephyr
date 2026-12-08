@@ -13,25 +13,24 @@ import { PermissionSelect } from "@deepseek-ai/dsh-client-ui-permission-presets/
 import type { PermissionSelectInjected } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/PermissionSelect.tsx";
 import type { PermissionCatalogState } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/catalog.ts";
 import { accessZh, PERMISSION_ACCESS_NS } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
-import { type CommandExecuteValue } from "@morlay/dsh-command/contract";
+import { type CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { CommandRunner } from "@morlay/dsh-command/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
-import { without, bootstrapApplication, configure, Injectable, type App } from "@morlay/zephyr";
+import { bootstrapApplication, configure, Injectable, type App } from "@morlay/zephyr";
 import {
   ClientConnectionDefault,
   ConfigFormsInMemory,
   Locale,
   Slots,
-  UiRendererService,
+  UiRendererClient,
   provideClientConnection,
   provideClientRemote,
   provideLocale,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
-import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { createElement, useSyncExternalStore, type ReactNode } from "react";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -94,32 +93,28 @@ function rowOf(state: HostState): Record<string, unknown> {
   };
 }
 
-/** 目录面替身：每次 `list` 都读宿主当前状态（等价于宿主推送后的一次读取）。 */
-@Injectable()
-class FakeSessionRemote {
-  /** `session/control`：本 spec 断的不是这条流，给一条只随 abort 收尾的空流。 */
-  control(signal: AbortSignal): AsyncIterable<never> {
-    return emptyStream(signal);
-  }
-  async list(): Promise<unknown> {
-    return { items: [rowOf(host)] };
-  }
+/**
+ * mock 宿主的应答表：**只替接缝外侧**（wire 那一端），`session` 组本身走真 `SessionEndpointClient`。
+ * `session/list` 每次读宿主当前状态（等价于宿主推送后的一次读取）。
+ */
+const HANDLERS = {
+  "session/list": () => ({ items: [rowOf(host)] }),
+  "session/create": () => ({ sessionId: SESSION_ID }),
+  "session/page": () => ({ records: [], hasMore: false }),
+};
 
-  async create(): Promise<unknown> {
-    return { sessionId: SESSION_ID };
-  }
-
-  async readPage(): Promise<unknown> {
-    return { records: [], hasMore: false };
-  }
-}
+/** `session/control`：本 spec 断的不是这条流，给一条只随 abort 收尾的空流。 */
+const STREAMS = {
+  "session/control": (_payload: { readonly args?: unknown }, signal: AbortSignal) =>
+    emptyStream(signal),
+};
 
 /** 命令面替身：`/permission <preset>` 改宿主状态（与真宿主同语义：成功才改）。 */
 @Injectable()
 class FakeCommandRunner extends CommandRunner {
   readonly submitted: string[] = [];
 
-  async run(_sessionId: SessionId, name: string, input?: string): Promise<CommandExecuteValue> {
+  async run(_sessionId: SessionId, name: string, input?: string): Promise<CommandExecution> {
     if (name !== "permission" || input === undefined) throw new Error(`没有命令 "${name}"`);
     this.submitted.push(input);
     host.currentValue = input;
@@ -143,17 +138,18 @@ async function boot(): Promise<{
   const runner = new FakeCommandRunner();
   const app = await bootstrapApplication({
     providers: [
-      { provide: SessionEndpointClient, useFactory: () => new FakeSessionRemote() },
       { provide: CommandRunner, useFactory: () => runner },
-      // 真 `Remote`（只换传输，本 spec 不走 wire）：`session` 那组没人 `$mount`（目录面是替身），
-      // 于是 `remote.session` 真的是 `undefined`——被测代码对「会话组没挂上」那一路的处理照真跑。
+      // 真 `RemoteClient`（只把传输换成 mock 宿主）：`session` 组由真的 `SessionEndpointClient`
+      // 自己 `$mount`，wire 那一端由 `HANDLERS` / `STREAMS` 替。
       ...provideClientConnection(
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
-      { provide: MockHost, useValue: new MockHost({}) },
+      // 换装行排在消费方之前：`sessions` 行 `onInit` 里的首拉也走 mock 宿主。
+      { provide: MockHost, useValue: new MockHost(HANDLERS, STREAMS) },
       MockHostTransport,
-      ...provideSessionsStore(without(SessionEndpointClient)),
+      // 会话组客户端形态随数据面一起装（它 `$mount` 那一组 descriptor，`remote.session` 面才存在）。
+      ...provideSessionsStore(),
       // 渲染面：座位由**真 renderer** 从根渲染，标准 props（`sessionId` / `useSession` …）由它补，
       // 本 spec 只声明槽位与座位的业务注入面。
       ...provideRenderer(),
@@ -243,13 +239,13 @@ describe("权限 chip 的 UI（数据面是真实现）", () => {
  * 用**真 renderer** 渲染 chip：座位（上游 `PermissionSelect`）注册进 `conversation.input.permission`，
  * 业务注入面（`select` / `useProjection` / 目录）走 `inject`，标准 props（`sessionId` / `useSession` …）
  * 由渲染器补——与生产里那一行完全同一条路。
- * @param app - 装配结果（要它的 `Slots` 与 `UiRendererService`）。
+ * @param app - 装配结果（要它的 `Slots` 与 `UiRendererClient`）。
  * @param sessions - 会话服务。
  * @param container - 渲染挂载点。
  * @returns 卸载函数。
  */
 function renderChip(app: App, sessions: SessionController, container: HTMLElement): () => void {
-  const session = sessions.binding(SESSION_ID)?.session;
+  const session = sessions.binding(SessionId(SESSION_ID))?.session;
   if (session === undefined) throw new Error("目录行存在时 binding 必须有 session");
 
   // 上游 chip 的 `useProjection` 是**会话作用域的标准席位**（`ui-session` 合并进来的），真装配里由
@@ -299,7 +295,8 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
   // 词表：真行在 apply 里注册同一张 `accessZh`（座位要 `t` 才渲染得出文案），这里按**当前语言**注册
   // （语言目录的默认语言由装配决定，写死 `zh` 会让 `bind` 回落到键名）。
   const locale = app.get(Locale);
-  locale.register(PERMISSION_ACCESS_NS, { zh: accessZh });
+  // 单语言那一档（见 `conversation-hero` 的同一处注）：两参重载要求八套内置语言齐全。
+  locale.register(PERMISSION_ACCESS_NS, "zh", accessZh);
   // 语言目录默认没有激活语言：本 spec 显式切到中文（座位文案断言的就是中文）。
   locale.setLocale("zh");
   // `session` 作用域：座位声明的是 session scope，渲染器从 adapter 拿绑定与 area 渲染器。
@@ -308,7 +305,7 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
   slots.provideRoot({});
   // 作用域的 `ctx` 用上游 binding 给的那颗（`AgentContext`，即会话作用域自己的 cordis ctx）：
   // 渲染器按它算「每个会话一代」的代际 key。
-  const scopeCtx = sessions.binding(SESSION_ID)?.ctx;
+  const scopeCtx = sessions.binding(SessionId(SESSION_ID))?.ctx;
   if (scopeCtx === undefined) throw new Error("binding 没有 ctx：会话作用域没物化");
   slots.installScope("session", sessionAdapterOf(scopeCtx, useProjection));
   slots.register(
@@ -322,7 +319,7 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
     { name: "conversation.input.permission", locale: PERMISSION_ACCESS_NS, inject: () => injected },
     PermissionSelect,
   );
-  return app.get(UiRendererService).mount(container);
+  return app.get(UiRendererClient).mount(container);
 }
 
 /**

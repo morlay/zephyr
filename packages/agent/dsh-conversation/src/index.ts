@@ -1,5 +1,7 @@
-// 对话域的包根：**契约**（与 `./contract` 同一份）+ 本域的实现类。
-export * from "./contract/index.ts";
+// 对话域的包根：**本域的实现类与装配函数**。
+//
+// 契约**不从包根转出**：包根同时出服务实现与装配函数（那些拖宿主依赖），
+// 浏览器半引一次包根就把宿主实现带进前端 bundle——要契约走 `./contract` / `./endpoint` 出口。
 
 // 上游 `skills` 组那个类归**会话域的包根**（本仓是 `@deepseek-ai/dsh-api-session-controller` 的唯一 owner）：
 // 技能域的注册表行从这里取，不直连上游包。

@@ -8,7 +8,8 @@ import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { Web } from "@morlay/dsh-web-access";
-import { DeepSeekAuthToken } from "@morlay/dsh-auth";
+// 契约名对齐上游 `deepseekAuth` 键：`DeepseekAuth`，且只在 `@morlay/dsh-auth/contract`（包根不聚合契约面）。
+import { DeepseekAuth } from "@morlay/dsh-auth/contract";
 import { provideWebAccess } from "@morlay/dsh-web-access/server";
 
 /** 起真 web 栈。 */
@@ -18,7 +19,7 @@ async function boot(): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplica
     // 这条 spec 只验 web 域，不需要真凭据链，给一个最小面。
     providers: [
       {
-        provide: DeepSeekAuthToken,
+        provide: DeepseekAuth,
         useFactory: () => ({
           connect: () => () => {},
           routeKind: () => undefined,

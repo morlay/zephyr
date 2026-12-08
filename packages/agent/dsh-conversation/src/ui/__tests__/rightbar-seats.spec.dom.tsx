@@ -12,7 +12,7 @@ import { vi } from "vitest";
 import {
   ConfigFormsInMemory,
   Slots,
-  UiRendererService,
+  UiRendererClient,
   provideClientChain,
   provideLayout,
   provideSidebarRight,
@@ -68,7 +68,7 @@ async function mountRightbar(sessionShellFirst: boolean) {
       ...provideClientChain(),
       ...provideTheme(),
       ...provideLayout(),
-      // 只换传输（不替 `Remote` 的语义）：换装行排在消费方之前，装配期那几条请求也走 mock 宿主。
+      // 只换传输（不替 `RemoteClient` 的语义）：换装行排在消费方之前，装配期那几条请求也走 mock 宿主。
       { provide: MockHost, useValue: host },
       MockHostTransport,
       // 真机同款：`ui-session` 需要的子服务行（缺它整段 apply 不执行）。
@@ -85,7 +85,7 @@ async function mountRightbar(sessionShellFirst: boolean) {
   // 而那条已移到真机验收（见 debts/20261126-SessionController缺当前会话读面.md）。
   // 这里只验「装配起来 + 渲染不崩」，所以不碰目录，也就不依赖 `remote.session` 的挂载时序。
   const slots = app.get(Slots);
-  const unmount = app.get(UiRendererService).mount(container);
+  const unmount = app.get(UiRendererClient).mount(container);
   return {
     app,
     slots,

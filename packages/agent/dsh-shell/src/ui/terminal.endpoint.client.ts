@@ -1,6 +1,6 @@
 // `TerminalEndpoint` 的**客户端形态**：只消费、不实现。
 //
-// 方法体一个都不写：`@RemoteClient()` 的 `defineForwarder` **先走 `face()`**（`$mount` 之后的
+// 方法体一个都不写：`@RemoteClientDecorator()` 的 `defineForwarder` **先走 `face()`**（`$mount` 之后的
 // `remote.<组名>` 调用面：按 descriptor 拼命名参数、流式方法直接给 `RemoteStreamHandle`），所以
 // 多参、流式都不需要手写转发；`face()` 没挂上时它抛在调用处（不回落 unary `invoke`，否则错点会漂到
 // `this.remote.x is not a function`）。
@@ -12,17 +12,16 @@
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { RemoteClient, RemoteTransport, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
 
 /** `terminal` 组的客户端契约实例（`ClientTerminals` 的 `remote` 参数就是它）。 */
-@RemoteClient()
+@RemoteClientDecorator()
 export class TerminalEndpointClient extends TerminalEndpoint implements OnInit {
   /** 调用面的来源：`remote.<组名>` 由 `Remote` 按 descriptor 回落，本类不持有上游实例。 */
-  protected readonly remote = inject(Remote);
+  protected readonly remote = inject(RemoteClient);
 
   /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
   protected readonly transport = inject(RemoteTransport);
@@ -33,7 +32,10 @@ export class TerminalEndpointClient extends TerminalEndpoint implements OnInit {
    */
   async onInit(ctx: Context): Promise<void> {
     try {
-      const dispose = await this.remote.$mount(remoteDescriptorsOf(TerminalEndpoint));
+      const dispose = await this.remote.$mount({
+        package: "@morlay/dsh-shell",
+        ...remoteDescriptorsOf(TerminalEndpoint),
+      });
       ctx.effect(() => dispose);
     } catch (error) {
       throw new Error(`挂载 remote.${this.groupName()} 失败：${messageOf(error)}`, {

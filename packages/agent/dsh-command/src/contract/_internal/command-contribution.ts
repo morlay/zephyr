@@ -2,8 +2,9 @@
 //
 // 它是接口不是令牌：贡献方 `implements CommandContribution` 并用 `@Command()` 声明装配期登记，
 // 不自己写 `registry.register(...)`。
-// 词汇由生成器在契约面转出（`typeReexports`），不再手写兜。
-  import type { CommandInvocation, CommandResult } from "../command-registry.contract.ts";
+// 词汇直接取上游：`CommandInvocation` 在包根、`CommandResult` 在 `types`（契约面只投影服务，不转出词汇）。
+import type { CommandInvocation } from "@deepseek-ai/dsh-commands";
+import type { CommandResult } from "@deepseek-ai/dsh-commands/types";
 
 /** 一条命令：名字、一行说明、执行入口。 */
 export interface CommandContribution {

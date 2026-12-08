@@ -4,7 +4,7 @@
 import type { ClientTerminals } from "@deepseek-ai/dsh-api-terminal-controller/client";
 import { Injectable } from "@morlay/zephyr";
 
-@Injectable({ name: "webTerminals" })
+@Injectable()
 export abstract class WebTerminalsClient {
   /** 上游 ClientTerminals 的实例（要有人 `new` 出来）。 */
   abstract readonly terminals: ClientTerminals;

@@ -4,7 +4,8 @@
 
 ## 用法
 
-- 导出：`AttachmentStore` 契约（上游 `attachments` 服务的令牌）与 `AttachmentStoreDefault`。
+- 契约：`Attachments`（上游 `attachments` 服务的令牌），走 `@morlay/dsh-attachment/contract`。
+- 包根导出：`AttachmentStoreDefault`（宿主行，浏览器半不许引包根）。
 - 装配：`provideAttachment()` 即可——home 由这一行从 `AppEnv.dataDir` 取，装配面不必再写一遍。
 - 另指一处（用例的临时目录）：`provideAttachment(configure(AttachmentStoreDefault, { dshHome }))`。
 

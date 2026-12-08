@@ -9,7 +9,7 @@ import {
   SessionWorkspaceNotFoundError,
   type SessionId,
   type SessionWorkspaceTarget,
-} from "@morlay/dsh-session";
+} from "@morlay/dsh-session/contract";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 
 @Injectable()

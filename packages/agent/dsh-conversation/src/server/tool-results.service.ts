@@ -10,7 +10,7 @@
 import SessionToolResults, {
   type SessionToolResultValue,
 } from "@deepseek-ai/dsh-client-ui-trajectory";
-import { SessionStore } from "@morlay/dsh-session";
+import { Sessions } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
@@ -34,7 +34,7 @@ export function isToolResultsFace(value: unknown): value is ToolResultsFace {
 
 /** 契约：上游 `SessionToolResults` 对外的面（本行只声明 `watch`，类型直接取上游成员，不手抄）。 */
 @Injectable()
-abstract class SessionToolResultsContract {
+export abstract class SessionToolResultsContract {
   /** 逐帧给出「可用性 + 当前值」（`watch(request, signal)`）。 */
   abstract readonly watch: SessionToolResults["watch"];
 }
@@ -47,7 +47,7 @@ abstract class SessionToolResultsContract {
  */
 @Injectable()
 export class ToolResultsDefault extends fromCordis(SessionToolResultsContract, SessionToolResults) {
-  private readonly sessions = inject(SessionStore);
+  private readonly sessions = inject(Sessions);
 
   private readonly typert = inject(Typert);
 

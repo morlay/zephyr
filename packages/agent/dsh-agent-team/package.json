@@ -61,12 +61,12 @@
     "@morlay/dsh-session": "workspace:^",
     "@morlay/dsh-session-persistence": "workspace:^",
     "@morlay/dsh-shell": "workspace:^",
-    "@morlay/session-mode": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
     "react": "catalog:",
     "vitest": "5.x"
   },
   "peerDependencies": {
+    "@deepseek-ai/dsh-agent": "workspace:^",
     "@deepseek-ai/dsh-agent-team": "workspace:^",
     "@deepseek-ai/dsh-client-ui-agent-team": "workspace:^",
     "@deepseek-ai/dsh-tool-agent-team": "workspace:^"

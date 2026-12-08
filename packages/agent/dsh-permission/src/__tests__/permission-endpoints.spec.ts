@@ -1,6 +1,6 @@
 /**
- * 权限 / inbox 两条远端端点的局部闭环：真 `RemoteHandlers` + 真上游服务（`UserQuestionService`、
- * `PermissionPresetService`），经 `@RemoteGroup` 注册后由契约的客户端形态调用（`client.catalog()` /
+ * 权限 / inbox 两条远端端点的局部闭环：真 `RemoteHandlers` + 真上游服务（`UserQuestions`、
+ * `PermissionPresets`），经 `@RemoteGroup` 注册后由契约的客户端形态调用（`client.catalog()` /
  * `client.answer(...)`）——spec 里不拼 wire 名，名字的 home 只有契约类。`attachWait` 是流式，
  * 客户端形态的转发只覆盖 unary，所以它在 handler 表上开流；端点名同样**从契约编译出来**
  * （`remoteDescriptorsOf`），不是手抄的字符串。
@@ -19,15 +19,14 @@ import { BashSandbox } from "@morlay/dsh-sandbox";
 import { SandboxDefault } from "@morlay/dsh-sandbox";
 import { SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { SessionStore } from "@morlay/dsh-session";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
+import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { LocalRemote } from "@morlay/zephyr-app/testing";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { UserQuestionService } from "../contract/user-question-service.contract.ts";
+import { UserQuestions } from "../contract/user-questions.contract.ts";
 import { UserQuestionsEndpoint } from "../endpoint/user-questions.endpoint.ts";
 import { PermissionPresetsEndpointClient } from "../ui/permission-presets.endpoint.client.ts";
 import { UserQuestionsEndpointClient } from "../ui/user-questions.endpoint.client.ts";
@@ -50,7 +49,7 @@ function attachWaitEndpoint(): string {
 /** 指向临时目录的运行环境。 */
 /**
  * 起真权限栈：`providePermission` 带来预设表、提问队列与两组端点；shell / sandbox 三行供
- * `PermissionPresetService` 声明的 `shell` 依赖。
+ * `PermissionPresets` 声明的 `shell` 依赖。
  * @returns 应用、handler 表、活 agent 与会话 id。
  */
 async function boot(appEnv: AppEnvFixture): Promise<{
@@ -86,7 +85,8 @@ async function boot(appEnv: AppEnvFixture): Promise<{
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。
   appEnv.onCleanup(() => app.dispose().catch(() => {}));
-  const sessionId = app.get(SessionStore).prepare().id;
+  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  const sessionId = SessionId("permission-endpoints");
   const agent = await app
     .get(AgentLoop)
     .create(
@@ -138,7 +138,7 @@ describe("权限 / inbox 的宿主端点", () => {
     { timeout: 20_000 },
     async ({ appEnv }) => {
       const { app, handlers, agent, sessionId } = await boot(appEnv);
-      const questions = app.get(UserQuestionService);
+      const questions = app.get(UserQuestions);
       const callId = ToolCallId("call-1");
       const lifetime = new AbortController();
       const asking = questions

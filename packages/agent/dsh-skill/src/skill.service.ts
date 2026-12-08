@@ -2,10 +2,10 @@
 import SkillRegistryService from "@deepseek-ai/dsh-skill";
 import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Skill } from "@morlay/dsh-skill/contract";
+import { Skills } from "@morlay/dsh-skill/contract";
 
 @Injectable()
-export class SkillDefault extends fromCordis(Skill, SkillRegistryService) {
+export class SkillDefault extends fromCordis(Skills, SkillRegistryService) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }

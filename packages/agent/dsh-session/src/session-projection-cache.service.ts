@@ -3,9 +3,9 @@ import SessionProjectionCacheService, {
 } from "@deepseek-ai/dsh-session-projection-cache";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { DomainFacility } from "@morlay/dsh-storage/contract";
-import { SessionStore } from "@morlay/dsh-session/contract";
-import { SessionProjectionStore } from "@morlay/dsh-session/contract";
+import { StorageDomain } from "@morlay/dsh-storage/contract";
+import { Sessions } from "@morlay/dsh-session/contract";
+import { SessionProjections } from "@morlay/dsh-session/contract";
 import { SessionProjectionCache } from "@morlay/dsh-session/contract";
 
 /** 默认配置：每 200 个事件或 5s 写一次（装配面用 `configure` 覆盖）。 */
@@ -39,12 +39,12 @@ export class SessionProjectionCacheDefault extends fromCordis(
   SessionProjectionCache,
   SessionProjectionCacheService,
 ) {
-  // 显式标注：值令牌实例的类型来自上游 `DomainFacility` 的声明，不标就报 TS2883（声明里点不出这个名字）。
-  storageDomain: InstanceType<typeof DomainFacility> = inject(DomainFacility);
+  // 上游 `SessionProjectionCache` 按 `ctx.storageDomain` 读它：契约 `StorageDomain` 就是那个面的投影。
+  storageDomain = inject(StorageDomain);
 
-  sessionProjections = inject(SessionProjectionStore);
+  sessionProjections = inject(SessionProjections);
 
-  sessions = inject(SessionStore);
+  sessions = inject(Sessions);
 
   /** 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。 */
   private get rowOptions(): SessionProjectionCacheConfig {

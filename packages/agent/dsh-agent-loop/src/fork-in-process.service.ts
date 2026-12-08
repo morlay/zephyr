@@ -2,11 +2,11 @@
 import * as SubagentForkInProcessPlugin from "@deepseek-ai/dsh-subagent-fork-in-process";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { SubagentRegistry } from "@morlay/dsh-agent/contract";
+import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
 export class SubagentForkInProcess extends fromCordis(SubagentForkInProcessPlugin) {
-  subagents = inject(SubagentRegistry);
+  subagents = inject(Subagents);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, { subagents: this.subagents });

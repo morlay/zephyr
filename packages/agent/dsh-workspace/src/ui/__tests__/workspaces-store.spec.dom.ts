@@ -1,5 +1,5 @@
 /**
- * `WorkspaceController` 的**全链路**闭环：视图 → client → wire → host（`WorkspaceControllerRow` → 注册表）。
+ * `workspaces` 契约（生成物 `WorkspacesClient`）的**全链路**闭环：视图 → client → wire → host（`WorkspaceControllerRow` → 注册表）。
  *
  * 守三件事：宿主注册表里已有的工作区出现在 client 的列表里（`ui-workspace` 的 `useWorkspaces` 就读它）、
  * `create` 真的落到宿主并回一个 `WorkspaceView`、以及宿主广播的增量让列表跟得上。
@@ -18,9 +18,9 @@ import {
 } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { DirectoryPickerBackend } from "@morlay/dsh-workspace";
+import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 import { FakeWorkspaceRegistry, workspaceOf } from "@morlay/dsh-workspace/testing";
-import { WorkspaceController } from "../../endpoint/index.ts";
+import { WorkspacesClient } from "../../contract/index.ts";
 import { WorkspaceBroadcaster } from "../../workspace-broadcaster.service.ts";
 import { WorkspaceControllerRow } from "../../server/workspace.endpoint.ts";
 import { WorkspaceControllerDefault } from "../workspace-controller.service.ts";
@@ -28,7 +28,7 @@ import { WorkspaceEndpointClient } from "../workspace.endpoint.client.ts";
 
 /** 假 native backend：workspace 行只要求 `ctx.directoryPicker` 有实现可读。 */
 @Injectable()
-class FakeNativePicker extends DirectoryPickerBackend {
+class FakeNativePicker extends DirectoryPicker {
   capability(): DirectoryPickerCapability {
     return { kind: "native", pick: async (): Promise<null> => null };
   }
@@ -37,11 +37,11 @@ class FakeNativePicker extends DirectoryPickerBackend {
 /**
  * 起一双端：host = 真 `WorkspaceControllerRow` + 内存注册表，client = 契约的客户端形态 + `WorkspaceControllerDefault`。
  * @param seed - client 连上**之前**要塞进宿主注册表的路径（follow 的 baseline 就是它们）。
- * @returns client app 与它的 `WorkspaceController` 契约。
+ * @returns client app 与它的 `WorkspacesClient` 契约。
  */
 async function boot(seed: readonly string[] = []): Promise<{
   app: App;
-  workspaces: WorkspaceController;
+  workspaces: WorkspacesClient;
 }> {
   const two = await bootTwoSided({
     createHost: () => [
@@ -64,7 +64,7 @@ async function boot(seed: readonly string[] = []): Promise<{
   });
   if (two.client === undefined) throw new Error("client 没装上");
   expect(two.host.get(RemoteHandlers), "宿主没有端点执行面就跑不了链路").toBeDefined();
-  return { app: two.client, workspaces: two.client.get(WorkspaceController) };
+  return { app: two.client, workspaces: two.client.get(WorkspacesClient) };
 }
 
 /** 等 store 满足条件（follow 是异步接上的，别用固定时长猜）。 */
@@ -74,7 +74,7 @@ async function until(check: () => boolean, timeoutMs = 5_000): Promise<void> {
   }
 }
 
-describe("WorkspaceController", { timeout: 20_000 }, () => {
+describe("workspaces 契约（上游 `IWorkspaces` 的投影）", { timeout: 20_000 }, () => {
   test("宿主注册表里已有的工作区经 baseline 进 client 的列表（items / phase）", async () => {
     const { workspaces } = await boot(["/tmp/w"]);
     await until(() => workspaces.list.getSnapshot().items.length > 0);

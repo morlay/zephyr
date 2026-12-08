@@ -2,7 +2,7 @@
 import * as UiSettingsModelsPlugin from "@deepseek-ai/dsh-client-ui-settings-models/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ConfigForms, fixedSyncedConfig, Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
+import { ConfigForms, fixedSyncedConfig, Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SettingsSchema } from "./ui-settings.token.ts";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 import { credentialsGroupName } from "@morlay/dsh-auth/endpoint";
@@ -17,7 +17,7 @@ export class SettingsModelsSlots extends fromCordis(UiSettingsModelsPlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly remote = inject(Remote);
+  private readonly remote = inject(RemoteClient);
 
   private readonly configForms = inject(ConfigForms);
 
