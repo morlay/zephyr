@@ -92,11 +92,11 @@ describe("真机浏览器半清单（appClientProviders）", () => {
     expect(second.failed, `装配失败的行：\n${second.failed.join("\n")}`).toEqual([]);
   }, 180_000);
 
-  // 上游实验包 timeline 的浏览器半也不随本部署装配：宿主半撤掉后，右栏不该留一个空页签。
-  test("timeline 的页签不随本部署装配", async () => {
-    const booted = await bootOnce("无 timeline");
+  // 上游实验包 timeline 的浏览器半**随本部署装配**：右栏有任务树页签（宿主半提供 `remote.timeline` 那一面）。
+  test("timeline 的页签随本部署装配", async () => {
+    const booted = await bootOnce("有 timeline");
     expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
-    expect(booted.tabKinds).not.toContain("timeline");
+    expect(booted.tabKinds).toContain("timeline");
     expect(booted.rows).toBeGreaterThan(50);
   }, 180_000);
 

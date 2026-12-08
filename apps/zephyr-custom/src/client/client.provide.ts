@@ -12,6 +12,7 @@ import {
 import { provideConversationUi } from "@morlay/dsh-conversation/ui";
 import { provideCommandUi } from "@morlay/dsh-command/ui";
 import { provideSkillUi } from "@morlay/dsh-skill/ui";
+import { provideTimelineUi } from "@morlay/dsh-timeline/ui";
 import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
 import { provideAgentTeamUi } from "@morlay/dsh-agent-team/ui";
 import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
@@ -66,6 +67,13 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
 
     // 其它领域的会话内卡片。都挂在会话界面已经声明的位置上（`conversation.*` / `sidebarRight`）。
     ...provideSkillUi(),
+
+    // timeline（上游实验包）的浏览器半：右栏页签（任务树）+ 输入区进度 dock + 工具卡。
+    // 它注入 `ClientConnection` / `ConfigForms` / `Locale` / `SidebarRight` / `SidebarRightTabs` /
+    // `Slots` / `SessionController`——全部由 client chain 与会话界面提供，所以排在这里。
+    // **不装 `@deepseek-ai/dsh-client-ui-plugin-manager`**（插件市场页本部署没有）：那一格只是类型合并，
+    // 唯一后果是本行的设置表单无处可去，其余全在。
+    ...provideTimelineUi(),
 
     // 我们的会话扩展：模式 chip（composer 工具行左侧）+ 右栏模式面板；消息动作（编辑 / 重试）
     // + 对话管理页（`main` 的 conversations 键 + 侧栏面板列）。都注册在官方行已声明的位置上。

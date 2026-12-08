@@ -113,12 +113,13 @@ describe("真机宿主半清单（customProvidersOf）", () => {
     expect(second.failed, `装配失败的行：\n${second.failed.join("\n")}`).toEqual([]);
   }, 300_000);
 
-  // 上游实验包 timeline（`todo_write` 的替代品）不随本部署装配：撤掉后它的规划提示与定时报告一起消失。
-  // 判据钉住这个决定 —— 谁把它加回清单，这条就红。
-  test("timeline 不随本部署装配：没有 timeline_* 工具，装配仍绿", async () => {
-    const booted = await bootOnce("无 timeline");
+  // 上游实验包 timeline（`todo_write` 的替代品）**随本部署装配**：任务树 / 进度条 / 定时报告都在。
+  // 判据钉住两件事：①`timeline_*` 工具真的注册上（宿主半的行在跑）；②装配仍绿（它注入的六个面都到位）。
+  // 谁把它从清单里撤掉，这条就红。
+  test("timeline 随本部署装配：timeline_* 工具在，装配仍绿", async () => {
+    const booted = await bootOnce("有 timeline");
     expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
-    expect(booted.tools.filter((name) => name.startsWith("timeline_"))).toEqual([]);
+    expect(booted.tools.filter((name) => name.startsWith("timeline_")).length).toBeGreaterThan(0);
     expect(booted.rows).toBeGreaterThan(100);
   }, 300_000);
 });
