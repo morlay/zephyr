@@ -7,17 +7,19 @@
 // 有的名字在装配期变成 `undefined`。清单 = 测试实际用到的那些（`grep` 生成，不手写猜测）。
 export { ApiGatewayDefault } from "../api-gateway/api-gateway.service.ts";
 export { provideApiGateway } from "../api-gateway/provide.ts";
+export { RemoteGroupsDefault } from "../api-remotes/remote-groups.service.ts";
+export { provideRemoteGroups } from "../api-remotes/provide.ts";
 export { provideMuxServer } from "../api-gateway/provide.ts";
-export { AppEnv, type AppEnvValues } from "../app-env/app-env.contract.ts";
+export { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
 export { AppEnvDefault } from "../app-env/app-env.service.ts";
 export { provideAppEnv } from "../app-env/provide.ts";
 export { provideConnection } from "../connection/provide.ts";
 export { provideRemoteAccess } from "../remote-access/provide.ts";
 export { provideTypert } from "../typert/provide.ts";
 export { configureWebStartup, provideWeb } from "../web/provide.ts";
-export { WebServer } from "../web/web-server.contract.ts";
+export { WebServer } from "@morlay/zephyr-app/contract";
 export { WebServerDefault } from "../web/web-server.service.ts";
-export { WebStartup } from "../web/web-startup.contract.ts";
+export { WebStartup } from "@morlay/zephyr-app/contract";
 export { WebStartupDefault } from "../web/web-startup.service.ts";
 export { WebRuntimeService } from "../web/web-runtime.service.ts";
 export { mountBundleAlone, type AloneGap, type AloneReport } from "./bundle-alone.ts";

@@ -8,7 +8,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FileSystem, LocalFileSystem } from "@morlay/dsh-fs";
-import { FsSandbox, LocalSandboxProvider, Sandbox, SandboxDefault } from "@morlay/dsh-sandbox";
+import { FsSandbox, LocalSandboxProvider, SandboxDefault, SandboxProvider } from "@morlay/dsh-sandbox";
 import {
   ConfigurableFileSystem,
   ConfigurableFsSandbox,
@@ -49,7 +49,7 @@ describe("装配面", () => {
       ...provide([SandboxDefault, FsSandbox])(),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(LocalSandboxProvider);
+    expect(app.get(SandboxProvider)).toBeInstanceOf(LocalSandboxProvider);
     expect(app.get(FileSystem)).toBeInstanceOf(LocalFileSystem);
   });
 
@@ -63,7 +63,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(without(SandboxFileDefault)),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
+    expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
     expect(app.get(FileSystem)).toBeInstanceOf(ConfigurableFileSystem);
   });
 
@@ -77,7 +77,7 @@ describe("装配面", () => {
       ...provideConfigurableSandbox(without(SandboxFileDefault), without(ConfigurableFsSandbox)),
     ]);
 
-    expect(app.get(Sandbox)).toBeInstanceOf(ConfigurableSandboxProvider);
+    expect(app.get(SandboxProvider)).toBeInstanceOf(ConfigurableSandboxProvider);
     expect(app.get(FileSystem)).toBeInstanceOf(LocalFileSystem);
   });
 

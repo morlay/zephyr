@@ -30,49 +30,30 @@ class FakeAgentDirectory extends AgentDirectory {
     throw new Error("upload spec 不碰 agent 目录");
   };
 
-  get currentInitiator(): AgentDirectory["currentInitiator"] {
-    return this.notWired();
-  }
+  // **用属性而不是 accessor**：契约面由生成器投影上游方法面，这些成员是**方法声明**；
+  // accessor 覆写方法声明是 TS2423（`defines instance member function …, but extended class
+  // defines it as instance member accessor`）。函数值属性覆写方法声明是合法的，且这里全都在抛。
+  readonly currentInitiator: AgentDirectory["currentInitiator"] = this.notWired;
 
-  get requireInitiator(): AgentDirectory["requireInitiator"] {
-    return this.notWired();
-  }
+  readonly requireInitiator: AgentDirectory["requireInitiator"] = this.notWired;
 
-  get withInitiator(): AgentDirectory["withInitiator"] {
-    return this.notWired();
-  }
+  readonly withInitiator: AgentDirectory["withInitiator"] = this.notWired;
 
-  get withoutInitiator(): AgentDirectory["withoutInitiator"] {
-    return this.notWired();
-  }
+  readonly withoutInitiator: AgentDirectory["withoutInitiator"] = this.notWired;
 
-  get setFactory(): AgentDirectory["setFactory"] {
-    return this.notWired();
-  }
+  readonly setFactory: AgentDirectory["setFactory"] = this.notWired;
 
-  get create(): AgentDirectory["create"] {
-    return this.notWired();
-  }
+  readonly create: AgentDirectory["create"] = this.notWired;
 
-  get resume(): AgentDirectory["resume"] {
-    return this.notWired();
-  }
+  readonly resume: AgentDirectory["resume"] = this.notWired;
 
-  get register(): AgentDirectory["register"] {
-    return this.notWired();
-  }
+  readonly register: AgentDirectory["register"] = this.notWired;
 
-  get enter(): AgentDirectory["enter"] {
-    return this.notWired();
-  }
+  readonly enter: AgentDirectory["enter"] = this.notWired;
 
-  get announce(): AgentDirectory["announce"] {
-    return this.notWired();
-  }
+  readonly announce: AgentDirectory["announce"] = this.notWired;
 
-  get turnBoundaryOf(): AgentDirectory["turnBoundaryOf"] {
-    return this.notWired();
-  }
+  readonly turnBoundaryOf: AgentDirectory["turnBoundaryOf"] = this.notWired;
 
   get(): ReturnType<AgentDirectory["get"]> {
     return undefined;
@@ -89,16 +70,16 @@ class FakeConnection extends Connection {
   readonly routes: { readonly path: string }[] = [];
 
   readonly fetch: Connection["fetch"] = {
-    register: (route: never): (() => void) => {
-      this.routes.push(route as { readonly path: string });
-      return () => {};
+    register: (route) => {
+      this.routes.push(route);
+      return async () => {};
     },
-  } as Connection["fetch"];
+  };
 
   readonly rpc: Connection["rpc"] = {
     handle: () => async () => {},
     intercept: () => async () => {},
-  } as Connection["rpc"];
+  };
 
   createSharedFetchHandler(): never {
     throw new Error("spec: 不建共享分派器");
@@ -108,7 +89,7 @@ class FakeConnection extends Connection {
     throw new Error("spec: 不接连接");
   }
 
-  readonly browserPeer = {} as Connection["browserPeer"];
+  readonly browserPeer = {};
 }
 
 async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: FakeConnection }> {
@@ -131,8 +112,8 @@ async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: Fake
   // 卸载登记在 `appEnv.onCleanup`：fixture 先卸它、再删临时目录（`onTestFinished` 跑在删目录之后，
   // 那会把 sessions / cache 写回已删的路径）。
   appEnv.onCleanup(() => app.dispose());
-  // 按**契约**取：`FakeConnection` 的令牌是它继承的 `ClientConnection`（`app.get` 认令牌、不认实现类）。
-  return { app, connection: app.get(Connection) as FakeConnection };
+  // 按**契约**取：`FakeConnection` 的令牌是它继承的 `Connection`（`app.get` 认令牌、不认实现类）。
+  return { app, connection: app.get(FakeConnection) };
 }
 
 describe("fileUploads：上游单槽 resolver 语义", () => {

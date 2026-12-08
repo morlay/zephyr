@@ -4,7 +4,7 @@
 import { Injectable } from "@morlay/zephyr";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { AppEnv } from "../app-env/app-env.contract.ts";
+import { AppEnv } from "@morlay/zephyr-app/contract";
 
 /**
  * 只覆盖字段的最小测试实现。

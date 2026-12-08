@@ -17,7 +17,7 @@ import {
   muxTransport,
   type Remote,
 } from "@morlay/zephyr-app/client";
-import { RemoteQuestions } from "../../../api-gateway/remote-questions.contract.ts";
+import { RemoteQuestions } from "@morlay/zephyr-app/contract";
 import { mountWireApp, type WireApp } from "../../../__tests__/support/wire-app.ts";
 /** 客户端作用域的最小实现：本用例只验等待语义（真实现见会话域的 `AgentScopesDefault`）。 */
 @Injectable()
@@ -35,10 +35,10 @@ describe("转发请求的**等待**（真宿主 + 真客户端）", { timeout: 2
     const seen: unknown[] = [];
     /** 用户点选：用例握着这个 resolve，就等于握着那张卡。 */
     const chosen = Promise.withResolvers<{ id: string; selected: string[] }>();
-    remote.$on("user-questions/request", ((request: unknown) => {
+    remote.$on("user-questions/request", (request: unknown) => {
       seen.push(request);
       return chosen.promise;
-    }) as never);
+    });
     let settled = false;
     const answer = host.app
       .get(RemoteQuestions)
@@ -82,7 +82,7 @@ async function clientOf(host: WireApp): Promise<Remote> {
         ({
           openWebSocket: (path: string) =>
             new WebSocket(`${host.origin.replace(/^http/u, "ws")}${path}`),
-        }) as never,
+      }),
       (input, init) => fetch(`${host.origin}${new URL(String(input), host.origin).pathname}`, init),
     ),
   );

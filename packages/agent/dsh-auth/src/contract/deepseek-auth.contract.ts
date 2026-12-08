@@ -5,7 +5,7 @@ import type { DeepSeekAuthCandidate, DeepSeekAuthConnection, DeepSeekAuthKind, D
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "deepseekAuth" })
-export abstract class DeepSeekAuthToken {
+export abstract class DeepseekAuth {
   abstract connect(kind: DeepSeekAuthKind, route: string, connection: () => DeepSeekAuthConnection): () => void;
   abstract routeKind(route: string | undefined): DeepSeekAuthKind | undefined;
   abstract candidates(request: DeepSeekAuthRequest): (DeepSeekAuthCandidate | DeepSeekAuthUnresolved)[];

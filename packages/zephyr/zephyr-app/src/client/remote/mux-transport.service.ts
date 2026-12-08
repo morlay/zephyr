@@ -4,14 +4,14 @@
 // 都注入这一行——两套装配里都由我们提供，所以语义一致。
 import { inject, Injectable, provide } from "@morlay/zephyr";
 import { ClientConnection } from "@morlay/zephyr-app/contract";
-import { RemoteTransport } from "./remote-transport.contract.ts";
-import {
-  muxTransport,
-  type RemoteInvocation,
-  type RemoteOutcome,
-  type RemoteStreamFace,
-  type RemoteTransportFace,
-} from "./remote-transport.ts";
+import { RemoteTransport } from "@morlay/zephyr-app/contract";
+import type {
+  RemoteInvocation,
+  RemoteOutcome,
+  RemoteStreamFace,
+  RemoteTransportFace,
+} from "@morlay/zephyr-app/contract";
+import { muxTransport } from "./remote-transport.ts";
 
 /** mux 传输：连接由 `ClientConnection` 给，底层实现可换装（`use`）。 */
 @Injectable()

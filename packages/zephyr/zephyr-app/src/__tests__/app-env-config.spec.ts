@@ -5,7 +5,7 @@
 // `.dsh-store`，多个 spec 把会话写进仓库根并跨运行残留——类型不报错，只有行为错。
 import { Injectable, bootstrapApplication, configure } from "@morlay/zephyr";
 import { join } from "node:path";
-import { AppEnv, type AppEnvValues } from "../app-env/app-env.contract.ts";
+import { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { AppEnvDefault } from "../app-env/app-env.service.ts";

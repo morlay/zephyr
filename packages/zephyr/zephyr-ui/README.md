@@ -14,13 +14,16 @@
 | 出口          | 是什么                                                                                 |
 | ------------- | -------------------------------------------------------------------------------------- |
 | `.`           | 浏览器组件库：官方组件转出 + 布局原语 + 控件 + 设置表单原语 + schema 表单面 + 引用渲染 |
-| `./reference` | host 侧也用的引用解析（`findReferences` / `parseReference` 这类纯函数，不碰 React）    |
+| `./client`    | 同一份浏览器面（`src/client/index.ts`）：面出口，与 `.` 同源                            |
+| `./testing`   | 测试入口：`@morlay/zephyr-ui/testing`                                                  |
+
+引用解析的纯函数（`findReferences` / `parseReferenceToken`）与渲染件都住在这一面，**没有单独的 `./reference` 出口**：
+包根不许跨面转出（`zephyr-faces/cross-face-reexport`）。host 侧真要用那几个纯函数时，正确做法是把它们挪进共享面再按面开口（取舍见 [ADR](./.agents/adrs/20261208-开client出口与收起reference面.md)）。
 
 ## 用法
 
 ```ts
 import { IconButton, SearchSelect, SettingsFieldRow, TagInput } from "@morlay/zephyr-ui";
-import { findReferences } from "@morlay/zephyr-ui/reference";
 ```
 
 业务页面组设置面时，控件与字段摆位都从这里取：

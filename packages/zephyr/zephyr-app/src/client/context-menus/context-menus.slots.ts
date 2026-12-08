@@ -10,10 +10,10 @@
 import * as UiContextMenuPlugin from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus } from "./context-menus.contract.ts";
+import { ContextMenus } from "@morlay/zephyr-app/contract";
 import { Locale } from "../locale/locale.contract.ts";
 import { Slots } from "../renderer/slots.contract.ts";
-import { Shortcuts } from "../shortcuts/shortcuts.contract.ts";
+import { Shortcuts } from "@morlay/zephyr-app/contract";
 import { fixedSyncedConfig } from "../synced-config/synced-config.ts";
 
 // 令牌是**契约**：`fromCordis(契约, 上游)` 的产物已经 `extends 契约`，`@Injectable()` 无参即复用它的令牌。

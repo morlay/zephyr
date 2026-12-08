@@ -1,6 +1,6 @@
 // connection 的 client 半：**自己实现**（不走上游 `apply`，也不依赖它的 `installConnection`）。
 //
-// 契约成员见 `connection/client.contract.ts`（逐条取上游 `ConnectionHandle` 的类型）。
+// 契约成员见契约面 `_internal/client-connection.ts`（逐条取上游 `ConnectionHandle` 的类型）。
 // 上游实现把它们和认证、全局 transport 钩子缠在一起，且实测 `ctx.provide` 没进我们的作用域——
 // 与其猜，不如按契约自己实现：socket 自己建，**rpc 面直接用上游的 `createWebConnectionRpc`**
 // （相关号、信封校验与失败口径都是上游的，我们只把 `fetch` 接到本进程的 origin 上）。

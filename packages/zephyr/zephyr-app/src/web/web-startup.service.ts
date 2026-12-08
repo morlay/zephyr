@@ -11,7 +11,7 @@ import {
   WebStartup,
   type WebStartupConfig,
   type WebStartupValues,
-} from "./web-startup.contract.ts";
+} from "@morlay/zephyr-app/contract";
 
 /** 缺省监听地址（两处消费方——`WebServer` 与壳——都按这个值打开页面）。 */
 const DEFAULT_HOST = "127.0.0.1";

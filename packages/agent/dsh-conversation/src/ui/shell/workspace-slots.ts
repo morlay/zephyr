@@ -10,10 +10,10 @@ import { fixedSyncedConfig } from "@morlay/zephyr-app/client";
 import { fromCordis } from "@morlay/zephyr/compat";
 import {
   ContextMenus,
-  Layout,
+  ILayout,
   Locale,
   Remote,
-  RemoteAccess,
+  ClientRemoteAccess,
   Shortcuts,
   Slots,
 } from "@morlay/zephyr-app/client";
@@ -32,11 +32,11 @@ export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin) {
 
   private readonly locale = inject(Locale);
 
-  private readonly layout = inject(Layout);
+  private readonly layout = inject(ILayout);
 
   private readonly shortcuts = inject(Shortcuts);
 
-  private readonly remoteAccess = inject(RemoteAccess);
+  private readonly remoteAccess = inject(ClientRemoteAccess);
 
   private readonly workspaces = inject(WorkspaceController);
 

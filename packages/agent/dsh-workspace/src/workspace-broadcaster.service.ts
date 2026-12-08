@@ -1,6 +1,6 @@
 // workspace 变更广播（host 侧）：`workspace/follow` 的帧来源。
 //
-// **为什么由命令驱动而不是事件驱动**：上游 `WorkspaceFeed` 订阅 `domain/changed`，而 `StorageDomain` 与
+// **为什么由命令驱动而不是事件驱动**：上游 `WorkspaceFeed` 订阅 `domain/changed`，而域令牌 `DomainFacility` 与
 // workspace 行是两个独立作用域——cordis 事件不跨兄弟作用域传播，feed 收不到写事件，follow 流只会有 baseline
 // （页面表现：建了工作区，列表不出现）。命令本来就知道自己改了什么，这里把结果折成帧广播出去。
 //
@@ -14,7 +14,7 @@ import type {
 } from "@deepseek-ai/dsh-api-workspace-controller/types";
 import { WorkspaceId } from "@deepseek-ai/dsh-workspace";
 import { inject, Injectable } from "@morlay/zephyr";
-import { WorkspaceRegistry } from "./contract/workspace.contract.ts";
+import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 
 @Injectable()
 export class WorkspaceBroadcaster {

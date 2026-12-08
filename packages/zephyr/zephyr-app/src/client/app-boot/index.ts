@@ -5,11 +5,16 @@
  * 装完用 `UiRenderer.mount` 把整棵树挂到 `#root`——没有 `ctx.plugin` / `ctx.inject` 这些 cordis 手写装配。
  */
 // 品牌字体样式：按包名引，走哪条链（联邦产物 / 源码）由解析规则决定。
-import "@deepseek-ai/dsh-client-ui-theme/brand-font.css";
-import "./base.css";
+// 样式就是**副作用**：`import x from "./base.css"` 在 vite 里拿不到东西，真正生效的是模块求值本身。
+// 所以这里按「副作用导入」引，并用一个具名空间引用把意图写出来（不是忘了用）。
+import * as brandFont from "@deepseek-ai/dsh-client-ui-theme/brand-font.css";
+import * as baseStyles from "./base.css";
+
+void brandFont;
+void baseStyles;
 import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { UiRendererService } from "@morlay/zephyr-app/contract";
 import { provideClientChain } from "../provide.ts";
-import { UiRenderer } from "../renderer/ui-renderer.contract.ts";
 import { BootPage } from "./boot-page.ts";
 
 // 容器与上游一致：`#root`（`apps/web/index.html`）。
@@ -31,4 +36,4 @@ try {
   console.warn("[dsh] boot.dispose failed", error);
 }
 
-app.get(UiRenderer).mount(container);
+app.get(UiRendererService).mount(container);

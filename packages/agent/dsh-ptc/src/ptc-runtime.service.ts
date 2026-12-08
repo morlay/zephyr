@@ -5,21 +5,21 @@
 // 真正按 agent 一份的是执行器那一行（`ToolExecutorPtc`，它决定这个 agent 的模型面）。
 import NodePtcRuntimeService from "@deepseek-ai/dsh-ptc-runtime-node";
 import { FileSystem } from "@morlay/dsh-fs";
-import { Sandbox, SandboxPolicy } from "@morlay/dsh-sandbox";
-import { Subprocess } from "@morlay/dsh-shell";
+import { SandboxPolicyService, SandboxProvider } from "@morlay/dsh-sandbox";
+import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { PtcRuntime } from "./contract/ptc-runtime.contract.ts";
+import { PtcRuntime } from "@morlay/dsh-ptc/contract";
 
 @Injectable()
 export class PtcRuntimeDefault extends fromCordis(PtcRuntime, NodePtcRuntimeService) {
   fs = inject(FileSystem);
 
-  subprocess = inject(Subprocess);
+  subprocess = inject(SubprocessRuntime);
 
-  sandbox = inject(Sandbox);
+  sandbox = inject(SandboxProvider);
 
-  sandboxPolicy = inject(SandboxPolicy);
+  sandboxPolicy = inject(SandboxPolicyService);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

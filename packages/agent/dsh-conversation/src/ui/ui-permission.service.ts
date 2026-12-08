@@ -3,7 +3,7 @@
 // 入口必须是 `./client`：包根的 `index.ts` 是 node 半（空 `apply`），装它不会注册任何东西
 // （输入区的档位选择器与设置里的默认档位行都来自 client 行的 `apply`）。
 import * as UiPermissionPlugin from "@deepseek-ai/dsh-client-ui-permission-presets/client";
-import { CommandUi } from "@morlay/dsh-command/ui";
+import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -40,7 +40,7 @@ export class UiPermission extends fromCordis(UiPermissionPlugin) {
   private readonly settingsSchema = inject(SettingsSchema);
 
   /** 上游这一行把 `/permission` 的弹层装饰挂到命令 UI 上（`/` 面板里因此有这一条）。 */
-  private readonly commandUi = inject(CommandUi);
+  private readonly commandUi = inject(CommandUiRuntime);
 
   override async onInit(ctx: Context): Promise<void> {
     // 权限面板读 「权限预设组」（预设目录）与 「设置组」（默认档位的读写）。

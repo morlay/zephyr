@@ -1,0 +1,27 @@
+// **手写契约的转出口**（人维护，不在生成清单里）。
+//
+// 这里住的是生成器产不出来的东西，按「为什么它不能进生成物」分组：
+//   - `agent-scope.ts`：per-agent 装配的声明面（`@AgentScoped()` / `AgentScopedRows`）。上游没有这个服务，
+//     零命中；「按 agent 装配」是本仓词汇。
+//   - `composition-vocabulary.contract.ts`：preset 组合的**词汇**（上游 `PresetDefinition`）。上游那个包有服务
+//     （`agentPresets`），但它的契约本轮 `noContract`（见 `domains.ts` 与那条债）——词汇仍要从这里出去。
+//   - `llm-vocabulary.contract.ts`：LLM 的**调用面词汇**（上游 9 条类型转出）。一律走 `/types`：从包根取会把
+//     上游实现（`createRequire`、zod 表）拖进浏览器闭包。
+//   - `launch-environment.contract.client.ts`：启动快照的最小读面。上游那个 `launchEnvironment` 是**值槽**
+//     （`interface Context { launchEnvironment?: LaunchEnvironmentSnapshot }`）不是服务：投影成服务会把实例压在
+//     同一个槽上，`launchEnvironmentOf(ctx)` 之后取到的就不是快照了。所以 `domains.ts` 里 `noContract`，读面在这里手维护。
+//   - `tool-registrations.contract.client.ts`：注册项读口（`vendor/patches` 放开的那一位）。生成物 `ToolRegistry`
+//     已带同一个成员，销账留给 R1（债 `20261208-注册项读口可以销账了.md`）。
+//   - `system-prompt-sections.ts`：两个约定小节名（**值**，上游按字符串匹配某一节）+ 字面量对齐守卫。
+//   - `events.ts`：`Events` 命名空间的转出壳（命名空间/内联转出生成器不保留）。
+//
+// 末段是**上游的类型转出**：它原先内联在 `index.ts` 里（`export type { … } from "…"`），生成器重写 `index.ts`
+// 时只保留 `export * from "./x.ts"` 形态，内联转出会整段丢——搬到这里才活得过任意次生成。
+export * from "./agent-scope.ts";
+export * from "./composition-vocabulary.contract.ts";
+export * from "./events.ts";
+export * from "./launch-environment.contract.client.ts";
+export * from "./llm-vocabulary.contract.ts";
+export * from "./system-prompt-sections.ts";
+export * from "./tool-registrations.contract.client.ts";
+export type { SubagentPromptRequest, SubagentPromptRequestId } from "@deepseek-ai/dsh-subagent";

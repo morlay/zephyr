@@ -12,7 +12,7 @@ import * as HostOpenInAppPlugin from "@deepseek-ai/dsh-host-open-in-app";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Connection, WebServer } from "@morlay/zephyr-app";
-import { Subprocess } from "@morlay/dsh-shell";
+import { SubprocessRuntime } from "@morlay/dsh-subprocess/contract";
 
 /**
  * \`openInAppHost\` 的契约：这一行只注册 HTTP 路由，**不提供任何服务**。
@@ -40,7 +40,7 @@ export class OpenInAppHostRow extends fromCordis(OpenInAppHost, HostOpenInAppPlu
 
   private readonly connection = inject(Connection);
 
-  private readonly subprocess = inject(Subprocess);
+  private readonly subprocess = inject(SubprocessRuntime);
 
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx, undefined, {

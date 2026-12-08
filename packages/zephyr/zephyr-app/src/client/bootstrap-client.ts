@@ -14,8 +14,7 @@
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
 import { BootPage } from "./app-boot/boot-page.ts";
 import { installStorageShim } from "./storage-shim/storage-shim.service.ts";
-import { UiRenderer } from "./renderer/ui-renderer.contract.ts";
-import { Remote } from "@morlay/zephyr-app/contract";
+import { Remote, UiRendererService } from "@morlay/zephyr-app/contract";
 import { attachHotDispose, type HotContext } from "./dev-hmr/hot-dispose.ts";
 
 /**
@@ -60,8 +59,8 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   // 未捕获错误的**长期观测**：`pageerror` 只给 message，栈要靠这里打出来。
   // 组件树里异步回调抛的错不会走 `console.error`，没有这一条就只能看到一句干巴巴的消息。
   window.addEventListener("error", (event) => {
-    const error = event.error as Error | undefined;
-    console.error("[dsh] 未捕获错误：", error ?? event.message);
+    // `event.error` 在浏览器里就是抛出来的那个值（`any`）：原样打出去，不在这里替它猜类型。
+    console.error("[dsh] 未捕获错误：", event.error ?? event.message);
   });
   window.addEventListener("unhandledrejection", (event) => {
     console.error("[dsh] 未处理的 rejection：", event.reason);
@@ -90,7 +89,7 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   // React 树还活着；组件下一次渲染时 `slots` 已经空了，就抛
   // `renderSlot('root') before any 'root' registration (boot order)`（测试里表现为"未捕获异常"，
   // 真机上表现为热重载后白屏）。
-  const unload = app.get(UiRenderer).mount(container);
+  const unload = app.get(UiRendererService).mount(container);
   // **先拆 React 树，再卸服务**：`ctx.effect` 的 disposer 跑在子 fiber 之后，那时 `slots` 已经被清空，
   // React 任何一次更新都会抛 `renderSlot('root') before any 'root' registration (boot order)`
   // （测试里是"未捕获异常"，真机上热重载后白屏）。包一层 `dispose` 保证顺序。
@@ -109,10 +108,7 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   // 公共调试钩子（不是临时探针）：自动化与人工排查从这里取容器与已解析的服务。
   // `app.get` 要 token 类而不是名字，所以这里直接把常用的几个实例一并给出。
   try {
-    (globalThis as { __dsh?: { app: App; remote: unknown } }).__dsh = {
-      app,
-      remote: app.get(Remote),
-    };
+    Reflect.set(globalThis, "__dsh", { app, remote: app.get(Remote) });
   } catch (error) {
     // 调试钩子拿不到 `Remote` 不该让整页挂掉：记一笔，页面照常。
     console.warn("[dsh] 调试钩子没能取到 Remote：", error);

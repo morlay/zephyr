@@ -29,13 +29,14 @@ import {
   zh,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/locales.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { SlotScopes } from "../renderer/slot-scopes.contract.ts";
+import { SlotScopes } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
-import { ContextMenus } from "../context-menus/context-menus.contract.ts";
+import type { MenuContribution } from "@deepseek-ai/dsh-client-ui-context-menu/client";
+import { ContextMenus } from "@morlay/zephyr-app/contract";
 import { Locale } from "../locale/locale.contract.ts";
-import { Resources } from "../resources/resources.contract.ts";
+import { Resources } from "@morlay/zephyr-app/contract";
 import { SidebarRight, SidebarRightRow } from "./sidebar-right.contract.ts";
-import { SidebarRightTabsHandle } from "./sidebar-right-tabs-handle.contract.ts";
+import { SidebarRightTabsHandle } from "@morlay/zephyr-app/contract";
 
 /**
  * surface 的 owner 键（**转发上游 `SessionKey` 语义**）。
@@ -44,6 +45,20 @@ import { SidebarRightTabsHandle } from "./sidebar-right-tabs-handle.contract.ts"
  * 框架只是照抄这个键的类型；本层不解释它是哪种资源。
  */
 export type SessionKey = Parameters<SidebarRightController["tabsIn"]>[0];
+
+/**
+ * 我们的 owner 键（**字符串**）是不是能当上游 `SessionKey` 用。
+ *
+ * 上游那个 brand 只是**类型层**防混用标记（`dsh-session/src/types.ts:21` 的 `Branded<'SessionId'>`：
+ * `string` + 一个 unique symbol），运行期就是同一个字符串——没有可以校验的品牌位。上游自己在同一个边界上
+ * 也是 `scopeKey as SessionId`（`sidebar-right/src/client/index.ts:213`）。所以本文件把「读作 owner 键、
+ * 写作上游 id」这一层收在**这几个判据**里，判据本身是能查的：非空字符串。
+ * @param value - owner 键（上游给的是 `string | undefined`）。
+ * @returns 能不能当上游 id 用。
+ */
+function isSessionKey(value: unknown): value is SessionKey {
+  return typeof value === "string" && value !== "";
+}
 
 /** 一个 tab 的 id（同上）。 */
 type TabKey = Parameters<SidebarRightController["close"]>[0];
@@ -206,7 +221,8 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
   /** 把 adapter 当前的 key 报给控制器（`mounted` 的唯一写入口）。 */
   private showOnScreen(): void {
     const adapter = this.scopes?.scopeOf(this.onScreenScope);
-    this.factory?.show(adapter?.current.getSnapshot().key as SessionKey | undefined);
+    const key = adapter?.current.getSnapshot().key;
+    this.factory?.show(isSessionKey(key) ? key : undefined);
   }
 
   /** 上游控制器（`onInit` 之前读到就是装配顺序错误）。 */
@@ -288,58 +304,69 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
    * @returns 撤销函数。
    */
   private adopt(sessionId: string, instance: SidebarRightSurfaceStore): () => void {
-    return this.factory?.adopt(sessionId as SessionKey, instance) ?? (() => {});
+    if (!isSessionKey(sessionId)) return () => {};
+    return this.factory?.adopt(sessionId, instance) ?? (() => {});
   }
 
   /** 注册右栏 tab 的右键菜单：关 / 关其它 / 关右侧（「右侧」按记录顺序算）。 */
   private registerContextMenu(): void {
-    this.disposers.push(
-      this.contextMenus.register({
-        id: "sidebar.close",
-        target: "tab",
-        order: 100,
-        resolve: ({ sessionId, paneId, tab }) => {
-          const scope = this.core.menuTabs(sessionId, paneId, tab.id);
-          if (!scope.close && scope.all.length === 0) return [];
-          const closeMany = (ids: readonly TabKey[]): void => {
-            for (const id of ids) {
-              if (this.core.menuTabs(sessionId, paneId, tab.id).all.includes(id))
-                this.core.closeIn(sessionId, id);
-            }
-          };
-          return [
-            {
-              id: "close",
-              label: this.t("close"),
-              disabled: !scope.close,
-              run: () => {
-                if (this.core.menuTabs(sessionId, paneId, tab.id).close)
-                  this.core.closeIn(sessionId, tab.id);
-              },
+    this.registerTabMenu({
+      id: "sidebar.close",
+      target: "tab",
+      order: 100,
+      resolve: ({ sessionId, paneId, tab }) => {
+        const scope = this.core.menuTabs(sessionId, paneId, tab.id);
+        if (!scope.close && scope.all.length === 0) return [];
+        const closeMany = (ids: readonly TabKey[]): void => {
+          for (const id of ids) {
+            if (this.core.menuTabs(sessionId, paneId, tab.id).all.includes(id))
+              this.core.closeIn(sessionId, id);
+          }
+        };
+        return [
+          {
+            id: "close",
+            label: this.t("close"),
+            disabled: !scope.close,
+            run: () => {
+              if (this.core.menuTabs(sessionId, paneId, tab.id).close)
+                this.core.closeIn(sessionId, tab.id);
             },
-            {
-              id: "others",
-              label: this.t("closeOthers"),
-              disabled: scope.all.length === 0,
-              run: () => {
-                closeMany(scope.all);
-              },
+          },
+          {
+            id: "others",
+            label: this.t("closeOthers"),
+            disabled: scope.all.length === 0,
+            run: () => {
+              closeMany(scope.all);
             },
-            ...(scope.right.length === 0
-              ? []
-              : [
-                  {
-                    id: "right",
-                    label: this.t("closeRight"),
-                    run: () => {
-                      closeMany(scope.right);
-                    },
+          },
+          ...(scope.right.length === 0
+            ? []
+            : [
+                {
+                  id: "right",
+                  label: this.t("closeRight"),
+                  run: () => {
+                    closeMany(scope.right);
                   },
-                ]),
-          ];
-        },
-      }),
-    );
+                },
+              ]),
+        ];
+      },
+    });
+  }
+
+  /**
+   * 注册一条 `'tab'` 档的右键菜单贡献。
+   *
+   * 上游 `register<K extends keyof ContextMenuTargetMap>` 是泛型方法；生成契约用 `Parameters<>` 投影，
+   * `K` 被拍平成全集联合，于是 `resolve` 的形参变成所有目标类型的联合（读不到 `sessionId` / `tab`）。
+   * 这里按 `'tab'` 那一档声明一次：`MenuContribution` 的成员都是方法（参数逆变），窄档放进宽档位置合法。
+   * @param contribution - `'tab'` 档的菜单贡献。
+   */
+  private registerTabMenu(contribution: MenuContribution<"tab">): void {
+    this.disposers.push(this.contextMenus.register(contribution));
   }
 
   /** 控制器（测试与装配排查用）。 */
@@ -483,7 +510,8 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
    * @param canSplitPane - 该会话的分栏判据。
    */
   measureRoom(sessionId: string, canSplitPane: (paneId: string) => boolean): void {
-    this.factory?.measure(sessionId as SessionKey, canSplitPane);
+    if (!isSessionKey(sessionId)) return;
+    this.factory?.measure(sessionId, canSplitPane);
   }
 
   /**
@@ -522,7 +550,9 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
     for (const dispose of this.disposers.splice(0)) dispose();
     for (const release of this.releases.values()) release();
     this.releases.clear();
-    for (const sessionId of this.surfaces.keys()) this.factory?.forget(sessionId as SessionKey);
+    for (const sessionId of this.surfaces.keys()) {
+      if (isSessionKey(sessionId)) this.factory?.forget(sessionId);
+    }
     this.surfaces.clear();
   }
 }

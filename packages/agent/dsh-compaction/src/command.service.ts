@@ -1,7 +1,7 @@
 import * as CommandCompactPlugin from "@deepseek-ai/dsh-command-compact";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { CommandRegistry } from "@morlay/dsh-command";
+import { CommandRegistry } from "@morlay/dsh-command/contract";
 import { CompactionBasic } from "./basic.service.ts";
 
 @Injectable()

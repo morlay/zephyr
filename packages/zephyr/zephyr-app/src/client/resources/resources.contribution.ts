@@ -4,7 +4,7 @@
 import { inject } from "@morlay/zephyr";
 import type { Slots } from "../renderer/slots.contract.ts";
 import { Slot, SlotContribution } from "../renderer/slot.decorator.ts";
-import { Resources } from "./resources.contract.ts";
+import { Resources } from "@morlay/zephyr-app/contract";
 
 @Slot({})
 export class ResourcesContribution extends SlotContribution {

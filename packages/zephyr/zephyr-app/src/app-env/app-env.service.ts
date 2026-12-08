@@ -10,8 +10,8 @@
 // 写成类字段初值的话装配面的覆盖会被静默丢掉——`values` 与派生路径因此都在构造里定。
 import { Injectable } from "@morlay/zephyr";
 import { join } from "node:path";
-import { type AppEnvValues } from "./app-env.contract.ts";
-import { AppEnv } from "./app-env.contract.ts";
+import { type AppEnvValues } from "@morlay/zephyr-app/contract";
+import { AppEnv } from "@morlay/zephyr-app/contract";
 
 @Injectable()
 export class AppEnvDefault extends AppEnv {

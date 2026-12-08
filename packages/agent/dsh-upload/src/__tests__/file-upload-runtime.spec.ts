@@ -5,7 +5,7 @@
 // `ConversationController` 里 `this.ctx` 是会话 scope ctx（`ClientSessions.createScope` 建的），沿链只到根，
 // 于是抛 `cannot get property "fileUpload" without inject`——真机现象是「粘贴图片 → chip 变红、没有上传请求」。
 // 这个 spec 用**同一形状**的 ctx 复现那条读法（no-op 子插件 + `fiber.ctx.extend`，与 `createScope` 一致）。
-import { FileUpload } from "../contract/file-upload.contract.ts";
+import { FileUploadService } from "../contract/index.ts";
 import { provideFileUploadUi } from "../ui/file-upload.provide.ts";
 import {
   ClientConnection,
@@ -24,7 +24,7 @@ class FakeHostConnection extends Connection {
   readonly rpc: Connection["rpc"] = {
     handle: () => async () => {},
     intercept: () => async () => {},
-  } as Connection["rpc"];
+  };
 
   readonly fetch: Connection["fetch"] = {
     register:
@@ -40,7 +40,7 @@ class FakeHostConnection extends Connection {
     throw new Error("spec: 不接连接");
   }
 
-  readonly browserPeer = {} as Connection["browserPeer"];
+  readonly browserPeer = {};
 }
 
 /** 假连接面（**浏览器面**）：`Remote` 行构造期只用到这一面的形状（本 spec 不建连）。 */
@@ -96,11 +96,11 @@ interface RemoteWithFileUploads {
 /**
  * 消费方行（会话界面的替身）：在自己这一行的 fiber 下建一个更深的 ctx，再按名字严格读 `fileUpload`。
  *
- * `inject(FileUpload)` 只为**排序**（提供者先 mount）与「同一个实例」的判据，读服务本身走 cordis store。
+ * `inject(FileUploadService)` 只为**排序**（提供者先 mount）与「同一个实例」的判据，读服务本身走 cordis store。
  */
 @Injectable()
 class FileUploadReader {
-  private readonly face = inject(FileUpload);
+  private readonly face = inject(FileUploadService);
 
   /** 按名字严格读到的面（读不到时上游那条链就是抛错）。 */
   strict?: FileUploadFace;
@@ -113,7 +113,7 @@ class FileUploadReader {
   }
 
   /** 契约令牌拿到的面。 */
-  get contract(): FileUpload {
+  get contract(): FileUploadService {
     return this.face;
   }
 }

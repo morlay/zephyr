@@ -5,14 +5,14 @@
 import * as UiSidebarPlugin from "@deepseek-ai/dsh-client-ui-sidebar/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Layout, Locale, Shortcuts, Slots } from "@morlay/zephyr-app/client";
+import { ILayout, Locale, Shortcuts, Slots } from "@morlay/zephyr-app/client";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 
 @Injectable()
 export class SidebarSlots extends fromCordis(UiSidebarPlugin) {
   private readonly slots = inject(Slots);
 
-  private readonly layout = inject(Layout);
+  private readonly layout = inject(ILayout);
 
   /** 「新建会话」按钮走 `uiWorkspace.startSession()`（它会先选当前/最近的 workspace）。 */
   private readonly uiWorkspace = inject(UiWorkspace);

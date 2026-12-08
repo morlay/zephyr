@@ -5,8 +5,8 @@
 // 「工作区列表空」「终端能看不能输入」——都在离原因很远的地方。
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished, vi } from "vitest";
-import { WebServer } from "../../web/web-server.contract.ts";
-import { RemoteHandlers } from "../remote-handlers.contract.ts";
+import { WebServer } from "@morlay/zephyr-app/contract";
+import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { mountWireApp, type WireApp } from "../../__tests__/support/wire-app.ts";
 
 /** 起一份真宿主并在用例后拆掉。 */

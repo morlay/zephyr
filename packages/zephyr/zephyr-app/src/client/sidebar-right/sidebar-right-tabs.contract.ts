@@ -85,7 +85,7 @@ export type SidebarRightTabsCovered = AssertTrue<
  * 方向②（我们多、上游没有）：令牌多出来的成员，在这里报出来；`true` 即与上游面等宽。
  *
  * 原本红在这里的是 `face`（本层的取实例入口，上游注册表自己没有）。按红线④它不是删掉就完，
- * 而是**另立契约**：见 `sidebar-right-tabs-handle.contract.ts` 的 `SidebarRightTabsHandle`，
+ * 而是**另立契约**：见契约面 `_internal/sidebar-right-tabs-handle.ts` 的 `SidebarRightTabsHandle`，
  * 由 `tabs.service.ts` 那个实现桥接同一份实例。
  */
 export type SidebarRightTabsNoExtra = AssertTrue<

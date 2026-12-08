@@ -23,7 +23,7 @@ import { provideLocale } from "./locale/index.ts";
 import { provideFileDrag } from "./file-drag/provide.ts";
 import { provideShortcuts } from "./shortcuts/index.ts";
 import { ContextMenuSlots } from "./context-menus/context-menus.slots.ts";
-import { Theme } from "./theme/index.ts";
+import { ThemeRuntime } from "@morlay/zephyr-app/contract";
 
 /**
  * 依赖哨兵：`layout` 行 `inject("theme")`，而 `theme` 由**外层**装的 `provideTheme()` 提供。
@@ -35,7 +35,7 @@ import { Theme } from "./theme/index.ts";
  */
 @Injectable()
 class ClientChainRequiresTheme {
-  private readonly theme = inject(Theme);
+  private readonly theme = inject(ThemeRuntime);
 }
 
 export const provideClientChain = provide([

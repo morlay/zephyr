@@ -1,14 +1,19 @@
 // 生产态的前端资产：**读一个目录，投文件**。没有 vite、没有构建、没有缓存失效。
 //
-// 它是 `ClientAssets` 的 prod 实现（契约在 `./client-assets.contract.ts`），住在 `zephyr-app`：
+// 它是 `ClientAssets` 的 prod 实现（契约在契约面 `_internal/client-assets.ts`），住在 `zephyr-app`：
 // 生产态只做文件投递，不该为它把构建链拖进运行时（设计决定 5、判据 3）。
 // 目录由装配面给（`configure(StaticClientAssets, { dir })`）：`AppEnv` 只放两种形态都成立的事实，
 // `client_modules/` 只有生产态才有。
 import { readFile, stat } from "node:fs/promises";
-import type { IncomingMessage, ServerResponse } from "node:http";
+
 import { extname, join, normalize, sep } from "node:path";
 import { Injectable } from "@morlay/zephyr";
-import { CLIENT_MODULES_PREFIX, ClientAssets } from "./client-assets.contract.ts";
+import {
+  CLIENT_MODULES_PREFIX,
+  ClientAssets,
+  type ClientAssetsRequest,
+  type ClientAssetsResponse,
+} from "@morlay/zephyr-app/contract";
 
 /** 扩展名 → MIME。**只认产出里会出现的那些**，其余一律 404（不做八面玲珑的 MIME 表）。 */
 const MIME: Readonly<Record<string, string>> = {
@@ -66,7 +71,7 @@ export class StaticClientAssets extends ClientAssets {
    * @param res - 应答的对象。
    * @returns 已应答为 `true`；不归它（不存在 / 不认识的扩展名）为 `false`。
    */
-  async serve(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+  async serve(req: ClientAssetsRequest, res: ClientAssetsResponse): Promise<boolean> {
     const path = (req.url ?? "/").split("?")[0] ?? "/";
     const relative = this.relativeOf(path);
     if (relative === undefined) return false;
