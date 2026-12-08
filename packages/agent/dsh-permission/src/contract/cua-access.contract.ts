@@ -6,6 +6,11 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "cuaAccess" })
 export abstract class CuaAccess {
+  abstract systemInputConfiguration(): {
+        blocked: boolean | null;
+        writable: boolean;
+    };
+  abstract setSystemInputBlocked(blocked: boolean): Promise<void>;
   abstract ptcConfiguration(): {
         persistent: boolean;
         writable: boolean;

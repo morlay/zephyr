@@ -16,6 +16,7 @@ export abstract class WorkspaceRegistry {
   abstract insertBefore(id: WorkspaceId, beforeId?: WorkspaceId): Promise<readonly WorkspaceId[]>;
   abstract readonly archivedSessionIds: readonly SessionId[];
   abstract archiveSession(sessionId: SessionId, options?: ArchiveSessionOptions): Promise<void>;
+  abstract archiveAllSessions(workspaceId: WorkspaceId): Promise<readonly SessionId[] | undefined>;
   abstract unarchiveSession(sessionId: SessionId): Promise<void>;
   abstract readonly pinnedSessionIds: readonly SessionId[];
   abstract pinSession(sessionId: SessionId): Promise<void>;

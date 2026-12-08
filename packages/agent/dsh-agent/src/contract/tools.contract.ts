@@ -16,6 +16,7 @@ export abstract class Tools {
   abstract get(name: string, scope?: ScopeKey): ToolDefinition | undefined;
   abstract getAll(scope?: ScopeKey): readonly ToolDefinition[];
   abstract setRoot(registry: ToolRegistry): () => void;
+  abstract setEnvironments(registry: ToolRegistry): () => void;
   abstract execute(input: ToolBatchInput): Promise<ToolBatchResult>;
   abstract guard(guard: ToolGuard): () => void;
   abstract checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;

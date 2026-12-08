@@ -9,6 +9,10 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class WorkingDirectory {
   abstract readonly defaultDirectory: string;
   abstract get(session: Session): string;
+  abstract environment(session: Session): {
+        readonly id: string;
+        readonly cwd: string;
+    } | undefined;
   abstract ensure(agent: Agent, signal?: AbortSignal): Promise<string>;
   abstract set(agent: Agent, path: string, signal?: AbortSignal): Promise<string>;
 }
