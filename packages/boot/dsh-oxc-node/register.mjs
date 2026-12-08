@@ -47,7 +47,9 @@ registerHooks({
       const source = readFileSync(fileURLToPath(url), "utf8");
       return { format: "module", source, shortCircuit: true };
     }
-    if (!url.startsWith("file:") || !url.endsWith(".ts")) return nextLoad(url, context);
+    // `.tsx` 与 `.ts` 同等对待：闭包里会走到上游 client-ui 的 `.tsx` 源码（`exports` 指向 `src` 的包），
+    // 只认 `.ts` 时产物在仓外加载会报 `ERR_UNKNOWN_FILE_EXTENSION ".tsx"`（构建期的闭包冒烟就是这条抓的）。
+    if (!url.startsWith("file:") || !/\.(ts|tsx)$/u.test(url)) return nextLoad(url, context);
     if (debug) process.stderr.write(`[ts-register] 转译 ${url.slice(7)}\n`);
     const path = fileURLToPath(url);
     // oxlint-disable-next-line node/no-sync -- `registerHooks` 的 load 钩子必须同步返回。
