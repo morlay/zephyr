@@ -41,6 +41,8 @@ export type { SessionObservation, SessionObservationOptions } from "@deepseek-ai
 
 // 数据面词汇：观测交出去的只读数据面（`SessionObservation.data`）与 fork 的入参。
 export type { ReadonlySessionData, SessionForkOptions } from "@deepseek-ai/dsh-session-data";
+// 消息解释器：观测/detached 会话构造时按事件类型给投影定义（上游 `src/surface.ts`，从 `/types` 取不到，走包根的类型面）。
+export type { SessionMessageProjection } from "@deepseek-ai/dsh-session";
 
 // 投影面（`SessionProjections` / `SessionProjectionCache` 的入参与快照）。
 export type {
