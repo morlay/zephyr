@@ -5,14 +5,20 @@
 // `KNOWN_SESSION_EVENT_TYPES`（盘上 `type` 的已知集合，改用它校类型）。契约面只出形状，值在这里——
 // 契约面两端共用，一条上游值边就把上游运行时拖进引它的每个消费方（判据 A / B）。
 export { KNOWN_SESSION_EVENT_TYPES } from "@deepseek-ai/dsh-session";
-export type { Session } from "@deepseek-ai/dsh-session";
+export { Session } from "@deepseek-ai/dsh-session-store";
 
 // 落盘格式与日志读写的**纯函数 / 目录实例**（宿主侧按文件名认第几代、把日志折成表层、修被打断的回合）：
 // 只被宿主用（落盘读取、导出、查询实现），所以出在包根而不是契约面。
 export {
+  checkSessionLog,
   interruptedTurnClosers,
   snapshotSessionEvent,
 } from "@deepseek-ai/dsh-session";
+
+// 只读会话的构造材料：上游 0.2.3 把 `Session.create(id, events, …)` 换成数据面（`SessionData`）构造，
+// 造 detached / 只读会话要自己把日志折成 `SessionData`（`checkSessionLog` 校验 + 数组实现）。
+// 两者都是宿主值面的纯值，扩展层与下游域的读面从包根取，不各自引上游。
+export { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 // `foldSurface` 已不在上游（`surface.ts` 只剩注释里提它）：这条转出随上游一起删。
 export {
   parseSessionFormatLogFilename,
