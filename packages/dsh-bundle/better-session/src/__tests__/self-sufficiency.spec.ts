@@ -27,6 +27,9 @@ const UPSTREAM_CLIENT_SERVICES = [
   "slots",
   // `ui-workspace`：`super(ctx, "uiWorkspace")`（`client/navigation.ts`）。
   "uiWorkspace",
+  // remote 组注册表：`@Injectable({ name: "remote" })`（框架契约 `contract/remote.contract.client.ts`），
+  // 由 client chain 的 `provideClientRemote()` 提供；本 bundle 的客户端行要 `$mount` 自己那一组。
+  "remote",
 ];
 
 /**

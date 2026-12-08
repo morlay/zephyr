@@ -32,6 +32,9 @@ export const inject: readonly string[] = [
   "slots",
   // 上游 `ui-workspace`：`super(ctx, "uiWorkspace")`（`client/navigation.ts`）。
   "uiWorkspace",
+  // remote 组注册表（`RemoteClient` 契约，键名 `remote`）：本 bundle 的客户端行 `onInit` 里要 `$mount` 自己那一组，
+  // 它由框架的 client chain（`provideClientRemote()`）提供——链没装时这一行不该先 apply。
+  "remote",
 ];
 
 export async function apply(ctx: Context): Promise<() => Promise<void>> {

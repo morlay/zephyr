@@ -84,6 +84,8 @@ function sessionsStubOf(uid: string) {
 
 /** `remote` 的替身（上游 `dsh-client-remote` 的注册表；本包只经它转发，不在 `inject` 里）。 */
 const remoteStub = {
+  // 本 bundle 的客户端行 `onInit` 会 `$mount` 自己那一组：替身给一个不记事的挂载口（重挂时也要能再挂一次）。
+  $mount: async () => () => {},
   invoke: async () => ({ ok: true, value: { sessionId: "s1", queuedTurns: 0 } }),
 };
 
