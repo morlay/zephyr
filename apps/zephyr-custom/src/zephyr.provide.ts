@@ -184,6 +184,9 @@ function sessionCoreProviders(dataDir: string): ProviderEntry[] {
     // 撤回时才能按水位截断；KV 版是 json 后端时代的第二条写路径。
     // 会话数据面那一格（`ctx.sessionData`）：上游 0.2.3 把「造会话」拆到它上面，`AgentLoopService` 的
     // `static inject` 就要它——缺这一行装配期直接报「既没交 deps、也不在 store 里的依赖：sessionData」。
+    // **它必须在 agent 域之前**：上游 `static inject` 不走我们的占位符，拓扑排序看不到那条依赖边，
+    // 所以只能靠清单顺序把它排在 `provideAgentLoop()` 之前。`provideConversationServer()` 的
+    // `provideSession()` 里也有同一条行，装配面在那边 `without(SessionDataDefault)` 剔掉（成对）。
     SessionDataDefault,
     ...provideTokenMeter(),
     // `provideSessionsHost()` 不装：它就是 `provideSession()` 的真 store 行，而 `provideSessionRemote()`
@@ -257,7 +260,11 @@ function uploadProviders(): ProviderEntry[] {
  */
 function sessionEndpointProviders(): ProviderEntry[] {
   // 试验：三段合成一次调用（放在装配后段）。
-  return [...provideConversationServer(without(SessionQuerySqlite))];
+  // 两个 `without` 各自成对：`SessionQuerySqlite` 由 RDB 查询实现顶上（见 `sessionCoreProviders`）；
+  // `SessionDataDefault` 上面那段已经装过一条（同名再注册会抛 `service "sessionData" has been registered`）。
+  return [
+    ...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault)),
+  ];
 }
 
 /** 认凭据：`Credentials` 的实现行（`connection` 行是它的消费方）。 */
