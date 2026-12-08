@@ -580,13 +580,21 @@ index 5412ec4fe9..3bb8bf3930 100644
    }
  }
 diff --git a/packages/session-query/session-query/src/observation.ts b/packages/session-query/session-query/src/observation.ts
-index 6f7a140af5..ed61d6db9c 100644
+index d3c801ab2e..47da1c6c2c 100644
 --- a/packages/session-query/session-query/src/observation.ts
 +++ b/packages/session-query/session-query/src/observation.ts
-@@ -39,6 +39,19 @@ export interface SessionObservation extends Disposable {
-   readonly revision?: SessionPersistenceRevision
-   /** Exact projection baseline at {@link cursor}, when the registry is mounted. */
+@@ -13,6 +13,7 @@ import type {
+ import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
+ import type {} from '@deepseek-ai/dsh-session-projection-cache'
+ import { SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE, SessionQueryError } from './config.ts'
++import { readColdSessionLog, type ColdSessionLog } from './cold-read.ts'
+ 
+ /** One exact immutable Session cut retained for the caller's read lifetime. */
+ export interface SessionObservation extends Disposable {
+@@ -42,6 +43,19 @@ export interface SessionObservation extends Disposable {
    readonly projections?: ProjectionSnapshot
+   /** Read-only data under this observation: a live Session's view, or the data a cold read opened. */
+   readonly data: ReadonlySessionData
 +  /**
 +   * Inclusive seq where {@link events} starts when the read was a window (`options.window`).
 +   * Absent means {@link events} is the complete log from seq 0, as before. A windowed lease keeps
@@ -603,7 +611,7 @@ index 6f7a140af5..ed61d6db9c 100644
    /**
     * Retain the same immutable cut for another Host owner.
     * @returns an independently disposable lease over this observation.
-@@ -50,8 +63,32 @@ export interface SessionObservation extends Disposable {
+@@ -53,8 +67,32 @@ export interface SessionObservation extends Disposable {
  export interface SessionObservationOptions {
    /** Optional cancellation while resolving a cold source. */
    readonly signal?: AbortSignal
@@ -638,7 +646,7 @@ index 6f7a140af5..ed61d6db9c 100644
  }
  
  /**
-@@ -107,24 +144,38 @@ export class SessionObservationReader {
+@@ -110,17 +148,31 @@ export class SessionObservationReader {
      options: SessionObservationOptions = {},
    ): Promise<SessionObservation> {
      const { signal, projectionMode = 'all' } = options
@@ -672,15 +680,7 @@ index 6f7a140af5..ed61d6db9c 100644
        }
        let entry = this.cachedEntry(persistence.identity, sessionId, snapshot.revision)
        if (entry === undefined) {
-         const loaded = await this.loadSource(persistence, sessionId, signal)
-         throwIfObservationAborted(signal)
-         const attached = this.ctx.sessions.get(sessionId)
--        if (attached !== undefined) return this.live(attached, projectionMode)
-+        if (attached !== undefined) return this.live(attached, foldMode)
-         // The handle marks persisted events as adoptable; synthetic closers
-         // are owned by this read, so the combined seed needs no copy.
-         const seed = loaded.events
-@@ -160,7 +211,7 @@ export class SessionObservationReader {
+@@ -154,7 +206,7 @@ export class SessionObservationReader {
  
        let projections: ProjectionSnapshot | undefined
        try {
@@ -689,21 +689,35 @@ index 6f7a140af5..ed61d6db9c 100644
        } catch (error: unknown) {
          throw new SessionQueryError(
            `failed to project session "${sessionId}": ${errorMessage(error)}`,
-@@ -201,15 +252,64 @@ export class SessionObservationReader {
-     persistence: SessionPersistence,
-     sessionId: SessionId,
-     signal: AbortSignal | undefined,
-+    range?: { readonly fromSeq?: number; readonly toSeq?: number },
-   ): Promise<ColdSessionLog> {
-     try {
--      return await readColdSessionLog(persistence, sessionId, signal)
-+      return await readColdSessionLog(persistence, sessionId, signal, range)
-     } catch (error: unknown) {
-       throwIfObservationAborted(signal)
-       throw mapPersistenceFailure(sessionId, error)
+@@ -210,6 +262,79 @@ export class SessionObservationReader {
      }
    }
  
++  /**
++   * Open one stored-event window for reading, mapping backend failures to the query taxonomy.
++   *
++   * Windowed reads deliberately bypass the SessionData service: that path validates the whole log, which
++   * is the cost a window exists to avoid. Persistence reads the asked-for range directly.
++   * @param persistence - the mounted persistence service.
++   * @param sessionId - the stored session to read.
++   * @param window - stored-event range (`fromSeq` inclusive, `toSeq` exclusive).
++   * @param signal - optional cancellation.
++   * @returns the cold log of that window.
++   */
++  private async loadWindow(
++    persistence: SessionPersistence,
++    sessionId: SessionId,
++    window: { readonly fromSeq?: number; readonly toSeq?: number },
++    signal: AbortSignal | undefined,
++  ): Promise<ColdSessionLog> {
++    try {
++      return await readColdSessionLog(persistence, sessionId, signal, window)
++    } catch (error: unknown) {
++      throwIfObservationAborted(signal)
++      throw hasCode(error, SESSION_DATA_CORRUPT) ? error : mapPersistenceFailure(sessionId, error)
++    }
++  }
++
 +  /**
 +   * Read one explicit window without preparing a Session: no log-wide validation, no projection fold.
 +   *
@@ -725,7 +739,7 @@ index 6f7a140af5..ed61d6db9c 100644
 +    signal: AbortSignal | undefined,
 +    projections: ProjectionSnapshot | undefined,
 +  ): Promise<SessionObservation> {
-+    const loaded = await this.loadSource(persistence, sessionId, signal, window)
++    const loaded = await this.loadWindow(persistence, sessionId, window, signal)
 +    const head = snapshot.eventCount
 +    const cursor = head > 0 ? SessionSeq(head - 1) : -1
 +    const events = Object.freeze(loaded.events)
@@ -755,7 +769,7 @@ index 6f7a140af5..ed61d6db9c 100644
    /** Return a still-valid cached entry and mark it most recently used. */
    private cachedEntry(
      persistenceIdentity: symbol,
-@@ -285,7 +385,7 @@ export class SessionObservationReader {
+@@ -286,7 +411,7 @@ export class SessionObservationReader {
  
    private live(
      session: Session,
@@ -764,7 +778,7 @@ index 6f7a140af5..ed61d6db9c 100644
    ): SessionObservation {
      // The cut is the log length now. The log only appends, so the prefix
      // below `seq` is the same array whenever a consumer first reads `events`.
-@@ -326,6 +426,15 @@ export class SessionObservationReader {
+@@ -328,6 +453,15 @@ export class SessionObservationReader {
      return lease()
    }
  

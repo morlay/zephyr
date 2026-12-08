@@ -22,7 +22,7 @@
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
 | `session-window-read/session-window-observation` | 查询面（`session-query` + `api/session-controller`）：给 observation 与 `history` 开**可选**窗口读——`readColdSessionLog` 收范围、`windowLease` 不 prepare / 不进缓存（要投影时改读检查点行，缺行退回全量）、`paginate` 抽出 `paginateRange`、`session/page` 传窗口并在盖不住时显式多查一次；`follow` 的首帧走同一条窗口读（subscribe-before-read 的结构与 `snapshot` + 增量语义不变）；另含惰性 open 与权威地板 | 上游自己给 observation / history 开窗口读口时删 | [`20261201-全量观察契约下的读取与常驻成本`](../../packages/agent-ex/.agents/debts/20261201-全量观察契约下的读取与常驻成本.md) |
-| `session-window-read/session-base-seq` | 能力层（`core/session`）：`Session.create` / `fromRestore` / `sessions.prepare` / `validateSessionLog` 收可选 `baseSeq`（默认 0）；`baseSeq > 0` 时区间完全在窗口之前的 replace 折成 append，`baseSeq = 0` 逐字节不变 | 上游自己给 `prepare` / 构造开范围（或 `baseSeq`）时删 | 同 `session-window-observation` |
+| ~~`session-window-read/session-base-seq`~~（**0.2.3-alpha.4 起已摘，文件不在仓里**） | 原本给能力层加可选 `baseSeq`：`Session.create` / `fromRestore` / `sessions.prepare` / `validateSessionLog` 透传，`seq` / `eventAt` / `snapshotEvents` 按绝对 seq 起算，`baseSeq > 0` 时区间完全在窗口之前的 replace 折成 append。**失效原因**：alpha.4 把日志数组从 `Session` 挪进了 `ReadonlyArraySessionData`（`core/session-data/src/data-array.ts`，全部按「事件从 seq 0 起」写），而 `SurfaceManager` 的 `baseSeq` 上游已自己做了（`core/session-store/src/surface.ts`）——补丁里最大那块反而不用移植 | 按关联债把 `baseSeq` 重做到数据面后重新登记；上游自己给 `prepare` / `SessionData` 开范围时彻底销账 | 同 `session-window-observation` |
 
 ## `session-payload-memory/` —— 会话 payload 的字符串 / 内存表示
 
