@@ -16,8 +16,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { Remote } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Remote } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { onTestFinished } from "vitest";
 import { configure, type App } from "@morlay/zephyr";
 import {
@@ -28,7 +28,7 @@ import {
   provideTypert,
 } from "@morlay/zephyr-app";
 import { inject, Injectable, rootContextKey, type Context, type OnInit } from "@morlay/zephyr";
-import { ClientConnectionDefault, provideClientConnection } from "@morlay/zephyr-app/client";
+import { ClientConnectionDefault, provideClientConnection } from "@morlay/zephyr-app/ui";
 import { bootTwoSided, clientWithTransport, createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";

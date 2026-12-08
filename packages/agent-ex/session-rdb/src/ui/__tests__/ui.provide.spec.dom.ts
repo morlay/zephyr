@@ -5,10 +5,10 @@
 // node 侧加载不了。
 import type { ReactNode } from "react";
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideRenderer, Slots } from "@morlay/zephyr-app/client";
+import { provideRenderer, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, Remote, RemoteTransport } from "@morlay/zephyr-app/client";
+import { Locale, Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { provideBetterSessionUi } from "../better-session.provide.ts";
 

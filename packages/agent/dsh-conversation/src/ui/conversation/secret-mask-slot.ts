@@ -2,7 +2,7 @@
 import * as UiSecretMaskPlugin from "@deepseek-ai/dsh-client-ui-secret-mask/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Slots } from "@morlay/zephyr-app/client";
+import { Locale, Slots } from "@morlay/zephyr-app/ui";
 import { UiConversation } from "./conversation.token.ts";
 
 @Injectable()

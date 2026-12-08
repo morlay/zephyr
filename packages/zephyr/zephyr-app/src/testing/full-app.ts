@@ -4,7 +4,7 @@
 // 但它们不能反向依赖 apps（依赖方向是 包 → 框架，apps 在最上面）。清单仍由调用方给——
 // 这个 helper 只负责"起得来、拿得到端口、拆得干净"，不替任何一层决定装什么。
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
-import { configureWebStartup } from "../web/provide.ts";
+import { configureWebStartup } from "../web.provide.ts";
 import { WebServer } from "@morlay/zephyr-app/contract";
 
 /** `mountFullApp` 的输入。 */

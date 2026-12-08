@@ -2,11 +2,14 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { RemoteHostFacts, RemoteStream, RemoteStreamOptions } from "@deepseek-ai/dsh-api-gateway/client";
+import type { TypertClientEventListener, TypertDisposer, TypertRemoteContribution, TypertRemoteEvent } from "@deepseek-ai/dsh-typert-protocol/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "remote" })
 export abstract class RemoteClient {
   abstract $stream<Item>(options: RemoteStreamOptions<Item>): RemoteStream<Item>;
   abstract readonly $host: RemoteHostFacts;
+  abstract $mount(contribution: TypertRemoteContribution): Promise<TypertDisposer>;
+  abstract $on<Event extends TypertRemoteEvent>(event: Event, listener: TypertClientEventListener<Event>): () => void;
 }
 

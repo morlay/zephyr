@@ -5,10 +5,10 @@
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
-import { muxTransport, RemoteDefault } from "@morlay/zephyr-app/client";
-import { provideClientRemote } from "@morlay/zephyr-app/client";
-import { ClientConnectionDefault } from "@morlay/zephyr-app/client";
-import { provideClientConnection } from "@morlay/zephyr-app/client";
+import { muxTransport, RemoteDefault } from "@morlay/zephyr-app/ui";
+import { provideClientRemote } from "@morlay/zephyr-app/ui";
+import { ClientConnectionDefault } from "@morlay/zephyr-app/ui";
+import { provideClientConnection } from "@morlay/zephyr-app/ui";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";

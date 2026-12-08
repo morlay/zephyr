@@ -20,7 +20,7 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { SessionProjectionStore } from "@morlay/dsh-session";
 import { type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import { RemoteTransport } from "@morlay/zephyr-app/client";
+import { RemoteTransport } from "@morlay/zephyr-app/ui";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
 import { PermissionPresetsEndpointClient } from "../ui/permission-presets.endpoint.client.ts";

@@ -2,11 +2,11 @@
 import * as UiTrajectoryPlugin from "@deepseek-ai/dsh-client-ui-trajectory/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/client";
+import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
 import { UiConversation } from "./conversation.token.ts";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { groupNameOf } from "@morlay/zephyr-app/remote";
 import { ToolResultsEndpoint } from "@morlay/dsh-conversation/endpoint";
 

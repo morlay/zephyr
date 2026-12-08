@@ -4,7 +4,7 @@
 //
 // 与「对话管理」页面的字典分开：那个是页面文案，这些是聊天消息行上的动作文案，读者与生命周期都不同。
 import { inject, type Context } from "@morlay/zephyr";
-import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/client";
+import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/ui";
 
 // 本包消息动作字典的 namespace。
 export const NS = "sessionEditor";

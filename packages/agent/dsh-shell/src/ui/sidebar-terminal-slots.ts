@@ -11,7 +11,7 @@ import {
   SidebarRightTabs,
   Slots,
   ThemeRuntime,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { WebTerminals } from "@morlay/dsh-shell/contract";
 
 @Injectable()

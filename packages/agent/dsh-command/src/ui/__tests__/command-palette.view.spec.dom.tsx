@@ -11,7 +11,7 @@ import {
   provideClientRemote,
   provideRenderer,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import { act, type ReactNode } from "react";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";

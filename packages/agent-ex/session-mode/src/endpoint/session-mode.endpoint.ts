@@ -2,7 +2,7 @@
 //
 // 两端共用同一份声明：宿主侧实现它（`server/`），浏览器侧按消费它（`ui/` 的 `@RemoteClient()`）。
 // **不继承 `RemoteClientBase`**：那个基类带 `inject(Remote)`，而 `Remote` 只有浏览器侧有。
-import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/client/remote";
+import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/ui";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import type {
   SessionModeActiveState,

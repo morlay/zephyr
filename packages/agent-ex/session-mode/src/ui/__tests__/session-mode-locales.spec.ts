@@ -8,7 +8,7 @@
 // 这一条盯的是「我们**没有** provide、由上游注册表持有的字典也必须走」。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { Locale } from "@morlay/zephyr-app/client";
+import { Locale } from "@morlay/zephyr-app/ui";
 import { LOCALE_NS } from "../locales.ts";
 import { SessionModeLocales } from "../session-mode-locales.contribution.ts";
 

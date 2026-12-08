@@ -12,7 +12,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SessionController, type SessionCatalogState } from "@morlay/dsh-conversation/contract";
 import { provideSessionsStore } from "../sessions.provide.ts";

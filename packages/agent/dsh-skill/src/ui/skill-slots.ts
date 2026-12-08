@@ -2,9 +2,9 @@
 import * as UiSkillPlugin from "@deepseek-ai/dsh-client-ui-skill/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { skillsGroupName } from "@morlay/dsh-skill/endpoint";
-import { Locale, Remote, SidebarRight, Slots } from "@morlay/zephyr-app/client";
+import { Locale, Remote, SidebarRight, Slots } from "@morlay/zephyr-app/ui";
 import { InputTriggers, UiConversation } from "@morlay/dsh-conversation/contract";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 

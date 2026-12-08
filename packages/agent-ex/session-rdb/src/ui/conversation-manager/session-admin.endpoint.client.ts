@@ -1,7 +1,7 @@
 // `sessionAdmin` 组的客户端形态：只消费、不实现。
 import { SessionAdminEndpoint } from "@morlay/session-rdb/endpoint";
 import { inject } from "@morlay/zephyr";
-import { RemoteTransport } from "@morlay/zephyr-app/client";
+import { RemoteTransport } from "@morlay/zephyr-app/ui";
 import { RemoteClient } from "@morlay/zephyr-app/remote";
 
 @RemoteClient()

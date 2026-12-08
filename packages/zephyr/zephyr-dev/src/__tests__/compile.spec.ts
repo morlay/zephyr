@@ -69,7 +69,7 @@ describe("compile（判据）", () => {
       (rejected: unknown) => errorOf(rejected),
     );
     expect(error?.message).toContain("前端预编译清单缺已知包");
-    // 夹具只引了 `@morlay/zephyr-app/client`：它自己（`@morlay/zephyr-app`）与下潜到的 `shiki` 都在清单里，
+    // 夹具只引了 `@morlay/zephyr-app/ui`：它自己（`@morlay/zephyr-app`）与下潜到的 `shiki` 都在清单里，
     // 只有 `@morlay/dsh-conversation` 缺——**缺几个就点几个**（不是「几个」而是一句话说完）。
     expect(error?.message).toContain("@morlay/dsh-conversation");
     for (const name of REQUIRED_PREBUNDLE.filter((item) => item !== "@morlay/dsh-conversation")) {

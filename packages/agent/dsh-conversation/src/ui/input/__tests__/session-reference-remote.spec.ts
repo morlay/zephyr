@@ -14,7 +14,7 @@ import {
   mockTransport,
   Remote,
   RemoteDefault,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { SessionReferenceEndpointClient } from "../../session-reference-resolver.endpoint.client.ts";

@@ -13,7 +13,7 @@ import {
   SidebarRightTabsDefault,
   provideClientChain,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import type { BrowserPaneBridgeLike } from "../panel-bridge.ts";
 import { DesktopPanelTab } from "../panel-tab.ts";
 import { PANEL_ID } from "../panel-slots.ts";

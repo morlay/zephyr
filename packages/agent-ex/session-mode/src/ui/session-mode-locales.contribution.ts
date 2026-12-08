@@ -4,7 +4,7 @@
 // 没有这一条时，右栏 tab 与 guide 入口显示的是**原始键**（`panel` / `panelDescription`）——
 // 实测在浏览器里就是这个症状。
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Locale } from "@morlay/zephyr-app/client";
+import { Locale } from "@morlay/zephyr-app/ui";
 import { LOCALE_NS, en, zh, type SessionModeLocaleKey } from "./locales.ts";
 
 /** 本包字典的翻译座：`t` 的键集合就是字典的键集合。 */

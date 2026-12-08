@@ -21,7 +21,7 @@
 // 与 `self-sufficiency.spec.ts` 同族：清单同样取 `clientProviders()`，测试与发布线装的是同一个东西。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { Locale, Slots, provideRenderer, registerAtRuntime } from "@morlay/zephyr-app/client";
+import { Locale, Slots, provideRenderer, registerAtRuntime } from "@morlay/zephyr-app/ui";
 import { apply as clientApply, inject } from "../dsh-bundle.client.ts";
 import { requireContext } from "./support/context.ts";
 

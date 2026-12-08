@@ -11,7 +11,7 @@
 // 装 `ui-conversation` 之后，换成上游的 `apply` 即可，本行整份删除。
 import { NativeDirectoryFlow } from "@deepseek-ai/dsh-client-ui-directory-picker-native/src/client/flow.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Slots } from "@morlay/zephyr-app/client";
+import { Slots } from "@morlay/zephyr-app/ui";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 
 /** 占用项的注入面（与上游 `NativeFlowInjected` 同形）。 */

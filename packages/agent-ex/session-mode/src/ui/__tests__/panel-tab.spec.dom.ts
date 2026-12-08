@@ -8,7 +8,7 @@ import {
   SidebarRightTabsDefault,
   provideClientChain,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionModeLocales } from "../session-mode-locales.contribution.ts";
 import { SessionModePanelTab } from "../session-mode-panel-tab.ts";
 import { PANEL_ID } from "../session-mode-slots.ts";

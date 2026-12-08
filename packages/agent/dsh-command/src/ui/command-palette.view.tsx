@@ -7,7 +7,7 @@
 // 等输入区自己的模块落地后再接。这里的 DOM 只表达「命令弹层是什么」，标记 `data-command-palette`。
 import { useSyncExternalStore, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
-import { SlotView } from "@morlay/zephyr-app/client";
+import { SlotView } from "@morlay/zephyr-app/ui";
 import { CommandPaletteStore } from "./command-palette.store.ts";
 import { ConversationInputOverlaySlot } from "./conversation-input-overlay.slot.ts";
 

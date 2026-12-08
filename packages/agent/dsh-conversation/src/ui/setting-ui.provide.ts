@@ -1,5 +1,5 @@
 import { provide } from "@morlay/zephyr";
-import { SettingsSchemaDefault } from "@morlay/zephyr-app/client";
+import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
 import { ModelSelectionSlots } from "./model-selection-slots.ts";
 import { SettingsGeneralSlots } from "./settings-general-slots.ts";
 import { SettingsHost } from "./settings-host.ts";

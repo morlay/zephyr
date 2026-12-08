@@ -3,7 +3,7 @@
 // 为什么住这里：生成器只产 `SystemPrompt` 那个契约类（`contract/system-prompt.contract.ts`）与它的
 // 上游类型转出，**不产值**——这两个字符串是我们自己声明的（上游按它匹配/覆盖某一节，值必须逐字相同，
 // 但转出上游的 const 会把上游运行期拖进契约面）。漂移由下面的类型对齐守卫当场拦。
-import type { AssertTrue } from "@morlay/zephyr-app/client";
+import type { AssertTrue } from "@morlay/zephyr-app/ui";
 
 /** 约定小节：人格前缀（系统提示词里那一节的 key）。 */
 export const PERSONA_PREFIX_SECTION = "deployment:persona-prefix";

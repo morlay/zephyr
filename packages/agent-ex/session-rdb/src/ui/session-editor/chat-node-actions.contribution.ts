@@ -4,7 +4,7 @@
 // 注册级 `inject` 面，那是注册选项而不是位置声明。`priority` 取 -1：与官方内置渲染同 key 时由我们这份生效。
 // 位置由上游 `ui-chat` 声明，所以每条都开 `inject`（等声明出现再注册）。
 import { inject } from "@morlay/zephyr";
-import { Slot, SlotContribution } from "@morlay/zephyr-app/client";
+import { Slot, SlotContribution } from "@morlay/zephyr-app/ui";
 import { SessionEditorStore } from "./session-editor.store.ts";
 import { UserMessageNodeView } from "./user-message.view.tsx";
 

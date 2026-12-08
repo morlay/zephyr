@@ -14,7 +14,7 @@ import {
   SidebarRightRow,
   SidebarRightTabs,
   SidebarRightTabsHandle,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { createSidebarRightStore } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/stores.ts";
 import { clearSidebarLayout } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/persistence.ts";
 import { defaultSeed } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/contract/seed.ts";

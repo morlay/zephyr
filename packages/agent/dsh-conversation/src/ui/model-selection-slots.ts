@@ -11,13 +11,13 @@
 import * as UiModelSelectionPlugin from "@deepseek-ai/dsh-client-ui-model-selection/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots, UiResponsiveService } from "@morlay/zephyr-app/client";
+import { Locale, Remote, Slots, UiResponsiveService } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { subagentsGroupName } from "@morlay/dsh-agent/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin) {

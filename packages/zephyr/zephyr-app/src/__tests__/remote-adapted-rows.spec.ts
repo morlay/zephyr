@@ -22,16 +22,18 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
-import { provideRemoteGroups } from "../api-remotes/provide.ts";
-import { ApiGatewayDefault } from "../api-gateway/api-gateway.service.ts";
-import { Connection } from "../connection/contract.ts";
+} from "@morlay/zephyr-app/ui";
+import { provideRemoteGroups } from "../remote-groups.provide.ts";
+import { ApiGatewayDefault } from "../api-gateway.service.ts";
+import { Connection } from "../connection.contract.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
-import { RemoteHandlersDefault } from "../api-gateway/remote-handlers.service.ts";
+import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 import { provideTypert } from "../typert.provide.ts";
 import { connectionStandIn } from "./support/stand-ins.ts";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
-import { isRemoteGroupHost, registerRemoteGroup, RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
+import { isRemoteGroupHost, RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
+// 执行的注册（`registerRemoteGroup`）住包根的装配面，不在契约面：它是本仓的路由表，不是投影面。
+import { registerRemoteGroup } from "../register.ts";
 
 // -------------------------------------------------------------------------------------------------
 // 一对「上游形态」的替身：契约与上游类**不相干**，与真实那一对（`TerminalEndpoint` / `TerminalController`）同形。

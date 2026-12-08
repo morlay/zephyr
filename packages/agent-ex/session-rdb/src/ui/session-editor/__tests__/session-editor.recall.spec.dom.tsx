@@ -7,8 +7,8 @@ import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { Remote } from "@morlay/zephyr-app/client";
-import { remoteMethodOf } from "@morlay/zephyr-app/client/remote";
+import { Remote } from "@morlay/zephyr-app/ui";
+import { remoteMethodOf } from "@morlay/zephyr-app/ui";
 import { startClient, type Client } from "../../../__tests__/support/e2e-client.ts";
 import {
   pendingTextsOf,

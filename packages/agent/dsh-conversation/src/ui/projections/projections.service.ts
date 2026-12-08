@@ -12,8 +12,8 @@
 // 少了这一层，每个消费方都要自己 for-await 一条流、自己写 seq 比较——就会各自写出"偶尔回退"的时序 bug。
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { ClientConnection, Remote } from "@morlay/zephyr-app/contract";
-import { ProjectionValueStore, type ProjectionFace } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { ProjectionValueStore, type ProjectionFace } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 
 /** 本层读的那一组 namespace（`session/control` 那条流）：等挂载与读方法都按它来，不各写一次字面量。 */
 const SESSION_NAMESPACE = "session";

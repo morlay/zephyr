@@ -4,10 +4,10 @@
 import { UiSettingsPlugin } from "@morlay/zephyr-ui";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ConfigForms, Remote } from "@morlay/zephyr-app/client";
+import { ConfigForms, Remote } from "@morlay/zephyr-app/ui";
 import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class SettingsHost extends fromCordis(ConfigForms, UiSettingsPlugin) {

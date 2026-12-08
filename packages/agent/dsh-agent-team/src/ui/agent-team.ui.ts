@@ -14,7 +14,7 @@ import { TYPERT_REMOTE as AGENT_TEAM_REMOTE } from "@deepseek-ai/dsh-agent-team/
 import * as ClientUiAgentTeam from "@deepseek-ai/dsh-client-ui-agent-team/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Remote, Slots } from "@morlay/zephyr-app/client";
+import { Locale, Remote, Slots } from "@morlay/zephyr-app/ui";
 
 /** 团队动作行（浏览器半）。 */
 @Injectable()

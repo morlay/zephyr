@@ -14,7 +14,7 @@ import type {
   StandardSourceBinding,
 } from "@morlay/zephyr-app/contract";
 import { inject, type Context } from "@morlay/zephyr";
-import { Slot, SlotContribution, SlotScopes } from "@morlay/zephyr-app/client";
+import { Slot, SlotContribution, SlotScopes } from "@morlay/zephyr-app/ui";
 import { UiSession } from "@morlay/dsh-conversation/contract";
 
 /** 无会话：标准源全空，绑定不带 scope key。 */

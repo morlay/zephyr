@@ -9,7 +9,7 @@
 // 再收窄一次。`@morlay/zephyr-app` 内部有同一份读法（`src/client/remote/dynamic-face.ts` 的
 // `remoteNamespaceOf`），但它没从任何出口导出来——出口面归 zephyr-app 那张票；它一旦导出，本文件删掉、
 // 调用点换个名字即可。
-import type { Remote } from "@morlay/zephyr-app/client";
+import type { Remote } from "@morlay/zephyr-app/ui";
 
 /**
  * 上游 `Remote` 的一个 namespace 面（`remote.<name>`）。

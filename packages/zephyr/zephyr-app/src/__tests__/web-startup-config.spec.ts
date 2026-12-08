@@ -10,8 +10,8 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { WebServer } from "@morlay/zephyr-app/contract";
 import { WebStartup } from "@morlay/zephyr-app/contract";
-import { configureWebStartup, provideWeb } from "../web/provide.ts";
-import { WebStartupDefault } from "../web/web-startup.service.ts";
+import { configureWebStartup, provideWeb } from "../web.provide.ts";
+import { WebStartupDefault } from "../web-startup.service.ts";
 
 describe("WebStartupDefault：装配面的配置真的生效", () => {
   test("`configureWebStartup({ port, host })` 覆盖进 `values`", async () => {

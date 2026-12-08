@@ -14,13 +14,12 @@
     "./package.json": "./package.json",
     "./contract": "./src/contract/index.ts",
     "./endpoint": "./src/endpoint/index.ts",
-    "./typert": "./src/typert/index.ts",
-    "./remote": "./src/remote/index.ts",
+
     "./testing": "./src/testing/index.ts",
-    "./client/remote": "./src/client/remote/index.ts",
-    "./client/app-boot/boot-page": "./src/client/app-boot/boot-page.ts",
-    "./client/base.css": "./src/client/app-boot/base.css",
-    "./client": "./src/client/index.ts"
+    "./ui": "./src/ui/index.ts",
+    "./ui/app-boot": "./src/ui/app-boot.ts",
+    "./ui/boot-page": "./src/ui/boot-page.ts",
+    "./ui/base.css": "./src/ui/base.css"
   },
   "publishConfig": {
     "exports": {
@@ -36,29 +35,16 @@
         "types": "./dist/endpoint.d.mts",
         "default": "./dist/endpoint.mjs"
       },
-      "./typert": {
-        "types": "./dist/typert.d.mts",
-        "default": "./dist/typert.mjs"
-      },
-      "./remote": {
-        "types": "./dist/remote.d.mts",
-        "default": "./dist/remote.mjs"
-      },
+
       "./testing": {
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
       },
-      "./client/remote": {
-        "types": "./dist/client/remote.d.mts",
-        "default": "./dist/client/remote.mjs"
-      },
-      "./client/app-boot/boot-page": {
-        "types": "./dist/client/app-boot/boot-page.d.mts",
-        "default": "./dist/client/app-boot/boot-page.mjs"
-      },
-      "./client": "./dist/client.mjs",
+      "./ui": "./dist/ui.mjs",
+      "./ui/app-boot": "./dist/ui-app-boot.mjs",
+      "./ui/boot-page": "./dist/ui-boot-page.mjs",
       "./package.json": "./package.json",
-      "./client/base.css": "./src/client/app-boot/base.css"
+      "./ui/base.css": "./src/ui/base.css"
     }
   },
   "scripts": {

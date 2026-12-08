@@ -18,7 +18,7 @@ import {
   provideSidebarRight,
   provideTheme,
   SidebarRightDefault,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import {
   ProjectionsDefault,
   provideSessionShell,

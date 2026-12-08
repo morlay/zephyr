@@ -12,7 +12,7 @@ import type {
   StandardSourceBinding,
 } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { provide } from "@morlay/zephyr";
-import { Slot, SlotContribution } from "@morlay/zephyr-app/client";
+import { Slot, SlotContribution } from "@morlay/zephyr-app/ui";
 
 /** 空绑定的 scope adapter（`key: undefined` + 空 hooks/props）。 */
 export function absentScopeAdapter(): SlotScopeAdapter {

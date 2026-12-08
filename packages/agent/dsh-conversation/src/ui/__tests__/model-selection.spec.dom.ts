@@ -21,7 +21,7 @@ import {
   provideClientChain,
   provideTheme,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";

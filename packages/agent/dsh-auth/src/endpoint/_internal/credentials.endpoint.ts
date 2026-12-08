@@ -11,7 +11,7 @@
 // 上游消费方（`ui-settings-models` / `ui-settings-web-search`）读到的就是上游的 wire 形状——我们的宿主
 // 必须按同一形状收参数、回**裸值**，否则会被包第二层（`{ok,value:{ok,value}}`）。
 import type { CredentialInfo } from "@deepseek-ai/dsh-credentials/types";
-import type { AssertCoveredStrict, AssertTrue, AssertWireFace } from "@morlay/zephyr-app/client";
+import type { AssertCoveredStrict, AssertTrue, AssertWireFace } from "@morlay/zephyr-app/ui";
 import type { AsyncReturn } from "@morlay/zephyr-app/typert";
 import { RemoteGroup, RemoteMethod, groupNameOf } from "@morlay/zephyr-app/remote";
 // 上游宿主类（`CredentialsController`）的形状从 setting 域的契约面取：`settings/*` 端点归它承载，

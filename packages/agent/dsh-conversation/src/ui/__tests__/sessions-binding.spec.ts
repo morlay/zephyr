@@ -15,7 +15,7 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { CommandRunner } from "@morlay/dsh-command/contract";
 import type { CommandExecuteValue } from "@morlay/dsh-command/contract";
 import { bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
-import { provideClientRemote } from "@morlay/zephyr-app/client";
+import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { arrayFieldOf, isRecord, recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
@@ -24,7 +24,7 @@ import { SessionController } from "@morlay/dsh-conversation/contract";
 import { Projections } from "../projections/projections.service.ts";
 import { provideSessionsStore } from "../sessions.provide.ts";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
-import { ClientConnection } from "@morlay/zephyr-app/client";
+import { ClientConnection } from "@morlay/zephyr-app/ui";
 
 /**
  * 一条目录行，**按上游 `session/list` 的真实形状**（`{ items: [...] }`，每项带 `id` / `displayTitle` /

@@ -22,8 +22,8 @@ import type {
 } from "@deepseek-ai/dsh-api-workspace-files";
 import type { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { Remote, RemoteTransport } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Remote, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { RemoteClient, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/remote";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 

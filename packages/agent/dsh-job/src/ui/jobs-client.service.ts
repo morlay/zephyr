@@ -9,7 +9,7 @@
 import * as ClientJobsPlugin from "@deepseek-ai/dsh-api-job-controller/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Remote } from "@morlay/zephyr-app/client";
+import { Remote } from "@morlay/zephyr-app/ui";
 import { Jobs } from "@morlay/dsh-job/contract";
 import { JobEndpointClient } from "./job.endpoint.client.ts";
 

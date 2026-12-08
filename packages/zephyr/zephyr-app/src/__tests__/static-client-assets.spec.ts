@@ -13,7 +13,7 @@ import type {
   ClientAssetsRequest,
   ClientAssetsResponse,
 } from "@morlay/zephyr-app/contract";
-import { StaticClientAssets } from "../client-assets/static-client-assets.service.ts";
+import { StaticClientAssets } from "../static-client-assets.service.ts";
 import { isRecord } from "@morlay/zephyr-app/contract";
 
 /** 静态投递要的两端面（契约上就是这么声明的）。 */

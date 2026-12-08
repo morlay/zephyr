@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { IconArchiveOutlineRegular } from "@morlay/zephyr-ui";
 import { inject } from "@morlay/zephyr";
-import { Slot, SlotContribution, SlotView } from "@morlay/zephyr-app/client";
+import { Slot, SlotContribution, SlotView } from "@morlay/zephyr-app/ui";
 import { ConversationManagerLocales } from "./conversation-manager-locales.contribution.ts";
 import { ConversationManagerController } from "./conversation-manager.controller.ts";
 import { ConversationManagerPage } from "./conversation-manager-page.tsx";

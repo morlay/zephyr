@@ -9,8 +9,8 @@
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { App } from "@morlay/zephyr";
-import { Locale, Remote } from "@morlay/zephyr-app/client";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { Locale, Remote } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { clientWithTransport } from "@morlay/zephyr-app/testing";
 import { recordView } from "../../data/record.ts";
 import { SessionEditorStore } from "../../ui/session-editor/session-editor.store.ts";

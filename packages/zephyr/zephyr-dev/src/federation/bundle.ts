@@ -991,7 +991,7 @@ async function bundlePackageOnce(
       // 跨包 `@import` 是**包引用**：交给闪电在构建期就地展开（指向地址只会让浏览器按样式表解析那份
       // JS 产物，规则被忽略）。解析按引用方走，资产按各自的目录归位。
       importTargetOf: async (specifier, from) => await resolveCssImport(specifier, from),
-      // 跨包的**样式出口**（`@morlay/zephyr-app/client/base.css`、`katex/dist/katex.min.css` 这类）不进内联：
+      // 跨包的**样式出口**（`@morlay/zephyr-app/ui/base.css`、`katex/dist/katex.min.css` 这类）不进内联：
       // 外置名单里本来就有它（{@link externalizableSpecifiersOf} 按 `exports` 算的），产物也早就产出——内联进来
       // 会让那条产物变成「盘上有、无人引用」，并把样式的注入位次从"按 import 顺序"挪到"本产物末尾"。
       isFederatedStylesheet: (specifier: string) => isExternalSpecifier(specifier, external),

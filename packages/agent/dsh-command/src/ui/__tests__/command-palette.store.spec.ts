@@ -9,7 +9,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 
 const ENTRIES: readonly CommandEntry[] = [

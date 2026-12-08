@@ -18,7 +18,7 @@ import {
   provideLayout,
   provideSidebarRight,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
 import {

@@ -10,12 +10,13 @@
 
 // 上游有那一面，但**生成物只覆盖一部分成员**：缺口是我们补的，生成器按上游面投影会把它们丢掉。
 
-// 上游 `remote` 装载面（`ClientRemote`）只覆盖 8 个成员里的 2 个，其余 6 条（`invoke` / `$on` / `$stream`
-// / `publishNamespace` / `whenMounted` …）是本仓按消费方需要补的：生成器只投影上游成员，补不进来。
-export * from "./remote.ts";
+
 
 // 上游**没有**对应物（没有那个包、或那个包不归本包）：生成器的输入是上游包，没有输入就没有产物。
 
+// 遍历已装配的 `@RemoteGroup` 宿主实例（读 `ctx[根].reflect.store` 的纯函数）：宿主半与客户端半都要用它，
+// 两半分居包根与 `ui/`，所以它住契约面。
+export * from "./remote-group-hosts.ts";
 // 装配层的 Remote 路由表：上游没有这个服务（`gateway.invoke` 按全局服务名找实现，落不到我们
 // 「每行一个作用域」的装配），所以它不是任何上游面的投影。
 export * from "./remote-handlers.ts";
@@ -29,6 +30,12 @@ export * from "./app-env.ts";
 export * from "./client-assets.ts";
 // 自造传输：mux / unary 两条 wire 的抽象，上游 `remote` 面只有 API 面、没有传输这一层。
 export * from "./remote-transport.ts";
+// 自研载体的 wire 分派缝：上游公开面只到 `invoke` / `stream`，结算 `$events/result` 的 `dispatchRpc`
+// 是私有方法，没有可投影的上游成员。
+export * from "./wire-dispatch.ts";
+// unary 的 wire 结果形状（`{ ok, value }` / `{ ok, error }`）与折错：**两端共用**（宿主包、浏览器解包、
+// 各域的端点面客户端都按它读）。上游 wire 由本仓 `MuxServer` 独占，没有上游包或服务可投影。
+export * from "./remote-result.ts";
 // 「wire 上的 id → 本端作用域」是本仓加的：上游 `ui-approval` 直接拿作用域对象，没有解析层。
 export * from "./scope-resolver.ts";
 // 自造内核句柄（要拿上游注册表实例本身去造控制器）：上游契约里没有「取实例」这一条。
@@ -57,6 +64,7 @@ export * from "./slot-scopes.ts";
 // 判据原语：生成器产契约、不产守卫（`AssertCoveredStrict` 这类是「契约 vs 上游」的类型比较，
 // 与任何上游包无关，生成器没有输入）。
 export * from "./coverage.ts";
+
 
 // 上游 `ClientRemoteAccess` 的形参类型：生成物按需 import 它、不转出，而消费方（实现类与装扩展的行）
 // 要按名字写「效果工厂」的类型。上游那个名字只有类型身份，转出一条同名别名即可。
@@ -90,6 +98,9 @@ export type {
 // （`Remote` 这个名字在两端都属于上游装载面契约）。
 export {
   Remote as RemoteMethod,
+  // 浏览器侧的转发装饰器：与生成契约类 `RemoteClient`（上游 `ClientRemote` 的投影）同名，出口上撞名时
+  // TS 会把该名字静默丢掉，所以**别名出这条**（装饰器函数名不变）。
+  RemoteClient as RemoteClientDecorator,
   RemoteGroup,
   groupNameOf,
   isRemoteGroupHost,

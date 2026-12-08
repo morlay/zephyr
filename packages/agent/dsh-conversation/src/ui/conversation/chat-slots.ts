@@ -13,14 +13,14 @@ import {
   Locale,
   Remote,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "./conversation.token.ts";
 import { SidebarRight } from "../ports.ts";
 import { UiSession } from "../ui-session.token.ts";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class ChatSlots extends fromCordis(UiChatPlugin) {

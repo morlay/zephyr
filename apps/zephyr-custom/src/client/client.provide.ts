@@ -6,9 +6,8 @@ import { type ProviderEntry, type ProviderFeature } from "@morlay/zephyr";
 import {
   provideClientChain,
   provideLayout,
-  provideRemoteGroups,
   provideTheme,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { provideSettingHost, provideSettingUi } from "@morlay/dsh-conversation/ui";
 import {
   providePermissionUi,
@@ -52,10 +51,8 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // 而「链 + 补块 + `without(...)` 剔除」这套组合是重复注册的源头（`remote-transport` 就撞过）。
     // app 要改链里的某一行，用 `features` 传进来（`configure(ClientConnectionDefault, { origin })` 这类）。
     ...provideClientChain(...features),
-    // remote 组的唯一消费入口（浏览器半这一侧只做 API 面：把每组的 descriptor `$mount` 给 `Remote`，
-    // 于是 `remote.<组>` 可读）。紧跟链：链里出 `Remote`，本行对它是 optional 依赖，
-    // 拓扑排序保证顺序；这里的位置只是同层基准。缺了它，界面读 `remote.<组>` 全是 `undefined`。
-    ...provideRemoteGroups(),
+    // remote 组的客户端半（`$mount` API 面）已收进 `provideClientChain`：链里出 `Remote`，它只对
+    // `Remote` 有 optional 依赖，拓扑排序保证先后——装配面不再单独拼这一行。
 
     // 设置面的**入口行**（`configForms` / `settingsSchema` 的真实现）：链内 `Locale` / `Theme` 都
     // `inject(ConfigForms)`，拓扑排序会把本行排到它们之前（`Remote` 注入 `Connection` 同理）。

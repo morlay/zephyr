@@ -23,7 +23,7 @@ import {
   provideClientRemote,
   provideLocale,
   provideRenderer,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import type {
   PropsRenderSlots,
   ScopedStandardSourceBinding,

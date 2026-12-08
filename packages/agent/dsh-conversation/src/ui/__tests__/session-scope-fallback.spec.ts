@@ -18,7 +18,7 @@ import {
   SlotContribution,
   SlotScopes,
   Slots,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { StandardSourceBinding } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { UiSession } from "../../contract/index.ts";

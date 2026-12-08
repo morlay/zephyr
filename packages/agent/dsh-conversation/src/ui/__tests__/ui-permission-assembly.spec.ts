@@ -18,7 +18,7 @@ import {
   SettingsSchema,
   Shortcuts,
   provideRenderer,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { Connection, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import {
   bootTwoSided,
@@ -26,7 +26,7 @@ import {
   FakeConnectionHost,
   provideLocalRemote,
 } from "@morlay/zephyr-app/testing";
-import { provideClientRemote } from "@morlay/zephyr-app/client";
+import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 import { provideSessionsStore } from "@morlay/dsh-conversation/ui";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";

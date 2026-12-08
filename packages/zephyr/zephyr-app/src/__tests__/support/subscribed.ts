@@ -1,4 +1,4 @@
-import type { RemoteHandlersDefault } from "../../api-gateway/remote-handlers.service.ts";
+import type { RemoteHandlersDefault } from "../../remote-handlers.service.ts";
 
 /**
  * 等服务端订阅到某条频道：`$events` 的 open 帧处理完就是"可以 publish 了"。

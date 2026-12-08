@@ -2,8 +2,6 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
-import type { Session } from "@deepseek-ai/dsh-session";
-import type { ReadonlySessionData } from "@deepseek-ai/dsh-session-data";
 import type { ProjectionChangeListener, ProjectionCheckpoint, ProjectionDefinition, ProjectionEventChangeListener, ProjectionHandle, ProjectionKeySelection, ProjectionSnapshot } from "@deepseek-ai/dsh-session-projection/src/index.ts";
 import type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
 import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session/types";
@@ -17,20 +15,20 @@ export abstract class SessionProjections {
   abstract register<K extends string, S>(definition: ProjectionDefinition<K, S> & {
         key: Exclude<K, keyof SessionProjectionMap>;
     }): Promise<ProjectionHandle<S>>;
-  abstract stateOf(session: Session, key: string): unknown;
+  abstract stateOf(...args: Parameters<SessionProjectionRegistry["stateOf"]>): ReturnType<SessionProjectionRegistry["stateOf"]>;
   abstract onChanged(listener: ProjectionChangeListener): () => void;
   abstract onEventChanged(listener: ProjectionEventChangeListener): () => void;
-  abstract snapshot(session: Session, keys?: ProjectionKeySelection): ProjectionSnapshot;
-  abstract snapshotData(data: ReadonlySessionData, keys?: ProjectionKeySelection): ProjectionSnapshot;
-  abstract cachedSnapshot(session: Session, keys?: ProjectionKeySelection): ProjectionSnapshot | undefined;
+  abstract snapshot(...args: Parameters<SessionProjectionRegistry["snapshot"]>): ReturnType<SessionProjectionRegistry["snapshot"]>;
+  abstract snapshotData(...args: Parameters<SessionProjectionRegistry["snapshotData"]>): ReturnType<SessionProjectionRegistry["snapshotData"]>;
+  abstract cachedSnapshot(...args: Parameters<SessionProjectionRegistry["cachedSnapshot"]>): ReturnType<SessionProjectionRegistry["cachedSnapshot"]>;
   abstract summaryKeys(...args: Parameters<SessionProjectionRegistry["summaryKeys"]>): ReturnType<SessionProjectionRegistry["summaryKeys"]>;
-  abstract checkpoint(session: Session): ProjectionCheckpoint;
+  abstract checkpoint(...args: Parameters<SessionProjectionRegistry["checkpoint"]>): ReturnType<SessionProjectionRegistry["checkpoint"]>;
   abstract restoreFloor(checkpoint: ProjectionCheckpoint): SessionLogOffset | undefined;
   abstract viewCheckpoint(checkpoint: ProjectionCheckpoint, keys?: ProjectionKeySelection): Partial<SessionProjectionMap>;
   abstract restore(checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset, header: SessionHeader, inheritedEventCount: SessionLogOffset): {
         snapshot: ProjectionSnapshot;
         checkpoint: ProjectionCheckpoint;
     };
-  abstract hydrate(session: Session | ReadonlySessionData, checkpoint: ProjectionCheckpoint, events: readonly SessionEvent[], baseSeq: SessionLogOffset): ProjectionSnapshot;
+  abstract hydrate(...args: Parameters<SessionProjectionRegistry["hydrate"]>): ReturnType<SessionProjectionRegistry["hydrate"]>;
 }
 

@@ -5,8 +5,8 @@
 // 所以本文件里没有「实现整个 `Remote` 契约的替身」——那种替身伪造的是内部协议，
 // 被测语义一次都不会执行（判据见 `.agents/standards/how-to-verify.md`）。
 import { inject, Injectable } from "@morlay/zephyr";
-import { RemoteDefault } from "../client/remote/remote.service.ts";
-import { mockTransport } from "../client/remote/remote-transport.ts";
+import { RemoteDefault } from "../ui/remote.service.ts";
+import { mockTransport } from "../ui/remote-transport.ts";
 
 /** unary 端点表（`mockTransport` 的第一参）。 */
 export type MockHandlers = Parameters<typeof mockTransport>[0];

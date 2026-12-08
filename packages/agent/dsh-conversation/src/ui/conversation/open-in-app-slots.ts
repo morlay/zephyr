@@ -9,8 +9,8 @@
 import * as UiOpenInAppPlugin from "@deepseek-ai/dsh-client-ui-open-in-app/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenus, ILayout, Locale, Remote, Shortcuts, Slots } from "@morlay/zephyr-app/client";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/client/remote";
+import { ContextMenus, ILayout, Locale, Remote, Shortcuts, Slots } from "@morlay/zephyr-app/ui";
+import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { sessionGroupName } from "@morlay/dsh-session/endpoint";
 import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 import { SessionControllerDefault } from "../session-controller.service.ts";

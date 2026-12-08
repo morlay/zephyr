@@ -15,10 +15,10 @@ import {
   mockTransport,
   provideClientConnection,
   provideClientRemote,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { within } from "./support/within.ts";
 import { streamOf } from "./support/wire.ts";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/client/remote";
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 
 /** `remote.workspace` 上的那条流（本用例只读它）。 */
 interface FollowFace {

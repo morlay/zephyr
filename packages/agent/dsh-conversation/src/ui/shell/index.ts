@@ -7,7 +7,7 @@
 // `ui-workspace` 行要 `uiSession`，`ui-directory-picker-native` 行要 `uiWorkspace`。只依赖框架通用令牌与
 // 本域数据面的**独立**行（上下文菜单、右栏「文件夹」标签）留在各自域（`dsh-workspace/ui`）。
 import { configure, provide, type ProviderList } from "@morlay/zephyr";
-import { provideSidebarRight, SidebarRightDefault } from "@morlay/zephyr-app/client";
+import { provideSidebarRight, SidebarRightDefault } from "@morlay/zephyr-app/ui";
 import { RightbarSeats } from "./rightbar-seats.ts";
 import { DirectoryPickerNativeSlots } from "./directory-picker-native-slots.ts";
 import { SessionPanelSlots } from "./session-panel-slots.ts";

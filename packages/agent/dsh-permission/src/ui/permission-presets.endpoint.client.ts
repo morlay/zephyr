@@ -11,7 +11,7 @@
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 import { inject } from "@morlay/zephyr";
 import { RemoteClient } from "@morlay/zephyr-app/remote";
-import { RemoteTransport } from "@morlay/zephyr-app/client";
+import { RemoteTransport } from "@morlay/zephyr-app/ui";
 import { PermissionPresetsEndpoint } from "@morlay/dsh-permission/endpoint";
 
 /** `permissionPresets` 组的客户端契约实例。 */

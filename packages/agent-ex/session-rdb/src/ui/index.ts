@@ -1,6 +1,6 @@
 // better-session 的**浏览器半**出口（`@morlay/session-rdb/ui`）：装配函数 + 面内要暴露的类与类型。
 //
-// 只引 `./endpoint` 与 `@morlay/zephyr-app/client`；不引包根（那里聚合了宿主实现）。
+// 只引 `./endpoint` 与 `@morlay/zephyr-app/ui`；不引包根（那里聚合了宿主实现）。
 export { provideBetterSessionUi } from "./better-session.provide.ts";
 export {
   ConversationManagerController,

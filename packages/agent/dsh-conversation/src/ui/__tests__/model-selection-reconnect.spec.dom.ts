@@ -29,7 +29,7 @@ import {
   RemoteDefault,
   Slots,
   muxTransport,
-} from "@morlay/zephyr-app/client";
+} from "@morlay/zephyr-app/ui";
 import { CommandUiRuntime } from "@morlay/dsh-command/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "../../contract/index.ts";

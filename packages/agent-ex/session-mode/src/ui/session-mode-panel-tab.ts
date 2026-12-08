@@ -3,7 +3,7 @@
 //
 // 两段式是上游的固定形状：类型（这里是） + 正文（`SessionModePanelView`），两者用同一个 `id`/key 配对。
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { SidebarRightTabs } from "@morlay/zephyr-app/client";
+import { SidebarRightTabs } from "@morlay/zephyr-app/ui";
 import { PANEL_ID } from "./session-mode-slots.ts";
 import { SessionModeLocales } from "./session-mode-locales.contribution.ts";
 
