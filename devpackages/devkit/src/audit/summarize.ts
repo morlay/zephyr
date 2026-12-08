@@ -26,6 +26,7 @@ import {
 import {
   assemblyFactsOf,
   buildUpstreamIndex,
+  claimGapTextOf,
   ENTRY_SERVICE_PROVIDE,
   ENTRY_SERVICE_ROW,
   installedOf,
@@ -1055,6 +1056,11 @@ function entryServiceClaims(): readonly RemoteClaim[] {
   return claims;
 }
 
+// 入口服务统一注册的那批宿主行（`@RemoteGroup` 的端点行）：它们算不算认领要看入口服务装没装，
+// 但「我们自己写了这一行」是既成事实——差集的原因文案（`claimGapTextOf`）要它来分「有行但没装上」
+// 与「根本没有宿主行」。
+const entryClaims = entryServiceClaims();
+
 const allDemands = reports.flatMap((entry) => entry.remoteDemands ?? []);
 const allEdges = reports.flatMap((entry) => entry.remoteEdges ?? []);
 const allLists = reports.flatMap((entry) => entry.remoteLists ?? []);
@@ -1137,17 +1143,16 @@ if (allClaims.length === 0 && allDemands.length === 0) {
     // 自己又不再自注册 ⇒ 那些组必须重新变成「没有认领者」。这是这条判据有牙的地方。
     const entryInstalled =
       installed.provides.has(ENTRY_SERVICE_PROVIDE) || installed.rows.has(ENTRY_SERVICE_ROW);
-    const claims = entryInstalled ? [...allClaims, ...entryServiceClaims()] : allClaims;
+    const claims = entryInstalled ? [...allClaims, ...entryClaims] : allClaims;
     const { missing, unknown } = missingClaimsOf({
       demands: allDemands,
       claims,
       installedRows: installed.rows,
       upstreamGroupsOf: groupsOf,
+      hostRowClaims: entryClaims,
     });
     const lines = missing.map((item) => {
-      const why = item.claimedSomewhere
-        ? "有行但没装上（被 without 剔了 / 清单没装）"
-        : "没有认领者";
+      const why = claimGapTextOf(item);
       const demandsText = [...new Set(item.demands)].slice(0, 3).join(", ");
       return item.group + "  " + why + "  需求方：" + demandsText;
     });

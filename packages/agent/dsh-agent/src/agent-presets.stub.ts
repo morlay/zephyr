@@ -5,52 +5,66 @@
 // roster…"）——浏览器半创建会话总会带这份 id（`DEFAULT_PRESET`），于是部署必须有一个 roster。
 //
 // 本部署的装配是**固定的一份行清单**，没有多 preset 选择面（见 `@morlay/session-mode` 的同名投影），
-// 所以这里只登记那一个 id：不引上游 `agent-preset-registry`（它整套靠 `loader` 按 preset 装载
+// 所以这里只登记那一个 id：不装上游 `agent-preset-registry`（它整套靠 `loader` 按 preset 装载
 // cordis 条目，我们没有 Loader 那一层）。
+//
+// **这一行 extends 契约**（`@Injectable({ name: "agentPresets" })` 的 `AgentPresets`）：同令牌、同名，
+// 所以 `inject(AgentPresets)` 与上游按名读的 `ctx.get('agentPresets')` 拿到的是同一个实例；
+// 上游有的一条不缺——读不出来的那几条（组成文档 / 注册 / 重装）显式抛，见各方法。
+import { AgentPresets } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
-
-/** roster 里的一行（与上游 `AgentPreset` 的读取面同形）。 */
-export interface AgentPresetRow {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly isDefault: boolean;
-}
 
 /** 本部署唯一的 preset id（与 `@morlay/session-mode` 的 `DEFAULT_PRESET` 一致）。 */
 export const DEPLOYMENT_PRESET_ID = "ptc";
+
+/** 一个 preset 的元数据（上游 `AgentPreset` 的读取面；类型从契约派生，不手抄第二份）。 */
+type Preset = Awaited<ReturnType<AgentPresets["resolve"]>>;
+
+/** 本部署的 roster：一份固定行清单，只有一个 preset。 */
+const DEPLOYMENT_PRESETS: readonly Preset[] = [
+  {
+    id: DEPLOYMENT_PRESET_ID,
+    name: "PTC",
+    description: "本部署固定的一份行清单",
+  },
+];
 
 /**
  * 最小 agent preset roster。
  *
  * 服务名就是上游名 `agentPresets`：`session-controller` 的冲突判定按它是否存在，浏览器 roster 面按它列行。
  */
-@Injectable({ name: "agentPresets" })
-export class AgentPresetsStub {
+@Injectable()
+export class AgentPresetsStub extends AgentPresets {
+  /**
+   * roster 的部署级配置（上游 `AgentPresetRegistry` 的 `Config`）。
+   *
+   * `selectedDefault` 是上游的设置面读口（用户在设置里选过的默认 preset）：本部署没有那一层，所以它恒回
+   * 部署那一个 id——写它没有意义，这里也不提供写口。
+   */
+  readonly config: AgentPresets["config"] = {
+    default: DEPLOYMENT_PRESET_ID,
+    selectedDefault: { get: () => DEPLOYMENT_PRESET_ID },
+  };
+
   /** 后续新建会话的默认 preset。 */
-  readonly defaultId: string = DEPLOYMENT_PRESET_ID;
+  readonly defaultId: string | undefined = DEPLOYMENT_PRESET_ID;
 
   /**
    * 列出现有 preset（本部署只有一个）。
-   * @returns roster 行。
+   * @returns roster 行（`AgentPreset` 面：没有 `isDefault`，那一列是 wire 上算的）。
    */
-  async list(): Promise<AgentPresetRow[]> {
-    return [
-      {
-        id: DEPLOYMENT_PRESET_ID,
-        name: "PTC",
-        description: "本部署固定的一份行清单",
-        isDefault: true,
-      },
-    ];
+  async list(): Promise<Preset[]> {
+    return [...DEPLOYMENT_PRESETS];
   }
 
   /**
-   * 浏览器 roster 面读的那份（remote 方法 `agentPresets/list`）。
+   * 浏览器 roster 面读的那份（remote 方法 `agentPresets/list`）：行上多一个 `isDefault`。
    * @returns roster。
    */
-  async remoteExportList(): Promise<{ presets: AgentPresetRow[] }> {
-    return { presets: await this.list() };
+  async remoteExportList(): ReturnType<AgentPresets["remoteExportList"]> {
+    // 与上游同一口径：`isDefault` 按「是不是当前默认那一份」算，不另存一份会漂的状态。
+    return { presets: DEPLOYMENT_PRESETS.map((preset) => ({ ...preset, isDefault: preset.id === this.defaultId })) };
   }
 
   /**
@@ -77,12 +91,34 @@ export class AgentPresetsStub {
    * 解析一个 preset id。本部署不按 preset 换行清单，只校验 id。
    * @param id - preset id（缺省取默认）。
    * @returns roster 行。
+   * @throws Error id 不在 roster 里。
    */
-  async resolve(id: string = DEPLOYMENT_PRESET_ID): Promise<AgentPresetRow> {
-    const rows = await this.list();
-    const found = rows.find((row) => row.id === id);
+  async resolve(id: string = DEPLOYMENT_PRESET_ID): Promise<Preset> {
+    const found = DEPLOYMENT_PRESETS.find((preset) => preset.id === id);
     if (found === undefined) throw new Error(`未知的 agent preset：${id}`);
     return found;
+  }
+
+  /**
+   * 读一个 preset 的组成（entry-list YAML）。
+   *
+   * **本部署没有这条数据**：上游 `readDocument` 读的是 Loader 里那份声明（`PresetDefinition.plugins`），
+   * 而本部署的 preset 是一份固定的行清单（`provideAgent()` 的清单），代码里没有 declarative 组成。
+   * 所以这条显式抛，不编一份假的 YAML 回去。
+   * @param agentPreset - preset id。
+   * @returns 永不返回。
+   * @throws Error 恒抛：本部署没有声明式组成。
+   */
+  async readDocument(agentPreset: string): ReturnType<AgentPresets["readDocument"]> {
+    // 先校验 id：不认识的 id 与「认识的 id 但没有文档」是两件事，错误要分开。
+    this.requireKnown(agentPreset);
+    throw new Error(
+      "agentPresets/read：本部署的 preset（" +
+        agentPreset +
+        "）是一份固定的行清单（`provideAgent()` 的装配），没有 entry-list 组成文档——" +
+        "上游这一条读的是 Loader 里声明的 `plugins`，本仓没有 Loader / 注册表承载者。" +
+        "要接通它，得把 `@deepseek-ai/dsh-agent-preset-registry` 装成一行（它带 declarative preset 的装载链）。",
+    );
   }
 
   /**
@@ -92,7 +128,7 @@ export class AgentPresetsStub {
    * @param id - preset id（缺省取默认）。
    * @returns 那一个 preset。
    */
-  async mount(_ctx: unknown, id?: string): Promise<AgentPresetRow> {
+  async mount(_ctx: Parameters<AgentPresets["mount"]>[0], id?: string): Promise<Preset> {
     return await this.resolve(id);
   }
 
@@ -101,8 +137,9 @@ export class AgentPresetsStub {
    * @param _agent - 目标 agent。
    * @param id - 目标 preset id。
    * @returns 不会返回：本部署不支持切换。
+   * @throws Error 恒抛：本部署不支持切换。
    */
-  async select(_agent: unknown, id: string): Promise<string> {
+  async select(_agent: Parameters<AgentPresets["select"]>[0], id: string): Promise<string> {
     throw new Error(`本部署不支持切换 agent preset（请求的是 ${id}）`);
   }
 
@@ -111,7 +148,7 @@ export class AgentPresetsStub {
    * @param _ctx - 目标 ctx。
    * @returns 本部署唯一的那一个 id。
    */
-  composedPreset(_ctx: unknown): string | undefined {
+  composedPreset(_ctx: Parameters<AgentPresets["composedPreset"]>[0]): string | undefined {
     return DEPLOYMENT_PRESET_ID;
   }
 
@@ -121,7 +158,10 @@ export class AgentPresetsStub {
    * @param _parent - 父链 ctx。
    * @returns 继承到的 preset id。
    */
-  composeFrom(_ctx: unknown, _parent: unknown): string | undefined {
+  composeFrom(
+    _ctx: Parameters<AgentPresets["composeFrom"]>[0],
+    _parent: Parameters<AgentPresets["composeFrom"]>[1],
+  ): string | undefined {
     return DEPLOYMENT_PRESET_ID;
   }
 
@@ -135,5 +175,68 @@ export class AgentPresetsStub {
       key: {},
       [Symbol.asyncDispose]: async () => {},
     };
+  }
+
+  /**
+   * 注册一份 preset 声明（上游按 Loader 的 entry-list 装行）。
+   * @param _definition - 要注册的声明。
+   * @returns 永不返回。
+   * @throws Error 恒抛：本部署没有注册表（行清单是装配期固定的）。
+   */
+  async register(_definition: Parameters<AgentPresets["register"]>[0]): ReturnType<AgentPresets["register"]> {
+    throw new Error(
+      "agentPresets/register：本部署的 preset roster 是装配期固定的一份行清单，没有上游注册表——" +
+        "要按声明装 preset 行，得装 `@deepseek-ai/dsh-agent-preset-registry`（它靠 Loader）。",
+    );
+  }
+
+  /**
+   * 重装一个 preset 的行（上游 `recompose` 会用新的组成重建挂载）。
+   * @param _ctx - 目标 ctx。
+   * @param id - 目标 preset。
+   * @returns 永不返回。
+   * @throws Error 恒抛：本部署没有按 preset 重装这条链（也没有 Loader）。
+   */
+  async recompose(
+    _ctx: Parameters<AgentPresets["recompose"]>[0],
+    id: string,
+  ): Promise<Preset> {
+    throw new Error(
+      `agentPresets/recompose：本部署的 preset（${id}）是装配期固定的一份行清单，没有可重装的组成——` +
+        "要按 preset 重建行，得装 `@deepseek-ai/dsh-agent-preset-registry`。",
+    );
+  }
+
+  /**
+   * 当前挂载的组成清单（各 preset 的行）。
+   * @returns 一份「读不出组成行」的条目：本部署没有 Loader 树，`broken` 就是那个理由。
+   */
+  async compositionInventory(): ReturnType<AgentPresets["compositionInventory"]> {
+    return DEPLOYMENT_PRESETS.map((preset) => ({
+      id: preset.id,
+      isDefault: preset.id === this.defaultId,
+      ...(preset.name === undefined ? {} : { name: preset.name }),
+      broken: "本部署的 preset 是一份固定的行清单（`provideAgent()` 的装配），没有可读的组成行（没有 Loader 树）",
+      rows: [],
+    }));
+  }
+
+  /**
+   * 保留下来的组成修订（上游按 generation 记）。
+   * @returns 空清单：本部署没有 Loader 树，也就没有保留的修订。
+   */
+  inspectCompositions(): ReturnType<AgentPresets["inspectCompositions"]> {
+    return [];
+  }
+
+  /**
+   * 认出 id（不认识的 id 与「认识但没有这份数据」是两种错误，调用方要分开抛）。
+   * @param id - preset id。
+   * @throws Error id 不在 roster 里时抛。
+   */
+  private requireKnown(id: string): void {
+    if (!DEPLOYMENT_PRESETS.some((preset) => preset.id === id)) {
+      throw new Error(`未知的 agent preset：${id}`);
+    }
   }
 }

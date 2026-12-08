@@ -929,8 +929,21 @@ export interface MissingClaim {
   readonly group: string;
   /** 谁需要它（证据）。 */
   readonly demands: readonly string[];
-  /** 有没有认领者（有 = 装了但被剔；没有 = 根本没行）。 */
+  /**
+   * 有没有**任何**认领者（有 = 有认领但没装上；没有 = 一条认领都没有）。
+   *
+   * 注意它**不等于「我们自己写了宿主行」**：`mount` / `descriptor` 这几种认领的组名来自**上游产物**的
+   * namespace 解析（我们只是挂了那个上游类 / 交出去装那份 descriptor），上游有这一组、我们没写宿主行时
+   * 它也是 `true`。要按「有没有我们自己写的宿主行」判原因，见 {@link hostRowSomewhere}。
+   */
   readonly claimedSomewhere: boolean;
+  /**
+   * 有没有**我们自己写的宿主行**（`@RemoteGroup` 的端点行 / 自注册的行 / 我们自己的 HTTP 路由）。
+   *
+   * 与 {@link claimedSomewhere} 分开是为了把两种红说清：`true` = 行写了但没装进清单（被 `without` 剔了 /
+   * 清单没装）；`false` = 根本没有认领者（`extends <契约>` 的端点行还没写）。
+   */
+  readonly hostRowSomewhere: boolean;
 }
 
 /**
@@ -945,6 +958,15 @@ export function missingClaimsOf(input: {
   readonly claims: readonly RemoteClaim[];
   readonly installedRows: ReadonlySet<string>;
   readonly upstreamGroupsOf: (specifier: string) => readonly string[];
+  /**
+   * 有我们自己写的宿主行、但**不在 `claims` 里**的那些认领。
+   *
+   * 入口服务没装时，`entryService` 那批行不算「装上的认领」（判据要有牙），所以它们不进 `claims`；
+   * 但它们确实写了——原因文案（{@link claimGapTextOf}）要靠它认出「有行但没装上」。
+   *
+   * 缺省空数组：只看「差集里有没有项」的调用点不必改，`claims` 里那几种自己写的行照样认得。
+   */
+  readonly hostRowClaims?: readonly RemoteClaim[];
 }): { readonly missing: readonly MissingClaim[]; readonly unknown: readonly string[] } {
   const unknown: string[] = [];
   const wanted = new Map<string, string[]>();
@@ -978,10 +1000,54 @@ export function missingClaimsOf(input: {
       claimed.set(group, (claimed.get(group) ?? false) || installed);
     }
   }
+  // 「我们自己写的宿主行」的组名：`claims` 里的那几种，加上调用方单独交来的（入口服务没装时的那批）。
+  const hostRowGroups = new Set(
+    [...input.claims, ...(input.hostRowClaims ?? [])]
+      .filter((claim) => isOwnHostRowClaim(claim))
+      .map((claim) => claim.group),
+  );
   const missing: MissingClaim[] = [];
   for (const [group, evidences] of wanted) {
     if (claimed.get(group) === true) continue;
-    missing.push({ group, demands: evidences, claimedSomewhere: claimed.has(group) });
+    missing.push({
+      group,
+      demands: evidences,
+      claimedSomewhere: claimed.has(group),
+      hostRowSomewhere: hostRowGroups.has(group),
+    });
   }
   return { missing, unknown };
+}
+
+/**
+ * 这一条认领是不是「我们自己写的宿主行」。
+ *
+ * 三种算：`handler`（行在自己的 `onInit` 里自注册）、`entryService`（入口服务统一注册的那批
+ * `@RemoteGroup` 行）、`route`（我们自己的 `webServer.register({ path })`）——它们的组名是**我们**写的，
+ * 行身份是我们自己的类。
+ *
+ * 两种**不算**：`descriptor`（交出去装的上游 descriptor）与 `mount`（挂载上游类）——组名来自上游产物的
+ * namespace 解析，我们只是把上游那一份交出去 / 挂上来，自己没写端点行（上游类没有 `@RemoteGroup` 标记，
+ * wire 上没有执行面，见 `src/server/desktop-files.endpoint.ts` 的说明）。
+ * @param claim - 一条认领事实。
+ * @returns 是我们自己写的宿主行时为 `true`。
+ */
+export function isOwnHostRowClaim(claim: RemoteClaim): boolean {
+  return claim.kind === "handler" || claim.kind === "entryService" || claim.kind === "route";
+}
+
+/**
+ * 差集一项的**原因文案**：把「有行但没装上」与「根本没有宿主行」说清（两者的修法完全不同）。
+ *
+ * - 有宿主行（`hostRowSomewhere`）：行写了，只是没装上——差集里指出的那一行要么被 `without(...)` 剔了，
+ *   要么它所在的 `provide*()` 没被应用清单点名；
+ * - 没有宿主行：**不是清单漏装**——本仓没有 `extends <契约>` 的端点行（认领全是上游产物那几种），
+ *   浏览器调这一组就是 404，要先写那一行。
+ * @param item - 差集的一项。
+ * @returns 给报告用的那句话。
+ */
+export function claimGapTextOf(item: MissingClaim): string {
+  return item.hostRowSomewhere
+    ? "有行但没装上（被 without 剔了 / 清单没装）"
+    : "没有宿主行（本仓没有 extends 该契约的端点行：不是清单漏装，是认领者还没写，浏览器调这一组必然 404）";
 }

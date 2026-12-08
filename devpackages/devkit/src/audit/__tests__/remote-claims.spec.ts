@@ -5,6 +5,7 @@
 import { describe, expect, test } from "vitest";
 import {
   assemblyFactsOf,
+  claimGapTextOf,
   installedOf,
   missingClaimsOf,
   remoteFactsOf,
@@ -165,8 +166,14 @@ describe("装配清单 → 装上的行", () => {
       installedRows: installed.rows,
       upstreamGroupsOf: groupsOf,
     });
+    // 两个轴分开看：`claimedSomewhere`（有认领但没装上）与 `hostRowSomewhere`（我们自己写了那一行）。
     expect(missing).toEqual([
-      { group: "settings", demands: ["endpoint/settings.endpoint.ts"], claimedSomewhere: true },
+      {
+        group: "settings",
+        demands: ["endpoint/settings.endpoint.ts"],
+        claimedSomewhere: true,
+        hostRowSomewhere: true,
+      },
     ]);
   });
 
@@ -190,8 +197,8 @@ describe("装配清单 → 装上的行", () => {
       installedRows: installed.rows,
       upstreamGroupsOf: groupsOf,
     });
-    expect(missing.map((item) => [item.group, item.claimedSomewhere])).toEqual([
-      ["settings", true],
+    expect(missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere])).toEqual([
+      ["settings", true, true],
     ]);
   });
 
@@ -215,6 +222,50 @@ describe("装配清单 → 装上的行", () => {
     });
     expect(unknown).toEqual([]);
     expect(missing).toEqual([]);
+  });
+
+  // 原因文案要把两种红说清：**有行但没装上**（改清单 / 去掉 without）与**根本没有宿主行**（写那一行）。
+  // 它们的修法完全不同，混成一句话就会把排查引到清单上。
+  test("有宿主行、只是没装进清单：文案说「有行但没装上」", () => {
+    const text = claimGapTextOf({
+      group: "settings",
+      demands: ["endpoint/settings.endpoint.ts"],
+      claimedSomewhere: true,
+      hostRowSomewhere: true,
+    });
+    expect(text).toContain("有行但没装上");
+    expect(text, "这一档不要把人引去写新行").not.toContain("没有宿主行");
+  });
+
+  test("根本没有宿主行（认领只来自上游产物 namespace）：文案说「没有宿主行」，不说是清单漏装", () => {
+    // 形态就是 `web` / `models` / `cuaAccess` / `agentPresets` 修之前那样：`mount` 认领解析出了组名，
+    // 但本仓没有 `extends <契约>` 的端点行——`claimedSomewhere` 是 `true`，`hostRowSomewhere` 是 `false`。
+    const text = claimGapTextOf({
+      group: "web",
+      demands: ["endpoint/web.endpoint.ts"],
+      claimedSomewhere: true,
+      hostRowSomewhere: false,
+    });
+    expect(text).toContain("没有宿主行");
+    expect(text, "这一档不要说成清单漏装").not.toContain("有行但没装上");
+  });
+
+  test("差集自己把「有没有宿主行」算出来：`mount` 认领不算我们写的行", () => {
+    // 只有挂载认领（上游 namespace 解析出来的组名）：组名有了，但本仓没有端点行。
+    const { missing } = missingClaimsOf({
+      demands: [{ group: "spec:@deepseek-ai/dsh-x/remote", file: "src/ui/x.ts" }],
+      claims: [
+        { kind: "mount", group: "spec:@deepseek-ai/dsh-x", row: "class:Row", file: "src/server/row.ts" },
+      ],
+      installedRows: new Set([]),
+      upstreamGroupsOf: (specifier) =>
+        specifier === "@deepseek-ai/dsh-x" || specifier === "@deepseek-ai/dsh-x/remote"
+          ? ["x"]
+          : [],
+    });
+    expect(missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere])).toEqual([
+      ["x", true, false],
+    ]);
   });
 });
 
@@ -255,14 +306,20 @@ describe("装载入口统一注册（`entryService` 认领）", () => {
     const demands: readonly RemoteDemand[] = [{ group: "settings", file: "endpoint/settings.endpoint.ts" }];
     // 入口服务装了才补 `entryService` 认领（汇总器的口径，见 `summarize.ts`）。
     const entryInstalled = installed.provides.has("provideRemoteGroups");
-    const claims: readonly RemoteClaim[] = entryInstalled
-      ? [{ kind: "entryService", group: "settings", row: "class:SettingEndpointDefault", file: "" }]
-      : [];
+    // 那一条 `entryService` 认领：装入口服务时它算认领，不装时不算（进 `hostRowClaims`，只用于原因文案）。
+    const entryClaim: RemoteClaim = {
+      kind: "entryService",
+      group: "settings",
+      row: "class:SettingEndpointDefault",
+      file: "",
+    };
+    const claims: readonly RemoteClaim[] = entryInstalled ? [entryClaim] : [];
     return missingClaimsOf({
       demands,
       claims,
       installedRows: installed.rows,
       upstreamGroupsOf: () => [],
+      hostRowClaims: [entryClaim],
     }).missing;
   }
 
@@ -274,8 +331,14 @@ describe("装载入口统一注册（`entryService` 认领）", () => {
   });
 
   test("清单**不装**入口服务：同一个组必须变回「没有认领者」（判据有牙的唯一证据）", async () => {
+    // `claimedSomewhere` 变回 `false`（没有装上的认领），但宿主行是写了的——两个轴各说一件事。
     expect(await diffWith(false)).toEqual([
-      { group: "settings", demands: ["endpoint/settings.endpoint.ts"], claimedSomewhere: false },
+      {
+        group: "settings",
+        demands: ["endpoint/settings.endpoint.ts"],
+        claimedSomewhere: false,
+        hostRowSomewhere: true,
+      },
     ]);
   });
 
