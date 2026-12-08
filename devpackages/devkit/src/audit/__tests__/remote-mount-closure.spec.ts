@@ -1,0 +1,139 @@
+// 判据：`remote.<组>` 的**读 ↔ 挂**闭合（`remote-mount-closure.ts`）。
+//
+// 咬的错误有两种，互为反面：
+// ① 有人按名字读 `remote.foo`、没人挂 —— 装配期「不在 store 里的依赖」、运行期 `is not mounted yet`；
+// ② 有人挂了 `$mount`、没人读也没登记 —— 看起来多余，被「没有消费方」删掉之后立刻报 ①。
+//
+// 反证都造在这里：判据只差一处就红，红的是**那一处**（不是整条失效）。
+import { describe, expect, test } from "@morlay/zephyr/testing";
+import {
+  findRemoteMountViolations,
+  UPSTREAM_MOUNTED,
+  type RemoteMountSource,
+} from "../remote-mount-closure.ts";
+
+/** 一个声明了组名的契约类。 */
+function contract(cls: string, group: string): string {
+  return [
+    '@RemoteGroup({ name: "' + group + '" })',
+    "export class " + cls + " {",
+    "  @RemoteMethod() list(): string {",
+    '    throw new Error("未实现");',
+    "  }",
+    "}",
+  ].join("\n");
+}
+
+/** 一处的挂载（客户端行自己挂自己那一组）。 */
+function mountOf(cls: string): string {
+  return [
+    "export class " + cls + "Client {",
+    "  onInit(): void {",
+    "    this.remote.$mount(remoteDescriptorsOf(" + cls + "));",
+    "  }",
+    "}",
+  ].join("\n");
+}
+
+/** 契约那一面（包内相对路径）。 */
+function contractFile(cls: string, group: string): RemoteMountSource {
+  return {
+    file: "packages/agent/dsh-probe/src/endpoint/" + cls + ".endpoint.ts",
+    source: contract(cls, group),
+  };
+}
+
+/** 挂载点那一面。 */
+function mountFile(cls: string): RemoteMountSource {
+  return {
+    file: "packages/agent/dsh-probe/src/ui/" + cls + ".endpoint.client.ts",
+    source: mountOf(cls),
+  };
+}
+
+/** 一处「按名字读」（上游消费方的写法，最难看出来的那一种）。 */
+function readerFile(group: string): RemoteMountSource {
+  return {
+    file: "packages/agent/dsh-probe/src/ui/reader.ts",
+    source: "export const deps = { inject: ['remote." + group + "'] };",
+  };
+}
+
+/** 契约 + 挂载都齐、`CONSUMERS` 里也有的那一组（`job`）。 */
+const MOUNTED_JOB = [contractFile("JobEndpoint", "job"), mountFile("JobEndpoint")];
+
+describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
+  test("① 有人按名字读、没人挂：红（读的组指名道姓，装配期就是「不在 store 里的依赖」）", async () => {
+    const report = await findRemoteMountViolations([...MOUNTED_JOB, readerFile("nobodyMountsMe")]);
+    // `job` 只挂了、没人读（它在 `CONSUMERS` 里登记过，所以不红）；红的是这一个。
+    expect(report.readers).toEqual(["nobodyMountsMe"]);
+    expect(report.mounted).toEqual(["job"]);
+    expect(report.violations.map((violation) => violation.kind + ":" + violation.group)).toEqual([
+      "read-without-mount:nobodyMountsMe",
+    ]);
+  });
+
+  test("② 挂了没人读、也没登记：红（这就是「看起来多余的转发」被删掉的那条路）", async () => {
+    const report = await findRemoteMountViolations([
+      contractFile("FooEndpoint", "foo"),
+      mountFile("FooEndpoint"),
+    ]);
+    expect(report.mounted).toEqual(["foo"]);
+    expect(report.violations.map((violation) => violation.kind + ":" + violation.group)).toEqual([
+      "mount-without-reader:foo",
+    ]);
+  });
+
+  test("③ 上游贡献的组不误报：白名单里的组有人读、没人 $mount 我们的契约，照样绿", async () => {
+    const upstream = Object.keys(UPSTREAM_MOUNTED);
+    expect(upstream.length, "白名单空了就等于判据失效").toBeGreaterThan(0);
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      ...upstream.map((group) => readerFile(group)),
+    ]);
+    expect(report.readers).toEqual([...upstream].sort());
+    expect(report.violations).toEqual([]);
+  });
+
+  test("④ 剪枝剪到扫不到任何挂载点：红（判据自己失效，不许静默通过）", async () => {
+    const report = await findRemoteMountViolations([readerFile("job")]);
+    expect(report.mounted).toEqual([]);
+    expect(report.violations.map((violation) => violation.kind)).toContain("dead-judgment");
+  });
+
+  test("⑤ 挂载点的契约没有 `@RemoteGroup({ name })`：红（组名推不出来，别当通过）", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      {
+        file: "packages/agent/dsh-probe/src/ui/nameless.endpoint.client.ts",
+        source: mountOf("NamelessEndpoint"),
+      },
+    ]);
+    const unresolved = report.violations.filter(
+      (violation) => violation.kind === "unresolved-contract",
+    );
+    expect(unresolved.map((violation) => violation.file)).toEqual([
+      "packages/agent/dsh-probe/src/ui/nameless.endpoint.client.ts",
+    ]);
+  });
+
+  test("⑥ 三种读法都算：`inject` / `whenNamespace` / `remoteNamespaceOf`", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      {
+        file: "packages/agent/dsh-probe/src/ui/reader-three-ways.ts",
+        source: [
+          "export const a = { inject: ['remote.byInjection'] };",
+          'export const b = whenNamespace("byWhenNamespace");',
+          'export const c = remoteNamespaceOf(remote, "byRemoteNamespaceOf");',
+        ].join("\n"),
+      },
+    ]);
+    expect(report.readers).toEqual(["byInjection", "byRemoteNamespaceOf", "byWhenNamespace"]);
+    expect(report.violations.map((violation) => violation.kind + ":" + violation.group)).toEqual([
+      "read-without-mount:byInjection",
+      "read-without-mount:byRemoteNamespaceOf",
+      "read-without-mount:byWhenNamespace",
+    ]);
+  });
+});

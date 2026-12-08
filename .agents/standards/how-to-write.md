@@ -41,7 +41,7 @@
 | 层          | 放什么                                                                                                                                                                                                  | 不该有                                                       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `endpoint/` | **接口定义**：`@RemoteGroup({ name })` 契约类、请求/应答类型、组名函数                                                                                                                                  | 实现、`$mount`、UI                                           |
-| `server/`   | **host 侧实现**：`extends <Endpoint>` 的实现 + `registerRemoteGroup(实现)` + 端点服务（`*EndpointDefault`）、host 能力服务                                                                              | client 形态、UI                                              |
+| `server/`   | **host 侧实现**：`extends <Endpoint>` 的实现 + `registerRemoteGroup(实现)` + 端点服务（`*EndpointDefault`）                                                                                        | client 形态、UI                                              |
 | `ui/`       | ① **客户端形态**：`@RemoteClient() class <Xxx>EndpointClient extends <Endpoint>`——消费端点、转成 client，**在 `onInit` 里 `$mount(remoteDescriptorsOf(<Endpoint>))`**；② **本组 UI 组件/槽位**，只消费① | 契约（`*.contract.ts` 归 `endpoint`）、只做挂载的 binding 类 |
 
 **上层（对话域）二次组装**：把各组的 `ui/` 拼起来，定义它自己的组装层契约（`ui-session` / `ui-conversation` …）；
@@ -77,14 +77,20 @@
 包内四个面：`root`（包根的 `index.ts` 与同目录的一文件一类型）、`server`、`ui`、共享面
 （`contract` / `endpoint`）。越界由 [`package-audit.ts`](../../devpackages/devkit/src/audit/package-audit.ts) 判：
 
-| 从 → 到                        | 允许                                                | 判据（越界即红）                             |
-| ------------------------------ | --------------------------------------------------- | -------------------------------------------- |
+| **import 方** → **被 import 方** | 允许                                              | 判据（越界即红）                             |
+| ------------------------------- | --------------------------------------------------- | -------------------------------------------- |
 | `ui` → `server`                | 不许                                                | `ui→host`                                    |
 | `ui` → `root`                  | 只许类型与纯函数，不许 `*.service.ts` / `*.host.ts` | `ui→host`（按目标文件名判）                  |
 | `server` → `ui`                | 不许                                                | `server→ui`                                  |
-| `root` → `server` / `ui`       | 不许                                                | `root→face`                                  |
+| `root` → `ui`                  | 不许                                                | `root→ui`                                    |
 | `contract` / `endpoint` → 任意 | 只许类型与纯值                                      | 审计跳过共享面；靠 `just build` 与包层规范守 |
 
+
+- **`root ↔ server` 双向都允许**（这是唯一双向通的一对面）：
+  包根要列 `server/` 的端点实现与注册行（装配清单就在包根），`server/` 的端点实现要读包根的服务实现。
+  实测 4 个包根引了 `server/`，`import/no-cycle` 全 0——**不成环**。
+  所以「包根永不转出 server」是个别案例（`dsh-job` / `dsh-setting` / `dsh-workspace` 那次互相引），
+  不是普遍规律。
 - **判据只覆盖生产代码**：`__tests__` 不参与面边界（测试装整个应用是正当的）。
 - **装配面只写清单**：`apps/zephyr-custom` 的 `providers: [...]` 与 `zephyr.config.ts`；生命周期归
   `@morlay/zephyr-cli`。判据：`just custom build` 能构建 + 清单评审（apps 不设测试门禁）。
@@ -260,7 +266,7 @@
   每处要在同文件注释写清「谁贡献了哪个键、为什么必须在这里声明」。判据：
   `grep -rn 'declare module "@deepseek-ai' packages` 的每一处都能在上游找到同形的扩展点。
 - **外部 I/O 可注入**：数据根、目录、时钟、网络作为构造参数或 `AppEnv` 契约给
-  （[`zephyr-app` 的 `AppEnv`](../../packages/zephyr/zephyr-app/src/app-env/app-env.contract.ts)：
+  （[`zephyr-app` 的 `AppEnv`](../../packages/zephyr/zephyr-app/src/contract/_internal/app-env.ts)：
   `dataDir` / `profileDir` / `dev` / `devFiles`）；运行期读 `process.env` 只许两类——显式开关
   （`DSH_TRACE`、`DSH_BUNDLE_*`）与「按配置给的变量名读密钥」（`apiKeyEnv`）。
 - **每个 `dispose` / `release` / `undo` 都要能指出调用点**：只有实现、没人调用 = 死代码，而资源仍然漏着。

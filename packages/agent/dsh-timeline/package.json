@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/ui/index.ts",
+    "./contract": "./src/contract/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -23,6 +24,10 @@
       "./ui": {
         "types": "./dist/ui.d.mts",
         "default": "./dist/ui.mjs"
+      },
+      "./contract": {
+        "types": "./dist/contract.d.mts",
+        "default": "./dist/contract.mjs"
       },
       "./package.json": "./package.json"
     }
@@ -39,7 +44,8 @@
   },
   "devDependencies": {
     "@morlay/dsh-session-persistence": "workspace:^",
-    "@morlay/dsh-setting": "workspace:^"
+    "@morlay/dsh-setting": "workspace:^",
+    "vitest": "5.x"
   },
   "engines": {
     "dsh": ">= 0.2.3-alpha.3 < 0.2.4"
