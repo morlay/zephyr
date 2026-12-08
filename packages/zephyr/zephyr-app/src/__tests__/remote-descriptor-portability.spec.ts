@@ -15,7 +15,7 @@ import { provideClientConnection } from "../client/connection/index.ts";
 import { provideClientRemote } from "../client/remote/provide.ts";
 import { RemoteDefault } from "../client/remote/remote.service.ts";
 import { Remote } from "@morlay/zephyr-app/contract";
-import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "../remote/index.ts";
+import { RemoteGroup, RemoteMethod, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
 import { callableOf, propertyOf } from "@morlay/zephyr-app/contract";
 
 /**

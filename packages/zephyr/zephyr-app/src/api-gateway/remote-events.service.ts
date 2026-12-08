@@ -16,7 +16,7 @@ import { carrierKeyOf, scopeTarget } from "@deepseek-ai/dsh-scope/src/index.ts";
 import { homedir } from "node:os";
 import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
-import { TypertGateway } from "../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { RemoteQuestions, type ScopedAgentRef } from "@morlay/zephyr-app/contract";
 
 /** 一条 waterfall 请求里我们要的 agent 面（上游 `Agent` 的这两个成员）。 */

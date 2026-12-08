@@ -37,7 +37,7 @@ import {
   remoteGroupNameOf,
   type RemoteGroupContribution,
 } from "@morlay/zephyr-app/contract";
-import { registerRemoteGroup } from "../remote/register.ts";
+import { registerRemoteGroup } from "../register.ts";
 
 /**
  * 一份绑定是不是 `$mount` 能吃的（有一张 `descriptors` 表）。

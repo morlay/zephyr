@@ -7,10 +7,10 @@
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
 import { onTestFinished } from "vitest";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
-import { TypertGateway } from "../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { provideLocalRemote } from "./provide.ts";
 import type { StreamOpener } from "./local-remote.ts";
-import type { InvokeRemoteRequest } from "../typert/gateway.contract.ts";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 
 /** 上游 `PeerScope` 在调用面上的那一格（`InvokeRemoteRequest["peer"]`）。 */

@@ -28,7 +28,7 @@ import {
   RemoteGroup,
   RemoteMethod,
   remoteDescriptorsOf,
-} from "@morlay/zephyr-app/remote";
+} from "@morlay/zephyr-app/contract";
 import {
   ClientConnectionDefault,
   mockTransport,

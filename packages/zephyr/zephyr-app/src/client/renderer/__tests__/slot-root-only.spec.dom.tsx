@@ -10,7 +10,7 @@ import {
   Slot,
   SlotContribution,
   Slots,
-  UiRendererService,
+  UiRendererClient,
   absentRootStandard,
   provideClientChain,
   provideLayout,
@@ -71,7 +71,7 @@ describe("root 标准源可以单独声明", { timeout: 30_000 }, () => {
           Object.keys(isRecord(props) ? props : {}).join(",") +
           "\n",
       );
-  unmount = app.get(UiRendererService).mount(container);
+  unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML).toContain("data-shell-overlay");

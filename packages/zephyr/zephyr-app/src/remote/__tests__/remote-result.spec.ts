@@ -1,7 +1,7 @@
 // 失败面折过之后**必须还能读**：上游消费面按 `String(error)` 兜底，折成普通对象就只剩
 // `[object Object]`——真错误（终端那条 `posix_openpt failed`）会被整条藏住。
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { asRemoteResult, failureOf } from "../remote-result.ts";
+import { asRemoteResult, failureOf } from "../../remote-result.ts";
 
 describe("failureOf", () => {
   test("折过的失败面 `String()` 出来是真因，不是 [object Object]", () => {

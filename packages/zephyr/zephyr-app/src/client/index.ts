@@ -23,7 +23,7 @@ export { provideClientConnection } from "./connection/provide.ts";
 export { ClientConnectionDefault } from "./connection/connection.service.ts";
 export * from "@morlay/zephyr-app/contract";
 // unary 的结果封装（纯类型）：界面拿远程方法的返回形状时用它，不必经宿主面 `@morlay/zephyr-app/remote`。
-export type { RemoteFailureWire, RemoteResultWire } from "@morlay/zephyr-app/contract";
+export type { RemoteFailureWire, RemoteResultWire } from "../remote-result.ts";
 export * from "./remote/remote-transport.ts";
 // 传输契约（`RemoteTransport` + 它的 wire 形状）在契约面，上面那条 `export * from "@morlay/zephyr-app/contract"`
 // 已经转出；这里只出生产实现行与装配函数：转发层注入 `RemoteTransport`，装配面用 `provideRemoteTransport()`。

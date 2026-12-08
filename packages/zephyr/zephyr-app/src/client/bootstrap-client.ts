@@ -14,7 +14,7 @@
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
 import { BootPage } from "./app-boot/boot-page.ts";
 import { installStorageShim } from "./storage-shim/storage-shim.service.ts";
-import { Remote, UiRendererService } from "@morlay/zephyr-app/contract";
+import { Remote, UiRendererClient } from "@morlay/zephyr-app/contract";
 import { attachHotDispose, type HotContext } from "./dev-hmr/hot-dispose.ts";
 
 /**
@@ -89,7 +89,7 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   // React 树还活着；组件下一次渲染时 `slots` 已经空了，就抛
   // `renderSlot('root') before any 'root' registration (boot order)`（测试里表现为"未捕获异常"，
   // 真机上表现为热重载后白屏）。
-  const unload = app.get(UiRendererService).mount(container);
+  const unload = app.get(UiRendererClient).mount(container);
   // **先拆 React 树，再卸服务**：`ctx.effect` 的 disposer 跑在子 fiber 之后，那时 `slots` 已经被清空，
   // React 任何一次更新都会抛 `renderSlot('root') before any 'root' registration (boot order)`
   // （测试里是"未捕获异常"，真机上热重载后白屏）。包一层 `dispose` 保证顺序。

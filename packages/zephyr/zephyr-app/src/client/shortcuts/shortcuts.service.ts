@@ -2,7 +2,7 @@ import ShortcutsPlugin from "@deepseek-ai/dsh-client-shortcuts/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Locale } from "../locale/locale.contract.ts";
-import { Shortcuts } from "@morlay/zephyr-app/contract";
+import { ShortcutsClient } from "@morlay/zephyr-app/contract";
 
 /**
  * 一个"同步配置字段"的最小实现：上游 0.2.3 起 `shortcuts` 的 `Config` 字段由 Host 同步下来
@@ -24,7 +24,7 @@ function fixedSyncedRef<T>(value: T): {
 }
 
 @Injectable()
-export class ShortcutsDefault extends fromCordis(Shortcuts, ShortcutsPlugin) {
+export class ShortcutsDefault extends fromCordis(ShortcutsClient, ShortcutsPlugin) {
   private readonly locale = inject(Locale);
 
   async onInit(ctx: Context): Promise<void> {

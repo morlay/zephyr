@@ -6,19 +6,19 @@ import { bindDocumentViewport } from "@deepseek-ai/dsh-client-ui-renderer/src/cl
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
 import { createElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { UiRendererService } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-app/contract";
 import { Slots } from "./slots.contract.ts";
 import { ViewInstanceScope, viewInstancesOf } from "./view-instances.ts";
 
 @Injectable()
-export class UiRendererDefault extends UiRendererService implements OnInit {
+export class UiRendererDefault extends UiRendererClient implements OnInit {
   private readonly slots = inject(Slots);
 
   onInit(): void {
     // 挂载时才需要 ctx：见 `mount()` 里那段「为什么自己拼根渲染」。
   }
 
-  // 用属性而不是方法：生成契约把上游 mount 投影成只读属性（UiRendererService["mount"]），
+  // 用属性而不是方法：生成契约把上游 mount 投影成只读属性（UiRendererClient["mount"]），
   // 子类写成方法会撞 TS2425「属性 vs 方法」。语义不变（挂载时求值一次）。
   readonly mount = (container: HTMLElement): (() => void) => {
     // 文档级标准 props（`useDocumentPortal` / `useDocumentViewport`）：上游 `UiRenderer.mount` 在挂载时用

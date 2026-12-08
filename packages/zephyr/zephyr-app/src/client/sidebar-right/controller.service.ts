@@ -32,9 +32,9 @@ import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr"
 import { SlotScopes } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
 import type { MenuContribution } from "@deepseek-ai/dsh-client-ui-context-menu/client";
-import { ContextMenus } from "@morlay/zephyr-app/contract";
+import { ContextMenusClient } from "@morlay/zephyr-app/contract";
 import { Locale } from "../locale/locale.contract.ts";
-import { Resources } from "@morlay/zephyr-app/contract";
+import { ResourcesClient } from "@morlay/zephyr-app/contract";
 import { SidebarRight, SidebarRightRow } from "./sidebar-right.contract.ts";
 import { SidebarRightTabsHandle } from "@morlay/zephyr-app/contract";
 
@@ -140,7 +140,7 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
   private readonly tabs = inject(SidebarRightTabsHandle);
 
   /** 资源保留：一个 tab 在其 occurrence 存活期间钉住它打开的资源。 */
-  private readonly resources = inject(Resources);
+  private readonly resources = inject(ResourcesClient);
 
   /** 文案。 */
   private readonly locale = inject(Locale);
@@ -163,7 +163,7 @@ export class SidebarRightDefault extends SidebarRightRow implements OnInit, OnDi
   private scopeSubscription: (() => void) | undefined;
 
   /** 右键菜单：右栏 tab 的关 / 关其它 / 关右侧（同层能力，框架链默认就有）。 */
-  private readonly contextMenus = inject(ContextMenus);
+  private readonly contextMenus = inject(ContextMenusClient);
 
   /** 控制器工厂：`onInit` 才能建（它要往上游注册表登记、并持有会话 map）。 */
   private factory: ReturnType<typeof createSidebarRightController> | undefined;

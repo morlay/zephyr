@@ -15,7 +15,7 @@ export { AppEnvDefault } from "../app-env/app-env.service.ts";
 export { provideAppEnv } from "../app-env/provide.ts";
 export { provideConnection } from "../connection/provide.ts";
 export { provideRemoteAccess } from "../remote-access/provide.ts";
-export { provideTypert } from "../typert/provide.ts";
+export { provideTypert } from "../typert.provide.ts";
 export { configureWebStartup, provideWeb } from "../web/provide.ts";
 export { WebServer } from "@morlay/zephyr-app/contract";
 export { WebServerDefault } from "../web/web-server.service.ts";

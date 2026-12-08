@@ -15,7 +15,7 @@ import { registerAtRuntime } from "../slot-registration.ts";
 import { Slots } from "../slots.contract.ts";
 import { slotsOfCtx } from "./support/ctx-slots.ts";
 import { provideRenderer } from "../slots.provide.ts";
-import { UiRendererService } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-app/contract";
 
 /**
  * 一份最小 scope adapter：`current` 的 binding 带 `key`（`session` 作用域要求有会话身份）与一个 `session` hook。
@@ -105,7 +105,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
         Shell,
       );
       registerAtRuntime(slots, { name: "probe.area" }, Probe);
-  unmount = app.get(UiRendererService).mount(container);
+  unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML, "adapter A 的会话身份要渲染出来").toContain("s1");
@@ -127,7 +127,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
         },
       });
       await holderB;
-  unmount = app.get(UiRendererService).mount(container);
+  unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML, "换 adapter 后界面要重渲染成新会话").toContain("s2");

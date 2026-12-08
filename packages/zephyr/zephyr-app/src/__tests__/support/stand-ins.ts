@@ -2,7 +2,7 @@
 //
 // 为什么集中一处：品牌（`PeerId` / `SessionId`）在运行期就是字符串、没有可校验的品牌位；契约面替身也只
 // 兑现被用到的那几个成员。判据写在这里，用例里不再各写一次断言。
-import type { InvokeRemoteRequest } from "../../typert/gateway.contract.ts";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 import { Connection } from "../../connection/contract.ts";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
 

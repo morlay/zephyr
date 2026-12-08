@@ -18,7 +18,8 @@ import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { WebServer } from "@morlay/zephyr-app/contract";
 import { ApiTiming, isApiTiming } from "../web/api-timing.service.ts";
-import { TypertGateway, type InvokeRemoteRequest } from "../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
+import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 
 /**
  * 这次 upgrade 的路径（去掉查询串；日志里点出来是哪条）。

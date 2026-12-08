@@ -5,8 +5,11 @@
 // 装饰器本体在契约面（`src/contract/_internal/remote-decorators.ts`）：两端共用，走 `/contract` 出口。
 // 清单与宿主面 `../../remote/index.ts` 一致；方法装饰器在契约出口已叫 `RemoteMethod`（`Remote` 这个名字
 // 归上游装载面契约），所以端点面换说明符就够，装饰器用法不变。
+// `RemoteClient` 装饰器**不走契约出口**：那条出口上的 `RemoteClient` 是生成的契约类（上游 `ClientRemote`
+// 的投影），装饰器与它同名，摊在同一出口就是 TS2308。装饰器本体在 `_internal/remote-decorators.ts`，
+// 这里按名字从源文件取——**不改名**。
+export { RemoteClient } from "../../contract/_internal/remote-decorators.ts";
 export {
-  RemoteClient,
   RemoteGroup,
   RemoteMethod,
   groupNameOf,
@@ -27,7 +30,7 @@ export type {
 } from "@morlay/zephyr-app/contract";
 // unary 的结果封装是**纯类型**（`RemoteResultWire` / `RemoteFailureWire`）；宿主侧的
 // `asRemoteResult` / `failureOf` 不进这一面。
-export type { RemoteFailureWire, RemoteResultWire } from "@morlay/zephyr-app/contract";
+export type { RemoteFailureWire, RemoteResultWire } from "../../remote-result.ts";
 // 上游 `remote` 动态面的读法与名字（`remote.<group>` 的服务名只从 `remoteNamespaceKey` 算）。
 export * from "./dynamic-face.ts";
 // 上游 api-gateway 的**流面**（`RemoteStream` 的生命周期 + 载具失败包装）：框架层是它的唯一本地承载者

@@ -1,10 +1,10 @@
-// client 链的装配顺序：提供方在前（Connection → Typert → Remote → Slots → Resources → Access →
-// ConfigForms → Locale → FileDrag → Shortcuts）。
+// client 链的装配顺序：提供方在前（Connection → Typert → Remote → Slots → ResourcesClient → Access →
+// ConfigForms → Locale → FileDrag → ShortcutsClient）。
 //
 // **投影读面不在链里**：「哪条宿主流喂投影」是域的事实（本仓的 `session/control` 中继在
 // `@morlay/dsh-conversation/ui` 的 `provideProjections()`）；框架只提供通用的 `ProjectionValueStore`。
 //
-// `Slots` 必须排在 `Resources` / `Access` 之前：`SlotContribution.onInit` 里就要往注册表里写
+// `Slots` 必须排在 `ResourcesClient` / `Access` 之前：`SlotContribution.onInit` 里就要往注册表里写
 // （`slots.effect`），那要求 `SlotsDefault` 的行 ctx 已经就位——清单顺序就是激活顺序，写反了是启动期报错。
 //
 // **`provideTheme()` 与 `provideLayout()` 都不在这里**，因为它们的顺序不由链决定：
@@ -23,7 +23,7 @@ import { provideLocale } from "./locale/index.ts";
 import { provideFileDrag } from "./file-drag/provide.ts";
 import { provideShortcuts } from "./shortcuts/index.ts";
 import { ContextMenuSlots } from "./context-menus/context-menus.slots.ts";
-import { ThemeRuntime } from "@morlay/zephyr-app/contract";
+import { ThemeClient } from "@morlay/zephyr-app/contract";
 
 /**
  * 依赖哨兵：`layout` 行 `inject("theme")`，而 `theme` 由**外层**装的 `provideTheme()` 提供。
@@ -35,7 +35,7 @@ import { ThemeRuntime } from "@morlay/zephyr-app/contract";
  */
 @Injectable()
 class ClientChainRequiresTheme {
-  private readonly theme = inject(ThemeRuntime);
+  private readonly theme = inject(ThemeClient);
 }
 
 export const provideClientChain = provide([
@@ -54,7 +54,7 @@ export const provideClientChain = provide([
   // `fileDrag` 依赖 `locale`（文案）与 `slots`（失败提示的 overlay）：排在 Locale 之后。
   ...provideFileDrag(),
   ...provideShortcuts(),
-  // 右键菜单：与 `Locale` / `Shortcuts` 同层的通用界面能力，默认就在（各域的行按 `contextMenus` 读它）。
+  // 右键菜单：与 `Locale` / `ShortcutsClient` 同层的通用界面能力，默认就在（各域的行按 `contextMenus` 读它）。
   ContextMenuSlots,
   ClientChainRequiresTheme,
 ]);

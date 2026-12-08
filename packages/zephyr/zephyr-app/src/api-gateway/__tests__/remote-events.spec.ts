@@ -22,7 +22,7 @@ import {
   provideTypert,
   provideWeb,
 } from "@morlay/zephyr-app/testing";
-import { TypertGateway } from "../../typert/gateway.contract.ts";
+import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { RemoteQuestions } from "@morlay/zephyr-app/contract";
 /** 一条要答复的请求（本 spec 只用到这一样）。 */
 const QUESTION = { questions: [{ id: "q1", question: "继续吗？" }] };

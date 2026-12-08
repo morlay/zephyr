@@ -16,7 +16,7 @@ import { Slots } from "../slots.contract.ts";
 import { provideAbsentScope } from "../../../testing/absent-scope.ts";
 import { provideRenderer } from "../slots.provide.ts";
 import { View } from "../view.tsx";
-import { UiRendererService } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-app/contract";
 import { viewInstancesOf } from "../view-instances.ts";
 
 /** 每次装配给一个不同的值：视图把它渲染出来，用例据此判断「读到的是谁」。 */
@@ -73,7 +73,7 @@ async function boot(tag: string) {
     },
     Shell,
   );
-  const unmount = app.get(UiRendererService).mount(container);
+  const unmount = app.get(UiRendererClient).mount(container);
   return { app, slots, container, unmount };
 }
 

@@ -12,11 +12,11 @@
 import UiResponsivePlugin from "@deepseek-ai/dsh-client-ui-responsive/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { UiResponsiveService } from "@morlay/zephyr-app/contract";
+import { UiResponsiveClient } from "@morlay/zephyr-app/contract";
 import { Slots } from "../renderer/slots.contract.ts";
 
 @Injectable()
-export class UiResponsiveDefault extends fromCordis(UiResponsiveService, UiResponsivePlugin) {
+export class UiResponsiveDefault extends fromCordis(UiResponsiveClient, UiResponsivePlugin) {
   private readonly slots = inject(Slots);
 
   override async onInit(ctx: Context): Promise<void> {
