@@ -1,6 +1,7 @@
+import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
 import { SessionEvents } from "@morlay/dsh-session/contract";
-import { SessionId } from "@morlay/dsh-session/contract";
-import { describe, expect, storedEventOf, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
+import { describe, expect, storedEventOf, test } from "@morlay/session-rdb/testing";
 import { meta, oneTurnLog } from "@morlay/dsh-session/testing";
 import {
   createCtx,
@@ -38,12 +39,20 @@ async function waitFor(condition: () => boolean): Promise<void> {
   }
 }
 
-// 先落库一个 cwd=/a 的会话，再用同名不同 cwd 的 live 会话触发 id 冲突（ensureLiveHandle 失败）。
+// 先落库一个 cwd=/a 的会话，再用同名不同 cwd 的实时会话触发 id 冲突（`ensureHandle` 失败）。
+//
+// 实时会话这里用**数组数据**造（`ArraySessionData`，上游为「把已读日志折成数据」留的那条路）：
+// 走 `sessionData.create` 的会话在建的时候就已经拿到写句柄，撞 id 会在那一步直接抛
+// `SessionAlreadyExistsError`，到不了「建好之后才发现库里的行不同源」这条失败态。
 async function failingLiveSession(ctx: Context) {
   const handle = await ctx.sessionPersistence.create(meta("s1", "/a"));
   await handle.append(oneTurnLog());
   await handle.close();
-  return await createSessionOf(ctx, SessionId("s1"), { meta: meta("s1", "/b"), seed: [] });
+  const log = checkSessionLog(SessionId("s1"), meta("s1", "/b"), [], SessionLogOffset(0), "snapshot");
+  const live = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  ctx.sessions.enter(live);
+  ctx.sessions.announce(live);
+  return live;
 }
 
 describe("live 会话的持久化失败态", () => {
