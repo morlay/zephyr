@@ -4,8 +4,12 @@
 // （`list(sessionId, path)`、`read(sessionId, path, range)` …），而生成转发的 unary 兜底是
 // `invoke('<组>/<方法>', { request: 实参[0] })`——只包第一个实参，其余会丢。
 //
-// 挂载也归它自己（`onInit` 里 `$mount({ package, ...remoteDescriptorsOf(WorkspaceFilesEndpoint) })`）：右栏「文件夹」
-// 标签与 `file` 资源 provider 都读 `remote.workspaceFiles`，那一面只有挂上 descriptor 之后才存在。
+// 挂载也归它自己（`onInit` 里 `$mount(TYPERT_REMOTE)`）：右栏「文件夹」标签与 `file` 资源 provider 都读
+// `remote.workspaceFiles`，那一面只有挂上 descriptor 之后才存在。挂的是**上游那份**产物
+// （`@deepseek-ai/dsh-api-workspace-files/remote`；宿主侧实现就是上游 `WorkspaceFiles` 那一行），不另从契约
+// 编译第二份：契约（`WorkspaceFilesEndpoint`）只管组名与类型，`@RemoteGroup` 的 `loadTypertRemote` 指的正是它。
+// 同一份产物里还声明了 `desktopFiles`（兄弟行 `desktop-files.endpoint.client.ts` 挂的是同一个常量）：
+// 两行各挂一次是幂等的（同一份 descriptor 重登记），换来「每一行自己保证自己那一组的面存在」，不靠清单顺序。
 //
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(RemoteClient)`，
 // 而契约被宿主侧共用，宿主没有 `remote` 这个服务）。
@@ -20,11 +24,12 @@ import type {
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
 } from "@deepseek-ai/dsh-api-workspace-files";
+import { TYPERT_REMOTE } from "@deepseek-ai/dsh-api-workspace-files/remote";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { inject, type Context, type OnInit } from "@morlay/zephyr";
 import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+import { RemoteClientDecorator, groupNameOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 
 /** `remote.<组名>` 的变更流面：本类只用这一个方法（`invoke` 只回一个值，拿不到逐帧句柄）。 */
@@ -147,10 +152,7 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
    */
   async onInit(ctx: Context): Promise<void> {
     try {
-      const dispose = await this.remote.$mount({
-        package: "@morlay/dsh-workspace",
-        ...remoteDescriptorsOf(WorkspaceFilesEndpoint),
-      });
+      const dispose = await this.remote.$mount(TYPERT_REMOTE);
       ctx.effect(() => dispose);
     } catch (error) {
       throw new Error(

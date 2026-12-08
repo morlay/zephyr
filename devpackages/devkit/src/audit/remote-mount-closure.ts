@@ -41,6 +41,10 @@ export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
   commands:
     "dsh-command 的 ui 行 `$mount(TYPERT_REMOTE)`（`commands.endpoint.client.ts`，上游 `@deepseek-ai/dsh-commands/remote`；消费方是上游 ui-commands / ui-plan / session-controller client 的 `inject: ['remote.commands']`）",
   job: "dsh-job 的 ui 行 `$mount(TYPERT_REMOTE)`（`job.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-job-controller/remote`；消费方是上游 job-controller client 的 `inject: ['remote', 'remote.job']`）",
+  workspaceFiles:
+    "dsh-workspace 的 ui 行 `$mount(TYPERT_REMOTE)`（`workspace-files.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-workspace-files/remote`；同一份产物里还声明了 `desktopFiles`，兄弟行挂的是同一个常量）",
+  desktopFiles:
+    "dsh-workspace 的 ui 行 `$mount(TYPERT_REMOTE)`（`desktop-files.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-workspace-files/remote`；消费方是上游 ui-open-in-app 的 `inject: [..., 'remote.desktopFiles']`）",
 };
 
 /** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
