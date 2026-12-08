@@ -326,7 +326,7 @@ describe("压缩段作为读边界", () => {
       expect(below.rows[0]).toBe(500);
     },
   );
-  test("段 [0,12000]/[12001,24002]：Session 从压缩点构造，只回放压缩点之后", {
+  test("段 [0,12000]/[12001,24002]：探针的 Session 与整段读逐字段一致", {
     timeout: 120_000,
   }, async () => {
     const harness = await start();
@@ -346,26 +346,27 @@ describe("压缩段作为读边界", () => {
     expect(prepared).toBeDefined();
     const full = detachedSessionOf(meta("segments-base", "/work"), events, SessionLogOffset(0));
 
-    // 压缩起点 = 最后一段的段尾 summary（seq 24002）→ 窗口 = 30004 − 24002。
+    // 判据变了，理由在债里：**压缩点的窗口构造随上游 0.2.3-alpha.4 下线**——`Session.fromData` 只认 seq 从 0
+    // 连续的日志（seed event at index 0 has seq 24002 会当场抛），`baseSeq` 这个参数一起消失。
+    // 见 `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`（销账条件：按新数据面重写窗口读取）。
+    // 所以探针那份 Session 不再「只回放压缩点之后」，而是与「整段日志造出来的那一份」完全相同；段表仍是
+    // **窗口读**的边界（上面「窗口读不读已压缩段的 log-only 行」与 3 万条那条钉着），只是构造不再切段。
     expect(prepared?.seq).toBe(full.seq);
     // 合成标记（`session/end-seed`）不属于存储事件，按类型滤掉再比。
     const seeded = (prepared?.snapshotEvents() ?? []).filter((event) => event.type !== "session/end-seed");
-    expect(seeded).toHaveLength(events.length - 24002);
-    const tail = (full.snapshotEvents())
-      .slice(24002)
+    const whole = full
+      .snapshotEvents()
       .filter((event: SessionEvent) => event.type !== "session/end-seed");
-    expect(seeded.map((event) => event.seq)).toEqual(tail.map((event) => event.seq));
-    // 逐条的 `type` / `time` / `data` 也一致；（`surfaceOp` 不比：窗口里那条 replace 被 (C) 折成 append，
-    // 这是构造时的折叠语义差异，不是事件内容差异——事件的 payload 两边完全相同。）
+    expect(seeded).toHaveLength(events.length);
     seeded.forEach((event, index) => {
       expect(event).toMatchObject({
-        seq: tail[index]!.seq,
-        type: tail[index]!.type,
-        data: tail[index]!.data,
+        seq: whole[index]!.seq,
+        type: whole[index]!.type,
+        data: whole[index]!.data,
       });
     });
-    // surface 节点是全长路径的后缀（压缩点之前的节点不在这段窗口里）。
-    expect(prepared?.surface.nodes).toEqual(full.surface.nodes.filter((seq) => seq >= 24002));
+    // surface 节点也是同一份（不再有「只留压缩点之后」的差集）。
+    expect(prepared?.surface.nodes).toEqual(full.surface.nodes);
   });
 
   test("反证：baseSeq = 0 时整段仍严格通过，人造窗口抛端点缺失", async () => {
