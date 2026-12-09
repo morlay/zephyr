@@ -3,6 +3,7 @@ import {
   appDataHomeOf,
   appRootOf,
   packagedBootstrap,
+  sharedUserDataOf,
   USER_DATA_SUBDIR,
   userDataDirOf,
 } from "../desktop-dirs.ts";
@@ -42,6 +43,23 @@ describe("部署值：应用根（可读、不哈希）", () => {
     const root = appRootOf({ appDataHome, desktopId: DESKTOP_ID, form: "dev" });
     expect(root.split("/").at(-1)).toBe("dev");
     expect(root).not.toMatch(/[0-9a-f]{8}/u);
+  });
+});
+
+describe("dev 不与已安装应用共用 userData", () => {
+  const appDataHome = "/home/x/.config";
+  const packaged = appRootOf({ appDataHome, desktopId: DESKTOP_ID, form: "packaged" });
+
+  test("指到生产包那一份就判为共用（单实例锁会互斥）", () => {
+    expect(sharedUserDataOf(userDataDirOf(packaged), packaged)).toBe(userDataDirOf(packaged));
+    // 尾斜杠、相对写法都按同一份算。
+    expect(sharedUserDataOf(`${userDataDirOf(packaged)}/`, packaged)).toBe(userDataDirOf(packaged));
+  });
+
+  test("dev 缺省值不共用；任意别的目录也不共用", () => {
+    const devDefault = userDataDirOf(appRootOf({ appDataHome, desktopId: DESKTOP_ID, form: "dev" }));
+    expect(sharedUserDataOf(devDefault, packaged)).toBeUndefined();
+    expect(sharedUserDataOf("/tmp/zephyr-dev-userdata", packaged)).toBeUndefined();
   });
 });
 

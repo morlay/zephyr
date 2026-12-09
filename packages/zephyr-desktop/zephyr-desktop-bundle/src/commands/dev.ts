@@ -17,7 +17,7 @@ import {
   type ParamSpecs,
   Workspace,
 } from "@morlay/zephyr-cli";
-import { appDataHomeOf, appRootOf, userDataDirOf } from "../desktop-dirs.ts";
+import { appDataHomeOf, appRootOf, sharedUserDataOf, userDataDirOf } from "../desktop-dirs.ts";
 import { portConflictHint, portFor, type PortSource } from "../page-port.ts";
 
 /** `zephyr desktop dev`。 */
@@ -140,26 +140,38 @@ export class DesktopDevCommand extends Command {
    */
   private async ensureUserData(fromFlag: string | undefined): Promise<string> {
     const fromEnv = process.env.ZEPHYR_DESKTOP_USER_DATA;
-    const explicit =
+    const source =
       fromFlag !== undefined && fromFlag !== ""
-        ? fromFlag
+        ? "flag --user-data-dir"
         : fromEnv === undefined || fromEnv === ""
           ? undefined
-          : fromEnv;
-    const dir =
-      explicit ??
-      userDataDirOf(
-        appRootOf({
-          appDataHome: appDataHomeOf(process.env, process.platform, homedir()),
-          desktopId: this.desktopIdOf(),
-          form: "dev",
-        }),
+          : "环境变量 ZEPHYR_DESKTOP_USER_DATA";
+    const appDataHome = appDataHomeOf(process.env, process.platform, homedir());
+    const desktopId = this.desktopIdOf();
+    const devDefault = userDataDirOf(appRootOf({ appDataHome, desktopId, form: "dev" }));
+    const explicit = fromFlag ?? fromEnv;
+    // **dev 不与已安装应用共用 userData**：两份共用就是一把单实例锁，dev 刚起壳就被判成第二个实例、
+    // 聚焦已装应用的窗口后退出（表现是「启动就退出」，日志里只有一句「已有实例」）。
+    // 撞上就**退回缺省**并说明来源——dev 与生产包的数据本来就该分开（窗口状态、storage、缓存各自一份）。
+    const shared =
+      explicit === undefined
+        ? undefined
+        : sharedUserDataOf(explicit, appRootOf({ appDataHome, desktopId, form: "packaged" }));
+    if (shared !== undefined) {
+      this.logger.warn(
+        "[desktop dev] %s 指向已安装应用的 userData（%s）：dev 不与生产包共用，改用缺省 %s",
+        String(source),
+        shared,
+        devDefault,
       );
+    }
+    const dir = shared === undefined ? (explicit ?? devDefault) : devDefault;
+    const effectiveSource = shared === undefined ? source : undefined;
     await mkdir(dir, { recursive: true });
     this.logger.info(
       "[desktop dev] userData：%s（%s）",
       dir,
-      explicit === undefined ? "缺省 <appData>/<desktop.id>/dev/electron" : "显式指定",
+      effectiveSource ?? "缺省 <appData>/<desktop.id>/dev/electron",
     );
     return dir;
   }
