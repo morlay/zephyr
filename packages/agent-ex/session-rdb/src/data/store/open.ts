@@ -27,9 +27,23 @@ import { backfillUsageTables } from "./stats-backfill.ts";
 import { RdbBackend } from "../backend-rdb.ts";
 import { SessionStoreError } from "../errors.ts";
 
-export type BackendConfig =
+export type BackendConfig = (
   | { type: "sqlite"; path: string; journalMode?: JournalMode; busyTimeout?: number }
-  | { type: "postgres"; connectionString: string; schema?: string };
+  | { type: "postgres"; connectionString: string; schema?: string }
+) & {
+  /**
+   * 洋葱包裹点：装配层决定要不要在库外面套一层（观察 / 埋点 / 指标）。
+   *
+   * 不装就原样返回——开关归装配，不归这个函数。
+   */
+  readonly decorate?: (database: Database) => Database;
+  /**
+   * 打开期的警告出口（漂移、离线迁移待办）：由装配接到日志面，不在这里 `console.warn`。
+   *
+   * 不给就静默——纯函数保持可测（判据自己收这批文本）。
+   */
+  readonly warn?: (message: string) => void;
+};
 
 /** 打开数据库、对齐结构、跑迁移、落 identity（连接、库身份、回填都在这一步）。 */
 export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
@@ -48,7 +62,7 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
       if (recordView(error)?.["code"] !== "EEXIST") throw error;
     }
   }
-  const database = await openRdbkitDatabase(
+  const opened = await openRdbkitDatabase(
     config.type === "sqlite"
       ? {
           dialect: "sqlite",
@@ -67,6 +81,8 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
           isolationLevel: "serializable",
         },
   );
+  // 洋葱包裹：装配给了装饰器就套一层（迁移、读写、事务都经过它）。
+  const database = config.decorate?.(opened) ?? opened;
 
   try {
     // 写事务按库身份串行由 rdbkit 承担（同进程同库共用一条队列），这里不再包一层。
@@ -94,10 +110,10 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
         catalog,
         migrations: sessionMigrations(),
       });
-      warnManualDrift(drift);
+      warnManualDrift(drift, config.warn);
       // 离线迁移（分钟级）不在打开路径上跑：这里只把待办记一条 warn，库照常可用。
       if (pendingOffline.length > 0) {
-        console.warn(
+        config.warn?.(
           "session-rdb: 有离线迁移还没跑（" +
             pendingOffline.join(", ") +
             "）：打开不受影响，需要时用运维入口显式执行。",
@@ -146,10 +162,13 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
 // 结构漂移的消费口径：库里有、catalog 没有的表（orphan），以及改列类型 / 可空 / 默认值这类差异，
 // **只报告不自动修**——记一条汇总 warn（列出表名 / 列名），不阻塞打开：DDL 的破坏性动作由人决定。
 // 可自动修的漂移（索引重建 / 补唯一约束）在 `runMigrations` 里已经修好，不进这条 warn。
-function warnManualDrift(drift: readonly SchemaDrift[]): void {
+function warnManualDrift(
+  drift: readonly SchemaDrift[],
+  warn: ((message: string) => void) | undefined,
+): void {
   const manual = drift.filter((entry) => entry.fix === "manual");
   if (manual.length === 0) return;
-  console.warn(
+  warn?.(
     "session-rdb: 库结构与表定义有 " +
       String(manual.length) +
       " 处漂移，只报告不自动修（改列 / 删表由人决定）：" +

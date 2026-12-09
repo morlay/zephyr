@@ -15,7 +15,6 @@ import type {
   Executor,
   ExecutorOptions,
   OpenConfigWithCatalog,
-  QueryEvent,
   QueryOptions,
 } from "./types.ts";
 
@@ -33,7 +32,6 @@ export async function openDatabase<const C extends Catalog = Catalog>(
   // PostgreSQL 的目标 schema 只在这里定一次（缺省 public）；SQLite 没有 schema 概念。
   const database = createDatabase<C>(createDialect(config.dialect), executor, catalog, {
     schema: config.dialect === "postgres" ? config.schema : undefined,
-    onQuery: config.onQuery,
   });
   if (config.identity !== undefined) {
     try {
@@ -98,10 +96,8 @@ export function createDatabase<const C extends Catalog = Catalog>(
   catalog: CatalogIndex,
   options: {
     schema?: string | undefined;
-    onQuery?: ((event: QueryEvent) => void) | undefined;
   } = {},
 ): Database<C> {
-  const { onQuery } = options;
   const schema = dialect.name === "postgres" ? (options.schema ?? "public") : undefined;
   // 片段渲染出的执行提示：BigInt 读取与调用方的取消信号。
   const hintsOf = (
@@ -111,7 +107,7 @@ export function createDatabase<const C extends Catalog = Catalog>(
     if (!readBigInts && signal === undefined) return undefined;
     return { readBigInts, ...(signal === undefined ? {} : { signal }) };
   };
-  const observe = async <T>(
+  const execute = async <T>(
     query: Fragment,
     queryOptions: QueryOptions | undefined,
     run: (
@@ -122,26 +118,12 @@ export function createDatabase<const C extends Catalog = Catalog>(
   ): Promise<T> => {
     const rendered = render(query, dialect.name);
     const hints = hintsOf(rendered.readBigInts, queryOptions?.signal);
-    const started = performance.now();
     try {
       throwIfAborted(queryOptions?.signal);
       const result = await run(rendered.text, rendered.params, hints);
       throwIfAborted(queryOptions?.signal);
-      onQuery?.({
-        dialect: dialect.name,
-        sql: rendered.text,
-        params: rendered.params,
-        durationMs: performance.now() - started,
-      });
       return result;
     } catch (error) {
-      onQuery?.({
-        dialect: dialect.name,
-        sql: rendered.text,
-        params: rendered.params,
-        durationMs: performance.now() - started,
-        error,
-      });
       throw classifyError(error, dialect.name);
     }
   };
@@ -154,44 +136,26 @@ export function createDatabase<const C extends Catalog = Catalog>(
     }
     return row;
   };
-  // 流式读的观测：完成、出错或调用方提前 break 都发一条（带实际消费的行数）。
-  const observeStream = async function* <T>(
+  // 流式读：逐行归一并在行间检查取消。
+  const iterateRows = async function* <T>(
     query: Fragment,
     queryOptions: QueryOptions | undefined,
   ): AsyncIterable<T> {
     const rendered = render(query, dialect.name);
     const columns = query.columns;
-    const started = performance.now();
-    let rows = 0;
-    let failure: unknown;
-    try {
+    throwIfAborted(queryOptions?.signal);
+    const source = executor.iterate(
+      rendered.text,
+      rendered.params,
+      hintsOf(rendered.readBigInts, queryOptions?.signal),
+    );
+    for await (const row of source) {
       throwIfAborted(queryOptions?.signal);
-      const source = executor.iterate(
-        rendered.text,
-        rendered.params,
-        hintsOf(rendered.readBigInts, queryOptions?.signal),
-      );
-      for await (const row of source) {
-        throwIfAborted(queryOptions?.signal);
-        rows += 1;
-        const normalized = columns === undefined ? row : normalizeRow(columns, row);
-        if (!isRowOf<T>(normalized, columns)) {
-          throw new Error(`zephyr-rdb: iterate 读到不符合声明的行：${rendered.text}`);
-        }
-        yield normalized;
+      const normalized = columns === undefined ? row : normalizeRow(columns, row);
+      if (!isRowOf<T>(normalized, columns)) {
+        throw new Error(`zephyr-rdb: iterate 读到不符合声明的行：${rendered.text}`);
       }
-    } catch (error) {
-      failure = error;
-      throw error;
-    } finally {
-      onQuery?.({
-        dialect: dialect.name,
-        sql: rendered.text,
-        params: rendered.params,
-        durationMs: performance.now() - started,
-        rows,
-        ...(failure === undefined ? {} : { error: failure }),
-      });
+      yield normalized;
     }
   };
   // `table` 的行类型来自 catalog 的**声明**（`C`），运行期靠的是 catalog 里那份定义对象。
@@ -217,7 +181,7 @@ export function createDatabase<const C extends Catalog = Catalog>(
     schema,
     table,
     iterate<T>(query: Fragment, queryOptions?: QueryOptions) {
-      return iterateWrapped<T>(observeStream<T>(query, queryOptions), dialect.name);
+      return iterateWrapped<T>(iterateRows<T>(query, queryOptions), dialect.name);
     },
     async read<T>(query: Fragment, queryOptions?: QueryOptions) {
       const rows: T[] = [];
@@ -226,13 +190,13 @@ export function createDatabase<const C extends Catalog = Catalog>(
     },
     // 写通道：与 `run` 同一队列（事务外串行、事务内走事务连接），行来自 `RETURNING`。
     write<T>(query: Fragment, queryOptions?: QueryOptions) {
-      return observe(query, queryOptions, async (text, params, hints) => {
+      return execute(query, queryOptions, async (text, params, hints) => {
         const rows = await executor.write(text, params, hints);
         return rowsOf<T>(rows, query.columns, text);
       });
     },
     run(query, queryOptions) {
-      return observe(query, queryOptions, (text, params) => executor.run(text, params));
+      return execute(query, queryOptions, (text, params) => executor.run(text, params));
     },
     transaction(fn, queryOptions) {
       // catalog 跟着事务走：事务里按表名取句柄与外面一致。
@@ -240,7 +204,7 @@ export function createDatabase<const C extends Catalog = Catalog>(
       return Promise.resolve().then(() => {
         throwIfAborted(queryOptions?.signal);
         return executor.transaction((scoped) =>
-          fn(createDatabase<C>(dialect, scoped, catalog, { schema, onQuery })),
+          fn(createDatabase<C>(dialect, scoped, catalog, { schema })),
         );
       });
     },

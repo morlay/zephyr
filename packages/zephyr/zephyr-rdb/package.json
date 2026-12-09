@@ -48,7 +48,6 @@
   },
   "devDependencies": {
     "@morlay/zephyr": "workspace:^",
-    "@types/node": "^26.6.6",
     "@types/pg": "catalog:",
     "@types/pg-cursor": "catalog:",
     "vitest": "5.x"

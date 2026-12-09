@@ -103,8 +103,19 @@ export async function readLatestTitleEvent(
   return undefined;
 }
 
-/** 回收没有任何桥接行的事件行（以及跟着走的用量行），返回回收的事件行数。 */
-export async function collectOrphans(rdb: Database): Promise<number> {
+/** 分批删的大小（与 `refreshEventUsageFlags` 的默认值同一口径：远低于 SQLite 的绑定变量上限）。 */
+const ORPHAN_CHUNK_SIZE = 400;
+
+/**
+ * 回收没有任何桥接行的事件行（以及跟着走的用量行），返回回收的事件行数。
+ * @param rdb - 库。
+ * @param chunkSize - 每次删除的批大小（判据可以给小值验证分批）。
+ * @returns 回收的事件行数。
+ */
+export async function collectOrphans(
+  rdb: Database,
+  chunkSize = ORPHAN_CHUNK_SIZE,
+): Promise<number> {
   const links = sessionEvents.table(rdb);
   const eventsTable = events.table(rdb);
   const orphans: string[] = [];
@@ -116,7 +127,11 @@ export async function collectOrphans(rdb: Database): Promise<number> {
     orphans.push(row.id);
   }
   if (orphans.length === 0) return 0;
-  await eventsTable.delete(E.inList(eventsTable.f_event_id, orphans));
+  // 分批删：`IN (...)` 的绑定变量个数就是孤儿行数，SQLite 的上限（32766，旧版 999）比它小得多——
+  // 一次删会报 `too many SQL variables`。批大小与 `refreshEventUsageFlags` 同一口径。
+  for (let at = 0; at < orphans.length; at += chunkSize) {
+    await eventsTable.delete(E.inList(eventsTable.f_event_id, orphans.slice(at, at + chunkSize)));
+  }
   // 用量行跟着事件行走：没有事件行的用量不再计入统计。
   const usageTable = eventUsage.table(rdb);
   await usageTable.delete(
