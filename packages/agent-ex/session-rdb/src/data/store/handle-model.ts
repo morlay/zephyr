@@ -55,27 +55,41 @@ export function createHandleModel(deps: StorePorts) {
       ) {
         throw new SessionAlreadyExistsError(snapshot.id);
       }
+      // 上游把 fork 的完整子日志交在 `create` 里（`parentSource.events` = 前缀 + 继承标记 + 修复闭合），
+      // 并据此推进它那边的 `storedCount`；不落库声明就与存储对不上，所以这一步必须发生。
+      //
+      // 落法是**前缀共享**：前缀（`seq 0..endSeq-1`）的事件行本来就是父会话那一份，只复制桥接行；
+      // 切点之后的事件（继承标记、合成闭合）才写新行。整段重写前缀等于同一份日志存两份
+      // （真机 19692 条 / 30MB，约 18 秒），而事件行被多个会话引用是这张表本来的用法
+      // （删会话只删桥接行，孤儿事件行交给「数据整理」回收）。
+      const source = options?.parentSource;
+      const inherited = source?.events;
+      if (source !== undefined && inherited !== undefined && inherited.length > 0) {
+        const length = Math.min(Number(source.endSeq), inherited.length);
+        await deps.writePath().createFork(
+          snapshot,
+          inheritedEventCount,
+          { sessionId: source.sessionId, length },
+          inherited.slice(length),
+        );
+        deps.tracker.registerCreated(snapshot, inheritedEventCount);
+        deps.tracker.materialized(snapshot.id);
+        return deps.tracker.adopt(
+          new RdbSessionHandle(deps.host(), snapshot.id, snapshot, "write", {
+            cursor: inherited.length,
+            materialized: true,
+            inheritedEventCount,
+          }),
+        );
+      }
       deps.tracker.registerCreated(snapshot, inheritedEventCount);
-      const handle = deps.tracker.adopt(
+      return deps.tracker.adopt(
         new RdbSessionHandle(deps.host(), snapshot.id, snapshot, "write", {
           cursor: 0,
           materialized: false,
           inheritedEventCount,
         }),
       );
-      // 上游把 fork 的历史前缀交在 `create` 里（`parentSource.events`），并据此推进它那边的 `storedCount`；
-      // 不把它落库，声明就与存储对不上：后续 append 按「前 N 条已存」跳过，句柄 cursor 却还停在 0。
-      // 本后端选**复制**（写自己的事件行）；共享父会话前缀那条路（省空间）没启用，需要时再加。
-      const inherited = options?.parentSource?.events;
-      if (inherited !== undefined && inherited.length > 0) {
-        try {
-          await handle.append([...inherited]);
-        } catch (error: unknown) {
-          await handle.close().catch(() => undefined);
-          throw error;
-        }
-      }
-      return handle;
     },
 
     async open(

@@ -121,6 +121,15 @@ export interface BackendTx {
     }>,
   ): Promise<void>;
 
+  // 把父会话 `seq 0..length-1` 的桥接行复制给子会话：**事件行仍只有 `t_events` 一份**（fork 共享前缀）。
+  // 段号不复制（段是会话内的读边界，父会话的段行不属于子会话）。
+  // @returns 子会话最后一条桥接行（head 指针）；`length === 0` 时为 undefined。
+  copyBridgesFrom(
+    parentId: SessionId,
+    length: number,
+    childId: SessionId,
+  ): Promise<{ fEventId: string; fSequence: number } | undefined>;
+
   updateHead(id: SessionId, headEventId: string, headSequence: number): Promise<void>;
 
   /** 推进 head 并 bump revision：同一行一次 UPDATE（分两次写是纯写放大）。 */
