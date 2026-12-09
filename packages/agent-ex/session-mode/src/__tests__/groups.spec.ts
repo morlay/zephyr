@@ -11,10 +11,17 @@ import {
   renderToolsDeclaration,
 } from "@morlay/session-mode";
 import { groupRef, refGroup } from "@morlay/session-mode/contract";
-import { deniedByList, groupTools, isProtectedTool, isResidentToolGroup, toolGroupLabel, toolGroupOf } from "@morlay/session-mode";
+import {
+  deniedByList,
+  groupTools,
+  isProtectedTool,
+  isResidentToolGroup,
+  toolGroupLabel,
+  toolGroupOf,
+} from "@morlay/session-mode";
 
 describe("组表数据", () => {
-  test("九个组，key 与工具名都不重名", () => {
+  test("十个组，key 与工具名都不重名", () => {
     expect(TOOL_GROUPS.map((group) => group.key)).toEqual([
       "fs",
       "shell",
@@ -23,6 +30,7 @@ describe("组表数据", () => {
       "ask",
       "skill",
       "plan",
+      "timeline",
       "swarm",
       "mcp",
     ]);

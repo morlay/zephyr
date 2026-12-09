@@ -2,7 +2,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, test } from "@morlay/session-mode/testing";
-import { DEFAULT_SUPPRESS, TOOL_GROUPS } from "@morlay/session-mode";
+import { DEFAULT_REPLACE, DEFAULT_SUPPRESS, TOOL_GROUPS } from "@morlay/session-mode";
 
 // patch 是 YAML 里的行清单：`entryListSchema` 只给 loader 做校验，这里读的是纯数据，不需要它。
 
@@ -53,19 +53,14 @@ const UNASSEMBLED_TOOLS: readonly string[] = [
   "user_terminal_list",
   "user_terminal_read",
   // 0.2.3 新增：cordis 内省（`tool-cordis`）、worktree（`tool-worktree`）、会话与工作区列表
-  // （`tool-session-list`）、会话内推送（`tool-session-control`）、时间线（`tool-timeline`）。
-  // 这些行本部署不装，工具说明留上游原文。
+  // （`tool-session-list`）、会话内推送（`tool-session-control`）。这些行本部署不装，工具说明留上游原文。
+  // 时间线（`tool-timeline`）不在这张表里：本部署装了它，五条工具由 `timeline` 组回收。
   "cordis_inspect",
   "enter_worktree",
   "exit_worktree",
   "list_session",
   "list_workspace",
   "session_send_message",
-  "timeline_pull",
-  "timeline_read",
-  "timeline_reply",
-  "timeline_tasks",
-  "timeline_tree",
   // 0.2.3-alpha.3 新增的实验包：Office 转换（`document/tool-office` 的通用三件，与上面技能行那三条同一批）、
   // IM（`experimental/im` 的会话、成员、读写与发送）。这些行本部署不装，工具说明留上游原文。
   "document_convert",
@@ -81,14 +76,11 @@ const UNASSEMBLED_TOOLS: readonly string[] = [
   "im_send_file",
 ];
 
-// 不由任何组回收、也不被注入通道丢弃的说明 section：与工具用法无关的部署级提示
-// （plan 规则、文件引用语义、MCP 资源清单、Agent Teams 协作规则）。新增项必须写清理由，
-// 否则覆盖性断言会失败。
+// 不由任何组回收、也不被注入通道丢弃或改写的说明 section：与工具用法无关的部署级提示
+// （plan 规则、MCP 资源清单、Agent Teams 协作规则）。新增项必须写清理由，否则覆盖性断言会失败。
 const UNGATED_SECTIONS: readonly string[] = [
   "plan:policy",
-  "context:file-reference",
   "mcp-resource-servers",
-  "ui:deliverable-file-references",
   "team:policy",
   // 部署 persona：`SystemPrompt` 自己注册的那两条（order 0），由模式的 persona 覆盖，不归通道管。
   "deployment:persona-prefix",
@@ -98,10 +90,9 @@ const UNGATED_SECTIONS: readonly string[] = [
   "computer-use:cua-driver-native",
   // 终端面板（`experimental/terminal-panel`）的说明：本部署不装那条实验行。
   "tool:pty-panel",
-  // 0.2.3 新增的部署级提示：plan 规则的状态行与时间线（`tool-plan` / `tool-timeline`）的规划说明。
-  // 这两条行的工具本部署不装，提示段归部署级、不归模式通道管。
+  // 0.2.3 新增的部署级提示：plan 规则的状态行（`tool-plan`）。本部署不装那条行，提示段归部署级、不归模式通道管。
+  // 时间线的规划说明（`timeline:planning`）归 `DEFAULT_REPLACE`：本部署装了 timeline，提示段改写成中文。
   "plan:status",
-  "timeline:planning",
   // PTC 的 SDK 段（`tools:sdk`）由上游 `ptc-tool-registry` 注册、本包再**改写它的正文**（`ptc-sdk.ts` 的
   // `replaceToolsSdk`：换成字节稳定的骨架 + 按需 `describe_tool`）；这条 section 由 `DEFAULT_KEEP` 留住再改写，
   // 所以不归「组回收 / 通道丢弃」两支管。
@@ -113,6 +104,11 @@ const UNGATED_SECTIONS: readonly string[] = [
 // 每个组声明丢弃自己那批上游说明；平台噪音与未装配工具的说明由通道的默认清单丢弃。
 function droppedSections(): Set<string> {
   return new Set(TOOL_GROUPS.flatMap((group) => group.drops));
+}
+
+// 通道改写成中文的说明：上游原文不再进提示词，归属是 `DEFAULT_REPLACE`（不是丢弃，也不是保留）。
+function replacedSections(): string[] {
+  return Object.keys(DEFAULT_REPLACE);
 }
 
 async function packageDirectories(): Promise<string[]> {
@@ -254,9 +250,14 @@ describe("覆盖性：标准模式的工具与说明都必须归组", () => {
     expect(ours).toContain(`PTC_ONLY_SECTION = "${name}"`);
   });
 
-  test("standard 装配引用的每个工具说明 section 都有归属（丢弃 / 保留）", async () => {
+  test("standard 装配引用的每个工具说明 section 都有归属（丢弃 / 保留 / 改写）", async () => {
     const { sections } = await inventory(await allDirectories());
-    const known = new Set([...droppedSections(), ...DEFAULT_SUPPRESS, ...UNGATED_SECTIONS]);
+    const known = new Set([
+      ...droppedSections(),
+      ...DEFAULT_SUPPRESS,
+      ...replacedSections(),
+      ...UNGATED_SECTIONS,
+    ]);
 
     expect([...sections].filter((section) => !known.has(section)).sort()).toEqual([]);
   });

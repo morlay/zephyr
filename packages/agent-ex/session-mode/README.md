@@ -85,3 +85,4 @@ preset 平面与模式收口的设计见 [preset 平面与模式收口](./.agent
 - PTC 的判据是运行时事实：装配里出现 PTC 执行器注册的 `tools:ptc-only` section 时，`tools:sdk` 换成稳定骨架、
   按需组的工具说明不再占 system（随 `describe_tool` 现取）。
 - 收口不发布服务：它的输入是模式定义、唯一消费者也是模式。
+- 上游时间线的模型面归本包：`timeline_*` 归 `timeline` 常驻组（一行中文与用法正文由组表覆盖），`timeline:planning` 由通道改写成中文（主 agent 与受派子 agent 的职责合成一段）。见[时间线的模型面归本包汉化](./.agents/designs/20261209-timeline的模型面归本包汉化.md)。

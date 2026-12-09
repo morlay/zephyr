@@ -8,6 +8,7 @@ import { PLAN_GROUP } from "./plan.ts";
 import { SHELL_GROUP } from "./shell.ts";
 import { SKILL_GROUP } from "./skill.ts";
 import { SWARM_GROUP } from "./swarm.ts";
+import { TIMELINE_GROUP } from "./timeline.ts";
 import { WEB_ACCESS_GROUP } from "./web-access.ts";
 
 export type { GroupLine, ToolGroup, ToolGuidance } from "../types.ts";
@@ -21,6 +22,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   ASK_GROUP,
   SKILL_GROUP,
   PLAN_GROUP,
+  TIMELINE_GROUP,
   SWARM_GROUP,
   MCP_GROUP,
 ];
