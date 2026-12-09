@@ -12,6 +12,7 @@ import type {
   SessionImportManyItem,
   SessionImportManyValue,
   SessionImportValue,
+  SessionOrganizeValue,
   SessionRowsItem,
   SessionUsageBucket,
   SessionUsageSessionRow,
@@ -133,6 +134,36 @@ export function importManyValueOf(value: unknown): SessionImportManyValue | unde
 export function importValueOf(value: unknown): SessionImportValue | undefined {
   const sessionId = recordView(value)?.["sessionId"];
   return isText(sessionId) ? { sessionId } : undefined;
+}
+
+// 数据整理的计数格（页面要用它们写一句话：停掉的 agent、两类孤儿、重算的会话）。
+const ORGANIZE_COUNT_FIELDS = [
+  "stoppedAgents",
+  "orphanSessions",
+  "orphanEvents",
+  "rebuiltSessions",
+] as const;
+
+/** 数据整理的结果：四项计数 + 这次确实压缩过库的标记（缺一格就是没做完，不交给页面）。 */
+export function organizeValueOf(value: unknown): SessionOrganizeValue | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const stoppedAgents = record["stoppedAgents"];
+  const orphanSessions = record["orphanSessions"];
+  const orphanEvents = record["orphanEvents"];
+  const rebuiltSessions = record["rebuiltSessions"];
+  const vacuumed = record["vacuumed"];
+  if (!ORGANIZE_COUNT_FIELDS.every((field) => typeof record[field] === "number")) return undefined;
+  if (typeof vacuumed !== "boolean") return undefined;
+  if (
+    typeof stoppedAgents !== "number" ||
+    typeof orphanSessions !== "number" ||
+    typeof orphanEvents !== "number" ||
+    typeof rebuiltSessions !== "number"
+  ) {
+    return undefined;
+  }
+  return { stoppedAgents, orphanSessions, orphanEvents, rebuiltSessions, vacuumed };
 }
 
 // 一份用量总数（九格数字）：页面按它们排版，缺一格就是错数。
