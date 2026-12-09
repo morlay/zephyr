@@ -87,23 +87,18 @@ describe("事件面：载荷类型名必须有 import（包根是真出口时就
     expect(bareEventTypeNamesOf(text)).toEqual([]);
   }, 60_000);
 
-  test("`dsh-client-connection`：`ServerResponse` 按事件声明文件解析成 `node:http` 的，不是上游 RPC 信封的同名接口", async () => {
-    // 上游同一个包里有**两个** `ServerResponse`：`src/rpc.ts` 的 RPC 信封，与 `node:http` 的响应对象。
-    // `connection/request` 那条签名的局部名指后者（`src/index.ts` 第 3 行 import 的就是它），
-    // 而整包表会让 `rpc-schema` / `client/api` 里那两处转出盖掉它——类型上都「有」，语义是另一回事。
+  test("`dsh-client-connection`：事件属宿主面（`noEvents`），不产 `*.events.ts`", async () => {
+    // 这一域的 `connection/request` 载荷是 `node:http` 的 `IncomingMessage` / `ServerResponse`：投影到契约面
+    // （两端共用）会让浏览器半也引 `node:http`——判据「前后端友好」就是这条。所以分域里打了 `noEvents`，
+    // 这一域的事件由宿主侧自己转出（本仓消费方都在宿主侧）。
     const artifacts = await generateContracts({
       upstreamRoot,
       packages: ["@deepseek-ai/dsh-client-connection"],
       owners: ["@morlay/zephyr-app"],
       write: false,
     });
-    const text =
-      artifacts
-        .flatMap((artifact) => artifact.files)
-        .find((file) => file.path.endsWith("/client-connection.events.ts"))?.text ?? "";
-    expect(text).toContain('import type { IncomingMessage, ServerResponse } from "node:http";');
-    expect(text).not.toContain('ServerResponse } from "@deepseek-ai/dsh-client-connection"');
-    expect(bareEventTypeNamesOf(text)).toEqual([]);
+    const files = artifacts.flatMap((artifact) => artifact.files).map((file) => file.path);
+    expect(files.filter((path) => path.endsWith(".events.ts"))).toEqual([]);
   }, 60_000);
 
   test("`dsh-fs`：四个意图事件的载荷都带出处，没有裸名字", async () => {
