@@ -94,6 +94,11 @@ function notFound(sessionId: SessionId): SessionQueryError {
  */
 export function createObserveCache(deps: ObserveCacheDeps) {
   const cache = new Map<SessionId, PreparedEntry>();
+  // 观测交出去的只读数据面要的两格：判数据面在不在 + 落 fork（写路径在持久化面上）。
+  const forkDeps = {
+    sessionData: () => deps.sessionData(),
+    persistence: () => deps.persistence(),
+  };
 
   /**
    * 点观测：一个不可变的切面 + 可再租借的租约（`retain`），用完 `Symbol.dispose` 归还。
@@ -200,7 +205,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
           inheritedEventCount: loaded.inheritedEventCount,
           events: [...events],
         },
-        deps.sessionData,
+        forkDeps,
       ),
       cursor,
       revision,
@@ -288,7 +293,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
             inheritedEventCount: entry.inheritedEventCount,
             events: [...entry.events],
           },
-          deps.sessionData,
+          forkDeps,
         ),
         cursor: entry.events.length === 0 ? -1 : SessionSeq(entry.events.at(-1)!.seq),
         revision: entry.revision,
