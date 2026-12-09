@@ -10,7 +10,7 @@ devkit 是构建期与审计工具的合体：没有运行期产物，判据都�
 | `pnpm exec vitest run devpackages/devkit`                        | 构建侧、审计侧与发布侧的 spec 全绿（分文件条数会漂，不写死）       |
 | `pnpm exec devkit audit`                                         | 逐包判据 + 根上汇总（与 `just audit` 同一条命令）                  |
 | `pnpm exec devkit build --filter <包>`                           | 单包构建与清单写回（与 `just build` 同一条命令）                   |
-| `pnpm exec oxlint devpackages/devkit`                            | 规则与类型（仓库根 `.oxlintrc.json` 的 `typeAware` + `typeCheck`） |
+| `pnpm exec oxlint devpackages/devkit`                            | 规则与类型（`src/lint/rules/base.ts` 的 `typeAware` + `typeCheck`） |
 | `pnpm exec oxfmt --check devpackages/devkit`                     | 格式                                                               |
 | `pnpm install --lockfile-only` 后看 `pnpm-lock.yaml` 的 importer | 改过 `package.json` 时 lock 认识新依赖                             |
 
@@ -261,9 +261,31 @@ import 了）也不算未声明（没人看这一面），owner 边界在测试�
   `vendor/deepseek-harness/packages/client/tsdown.client.ts` 的 `INLINE_SAFE` 逐项比对。路径按文件位置
   解析，不依赖 cwd；**上游换形状时这条会红**，那是信号，不是噪声。
 - **双断言（`as unknown as`）不在 audit 里**：由 lint 规则 `typescript/no-unsafe-type-assertion` 守
-  （`.oxlintrc.json` 的 error），`just lint` 是唯一入口；`just audit` 不再计数、也没有基线。
+  （`src/lint/rules/base.ts` 的 error），`just lint` 是唯一入口；`just audit` 不再计数、也没有基线。
   别再把它做成 audit 的一条判据（`rules.ts` 里已经没有这类基线了）。
 
+## 类型门与两套检查器的覆盖差
+
+**类型门只有一个：`just lint`。** `src/lint/rules/base.ts` 开着 `typeAware` + `typeCheck`，实跑会报 `tsc`
+的诊断码并 exit 1（`TS2339` / `TS2307` / `TS2322` / `TS2344` / `TS2379` / `TS2720` 都出现过），CI 的 check job
+里也早已有这一步。**不建第二道门**：`just typecheck` 不存在，两条命令守同一件事必然分叉。
+
+`tsrs` 只作**一次性对照**用（继承根 `tsconfig.json` 的只检查配置：`noEmit`、`incremental: false`、
+`exclude: [vendor/**]`、`rootDir` 指回仓库根），不设配方——它是发现覆盖差的工具，不是门。
+同一份工作树实测：`oxlint .` 报 1 条、`tsrs` 报 29 条。差额不是「规则没开」，是类型后端看不见三类事实：
+
+1. **从上游基类继承来的成员看不见**（29 条里 19 条：TS2720 ×7 · TS2379 ×8 · TS2352 ×3 · TS2430 ×1）。
+   典型是 `src/contract/*.contract.ts` 里 `abstract class X implements 上游契约类`：只差基类带来的
+   `name` / `ctx` / `[symbols.metadata]`，`tsrs` 报 `TS2720 … missing: …`，oxlint 静默通过。
+   探针：`"name" extends keyof FileSystem`（`FileSystem` 继承 vendor `cordis` 的 `Service`）在 oxlint 下不可见。
+2. **模块解析面不同**（TS2307 ×2）：oxlint 会走到 pnpm 的 hoisted 层，`tsrs` 按包自己的 `package.json` 解析，
+   于是「存在但该包没声明」只有 `tsrs` 报。这类在清单补上声明后自然消失（`dsh-agent` 的 `dsh-scope`、
+   `zephyr-app` 的 `dsh-client-connection` 就是这么消的）。
+3. **单点类型面差异**（8 条）：`agent-ex` 的测试域上下文漂移（TS2339 / TS2345 / TS2578）、`session-rdb` 的
+   TS2740 / TS2353。它们各自独立，不是系统性缺口。
+
+所以「oxlint 全绿」不等于「类型面没有差异」：**契约 `implements` 上游类、`Context` 边界桥这两类，
+要看 `tsrs` 的对照结果**（一次性跑，别把数字写成基线）。
 ## 不许
 
 - 不为过验收放宽断言（跳过用例、缩覆盖、改断言迁就实现）。`package-exports` 那条「产物没齐就不写」的

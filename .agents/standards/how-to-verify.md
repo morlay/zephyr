@@ -18,7 +18,7 @@
 | 装配清单 / 组装（`apps/*`） | `just custom build`（能构建）+ 清单可读性（评审）；apps 不设测试门禁                                                 |
 | 构建 / 出口 / 发布产物      | `just build`                                                                                                         |
 | 类型与规则                  | `just lint`                                                                                                          |
-| 文档与记录                  | 相对链接可达；行内代码里的路径存在（`grep` 或 `ls` 一次）                                                            |
+| 文档与记录                  | 相对链接可达（`just audit` 的「文档引用」）；行内代码只写符号与命令                                                  |
 | vendor 上游（同步 / patch） | `just test` + `just lint` + `just build`；同步步骤见 [zephyr-upstream-sync](../skills/zephyr-upstream-sync/SKILL.md) |
 
 ## 装配期错误：能在装配前静态算的，不要留到装配期
