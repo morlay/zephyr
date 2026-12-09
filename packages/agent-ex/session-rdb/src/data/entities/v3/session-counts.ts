@@ -6,11 +6,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 export const sessionCounts = defineTable({
   name: "t_session_counts",
   columns: {
-    f_session_id: {
-      type: "text",
-      notNull: true,
-      references: { table: "t_sessions", column: "f_session_id", onDelete: "cascade" },
-    },
+    f_session_id: { type: "text", notNull: true },
     f_day: { type: "text", notNull: true },
     f_turns: { type: "integer", notNull: true, default: 0 },
     f_steps: { type: "integer", notNull: true, default: 0 },

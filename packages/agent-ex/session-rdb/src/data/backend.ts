@@ -111,7 +111,7 @@ export interface Backend {
   // fork 与撤回（rewind）都**不**走这里——它们不改变已发生过的消耗（见 ADR-fork不继承统计、ADR-撤回不回退统计）。
   refreshEventUsageFlags(eventIds: readonly string[]): Promise<void>;
 
-  // 删掉一个会话的汇总行（会话删除时；外键 CASCADE 之外再显式清一次）。
+  // 删掉一个会话的汇总行（会话删除时显式清；库里没有外键，没有任何级联可依赖）。
   deleteSessionStats(id: SessionId): Promise<void>;
 
   // 回收空间与统计（含 VACUUM）；不得在事务内执行。

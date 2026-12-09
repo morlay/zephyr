@@ -7,6 +7,8 @@ import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
 import { repairDerivations, type DerivationRepairReport } from "./consistency.ts";
+import { runOfflineMigrations } from "@morlay/zephyr-rdb";
+import { sessionMigrations } from "../data/store/migrations.ts";
 
 /** 运维动作要的端口：只碰后端、句柄账本与归档面。 */
 export interface MaintenanceDeps {
@@ -137,6 +139,15 @@ export function createMaintenance(deps: MaintenanceDeps) {
       }
       // 最后一个取消点：破坏性动作（删孤儿行、清表重建）起手之前。过了这里就一路跑到底。
       throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
+      // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
+      // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
+      const applied = await runOfflineMigrations(
+        deps.backend().database,
+        sessionMigrations(),
+      );
+      if (applied.length > 0) {
+        deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+      }
       const orphanSessions = await this.collectOrphanSessions();
       const orphanEvents = await deps.backend().collectOrphans();
       const rebuiltSessions = await deps.backend().rebuildAllStats();

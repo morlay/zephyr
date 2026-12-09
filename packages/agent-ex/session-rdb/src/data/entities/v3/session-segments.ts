@@ -8,11 +8,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 export const sessionSegments = defineTable({
   name: "t_session_segments",
   columns: {
-    f_session_id: {
-      type: "text",
-      notNull: true,
-      references: { table: "t_sessions", column: "f_session_id", onDelete: "cascade" },
-    },
+    f_session_id: { type: "text", notNull: true },
     // 会话内单调，从 0 起。
     f_segment_id: { type: "integer", notNull: true },
     f_start_seq: { type: "integer", notNull: true },

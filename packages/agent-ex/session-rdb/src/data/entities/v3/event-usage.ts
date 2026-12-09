@@ -6,11 +6,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 export const eventUsage = defineTable({
   name: "t_event_usage",
   columns: {
-    f_event_id: {
-      type: "text",
-      primaryKey: true,
-      references: { table: "t_events", column: "f_event_id", onDelete: "cascade" },
-    },
+    f_event_id: { type: "text", primaryKey: true },
     // 毫秒时间戳：SQLite 的 integer 是 64 位，PG 的 integer 只有 int4（21 亿上限）——必须是 bigint。
     f_created_at: { type: "bigint", notNull: true },
     // host 本地日 `YYYY-MM-DD`（与统计桶的 localtime 口径一致）。
