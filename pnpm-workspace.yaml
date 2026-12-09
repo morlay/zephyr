@@ -86,6 +86,15 @@ catalog:
   entries:
     "@testing-library/dom": "^10.4.2"
     "@testing-library/react": "^16.3.3"
+    # OTel 的版本**以本仓为准**（同一条 2.x 线，单一 core）：
+    # logs 已转正到 3.x，但 trace 的 3.x 未发布，混代会在运行时并存两份 core。
+    "@opentelemetry/api": "1.9.1"
+    "@opentelemetry/api-logs": "0.223.2"
+    "@opentelemetry/context-async-hooks": "2.12.1"
+    "@opentelemetry/core": "2.12.1"
+    "@opentelemetry/resources": "2.12.1"
+    "@opentelemetry/sdk-logs": "0.223.2"
+    "@opentelemetry/sdk-trace-node": "2.12.1"
     "@types/node": "^26.6.11"
     "@oxc-node/core": ^1.0.4
     "@oxc-project/runtime": ^0.162.0
