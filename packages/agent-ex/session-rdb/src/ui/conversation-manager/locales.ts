@@ -130,7 +130,7 @@ export const zh = {
   "organize.cancel": "取消整理",
   "organize.confirmTitle": "整理数据",
   "organize.confirmDescription":
-    "会先停掉正在运行的 agent，再回收孤儿数据、重算统计、跑离线迁移并压缩库；百万行级的库要几分钟，压缩阶段不能取消（取消整理只在它起手前生效）。",
+    "会先停掉正在运行的 agent，再回收孤儿数据、重算统计并压缩库；百万行级的库要几分钟，压缩阶段不能取消（取消整理只在它起手前生效）。",
   "organize.confirmAccept": "开始整理",
   organized:
     "整理完成：停掉 {stoppedAgents} 个 agent，回收孤儿会话 {orphanSessions} 条、孤儿事件 {orphanEvents} 条，重算 {rebuiltSessions} 个会话。",
@@ -286,7 +286,7 @@ export const en = {
   "organize.cancel": "Cancel organize",
   "organize.confirmTitle": "Organize data",
   "organize.confirmDescription":
-    "Stops running agents first, then reclaims orphans, rebuilds stats, runs offline migrations and compacts the database; a multi-million-row database takes several minutes, and cancelling only works before it starts.",
+    "Stops running agents first, then reclaims orphans, rebuilds stats and compacts the database; a multi-million-row database takes several minutes, and cancelling only works before it starts.",
   "organize.confirmAccept": "Start organizing",
   organized:
     "Organized: stopped {stoppedAgents} agent(s), reclaimed {orphanSessions} orphan session(s) and {orphanEvents} orphan event(s), rebuilt {rebuiltSessions} session(s).",

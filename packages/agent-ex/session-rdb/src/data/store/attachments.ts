@@ -1,4 +1,4 @@
-// 附件引用索引（`t_attachment_refs`）：写路径记、事件删时跟着删、离线迁移回填、回收时读引用集。
+// 附件引用索引（`t_attachment_refs`）：写路径记、事件删时跟着删、打开时回填、回收时读引用集。
 //
 // 引用只在**事件载荷**里认：`{ type: \'image\' | \'file\', attachment: { attachmentId: \'sha256:<hex>\' } }`。
 // 别处出现的路径不算引用（不猜）；索引是派生数据——可以清空重建（回填就是它的 rebuild）。
@@ -175,7 +175,7 @@ export async function countAttachmentRefs(rdb: Database): Promise<number> {
 }
 
 /**
- * 回填：老库没有索引，扫一遍带 `attachment` 的事件补出来（离线迁移，幂等）。
+ * 回填：老库没有索引，扫一遍带 `attachment` 的事件补出来（打开路径上的迁移，幂等）。
  *
  * 先用一条 `LIKE` 把「载荷里根本没有 attachment 字样」的行挡在 SQL 里（百万行里绝大多数是这种），
  * 再按主键分批读、分批插（绑定参数与内存都受控）；重跑靠主键冲突 `DO NOTHING` 续上。

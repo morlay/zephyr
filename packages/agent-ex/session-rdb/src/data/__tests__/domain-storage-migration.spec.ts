@@ -9,7 +9,6 @@ import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { makeRoot, removeRoot } from "../../__tests__/support/host.ts";
 import { numberOf } from "../../__tests__/support/sqlite.ts";
-import { sessionMigrations } from "../store/migrations.ts";
 
 const MIGRATION_ID = "20261209-domain-storage-shape";
 
@@ -50,6 +49,8 @@ function seedLegacyShape(path: string): void {
     db.prepare(
       "INSERT INTO t_sessions (f_session_id, f_version, f_created_at, f_incarnation, f_revision, f_head_sequence) VALUES ('s1', 3, 1, 'seed', 0, 2)",
     ).run();
+    // 模拟「这版构建第一次打开这个库」：账本清空，全部迁移都会跑。
+    db.exec("DELETE FROM t_schema_migrations");
   } finally {
     db.close();
   }
@@ -109,7 +110,7 @@ async function close(backend: Backend): Promise<void> {
 }
 
 describe("域存储换形状的搬移", () => {
-  test("打开库就搬：新形状能读到全部域数据，旧表行不删、结构版本仍是 3，待办只剩会话级", async () => {
+  test("打开库就搬：新形状能读到全部域数据，旧表删掉、结构版本写成 4", async () => {
     const path = await freshDatabase();
     seedLegacyShape(path);
     stampLegacyStructureVersion(path);
@@ -123,15 +124,13 @@ describe("域存储换形状的搬移", () => {
       expect(await backend.storage.listDomainRecords("workspace", ["workspaces"])).toHaveLength(1);
       expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({ migrated: true });
       expect(await backend.storage.readUnitVersion("workspace")).toBe(2);
-      // 旧表行一行没动：删旧表是「数据整理」收尾那一步的事。
-      expect(rowCount(path, "SELECT count(*) AS n FROM t_storage_records")).toBe(3);
-      expect(structureVersion(path), "打开不改写结构版本").toBe(3);
-      // 待办 warn 只剩会话级那几项（域迁移已在打开路径上跑完）。
-      const pending = warnings.filter((message) => message.includes("数据迁移待执行"));
-      expect(pending).toHaveLength(1);
-      expect(pending[0]).toContain("会话管理 → 数据整理");
-      const offline = sessionMigrations().filter((migration) => migration.offline === true);
-      expect(pending[0]).toContain(String(offline.length));
+      // 旧表在同一次打开里删掉，结构版本写成 4：打开即最终态。
+      expect(tableExists(path, "t_storage_records"), "旧表删掉了").toBe(false);
+      expect(tableExists(path, "t_storage_units"), "旧表删掉了").toBe(false);
+      expect(tableExists(path, "t_session_projcache_row"), "旧表删掉了").toBe(false);
+      expect(structureVersion(path), "迁移收尾写成 4").toBe(4);
+      // 没有「待办迁移」warn：清单里已经没有离线迁移。
+      expect(warnings.filter((message) => message.includes("数据迁移待执行"))).toEqual([]);
     } finally {
       await close(backend);
     }
@@ -163,8 +162,8 @@ describe("域存储换形状的搬移", () => {
       // 版本戳一起搬（旧 `t_storage_units` → `units`）。
       expect(await backend.storage.readUnitVersion("workspace")).toBe(2);
 
-      // 旧表不删（删旧表是收口那一步的事）：搬完之后旧行还在原处。
-      expect(rowCount(path, "SELECT count(*) AS n FROM t_storage_records")).toBe(3);
+      // 旧表在收尾那一步删掉了（搬完之后才删）。
+      expect(tableExists(path, "t_storage_records")).toBe(false);
     } finally {
       await close(backend);
     }

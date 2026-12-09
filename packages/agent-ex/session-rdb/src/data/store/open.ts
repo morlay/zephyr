@@ -118,32 +118,27 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
     //（旧版本 / 别人的库被拒时，连表与版本戳都不该出现）。
     let storeId: string | undefined;
     await inWrite(async (scoped) => {
-      // 库身份是事务的第一步：初始化失败时连身份戳也不留在库里。它同时交回**打开时读到的结构版本**
-      // （0 = 新库刚认领，3 = 旧结构待迁移，4 = 已迁移）：后面据此判断「有没有待办的数据迁移」。
-      const structureVersion = await claimLibrary(scoped, config);
+      // 库身份是事务的第一步：初始化失败时连身份戳也不留在库里。
+      await claimLibrary(scoped, config);
       // 结构对齐由 `runMigrations` 自己做（它还多管迁移账本）：这里只取它交回的漂移。
-      const { drift, pendingOffline } = await runMigrations(scoped, {
+      const { drift } = await runMigrations(scoped, {
         catalog,
-        // 启动前提的域迁移在打开路径上跑，它们的 warn（合并了哪些文档 / 补了哪些 id）要接到日志面：
+        // 迁移全部在打开路径上跑，它们的 warn（合并了哪些文档 / 补了哪些 id）要接到日志面：
         // 对账会删掉重复文档，用户得在日志里看得到「搬了什么」。
         migrations: sessionMigrations(config.warn === undefined ? {} : { warn: config.warn }),
       });
       // 域表（`u_<unit>_<table>`）是打开域时按声明建的，不是结构漂移：判据是 `units` 里真有这个 unit。
       // 只按 `u_` 前缀排除会把「别人手工建的表」一起放过，所以这里读一次已声明的域名。
-      warnManualDrift(drift, config.warn, await declaredUnitNames(scoped));
-      // 启动前提的数据迁移（域存储形状 / 旧语义表 / workspace 域自洽）已经由上面的 `runMigrations`
-      // 在同一个打开事务里跑完——域数据要在 storage 域第一次 open 之前就位，否则 workspace 的启动
-      // 校验会直接把服务拦下来。剩下的**会话级**搬移（分钟级）不在打开路径上跑：这里只把待办记
-      // 一条 warn 指路，库照常可用。
-      // 只在「还没迁到当前结构版本」时提示（`4` = 已迁移、新库刚认领）：文案不带迁移 id，
-      // 用户要的是去处，不是内部编号（见 designs/20261209-结构迁移与版本 的边界）。
-      if (pendingOffline.length > 0 && structureVersion !== 0 && structureVersion !== SCHEMA_VERSION) {
-        config.warn?.(
-          "session-rdb: 有 " +
-            String(pendingOffline.length) +
-            " 项数据迁移待执行，请到「会话管理 → 数据整理」执行。",
-        );
-      }
+      // 漂移清单是迁移**之前**算的：收尾那条迁移会删掉 v3 旧表，已被删掉的表不该再报 orphan。
+      const objects = new Set(await scoped.objectNames());
+      warnManualDrift(
+        drift.filter((entry) => objects.has(entry.table)),
+        config.warn,
+        await declaredUnitNames(scoped),
+      );
+      // 迁移全部由上面的 `runMigrations` 在打开事务里跑完——读路径假定表结构与派生数据已经是最终
+      // 形状（workspace 的启动校验尤其如此）。升级后的第一次打开要等迁移跑完（大库分钟级），之后
+      // 由账本跳过；中途失败则整条回滚、不记账，下次打开重试。
       // 结构对齐只「增」不删：定义之外、与某份保留索引等价的索引在这里收掉（历史版本的第二份索引）。
       // 每次打开都收敛（幂等）：它影响的是每次写事件的成本，不是一次性的结构升级。
       const dropped = await dropRedundantIndexes(scoped);
@@ -243,15 +238,15 @@ async function fileIdentity(path: string, storeId: string): Promise<string> {
 // 唯一例外是本仓更早版本写的旧身份（0x44534850 "DSHP"）：那是**自己的旧库**，就地升级，
 // 不要求用户删库；其它不认识的 id 照样拒绝。
 //
-// **打开不改写结构版本**：`3`（旧结构，可读、会话级数据迁移待执行）与 `4`（已迁移）都由迁移推进
-// （启动前提的在打开路径上，会话级的离线），打开只判「读不读得动」，读得动就照常开。
+// **认领不改写结构版本**：`3`（旧结构，可读、迁移待跑）与 `4`（已迁移）都由打开路径上的迁移推进
+// （收尾那一步写 4），这里只判「读不读得动」，读得动就照常开。
 // 为什么不在这里把「身份版本」提前升到 4：两个方言的
 // 身份版本与结构版本是**同一格**（SQLite 的 `user_version`、PostgreSQL 的 schema 注释里那一位，见
 // `zephyr-rdb` 的 `database/identity.ts`），提前升就等于提前宣布「已迁移」。
 async function claimLibrary(database: Database, config: BackendConfig): Promise<number> {
   const identity: LibraryIdentity = { name: SESSION_LIBRARY_NAME, version: SCHEMA_VERSION };
   const where = config.type === "sqlite" ? config.path : config.connectionString;
-  // 打开时读到的结构版本（新库 / 未认领的库是 0）：调用方据此判断「有没有待办的数据迁移」。
+  // 打开时读到的结构版本（新库 / 未认领的库是 0）：只用于兼容性判定与认领时还原。
   let structureVersion = 0;
   if (config.type === "sqlite") {
     // 结构版本不是库身份：没写过身份的库也可能带着一个我们不认识的结构版本。
@@ -288,8 +283,8 @@ async function claimLibrary(database: Database, config: BackendConfig): Promise<
   const storedApplicationId = applicationIdOfFingerprint(stored.fingerprint);
   const storedKind = classifyStoredApplicationId(storedApplicationId);
   if (storedKind === "current" && stored.version === identity.version) return structureVersion;
-  // 同一个库、更早但**可读**的结构版本（首次整理之前就是这一支）：照常打开，**一个字节都不写**。
-  // 结构版本 4 由离线迁移收尾时写（`legacy-tables.ts`），打开只提示待办。
+  // 同一个库、更早但**可读**的结构版本（旧版本构建留下的库就是这一支）：照常打开，**一个字节都不写**；
+  // 结构版本 4 由随后的迁移收尾写（`legacy-tables.ts`）。
   if (storedKind === "current" && isReadableSchemaVersion(stored.version)) return structureVersion;
   if (config.type === "sqlite") {
     // 本库更早版本写的旧身份：就地认领成当前指纹。结构版本保持打开时读到的那个值——

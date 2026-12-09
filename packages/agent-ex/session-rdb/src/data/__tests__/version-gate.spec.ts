@@ -75,12 +75,14 @@ async function open(path: string, warnings: string[] = []): Promise<void> {
 }
 
 describe("结构版本的打开口径", () => {
-  test("v3 库（user_version = 3）能打开：版本仍是 3、旧表还在、只有一条指路 warn", async () => {
+  test("v3 库（user_version = 3）能打开：打开时跑完迁移并写成 4、旧表删掉", async () => {
     const path = await currentDatabase();
     const db = new DatabaseSync(path);
     try {
       // 上一版留下的库：结构版本 3 + 一张 v3 才有的表（它仍是结构漂移，那一侧的口径归 schema-drift.spec）。
       db.exec("CREATE TABLE \"t_storage_records\" (\"f_domain\" TEXT NOT NULL, \"f_table\" TEXT NOT NULL, \"f_key\" TEXT NOT NULL, \"f_value\" TEXT NOT NULL)");
+      // 模拟「这版构建第一次打开这个库」：账本清空，迁移收尾才会真的跑。
+      db.exec("DELETE FROM t_schema_migrations");
     } finally {
       db.close();
     }
@@ -89,14 +91,10 @@ describe("结构版本的打开口径", () => {
     const warnings: string[] = [];
     await open(path, warnings);
 
-    // 待办提示一条，指路到「数据整理」，不带迁移 id（设计「边界」：文案要指路、不带技术 id）。
-    const pending = warnings.filter((message) => message.includes("数据迁移待执行"));
-    expect(pending).toHaveLength(1);
-    expect(pending[0]).toContain("会话管理 → 数据整理");
-    expect(pending[0]).not.toMatch(/20\d{6}/u);
-    // 打开不改写结构版本，旧表也不动。
-    expect(structureVersion(path)).toBe(3);
-    expect(tableExists(path, "t_storage_records")).toBe(true);
+    // 打开即最终态：迁移收尾把旧表删掉、写成 4，没有待办也没有漂移。
+    expect(structureVersion(path)).toBe(4);
+    expect(tableExists(path, "t_storage_records"), "旧表删掉了").toBe(false);
+    expect(warnings).toEqual([]);
   });
 
   test("同一份库改成 user_version = 4 再打开：没有任何 warn", async () => {

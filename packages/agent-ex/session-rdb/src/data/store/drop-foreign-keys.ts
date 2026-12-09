@@ -4,8 +4,8 @@
 // 但历史库的表定义文本里还留着 `REFERENCES`——SQLite 只能在建表时内联外键，摘掉它必须重建表；
 // PostgreSQL 是命名约束，`DROP CONSTRAINT` 即可。
 //
-// 为什么是 `offline: true` 的迁移：`t_events` / `t_session_events` 是百万行级，重建是分钟级动作，
-// 不能挂在打开库的同步路径上；由 `sessionAdmin/organize`（已经要求没有运行中会话）显式执行。
+// **在打开路径上跑**：表结构必须在任何读写之前定稿，半迁移的库会带着外键写下去。代价是一次性的：
+// `t_events` / `t_session_events` 是百万行级，重建是分钟级动作，升级后的第一次打开会慢。
 import {
   createIndexSql,
   createTableSql,

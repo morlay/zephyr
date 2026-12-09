@@ -191,7 +191,7 @@ export interface SessionLibraryStatusValue {
   readonly schemaVersion: number;
   // 当前构建期望的结构版本。
   readonly expectedSchemaVersion: number;
-  // 账本里没有的离线迁移条数。
+  // 账本里没有的离线迁移条数（当前清单里没有离线项，恒 0；入口留给兜底）。
   readonly pendingMigrations: number;
   // 有事件、但回合表为空的会话数（= 「历史会话还没建索引」）。
   readonly unmigratedSessions: number;

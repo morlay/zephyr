@@ -363,8 +363,8 @@ describe("sessionAdmin 组", () => {
       reclaimableBytes?: number;
     }>(await entry.handlers.invoke("sessionAdmin/libraryStatus", {}));
 
-    // 库是新的（结构已对齐、离线迁移还没跑）：待办 > 0；会话是本次刚建的，回合行已在 → 未建索引 0。
-    expect(status.pendingMigrations).toBeGreaterThan(0);
+    // 迁移都在打开时跑完（清单里没有离线迁移）：待办 0；会话是本次刚建的，回合行已在 → 未建索引 0。
+    expect(status.pendingMigrations).toBe(0);
     expect(status.unmigratedSessions).toBe(0);
     expect(status.expectedSchemaVersion).toBe(status.schemaVersion);
     expect(typeof status.vacuumRecommended).toBe("boolean");

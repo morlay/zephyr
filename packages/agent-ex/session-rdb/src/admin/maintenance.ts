@@ -260,8 +260,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
           return value;
         };
         try {
-          // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
-          // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
+          // 迁移现在全部在打开路径上跑完，这一步通常没有待办（保留离线入口：将来真有「不能挂启动」的
+          // 分钟级迁移时，organize 仍要求「没有运行中会话」，是唯一允许在那时改结构的入口）。
           const applied = await step(
             "migrations",
             "迁移",
