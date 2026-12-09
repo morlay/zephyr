@@ -18,9 +18,11 @@ import type {
   SessionPersistenceOpenOptions,
   SessionPersistenceStatOptions,
 } from "@morlay/dsh-session-persistence/contract";
-import type { Condition } from "@morlay/zephyr-rdb";
+import type { Condition, Database } from "@morlay/zephyr-rdb";
 import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Logger } from "@morlay/zephyr";
+import { isLogger, Logger as StructuredLogger } from "@morlay/zephyr-log";
+import { observedDatabase } from "./observed-database.ts";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionEvents } from "@morlay/dsh-session/contract";
 import type { Backend, EventRow, SessionRow } from "../backend.ts";
@@ -77,6 +79,9 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
   protected readonly sessions = inject(Sessions);
 
   protected readonly logger = inject(Logger);
+
+  /** 结构化日志面（装配给了就用；构造期是占位符，见 `isLogger`）。 */
+  private readonly structuredProvided = inject.optional(StructuredLogger);
 
   // 会话的生命周期事件：挂在字段上，装配时由框架接上本行 ctx。
   readonly created$ = new SessionCreated();
@@ -356,12 +361,32 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     this.storeIdentity = this.backendState.storeIdentity;
   }
 
+  /**
+   * 结构化日志面；装配没装时是 `undefined`（DB 观测退化成什么都不记）。
+   * @returns 日志面或 `undefined`。
+   */
+  private get structured(): StructuredLogger | undefined {
+    return isLogger(this.structuredProvided) ? this.structuredProvided : undefined;
+  }
+
+  /**
+   * 库的观察层：装了日志面就包一层（开关归装配），没装就原样返回。
+   * @param database - 刚打开的库。
+   * @returns 同一接口的库（可能被包了一层）。
+   */
+  private observed(database: Database): Database {
+    const logger = this.structured;
+    return logger === undefined ? database : observedDatabase(database, logger);
+  }
+
   protected backendConfig(): BackendConfig {
     if (this.config.type === "postgres") {
       return {
         type: "postgres",
         connectionString: this.config.connectionString,
         ...(this.config.schema === undefined ? {} : { schema: this.config.schema }),
+        decorate: (database) => this.observed(database),
+        warn: (message) => this.logger.warn(message),
       };
     }
     return {
@@ -369,6 +394,8 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       path: this.config.path ?? join(this.appEnv.values.dataDir, "sessions", "sessions.sqlite"),
       journalMode: this.config.journalMode ?? "wal",
       busyTimeout: this.config.busyTimeout ?? DEFAULT_BUSY_TIMEOUT_MS,
+      decorate: (database) => this.observed(database),
+      warn: (message) => this.logger.warn(message),
     };
   }
 

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openRdbBackend } from "@morlay/session-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
-import { onTestFinished, vi } from "vitest";
+import { onTestFinished } from "vitest";
 import { makeRoot, removeRoot } from "../../__tests__/support/host.ts";
 import { rowsOf, textOf } from "../../__tests__/support/sqlite.ts";
 
@@ -23,13 +23,9 @@ async function freshDatabase(): Promise<string> {
   return path;
 }
 
-// warn 是打开库这一层的对外信号（这一层没有注入 logger）：收 `console.warn` 的实参。
+// warn 是打开库这一层的对外端口（这一层不认识 logger）：装配把它接到日志面，判据自己收。
 function captureWarnings(): string[] {
-  const messages: string[] = [];
-  vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
-    messages.push(args.map((arg) => String(arg)).join(" "));
-  });
-  return messages;
+  return [];
 }
 
 // 只看漂移：打开库还会提示「离线迁移待办」（结构重建不在启动路径上），那不是漂移。
@@ -65,6 +61,7 @@ describe("打开库时的结构漂移", () => {
       path,
       journalMode: "wal",
       busyTimeout: 5000,
+      warn: (message) => warnings.push(message),
     });
     await backend.close();
 
@@ -101,6 +98,7 @@ describe("打开库时的结构漂移", () => {
       path,
       journalMode: "wal",
       busyTimeout: 5000,
+      warn: (message) => warnings.push(message),
     });
     await backend.close();
 

@@ -1,6 +1,6 @@
 import type { CatalogIndex } from "../catalog.ts";
 import type { Catalog, TableDef } from "../defs.ts";
-import type { Dialect, DialectName } from "../dialect.ts";
+import type { Dialect } from "../dialect.ts";
 import type { Fragment } from "../fragment.ts";
 import type { TableHandle } from "../table/handle.ts";
 import type { LibraryIdentity, StoredIdentity } from "./identity.ts";
@@ -70,21 +70,9 @@ export type OpenConfig =
       isolationLevel?: "read committed" | "repeatable read" | "serializable";
     };
 
-// 一条已执行语句的观测（日志 / 慢查询 / 耗时统计）。
-export interface QueryEvent {
-  readonly dialect: DialectName;
-  readonly sql: string;
-  readonly params: readonly unknown[];
-  readonly durationMs: number;
-  // 流式读实际消费的行数（非流式路径省略）。
-  readonly rows?: number;
-  readonly error?: unknown;
-}
-
 // 打开时可带 catalog、查询观测钩子与库身份（给 identity 时打开即校验：不符就拒绝）。
 export type OpenConfigWithCatalog<C extends Catalog = Catalog> = OpenConfig & {
   catalog?: C;
-  onQuery?: (event: QueryEvent) => void;
   identity?: LibraryIdentity;
 };
 

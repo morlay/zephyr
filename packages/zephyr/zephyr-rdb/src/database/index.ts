@@ -12,7 +12,6 @@ export type {
   ExecutorOptions,
   OpenConfig,
   OpenConfigWithCatalog,
-  QueryEvent,
   QueryOptions,
   SqlitePragmaName,
 } from "./types.ts";

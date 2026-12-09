@@ -12,7 +12,6 @@ import {
   union,
   value,
   withCtes,
-  type QueryEvent,
 } from "@morlay/zephyr-rdb";
 
 /**
@@ -39,7 +38,7 @@ const items = defineTable({
   },
 });
 
-describe("P1：join 变体 / CTE / UNION / 行锁 / 查询观测", () => {
+describe("P1：join 变体 / CTE / UNION / 行锁", () => {
   test("join 变体与别名、CTE、UNION 的 SQL 形状（两方言）", () => {
     const table = defineTable(items);
     const query = { table };
@@ -70,12 +69,10 @@ describe("P1：join 变体 / CTE / UNION / 行锁 / 查询观测", () => {
     expect(render(forUpdate({ skipLocked: true }), "postgres").text).toBe("FOR UPDATE SKIP LOCKED");
   });
 
-  test("实跑：join 别名、CTE、UNION、查询观测", async () => {
-    const events: QueryEvent[] = [];
+  test("实跑：join 别名、CTE、UNION", async () => {
     const database = await openDatabase({
       dialect: "sqlite",
       path: ":memory:",
-      onQuery: (event) => events.push(event),
     });
     try {
       await ensureSchema(database, [items]);
@@ -117,10 +114,6 @@ describe("P1：join 变体 / CTE / UNION / 行锁 / 查询观测", () => {
         ),
       );
       expect(new Set(merged.map((row) => row.id))).toEqual(new Set([1, 2]));
-
-      expect(events.length).toBeGreaterThan(0);
-      expect(events[0]).toMatchObject({ dialect: "sqlite" });
-      expect(typeof events[0]?.durationMs).toBe("number");
     } finally {
       await database.close();
     }

@@ -95,7 +95,6 @@ export {
   type Database,
   type LibraryIdentity,
   type OpenConfig,
-  type QueryEvent,
   type QueryOptions,
   type SqlitePragmaName,
   type StoredIdentity,

@@ -130,8 +130,8 @@ await database.setSqlitePragma("user_version", 4); // 写库身份（值只允�
 await database.explain(fragment('SELECT * FROM "t_sessions"')); // 计划行数组（方言原文）
 ```
 
-`openDatabase({ onQuery })` 观测每条语句：流式读在结束（完成、出错或提前 `break`）时发一条，带实际消费行数
-`rows` 与耗时。
+观测（耗时 / 语句 / 行数）不在这层做：`Database` 是接口，调用方在库外面**包一层**同接口的对象即可
+（session-rdb 的 `observedDatabase` 就是这么把语句接到日志与 traceId 上的），装不装由装配决定。
 
 ## 取消与关闭
 
