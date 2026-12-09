@@ -3,7 +3,7 @@
 // 为什么在通道级而不是每个 handler 里：`/api` 上的每条路都经这张表，一处计一次就够；分散到 handler
 // 里必然会漏掉「没有 handler」的那些路径（404、未注册的 upgrade），而它们恰恰是最常被问「慢在哪」的。
 //
-// 两个口径（都走 `Logger` 那一层，见设计 `20261205-日志统一到OTel日志语义.md`）：
+// 两个口径（都走 `Logger` 那一层，见 `@morlay/zephyr-log` 的设计 `20261205-日志统一到OTel日志语义.md`）：
 //   HTTP：一次请求**恰好一行**记录，`body: "http request"`，属性
 //         `http.request.method` / `url.path` / `http.response.status_code` / `duration_ms` /
 //         `first_byte_ms` / `http.response.body.size`；
@@ -11,11 +11,13 @@
 //
 // 首字节在**首次写出**（`writeHead` / `write` / `end`）时记，只在记第一次；`total` 在请求收尾
 // （`finish` / `close`）打，所以一行里两个数都全——一行也是刻意的：一行日志 = 一次请求。
+// 总耗时取自这次请求的 span（`Tracer.startSpan(...).end()`），日志在同一个 span 上下文里发；
+// 没装跨度面时退回本地时钟。
 // `first_byte_ms` 与 `duration_ms` 都是**自定义**属性（OTel 的时长属于 span，不在 logs semconv 内）。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { inject, Injectable } from "@morlay/zephyr";
-import { isLogging, Logger } from "./logger.service.ts";
+import { isLogger, isTracer, Logger, Tracer, type LogSeverity, type TaskSpan } from "@morlay/zephyr-log";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
 
 /** 响应体的一块（handler 直接写 res 时能给的那几种）。 */
@@ -70,20 +72,20 @@ function sizeOf(chunk: unknown): number {
 }
 
 /**
- * 状态码 → OTel 严重级别：5xx 是 ERROR（17）、4xx 是 WARN（13）、其余 INFO（9）。
+ * 状态码 → 级别：5xx 是 error、4xx 是 warn、其余 info。
  * @param status - HTTP 状态码。
- * @returns 严重级别。
+ * @returns 级别。
  */
-function severityOf(status: number): number {
-  if (status >= 500) return 17;
-  if (status >= 400) return 13;
-  return 9;
+function severityOf(status: number): LogSeverity {
+  if (status >= 500) return "error";
+  if (status >= 400) return "warn";
+  return "info";
 }
 
 /**
  * 值的形状判据：一个真的计时面。
  *
- * 同 `isLogging` 的理由：`inject.optional(ApiTiming)` 在构造期给的是占位符，真实例要等装配阶段换上。
+ * 同 `isLogger` 的理由：`inject.optional(ApiTiming)` 在构造期给的是占位符，真实例要等装配阶段换上。
  * @param value - `inject.optional(ApiTiming)` 拿到的值。
  * @returns 是不是可用的计时面。
  */
@@ -94,16 +96,28 @@ export function isApiTiming(value: unknown): value is ApiTiming {
 /** 通道级的首字节 / 首帧计时（默认开启：它只写一行日志，不改任何响应行为）。 */
 @Injectable()
 export class ApiTiming {
-  /** 结构化记录出口（装配给了就用装配那份；构造期拿到的是占位符，见 `isLogging`）。 */
+  /** 结构化日志面（装配给了就用装配那份；构造期拿到的是占位符，见 `isLogger`）。 */
   private readonly provided = inject.optional(Logger);
 
+  /** 跨度面（装配给了就用装配那份；构造期拿到的是占位符，见 `isTracer`）。 */
+  private readonly providedTracer = inject.optional(Tracer);
+
   /**
-   * 这条计时用的出口；装配没装 `logger` 那一行时是 `undefined`（那就只计时、不写日志）。
+   * 这条计时用的日志面；装配没装日志那一行时是 `undefined`（那就只计时、不写日志）。
    *
-   * **不自己造一份**：`Logger` 依赖 sdk-logs 的 provider（那是装配的事），伪造一份只会写出半截记录。
+   * **不自己造一份**：`Logger` 依赖接收侧（那是装配的事），伪造一份只会写出半截记录。
    */
   private get logger(): Logger | undefined {
-    return isLogging(this.provided) ? this.provided : undefined;
+    return isLogger(this.provided) ? this.provided : undefined;
+  }
+
+  /**
+   * 这次请求用的跨度；装配没装 `trace` 那一行时是 `undefined`（耗时就退回本地时钟）。
+   *
+   * **不自己造一份**：`Tracer` 依赖 provider（那是装配的事）。
+   */
+  private get tracer(): Tracer | undefined {
+    return isTracer(this.providedTracer) ? this.providedTracer : undefined;
   }
 
   /**
@@ -144,28 +158,34 @@ export class ApiTiming {
       bodyBytes += sizeOf(args[0]);
       return end(...args);
     };
+    // 一次请求一个手动 span：耗时由它算，日志在它的上下文里发（因此带 traceId/spanId）。
+    const span: TaskSpan | undefined = this.tracer?.startSpan("http request");
     let logged = false;
     const flush = (): void => {
       if (logged) return;
       logged = true;
-      const now = performance.now();
-      const first = firstByteAt === undefined ? now : firstByteAt;
-      const logger = this.logger;
-      if (logger === undefined) return;
-      const attributes = {
-        "http.request.method": method,
-        "url.path": path,
-        "http.response.status_code": res.statusCode,
-        // 自定义属性（见文件头）：总耗时与首字节各一格。
-        duration_ms: elapsedOf(startedAt, now),
-        first_byte_ms: elapsedOf(startedAt, first),
-        "http.response.body.size": bodyBytes,
+      /** @param durationMs - 这次请求的耗时（来自 span；没有跨度时用本地时钟）。 */
+      const emit = (durationMs: number): void => {
+        const logger = this.logger;
+        if (logger === undefined) return;
+        const first = firstByteAt === undefined ? performance.now() : firstByteAt;
+        const attributes = {
+          "http.request.method": method,
+          "url.path": path,
+          "http.response.status_code": res.statusCode,
+          // 自定义属性（见文件头）：总耗时（span 算的）与首字节各一格。
+          duration_ms: durationMs,
+          first_byte_ms: elapsedOf(startedAt, first),
+          "http.response.body.size": bodyBytes,
+        };
+        // 状态码决定级别：5xx 是 error、4xx 是 warn、其余 info（事件名落 OTLP 的 `eventName`）。
+        const severity = severityOf(res.statusCode);
+        if (severity === "error") logger.error("http request", attributes);
+        else if (severity === "warn") logger.warn("http request", attributes);
+        else logger.event("http request", attributes);
       };
-      // 状态码决定严重级别：5xx 是 error、4xx 是 warn、其余 info。
-      const severityNumber = severityOf(res.statusCode);
-      if (severityNumber >= 17) logger.error("http request", attributes);
-      else if (severityNumber >= 13) logger.warn("http request", attributes);
-      else logger.info("http request", attributes);
+      if (span === undefined) emit(elapsedOf(startedAt, performance.now()));
+      else span.end(emit);
     };
     // `finish` 正常收尾、`close` 连接断（客户端取消 / socket 出错）：两条都接，只打第一行。
     res.once("finish", flush);
@@ -190,7 +210,7 @@ export class ApiTiming {
     raw.write = (chunk: unknown, ...rest: unknown[]): boolean => {
       if (!logged) {
         logged = true;
-        this.logger?.info("mux first frame", {
+        this.logger?.event("mux first frame", {
           "url.path": path,
           // 同上：自定义的「首帧多久到」。
           duration_ms: elapsedOf(startedAt, performance.now()),

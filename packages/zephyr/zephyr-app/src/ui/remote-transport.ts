@@ -273,8 +273,7 @@ export function muxTransport(
       reconnectTimer = undefined;
       try {
         ensure();
-      } catch (error) {
-        console.debug("[remote] mux 重连失败，继续退避：", String(error));
+      } catch {
         scheduleReconnect();
       }
     }, delay);
@@ -288,20 +287,16 @@ export function muxTransport(
     const connection = connectionOf?.();
     if (connection?.openWebSocket !== undefined) {
       socket = connection.openWebSocket(MUX_PATH);
-      console.debug("[remote] mux 建连（工厂）readyState=", socket.readyState);
     } else {
       const base = typeof location === "undefined" ? "" : location.origin.replace(/^http/, "ws");
       const url = `${base}${MUX_PATH}`;
-      console.debug("[remote] mux 建连 %s", url);
       socket = new WebSocket(url);
-      console.debug("[remote] mux 建连完成 readyState=", socket.readyState);
     }
     // 这一代的 socket 句柄：`close` 只收自己那一代的在途调用（重连后的新调用不受影响）。
     const live = socket;
     live.addEventListener("close", () => {
       if (socket !== live) return;
       socket = undefined;
-      console.debug("[remote] mux 断开，在途流 %d", streams.size);
       failInFlight(new Error("remote 连接已断开：在途调用未完成（宿主重启或网络中断）"));
       // 换代由「新 socket 建起来」触发（`ClientConnection` 的 `open` 里铸代 + 广播 `connection/reset`），
       // 所以这里只要把新 socket 建起来，消费方就会在换代之后把流重开。
@@ -311,7 +306,6 @@ export function muxTransport(
       // 建起来了：退避归零、待跑的重连作废（这一代已经能用）。
       reconnectAttempt = 0;
       cancelReconnect();
-      console.debug("[remote] mux open，待发帧", queued.length);
       try {
         for (const text of queued.splice(0)) {
           if (typeof text !== "string" || text.length === 0) {
@@ -433,8 +427,7 @@ export function muxTransport(
     socket.addEventListener("error", () => {
       // 预期路径：socket 的错误事件里**没有可诊断的信息**（浏览器的 `ErrorEvent` 只给 type/timeStamp，
       // 原因按安全策略不给），后果由 `close` 那句"在途调用失败"交给调用方，宿主侧也有自己的日志。
-      // 所以这里只在调试级别留一行，不打整个事件对象（打出来是 4 行无用字段）。
-      console.debug("[remote] mux socket error（连接断了，在途调用由 close 收尾）");
+      // 不打整个事件对象（打出来是 4 行无用字段）：后果由 `close` 那句「在途调用失败」交给调用方。
     });
     // 连上之后补开 events 流（只开一次）。
     if (eventDeliver !== undefined || answerHandler !== undefined) openEvents();
@@ -451,8 +444,8 @@ export function muxTransport(
   const connectEventsSafe = (): void => {
     try {
       openEvents();
-    } catch (error) {
-      console.debug("[remote] 事件流建连失败（本次装配没有 socket 载体）：", String(error));
+    } catch {
+      // 本次装配没有 socket 载体：事件流建连失败不阻塞（重连由 mux 那边负责）。
     }
   };
 

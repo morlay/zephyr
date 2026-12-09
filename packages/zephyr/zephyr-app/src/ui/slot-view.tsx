@@ -137,10 +137,6 @@ export abstract class SlotViewBase implements OnInit {
         `@SlotView 的 ${this.constructor.name} 缺少 slotComponent：装饰器未生效（模块双实例？）`,
       );
     }
-    // 装配观测（debug 级别）：视图注册到哪个位置、位置是否已声明。
-    console.debug(
-      `[slot-view] ${this.constructor.name} → ${resolved.name}; entries=${this.slots.entries(resolved.name).length}`,
-    );
     // 包装组件渲染时要用这个实例：记在**这次装配**的表里（不是类的静态槽，跨装配会互相覆盖）。
     // 表只给装配期读（诊断 / 装配式登记）；渲染期由注册项的 inject face 把实例撒进 props。
     viewInstancesOf(this.slots).set(slotViewKeyOf(this.constructor), this);
@@ -158,8 +154,6 @@ export abstract class SlotViewBase implements OnInit {
     const children = childrenOf(this);
     const face = viewInstanceFace(this);
     const undo = this.slots.inject(resolved.name, () => {
-      // 注册真正落地的观测（`inject` 等位置声明就绪后才执行）。
-      console.debug(`[slot-view] registered ${resolved.name}`);
       // **inject face 无条件带**：它是包装组件拿到自己实例的唯一通道（与渲染器无关）。
       // 之前只在 `children` 存在时才带，于是没有子位置的视图永远拿不到实例——真机就是这么炸的。
       return registerAtRuntime(
