@@ -234,7 +234,7 @@ export class ConversationManagerController {
 
   private async exportZip(sessionId: string): Promise<void> {
     const value = exportValueOf(unwrapValue(await this.endpoint.export({ sessionId })));
-    if (value === undefined) return unusable("会话导出");
+    if (value === undefined) unusable("会话导出");
     downloadBlob(zipBlob(value.zip), value.filename);
   }
 
