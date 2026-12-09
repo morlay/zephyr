@@ -270,8 +270,9 @@ export class RdbBackend implements Backend {
     const source = rdb.dialect.tableName(links.name, rdb.schema);
     await links.insertFromSelect(
       ["f_session_id", "f_event_id", "f_sequence", "f_surface_op"],
+      // 不加 ORDER BY：桥接行的读序由 `(f_session_id, f_sequence)` 唯一索引决定，插入顺序不影响任何读法。
       raw(
-        `SELECT ?, f_event_id, f_sequence, f_surface_op FROM ${source} WHERE f_session_id = ? AND f_sequence < ? ORDER BY f_sequence`,
+        `SELECT ?, f_event_id, f_sequence, f_surface_op FROM ${source} WHERE f_session_id = ? AND f_sequence < ?`,
         [childId, parentId, length],
       ),
     );

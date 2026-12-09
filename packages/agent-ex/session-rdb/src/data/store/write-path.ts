@@ -107,7 +107,8 @@ export function createWritePath(deps: WritePathDeps) {
       deps.writeGuard.confirmHead(meta.id, confirmedHead);
       deps.tracker.materialized(meta.id);
       // 统计是派生表、按事件行重算（含共享的前缀），与「整理数据」的重建同一口径。
-      await this.rebuildSessionStats(meta.id);
+      // **不阻塞 fork**：它是派生数据，这里等它等于让一次派生多背一次全库聚合；统计页下次打开时它已在。
+      void this.rebuildSessionStats(meta.id);
     },
 
     async appendBatch(
