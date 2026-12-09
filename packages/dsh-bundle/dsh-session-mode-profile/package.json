@@ -61,5 +61,10 @@
     "type": "git",
     "url": "https://github.com/morlay/zephyr.git",
     "directory": "packages/dsh-bundle/dsh-session-mode-profile"
+  },
+  "devDependencies": {
+    "@morlay/session-mode": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^"
   }
 }

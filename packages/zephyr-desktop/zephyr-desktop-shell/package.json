@@ -59,6 +59,7 @@
     "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
+    "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-cli": "workspace:^",
     "@types/node": "^26.5.0",
     "vitest": "5.x"

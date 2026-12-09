@@ -47,6 +47,9 @@
     "@morlay/zephyr-app": "workspace:^"
   },
   "devDependencies": {
+    "@morlay/dsh-auth": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
     "vitest": "5.x"
   },
   "peerDependencies": {

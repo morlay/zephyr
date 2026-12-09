@@ -53,6 +53,10 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh-jobs": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
     "react": "catalog:",
     "vitest": "5.x"
   },

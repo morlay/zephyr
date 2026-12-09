@@ -37,6 +37,7 @@
   "devDependencies": {
     "@deepseek-ai/dsh-storage-domain": "workspace:^",
     "@deepseek-ai/dsh-storage-json": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
     "vitest": "5.x",
     "zod": "4.6.6"
   },

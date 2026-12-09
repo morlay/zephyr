@@ -46,6 +46,8 @@
     "@morlay/zephyr-app": "workspace:^"
   },
   "devDependencies": {
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
     "@testing-library/react": "^16.3.3",
     "vitest": "5.x"
   },

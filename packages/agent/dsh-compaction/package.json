@@ -34,11 +34,13 @@
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-command": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
-    "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^"
+    "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-compaction-basic": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
     "vitest": "5.x"
   },
   "peerDependencies": {
@@ -46,8 +48,7 @@
     "@deepseek-ai/dsh-compaction": "workspace:^",
     "@deepseek-ai/dsh-compaction-basic": "workspace:^",
     "@deepseek-ai/dsh-compaction-image-offload": "workspace:^",
-    "@deepseek-ai/dsh-compaction-tool-result-pruner": "workspace:^",
-    "@deepseek-ai/dsh-llm": "workspace:^"
+    "@deepseek-ai/dsh-compaction-tool-result-pruner": "workspace:^"
   },
   "engines": {
     "dsh": ">= 0.2.3-alpha.3 < 0.2.4"

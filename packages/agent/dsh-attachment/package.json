@@ -35,6 +35,7 @@
     "@morlay/zephyr-app": "workspace:^"
   },
   "devDependencies": {
+    "@morlay/zephyr": "workspace:^",
     "vitest": "5.x"
   },
   "peerDependencies": {

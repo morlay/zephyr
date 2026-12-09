@@ -46,6 +46,12 @@
     "@deepseek-ai/dsh-sandbox-local": "workspace:^",
     "@deepseek-ai/dsh-tool-testkit": "workspace:^",
     "@deepseek-ai/dsh-tools": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-fs": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/dsh-shell": "workspace:^",
+    "@morlay/dsh-subprocess": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
     "vitest": "5.x"
   },
   "peerDependencies": {

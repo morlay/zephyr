@@ -36,5 +36,10 @@
     "type": "git",
     "url": "https://github.com/morlay/zephyr.git",
     "directory": "packages/agent-ex/agent-use"
+  },
+  "peerDependencies": {},
+  "devDependencies": {
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/zephyr": "workspace:^"
   }
 }
