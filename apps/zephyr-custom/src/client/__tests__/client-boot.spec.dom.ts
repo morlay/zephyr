@@ -17,7 +17,7 @@ import {
   type App,
   type ProviderEntry,
 } from "@morlay/zephyr";
-import { ConfigForms, SidebarRightTabs } from "@morlay/zephyr-app/ui";
+import { ConfigForms, RemoteClient, SidebarRightTabs } from "@morlay/zephyr-app/ui";
 import { appClientProviders } from "../client.provide.ts";
 
 /**
@@ -26,21 +26,38 @@ import { appClientProviders } from "../client.provide.ts";
  * @returns 实现类名。
  */
 function implNameOf(entry: ProviderEntry): string {
-  const impl: unknown = typeof entry === "function" ? entry : "provide" in entry ? entry.provide : undefined;
+  const impl: unknown =
+    typeof entry === "function" ? entry : "provide" in entry ? entry.provide : undefined;
   return typeof impl === "function" ? impl.name : "";
+}
+
+/**
+ * 那个面上有没有这个函数（面是普通对象或 Proxy，只按属性读）。
+ * @param face - `remote.<组>` 的读数（可能缺失）。
+ * @param method - 方法名。
+ * @returns 是函数为 `true`。
+ */
+function probeHasMethod(face: unknown, method: string): boolean {
+  if (typeof face !== "object" || face === null) return false;
+  return typeof Reflect.get(face, method) === "function";
 }
 
 /**
  * 装一次真机清单，跑完所有 `onInit`，然后卸载。
  * @param label - 第几次（诊断用）。
- * @returns 装配后的行数、失败行、右栏页签 kind、cordis 服务名与 `configForms` 的实现类名。
+ * @returns 装配后的行数、失败行、右栏页签 kind、cordis 服务名、`configForms` 的实现类名与
+ * `remote.directoryPicker` 上挂到的方法（选文件夹那条路的面）。
  */
-async function bootOnce(label: string): Promise<{
+async function bootOnce(
+  label: string,
+  options: { readonly probePicker?: boolean } = {},
+): Promise<{
   readonly rows: number;
   readonly failed: string[];
   readonly tabKinds: readonly string[];
   readonly names: readonly string[];
   readonly formsClass: string;
+  readonly pickerMethods: readonly string[];
 }> {
   const base = appClientProviders();
   let app: App | undefined;
@@ -69,6 +86,15 @@ async function bootOnce(label: string): Promise<{
   const tabs = app.get(SidebarRightTabs).entries();
   const forms = app.get(ConfigForms);
   const formsClass = Object.getPrototypeOf(forms).constructor.name;
+  // `remote.<组>` 的面挂在 `RemoteClient` 实例上（`$mount` 之后才有）：探针固定读三个方法，
+  // 不靠属性枚举（面对象的可枚举性属于实现细节）。
+  const picker: unknown =
+    options.probePicker === true
+      ? Reflect.get(app.get(RemoteClient), "directoryPicker")
+      : undefined;
+  const pickerMethods = ["pick", "list", "createDirectory"].filter((method) =>
+    probeHasMethod(picker, method),
+  );
   await app.dispose();
   return {
     rows: snapshot.rows.length,
@@ -76,6 +102,7 @@ async function bootOnce(label: string): Promise<{
     tabKinds: tabs.map((entry) => entry.kind),
     names: snapshot.names,
     formsClass,
+    pickerMethods,
   };
 }
 
@@ -98,6 +125,15 @@ describe("真机浏览器半清单（appClientProviders）", () => {
     expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
     expect(booted.tabKinds).toContain("timeline");
     expect(booted.rows).toBeGreaterThan(50);
+  }, 180_000);
+
+  // 判据：`remote.directoryPicker` 那面挂上了 —— 上游 `ui-workspace` 的「选择文件夹」直接读它
+  // （`pickDirectory()` → `directoryPicker.pick()`）；没人挂时是 `undefined.pick`，点一下就是
+  // `Cannot read properties of undefined (reading 'pick')`。
+  test("directoryPicker 的客户端面挂上了（选文件夹的三个方法都在）", async () => {
+    const booted = await bootOnce("有 directoryPicker", { probePicker: true });
+    expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
+    expect(booted.pickerMethods).toEqual(["pick", "list", "createDirectory"]);
   }, 180_000);
 
   // 判据：**不装插件市场页**（本部署故意没有）：清单里不许有，装起来的行里也不许有。
