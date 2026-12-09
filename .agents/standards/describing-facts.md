@@ -47,9 +47,9 @@ grep -rnE "装配面要|装配面必须|由装配面|apps/|住在 @" packages/*/
 
 - **文件一律是 markdown 链接**：`[它是什么](相对路径)`——仓库根相对或文档相对都行，死链由 `just audit` 的
   「文档引用」判据守。跨包写全路径，包内可写相对路径。
-- **label 只说「它是什么」，不重复地址**：`[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)` ✅；
-  `[`rules.ts`](…)`、`[`src/schema.ts`](…)`、`[`AGENTS.md`](…)` ❌——把文件名或路径抄进 label 等于没写 label。
-  代码与配置文件目标同一条判据（`label-rewrite` / `label-rewrite-file`，都是 error）。
+- **label 只说「它是什么」，不重复地址**：[判据矩阵](../../devpackages/devkit/src/audit/rules.ts) ✅；
+  把文件名或路径抄进 label ❌（label 写成 `rules.ts` / `src/schema.ts` / `AGENTS.md` 这类都算违规，
+  等于没写 label）。代码与配置文件目标同一条判据（`label-rewrite` / `label-rewrite-file`，都是 error）。
 - **行内代码不承担文件引用**：反引号里的 `src/x.ts`、`domain.ts`、`x.contract.ts` 是**符号与示例**，
   既不是链接，也不是「这个文件必须存在」的断言——别拿它当存在性依据，也别为让它存在去改措辞。
 - **行号是债，能写文件名就别写行号**：要指到片段就链接到文件、正文说清小节名。
