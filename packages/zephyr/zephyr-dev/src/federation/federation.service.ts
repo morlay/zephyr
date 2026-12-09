@@ -242,11 +242,12 @@ export class FederationDefault extends Federation {
     }).catch((error: unknown) => {
       // 打包失败必须**看得见**：`bundle-skip` 只是结果，原因在这里。走 warn 会被日志级别吞掉，
       // 现象就变成「浏览器请求一个模块永远等不到响应」。
-      console.error(`[bundle-failed] ${name}@${version} root=${root}\n`, error);
+      this.logger.error("[bundle-failed] %s@%s root=%s", name, version, root);
+      this.logger.error(error);
       return undefined;
     });
     if (bundled === undefined) {
-      console.error(`[bundle-skip] ${name}@${version} root=${root} entry=${entry}\n`);
+      this.logger.warn("[bundle-skip] %s@%s root=%s entry=%s", name, version, root, entry);
       return false;
     }
     // 清单的键是**出口名**（`client`），值是 `<key>/client.js`。
@@ -254,11 +255,11 @@ export class FederationDefault extends Federation {
         bundled.files.has(candidate),
       );
     if (manifestKey === undefined) {
-      console.error(`[bundle-empty] ${name} files=[${[...bundled.files.keys()].join(",")}]\n`);
+      this.logger.warn("[bundle-empty] %s files=[%s]", name, [...bundled.files.keys()].join(","));
       return false;
     }
     const replied = await this.replyFile(key, manifestKey, req, res);
-    if (!replied) console.error(`[reply-miss] ${key} ${manifestKey}\n`);
+    if (!replied) this.logger.warn("[reply-miss] %s %s", key, manifestKey);
     return replied;
   }
 
@@ -384,7 +385,7 @@ export class FederationDefault extends Federation {
    */
   private miss(res: ServerResponse, req: IncomingMessage, detail: string): true {
     const message = `federation-miss: ${detail}`;
-    console.error(`${message}\n`);
+    this.logger.error(message);
     res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     res.end(req.method === "HEAD" ? undefined : `${message}\n`);
     return true;
