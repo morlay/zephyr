@@ -31,7 +31,10 @@ describe("观测数据面的 fork", () => {
     const events = view.snapshotEvents();
     const observed = observedSessionDataOf(
       { header: view.header, inheritedEventCount: view.inheritedEventCount, events: [...events] },
-      () => harness.app.get(SessionData),
+      {
+        sessionData: () => harness.app.get(SessionData),
+        persistence: () => harness.app.get(SessionPersistence),
+      },
     );
 
     const child = await observed.fork(SessionId("child"), { at: SessionSeq(5) });
@@ -54,13 +57,17 @@ describe("观测数据面的 fork", () => {
   });
 
   test("数据面缺席时原样抛上游的错误", async () => {
+    const harness = await start();
     const observed = observedSessionDataOf(
       {
         header: meta("no-service", "/work"),
         inheritedEventCount: SessionLogOffset(0),
         events: oneTurnLog(),
       },
-      () => undefined,
+      {
+        sessionData: () => undefined,
+        persistence: () => harness.app.get(SessionPersistence),
+      },
     );
 
     await expect(observed.fork(SessionId("child"), { at: SessionSeq(0) })).rejects.toThrow(

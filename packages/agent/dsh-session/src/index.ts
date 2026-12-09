@@ -18,7 +18,12 @@ export {
 // 只读会话的构造材料：上游 0.2.3 把 `Session.create(id, events, …)` 换成数据面（`SessionData`）构造，
 // 造 detached / 只读会话要自己把日志折成 `SessionData`（`checkSessionLog` 校验 + 数组实现）。
 // 两者都是宿主值面的纯值，扩展层与下游域的读面从包根取，不各自引上游。
-export { ArraySessionData, ReadonlyArraySessionData, buildForkCreation } from "@deepseek-ai/dsh-session-data";
+export {
+  appendInheritedSeedMarker,
+  ArraySessionData,
+  ReadonlyArraySessionData,
+  buildForkCreation,
+} from "@deepseek-ai/dsh-session-data";
 // `foldSurface` 已不在上游（`surface.ts` 只剩注释里提它）：这条转出随上游一起删。
 export {
   parseSessionFormatLogFilename,
