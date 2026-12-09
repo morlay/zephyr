@@ -9,7 +9,7 @@ docker compose -f tool/npr/compose.yml up -d   # 本地 registry（verdaccio，�
 just dsh up                                    # 构建 + 起（构建由 compose 负责）
 ```
 
-- **版本怎么取**：`DEEPSEEK_HARNESS_VERSION` 跟 [`mise.toml`](../../mise.toml) 的上游锁定版本；`ZEPHYR_VERSION`
+- **版本怎么取**：`DEEPSEEK_HARNESS_VERSION` 跟[版本锚点（mise.toml）](../../mise.toml)的上游锁定版本；`ZEPHYR_VERSION`
   是 `@morlay/*` 的发布版本（各包 `package.json` 的 `version`）。**先 dry-run，再决定发不发**——
   `just publish-npm --dry-run` 逐包打印「已发布（skip）/ 待发布（publish）」：43 行全 `skip` 就说明发布线
   就是当前 HEAD，**容器不必为它发新版本**；出现 `publish` 行才说明 HEAD 的包还没发布，那时要么退回

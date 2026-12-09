@@ -83,8 +83,8 @@ rg -n 'process\.env' packages/zephyr/zephyr/src packages/zephyr/zephyr-app/src -
 ```
 
 **③ 术语定义权**：本层定义的词（令牌、行、适配行、装配清单、运行模式……）只在
-[`packages/zephyr/zephyr/.agents/GLOSSARY.md`](./zephyr/.agents/GLOSSARY.md) 定义，
-别处引用不重定义。定义权地图见 [`.agents/GLOSSARY-MAP.md`](../../.agents/GLOSSARY-MAP.md)。
+[框架层的术语表](./zephyr/.agents/GLOSSARY.md) 定义，
+别处引用不重定义。定义权地图见 [定义权地图](../../.agents/GLOSSARY-MAP.md)。
 
 **④ 上游包唯一化的豁免是给本层的**：同一个上游包允许被本层多个包共用（`just audit` 的上游包
 唯一化判据对本层豁免）。**别为了让判据变绿去合并本层的包。**
@@ -98,7 +98,7 @@ just lint
 
 ## 记录
 
-层记录在 [`./.agents/`](./.agents/)，包级记录在各包的 `.agents/`。
-改这一层之前**先读** [`designs/20261113-框架层.md`](./.agents/designs/20261113-框架层.md)：
+层记录在[本层的记录树](./.agents/)，包级记录在各包的 `.agents/`。
+改这一层之前**先读** [框架层设计](./.agents/designs/20261113-框架层.md)：
 它写了七块各自拥有什么、不拥有什么、依赖箭头朝哪边 —— 那是这一层的边界原文。
 记录格式与 home 规则见[仓库根规则](../../AGENTS.md)，这里不重复。

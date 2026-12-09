@@ -54,8 +54,8 @@ rg -n 'without\(' apps/zephyr-custom/src -g '*.ts'
 
 ## 记录
 
-本层记录在 [`./.agents/`](./.agents/)；边界原文是 [`designs/20261113-扩展层.md`](./.agents/designs/20261113-扩展层.md)
-（四个扩展各拥有 / 不拥有什么、依赖箭头朝哪边）。包级记录：[`session-rdb/.agents/`](./session-rdb/.agents/)
-（`GLOSSARY.md` 定义编辑语义）· [`session-mode/.agents/`](./session-mode/.agents/) ·
-[`configurable-sandbox/.agents/`](./configurable-sandbox/.agents/)；`agent-use` 只有实现，不立记录树。
+本层记录在[本层的记录树](./.agents/)；边界原文是[扩展层设计](./.agents/designs/20261113-扩展层.md)
+（四个扩展各拥有 / 不拥有什么、依赖箭头朝哪边）。包级记录：[session-rdb 的记录](./session-rdb/.agents/)
+（`GLOSSARY.md` 定义编辑语义）· [session-mode 的记录](./session-mode/.agents/) ·
+[可配置沙箱的记录](./configurable-sandbox/.agents/)；`agent-use` 只有实现，不立记录树。
 记录格式与 home 规则见[仓库根规则](../../AGENTS.md)，这里不重复。

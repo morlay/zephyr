@@ -9,10 +9,10 @@
 
 | 规则                                                              | 位置                                           |
 | ----------------------------------------------------------------- | ---------------------------------------------- |
-| 类型语法 → zod（每种 TS 类型节点一种映射、修饰符、递归 `z.lazy`） | [`src/schema.ts`](../../src/schema.ts)         |
-| 方法面与产物文本（命名、格式、`cancellation`、`typeSymbol`）      | [`src/index.ts`](../../src/index.ts)           |
-| 包反射（JSDoc → description / summary / tags、成员签名）          | [`src/reflection.ts`](../../src/reflection.ts) |
-| AST 机械活（解析、遍历、JSDoc、位置）                             | [`src/ast.ts`](../../src/ast.ts)               |
+| 类型语法 → zod（每种 TS 类型节点一种映射、修饰符、递归 `z.lazy`） | [类型语法映射](../../src/schema.ts)         |
+| 方法面与产物文本（命名、格式、`cancellation`、`typeSymbol`）      | [方法面与产物文本](../../src/index.ts)           |
+| 包反射（JSDoc → description / summary / tags、成员签名）          | [包反射](../../src/reflection.ts) |
+| AST 机械活（解析、遍历、JSDoc、位置）                             | [AST 机械活](../../src/ast.ts)               |
 
 ## 两条边界
 

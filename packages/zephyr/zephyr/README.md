@@ -122,7 +122,7 @@ bootstrapApplication({
 
 公开接口（契约与令牌、注入、装配清单、Provider 与行、上游适配、装配入口、事件、静态依赖检查）见
 [`zephyr 的公开接口`](./.agents/designs/20261104-zephyr-是-cordis-plugin-的语法糖.md)；术语见
-[`./.agents/GLOSSARY.md`](./.agents/GLOSSARY.md)。
+[本包的术语表](./.agents/GLOSSARY.md)。
 
 ## 验证
 

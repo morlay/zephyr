@@ -26,8 +26,8 @@
 
 上游 timeline 在 `uiLanguage` getter 里读 `ctx.get("settings")?.describe({ redactSecrets: true })`（[上游真源](../../../../../vendor/deepseek-harness/packages/experimental/timeline/src/index.ts)）。
 这条读法就是当初的故障点（没 `describe` 时整个 turn 抛 `TypeError: describe is not a function`），钉它的用例在
-`dsh-setting` 的 [setting.spec.ts](../../../../agent/dsh-setting/src/__tests__/setting.spec.ts)（「按上游的读法读服务面」）与
-`dsh-timeline` 的 [timeline.spec.ts](../../../../agent/dsh-timeline/src/__tests__/timeline.spec.ts)（「上游按名字读设置面那条路走得通」）。
+`dsh-setting` 的 [按上游读法读 settings 服务面的用例](../../../../agent/dsh-setting/src/__tests__/setting.spec.ts)（「按上游的读法读服务面」）与
+`dsh-timeline` 的 [上游按名字读设置面的用例](../../../../agent/dsh-timeline/src/__tests__/timeline.spec.ts)（「上游按名字读设置面那条路走得通」）。
 
 ## 什么条件下重新考虑
 

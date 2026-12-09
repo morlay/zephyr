@@ -18,7 +18,7 @@ wire 契约对齐，两边互不 import。文件布局与面的总规则见
 
 ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，一个文件一个主类型：
 
-| 文件后缀              | 是什么                                                      | 例（[`dsh-command`](../../packages/agent/dsh-command/src/ui)） |
+| 文件后缀              | 是什么                                                      | 例（[命令域的 ui 面](../../packages/agent/dsh-command/src/ui)） |
 | --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
 | `<name>.service.ts`   | 有实现的跨行服务                                            | `command-ui.service.ts`                                        |
 | `<name>.store.ts`     | 状态：自己管，只 `inject` 契约                              | `command-palette.store.ts`                                     |
@@ -77,7 +77,7 @@ export class CommandEndpointDefault extends CommandsEndpoint {
   `@RemoteClientDecorator() class XEndpointClient extends XEndpoint` + `inject(RemoteClient)` +
   `onInit` 里 `this.remote.$mount(remoteDescriptorsOf(XEndpoint))`。
 - **契约写名字、实现不写**：`remoteGroupNameOf` / `remoteMethodsOf` 沿原型链取（
-  [`remote-decorators.ts`](../../packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts)）。
+  [装饰器的实现](../../packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts)）。
 - **流式方法标 `{ mode: "stream" }`**：注册走 `registerStream`；方法签名按实参个数分派
   （`follow(request, signal)` 与 `control(signal)` 两种），别一律塞 `(request, signal)`。
 - **请求形状住 endpoint 面**：`*Request` / `*Value` 与线上一致；上游按位置传标量时用
@@ -97,11 +97,11 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
 ```
 
 - **视图里没有 slot 字符串、没有 `slots.register`**：注册由 `SlotViewBase.onInit` 完成，位置由
-  `extends` 的类型决定（[`slot-view.tsx`](../../packages/zephyr/zephyr-app/src/ui/slot-view.tsx)）。
+  `extends` 的类型决定（[`SlotViewBase` 的实现](../../packages/zephyr/zephyr-app/src/ui/slot-view.tsx)）。
 - **子位置用位置类声明**：`protected readonly seats = [SomeSlot]`，渲染用 `this.child(SomeSlot)`；
   名字由位置类自己的 `@SlotProvider` 决定，视图不写名字。
 - **要带 `locale` / `priority` / `children` 的贡献用 `@Slot({...})` + `slotRegistrations()`**
-  （[`slot.decorator.ts`](../../packages/zephyr/zephyr-app/src/ui/slot.decorator.ts)），
+  （[`@Slot` 的实现](../../packages/zephyr/zephyr-app/src/ui/slot.decorator.ts)），
   那是 `@SlotView` 的加强形态，不是另一套机制。
 - **视图只组合、不写样式**：控件与样式从 `@morlay/zephyr-ui` 取；业务包不定义 `*.module.css`、
   不写 inline `style`（判据在该包规范）。
@@ -129,8 +129,8 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
   > 之前它是死页；`session-mode` 同样只有 guide 一条。
 - **判据形态**：每包一条 spec，两段分开断言（`tabs.entries()` 含 id；`tabs.face.guide()` 含 id），
   message 直接写「缺了意味着什么」，CI 红的那一眼就是诊断：
-  [`session-mode/panel-tab.spec.dom.ts`](../../packages/agent-ex/session-mode/src/ui/__tests__/panel-tab.spec.dom.ts)、
-  [`zephyr-desktop-panel/panel-tab.spec.dom.ts`](../../packages/zephyr-desktop/zephyr-desktop-panel/src/ui/__tests__/panel-tab.spec.dom.ts)。
+  [会话模式的 tab 判据](../../packages/agent-ex/session-mode/src/ui/__tests__/panel-tab.spec.dom.ts)、
+  [桌面面板的 tab 判据](../../packages/zephyr-desktop/zephyr-desktop-panel/src/ui/__tests__/panel-tab.spec.dom.ts)。
 - **`order` 分档**：上游占 10（files）/ 20（terminal）/ 30（browser），我们的页排其后（session-mode 40、
   桌面浏览器 50）。
 - **`kind` 是判别符，不是 id**：`kind` 不同的两个类型能共存；同一件事的两个实现要**区分 `title`**，
@@ -146,11 +146,11 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
   `ui-layout` 同步读 `ctx.theme`，所以装配面必须写成「真 `configForms` → 链 → `provideTheme()` →
   `provideLayout()`」（[zephyr-app 的 README](../../packages/zephyr/zephyr-app/README.md) 的「装配顺序」）。
   漏装 `provideTheme()` 时，`ClientChainRequiresTheme` 让错误报在链自己身上
-  （[`provide.ts`](../../packages/zephyr/zephyr-app/src/ui/provide.ts)）。
+  （[哨兵的实现](../../packages/zephyr/zephyr-app/src/ui/provide.ts)）。
 - **这个哨兵不是死代码**：它不导出、字段永不被读，删掉之后同样的错误会退回到
   「`layout` 缺 `theme`，不知道漏了哪个装配函数」。
 - **`apps/*` 只写清单**：`appClientProviders()` 里数组顺序即激活顺序，改动要在注释写明依赖理由
-  （[`client.provide.ts`](../../apps/zephyr-custom/src/client/client.provide.ts)）。
+  （[浏览器半的装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)）。
 
 ## 出口
 
@@ -161,7 +161,7 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
 
 ## 测试
 
-- **落点**：ui 面各目录下的 `__tests__/*.spec.dom.ts(x)`；环境由文件名声明（[`vitest.config.ts`](../../vitest.config.ts) 的 projects），不写 `@vitest-environment` 文件头；`cleanup` 由包级 `test` 的 auto fixture 负责，spec 里不写钩子。
+- **落点**：ui 面各目录下的 `__tests__/*.spec.dom.ts(x)`；环境由文件名声明（[收集规则](../../vitest.config.ts) 的 projects），不写 `@vitest-environment` 文件头；`cleanup` 由包级 `test` 的 auto fixture 负责，spec 里不写钩子。
 - **ui 的测试走全链路，不 mock 自己的东西**：`bootTwoSided({ createHost, createClient })`（真 host + 真 client，
   `clientWithTransport` 把 `LocalRemote` 接上）——被测对象是「视图 → client → wire → host」这条链，
   把 `Remote` 或自己的服务换成 fake 等于把被测对象换掉，装配与 wire 的问题一律测不出来。

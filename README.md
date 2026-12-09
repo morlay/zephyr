@@ -11,7 +11,7 @@ just build    # 全量构建
 just audit    # 结构性判据（依赖方向 / 契约守卫 / 文档引用 / 部署值读点）
 ```
 
-其它入口见 [`justfile`](justfile)（`just --list`）。本地起应用：`just custom dev`；打整装产物：`just custom build`。
+其它入口见 [命令入口](justfile)（`just --list`）。本地起应用：`just custom dev`；打整装产物：`just custom build`。
 
 ## 层与包
 

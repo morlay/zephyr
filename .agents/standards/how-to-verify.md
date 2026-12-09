@@ -1,7 +1,7 @@
 # 如何验证
 
-「验证过」= 有**最小充分**的证据，并且贴出真实输出。命令入口在根 [`justfile`](../../justfile)（`just --list`），
-版本见 [`mise.toml`](../../mise.toml)。判据不够时补证据，不靠"应该没问题"。
+「验证过」= 有**最小充分**的证据，并且贴出真实输出。命令入口在根 [命令入口](../../justfile)（`just --list`），
+版本见 [版本与工具链](../../mise.toml)。判据不够时补证据，不靠"应该没问题"。
 
 ## 证据矩阵
 
@@ -28,9 +28,9 @@
 
 | 要抓的错                                     | 静态算法                                | 已有判据                                                                                                                                           |
 | -------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 同名重复注册（`provide` 严格，第二次直接抛） | 算每个条目会 `provide` 的服务名，查重复 | [`apps/zephyr-custom/src/client/__tests__/assembly-duplicates.spec.ts`](../../apps/zephyr-custom/src/client/__tests__/assembly-duplicates.spec.ts) |
+| 同名重复注册（`provide` 严格，第二次直接抛） | 算每个条目会 `provide` 的服务名，查重复 | [撞名用例](../../apps/zephyr-custom/src/client/__tests__/assembly-duplicates.spec.ts) |
 | 清单缺提供者（依赖了没装的行）               | 算 `inject` 面 × 清单里提供的名字，求差 | `mountBundleAlone`（`@morlay/zephyr-app/testing`）                                                                                                 |
-| 形状能不能被两套接受                         | 拿**真**上游实现跑一次挂载/调用         | [`remote-descriptor-portability.spec.ts`](../../packages/zephyr/zephyr-app/src/__tests__/remote-descriptor-portability.spec.ts)                    |
+| 形状能不能被两套接受                         | 拿**真**上游实现跑一次挂载/调用         | [形状可移植的用例](../../packages/zephyr/zephyr-app/src/__tests__/remote-descriptor-portability.spec.ts)                    |
 
 算名字时要跳过两类条目（否则假红）：多值令牌；`InjectionToken` 造的纯令牌（`meta.value === true`）——
 后者是 `fromCordis(...)` 适配行，服务由上游插件按自己的名字发布，装配器不 `provide`（清单里二十多行都叫 `upstream`）。
@@ -40,7 +40,7 @@
 - **位置**：判据住在被测包——`packages/<family>/<pkg>/src/__tests__/`；浏览器半的用例住 ui 面各目录的
   `__tests__/`（框架 zephyr-app 的 ui 面另有自己的 `__tests__`）。**判据只下沉到能力层与扩展包**：
   `apps/*` 里没有必须绿的用例，那里的 spec 是自检（`just test` 会按收集规则收到，但它不是门禁）。
-  收集规则在 [`vitest.config.ts`](../../vitest.config.ts)：两层 project——`*.spec.dom.ts` / `*.spec.dom.tsx`
+  收集规则在 [收集规则](../../vitest.config.ts)：两层 project——`*.spec.dom.ts` / `*.spec.dom.tsx`
   走 `ui`（`happy-dom`），其余 `*.spec.ts` 走 `node`；排除 `node_modules` / `target` / `.scratch`。
 - **单测等待上限 3s**：`testTimeout: 3000`（同上）。要更长预算的用例显式给 `{ timeout }`——那是承认成本，
   不是放宽断言（跨域装配的包内用例给 180s 一类的显式预算，见能力层规范）。
@@ -183,15 +183,15 @@
 ## 交付与发布
 
 - **发布线（集合、形态、版本、通道、验收）的 home 是[设计 npm 发布线](../designs/20261118-npm发布线.md)**；这里只写验证入口。
-- **三条通道**：GitHub Packages 只走 CI——[`.github/workflows/release.yml`](../../.github/workflows/release.yml) 在
+- **三条通道**：GitHub Packages 只走 CI——[发布工作流](../../.github/workflows/release.yml) 在
   `main` / `next` 推送时自动发未发布的新版本；npmjs 只经本地 `just publish-npm`（[ADR-npmjs 发布走本地命令](../adrs/20261118-npmjs发布走本地命令.md)）。其他形式的 `pnpm publish` 一律禁止。
 - **本地模拟 registry 是默认地址**：`just publish-npm` 不带 `--registry` 时发到
-  [`tool/npr`](../../tool/npr/README.md) 的 verdaccio（`http://127.0.0.1:7677/`）——手滑跑一条只会发到本机。
+  [本地模拟 registry](../../tool/npr/README.md) 的 verdaccio（`http://127.0.0.1:7677/`）——手滑跑一条只会发到本机。
   **真发 npmjs 必须显式写地址**：`just publish-npm --registry https://registry.npmjs.org/`。
   演练：`docker compose -f tool/npr/compose.yml up -d` → `just publish-npm --dry-run` → `just publish-npm`；
   同名同版本换内容用 `--force-republish`（`unpublish --force` 再 `publish`，只对 loopback registry 开放，
   真 registry 上那是真删除）。
-- **registry 由 scope 映射兜底**：[`pnpm-workspace.yaml`](../../pnpm-workspace.yaml) 的 `registries` 把
+- **registry 由 scope 映射兜底**：[工作区配置](../../pnpm-workspace.yaml) 的 `registries` 把
   `@morlay` 指向本地；scope 级映射会盖掉命令行 `--registry`，所以 `publish.ts` 逐次用
   `--config.@morlay:registry=<url>` 覆盖。加通道或换地址时先确认这一条没被绕过。
 - **发布前先构建**：`just build`（清单、产物与声明树都在这一步；声明树不由人工先跑 `just dts`）；
@@ -273,7 +273,7 @@
 
 **换装时机**：`useTransport` 必须在**消费方激活之前**（清单顺序 = 激活顺序）。事后换会先建真 socket
 （`[remote] mux 建连`），且首个请求已走错路径。
-本仓的形态是 [`mock-host.ts`](../../packages/zephyr/zephyr-app/src/testing/mock-host.ts) 里的那一对（`MockHost` +
+本仓的形态是 [`MockHost` 那一对](../../packages/zephyr/zephyr-app/src/testing/mock-host.ts) 里的那一对（`MockHost` +
 `MockHostTransport`）：后者的 `onInit` 里 `this.remote.useTransport(mockTransport(host.handlers, host.streams))`，排在消费方之前即可。
 
 **白名单（接缝外侧的契约替身）**：`class FakeX extends X` 里只有**真正的外部 I/O** 可以留，其余一律按上面的判据清掉。
@@ -350,7 +350,7 @@
 | `just custom build` / 打包后的 app   | `packages/*/dist`                                                   | 比 `dist` 与源码的 mtime；`dist` 里读一眼实现（`rg '<函数名>' dist/*.mjs`）                                                                           |
 | `just custom dev`（vite dev server） | **源码实时编译，`dist` 不参与**                                     | **改了框架层 / 跨包代码就先重启 dev server**；再不行硬刷新（浏览器缓存旧 chunk，`?v=<hash>` 不变）                                                    |
 | 桌面端（`target/`）                  | 打包产物                                                            | 同第一行                                                                                                                                              |
-| `apps/dsh` 容器（发布线）            | registry 上发布的那份，装进 `target/.dsh/profiles/web/node_modules` | 比 tarball 与容器内文件的 `sha256`：**装过一次 entrypoint 就不再重装**，容器会一直跑旧内容（命令见 [`apps/dsh/README.md`](../../apps/dsh/README.md)） |
+| `apps/dsh` 容器（发布线）            | registry 上发布的那份，装进 `target/.dsh/profiles/web/node_modules` | 比 tarball 与容器内文件的 `sha256`：**装过一次 entrypoint 就不再重装**，容器会一直跑旧内容（命令见 [容器的命令](../../apps/dsh/README.md)） |
 
 **版本号不算判据**：本地 registry 允许同版本覆盖发布（`--force-republish`），新旧内容同名同版本（都叫 `0.2.0-alpha.0`）。**要比内容哈希，不要比版本号。**
 
@@ -415,7 +415,7 @@ git log -1                                                 # HEAD 是不是你�
 2. 还原后 `rg -n 'TEMP-REVERSE-CHECK' packages apps` 必须 **0**；
 3. 把「反向验证临时改了什么」写进提交信息 —— 否则下一个人分不清那次红是证据还是故障。
 
-实例：[`server-hmr.ts`](../../packages/zephyr/zephyr-dev/src/internal/server-hmr.ts) 的 `ServerHmr` 读 `MuxServer`
+实例：[`ServerHmr` 的实现](../../packages/zephyr/zephyr-dev/src/internal/server-hmr.ts) 的 `ServerHmr` 读 `MuxServer`
 （判定见 [写代码守什么](./how-to-write.md) 的 `inject.optional` 一节）。临时把 `onInit(ctx)` 改成不存 ctx ＝ 旧姿态，
 红在 **「传输层有在途调用时不许换树」**（`expected vi.fn() to not be called at all, but actually been called 1 times`），
 而不是红在装配报错上。

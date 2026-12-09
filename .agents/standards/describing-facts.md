@@ -5,8 +5,8 @@
 
 下面两类判据，一条已经做成工具，一条只能靠评审：
 
-- 相对链接必须可达 —— `just audit` 的「文档引用」（死链 / label 重写文件名 / 裸路径，规则在 [`docs-links.ts`](../../devpackages/devkit/src/audit/docs-links.ts)）；
-- `just <recipe>` 必须在根 [justfile](../../justfile) 里 —— 评审人工（文件与链接由上面的工具判据守）。
+- 相对链接必须可达 —— `just audit` 的「文档引用」（死链 / label 重写文件名 / 裸路径，规则在 [三条判据的实现](../../devpackages/devkit/src/audit/docs-links.ts)）；
+- `just <recipe>` 必须在根[命令入口](../../justfile)里 —— 评审人工（文件与链接由上面的工具判据守）。
 
 ## 一个描述只有一个真源
 
@@ -45,8 +45,11 @@ grep -rnE "装配面要|装配面必须|由装配面|apps/|住在 @" packages/*/
 
 ## 引用文件：写成链接，别写进行内代码
 
-- **文件一律是 markdown 链接**：`[文件名](相对路径)`——仓库根相对或文档相对都行，死链由 `just audit` 的
-  「文档引用」判据守。跨包写全路径，包内可写相对路径；**label 说清点进去得到什么**，不重写文件名。
+- **文件一律是 markdown 链接**：`[它是什么](相对路径)`——仓库根相对或文档相对都行，死链由 `just audit` 的
+  「文档引用」判据守。跨包写全路径，包内可写相对路径。
+- **label 只说「它是什么」，不重复地址**：`[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)` ✅；
+  `[`rules.ts`](…)`、`[`src/schema.ts`](…)`、`[`AGENTS.md`](…)` ❌——把文件名或路径抄进 label 等于没写 label。
+  代码与配置文件目标同一条判据（`label-rewrite` / `label-rewrite-file`，都是 error）。
 - **行内代码不承担文件引用**：反引号里的 `src/x.ts`、`domain.ts`、`x.contract.ts` 是**符号与示例**，
   既不是链接，也不是「这个文件必须存在」的断言——别拿它当存在性依据，也别为让它存在去改措辞。
 - **行号是债，能写文件名就别写行号**：要指到片段就链接到文件、正文说清小节名。

@@ -8,14 +8,13 @@
 //   ① dead-link          `[label](相对路径)` 的目标不存在 —— error
 //                        （`http(s)://` / `mailto:` / `#锚点` 跳过）
 //   ② label-rewrite      label 去掉反引号后等于目标的 basename / 目录名 —— error（文档与目录目标）
-//   ② label-rewrite-file 同一条命中落在**代码/配置文件**上 —— warn：只计数，下一轮定判据或豁免
+//   ② label-rewrite-file 同一条命中落在**代码/配置文件**上 —— error（同一条判据；分两个名字只为报告能看清目标是什么）
 //   ③ bare-path          正文里裸着仓库内路径却没做成链接 —— error（存量 0，见下面的实测记录）
 //
-// **为什么 ② 分两档**：文档的 label 要说清「点进去能得到什么」（`[怎么验证](./how-to-verify.md)`），
-// 而 `[`rules.ts`](../../devpackages/devkit/src/audit/rules.ts)` 这类代码链接的 label 就是它指的那个文件
-// ——「就是这个文件」本身就是它能给的信息。全仓实测：文档/目录目标 62 处（本轮清零），代码/配置目标
-// 61 处（跨 40 份 adrs / standards 的记录正文，改它们要动别人域的措辞）。所以代码那半本轮只计数，
-// 不悄悄关掉：`just audit` 每次都会打出这个数。
+// **为什么 ② 一个判据两个名字**：文档目标报 `label-rewrite`、代码 / 配置目标报 `label-rewrite-file`，
+// 分名字只为了报告能一眼看出「命中的目标是什么」，判据完全相同：**label 要说清点进去得到什么，而不是重复
+// 目标的文件名或路径**（`[怎么验证](./how-to-verify.md)`、[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)）。
+// 两档都是 error，存量已清零——改代码/配置目标的 label 也要一并改，别把它当「代码链接可以写文件名」。
 //
 // **不做的事**（边界写清，免得下一轮顺手加一条没用例的死代码）：图片 `![](…)`、引用式链接 `[a][b]`、
 // HTML `<a href>` —— 记录树里一处都没有；真出现了再加（先量后立）。
@@ -36,8 +35,8 @@ export const DOC_RULES: Readonly<Record<DocRule, { mode: DocMode; summary: strin
     summary: "label 重写文件名（文档与目录链接：说清点进去能得到什么）",
   },
   "label-rewrite-file": {
-    mode: "warn",
-    summary: "同一命中落在代码 / 配置文件上（本轮只计数，下一轮定判据或豁免）",
+    mode: "error",
+    summary: "label 是代码 / 配置文件名（同一条判据：label 要说清它是什么）",
   },
   "bare-path": { mode: "error", summary: "裸路径（正文里的仓库内路径要做成链接）" },
 };
@@ -188,9 +187,10 @@ export function isCheckableTarget(target: string): boolean {
 /**
  * label 是不是在重写目标的名字。
  *
- * 三种命中（都是「把文件名当成了描述」）：等于 basename（`how-to-verify.md`）、等于去掉扩展名的
- * basename（`how-to-verify`）、等于目录名（`adrs`）。**说清「点进去得到什么」的 label 不会被命中**：
- * `[怎么验证](./how-to-verify.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)`。
+ * 四种命中（都是「把文件名 / 路径当成了描述」）：等于 basename（`how-to-verify.md`）、等于去掉扩展名的
+ * basename（`how-to-verify`）、等于目录名（`adrs`）、**等于或后缀重复目标路径**（`src/schema.ts`、
+ * `devpackages/AGENTS.md`）。**说清「点进去得到什么」的 label 不会被命中**：
+ * `[怎么验证](./how-to-verify.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)` / `[装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)`。
  *
  * label 里的反引号先去掉（`` [`AGENTS.md`](../AGENTS.md) `` 与 `[AGENTS.md](../AGENTS.md)` 是同一件事）。
  * 这条只管「命中了没有」；命中之后落在文档/目录上还是代码文件上，由调用方分档（见 `DOC_RULES`）。
@@ -208,6 +208,13 @@ export function rewrittenName(label: string, target: string): string | undefined
   if (clean === base) return base;
   const dot = base.lastIndexOf(".");
   if (dot > 0 && clean === base.slice(0, dot)) return base.slice(0, dot);
+  // 第四种：label 自己就是一段路径（`src/schema.ts`、`devpackages/AGENTS.md`）——比「等于文件名」更过分，
+  // 因为它把地址抄进了 label。比较时把 target 里的 `./` / `../` 段剥掉，只留有效路径。
+  const labelPath = clean.replace(/^(\.\.?\/)+/u, "");
+  if (labelPath.includes("/")) {
+    const effective = path.replace(/^(\.\.?\/)+/u, "");
+    if (effective === labelPath || effective.endsWith("/" + labelPath)) return clean;
+  }
   return undefined;
 }
 
@@ -285,7 +292,7 @@ function resolveTarget(root: string, here: string, path: string): string {
 }
 
 /**
- * 命中「label 重写文件名」之后落在哪一档：文档与目录是 error，代码 / 配置文件是 warn。
+ * 命中「label 重写文件名」之后落在哪一档：文档与目录报 `label-rewrite`，代码 / 配置文件报 `label-rewrite-file`。
  * @param kind 目标在盘上是什么。
  * @param path 目标路径（已去掉锚点）。
  */

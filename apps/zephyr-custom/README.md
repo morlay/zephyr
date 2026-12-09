@@ -2,9 +2,9 @@
 
 本仓的 MVP 部署面：`just custom dev` 起的就是它。
 
-- 装配清单：[`src/zephyr.provide.ts`](./src/zephyr.provide.ts)（`customProvidersOf(options)`，顺序即装配顺序）
-- 客户端清单：[`src/client/client.provide.ts`](./src/client/client.provide.ts)
-- 入口：[`src/server.ts`](./src/server.ts)（只交出清单；装配、HMR 护栏与退出码归 `zephyr` CLI）
+- 装配清单：[宿主清单](./src/zephyr.provide.ts)（`customProvidersOf(options)`，顺序即装配顺序）
+- 客户端清单：[浏览器半清单](./src/client/client.provide.ts)
+- 入口：[入口](./src/server.ts)（只交出清单；装配、HMR 护栏与退出码归 `zephyr` CLI）
 
 ## 依赖只留「应用自己用到的东西」
 
@@ -45,6 +45,6 @@
 just custom build   # 组装能构建：静态面 + 运行时闭包 + 入口产物
 ```
 
-另外看清单评审：对着 [`src/zephyr.provide.ts`](./src/zephyr.provide.ts) 与
-[`src/client/client.provide.ts`](./src/client/client.provide.ts) 逐段读——依赖方在前、替换与剔除成对。
+另外看清单评审：对着 [宿主清单](./src/zephyr.provide.ts) 与
+[浏览器半清单](./src/client/client.provide.ts) 逐段读——依赖方在前、替换与剔除成对。
 装配、渲染、wire 的行为判据归能力层与扩展包的 `__tests__`，不在本层重复。
