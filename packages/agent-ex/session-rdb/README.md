@@ -1,4 +1,4 @@
-# @morlay/better-session
+# @morlay/session-rdb
 
 会话的 RDB 持久化、分支数据面与就地编辑编排（宿主半）——替换官方 jsonl 落盘，并给
 编辑 / 重试 / 撤回 / 分叉一条统一的编排路径。
@@ -119,14 +119,14 @@ branch / usage 两个位子不跟着抄。
 
 | 出口         | 是什么                                                                                        |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| `.`          | 契约与默认实现（`SessionPersistenceRdb` / `SessionDerivedStateRdb` / `SessionEditorDefault`） |
-| `./endpoint` | 两组 remote 契约（`sessionEditor` / `sessionAdmin`）、两端共用的类型、分支原语与配平算法      |
+| `.`          | 契约与默认实现（`SessionPersistenceRdb` / `SessionDerivedStateRdb`） |
+| `./endpoint` | 一组 remote 契约（`sessionAdmin`）、两端共用的类型、分支原语与配平算法                      |
 | `./server`   | 宿主面装配函数（`provideBetterSession` / `provideSessionBalance`）与端点实现                  |
 | `./ui`       | 浏览器面的装配函数与实现                                                                      |
 
 ## 判据
 
-- 契约在 `src/contract`（进程内端口），remote 面在 `src/endpoint`，宿主实现在 `src/{data,admin,editor,storage}/**`、装配在 `src/server`；`src/` 根只有 `index.ts` / `cordis.ts`。
+- 契约在 `src/contract`（进程内端口），remote 面在 `src/endpoint`，宿主实现在 `src/{data,admin,storage}/**`、装配在 `src/server`；`src/` 根只有 `index.ts`。
 - 与 `@morlay/dsh-session-persistence` 的关系：那个包是**官方 jsonl 的适配**；本包是**替换实现**，
   只借它的 `SessionPersistence` 契约（同一个令牌，二选一），不重复它的行。边界与理由写在
   [RDB 复用边界与 Remote 端点形状](./.agents/designs/20261106-RDB复用边界与Remote端点形状.md)。
@@ -134,5 +134,5 @@ branch / usage 两个位子不跟着抄。
   跨包 `.module.css` 也过得了构建（实测 `devkit build --filter @morlay/session-rdb` 通过）。所以不再有
   「按上游原样复制一份」的目录：`src/ui/vendor/**` 已删，别再建。
 - 验证接缝与守护 spec 见 [怎么验证](./.agents/standards/how-to-verify.md)；
-  `pnpm exec vitest run packages/agent-ex/better-session` 与
-  `pnpm exec oxlint packages/agent-ex/better-session` 是这两条接缝的入口。
+  `pnpm exec vitest run packages/agent-ex/session-rdb` 与
+  `pnpm exec oxlint packages/agent-ex/session-rdb` 是这两条接缝的入口。

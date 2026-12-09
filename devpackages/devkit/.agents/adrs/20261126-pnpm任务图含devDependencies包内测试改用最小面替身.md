@@ -1,7 +1,7 @@
 # 包内测试不装别的域的真行，用最小面替身（pnpm 的任务图把 `devDependencies` 也算进拓扑）
 
 状态：已采纳——`dsh-shell` 的 `terminal-endpoints` 用例已按这条改成替身；`pnpm -r --filter './packages/*/*' exec node -e 0` 不再判环
-背景：`devkit audit`（内部 `pnpm -r --filter './packages/*/*' exec node audit/package-audit.ts`）曾以「没有任何包报告」失败，真正的错在 pnpm 那一侧——`Error: ERR_PNPM_TASK_CYCLE`（`packages/agent/dsh-sandbox#node → packages/agent/dsh-shell#node → …`）。机制：① `pnpm -r … exec` 按 workspace 依赖图给每个包排一个 `#node` 任务；② 那张图**含 `devDependencies`**（它要按 workspace 拓扑跑脚本，dev 与 prod 不区分）；③ 于是「生产依赖 A→B」+「B 的测试里装了 A 的真行（B 的 devDependencies→A）」就是双向边，pnpm 判环并**拒跑整个递归**；④ 递归零产出 → 汇总器读到空输入 → 判据报「没跑起来」（这条兜底是对的：空输入不许当全绿）。
+背景：`devkit audit`（当时内部走 `pnpm -r --filter './packages/*/*' exec node audit/package-audit.ts`，今天改成逐包自己 spawn）曾以「没有任何包报告」失败，真正的错在 pnpm 那一侧——`Error: ERR_PNPM_TASK_CYCLE`（`packages/agent/dsh-sandbox#node → packages/agent/dsh-shell#node → …`）。机制：① `pnpm -r … exec` 按 workspace 依赖图给每个包排一个 `#node` 任务；② 那张图**含 `devDependencies`**（它要按 workspace 拓扑跑脚本，dev 与 prod 不区分）；③ 于是「生产依赖 A→B」+「B 的测试里装了 A 的真行（B 的 devDependencies→A）」就是双向边，pnpm 判环并**拒跑整个递归**；④ 递归零产出 → 汇总器读到空输入 → 判据报「没跑起来」（这条兜底是对的：空输入不许当全绿）。
 
 ## 决定
 

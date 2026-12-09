@@ -10,7 +10,7 @@
 **本层的任何代码改动，都要先把「改动点」讲清楚，拿到 owner 确认后再动代码。**
 
 ```
-改哪个包    zephyr / zephyr-app / zephyr-ui / zephyr-dev / zephyr-cli / zephyr-rdb
+改哪个包    zephyr / zephyr-app / zephyr-ui / zephyr-dev / zephyr-cli / zephyr-rdb / zephyr-desktop-* / dsh-oxc-node
 改什么语义  哪个入口、哪个行为、为什么必须在这一层而不是上层
 谁受影响    上层哪些包、哪些装配依赖它
 ```

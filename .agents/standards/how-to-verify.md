@@ -38,7 +38,7 @@
 ## 测试落点
 
 - **位置**：判据住在被测包——`packages/<family>/<pkg>/src/__tests__/`；浏览器半的用例住 ui 面各目录的
-  `__tests__/`（框架 zephyr-app 的 client 面另有自己的 `__tests__`）。**判据只下沉到能力层与扩展包**：
+  `__tests__/`（框架 zephyr-app 的 ui 面另有自己的 `__tests__`）。**判据只下沉到能力层与扩展包**：
   `apps/*` 里没有必须绿的用例，那里的 spec 是自检（`just test` 会按收集规则收到，但它不是门禁）。
   收集规则在 [`vitest.config.ts`](../../vitest.config.ts)：两层 project——`*.spec.dom.ts` / `*.spec.dom.tsx`
   走 `ui`（`happy-dom`），其余 `*.spec.ts` 走 `node`；排除 `node_modules` / `target` / `.scratch`。
@@ -148,8 +148,8 @@
   - 文件级共享装配 → 测试内 `await bootTwoSided(...)`（自动 `dispose`），不再 `beforeAll` 起一次。
     **不用全局 `setupFiles`**：那与 `beforeAll` 是同一类隐式状态。也不用配置项替代（`unstubEnvs` 等），
     恢复逻辑归 fixture。
-- **测试入口只有一个**：spec 从 `@morlay/zephyr/testing`（或包级扩展的那份 `test`）取 `describe` / `test` / `expect`，
-  不直接 `import ... from "vitest"`。
+- **测试入口只有一个**：spec 从 `@morlay/zephyr/testing`（或包级扩展的那份 `test`）取 `describe` / `test` / `expect`；
+  `vi` / `onTestFinished` 这类 vitest 工具仍从 `vitest` 取，但断言与用例入口不直接 import。
 - **测试辅助只有两种形态，都在 testing 面**：
   - **fixture**：`@morlay/zephyr-app/testing` 的 `appEnv`（指向临时目录的 `AppEnv` 替身，结束自动删）；
     包级 `test` 上的 `auto: true` fixture（清理类）；
@@ -200,8 +200,8 @@
   `just publish-npm --dry-run` 先看包名、版本与 dist-tag。
 - **发布前验收的 registry**：`just verify-release` 的真装默认从本地模拟 registry 解析依赖（判据 9）；
   真发 npmjs 前用 `just verify-release --registry https://registry.npmjs.org/` 再验一次。
-- **`check` job 是唯一的质量门**：`just prepare` → `just lint` → `just test`（注入 `TEST_PG_URL`）→
-  `just build`。这四条与本地判据同一套命令。
+- **`check` job 是唯一的质量门**：`just prepare` → `just dts` → `just lint` → `just test`（注入 `TEST_PG_URL`）；
+  `publish` job 接着 `just prepare` → `just dts` → `just build` → `just publish`。与本地判据同一套命令。
 - **dist-tag 随版本号走**：稳定版 → `latest`；`-alpha.*` → `alpha`；其余预发布 → `next`；预发布绝不落 `latest`。
 - **bump 前确认版本号没被占用**：撞上已占用的号时表现为「提交了、包没更新」——改版本前先
   `pnpm view <pkg>@<新版本> version` 确认，或跳到未占用的号段。
@@ -392,9 +392,9 @@ git log -1                                                 # HEAD 是不是你�
 
 | 错误串                                              | 指向哪一层                                               | 该问的问题                                     | 出处                                                                                                                                                                                                           |
 | --------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[remote] …`                                        | **传输层**（socket / mux / 帧 / 重连退避）               | 连上了吗、帧发出去了吗、是不是在退避里         | `zephyr-app/src/client/remote/remote-transport.ts` 的 `console.debug("[remote] mux 建连 …")` 那一族                                                                                                            |
-| `gateway/invoke-failed`                             | **端点执行层**（处理器抛了，或返回值不是 `Remote` 信封） | 这条端点在宿主上真装了吗、处理器自己抛了什么   | `zephyr-app/src/remote/remote-result.ts:41`（取不到 `code` 时的兜底码）                                                                                                                                        |
-| `Cannot read properties of undefined (reading 'X')` | **数据形状层**（`X` 那个字段/对象根本不存在）            | `X` 应该由谁放进去、键名对不对、那份面登记了吗 | 仓里多次踩到：`reading 'aborted'`（调用方没传 `signal`，`remote/register.ts:67`）、`reading 'ok'`（返回值不是信封，`remote-result.ts:7`）、`reading 'catalog'`（面没登记，`client/remote/dynamic-face.ts:28`） |
+| `[remote] …`                                        | **传输层**（socket / mux / 帧 / 重连退避）               | 连上了吗、帧发出去了吗、是不是在退避里         | `zephyr-app/src/ui/remote-transport.ts` 的 `console.debug("[remote] mux 建连 …")` 那一族                                                                                                            |
+| `gateway/invoke-failed`                             | **端点执行层**（处理器抛了，或返回值不是 `Remote` 信封） | 这条端点在宿主上真装了吗、处理器自己抛了什么   | `zephyr-app/src/contract/_internal/remote-result.ts:41`（取不到 `code` 时的兜底码）                                                                                                                                        |
+| `Cannot read properties of undefined (reading 'X')` | **数据形状层**（`X` 那个字段/对象根本不存在）            | `X` 应该由谁放进去、键名对不对、那份面登记了吗 | 仓里多次踩到：`reading 'aborted'`（调用方没传 `signal`，`register.ts:67`）、`reading 'ok'`（返回值不是信封，`contract/_internal/remote-result.ts:7`）、`reading 'catalog'`（面没登记，`ui/dynamic-face.ts:28`） |
 
 **`reading 'X'` 是缺字段，不是逻辑错**：一天里出现过三次（`mode` / `active` / `aborted`），每一次的答案都是
 「那份数据根本没被放进去」—— 投影里没注册那一项、调用方没传那个参数、装配面没登记那个面。
@@ -468,7 +468,7 @@ git diff                                     # 临时改动不许留在树里
 
 > **探针读的必须是「界面渲染时用的那个实例」，不是「重新查一次会拿到的实例」。**
 
-典型反例（本仓真事）：`session/selectModel` 不更新时，探针写 `ctx.modelDirectories.directoryFor(sessionId).store.getSnapshot()`——但 `directoryFor` 每次都 `sessions.binding(id)` 重新解析、缓存 miss 就 **新建一份**（`vendor/deepseek-harness/packages/client/ui-model-selection/src/client/service.ts:72-L89`）。于是探针读到的是「活目录」，永远显示正确的值，而座位可能挂在一份已 `dispose()` 的旧目录上：`disposed = true` + 退订之后 `syncInputs()` **永久 no-op**——帧照来，座位永不动。**探针把要查的那个 bug 抹掉了。**
+典型反例（本仓真事）：`session/selectModel` 不更新时，探针写 `ctx.modelDirectories.directoryFor(sessionId).store.getSnapshot()`——但 `directoryFor` 每次都 `sessions.binding(id)` 重新解析、缓存 miss 就 **新建一份**（`vendor/deepseek-harness/packages/client/ui-model-selection/src/client/service.ts:72-89`）。于是探针读到的是「活目录」，永远显示正确的值，而座位可能挂在一份已 `dispose()` 的旧目录上：`disposed = true` + 退订之后 `syncInputs()` **永久 no-op**——帧照来，座位永不动。**探针把要查的那个 bug 抹掉了。**
 
 做法：
 

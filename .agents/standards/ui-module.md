@@ -20,14 +20,15 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，一个文件�
 
 | 文件后缀              | 是什么                                                      | 例（[`dsh-command`](../../packages/agent/dsh-command/src/ui)） |
 | --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| `<name>.contract.ts`  | 跨行服务的契约（`@Injectable() abstract class` 或纯值令牌） | `command-ui.contract.ts`                                       |
 | `<name>.service.ts`   | 有实现的跨行服务                                            | `command-ui.service.ts`                                        |
 | `<name>.store.ts`     | 状态：自己管，只 `inject` 契约                              | `command-palette.store.ts`                                     |
 | `<name>.slot.ts`      | 位置：只声明类型（`@SlotProvider({ name })`）               | `conversation-input-overlay.slot.ts`                           |
 | `<name>.view.tsx`     | 视图：只写 `render()`，组件从 `@morlay/zephyr-ui` 取        | `command-palette.view.tsx`                                     |
 | `<domain>.provide.ts` | 本面的装配函数：`export const provideXxx = provide([...])`  | `command.provide.ts`                                           |
-| `<组>.endpoint.client.ts` | RPC 端点的浏览器半（`@RemoteClient()`）：**按组名**命名，与契约 / 宿主实现同一词干 | `commands.endpoint.client.ts`   |
+| `<组>.endpoint.client.ts` | RPC 端点的浏览器半（`@RemoteClientDecorator()`）：**按组名**命名，与契约 / 宿主实现同一词干 | `commands.endpoint.client.ts`   |
 
+- **契约类住 contract 面**：`@Injectable() abstract class` 与纯值令牌写在 `src/contract/*.contract.ts`，ui 面不放契约文件；
+  ui 自己那层的「多行共享的服务契约」可以跟实现写在同一份 `<name>.service.ts` 里（例：`projections.service.ts` 的 `Projections`）。
 - **命名与导出的类强相关**：`CommandPaletteStore` → `command-palette.store.ts`；类名不用复数。
 - **RPC 端点那三种文件是例外**：它们按**组名**（wire 上的 `<组>`）命名，不按类名——三个面同一个词干
   才看得出是同一组（`commands.endpoint.ts` / `commands.endpoint.ts` / `commands.endpoint.client.ts`）。
@@ -50,28 +51,31 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，一个文件�
 ## RPC 端点：名字只在契约上出现
 
 宿主半（server 面）里不手写 `handlers.register("commands/list", …)` 这种字符串：组名与方法名只在
-`@RemoteGroup` / `@Remote` 上出现一次，注册交给 `registerRemoteGroup`。
+`@RemoteGroup` / `@RemoteMethod` 上出现一次，**注册由 zephyr-app 的两行统一做**——宿主半
+`RemoteGroupsHost`（`provideRemoteGroups()`）遍历已装配的 `@RemoteGroup` 实例登记到 `RemoteHandlers`，
+浏览器半 `RemoteGroupsClient`（`provideClientRemoteGroups()`）按同一份声明发布 `remote.<组>` 这一面。
+实现行**不写注册代码**（没有 `onInit` + `registerRemoteGroup`）。
 
 ```ts
 // endpoint：契约（两端共用，无实现）
 @RemoteGroup({ name: "commands" })
-export abstract class CommandEndpoint {
+export abstract class CommandsEndpoint {
   @RemoteMethod({ name: "list" })
-  abstract list(request: CommandListRequest): Promise<CommandListValue>;
+  abstract list(sessionId: SessionId): Promise<readonly CommandDescriptor[]>;
 }
 
-// server：实现 + 注册
+// server：实现（extends 契约、类上标 @RemoteGroup；注册交给装载入口）
 @RemoteGroup()
-export class CommandEndpointDefault extends CommandEndpoint {
-  @RemoteMethod()
-  async list(request: CommandListRequest): Promise<CommandListValue> { … }
-  onInit(): void { registerRemoteGroup(this.handlers, this); }
+export class CommandEndpointDefault extends CommandsEndpoint {
+  override async list(sessionId: SessionId): Promise<readonly CommandDescriptor[]> { … }
 }
 ```
 
-- **导入路径**：宿主半 `@morlay/zephyr-app/remote` 拿 `RemoteGroup` / `RemoteMethod`（`Remote` 的别名）
-  与 `registerRemoteGroup`；浏览器半要 `@Remote` 时从 `@morlay/zephyr-app/client/remote` 拿——`Remote`
-  这个名字归上游装载面契约。
+- **导入路径**：`RemoteGroup` / `RemoteMethod`（`Remote` 的别名）与浏览器侧的 `RemoteClientDecorator`
+  从 `@morlay/zephyr-app/contract` 拿；`RemoteClient`（转发契约）、`RemoteTransport` 与 `RemoteGroupsClient`
+  从 `@morlay/zephyr-app/ui` 拿（浏览器半不引包根）。浏览器半的端点类长这样：
+  `@RemoteClientDecorator() class XEndpointClient extends XEndpoint` + `inject(RemoteClient)` +
+  `onInit` 里 `this.remote.$mount(remoteDescriptorsOf(XEndpoint))`。
 - **契约写名字、实现不写**：`remoteGroupNameOf` / `remoteMethodsOf` 沿原型链取（
   [`remote-decorators.ts`](../../packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts)）。
 - **流式方法标 `{ mode: "stream" }`**：注册走 `registerStream`；方法签名按实参个数分派
@@ -115,8 +119,8 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
 | 打开路径 | guide 项 / 某处 `openTab(id)` / 上游 `patterns`+`canOpen` | **死页**：注册表全绿、用户点不到、代码里也没人打开（比「没入口」更彻底）    |
 
 - **判据 A（入口）**：每条 `tabs.register` 要么带 `guide`，要么在同处注释写清「为什么不上 guide 页」（另有
-  打开路径 / 已废弃）。理由：上游 `guideEntries` **只**来自 `definition.guide`（`tab-registry.ts:409-411`，
-  注释是 `Omit to stay off it`），而 `tabs.entries()` 绿只说明类型注册了——**「注册了」≠「用户点得到」**。
+  打开路径 / 已废弃）。理由：上游 `guideEntries` **只**来自 `definition.guide`（`ui-sidebar-right` 的 `tab-registry.ts` 的 `refresh()`；
+  字段注释是 `Omit to stay off it`），而 `tabs.entries()` 绿只说明类型注册了——**「注册了」≠「用户点得到」**。
 - **判据 B（打开路径）**：每个注册的 tab 必须**至少有一条打开路径**——① guide 项，② 某处 `openTab(id)` /
   `openContent(kind)` 调用点，③ 由上游行按其地址 pattern 自动打开（`patterns` + `canOpen`）。三者都没有
   就是**死页**：类型注册了、正文也在、代码里没人打开、用户也没按钮——比「没入口」更彻底，而所有注册表

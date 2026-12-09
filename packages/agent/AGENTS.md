@@ -38,11 +38,15 @@ rg -n 'abstract class \w+' packages/agent -g '*.ts'
 
 指不出出处 → 它不属于这一层。
 
-**② 依赖方向**：这一层不 import 任何 `@morlay/*` 的包（我们的包一个都不许依赖）。
+**② 依赖方向**：这一层只向下依赖（框架层的 `@morlay/zephyr` / `zephyr-app`），**层内互引只走各包的出口面**
+（`/contract`、`/server`、`/endpoint`），不引上层（扩展层 / bundle 层 / 装配层）。面与面之间的合法组合由
+`just audit` 的「面边界」判据（`FACE_EDGES` 矩阵）判：包根可到各面、`server` 可到包根与 `endpoint`、
+`ui` / `client` / `compat` / `endpoint` 可到 `contract` 与 `endpoint`，其余组合红。
 
 ```sh
-rg -n 'from "@morlay/' packages/agent -g '*.ts'
-# 必须零命中
+just audit   # 面边界
+rg -n 'from "@morlay/(?:agent-ex|dsh-bundle|better-session|dsh-session-mode-profile|dsh-configurable-sandbox-profile|dsh-agent-use-profile)' packages/agent -g '*.ts'
+# 必须零命中：能力层不引上层
 ```
 
 **③ 行为不变**：这条靠评审，但有一个可查的记号 ——

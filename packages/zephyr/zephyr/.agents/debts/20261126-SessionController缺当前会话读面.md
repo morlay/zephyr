@@ -17,7 +17,7 @@
 
 **销账条件**
 
-Done when：上游 `@deepseek-ai/dsh-client-session-controller` 的 client 契约出现「当前 / 选中会话」读面（`mounted` / `active` / `current` / `select` 之一），我们的适配面照它的成员名转发，且 `scope('session').current.key` 由它给出。
+Done when：上游 `@deepseek-ai/dsh-api-session-controller`（`./client` 出口）的契约出现「当前 / 选中会话」读面（`mounted` / `active` / `current` / `select` 之一），我们的适配面照它的成员名转发，且 `scope('session').current.key` 由它给出。
 
 **为什么现在不能补**
 

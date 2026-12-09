@@ -16,4 +16,4 @@
 
 - **apps 不设测试门禁**：上层组合由 `just custom build` + 装配清单评审守，不在 apps 里写用例；包内用例**需要起宿主**（真 store / 真 loop / 临时 `dataDir`）时显式给预算（`{ timeout: 180_000 }`）——不是放宽断言，是承认这类用例的成本不在根上的 3s 默认值里。
 - **契约套件从 `./testing` 取，不在 spec 里重写**：`runPersistenceContract`（`packages/agent/dsh-session-persistence/src/testing/contract.ts`）、`runCoordinatorContract`（`packages/agent/dsh-session/src/testing/coordinator-contract.ts`）、`FakeWorkspaceRegistry`（`packages/agent/dsh-workspace/src/testing/`）。下游要造同形状数据时，先看上游域的 `./testing` 有没有。
-- **假件只造在真正的接缝上**：`dsh-agent/testing` 明确不造 `AgentDirectory` 这类十几成员端口的空壳 fake（等于把契约抄一遍），用它的 spec 应该装真实现。
+- **假件只造在真正的接缝上**：`dsh-agent/testing` 明确不造 `Agents` 这类十几成员端口的空壳 fake（等于把契约抄一遍），用它的 spec 应该装真实现。

@@ -49,7 +49,7 @@ export default {
 ```
 
 **临时关掉 HMR 不必改文件**：`ZEPHYR_HMR_CLIENT` / `ZEPHYR_HMR_SERVER` 覆盖配置里的同名开关
-（`0|false|off|no` 关，`1|true|on|yes` 开），例如 `ZEPHYR_HMR_SERVER=0 just dev`。
+（`0|false|off|no` 关，`1|true|on|yes` 开），例如 `ZEPHYR_HMR_SERVER=0 just custom dev`。
 优先级：环境变量 > 配置 > 缺省（开）；取值写错当场报错（不静默忽略）。
 
 ## 写一条命令

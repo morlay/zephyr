@@ -5,7 +5,7 @@
 ## 用法
 
 - 导出：`Web` 契约与 `WebDefault`，两个后端行 `WebSearchDeepseek` / `WebFetchHttp`。
-- 装配：`WebModule`；工具行 `ToolWeb` 从包根拿（`./server` 子出口已删——它零消费方）。
+- 装配：`provideWebAccess` / `provideToolWeb`（`./server`）。
 
 ## 事实
 

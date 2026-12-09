@@ -11,7 +11,7 @@ just build    # 全量构建
 just audit    # 结构性判据（依赖方向 / 契约守卫 / 文档引用 / 部署值读点）
 ```
 
-其它入口见 [`justfile`](justfile)（`just --list`）。本地起应用：`just dev`；打整装产物：`just custom build`。
+其它入口见 [`justfile`](justfile)（`just --list`）。本地起应用：`just custom dev`；打整装产物：`just custom build`。
 
 ## 层与包
 
@@ -24,6 +24,7 @@ just audit    # 结构性判据（依赖方向 / 契约守卫 / 文档引用 / �
 | 扩展   | `packages/agent-ex/`       | 换掉默认实现，或往既有装配面追加行                                 |
 | bundle | `packages/dsh-bundle/`     | 把扩展反向翻译成 dsh 能装的插件声明                                |
 | 桌面   | `packages/zephyr-desktop/` | Electron 壳与桌面命令树                                            |
+| 引导   | `packages/boot/`           | TS 运行时 loader（`node --import` 注册 module hooks）              |
 | 装配   | `apps/`                    | 部署清单与部署值（`zephyr-custom` 从源码装，`dsh` 验发布线）       |
 | 工具链 | `devpackages/`             | 不发布：devkit 的构建与审计、声明树、类型产物生成                  |
 | 上游   | `vendor/deepseek-harness/` | 按 `mise.toml` 的版本锁定的只读源码副本                            |

@@ -13,7 +13,7 @@
 | 选项                                                                | 否掉的理由                                                                                                                                                                          |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 恢复 roster（引 registry，做多 preset 选择面）                      | 本部署没有第二份行清单，roster 只能靠假 registry 演；「换 preset」没有行清单可换，选出来的值也没有装配效果                                                                          |
-| 只为 spec 保留 registry 作 devDependency（在用例里构造真 registry） | 契约词汇里已有 `AgentPresets`（`packages/agent/dsh-agent/src/contract/composition-vocabulary.contract.ts` 再导出），spec 从契约取就够；直连上游包的理由消失，多一条依赖就多一处跟随 |
+| 只为 spec 保留 registry 作 devDependency（在用例里构造真 registry） | 契约词汇里已有 `AgentPresets`（`packages/agent/dsh-agent/src/contract/_internal/composition-vocabulary.contract.ts` 再导出），spec 从契约取就够；直连上游包的理由消失，多一条依赖就多一处跟随 |
 | 把 preset 做成模式字段（每个模式绑一份行清单，切模式即换）          | 切模式要在会话空白期重挂行清单，且两个模式共享一份清单（`presetsOnly` 相同）时不成立；模式的差异全在会话级收口                                                                      |
 
 **后果**

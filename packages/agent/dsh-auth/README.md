@@ -4,7 +4,7 @@
 
 ## 用法
 
-- 导出：`Credentials` / `Authorization` 契约与 `CredentialsDefault` / `AuthorizationDefault`。
+- 导出：`Authorization` 契约与 `AuthorizationDefault`；`Credentials` 的契约在框架层 `@morlay/zephyr-app`，本包出它的默认实现 `CredentialsDefault`。
 - 装配函数：`provideAuth()`（`./server`）。本包不拥有装配清单。
 
 ## 设计

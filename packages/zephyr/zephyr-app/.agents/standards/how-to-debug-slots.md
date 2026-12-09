@@ -13,7 +13,7 @@
 
 两条前置事实（已验证，别重复怀疑）：
 
-- **顺序不是问题**：`slots.inject` 会订阅声明变化、就绪即装（判据 `packages/zephyr/zephyr-app/src/client/renderer/__tests__/slots-late-declaration.spec.dom.ts`）；
+- **顺序不是问题**：`slots.inject` 会订阅声明变化、就绪即装（判据 `packages/zephyr/zephyr-app/src/ui/__tests__/slots-late-declaration.spec.dom.ts`）；
 - **声明方是 `RightbarSeats` 的 children**（`packages/agent/dsh-conversation/src/ui/shell/rightbar-seats.ts`）：`sidebar.right.pane.tab` / `.title` 由 `rightbar.session` 的注册声明，上游行（terminal / browser / files / preview）都往这两个名字注册。
 
 探针（真跑时，选择器取自上游右栏组件）：

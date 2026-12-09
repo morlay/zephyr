@@ -23,7 +23,8 @@
 **① 只声明与接线**：
 
 ```sh
-rg -n 'class |implements |extends ' packages/dsh-bundle -g '*.ts'     # 必须零命中
+rg -n '^\s*(export\s+)?(default\s+)?(abstract\s+)?class\s|\bimplements\s+[A-Z]' packages/dsh-bundle -g '*.ts'   # 必须零命中
+# 只认「声明一个类 / 实现一个接口」：泛型约束（`P extends ClassProvider["provide"]`）不算，别把它写进判据。
 ls packages/dsh-bundle/*/src/*.ts                                     # 只许上面两种文件名
 ```
 

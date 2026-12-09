@@ -21,7 +21,7 @@
 **① 不接过生命周期**：
 
 ```sh
-rg -n 'bootstrapApplication\(' apps -g '*.ts'     # 必须零命中（宿主侧只交清单）
+rg -n 'bootstrapApplication\(' apps -g '*.ts' | grep -v __tests__   # 必须零命中（宿主侧只交清单；用例自建 app 不算）
 rg -n 'bootstrapClient\(' apps -g '*.ts'          # 恰好 1 处：zephyr-custom/src/client/app-boot.ts
 ```
 

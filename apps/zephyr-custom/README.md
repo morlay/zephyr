@@ -1,8 +1,8 @@
 # zephyr-custom
 
-本仓的 MVP 部署面：`just custom web` 起的就是它。
+本仓的 MVP 部署面：`just custom dev` 起的就是它。
 
-- 装配清单：[`src/zephyr.provide.ts`](./src/zephyr.provide.ts)（`customProvidersOf(features)`，顺序即装配顺序）
+- 装配清单：[`src/zephyr.provide.ts`](./src/zephyr.provide.ts)（`customProvidersOf(options)`，顺序即装配顺序）
 - 客户端清单：[`src/client/client.provide.ts`](./src/client/client.provide.ts)
 - 入口：[`src/server.ts`](./src/server.ts)（只交出清单；装配、HMR 护栏与退出码归 `zephyr` CLI）
 
@@ -33,7 +33,7 @@
 | `src/zephyr.provide.ts`             | **装配清单的唯一 home**：`customProvidersOf({ profileDir, dataDir, defaultWorkingDirectory })`，数组顺序就是装配顺序。          |
 | `src/server.ts`                     | **服务端入口**：导出 `(mode) => 清单`。生命周期（装配 / 重载 / 端口 / 退出码）归 `zephyr` CLI，这里不放。                       |
 | `zephyr.config.ts`                  | 工作区配置：`server.entry`（清单）/ `client.entry`（**页面 `index.html`**，+ `vite` 片段）/ `desktop` / `dataDir`。唯一配置面。 |
-| `zephyr.config.ts` 的 `client.vite` | 构建用的解析规则片段：`zephyrClientViteConfig()`（`@morlay/zephyr-app/build`）（alias / define / 装饰器），产物位置由 CLI 给。  |
+| `zephyr.config.ts` 的 `client.vite` | 构建用的解析规则片段：`zephyrClientViteConfig()`（`@morlay/zephyr-dev/build`）（alias / define / 装饰器），产物位置由 CLI 给。  |
 
 规则：**`index.ts` 里出现实现或定义就是放错了位置**——挪到邻居文件，index 只 re-export。
 

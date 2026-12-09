@@ -12,7 +12,7 @@
 
 | 选项 | 否掉的理由 | 同形先例 |
 | ---- | ---------- | -------- |
-| 不开 `./client`，按「纯实现面」写理由 | `face-needs-export` 只读 `exports` 的键、没有理由通道（`devpackages/devkit/src/lint/zephyr-faces.ts:350-385`），写理由也是永久红；而且这个面确实不是纯实现面：它是 `.` 的指向，包外消费者一片 | 无（`@morlay/zephyr-app` 是反面：它把 `.` 与 `./client` 都开着，`packages/zephyr/zephyr-app/package.json:24`） |
+| 不开 `./client`，按「纯实现面」写理由 | `face-needs-export` 只读 `exports` 的键、没有理由通道（`devpackages/devkit/src/lint/zephyr-faces.ts:350-385`），写理由也是永久红；而且这个面确实不是纯实现面：它是 `.` 的指向，包外消费者一片 | 无（`@morlay/zephyr-app` 是反面：它把 `.` 与 `./ui` 都开着，`packages/zephyr/zephyr-app/package.json:12-22`） |
 | 把引用解析挪进共享面，保住 `./reference` | 零消费者却先拆一层：`src/client/reference.ts` 被浏览器面同用，挪进 `contract` 会让共享面变成实现面 | 无 |
 | 保留包根转出，另加豁免 | 「跨面 re-export 不许」是红线，豁免等于把它降级成注释 | 无 |
 

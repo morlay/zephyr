@@ -19,14 +19,14 @@
 | 运行时文本的接管时机        | `runtime-contexts.spec.ts`                   | agent 创建时注册同名 context、第一次装配即本包文本；无审批服务时 `approval:policy` 为空串                                                                                                 |
 | `FileSystem` 的规则端到端   | `file-system.spec.ts`                        | `--` 读入口即拒；`r-` 读放行、写拒；`rw` 在 workspace-write 下可写；拒绝一律 `FS_SANDBOX_DENIED`                                                                                          |
 | 装配面（替换官方两行）      | `assembly.spec.ts`                           | 对照组官方兑现；剔两行后本包兑现；只剔一个时另一个仍官方；不带 feature 也起得来；本包每行可被 `without` 定位                                                                              |
-| 测试替身                    | `src/__tests__/support/fake-sandbox-file.ts` | `SandboxFile` 的假件：用例不碰真实 `$DSH_HOME`；`support/fake-policy.ts` 是 `SandboxPolicy` 的假件（不装会话投影）                                                                        |
+| 测试替身                    | `src/__tests__/support/fake-sandbox-file.ts` | `SandboxFile` 的假件：用例不碰真实 `$DSH_HOME`；`support/policy.ts` 是 `SandboxPolicy` 的假件（不装会话投影）                                                                            |
 
 ## 装配面的判据在包级 spec（不在 apps）
 
 装配面与替换形态的判据都在本包 `src/__tests__/`，用最小装配（官方两行 + 本包清单）跑：
 
-- `assembly.spec.ts` 五条：「`without` 之后谁兑现」的判据——对照组官方兑现；剔两行后本包兑现；
-  只剔一个时另一个仍官方；不带 feature 也起得来；本包清单每行都能被 `without` 定位；
+- `assembly.spec.ts` 六条：「`without` 之后谁兑现」的判据——对照组官方兑现；剔两行后本包兑现；
+  只剔一个时另一个仍官方；不带 feature 也起得来；默认读面把文件落在 `AppEnv.dataDir` 下（不是 `~/.dsh`）；本包清单每行都能被 `without` 定位；
 - `file-system.spec.ts`：经 `FileSystem` 令牌的 `--` / `r-` / `rw` 端到端语义（拒绝一律 `FS_SANDBOX_DENIED`）；
 - `runtime-contexts.spec.ts`：运行时策略文本的接管时机（`agent/created` 时注册、第一次装配即本包文本；
   无审批服务时 `approval:policy` 为空串）。

@@ -88,7 +88,7 @@ build 传 `<outputDir>/client_modules`。两处只有这一处差别，算法是
   `node_modules` 里，从应用清单出发解析不到（应用没声明它）——不是因为不在盘上（`pnpm deploy` 会沿依赖图
   把它装进闭包），而是因为应用清单不是它的引用方。
 - **下潜范围**是 `@morlay/*` 与 `@deepseek-ai/dsh-client*`：shiki 的真实来源链要经过第二段
-  （`@morlay/zephyr-ui` → `dsh-client-ui-primitives` → `src/markdown/highlight.ts`）。目标按**实际见到的
+  （`@morlay/zephyr-ui` → `dsh-client-ui-primitives` → `src/client/markdown/highlight.ts`）。目标按**实际见到的
   说明符**出，不按 `exports` 全枚举（`@shikijs/langs` 有 361 个子路径）。
 
 预编译与 dev 期**同一条算法**（`bundlePackage`），差异只在「什么时候跑」：dev 按请求跑，build 一次跑完。

@@ -27,5 +27,5 @@
 
 - handle 契约由域里的 `runPersistenceContract`（`packages/agent/dsh-session-persistence/src/testing/contract.ts`）守，本包只补「readFrom 从指定 seq 起读，读视图与整段读一致」这类补充判据（`src/__tests__/persistence-contract.spec.ts`）。
 - 写者位点由 `WriteGuard` 守：两个实例的基准位点过期时**拒绝**写入而不是覆盖（`src/__tests__/concurrency.spec.ts`）。
-- 会话事件由 `@morlay/dsh-session` 的 `Events` 提供，本包只订阅；因此包根不导出 `Events`（`src/__tests__/exports.spec.ts` 断言这一点）。
+- 会话事件由 `@morlay/dsh-session/contract` 的 `SessionEvents` 提供，本包只订阅；因此包根不导出 `Events`（`src/__tests__/exports.spec.ts` 断言这一点）。
 - 写日志只有 handle 面一处入口（`sessionPersistence.append`）；派生与编辑在客户端侧组合上游四跳，本包不为它们另开口子。

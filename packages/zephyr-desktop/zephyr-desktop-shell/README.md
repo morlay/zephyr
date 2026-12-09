@@ -109,7 +109,7 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 
 ## 页面侧 storage 的后端（主进程）
 
-页面侧的 `localStorage` / `sessionStorage` 代理（`@morlay/zephyr-app/client` 的 `installStorageShim`）把落盘
+页面侧的 `localStorage` / `sessionStorage` 代理（`@morlay/zephyr-app/ui` 的 `installStorageShim`）把落盘
 交给**主进程**。三个文件，各管一段：
 
 | 文件                                                 | 拥有                                                                            |

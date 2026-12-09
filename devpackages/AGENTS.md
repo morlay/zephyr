@@ -4,7 +4,7 @@
 > 是 → 这里。产品行为归各产品包，发布集合与版本归仓库根规则。
 
 本层出三样东西：**判据**（`just audit` → `devkit audit`）、**生成物**（`dts-prepare` 的声明树、`typert-generator` 的类型产物）、
-**构建期清单写回**（`devkit build` 写各包 `exports` 与 `dist`）。**不拥有产品行为与发布面**：三个包 `private`，不进发布集合，也不被产品包 import。
+**构建期清单写回**（`devkit build` 写各包 `exports` 与 `dist`）。**不拥有产品行为与发布面**：四个包 `private`，不进发布集合，也不被产品包 import。
 上游同步执行器住技能目录（[`.agents/skills/zephyr-upstream-sync/`](../.agents/skills/zephyr-upstream-sync/SKILL.md)），不在这里。
 
 ## 三条红线
@@ -22,8 +22,10 @@
 **① 不依赖产品实现、不 import 上游**：
 
 ```sh
-rg -n 'from "@morlay/' devpackages -g '*.ts' | grep -v __tests__   # 必须零命中
-rg -n 'from "@deepseek-ai/' devpackages -g '*.ts'                  # 必须零命中：上游源码面按路径读，不 import
+rg -n '^import .*from "@morlay/' devpackages -g '*.ts' | grep -v __tests__
+rg -n '^import .*from "@deepseek-ai/' devpackages -g '*.ts'        # 必须零命中：上游源码面按路径读，不 import
+# 只认行首真 import：生成器里那些 `lines.push('import … from "@morlay/zephyr"')` 是**要写出去的文本**，
+# 不是本层的依赖（裸 `from "@morlay/` 会把它们一起抓进来）。
 ```
 
 **② 不进发布面**：`grep -c '"private": true' devpackages/*/package.json`（每个 1）。
@@ -55,5 +57,6 @@ diff <(sort /tmp/a1) <(sort /tmp/a2)          # 必须无差异：比排序后�
 层记录在 [`./.agents/designs/`](./.agents/designs/)：[工具链层的边界原文](./.agents/designs/20261113-工具链层.md)（三块各拥有什么、判据名归谁、与上游只读副本的关系）。
 包级：[`devkit/.agents/`](./devkit/.agents/)（设计[构建与审计](./devkit/.agents/designs/20261118-构建与审计.md)、ADR、债
 [没有类型检查门](./devkit/.agents/debts/20261127-没有类型检查门.md)（已销账：oxlint 本就带 `typeCheck`；里面留着两套检查的覆盖差清单）、规范 `how-to-verify.md`）·
-[`typert-generator/.agents/`](./typert-generator/.agents/)（设计[AST 合成 typert 产物](./typert-generator/.agents/designs/20261016-AST合成typert产物.md) 与规范）；
+[`typert-generator/.agents/`](./typert-generator/.agents/)（设计[AST 合成 typert 产物](./typert-generator/.agents/designs/20261016-AST合成typert产物.md) 与规范）·
+[`contract-generator/.agents/`](./contract-generator/.agents/)（设计[上游产物生成 endpoint](./contract-generator/.agents/designs/20261204-endpoint从上游产物生成.md)、债与验收）；
 `dts-prepare` 只有实现，不立记录树。记录格式与 home 规则见[仓库根规则](../AGENTS.md)，这里不重复。
