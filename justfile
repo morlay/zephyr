@@ -45,7 +45,7 @@ lint *args=".":
     TSRS_FAST=1 pnpm exec oxlint {{ args }}
 
 # 结构性判据（面边界 / 面入口 / 值边 / 前后端友好 / 唯一化 / 声明未用 / 扩展边界 / 部署值 …）：有违规退出 1。
-# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`，43 个）+ 7 类全仓扫描（文档引用 / 部署值 / 目录名 /
+# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`，42 个）+ 7 类全仓扫描（文档引用 / 部署值 / 目录名 /
 # repository 字段 / 测试夹具 / 端点三面的文件名 / remote 组的读挂闭合）；`vendor/**`、`devpackages/**`、`apps/**`
 # 不进逐包扫描。
 # 逐条范围见 devpackages/devkit/.agents/standards/how-to-verify.md 的「范围」一节。

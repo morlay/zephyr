@@ -19,7 +19,6 @@ import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideJobUi } from "@morlay/dsh-job/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
-import { provideDesktopPanelUi } from "@morlay/zephyr-desktop-panel/ui";
 
 /**
  * 应用侧 client 清单：框架链 + 各域前端入口。
@@ -83,8 +82,5 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // + 团队消息卡（`conversation.chat.commandview` 的 `team`）+ 关闭确认（`shell.overlay`）。
     // 宿主半 `provideAgentTeam()` 已在 `zephyr.provide.ts` 里；两者缺一，模型选择里就看不到那个开关。
     ...provideAgentTeamUi(),
-    // 桌面形态的内嵌浏览器面板（右栏一页）：网页容器由壳的主进程建，这里只是入口与地址栏。
-    // 非桌面宿主里没有 `__DSH_BROWSER_PANE__`，正文退化成一块空占位（不报错）。
-    ...provideDesktopPanelUi(),
   ];
 }

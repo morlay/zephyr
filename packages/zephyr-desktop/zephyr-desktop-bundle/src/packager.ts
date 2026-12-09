@@ -169,8 +169,8 @@ export class PackagerDefault extends Packager {
         );
       },
     );
-    // deploy 只搬壳的 `files`：桥（`__DSH_BROWSER_PANE__` / `dshDesktop` / `__DSH_STORAGE__` /
-    // `<html data-platform>`）全在 preload 里，它不在 asar 内就等于桌面能力全没了（面板不注册、
+    // deploy 只搬壳的 `files`：桥（`dshDesktop` 的 `browser` / `shortcuts`、`__DSH_STORAGE__` /
+    // `<html data-platform>`）全在 preload 里，它不在 asar 内就等于桌面能力全没了（浏览器页退回 iframe、
     // 窗口拖不动）。**打包期就判**，别等人打开应用才发现。
     await this.step(input.logFile, "判壳的 preload 进了应用目录（dist/preload.mjs）", async () => {
       const preload = join(input.appDir, "dist", "preload.mjs");

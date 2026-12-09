@@ -4,7 +4,7 @@ import type { OxlintConfig } from "oxlint";
 
 const typescript: OxlintConfig = {
   rules: {
-    // 8 处全是**别人的名字**（平台/上游约定，改不了）：`__DSH_BROWSER_PANE__`（桌面 preload 桥）、
+    // 若干处全是**别人的名字**（平台/上游约定，改不了）：`__DSH_STORAGE__`（桌面 preload 桥）、
     // `_undo`/`_redo`（上游 dockkit 公开面）、`_balanced`（micromark token 字段）、
     // `_state`/`_lastProcessedSeq`/`_pendingPlan`（上游 `Session` 私有名，`live-log.ts` 头注写明「改版就失配」）、
     // `__jsExpr`（上游 Loader 协议键，读法已改成 `Reflect.get`）。用选项而不是 disable：
@@ -12,7 +12,6 @@ const typescript: OxlintConfig = {
       "error",
       {
         allow: [
-          "__DSH_BROWSER_PANE__",
           "_undo",
           "_redo",
           "_balanced",

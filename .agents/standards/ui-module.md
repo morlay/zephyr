@@ -125,17 +125,14 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
   `openContent(kind)` 调用点，③ 由上游行按其地址 pattern 自动打开（`patterns` + `canOpen`）。三者都没有
   就是**死页**：类型注册了、正文也在、代码里没人打开、用户也没按钮——比「没入口」更彻底，而所有注册表
   查询都是绿的。注释里点明用的是哪一条。
-  > 现状例子：`zephyr-desktop-panel` 只有 guide 这一条（全仓没有 `openTab(PANEL_ID)`），所以在补 guide
-  > 之前它是死页；`session-mode` 同样只有 guide 一条。
+  > 现状例子：`session-mode` 只有 guide 这一条；浏览器页的 guide 由上游 `ui-sidebar-browser` 自己注册。
 - **判据形态**：每包一条 spec，两段分开断言（`tabs.entries()` 含 id；`tabs.face.guide()` 含 id），
   message 直接写「缺了意味着什么」，CI 红的那一眼就是诊断：
-  [会话模式的 tab 判据](../../packages/agent-ex/session-mode/src/ui/__tests__/panel-tab.spec.dom.ts)、
-  [桌面面板的 tab 判据](../../packages/zephyr-desktop/zephyr-desktop-panel/src/ui/__tests__/panel-tab.spec.dom.ts)。
-- **`order` 分档**：上游占 10（files）/ 20（terminal）/ 30（browser），我们的页排其后（session-mode 40、
-  桌面浏览器 50）。
+  [会话模式的 tab 判据](../../packages/agent-ex/session-mode/src/ui/__tests__/panel-tab.spec.dom.ts)。
+- **`order` 分档**：上游占 10（files）/ 20（terminal）/ 30（browser），我们的页排其后（session-mode 40）。
 - **`kind` 是判别符，不是 id**：`kind` 不同的两个类型能共存；同一件事的两个实现要**区分 `title`**，
-  否则 guide 上是两个同名入口（例：上游 `kind: 'browser'` 在渲染进程画网页，`zephyr-desktop-panel` 用壳
-  主进程的 `WebContentsView`——两者 kind 不同、标题也不同）。
+  否则 guide 上是两个同名入口（上游 `ui-sidebar-browser` 的 `browser` 就是唯一的浏览器页，桌面与 web 同一个 `kind`——
+  差别只在载体：桌面在渲染进程里挂 `<webview>`，web 退回 iframe）。
 
 ## 装配
 

@@ -1,8 +1,8 @@
 // 渲染进程的桥：**只暴露桌面独有的能力**（目录选择器 + 平台标记），不碰 node。
 import { contextBridge, ipcRenderer } from "electron";
-import { browserPaneBridgeOf } from "./browser-pane-bridge.ts";
 import { markDocument } from "./document-marks.ts";
 import { DESKTOP_IPC } from "./ipc.ts";
+import { stringOf } from "./shape.ts";
 import { storageBridgeOf } from "./storage-bridge.ts";
 
 /**
@@ -19,10 +19,6 @@ function pickedPathOf(value: unknown): string | null {
 contextBridge.exposeInMainWorld("__DSH_DIRECTORY_PICKER__", {
   pick: async (): Promise<string | null> => pickedPathOf(await ipcRenderer.invoke(DESKTOP_IPC.directoryPick)),
 });
-
-// `__DSH_BROWSER_PANE__`：内嵌浏览器面板的五个意图（开 / 摆位置 / 导航 / 关 / 读状态）与唯一一条 state 订阅。
-// 它**只转发**：协议白名单、单实例、权限与生命周期全在主进程那一侧（`browser-pane*.ts`）。
-contextBridge.exposeInMainWorld("__DSH_BROWSER_PANE__", browserPaneBridgeOf(ipcRenderer));
 
 // `__DSH_STORAGE__`：storage 代理的落盘后端（同步面在页面侧，见 `@morlay/zephyr-app/ui` 的
 // `installStorageShim`）。它**只转发**：键按 appId 分桶、write 立刻改内存、去抖落盘、失败不回滚
@@ -56,6 +52,24 @@ contextBridge.exposeInMainWorld("dshDesktop", {
     },
     closeWindow: (revision: unknown) =>
       ipcRenderer.invoke(DESKTOP_IPC.shortcutsCloseWindow, revision),
+  },
+  // 上游 `ui-sidebar-browser` 的 Electron 形态读这张面（`carrier.browser`）：有它就在渲染进程里挂
+  // `<webview>`，没有就退回 iframe。**只转发**：分区批准、权限与开窗裁决全在主进程（`browser-bridge.ts`）。
+  browser: {
+    acquire: (workspace: string) => ipcRenderer.invoke(DESKTOP_IPC.browserAcquire, workspace),
+    release: (lease: string) => ipcRenderer.invoke(DESKTOP_IPC.browserRelease, lease),
+    onOpenRequested: (lease: string, listener: (url: string) => void): (() => void) => {
+      const handler = (_event: unknown, request: unknown): void => {
+        // 只认自己的 lease：主进程按窗口推，同一个窗口里可能有多块面板。
+        if (stringOf(request, "lease") !== lease) return;
+        const url = stringOf(request, "url");
+        if (url !== undefined) listener(url);
+      };
+      ipcRenderer.on(DESKTOP_IPC.browserOpenRequested, handler);
+      return () => {
+        ipcRenderer.off(DESKTOP_IPC.browserOpenRequested, handler);
+      };
+    },
   },
 });
 
