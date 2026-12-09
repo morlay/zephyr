@@ -29,6 +29,14 @@ export interface WindowOptions extends WindowFrame {
   readonly minWidth: number;
   readonly minHeight: number;
   readonly show: boolean;
+  /**
+   * 允许页面创建 `<webview>` guest。
+   *
+   * **只为一件事开着**：上游 `ui-sidebar-browser` 的 Electron 形态在渲染进程里 `createElement('webview')`
+   * （它自己画地址栏与导航）。准入与权限收在主进程（`browser-bridge.ts` 的 `will-attach-webview` 与
+   * `hardenGuest`）：分区必须是批准的、webPreferences 强制收紧、权限全拒、开窗一律转成侧栏新 tab。
+   */
+  readonly webviewTag?: boolean;
   readonly webPreferences: {
     readonly contextIsolation: boolean;
     readonly nodeIntegration: boolean;
@@ -107,6 +115,7 @@ export function windowOptionsOf(
     minWidth: window?.minWidth ?? DEFAULT_MIN_SIZE.minWidth,
     minHeight: window?.minHeight ?? DEFAULT_MIN_SIZE.minHeight,
     show: false,
+    webviewTag: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

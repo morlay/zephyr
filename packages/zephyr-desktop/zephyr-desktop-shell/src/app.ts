@@ -24,23 +24,20 @@ import { reportEvent, reportFailure } from "./failure.ts";
 import { nodeInspectorOf } from "./inspector.ts";
 import { applyJsFlags } from "./js-flags.ts";
 import {
-  browserPaneRoutesOf,
-  type BrowserPaneRoutes,
-  type PaneOpenInput,
-  type PaneRect,
-} from "./browser-pane.ts";
-import {
-  BROWSER_PANE_PARTITION,
-  webContentsPaneViewOf,
-  type BrowserPaneElectronLike,
-} from "./browser-pane-view.ts";
+  BrowserLeases,
+  hardenGuest,
+  installBrowserBridge,
+  isGuestContents,
+  webviewAttachRefusalOf,
+} from "./browser-bridge.ts";
+
 import { DESKTOP_IPC } from "./ipc.ts";
-import { senderIdOf, type InvokeEventLike } from "./ipc-owner.ts";
+import { senderIdOf } from "./ipc-owner.ts";
 import {
   callableOf,
   messageOf,
-  numberOf,
   propertyOf,
+  recordOf,
   stringArgOf,
   stringOf,
 } from "./shape.ts";
@@ -100,71 +97,6 @@ function isElectronLike(value: unknown): value is ElectronLike {
  */
 function electronOf(value: unknown): ElectronLike {
   if (!isElectronLike(value)) throw new TypeError("[shell] require(\"electron\") 不是主进程模块");
-  return value;
-}
-
-/**
- * 判据：值能当面板视图侧的 electron 面用（`WebContentsView` 与 `session` 在）。
- * @param value - 主进程模块面。
- * @returns 能不能当 `BrowserPaneElectronLike` 用。
- */
-function isBrowserPaneElectronLike(value: unknown): value is BrowserPaneElectronLike {
-  return propertyOf(value, "WebContentsView") !== undefined && propertyOf(value, "session") !== undefined;
-}
-
-/**
- * 取面板视图侧需要的 electron 面。
- * @param value - 主进程模块面。
- * @returns 那个面。
- * @throws 它没有 `WebContentsView` / `session`。
- */
-function browserPaneElectronOf(value: unknown): BrowserPaneElectronLike {
-  if (!isBrowserPaneElectronLike(value))
-    throw new TypeError("[shell] electron 缺 WebContentsView / session（面板视图装不起来）");
-  return value;
-}
-
-/**
- * 判据：值是不是一个矩形（四格数字）。
- * @param value - 候选值。
- * @returns 能不能当 `PaneRect` 用。
- */
-function isPaneRect(value: unknown): value is PaneRect {
-  return ["x", "y", "width", "height"].every((key) => numberOf(value, key) !== undefined);
-}
-
-/**
- * 取一个矩形（IPC 入参）。
- * @param value - IPC 参数。
- * @returns 矩形。
- * @throws 四格不齐。
- */
-function paneRectOf(value: unknown): PaneRect {
-  if (!isPaneRect(value)) throw new TypeError("[shell] setBounds 的矩形缺数字字段");
-  return value;
-}
-
-/**
- * 判据：值是不是 `open` 的入参（`id` 与 `bounds` 必填，`url` 可选）。
- * @param value - 候选值。
- * @returns 能不能当 `PaneOpenInput` 用。
- */
-function isPaneOpenInput(value: unknown): value is PaneOpenInput {
-  if (stringOf(value, "id") === undefined) return false;
-  const url = propertyOf(value, "url");
-  if (url !== undefined && typeof url !== "string") return false;
-  return isPaneRect(propertyOf(value, "bounds"));
-}
-
-/**
- * 取 `open` 的入参（IPC 入参）。
- * @param value - IPC 参数。
- * @returns 入参。
- * @throws 形状不对。
- */
-function paneOpenInputOf(value: unknown): PaneOpenInput {
-  if (!isPaneOpenInput(value))
-    throw new TypeError("[shell] browserOpen 的入参缺 id / bounds（或 url 不是字符串）");
   return value;
 }
 
@@ -284,7 +216,7 @@ let primaryWindow: ShellWindow | undefined;
 let pendingPick: Promise<string | null> | undefined;
 
 /** 内嵌浏览器面板的收尾（关窗 / 退出时把 view 都关掉，不残留 webContents）。 */
-let closeBrowserPanes: (() => Promise<void>) | undefined;
+let closeBrowserBridge: (() => void) | undefined;
 
 /** 宿主树（打包形态才有；关窗后要连它一起收）。 */
 let hostApp: { dispose(): Promise<void> } | undefined;
@@ -383,9 +315,9 @@ async function start(): Promise<void> {
 async function quit(): Promise<void> {
   if (quitting) return;
   quitting = true;
-  // 先收调试端口与面板：进程退出后 `lsof` 里不该还剩这条监听 / 这条连接。
+  // 先收调试端口与浏览器 lease：进程退出后 `lsof` 里不该还剩这条监听 / 这条连接。
   await devTools.dispose();
-  await closeBrowserPanes?.();
+  closeBrowserBridge?.();
   shortcuts?.dispose();
   await hostApp?.dispose().catch(async (error: unknown) => reportFailure("收起宿主", error));
   electron.app.quit();
@@ -436,71 +368,46 @@ function initialSize(): { readonly width: number; readonly height: number } {
 }
 
 /**
- * 装内嵌浏览器面板：主进程建 view（`WebContentsView` + 独立分区），渲染进程只发五个意图。
+ * 装内嵌浏览器（上游 `ui-sidebar-browser` 的 Electron 形态）的宿主侧：**只批分区、只收紧 guest**。
  *
- * 判据全在 {@link browserPaneRoutesOf} 里（协议白名单、pane 在不在、重复 open 不叠），这里只做准入：
- * **只有本窗口的 renderer 能发**（与目录选择器同一条判据）。
- * @param window - 本窗口（view 挂在它的 `contentView` 上）。
+ * 地址栏、导航、历史、持久化、开新 tab 全在上游客户端那半；这里做三件它做不了的事：
+ * ① 批 lease 与 session 分区（`browser-bridge.ts` 的台账，只有本窗口的 renderer 能发）；
+ * ② `<webview>` 挂载前的准入（分区批准过、引导文档是 `about:blank`）；
+ * ③ guest 的权限全拒、`window.open` 转成「侧栏开新 tab」。
+ * @param window - 本窗口。
  */
-function installBrowserPane(window: ShellWindow): void {
-  const port = webContentsPaneViewOf({
-    electron: browserPaneElectronOf(electron),
-    host: {
-      add: (view) => {
-        window.contentView.addChildView(view);
-      },
-      remove: (view) => {
-        window.contentView.removeChildView(view);
-      },
-    },
-    // 状态只有这一条来源：主进程推，渲染侧不自推。
-    onChange: (id) => {
-      window.webContents.send(DESKTOP_IPC.browserChanged, { id, state: routes.state(id) });
-    },
-    // 面板里 `target=_blank` / 跨站链接：交系统浏览器（与主窗口同一处置），面板自身不弹第二块。
-    openExternal: (url) => {
-      void electron.shell.openExternal(url).catch(async (error: unknown) => {
-        await reportFailure("打开外部链接", error);
-      });
-    },
-  });
-  const routes: BrowserPaneRoutes = browserPaneRoutesOf({
-    port,
-    partition: BROWSER_PANE_PARTITION,
-  });
-  closeBrowserPanes = async (): Promise<void> => {
-    await Promise.all(port.opened.map((id) => routes.close(id)));
+function installBrowser(window: ShellWindow): void {
+  if (closeBrowserBridge !== undefined) return;
+  const leases = new BrowserLeases();
+  closeBrowserBridge = installBrowserBridge(electron, window, leases);
+  const send = (request: { readonly lease: string; readonly url: string }): void => {
+    window.webContents.send(DESKTOP_IPC.browserOpenRequested, request);
   };
-  // 发起方读的是 `event.sender.id`（`IpcMainInvokeEvent` 没有 `senderId`，见 `ipc-owner.ts`）。
-  const owned = (event: InvokeEventLike): boolean => {
-    const senderId = senderIdOf(event);
-    return senderId !== undefined && window.owns(senderId);
-  };
-  electron.ipcMain.handle(DESKTOP_IPC.browserOpen, async (event, ...args: unknown[]) =>
-    owned(event)
-      ? routes.open(paneOpenInputOf(args[0]))
-      : { ok: false, reason: "不是本窗口的请求" },
-  );
-  electron.ipcMain.handle(DESKTOP_IPC.browserBounds, async (event, ...args: unknown[]) =>
-    owned(event)
-      ? routes.setBounds(stringArgOf(args, 0, "setBounds"), paneRectOf(args[1]))
-      : false,
-  );
-  electron.ipcMain.handle(DESKTOP_IPC.browserNavigate, async (event, ...args: unknown[]) =>
-    owned(event)
-      ? routes.navigate(
-          stringArgOf(args, 0, "navigate"),
-          stringArgOf(args, 1, "navigate"),
-        )
-      : { ok: false, reason: "不是本窗口的请求" },
-  );
-  electron.ipcMain.handle(DESKTOP_IPC.browserClose, async (event, ...args: unknown[]) => {
-    if (!owned(event)) return;
-    await routes.close(stringArgOf(args, 0, "close"));
+  // 挂载前的准入：`webPreferences` 一律强制收紧（页面自己写的属性不作数）。
+  window.webContents.on("will-attach-webview", (...args: unknown[]) => {
+    const params = args[2];
+    const refusal = webviewAttachRefusalOf(
+      { partition: stringOf(params, "partition"), src: stringOf(params, "src") },
+      leases,
+    );
+    // 事件对象在 args[0]：拒绝就是 `preventDefault`（Electron 的 `will-attach-webview` 约定）。
+    if (refusal !== undefined) {
+      callableOf(args[0], "preventDefault")?.();
+      void reportEvent("内嵌浏览器：拒绝挂载", refusal);
+      return;
+    }
+    // `webPreferences` 是 Electron 交出来的可变对象：页面自己写的属性不作数，这里强制收紧。
+    const guestPreferences = recordOf(args[1], "will-attach-webview 的 webPreferences");
+    delete guestPreferences["preload"];
+    guestPreferences["nodeIntegration"] = false;
+    guestPreferences["contextIsolation"] = true;
+    guestPreferences["sandbox"] = true;
   });
-  electron.ipcMain.handle(DESKTOP_IPC.browserState, async (event, ...args: unknown[]) =>
-    owned(event) ? routes.state(stringArgOf(args, 0, "state")) : undefined,
-  );
+  electron.app.on("web-contents-created", (...args: unknown[]) => {
+    const contents = args[1];
+    if (!isGuestContents(contents) || contents.getType() !== "webview") return;
+    hardenGuest(electron, contents, send);
+  });
 }
 
 /**
@@ -559,7 +466,7 @@ async function existsOf(path: string): Promise<boolean> {
 async function openWindow(desktop: ZephyrDesktopConfig | undefined, url: string): Promise<void> {
   const preload = join(import.meta.dirname, PRELOAD_FILE);
   // **产物不齐就不开窗**：缺 preload 时 Electron 只在渲染进程控制台说一句
-  // "Unable to load preload script"，窗口照常显示——壳的桥（`__DSH_BROWSER_PANE__` / `dshDesktop` /
+  // "Unable to load preload script"，窗口照常显示——壳的桥（`dshDesktop` /
   // `__DSH_STORAGE__` / `__DSH_DIRECTORY_PICKER__`）与 `<html data-platform>` 却全都不在，
   // 症状是"桌面能用，但桌面能力全没了"（浏览器面板不注册、macOS 拖不动窗口、darwin 样式不生效）。
   // 装配错误要在启动那一步就说出来，不能留给界面上的空白。
@@ -589,10 +496,10 @@ async function openWindow(desktop: ZephyrDesktopConfig | undefined, url: string)
     });
   });
   installNavigationGuards(window, new URL(url).origin);
-  installBrowserPane(window);
+  installBrowser(window);
   // preload **在**但没跑起来（语法 / 顶层 await / 依赖解析）：与「文件不存在」同样致命，
   // 而现场同样只有渲染进程控制台那一句——这条落文件（`reportFailure` 不受开发者模式开关影响）。
-  window.webContents.on("preload-error", (...args: never[]) => {
+  window.webContents.on("preload-error", (...args: unknown[]) => {
     const path = stringArgOf(args, 0, "preload-error");
     const error = args[1];
     void reportFailure("执行 preload", new Error(`${path}: ${messageOf(error)}`));
@@ -600,7 +507,7 @@ async function openWindow(desktop: ZephyrDesktopConfig | undefined, url: string)
   // 渲染进程的 console：白屏的唯一现场（模块 404 / 语法错 / CSP 都只在这里说）。
   // **同时落 `shell-entry.log`**：打包形态的 stderr 没人看得到，而白屏正是「双击没反应」的那一类。
   if (debug.enabled) {
-    window.webContents.on("console-message", (...args: never[]) => {
+    window.webContents.on("console-message", (...args: unknown[]) => {
       const text = consoleTextOf(args);
       debug.renderer(text);
       void reportEvent("renderer", text);
@@ -640,7 +547,7 @@ function installNavigationGuards(window: ElectronWindow, origin: string): void {
     return { action: "deny" };
   });
   // 窗口内的导航（点链接、`location.assign`）：本源放行（vite 自己的换页与 reload 都在这条上）。
-  window.webContents.on("will-navigate", (...args: never[]) => {
+  window.webContents.on("will-navigate", (...args: unknown[]) => {
     const event = navigationEventOf(args[0]);
     const plan = navigationPlanOf(stringArgOf(args, 1, "will-navigate"), origin);
     if (plan.kind === "allow") return;

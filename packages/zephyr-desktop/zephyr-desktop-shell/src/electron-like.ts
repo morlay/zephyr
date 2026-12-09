@@ -1,18 +1,13 @@
 // 壳对 `electron` 的最小声明面：**壳不静态依赖 electron 的类型**（它是可选 peer，也只在 Electron 里存在）。
 //
 // 新增原生能力时先在这里加成员：能加到这里，就说明壳只用到了这个面。
-import type {
-  BrowserPaneSessionLike,
-  BrowserPaneViewLike,
-  BrowserPaneWebPreferences,
-} from "./browser-pane-view.ts";
 import type { WorkArea, WindowBounds } from "./window-state.ts";
 
 /** 一个窗口（`BrowserWindow` 的子集）。 */
 export interface ElectronWindow {
   loadURL(url: string): Promise<void>;
   once(event: string, listener: () => void): void;
-  on(event: string, listener: (...args: never[]) => void): void;
+  on(event: string, listener: (...args: unknown[]) => void): void;
   show(): void;
   close(): void;
   focus(): void;
@@ -27,11 +22,6 @@ export interface ElectronWindow {
   getNormalBounds(): WindowBounds;
   /** 这个 webContents id 是不是本窗口的（IPC 的准入判据）。 */
   owns(senderId: number): boolean;
-  /** 窗口的内容层：内嵌浏览器面板的 view 挂在这里（子 view 列表）。 */
-  readonly contentView: {
-    addChildView(view: unknown): void;
-    removeChildView(view: unknown): void;
-  };
   readonly webContents: ElectronWebContents;
 }
 
@@ -43,7 +33,12 @@ export interface ElectronInvokeEvent {
 /** 窗口里的渲染进程（壳只用到这几处）。 */
 export interface ElectronWebContents {
   readonly id: number;
-  on(event: string, listener: (...args: never[]) => void): void;
+  on(event: string, listener: (...args: unknown[]) => void): void;
+  /** `webview` / `browserView` / `window`：只有 guest 走 `webview` 这一支。 */
+  getType(): string;
+  getURL(): string;
+  /** guest 所在的 session 分区（`persist:…`）。 */
+  getPartition(): string;
   openDevTools(options?: { mode?: string }): void;
   send(channel: string, ...args: unknown[]): void;
   /** 录制快捷键时把菜单快捷键让给页面。 */
@@ -70,13 +65,9 @@ export interface ElectronLike {
     disableHardwareAcceleration(): void;
   };
   readonly BrowserWindow: new (options: unknown) => ElectronWindow;
-  /** 内嵌浏览器面板：主进程创建的网页容器（适配器在 `browser-pane-view.ts`）。 */
-  readonly WebContentsView: new (options: {
-    readonly webPreferences: BrowserPaneWebPreferences;
-  }) => BrowserPaneViewLike;
-  /** session 分区：面板与主页面不同分区（cookie / storage 互不可见）。 */
+  /** session 分区：`<webview>` 的 guest 与主页面不同分区（cookie / storage 互不可见）。 */
   readonly session: {
-    fromPartition(partition: string): BrowserPaneSessionLike;
+    fromPartition(partition: string): ElectronSession;
   };
   readonly dialog: {
     showOpenDialog(
@@ -112,4 +103,28 @@ export interface ElectronLike {
   readonly shell: {
     openExternal(url: string): Promise<void>;
   };
+}
+
+/** session 分区：guest 的权限面在这里收口（`browser-bridge.ts` 的 `hardenGuest`）。 */
+export interface ElectronSession {
+  /** 页面请求权限（摄像头 / 麦克风 / 通知 / 地理位置…）：壳一律拒。 */
+  setPermissionRequestHandler(
+    handler: (contents: unknown, permission: string, callback: (granted: boolean) => void) => void,
+  ): void;
+  /** 同步查询权限：壳一律答「没有」。 */
+  setPermissionCheckHandler(handler: (contents: unknown, permission: string) => boolean): void;
+}
+
+/** `<webview>` 挂载前的准入输入（`will-attach-webview` 的第二 / 第三参）。 */
+export interface WebviewAttachPreferences {
+  preload?: string;
+  nodeIntegration?: boolean;
+  contextIsolation?: boolean;
+  sandbox?: boolean;
+}
+
+/** `<webview>` 挂载参数（`will-attach-webview` 的第三参：写的属性）。 */
+export interface WebviewAttachParams {
+  readonly src?: string;
+  readonly partition?: string;
 }

@@ -12,14 +12,11 @@ export const DESKTOP_IPC = {
   shortcutsInput: "dsh-desktop:shortcuts-input",
   /** 按当前配置关窗（渲染进程 → 主进程）。 */
   shortcutsCloseWindow: "dsh-desktop:shortcuts-close-window",
-  /** 内嵌浏览器面板（渲染进程 → 主进程）：开 / 摆位置 / 导航 / 关 / 读状态。 */
-  browserOpen: "dsh-desktop:browser-open",
-  browserBounds: "dsh-desktop:browser-bounds",
-  browserNavigate: "dsh-desktop:browser-navigate",
-  browserClose: "dsh-desktop:browser-close",
-  browserState: "dsh-desktop:browser-state",
-  /** 面板状态（主进程 → 渲染进程）：url / title / canGoBack / loading 只有这一条来源。 */
-  browserChanged: "dsh-desktop:browser-changed",
+  /** 内嵌浏览器（渲染进程 → 主进程）：批一块 guest 分区 / 收回一条 lease（上游 `DesktopBrowserBridge`）。 */
+  browserAcquire: "dsh-desktop:browser-acquire",
+  browserRelease: "dsh-desktop:browser-release",
+  /** guest 里点了链接（主进程 → 渲染进程）：上游收到后在侧栏里开新 tab。 */
+  browserOpenRequested: "dsh-desktop:browser-open-requested",
   /** 存储代理的全量读 / 单条写（渲染进程 → 主进程）：真源在主进程，见 `storage.ts`。 */
   storageRead: "dsh-desktop:storage-read",
   storageWrite: "dsh-desktop:storage-write",

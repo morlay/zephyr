@@ -900,9 +900,6 @@ importers:
       '@morlay/zephyr-cli':
         specifier: workspace:^
         version: link:../../packages/zephyr/zephyr-cli
-      '@morlay/zephyr-desktop-panel':
-        specifier: workspace:^
-        version: link:../../packages/zephyr-desktop/zephyr-desktop-panel
       '@morlay/zephyr-ui':
         specifier: workspace:^
         version: link:../../packages/zephyr/zephyr-ui
@@ -1590,6 +1587,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-sidebar':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar
+      '@deepseek-ai/dsh-client-ui-sidebar-browser':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-browser
       '@deepseek-ai/dsh-client-ui-sidebar-documentpreview':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview
@@ -2524,25 +2524,6 @@ importers:
       '@types/node':
         specifier: ^26.5.0
         version: 26.6.11
-      vitest:
-        specifier: 5.x
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-
-  packages/zephyr-desktop/zephyr-desktop-panel:
-    dependencies:
-      '@morlay/zephyr':
-        specifier: workspace:^
-        version: link:../../zephyr/zephyr
-      '@morlay/zephyr-app':
-        specifier: workspace:^
-        version: link:../../zephyr/zephyr-app
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-    devDependencies:
-      '@testing-library/react':
-        specifier: ^16.3.3
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       vitest:
         specifier: 5.x
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))

@@ -69,10 +69,10 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 ## 构建与装配：preload 是包的一个出口
 
 窗口的桥全在 `dist/preload.mjs` 里：[往页面注入桥的实现](./src/preload.ts) 往页面暴露 `__DSH_DIRECTORY_PICKER__` /
-`__DSH_BROWSER_PANE__` / `__DSH_STORAGE__` / `dshDesktop`，并把平台标到 `<html data-platform data-titlebar>`
+`__DSH_STORAGE__` / `dshDesktop`（含内嵌浏览器要的 `browser` 面），并把平台标到 `<html data-platform data-titlebar>`
 （[把平台与标题栏标到 html 的那一步](./src/document-marks.ts)）——**没有它，桌面形态就是"界面能开、桌面能力全无"**：
 
-- 没有 `__DSH_BROWSER_PANE__` → 右栏的浏览器页不注册（`DesktopPanelTab` 无桥即退）；
+- 没有 `dshDesktop.browser` → 上游 `ui-sidebar-browser` 退回 iframe（桌面形态的浏览器页失去原生 guest）；
 - 没有 `data-platform="darwin"` → `isDarwinDesktop()` 为假、`base.css` 的 `[data-window-drag]` 不命中：
   侧栏顶部的红绿灯条（`topStrip`，自带 `data-window-drag`）不渲染、窗口拖不动，darwin 的留白与 vibrancy 全失效。
 
@@ -84,7 +84,7 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 
 | 形态                    | 产物位置                                                    | 应该看到                                                                    |
 | ----------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `zephyr desktop dev`    | 工作区的 `node_modules/@morlay/zephyr-desktop-shell/dist/`  | `dist/preload.mjs` 存在；页面里 `__DSH_BROWSER_PANE__` 与 `dshDesktop` 都在 |
+| `zephyr desktop dev`    | 工作区的 `node_modules/@morlay/zephyr-desktop-shell/dist/`  | `dist/preload.mjs` 存在；页面里 `dshDesktop`（含 `browser`）都在 |
 | `zephyr desktop bundle` | `<app>/Contents/Resources/app.asar` 内的 `dist/preload.mjs` | 同上（打包期还有一步硬判：缺 `dist/preload.mjs` 直接失败）                  |
 
 缺产物时窗口**不开**（兜底让缺失可见，不让缺失不崩）：`openWindow` 先判文件在不在，缺了记 `加载 preload` 到

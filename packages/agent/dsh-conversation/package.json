@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-brand": "workspace:^",
+    "@deepseek-ai/dsh-client-ui-sidebar-browser": "workspace:^",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-attachment": "workspace:^",
