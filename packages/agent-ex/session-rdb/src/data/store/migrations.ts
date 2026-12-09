@@ -75,10 +75,13 @@ export interface SessionMigrationOptions {
 }
 
 /**
- * 会话库的数据迁移清单（顺序 = `id` 字典序；数据迁移一律 `offline: true`，由「数据整理」触发）。
+ * 会话库的数据迁移清单（顺序 = `id` 字典序）。
  *
- * 打开库只做结构对齐 + 一条「有 N 项待执行」的 warn，不搬数据（见
- * `.agents/designs/20261209-结构迁移与版本.md`）。旧表保留可回退；是否搬过由 `t_schema_migrations` 账本决定。
+ * 分两类：**启动前提**在打开路径上跑（域存储形状 / 旧语义表 / workspace 域自洽）——域数据必须在
+ * storage 域被读之前就位，否则 workspace 的启动校验会直接把服务拦下来（`absent from registry order` /
+ * `path ... is claimed by both`）；**会话级搬移**标 `offline: true`，仍由「数据整理」触发
+ * （分钟级，见 `.agents/designs/20261209-结构迁移与版本.md`）。
+ * 旧表保留可回退；是否搬过由 `t_schema_migrations` 账本决定。
  * @param options - 降级告警出口。
  * @returns 迁移清单。
  */
@@ -148,18 +151,20 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
       },
     },
     // 域存储换形状（`t_storage_records` / `t_storage_units` / `t_session_projcache_row` →
-    // `units` / `unit_globals` / `u_<unit>_<table>`）：与其它数据迁移同一条口径，不在打开路径上跑。
-    // 幂等：每一条都是「旧里有的、新里没有的才补」，重跑安全。没有旧表时也记账——否则每次打开都会
-    // 提示一条永远跑不完的待办。
+    // `units` / `unit_globals` / `u_<unit>_<table>`）：**启动前提**。域数据只在打开路径上搬得了，
+    // 因为 storage 域第一次 `open` 时就要读新形状——搬晚了就是「域数据不可见」或直接启动校验失败。
+    // 它只碰域记录（与库里的会话日志行数无关），所以留在打开路径上不算「因为库大就卡住」。
+    // 幂等：每一条都是「旧里有的、新里没有的才补」，重跑安全。没有旧表时返回 `false` 不记账——
+    // 每次打开只多一次 `objectNames`，等旧表真出现再搬。
     {
       id: "20261209-domain-storage-shape",
-      offline: true,
       up: async (tx) => await moveDomainStorage(tx),
     },
-    // 旧语义表 → 通用域存储：同样是数据迁移，一律离线（打开库不该因为库大就卡住）。
+    // 旧语义表 → 通用域存储：**启动前提**（与上一条同一理由）。workspace 域在 storage 打开时就要
+    // 读到文档与 global，而这里的两步（旧语义表 + 上一条的 `t_storage_records`）各写一份，顺序
+    // 又由 id 决定——所以对账必须排在它们之后（见下面 `20261211-v4-workspace-registry`）。
     {
       id: "20261028-legacy-domain-storage",
-      offline: true,
       up: async (tx) => {
         // 旧表不存在（新库 / 还没升到这一版）：这次不搬、也不记账，以后真出现旧表还会再试。
         const objects = new Set(await tx.objectNames());
@@ -294,8 +299,6 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         await dropLegacyTables(tx);
       },
     },
-    // workspace 域自洽（两个搬移来源合并之后）：同一 path 只留一条文档（`sessionIds` 并进去）、
-    // registry order 覆盖全部文档且原顺序不动、幂等。id 取 20261211：排在所有搬移与收尾之后。
     // 附件引用索引的回填：老库没有索引，扫一遍带 `attachment` 的事件补出来（离线、幂等）。
     // 它同时是附件回收的**门槛**：账本里没有这条，回收就是空操作（没有索引的差集会把在用的图片删掉）。
     {
@@ -314,11 +317,15 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         }
       },
     },
+    // workspace 域自洽（两个搬移来源合并之后）：同一 path 只留一条文档（`sessionIds` 并进去）、
+    // registry order 覆盖全部文档且原顺序不动、幂等。id 取 20261211：排在所有搬移之后。
+    // **必须在打开路径上**：上游 `WorkspaceRegistry` 的 `onInit` 会校验这份状态，不自洽就抛错、
+    // 整个应用起不来——而「数据整理」入口在应用起来之后才点得到。搬移已在同一个打开事务里跑完，
+    // 所以这里看到的就是最终形状；对账之后再记账。
     {
       id: "20261211-v4-workspace-registry",
-      offline: true,
       up: async (tx) => {
-        const { added, merged } = await reconcileWorkspaceRegistry(tx);
+        const { added, merged, reconciled } = await reconcileWorkspaceRegistry(tx);
         if (merged.length > 0) {
           options.warn?.(
             "workspace 域：合并了 " + String(merged.length) + " 条重复目录的文档",
@@ -329,6 +336,8 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             "workspace 域：把 " + String(added.length) + " 个文档补进了 registry order",
           );
         }
+        // 库里还没有 workspace 域时不算「跑过」：等域真的被写过、文档出现之后再对一次账。
+        return reconciled;
       },
     },
   ];

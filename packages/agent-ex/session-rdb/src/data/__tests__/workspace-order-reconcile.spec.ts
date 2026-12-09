@@ -1,17 +1,15 @@
 // workspace 域的 global 与文档自洽：两个搬移来源合并之后，registry order 必须覆盖全部文档。
 //
 // 真机 6.2 GB 副本上踩到的形态：旧专用表搬来 16 个文档 + `t_storage_records` 搬来 11 个，文档 27 条，
-// 但 global 只留了先到的那一份（16 个 id）——应用启动直接报
-// `workspace domain is inconsistent: workspace ... is absent from registry order`。
-// 口径：**原顺序不动**，缺的按 id 字典序追加；幂等。
+// 但 global 只留了先到的那一份（16 个 id）。**这些搬移与对账都在打开路径上跑**——上游 `WorkspaceRegistry`
+// 的 `onInit` 会校验这份状态，不自洽就直接拒绝启动，而「数据整理」入口在应用起来之后才点得到。
+// 口径：**原顺序不动**，缺的按 id 字典序追加；同 path 合成一条；幂等。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
 import { openRdbBackend } from "@morlay/session-rdb";
 import { describe, expect, test } from "vitest";
-import { sessionMigrations } from "../store/migrations.ts";
 import { numberOf } from "../../__tests__/support/sqlite.ts";
 
 // 旧专用表 + 通用域存储的 records 表（workspace 域的两条来源）。
@@ -125,6 +123,35 @@ async function seedSharedPath(): Promise<{ path: string }> {
   return { path };
 }
 
+// 真机的当前形状：域数据**已经**在新形状里（搬移跑过），但 registry order 只覆盖一部分、
+// 且同一个 path 有两条文档。这正是「打开时不再搬数据」那版踩到的启动失败。
+async function seedMovedShape(): Promise<{ path: string }> {
+  const dir = await mkdtemp(join(tmpdir(), "rdb-workspace-moved-"));
+  const path = join(dir, "sessions.sqlite");
+  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  await backend.close();
+  const db = new DatabaseSync(path);
+  try {
+    // 域表由域声明在 open 时建：这里按真实形状先建出来（units 里也有 workspace 这一行）。
+    db.exec(
+      'CREATE TABLE IF NOT EXISTS "u_workspace_workspaces" ("key" text PRIMARY KEY NOT NULL, "value" text NOT NULL)',
+    );
+    db.prepare('INSERT INTO "units" ("name", "version") VALUES (?, ?)').run("workspace", 2);
+    const record = db.prepare('INSERT INTO "u_workspace_workspaces" ("key", "value") VALUES (?, ?)');
+    record.run("a", JSON.stringify({ path: "/work/repo", title: "repo", sessionIds: ["s1"] }));
+    record.run("b", JSON.stringify({ path: "/work/repo", title: "repo", sessionIds: ["s2"] }));
+    record.run("c", JSON.stringify({ path: "/work/other", title: "other", sessionIds: [] }));
+    db.prepare('INSERT INTO "unit_globals" ("unit", "value") VALUES (?, ?)').run(
+      "workspace",
+      JSON.stringify({ initialized: true, workspaceIds: ["a"], archivedSessionIds: [], pinnedSessionIds: [] }),
+    );
+    db.exec("PRAGMA user_version = 3");
+  } finally {
+    db.close();
+  }
+  return { path };
+}
+
 interface WorkspaceDocSnapshot {
   readonly path: string;
   readonly sessionIds: readonly string[];
@@ -150,21 +177,17 @@ function documentsOf(path: string): Record<string, WorkspaceDocSnapshot> {
   }
 }
 
+// 打开就会跑启动前提的域迁移与 workspace 对账（不是「数据整理」）。
+async function open(path: string): Promise<void> {
+  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  await backend.close();
+}
+
 describe("workspace 域的 global 与文档自洽", () => {
-  test("两个来源合并后：registry order 覆盖全部文档，原顺序不动、缺的按字典序追加", async () => {
+  test("打开库就搬完并对账：registry order 覆盖全部文档，原顺序不动、缺的按字典序追加", async () => {
     const seeded = await seedTwoSources();
     try {
-      const backend = await openRdbBackend({
-        type: "sqlite",
-        path: seeded.path,
-        journalMode: "wal",
-        busyTimeout: 5000,
-      });
-      try {
-        await runOfflineMigrations(backend.database, sessionMigrations());
-      } finally {
-        await backend.close();
-      }
+      await open(seeded.path);
 
       expect(documentCount(seeded.path), "文档 = 两个来源的并集").toBe(27);
       const state = workspaceGlobal(seeded.path);
@@ -179,17 +202,7 @@ describe("workspace 域的 global 与文档自洽", () => {
   test("两条文档抢同一个 path：合成一条（归属合并），order 里只留一条", async () => {
     const seeded = await seedSharedPath();
     try {
-      const backend = await openRdbBackend({
-        type: "sqlite",
-        path: seeded.path,
-        journalMode: "wal",
-        busyTimeout: 5000,
-      });
-      try {
-        await runOfflineMigrations(backend.database, sessionMigrations());
-      } finally {
-        await backend.close();
-      }
+      await open(seeded.path);
 
       const docs = documentsOf(seeded.path);
       expect(Object.keys(docs), "只留一条文档").toEqual(["w00"]);
@@ -200,40 +213,34 @@ describe("workspace 域的 global 与文档自洽", () => {
     }
   });
 
+  test("域数据已在新形状、order 只覆盖一部分（真机形态）：一次打开就自洽，不靠「数据整理」", async () => {
+    const seeded = await seedMovedShape();
+    try {
+      await open(seeded.path);
+
+      const docs = documentsOf(seeded.path);
+      expect(Object.keys(docs).sort(), "同 path 的两条合成一条").toEqual(["a", "c"]);
+      expect(docs["a"]?.sessionIds, "被合并掉那条的归属并进留下的文档").toEqual(["s1", "s2"]);
+      expect(workspaceGlobal(seeded.path).workspaceIds, "order 覆盖全部文档").toEqual(["a", "c"]);
+    } finally {
+      await rm(join(seeded.path, ".."), { recursive: true, force: true });
+    }
+  });
+
   test("重跑幂等：order 不再变长，global 的其它字段原样", async () => {
     const seeded = await seedTwoSources();
     try {
-      const backend = await openRdbBackend({
-        type: "sqlite",
-        path: seeded.path,
-        journalMode: "wal",
-        busyTimeout: 5000,
-      });
-      try {
-        await runOfflineMigrations(backend.database, sessionMigrations());
-      } finally {
-        await backend.close();
-      }
+      await open(seeded.path);
       const once = workspaceGlobal(seeded.path);
 
-      // 抹掉账本再跑一遍全部离线迁移（等价于「中断后再次整理」）。
+      // 抹掉账本再打开（等价于「中断后再次打开」）：搬移与对账都要重跑一遍。
       const db = new DatabaseSync(seeded.path);
       try {
         db.exec("DELETE FROM t_schema_migrations");
       } finally {
         db.close();
       }
-      const again = await openRdbBackend({
-        type: "sqlite",
-        path: seeded.path,
-        journalMode: "wal",
-        busyTimeout: 5000,
-      });
-      try {
-        await runOfflineMigrations(again.database, sessionMigrations());
-      } finally {
-        await again.close();
-      }
+      await open(seeded.path);
 
       expect(workspaceGlobal(seeded.path)).toEqual(once);
       expect(documentCount(seeded.path)).toBe(27);

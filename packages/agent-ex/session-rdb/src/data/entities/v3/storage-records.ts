@@ -68,7 +68,7 @@ export type DomainRecordHandle = TableHandle<ReturnType<typeof domainRecordTable
  * 建一个域表（`CREATE TABLE IF NOT EXISTS`）。
  *
  * 建表是**结构对齐**，按域声明走：谁要打开这个域，谁把它的表补齐。搬数据不在这里（见
- * `data/store/domain-storage-migration.ts` 的离线迁移）。
+ * `data/store/domain-storage-migration.ts`：打开路径上的启动前提迁移）。
  * @param database - 执行面（事务内就是 scoped 实例）。
  * @param unit - 域名。
  * @param table - 域声明的表名。

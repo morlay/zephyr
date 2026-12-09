@@ -61,7 +61,8 @@ export class RdbStorageBackend implements StorageBackend {
         );
       }
       // 结构对齐：域声明的每张表在这里建出来（`CREATE TABLE IF NOT EXISTS`，秒级）。
-      // **不搬数据**：旧形状的记录由离线迁移搬（`sessionAdmin/organize` 触发）。
+      // **不搬数据**：旧形状的记录由打开路径上的域迁移搬（`sessionMigrations` 里那三条启动前提，
+      // 在 storage 第一次 open 之前就跑完）。
       await repository.ensureDomainTables(descriptor.name, descriptor.tables);
     } catch (error) {
       this.open.delete(descriptor.name);

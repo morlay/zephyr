@@ -1,14 +1,14 @@
-// v3 → v4 的离线迁移（M6）：打开库不搬数据、整理时搬、搬完删旧表并写版本 4、中断可重跑。
+// v3 → v4 的迁移（M6）：启动前提的域数据在打开时搬、会话级搬移由整理触发、整理收尾删旧表并写版本 4、中断可重跑。
 //
 // 判据见 `.agents/designs/20261209-结构迁移与版本.md`：
-// 1. 打开 v3 库不执行任何数据迁移（旧表还在、行数不变、只有一条待办提示）；
+// 1. 打开 v3 库：域数据已搬进新形状（workspace 自洽可读），会话级旧表还在、行数不变、只有一条待办提示；
 // 2. 点「数据整理」后：结构版本 4、旧表 0 张、各域记录数不变；
 // 3. 中断后再次整理：不产生重复行、迁移继续完成。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
+import { openDatabase, runOfflineMigrations } from "@morlay/zephyr-rdb";
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
@@ -16,6 +16,7 @@ import { openRdbBackend } from "@morlay/session-rdb";
 import type { Backend } from "../backend.ts";
 import { describe, expect, test } from "vitest";
 import { sessionMigrations } from "../store/migrations.ts";
+import { dropLegacyTables } from "../store/legacy-tables.ts";
 import { readInheritance } from "../store/inheritance.ts";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { mount } from "../../__tests__/support/base.ts";
@@ -113,7 +114,7 @@ async function seedV3(): Promise<Seeded> {
     );
     for (const statement of LEGACY_DDL) db.exec(statement);
     for (const statement of LEGACY_ROWS) db.exec(statement);
-    // 结构版本：v3 库（打开只提示，不改写）。
+    // 结构版本：v3 库（打开先跑启动前提的域迁移，但不改写版本）。
     db.exec("PRAGMA user_version = 3");
     return {
       path,
@@ -205,20 +206,23 @@ async function open(path: string, warn?: (message: string) => void): Promise<Bac
   });
 }
 
-describe("v3 → v4 的离线迁移", () => {
-  test("打开 v3 库：旧表还在、行数不变、一条待办提醒，数据迁移一条都没跑", async () => {
+describe("v3 → v4 的迁移", () => {
+  test("打开 v3 库：域数据前置搬好、会话级旧表还在、版本仍是 3、一条待办提醒", async () => {
     const seeded = await seedV3();
     try {
       const warnings: string[] = [];
       const backend = await open(seeded.path, (message) => warnings.push(message));
       try {
-        // 旧表与行数一行没动。
+        // 启动前提的域数据已经搬进新形状（storage 域 open 之前就位）。
+        expect(await countIn(seeded.path, "u_workspace_workspaces"), "工作区记录搬进域表").toBe(1);
+        expect(await countIn(seeded.path, "unit_globals"), "域 global 搬进 unit_globals").toBe(1);
+        // 会话级的旧表与行数一行没动（它们仍归「数据整理」）。
         const names = tableNames(seeded.path);
         expect(names).toContain("t_storage_records");
         expect(names).toContain("t_workspaces");
         expect(await readInheritance(backend.database, "c"), "没有跑旧 fork 识别").toBeUndefined();
         expect(userVersionOf(seeded.path), "打开不改写结构版本").toBe(3);
-        // 待办提示只有一条，且指路（不带迁移 id）。
+        // 待办提示只有一条（会话级那几项），且指路（不带迁移 id）。
         const pending = warnings.filter((message) => message.includes("数据迁移"));
         expect(pending.length).toBe(1);
         expect(pending[0]).toContain("数据整理");
@@ -326,17 +330,15 @@ describe("v3 → v4 的离线迁移", () => {
   test("旧表还有行、新形状却是空的：收尾拒绝删表（不静默丢数据）", async () => {
     const seeded = await seedV3();
     try {
-      // 只跑收尾那一条（模拟搬移迁移没跑 / 跑了一半）：域表还是空的，但旧表里有行。
-      const backend = await open(seeded.path);
+      // 绕开打开路径直接跑收尾：打开路径会先把域数据搬好，造不出「搬移没跑」的库。
+      // 这里要钉的是收尾自己的守卫：旧表有行、新形状是空的时候必须拒绝删表。
+      const database = await openDatabase({ dialect: "sqlite", path: seeded.path });
       try {
-        const cleanupOnly = sessionMigrations().filter(
-          (migration) => migration.id === "20261210-v4-cleanup",
-        );
-        await expect(runOfflineMigrations(backend.database, cleanupOnly)).rejects.toThrow(
-          /搬移没跑完/
-        );
+        await expect(
+          database.transaction(async (tx) => await dropLegacyTables(tx)),
+        ).rejects.toThrow(/搬移没跑完/);
       } finally {
-        await backend.close();
+        await database.close();
       }
       // 回滚 + 不记账：旧表还在，版本仍是 3。
       const db = new DatabaseSync(seeded.path);
@@ -360,15 +362,11 @@ describe("v3 → v4 的离线迁移", () => {
   test("t_storage_units 有行、units 也有行：收尾不误报，照常删表写版本 4", async () => {
     const path = await seedUnitsCase({ migrated: true });
     try {
-      const backend = await open(path);
+      const database = await openDatabase({ dialect: "sqlite", path });
       try {
-        const cleanupOnly = sessionMigrations().filter(
-          (migration) => migration.id === "20261210-v4-cleanup",
-        );
-        const executed = await runOfflineMigrations(backend.database, cleanupOnly);
-        expect(executed).toEqual(["20261210-v4-cleanup"]);
+        await database.transaction(async (tx) => await dropLegacyTables(tx));
       } finally {
-        await backend.close();
+        await database.close();
       }
       const db = new DatabaseSync(path);
       try {
@@ -390,16 +388,13 @@ describe("v3 → v4 的离线迁移", () => {
   test("t_storage_units 有行、units 空的：收尾报出表名并回滚（不静默丢数据）", async () => {
     const path = await seedUnitsCase({ migrated: false });
     try {
-      const backend = await open(path);
+      const database = await openDatabase({ dialect: "sqlite", path });
       try {
-        const cleanupOnly = sessionMigrations().filter(
-          (migration) => migration.id === "20261210-v4-cleanup",
-        );
-        await expect(runOfflineMigrations(backend.database, cleanupOnly)).rejects.toThrow(
-          /t_storage_units.*units 空的/s,
-        );
+        await expect(
+          database.transaction(async (tx) => await dropLegacyTables(tx)),
+        ).rejects.toThrow(/t_storage_units.*units 空的/s);
       } finally {
-        await backend.close();
+        await database.close();
       }
       const db = new DatabaseSync(path);
       try {
@@ -426,7 +421,7 @@ describe("v3 → v4 的离线迁移", () => {
       const warnings: string[] = [];
       const reopened = await open(seeded.path, (message) => warnings.push(message));
       try {
-        // 打开只做结构对齐：库里不该再有「有表、catalog 没有」的名字。
+        // 打开只做结构对齐 + 启动前提的域迁移：库里不该再有「有表、catalog 没有」的名字。
         expect(warnings.filter((message) => message.includes("t_cua_permissions"))).toEqual([]);
         expect(warnings.filter((message) => message.includes("漂移"))).toEqual([]);
       } finally {
@@ -453,7 +448,7 @@ describe("v3 → v4 的离线迁移", () => {
         turns: countOf(db, "t_session_turns"),
       };
       const domainRows = domainRowCount(db);
-      // 模拟「跑到一半就停了」：账本被抹掉，重跑会再执行一遍全部离线迁移。
+      // 模拟「跑到一半就停了」：账本被抹掉，重跑会再执行一遍全部迁移。
       db.exec("DELETE FROM t_schema_migrations");
       db.close();
 

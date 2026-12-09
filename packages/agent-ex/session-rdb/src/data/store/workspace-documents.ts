@@ -91,13 +91,18 @@ export async function syncWorkspaceSessionFlags(
  *   去掉，缺的按 id 字典序追加；
  * - 已经自洽时什么都不写（幂等）。只处理 workspace 域——别的域的 global 形状各不相同，不臆造。
  * @param database - 迁移事务的执行面。
- * @returns 补进 order 的 id 与被合并掉的重复文档 id。
+ * @returns 补进 order 的 id、被合并掉的重复文档 id，以及「真的对过账」（`false` = 这个库还没有
+ * workspace 域，这次不记账，下次打开再试）。
  */
 export async function reconcileWorkspaceRegistry(
   database: Database,
-): Promise<{ readonly added: readonly string[]; readonly merged: readonly string[] }> {
+): Promise<{
+  readonly added: readonly string[];
+  readonly merged: readonly string[];
+  readonly reconciled: boolean;
+}> {
   const records = await workspaceTable(database);
-  if (records === undefined) return { added: [], merged: [] };
+  if (records === undefined) return { added: [], merged: [], reconciled: false };
 
   const globals = unitGlobals.table(database);
   let globalValue: string | undefined;
@@ -106,9 +111,9 @@ export async function reconcileWorkspaceRegistry(
     .where(E.eq(globals.column("unit"), WORKSPACE_DOMAIN))) {
     globalValue = row.value;
   }
-  if (globalValue === undefined) return { added: [], merged: [] };
+  if (globalValue === undefined) return { added: [], merged: [], reconciled: false };
   const state = recordView(JSON.parse(globalValue));
-  if (state === undefined) return { added: [], merged: [] };
+  if (state === undefined) return { added: [], merged: [], reconciled: false };
 
   const docs = await readWorkspaceDocs(records);
   const order = idTexts(state["workspaceIds"]);
@@ -166,7 +171,7 @@ export async function reconcileWorkspaceRegistry(
       E.eq(globals.column("unit"), WORKSPACE_DOMAIN),
     );
   }
-  return { added, merged };
+  return { added, merged, reconciled: true };
 }
 
 // workspace 文档（key → path / sessionIds / 原样快照）：读一次，去重与写回都用它。

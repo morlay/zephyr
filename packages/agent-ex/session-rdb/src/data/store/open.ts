@@ -124,12 +124,17 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
       // 结构对齐由 `runMigrations` 自己做（它还多管迁移账本）：这里只取它交回的漂移。
       const { drift, pendingOffline } = await runMigrations(scoped, {
         catalog,
-        migrations: sessionMigrations(),
+        // 启动前提的域迁移在打开路径上跑，它们的 warn（合并了哪些文档 / 补了哪些 id）要接到日志面：
+        // 对账会删掉重复文档，用户得在日志里看得到「搬了什么」。
+        migrations: sessionMigrations(config.warn === undefined ? {} : { warn: config.warn }),
       });
       // 域表（`u_<unit>_<table>`）是打开域时按声明建的，不是结构漂移：判据是 `units` 里真有这个 unit。
       // 只按 `u_` 前缀排除会把「别人手工建的表」一起放过，所以这里读一次已声明的域名。
       warnManualDrift(drift, config.warn, await declaredUnitNames(scoped));
-      // 数据迁移（分钟级）不在打开路径上跑：这里只把待办记一条 warn 指路，库照常可用。
+      // 启动前提的数据迁移（域存储形状 / 旧语义表 / workspace 域自洽）已经由上面的 `runMigrations`
+      // 在同一个打开事务里跑完——域数据要在 storage 域第一次 open 之前就位，否则 workspace 的启动
+      // 校验会直接把服务拦下来。剩下的**会话级**搬移（分钟级）不在打开路径上跑：这里只把待办记
+      // 一条 warn 指路，库照常可用。
       // 只在「还没迁到当前结构版本」时提示（`4` = 已迁移、新库刚认领）：文案不带迁移 id，
       // 用户要的是去处，不是内部编号（见 designs/20261209-结构迁移与版本 的边界）。
       if (pendingOffline.length > 0 && structureVersion !== 0 && structureVersion !== SCHEMA_VERSION) {
@@ -238,8 +243,9 @@ async function fileIdentity(path: string, storeId: string): Promise<string> {
 // 唯一例外是本仓更早版本写的旧身份（0x44534850 "DSHP"）：那是**自己的旧库**，就地升级，
 // 不要求用户删库；其它不认识的 id 照样拒绝。
 //
-// **打开不改写结构版本**：`3`（旧结构，可读、数据迁移待执行）与 `4`（已迁移）都由离线迁移推进，
-// 打开只判「读不读得动」，读得动就照常开。为什么不在这里把「身份版本」提前升到 4：两个方言的
+// **打开不改写结构版本**：`3`（旧结构，可读、会话级数据迁移待执行）与 `4`（已迁移）都由迁移推进
+// （启动前提的在打开路径上，会话级的离线），打开只判「读不读得动」，读得动就照常开。
+// 为什么不在这里把「身份版本」提前升到 4：两个方言的
 // 身份版本与结构版本是**同一格**（SQLite 的 `user_version`、PostgreSQL 的 schema 注释里那一位，见
 // `zephyr-rdb` 的 `database/identity.ts`），提前升就等于提前宣布「已迁移」。
 async function claimLibrary(database: Database, config: BackendConfig): Promise<number> {
