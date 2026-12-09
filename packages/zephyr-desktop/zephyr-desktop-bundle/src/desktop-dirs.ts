@@ -4,7 +4,7 @@
 //   dev：`<appData>/<desktop.id>/dev`   打包 / bundle / preview：`<appData>/<desktop.id>`
 //   userData 一律是应用根下的 `electron/`
 // 显式值优先（`ZEPHYR_DESKTOP_USER_DATA`）：多工作区并行、临时目录都靠它，不靠自动隔离。
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 /** Electron `userData` 在应用根下的目录名（各形态共用一条规则）。 */
 export const USER_DATA_SUBDIR = "electron";
@@ -86,4 +86,18 @@ if (process.env.ZEPHYR_DESKTOP_DATA_DIR_SPEC === undefined) {
 }
 await import("./dist/main.mjs");
 `;
+}
+/**
+ * dev 形态的 userData 是不是撞上了**已安装应用**的那一份。
+ *
+ * 两者 `userData` 相同就意味着单实例锁互斥：`just custom desktop` 刚起壳就会被判成「第二个实例」、
+ * 聚焦已装应用的窗口后退出——看着像「启动就报错退出」，其实是自己挡自己。
+ * 所以 dev 形态在这里**提前拒绝**，而不是让 Electron 静默退出。
+ * @param userData - dev 形态算出来的 userData。
+ * @param packagedAppRoot - packaged 形态的应用根（`<appData>/<desktop.id>`）。
+ * @returns 撞上的那个目录；不撞就是 `undefined`。
+ */
+export function sharedUserDataOf(userData: string, packagedAppRoot: string): string | undefined {
+  const packaged = userDataDirOf(packagedAppRoot);
+  return resolve(userData) === resolve(packaged) ? packaged : undefined;
 }

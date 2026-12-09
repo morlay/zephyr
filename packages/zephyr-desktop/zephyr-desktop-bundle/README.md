@@ -58,6 +58,10 @@ Electron 的 `userData` 是浏览器 profile：页面存储、窗口状态、快
 不做按工作区哈希的自动隔离（多工作区并行就传 `--user-data-dir`）。它与**数据根**（宿主侧的会话、设置、
 凭证）是两份数据，删一边不该动另一边。
 
+**dev 不与已安装应用共用 userData**：两边共用同一个目录就是一把单实例锁——`desktop dev` 刚起壳就会被判成
+「第二个实例」、聚焦已装应用的窗口后退出（表现是「启动就退出」，只有 `shell-log` 里一句「已有实例」）。
+所以显式值一旦指到 `<appData>/<desktop.id>/electron`，dev 会**忽略它、退回缺省**并打一行警告说明来源。
+
 ## 页面端口（origin 就是页面存储的身份）
 
 `desktop dev` 把端口记在 `<userData>/page-port`，下次优先用它——origin 不变，页面存储才留得住：
