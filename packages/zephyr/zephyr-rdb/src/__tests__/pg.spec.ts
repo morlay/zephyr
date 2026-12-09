@@ -151,10 +151,12 @@ describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套�
       expect(await runMigrations(database, { catalog, migrations: [migration] })).toEqual({
         executed: [migration.id],
         drift: [],
+        pendingOffline: [],
       });
       expect(await runMigrations(database, { catalog, migrations: [migration] })).toEqual({
         executed: [],
         drift: [],
+        pendingOffline: [],
       });
       const ledger = await database.read<{ f_id: string }>(
         fragment('SELECT f_id FROM "dsh_test"."t_schema_migrations"'),
@@ -189,6 +191,7 @@ describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套�
       expect(await runMigrations(reopened, { catalog, migrations: [migration] })).toEqual({
         executed: [],
         drift: [],
+        pendingOffline: [],
       });
       const [total] = await collect(reopened.table("t_items").select({ n: count() }));
       expect(Number(total?.n)).toBe(2);
