@@ -164,23 +164,23 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
       // `Pre-transform error: Failed to load url /_zephyr/@modules/…`。预热换来的并行度不值得这份噪音。
       preTransformRequests: false,
       // HMR 的 WebSocket：**路径专有**（避免与上游自身的 upgrade 路由抢），**端口与页面一致**（客户端连的
-      // 就是页面这个端口）。**把 `server` 交给 vite**：它的 `createWebSocketServer` 会在宿主 server 上挂
-      // `upgrade` 监听，自己做 `sec-websocket-protocol: vite-hmr` 与 path 的匹配（`shouldHandle`）。
-      // 我们**不再**自己接 `/_zephyr/hmr` 的 upgrade：`server.ws` 是 `NormalizedHotChannel`，没有 `handleUpgrade`
+      // 就是页面这个端口）。**把 `server.ws.server` 交给 vite**：它的 `createWebSocketServer` 会在宿主 server
+      // 上挂 `upgrade` 监听，自己做 `sec-websocket-protocol: vite-hmr` 与 path 的匹配（`shouldHandle`）。
+      // 我们**不再**自己接 `/_zephyr/hmr` 的 upgrade：Vite 的 channel 是 `NormalizedHotChannel`，没有 `handleUpgrade`
       // （真正的 `wss` 是 vite 内部的 `noServer` 实例），自己转一次只会把 socket 断掉。
+      // vite 8 把这一组选项从 `server.hmr.*` 搬到 `server.ws.*`（旧位仍兼容但会打废弃警告，见仓库的 lint 门）。
       // 关掉客户端 HMR 时 **显式给 `hmr: false`**：vite 据此不建 ws。页面那边的 `/@vite/client`
       // 由 `ClientAssets.hmr` 决定（见 `ServeDefault.replyPage`），不靠 vite 的 `transformIndexHtml`。
-      ...(options.hmr === false
-        ? { hmr: false }
-        : options.httpServer === undefined
-          ? {}
-          : {
-              hmr: {
-                server: options.httpServer,
-                path: HMR_PATH,
-                ...(pagePort === undefined ? {} : { clientPort: pagePort }),
-              },
-            }),
+      ...(options.hmr === false ? { hmr: false } : {}),
+      ...(options.hmr === false || options.httpServer === undefined
+        ? {}
+        : {
+            ws: {
+              server: options.httpServer,
+              path: HMR_PATH,
+              ...(pagePort === undefined ? {} : { clientPort: pagePort }),
+            },
+          }),
       // 仓库源码都在 root（app-boot）之外：`/@fs/<绝对路径>` 要能读到，allow 里放仓库根。
       fs: { strict: false, allow: [repoRoot, appRoot] },
     },

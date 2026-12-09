@@ -485,7 +485,6 @@ export async function generateContracts(
     );
     const files: ArtifactFile[] = [];
     const contractFiles: string[] = [];
-    let eventCount = 0;
     // 走了特殊处置的服务（值令牌 / 空契约），供输出时打日志——**不静默跳过**。
     const skipped: string[] = [];
 
@@ -788,7 +787,6 @@ export async function generateContracts(
           });
           contractFiles.push(eventFile);
           // `events.ts` 在 index 里紧跟 `_internal` 之后（见 D 段的排序）。
-          eventCount += events.length;
         }
       }
       // C：brand 的 re-export 单出一份（契约面转出，判据不看是否有人用）。
