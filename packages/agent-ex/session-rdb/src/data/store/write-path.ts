@@ -14,7 +14,10 @@ import { EVENT_ENCODING } from "../version.ts";
 import { eventDimensions } from "../event-shape.ts";
 import { usageRowOf, type EventUsageRow } from "./log/usage-row.ts";
 import { sealOwnEvents } from "./read-view/index.ts";
-import { sessionCountBuckets, sessionUsageBuckets } from "./log/usage-fold.ts";
+
+import { applyTurns, copyTurnPrefix, deleteTurns, readTurnCut } from "./session-turns.ts";
+import { bridgeAtSeq, deleteInheritance, writeInheritance } from "./inheritance.ts";
+import { applyAttachmentRefs } from "./attachments.ts";
 
 function maxEventTime(events: readonly { readonly time?: number }[]): number | undefined {
   let max: number | undefined;
@@ -67,14 +70,14 @@ export function createWritePath(deps: WritePathDeps) {
     },
 
     /**
-     * 落一条 fork 出来的子会话：前缀**共享**父会话的事件行（只复制桥接行），切点之后的事件才写新行。
+     * 落一条 fork 出来的子会话：**前缀一行不复制**——只写 1 行继承、复制前缀的回合行、写切点之后的事件。
      *
-     * 为什么不是「整段 append 前缀」：前缀的事件行已经在 `t_events` 里，再写一遍就是同一份日志存两份
-     * （真机 19692 条 / 30MB，约 18 秒）；事件行被多个会话的桥接行引用是本表本来就允许的形状
-     * （会话删除只删桥接行，孤儿事件行交给「数据整理」回收），所以复制关联表就够。
+     * 为什么不复制前缀：前缀的事件行本来就是父会话那一份，复制一遍等于同一份日志存两份
+     * （真机 5 万行桥接行 2.8 s，且随会话规模线性长）。读路径按继承行把父段拼回自己的段前面即可
+     * （见 `.agents/designs/20261209-会话日志、派生与继承.md`）。切点**只读回合表**，不扫事件表。
      * @param meta - 子会话头。
      * @param inheritedEventCount - 继承前缀长度（记在会话行上）。
-     * @param source - 前缀来自哪个会话、取它前多少条（= 切点，不含）。
+     * @param source - 前缀来自哪个会话、取它前多少条（切点之后的起点）。
      * @param events - 切点之后要新写的事件（继承标记与修复闭合），`seq` 从 `source.length` 起连续。
      */
     async createFork(
@@ -93,13 +96,28 @@ export function createWritePath(deps: WritePathDeps) {
       }
       sealOwnEvents(events);
       validateStoredEvents(meta, [...events]);
-      let confirmedHead = -1;
+      // 读路径边界（含）：前缀的最后一行。子会话自己的行从它之后开始。
+      const uptoSeq = source.length - 1;
+      let confirmedHead = uptoSeq;
       await deps.backend().transaction(async (tx) => {
+        const scoped = tx.database;
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
-        const cut = await tx.copyBridgesFrom(source.sessionId, source.length, meta.id);
+        // 切点只读回合表：父前缀覆盖到的最后一个完整闭合回合（前缀切在回合中间时，就是它之前的一回合）。
+        const uptoTurn = (await readTurnCut(scoped, source.sessionId, uptoSeq)) ?? 0;
+        await writeInheritance(scoped, {
+          sessionId: meta.id,
+          parentSessionId: source.sessionId,
+          uptoTurn,
+          uptoSeq,
+          mode: "fork",
+          createdAt: meta.createdAt,
+        });
+        await copyTurnPrefix(scoped, source.sessionId, uptoSeq, meta.id);
+        // 锚点：切点那一行的事件 id。沿父会话自己的段找（多级 fork 时它可能来自更上一层的段）。
+        const anchor = await bridgeAtSeq(scoped, source.sessionId, uptoSeq);
         const appended = await appendEventTail(tx, meta, events, {
-          parentId: cut?.fEventId ?? "",
-          nextSeq: cut === undefined ? 0 : cut.fSequence + 1,
+          parentId: anchor?.fEventId ?? "",
+          nextSeq: source.length,
         });
         await tx.updateHeadAndRevision(
           meta.id,
@@ -111,8 +129,8 @@ export function createWritePath(deps: WritePathDeps) {
       });
       deps.writeGuard.confirmHead(meta.id, confirmedHead);
       deps.tracker.materialized(meta.id);
-      // 统计是派生表、按事件行重算（含共享的前缀），与「整理数据」的重建同一口径。
-      // **不阻塞 fork**：它是派生数据，这里等它等于让一次派生多背一次全库聚合；统计页下次打开时它已在。
+      // 统计是派生表、按事件行重算，与「整理数据」的重建同一口径。**不阻塞 fork**：它是派生数据，
+      // 这里等它等于让一次派生多背一次全库聚合；统计页下次打开时它已在。
       void this.rebuildSessionStats(meta.id);
     },
 
@@ -135,8 +153,6 @@ export function createWritePath(deps: WritePathDeps) {
       validateStoredEvents(meta, [...events]);
 
       let confirmedHead = -1;
-      // 本批用量行由 `appendEventTail` 折好；事务成功后旁路据此累加 token 汇总表。
-      let usageRows: EventUsageRow[] = [];
       await deps.backend().transaction(async (tx) => {
         if (tornTruncateTo !== undefined) {
           await tx.deleteBridgeTail(meta.id, tornTruncateTo);
@@ -155,7 +171,6 @@ export function createWritePath(deps: WritePathDeps) {
           parentId: head.fHeadEventId,
           nextSeq: head.fHeadSequence + 1,
         });
-        usageRows = appended.usageRows;
         await tx.updateHeadAndRevision(
           meta.id,
           appended.headEventId,
@@ -167,39 +182,14 @@ export function createWritePath(deps: WritePathDeps) {
 
       deps.writeGuard.confirmHead(meta.id, confirmedHead);
       deps.tracker.materialized(meta.id);
-      await this.recordSessionStats(meta.id, events, usageRows);
+      // 会话级汇总**只由 rebuild 写**（口径 = 本会话视图，含继承前缀）：累加看不出前缀，
+      // 与 rebuild 并存就会漂（见 `stats-rebuild.ts` 的文件头与设计「派生数据」）。
+      await this.rebuildSessionStats(meta.id);
       return true;
     },
 
-    async recordSessionStats(
-      id: SessionId,
-      events: readonly SessionEvent[],
-      usageRows: readonly EventUsageRow[],
-    ): Promise<void> {
-      const usageBuckets = sessionUsageBuckets(usageRows);
-      if (usageBuckets.length > 0) {
-        try {
-          await deps.backend().incrementSessionUsage(id, usageBuckets);
-        } catch (error: unknown) {
-          deps.logger.warn(
-            `session-rdb: token usage for "${id}" not updated (${describeError(error)})`,
-          );
-        }
-      }
-      const countBuckets = sessionCountBuckets(events);
-      if (countBuckets.length > 0) {
-        try {
-          await deps.backend().incrementSessionCounts(id, countBuckets);
-        } catch (error: unknown) {
-          deps.logger.warn(
-            `session-rdb: activity counts for "${id}" not updated (${describeError(error)})`,
-          );
-        }
-      }
-    },
-
-    // 重算一个会话的两张汇总表（旧日志重写后；best-effort，同 `recordSessionStats`）——
-    // fork 与 rewind 都不动统计。
+    // 重算一个会话的两张汇总表（口径 = 本会话视图，含继承前缀）：append / fork / 整段重写之后都调它，
+    // 它是这两张表的**唯一写入口**。失败只 warn（派生数据可重建）。
     async rebuildSessionStats(id: SessionId): Promise<void> {
       await deps.ready;
       try {
@@ -245,6 +235,9 @@ export function createWritePath(deps: WritePathDeps) {
         if (!deps.writeGuard.has(id)) deps.writeGuard.confirmHead(id, head.fHeadSequence);
         deps.writeGuard.assertNoConcurrentWriter(id, head.fHeadSequence);
         removed = await tx.deleteBridgeTail(id, 0);
+        // 整段换成新日志：前缀被物化进自己的行，继承行与旧回合行都不再成立（物化是另一条显式动作）。
+        await deleteInheritance(tx.database, id);
+        await deleteTurns(tx.database, id);
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
         const appended = await appendEventTail(tx, meta, events, { parentId: "", nextSeq: 0 });
         await tx.updateHead(id, appended.headEventId, appended.headSequence);
@@ -268,6 +261,9 @@ export function createWritePath(deps: WritePathDeps) {
         if (!deps.writeGuard.has(id)) deps.writeGuard.confirmHead(id, head.fHeadSequence);
         deps.writeGuard.assertNoConcurrentWriter(id, head.fHeadSequence);
         removed = await tx.deleteBridgeTail(id, 0);
+        // 重写把整段日志换掉：继承行与旧回合行一起作废（与覆盖导入同一口径）。
+        await deleteInheritance(tx.database, id);
+        await deleteTurns(tx.database, id);
         await tx.upsertSession(
           { meta: log.meta, inheritedEventCount: SessionLogOffset(log.inheritedEventCount) },
           randomUUID(),
@@ -291,7 +287,7 @@ async function appendEventTail(
   meta: SessionHeader,
   events: readonly SessionEvent[],
   anchor: { parentId: string; nextSeq: number },
-): Promise<{ headEventId: string; headSequence: number; usageRows: EventUsageRow[] }> {
+): Promise<{ headEventId: string; headSequence: number }> {
   let parentId = anchor.parentId;
   let nextSeq = anchor.nextSeq;
 
@@ -322,7 +318,7 @@ async function appendEventTail(
       fCreatedAt: event.time,
     };
     eventRows.push(row);
-    // 用量行在这里一次折好（读侧维度一起物化），后端只负责插入，事务后旁路再据此累加汇总表。
+    // 用量行在这里一次折好（读侧维度一起物化），后端只负责插入；会话级汇总由 `rebuild` 另算。
     const usageRow = usageRowOf(row, meta.origin === "subagent");
     if (usageRow !== undefined) usageRows.push(usageRow);
     // 非 surface 事件的成员把 `surfaceOp` 声明成 `never | undefined`，所以这里读出来就是 `SurfaceOp | undefined`：
@@ -340,6 +336,10 @@ async function appendEventTail(
   }
   if (eventRows.length > 0) await tx.insertEvents(eventRows, usageRows);
   await tx.insertBridges(bridgeRows);
+  // 回合：`turn/start` 开行、`turn/end` 收行。fork 的尾巴也走这里（前缀的回合行由 fork 另复制一份）。
+  await applyTurns(tx.database, meta.id, events);
+  // 附件引用：同一事务里落索引（回收靠它算差集，扫事件 JSON 做不到）。
+  await applyAttachmentRefs(tx.database, meta.id, events);
 
   if (events.some((event) => (event.type as string) === "session/title")) {
     await tx.refreshTitle(meta.id);
@@ -356,5 +356,5 @@ async function appendEventTail(
       fCreatedAt: event.time ?? 0,
     });
   }
-  return { headEventId: parentId, headSequence: nextSeq - 1, usageRows };
+  return { headEventId: parentId, headSequence: nextSeq - 1 };
 }

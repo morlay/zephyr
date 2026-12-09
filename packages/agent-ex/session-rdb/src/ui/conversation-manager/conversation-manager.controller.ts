@@ -14,7 +14,6 @@ import type {
   SessionBulkDeleteValue,
   SessionExportManyValue,
   SessionImportManyValue,
-  SessionOrganizeValue,
   SessionRowsItem,
   SessionRowsRequest,
   SessionRowsSearchStage,
@@ -28,7 +27,12 @@ import {
   exportValueOf,
   importManyValueOf,
   importValueOf,
-  organizeValueOf,
+  libraryStatusOf,
+  organizeJobOf,
+  organizeStatusOf,
+  type LibraryStatus,
+  type OrganizeReport,
+  type OrganizeStatus,
   recordView,
   rowsItemsOf,
   usageValueOf,
@@ -51,6 +55,30 @@ export interface ConversationManagerRowsPage {
   readonly pageSize: number;
   // 搜索实际走的段（宿主回报）：前缀没命中才退全文，页面据此标注。
   readonly searchStage?: SessionRowsSearchStage | undefined;
+}
+
+// 整理作业的轮询间隔（毫秒）：阶段粒度是「迁移 / 回收 / 统计 / VACUUM」，一秒一次够用又不吵。
+const ORGANIZE_POLL_MS = 1000;
+
+// 等一会（可被 signal 打断）：`setTimeout` 的 promise 版，取消时立刻拒绝。
+async function delay(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  if (signal?.aborted === true) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+// 整理作业的选项：`signal` 取消（翻成 `sessionAdmin/cancel`），`onStage` 把阶段回报给页面。
+export interface ConversationOrganizeOptions extends ConversationCancelOptions {
+  readonly onStage?: (status: OrganizeStatus) => void;
 }
 
 // 导入的阶段：读文件（浏览器侧编码成 base64）→ 写会话（宿主侧新建会话）。
@@ -97,8 +125,12 @@ export interface ConversationManagerFace {
     options?: ConversationCancelOptions,
   ) => Promise<SessionImportManyValue>;
   loadUsage: (range: SessionUsageRange) => Promise<SessionUsageValue>;
-  // 数据整理：停掉运行中的 agent → 回收孤儿 → 重算统计 → 跑离线迁移 → VACUUM。
-  organize: (options?: ConversationCancelOptions) => Promise<SessionOrganizeValue>;
+  // 数据整理：提交作业 → 轮询进度 → 交回报告（页面据此写一句话）。
+  organize: (options?: ConversationOrganizeOptions) => Promise<OrganizeReport>;
+  // 压缩数据库（独立动作）：同样提交作业 + 轮询，交回回收量。
+  vacuum: (options?: ConversationOrganizeOptions) => Promise<OrganizeReport>;
+  // 库层面的状态：banner 与压缩入口都按它判（读不到时给 undefined）。
+  libraryStatus: () => Promise<LibraryStatus | undefined>;
 }
 
 // 带宿主错误码的失败：页面据此选本地化文案。
@@ -221,6 +253,8 @@ export class ConversationManagerController {
     importMany: (files, options) => this.importMany(files, options),
     loadUsage: (range) => this.loadUsage(range),
     organize: (options) => this.organize(options),
+    vacuum: (options) => this.vacuum(options),
+    libraryStatus: () => this.libraryStatus(),
   };
 
   private async listRows(query: SessionRowsRequest): Promise<ConversationManagerRowsPage> {
@@ -343,8 +377,8 @@ export class ConversationManagerController {
   // 数据整理：作业身份在这一层铸（页面不认识 wire），取消翻成一次 `sessionAdmin/cancel`。
   // 宿主那边取消点是「停 agent 之前」与存储层的破坏性动作之前——取消即「一行没动」。
   private async organize(
-    options: ConversationCancelOptions = {},
-  ): Promise<SessionOrganizeValue> {
+    options: ConversationOrganizeOptions = {},
+  ): Promise<OrganizeReport> {
     const jobId = nextJobId("conversation-organize");
     const abort = (): void => {
       void this.endpoint.cancel({ jobId });
@@ -352,13 +386,58 @@ export class ConversationManagerController {
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted === true) abort();
     try {
-      const value = organizeValueOf(unwrapValue(await this.endpoint.organize({ jobId })));
-      if (value === undefined) return unusable("数据整理");
+      // 提交只回作业身份（6 GB 库上整理是十几分钟）：进度靠轮询，页面据此显示阶段与已用时。
+      const submitted = organizeJobOf(unwrapValue(await this.endpoint.organize({ jobId })));
+      if (submitted === undefined) return unusable("数据整理");
+      const report = await this.awaitOrganize(submitted.jobId, options);
       await this.refresh();
-      return value;
+      return report;
     } finally {
       options.signal?.removeEventListener("abort", abort);
     }
+  }
+
+  // 轮询一次状态（1 秒一次）：阶段变化就回报给页面，完成交回报告，失败按域码抛。
+  private async awaitOrganize(
+    jobId: string,
+    options: ConversationOrganizeOptions,
+  ): Promise<OrganizeReport> {
+    for (;;) {
+      if (options.signal?.aborted === true) throw new ConversationManagerRequestError("organize cancelled", "SESSION_ORGANIZE_CANCELLED");
+      const status = organizeStatusOf(unwrapValue(await this.endpoint.organizeStatus({ jobId })));
+      if (status === undefined) return unusable("数据整理");
+      options.onStage?.(status);
+      if (status.done) {
+        if (status.code !== undefined) {
+          throw new ConversationManagerRequestError(status.code, status.code);
+        }
+        if (status.report === undefined) return unusable("数据整理");
+        return status.report;
+      }
+      await delay(ORGANIZE_POLL_MS, options.signal);
+    }
+  }
+
+  // 压缩数据库：与整理同一套作业面（提交 → 轮询 → 报告），只是作业由 `sessionAdmin/vacuum` 起。
+  private async vacuum(options: ConversationOrganizeOptions = {}): Promise<OrganizeReport> {
+    const jobId = nextJobId("conversation-vacuum");
+    const abort = (): void => {
+      void this.endpoint.cancel({ jobId });
+    };
+    options.signal?.addEventListener("abort", abort, { once: true });
+    if (options.signal?.aborted === true) abort();
+    try {
+      const submitted = organizeJobOf(unwrapValue(await this.endpoint.vacuum({ jobId })));
+      if (submitted === undefined) return unusable("压缩数据库");
+      return await this.awaitOrganize(submitted.jobId, options);
+    } finally {
+      options.signal?.removeEventListener("abort", abort);
+    }
+  }
+
+  // 库层面的状态：读不到（老宿主 / 形状不对）就返回 undefined，页面据此不显示 banner。
+  private async libraryStatus(): Promise<LibraryStatus | undefined> {
+    return libraryStatusOf(unwrapValue(await this.endpoint.libraryStatus()));
   }
 
   private async loadUsage(range: SessionUsageRange): Promise<SessionUsageValue> {

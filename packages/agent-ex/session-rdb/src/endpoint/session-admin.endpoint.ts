@@ -83,6 +83,8 @@ export interface SessionBulkDeleteValue {
 // 一次调用跑到结束才返回，中途能插进来的只有另一次调用。
 export interface SessionOrganizeRequest {
   readonly jobId?: string;
+  // `false` 跳过最后那步 VACUUM（先看回收与统计结果时用）；省略即 `true`。
+  readonly vacuum?: boolean;
 }
 
 export interface SessionCancelRequest {
@@ -149,12 +151,77 @@ export interface SessionImportManyValue {
   readonly items: readonly SessionImportManyItem[];
 }
 
+// 提交整理的结果：**只回作业身份**（6 GB 库上是十几分钟的动作，同步等它就把页面卡死了）。
+// 进度与最终报告走 `sessionAdmin/organizeStatus`。
 export interface SessionOrganizeValue {
+  readonly jobId: string;
+}
+
+// 整理作业的阶段（与页面文案一一对应）。
+export type SessionOrganizeStage =
+  | "queued"
+  | "migrations"
+  | "orphans"
+  | "stats"
+  | "checkpoint"
+  | "vacuum"
+  | "sessions"
+  | "materialize"
+  | "prune"
+  | "done"
+  | "failed";
+
+export interface SessionOrganizeStatusRequest {
+  readonly jobId: string;
+}
+
+// 一次整理作业的状态：阶段 / 已用时 / 是否结束 / 失败码 / 最终报告。
+export interface SessionOrganizeStatusValue {
+  readonly jobId: string;
+  readonly stage: SessionOrganizeStage;
+  readonly elapsedMs: number;
+  readonly done: boolean;
+  readonly error?: { readonly code: string; readonly message: string };
+  readonly report?: SessionOrganizeReportValue;
+}
+
+// 库层面的状态（`sessionAdmin/libraryStatus`）：页面据此显示「待迁移」banner 与压缩入口。
+export interface SessionLibraryStatusValue {
+  // 库身份版本（= SQLite 的 `user_version` / PG 的注释版本）。
+  readonly schemaVersion: number;
+  // 当前构建期望的结构版本。
+  readonly expectedSchemaVersion: number;
+  // 账本里没有的离线迁移条数。
+  readonly pendingMigrations: number;
+  // 有事件、但回合表为空的会话数（= 「历史会话还没建索引」）。
+  readonly unmigratedSessions: number;
+  // 可回收字节（`freelist_count × page_size`）：只有 SQLite 给，PG 省略。
+  readonly reclaimableBytes?: number;
+  // 服务端按阈值算好的「值不值得压缩」：客户端只消费，不自己判。
+  readonly vacuumRecommended: boolean;
+}
+
+// 压缩数据库的请求：异步作业，身份由调用方给（与整理同一套取消/轮询面）。
+export interface SessionVacuumRequest {
+  readonly jobId?: string;
+}
+
+// 整理的报告（完成之后随状态交回）。
+export interface SessionOrganizeReportValue {
   readonly stoppedAgents: number;
   readonly orphanSessions: number;
   readonly orphanEvents: number;
+  // 删掉的附件对象数（对象 + alias）；老版本没有这一项。
+  readonly orphanAttachments?: number;
   readonly rebuiltSessions: number;
+  // 物化了几条继承 / 收掉了几行桥接（整理里「物化 → 收桥接行 → 回收」两步的结果）。
+  readonly materializedSessions?: number;
+  readonly prunedBridgeRows?: number;
   readonly vacuumed: boolean;
+  // 各步毫秒（`migrations` / `orphans` / `stats` / `checkpoint` / `vacuum`）：页面据此显示「用时 X」。
+  readonly durations?: Readonly<Record<string, number>>;
+  // 压缩动作实际回收的字节（只有 `sessionAdmin/vacuum` 的作业给）。
+  readonly reclaimedBytes?: number;
 }
 
 // 体检的一条不一致：kind 是检查项，subject 是会话 id 或事件 id，detail 给期望与实际的差。
@@ -246,6 +313,26 @@ export class SessionAdminEndpoint {
     _request: SessionOrganizeRequest,
   ): Promise<RemoteResultWire<SessionOrganizeValue>> {
     throw new Error("sessionAdmin/organize：契约类未实现（宿主侧要在子类里实现它）");
+  }
+
+  // 整理作业的进度：按 jobId 轮询（阶段 / 已用时 / 最终报告）。
+  @RemoteMethod()
+  async organizeStatus(
+    _request: SessionOrganizeStatusRequest,
+  ): Promise<RemoteResultWire<SessionOrganizeStatusValue>> {
+    throw new Error("sessionAdmin/organizeStatus：契约类未实现（宿主侧要在子类里实现它）");
+  }
+
+  // 库层面的状态：待迁移条数 / 未建索引的会话数 / 可回收空间与「值不值得压缩」。
+  @RemoteMethod()
+  async libraryStatus(): Promise<RemoteResultWire<SessionLibraryStatusValue>> {
+    throw new Error("sessionAdmin/libraryStatus：契约类未实现（宿主侧要在子类里实现它）");
+  }
+
+  // 压缩数据库（独立动作，不进整理）：异步作业，`checkpoint → vacuum → checkpoint`。
+  @RemoteMethod()
+  async vacuum(_request: SessionVacuumRequest): Promise<RemoteResultWire<SessionOrganizeValue>> {
+    throw new Error("sessionAdmin/vacuum：契约类未实现（宿主侧要在子类里实现它）");
   }
 
   // 取消一条在飞的作业（导入 / 整理）：它是长任务唯一的中断通道。

@@ -45,10 +45,14 @@ export interface StorageRepository {
 
   insertUnitVersion(name: string, version: number): Promise<void>;
 
-  // 所有 storage 域共用：`(domain, table, key)` 一行，值是整份记录文档。global 单例用
-  // `table = ''`、`key = ''`；读不到返回 `null`（域层据此改用 spec 的 initial，与上游
+  // 建这批域表（`CREATE TABLE IF NOT EXISTS`）：域声明的 `tables` 在这里落成 `u_<unit>_<table>`。
+  // **只建表、不搬数据**——搬旧数据是离线迁移（`sessionAdmin/organize`），不在打开路径上。
+  ensureDomainTables(domain: string, tables: readonly string[]): Promise<void>;
+
+  // 一个域在介质上的全部记录：每张表 `(key, value)` 一行，`value` 是整份文档。global 单例不在
+  // 其中（它在 `unit_globals`）；读不到返回 `null`（域层据此改用 spec 的 initial，与上游
   // `KvUnit.loadAll` 的哨兵语义一致）。
-  listDomainRecords(domain: string): Promise<DomainRecord[]>;
+  listDomainRecords(domain: string, tables: readonly string[]): Promise<DomainRecord[]>;
 
   readDomainGlobal(domain: string): Promise<unknown>;
 
@@ -61,8 +65,8 @@ export interface StorageRepository {
 
   writeDomainGlobal(domain: string, value: unknown): Promise<void>;
 
-  // 会话面读 workspace 文档：列表的标题与搜索、删除会话时清理归属。数据只有 `t_storage_records`
-  // 一份，所以这两条走文档（workspace 数量级小，整份读没问题）。
+  // 会话面读 workspace 文档：列表的标题与搜索、删除会话时清理归属。数据只有 workspace 域那一份
+  // （它的表 + `unit_globals`），所以这两条走文档（workspace 数量级小，整份读没问题）。
   listWorkspaceIndex(): Promise<WorkspaceIndexEntry[]>;
 
   loadProjcache(): Promise<StoredProjcacheEntry[]>;

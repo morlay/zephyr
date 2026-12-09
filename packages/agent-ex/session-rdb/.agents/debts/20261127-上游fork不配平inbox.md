@@ -1,6 +1,7 @@
 # 上游 `session/fork` 不配平 `inbox`（前缀切点会留下没人领的待发输入）
 
 状态：**未销账**——我们在扩展侧（`@morlay/session-rdb`）当消费方补了一次清理；上游没改。
+v4 处置：仍有效 —— v4 仍以上游 `session/fork` 为切点来源，`inbox` 配平仍在扩展侧补。
 位置：上游 `vendor/deepseek-harness/packages/api/session-controller/src/commands.ts` 的 `fork`（`seed = buildForkSeed(source.events, boundary)`）；折叠在 `vendor/deepseek-harness/packages/core/agent-loop/src/inbox.ts` 的 `inboxProjectionDefinition`。我们的绕法：`packages/agent-ex/session-rdb/src/ui/session-editor/session-editor.derive.ts` 的 `deps.dropPending`。
 
 **现象**

@@ -18,12 +18,36 @@ import type {
 import type { ConsistencyReport } from "./consistency.contract.ts";
 import type { SessionUsageValue } from "./session-usage.contract.ts";
 import type { SessionRowsFilterArgs } from "./data-shapes.contract.ts";
+import type { SessionLibraryStatusValue, SessionVacuumResult } from "./session-admin.contract.ts";
 
-// 整理数据的三项计数。
+// 整理数据的计数。
 export interface SessionOrganizeReport {
   readonly orphanSessions: number;
   readonly orphanEvents: number;
+  // 删掉的附件对象数（对象 + alias）。可选：回填完成前这一步是空操作，老版本也没有这一项。
+  readonly orphanAttachments?: number;
   readonly rebuiltSessions: number;
+  // 物化了几条继承 / 收掉了几行桥接（整理里「物化 → 收桥接行」两步的结果）。
+  readonly materializedSessions?: number;
+  readonly prunedBridgeRows?: number;
+  // 各步毫秒（`migrations` / `materialize` / `prune` / `orphans` / `stats` / `checkpoint` / `vacuum`）。
+  readonly durations?: Readonly<Record<string, number>>;
+}
+
+// 整理的可选项：`vacuum: false` 跳过最后那步（先看回收与统计结果时用）；`onStage` 是进度出口。
+export interface SessionOrganizeOptions {
+  readonly vacuum?: boolean;
+  readonly onStage?: (
+    stage:
+      | "migrations"
+      | "sessions"
+      | "materialize"
+      | "prune"
+      | "orphans"
+      | "stats"
+      | "checkpoint"
+      | "vacuum",
+  ) => void;
 }
 
 // 一次用量聚合的结果——与 wire 面报的是**同一份**数值形状（`SessionUsageValue`），不再各写一份。
@@ -172,7 +196,15 @@ export interface SessionRdbStore {
   importMany(zips: readonly Uint8Array[], signal?: AbortSignal): Promise<SessionImportBatchResult>;
 
   // 回收孤儿会话与事件行，重算派生统计，再 VACUUM；`signal` 的取消点全在破坏性动作之前。
-  organize(signal?: AbortSignal): Promise<SessionOrganizeReport>;
+  organize(signal?: AbortSignal, options?: SessionOrganizeOptions): Promise<SessionOrganizeReport>;
+
+  // 库层面的状态：待迁移条数 / 未建索引的会话数 / 可回收空间与「值不值得压缩」。
+  libraryStatus(): Promise<SessionLibraryStatusValue>;
+
+  // 压缩数据库（独立动作，不进整理）：`checkpoint → vacuum → checkpoint`，返回回收量。
+  vacuumDatabase(options?: {
+    readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
+  }): Promise<SessionVacuumResult>;
 
   // 用量统计的一次聚合。
   usageReport(sinceMs?: number): Promise<SessionUsageAggregate>;

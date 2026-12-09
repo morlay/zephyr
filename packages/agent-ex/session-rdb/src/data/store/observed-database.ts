@@ -20,19 +20,36 @@ function quoteOf(text: string): string {
   return "'" + text.split("'").join("''") + "'";
 }
 
+// 一个值的展示上限（字符）：超过就截断并标出省略了多少。
+//
+// 为什么截值不截语句：慢查询日志的用途是「看清这条语句打到哪」——表名、列名、WHERE 的结构比参数里的
+// 正文重要得多。把整句砍到 200 字符时，恰恰是长 INSERT 的列表尾与 WHERE 被砍掉（真机上用户只看到
+// `INSERT INTO "t_session_events__fk_free" (…`，看不到要排查的列）。
+const MAX_LITERAL_CHARS = 200;
+
+// 一段长文本的截断标记：前 N 字符 + 「…(+N chars)」。
+function clippedText(text: string): string {
+  if (text.length <= MAX_LITERAL_CHARS) return quoteOf(text);
+  const rest = text.length - MAX_LITERAL_CHARS;
+  return quoteOf(text.slice(0, MAX_LITERAL_CHARS)) + "…(+" + String(rest) + " chars)";
+}
+
 /**
  * 一个参数值的 SQL 字面量（与参考实现 octohelm/storage 的 InterpolateParams 同口径）。
+ *
+ * 长值截断并标记（见 `MAX_LITERAL_CHARS`）：文本是「前 200 字符 + …(+N chars)」，二进制是
+ * 「X…(N bytes)」（引号由 `quoteOf` 加）；语句结构（表、列、WHERE）永远完整。
  * @param value - 参数值。
- * @returns 可执行的 SQL 字面量。
+ * @returns 可执行的 SQL 字面量（长值只用于展示，不能直接跑）。
  */
 function literalOf(value: unknown): string {
   if (value === null || value === undefined) return "NULL";
   if (typeof value === "number" || typeof value === "bigint") return String(value);
   if (typeof value === "boolean") return value ? "1" : "0";
   if (value instanceof Date) return quoteOf(value.toISOString());
-  if (typeof value === "string") return quoteOf(value);
-  if (value instanceof Uint8Array) return "X" + quoteOf(Buffer.from(value).toString("hex"));
-  return quoteOf(JSON.stringify(value) ?? "");
+  if (typeof value === "string") return clippedText(value);
+  if (value instanceof Uint8Array) return "X" + quoteOf("…(" + String(value.byteLength) + " bytes)");
+  return clippedText(JSON.stringify(value) ?? "");
 }
 
 /**
@@ -62,13 +79,15 @@ function sqlTextOf(dialect: string, text: string, params: readonly unknown[]): s
 }
 
 /**
- * 语句文本的短形：压成一行、最多 200 字符。
+ * 语句文本的短形：**只把空白压成一行，不截断**。
+ *
+ * 截断是慢查询日志最不该做的一件事：它砍掉的通常是列表尾与 WHERE——排查时最需要的部分。
+ * 长度由值那一侧控制（`literalOf` 截长值），语句结构一律完整。
  * @param sql - 语句文本。
- * @returns 可读的一段（超长截断）。
+ * @returns 压成一行、结构完整的语句。
  */
 function shortSqlOf(sql: string): string {
-  const flat = sql.replace(/\s+/gu, " ").trim();
-  return flat.length <= 200 ? flat : `${flat.slice(0, 200)}…`;
+  return sql.replace(/\s+/gu, " ").trim();
 }
 
 /**

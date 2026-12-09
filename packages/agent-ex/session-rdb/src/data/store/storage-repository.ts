@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto";
 import {
-  SESSION_FORMAT_VERSION,
   SessionId,
   SessionLogOffset,
   SessionSeq,
@@ -16,7 +14,23 @@ import type {
   StoredProjcacheEntry,
   WorkspaceIndexEntry,
 } from "@morlay/session-rdb/contract";
+import { E } from "@morlay/zephyr-rdb";
 import { recordView } from "../record.ts";
+import { sessions, storageUnits, unitGlobals } from "../entities/index.ts";
+import {
+  PROJCACHE_DOMAIN,
+  PROJCACHE_TABLE,
+} from "../entities/v3/session-projcache-rows.ts";
+import {
+  domainTableName,
+  domainRecordTable,
+  ensureDomainTable,
+  type DomainRecordHandle,
+} from "../entities/v3/storage-records.ts";
+import { syncWorkspaceSessionFlags } from "./workspace-documents.ts";
+
+const WORKSPACE_DOMAIN = "workspace";
+const WORKSPACE_TABLE = "workspaces";
 
 // workspace 文档里的 id 列表：只留字符串（文档是别人写的 JSON，非字符串不是 id）。
 function isSessionIdText(value: unknown): value is string {
@@ -30,8 +44,6 @@ function asSessionIds(value: unknown): string[] {
 function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
-import { E, type Database } from "@morlay/zephyr-rdb";
-import { sessionProjcacheRows, sessions, storageRecords, storageUnits } from "../entities/index.ts";
 
 function identityOfSession(row: {
   fVersion: number;
@@ -52,74 +64,98 @@ function seqCursor(seq: number): SessionSeqCursor {
   return seq === -1 ? -1 : SessionSeq(seq);
 }
 
-export function createStorageRepository(host: StorageRepositoryHost): StorageRepository {
-  const records = storageRecords.table(host.database);
-  const projcache = sessionProjcacheRows.table(host.database);
-  const sessionRows = sessions.table(host.database);
-  const units = storageUnits.table(host.database);
+// 一条检查点记录（`u_session_projcache_sessions` 的 value）解回「键 → 行」：
+// `seq` 在库里是普通整数，读回来还原成水位类型（`-1` 仍是「还没落过行」的哨兵）。
+function checkpointOf(text: string): ProjectionCheckpoint {
+  const rows: Record<string, ProjectionCheckpointRow> = {};
+  for (const [key, raw] of Object.entries(recordView(JSON.parse(text)) ?? {})) {
+    const row = recordView(raw);
+    const ver = row?.["ver"];
+    const seq = row?.["seq"];
+    if (typeof ver !== "number" || typeof seq !== "number") continue;
+    rows[key] = { ver, seq: seqCursor(seq), val: row?.["val"] };
+  }
+  return rows;
+}
 
-  /** 读一个域的 global（空表名那一行）；没有就返回 `null`（域层据此用 initial）。 */
+export function createStorageRepository(host: StorageRepositoryHost): StorageRepository {
+  const database = host.database;
+  const units = storageUnits.table(database);
+  const globals = unitGlobals.table(database);
+  const sessionRows = sessions.table(database);
+
+  // 域表的句柄按物理名缓存；`created` 记的是「本进程建过这张表」，把 DDL 收敛到每张表一次。
+  const handles = new Map<string, DomainRecordHandle>();
+  const created = new Set<string>();
+
+  function handleOf(unit: string, table: string): DomainRecordHandle {
+    const name = domainTableName(unit, table);
+    const existing = handles.get(name);
+    if (existing !== undefined) return existing;
+    const handle = database.table(domainRecordTable(unit, table));
+    handles.set(name, handle);
+    return handle;
+  }
+
+  // 写：补齐这张表再写，两者同一个事务——回滚掉的那次建表不能算「建过」，否则下一次写会撞
+  // `no such table`。
+  async function writeTo<T>(
+    unit: string,
+    table: string,
+    fn: (handle: DomainRecordHandle) => Promise<T>,
+  ): Promise<T> {
+    const name = domainTableName(unit, table);
+    const already = created.has(name);
+    try {
+      const result = await host.writeAtomically(async (db) => {
+        if (!created.has(name)) await ensureDomainTable(db, unit, table);
+        return await fn(handleOf(unit, table));
+      });
+      created.add(name);
+      return result;
+    } catch (error) {
+      if (!already) created.delete(name);
+      throw error;
+    }
+  }
+
+  // 读：域表只在该域被声明过之后存在，空库第一次读不该是 `no such table`。
+  async function readFrom<T>(
+    unit: string,
+    table: string,
+    fn: (handle: DomainRecordHandle) => Promise<T>,
+  ): Promise<T> {
+    const name = domainTableName(unit, table);
+    if (!created.has(name)) {
+      await ensureDomainTable(database, unit, table);
+      created.add(name);
+    }
+    return await fn(handleOf(unit, table));
+  }
+
+  /** 读一个域的 global（`unit_globals` 那一行）；没有就返回 `null`（域层据此用 initial）。 */
   async function readGlobal(domain: string): Promise<unknown> {
-    for await (const row of records
-      .select({ value: records.column("f_value") })
-      .where(E.and(E.eq(records.f_domain, domain), E.eq(records.f_table, GLOBAL_TABLE)))) {
+    for await (const row of globals
+      .select({ value: globals.column("value") })
+      .where(E.eq(globals.column("unit"), domain))) {
       return JSON.parse(row.value);
     }
     return null;
   }
 
-  const GLOBAL_TABLE = "";
-  const WORKSPACE_DOMAIN = "workspace";
-  const WORKSPACE_TABLE = "workspaces";
-
-  // workspace 的 global 里那两个集合仍是会话行上的标记：列表的 archived 与钉住顺序按会话查；
-  // 文档是唯一的域存储，这里只写穿（找不到会话行的 id 跳过，与既有语义一致）。
-  async function syncSessionFlags(database: Database, value: unknown): Promise<void> {
-    // global 文档是写进来的 JSON：两个集合在不在、是不是字符串，都在这里判（判不过就不动会话行）。
-    const table = sessions.table(database);
-    const state = recordView(value);
-    if (state === undefined) return;
-    const pinnedRaw = state["pinnedSessionIds"];
-    const pinned = Array.isArray(pinnedRaw) ? pinnedRaw.filter(isSessionIdText) : [];
-    // 钉住：先把不在集合里的置空，再按位置写（找不到会话行就跳过，与既有语义一致）。
-    await table.update({ f_pinned_seq: null }, E.isNotNull(table.f_pinned_seq));
-    for (const [position, sessionId] of pinned.entries()) {
-      await table.update({ f_pinned_seq: position }, E.eq(table.f_session_id, sessionId));
-    }
-
-    const archivedRaw = state["archivedSessionIds"];
-    const archived = Array.isArray(archivedRaw) ? archivedRaw.filter(isSessionIdText) : [];
-    await table.update({ f_archived_at: null }, E.isNotNull(table.f_archived_at));
-    const stamp = Date.now();
-    for (const sessionId of archived) {
-      // 旧库的归档集合里可能有还没落会话行的 id：先补一行再打标记。
-      await table.insertIgnore(
-        {
-          f_session_id: sessionId,
-          f_head_event_id: "",
-          f_head_sequence: -1,
-          f_version: SESSION_FORMAT_VERSION,
-          f_created_at: stamp,
-          f_cwd: null,
-          f_parent_session: null,
-          f_seed_length: null,
-          f_origin: null,
-          f_delegation_depth: null,
-          f_incarnation: randomUUID(),
-          f_revision: 0,
-          f_archived_at: stamp,
-        },
-        ["f_session_id"],
-      );
-      await table.update({ f_archived_at: stamp }, E.eq(table.f_session_id, sessionId));
-    }
+  async function deleteRecords(unit: string, table: string, keys: readonly string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const unique = [...new Set(keys)];
+    await writeTo(unit, table, async (handle) => {
+      await handle.delete(E.inList(handle.column("key"), unique));
+    });
   }
 
   return {
     async readUnitVersion(name: string): Promise<number | undefined> {
       for await (const row of units
-        .select({ version: units.column("f_version") })
-        .where(E.eq(units.f_name, name))) {
+        .select({ version: units.column("version") })
+        .where(E.eq(units.column("name"), name))) {
         return row.version;
       }
       return undefined;
@@ -127,21 +163,30 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
 
     async insertUnitVersion(name: string, version: number): Promise<void> {
       await host.writeAtomically(async () => {
-        await units.insertIgnore({ f_name: name, f_version: version }, ["f_name"]);
+        await units.insertIgnore({ name, version }, ["name"]);
       });
     },
 
-    async listDomainRecords(domain: string): Promise<DomainRecord[]> {
+    async ensureDomainTables(domain: string, tables: readonly string[]): Promise<void> {
+      for (const table of tables) {
+        const name = domainTableName(domain, table);
+        if (created.has(name)) continue;
+        await ensureDomainTable(database, domain, table);
+        created.add(name);
+      }
+    },
+
+    async listDomainRecords(domain: string, tables: readonly string[]): Promise<DomainRecord[]> {
       const result: DomainRecord[] = [];
-      for await (const row of records
-        .select({
-          table: records.column("f_table"),
-          key: records.column("f_key"),
-          value: records.column("f_value"),
-        })
-        .where(E.eq(records.f_domain, domain))) {
-        if (row.table === "") continue;
-        result.push({ table: row.table, key: row.key, value: JSON.parse(row.value) });
+      for (const table of tables) {
+        await readFrom(domain, table, async (handle) => {
+          for await (const row of handle.select({
+            key: handle.column("key"),
+            value: handle.column("value"),
+          })) {
+            result.push({ table, key: row.key, value: JSON.parse(row.value) });
+          }
+        });
       }
       return result;
     },
@@ -156,25 +201,14 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
       key: string,
       value: unknown,
     ): Promise<void> {
-      await host.writeAtomically(async () => {
-        await records.upsert(
-          { f_domain: domain, f_table: table, f_key: key, f_value: JSON.stringify(value) },
-          ["f_domain", "f_table", "f_key"],
-          ["f_value"],
-        );
+      const text = JSON.stringify(value);
+      await writeTo(domain, table, async (handle) => {
+        await handle.upsert({ key, value: text }, ["key"], ["value"]);
       });
     },
 
     async deleteDomainRecord(domain: string, table: string, key: string): Promise<void> {
-      await host.writeAtomically(async () => {
-        await records.delete(
-          E.and(
-            E.eq(records.f_domain, domain),
-            E.eq(records.f_table, table),
-            E.eq(records.f_key, key),
-          ),
-        );
-      });
+      await deleteRecords(domain, table, [key]);
     },
 
     async deleteDomainRecords(
@@ -182,46 +216,34 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
       table: string,
       keys: readonly string[],
     ): Promise<void> {
-      if (keys.length === 0) return;
-      await host.writeAtomically(async () => {
-        await records.delete(
-          E.and(
-            E.eq(records.f_domain, domain),
-            E.eq(records.f_table, table),
-            E.inList(records.f_key, [...new Set(keys)]),
-          ),
-        );
-      });
+      await deleteRecords(domain, table, keys);
     },
 
     async writeDomainGlobal(domain: string, value: unknown): Promise<void> {
+      const text = JSON.stringify(value);
       await host.writeAtomically(async () => {
-        await records.upsert(
-          { f_domain: domain, f_table: "", f_key: "", f_value: JSON.stringify(value) },
-          ["f_domain", "f_table", "f_key"],
-          ["f_value"],
-        );
+        await globals.upsert({ unit: domain, value: text }, ["unit"], ["value"]);
         // workspace 的归档 / 钉住仍是会话行上的标记（列表与删除都按会话查），由这里写穿。
         if (domain === WORKSPACE_DOMAIN) {
-          await syncSessionFlags(host.database, value);
+          await syncWorkspaceSessionFlags(host.database, value);
         }
       });
     },
 
     async listWorkspaceIndex(): Promise<WorkspaceIndexEntry[]> {
       const rows: Array<{ id: string; record: Record<string, unknown> }> = [];
-      for await (const row of records
-        .select({ key: records.column("f_key"), value: records.column("f_value") })
-        .where(
-          E.and(E.eq(records.f_domain, WORKSPACE_DOMAIN), E.eq(records.f_table, WORKSPACE_TABLE)),
-        )) {
-        const value = JSON.parse(row.value);
-        const record = recordView(value);
-        if (record === undefined) {
-          throw new Error(`session-rdb: workspace 文档 '${row.key}' 不是一份记录`);
+      await readFrom(WORKSPACE_DOMAIN, WORKSPACE_TABLE, async (handle) => {
+        for await (const row of handle.select({
+          key: handle.column("key"),
+          value: handle.column("value"),
+        })) {
+          const record = recordView(JSON.parse(row.value));
+          if (record === undefined) {
+            throw new Error(`session-rdb: workspace 文档 '${row.key}' 不是一份记录`);
+          }
+          rows.push({ id: row.key, record });
         }
-        rows.push({ id: row.key, record });
-      }
+      });
       const state = recordView(await readGlobal(WORKSPACE_DOMAIN));
       const workspaceIds = state?.["workspaceIds"];
       const order = new Map<string, number>(
@@ -269,30 +291,25 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
             : {}),
         });
       }
+      // 空库没有可读的检查点：一次读都不发（共用同一个库文件的并发实例不该在装配期抢写锁）。
       if (entries.size === 0) return [];
-      for await (const row of projcache.select({
-        sessionId: projcache.f_session_id,
-        key: projcache.f_key,
-        ver: projcache.f_ver,
-        seq: projcache.f_seq,
-        val: projcache.f_val,
-      })) {
-        const entry = entries.get(row.sessionId);
-        if (entry === undefined) continue;
-        entry.rows[row.key] = {
-          ver: row.ver,
-          seq: seqCursor(row.seq),
-          val: JSON.parse(row.val),
-        } satisfies ProjectionCheckpointRow;
-      }
+      await readFrom(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
+        for await (const row of handle.select({
+          key: handle.column("key"),
+          value: handle.column("value"),
+        })) {
+          const entry = entries.get(row.key);
+          if (entry === undefined) continue;
+          entry.rows = checkpointOf(row.value);
+        }
+      });
       return [...entries.values()].filter((entry) => Object.keys(entry.rows).length > 0);
     },
 
     async readSessionTitle(sessionId: string): Promise<{ title: string; seq: number } | undefined> {
-      const table = sessions.table(host.database);
-      for await (const row of table
-        .select({ title: table.f_title, seq: table.f_title_seq })
-        .where(E.eq(table.f_session_id, sessionId))) {
+      for await (const row of sessionRows
+        .select({ title: sessionRows.f_title, seq: sessionRows.f_title_seq })
+        .where(E.eq(sessionRows.f_session_id, sessionId))) {
         return row.title === null || row.seq === null
           ? undefined
           : { title: row.title, seq: row.seq };
@@ -301,16 +318,9 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
     },
 
     async putProjcache(sessionId: string, rows: ProjectionCheckpoint): Promise<void> {
-      const values = Object.entries(rows).map(([key, row]) => ({
-        f_session_id: sessionId,
-        f_key: key,
-        f_ver: row.ver,
-        f_seq: row.seq,
-        f_val: JSON.stringify(row.val),
-      }));
-      await host.writeAtomically(async () => {
-        await projcache.delete(E.eq(projcache.f_session_id, sessionId));
-        if (values.length > 0) await projcache.insertMany(values);
+      const text = JSON.stringify(rows);
+      await writeTo(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
+        await handle.upsert({ key: sessionId, value: text }, ["key"], ["value"]);
       });
     },
 
@@ -319,46 +329,47 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
       changed: ProjectionCheckpoint,
       removedKeys: readonly string[],
     ): Promise<void> {
-      const values = Object.entries(changed).map(([key, row]) => ({
-        f_session_id: sessionId,
-        f_key: key,
-        f_ver: row.ver,
-        f_seq: row.seq,
-        f_val: JSON.stringify(row.val),
-      }));
       const touched = [...Object.keys(changed), ...removedKeys];
       if (touched.length === 0) return;
-      await host.writeAtomically(async () => {
-        // 只碰这些 key 的行：先删（同时承担 removedKeys 的删除），再插入变化行。
-        await projcache.delete(
-          E.and(E.eq(projcache.f_session_id, sessionId), E.inList(projcache.f_key, touched)),
-        );
-        if (values.length > 0) await projcache.insertMany(values);
+      await writeTo(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
+        // 一条记录就是整份检查点：读回介质里那份（调用方的镜像可能是旧的），合并后整条写回。
+        const merged: Record<string, ProjectionCheckpointRow> = {};
+        for await (const row of handle
+          .select({ value: handle.column("value") })
+          .where(E.eq(handle.column("key"), sessionId))) {
+          Object.assign(merged, checkpointOf(row.value));
+        }
+        Object.assign(merged, changed);
+        for (const key of removedKeys) delete merged[key];
+        if (Object.keys(merged).length === 0) {
+          await handle.delete(E.eq(handle.column("key"), sessionId));
+          return;
+        }
+        await handle.upsert({ key: sessionId, value: JSON.stringify(merged) }, ["key"], ["value"]);
       });
     },
 
     async pruneStaleProjcache(): Promise<number> {
-      const stale: string[] = [];
-      for await (const row of projcache
-        .select({ sessionId: projcache.f_session_id })
-        .where(
-          E.and(
-            E.lt(projcache.f_seq, 0),
-            E.inSubquery(
-              projcache.f_session_id,
-              sessionRows
-                .select({ id: sessionRows.f_session_id })
-                .where(E.gte(sessionRows.f_head_sequence, 0))
-                .toFragment(),
-            ),
-          ),
-        )) {
-        stale.push(row.sessionId);
+      // 水位早于已落库日志的快照：会话已有落库日志（head ≥ 0），而这份检查点里还有 `seq < 0` 的行。
+      const heads = new Set<string>();
+      for await (const row of sessionRows
+        .select({ id: sessionRows.f_session_id })
+        .where(E.gte(sessionRows.f_head_sequence, 0))) {
+        heads.add(row.id);
       }
-      if (stale.length === 0) return 0;
-      await host.writeAtomically(async () => {
-        await projcache.delete(E.inList(projcache.f_session_id, stale));
+      if (heads.size === 0) return 0;
+      const stale: string[] = [];
+      await readFrom(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
+        for await (const row of handle.select({
+          key: handle.column("key"),
+          value: handle.column("value"),
+        })) {
+          if (!heads.has(row.key)) continue;
+          const rows = checkpointOf(row.value);
+          if (Object.values(rows).some((entry) => (entry.seq as number) < 0)) stale.push(row.key);
+        }
       });
+      await deleteRecords(PROJCACHE_DOMAIN, PROJCACHE_TABLE, stale);
       return stale.length;
     },
   };

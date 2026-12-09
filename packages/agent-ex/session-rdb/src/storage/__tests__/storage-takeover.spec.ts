@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { runOfflineMigrations } from "@morlay/zephyr-rdb";
 
 import { SessionId } from "@morlay/dsh-session/contract";
 import { StorageHub as Storage } from "@morlay/dsh-storage";
@@ -22,6 +23,7 @@ import {
 import { implOf } from "../../__tests__/support/impl.ts";
 import { numberOf, textOf } from "../../__tests__/support/sqlite.ts";
 import { recordView } from "../../data/record.ts";
+import { sessionMigrations } from "../../data/store/migrations.ts";
 
 async function tempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
@@ -75,23 +77,18 @@ describe("workspace domain on the rdb storage backend", () => {
 
       const db = new DatabaseSync(dbPath);
       try {
-        const records = db
-          .prepare(
-            "SELECT f_key, f_value FROM t_storage_records WHERE f_domain = 'workspace' AND f_table = 'workspaces'",
-          )
-          .all();
+        // 域表就是 `u_<unit>_<table>`（形状照上游）：一个工作区一行，`value` 是整份文档。
+        const records = db.prepare("SELECT key, value FROM u_workspace_workspaces").all();
         expect(records).toHaveLength(1);
-        const record = recordView(JSON.parse(textOf(records[0], "f_value")));
+        const record = recordView(JSON.parse(textOf(records[0], "value")));
         expect(record?.["path"]).toBe(canonical);
         expect(record?.["sessionIds"]).toEqual([]);
         const globalRow = db
-          .prepare(
-            "SELECT f_value FROM t_storage_records WHERE f_domain = 'workspace' AND f_table = ''",
-          )
+          .prepare("SELECT value FROM unit_globals WHERE unit = 'workspace'")
           .get();
-        expect(JSON.parse(textOf(globalRow, "f_value"))).toMatchObject({
+        expect(JSON.parse(textOf(globalRow, "value"))).toMatchObject({
           initialized: true,
-          workspaceIds: [textOf(records[0], "f_key")],
+          workspaceIds: [textOf(records[0], "key")],
         });
 
         const sessionId = SessionId("archive-me");
@@ -103,10 +100,8 @@ describe("workspace domain on the rdb storage backend", () => {
           .all();
         expect(archived.map((row) => textOf(row, "f_session_id"))).toEqual(["archive-me"]);
 
-        const unit = db
-          .prepare("SELECT f_version FROM t_storage_units WHERE f_name = 'workspace'")
-          .get();
-        expect(numberOf(unit, "f_version")).toBe(2);
+        const unit = db.prepare("SELECT version FROM units WHERE name = 'workspace'").get();
+        expect(numberOf(unit, "version")).toBe(2);
       } finally {
         db.close();
       }
@@ -159,13 +154,9 @@ describe("workspace domain table on the rdb storage backend", () => {
 
       const db = new DatabaseSync(dbPath);
       try {
-        const rows = db
-          .prepare(
-            "SELECT f_key, f_value FROM t_storage_records WHERE f_domain = 'workspace' AND f_table = 'workspaces'",
-          )
-          .all();
-        expect(rows.map((row) => textOf(row, "f_key"))).toEqual(["ws-domain-table"]);
-        expect(JSON.parse(textOf(rows[0], "f_value"))).toMatchObject({
+        const rows = db.prepare("SELECT key, value FROM u_workspace_workspaces").all();
+        expect(rows.map((row) => textOf(row, "key"))).toEqual(["ws-domain-table"]);
+        expect(JSON.parse(textOf(rows[0], "value"))).toMatchObject({
           path: record.path,
           title: record.title,
           sessionIds: [],
@@ -192,7 +183,7 @@ describe("workspace domain table on the rdb storage backend", () => {
 });
 
 // 上游「无表、只有 global」的域（目前是 cua bundle 的授权域：`cua_permissions_<profile 摘要>`，
-// 域名由 profile 真实目录派生）不一个域一张表：域名就是行键，统一落 `t_storage_records`。
+// 域名由 profile 真实目录派生）没有表：它只占 `unit_globals` 的一行 + `units` 的一行版本戳。
 describe("global-only domains on the rdb storage backend", () => {
   const name = `cua_permissions_${"a".repeat(64)}`;
   const descriptor = { name, version: 1, tables: [], hasGlobal: true } as const;
@@ -241,23 +232,17 @@ describe("global-only domains on the rdb storage backend", () => {
 
       const db = new DatabaseSync(dbPath);
       try {
-        const rows = db
-          .prepare(
-            "SELECT f_domain, f_value FROM t_storage_records WHERE f_table = '' ORDER BY f_domain",
-          )
-          .all();
-        expect(rows.map((row) => textOf(row, "f_domain"))).toEqual([name, "goal"]);
-        expect(JSON.parse(textOf(rows[0], "f_value"))).toEqual(state);
+        const rows = db.prepare("SELECT unit, value FROM unit_globals ORDER BY unit").all();
+        expect(rows.map((row) => textOf(row, "unit"))).toEqual([name, "goal"]);
+        expect(JSON.parse(textOf(rows[0], "value"))).toEqual(state);
 
-        const versions = db
-          .prepare("SELECT f_name, f_version FROM t_storage_units ORDER BY f_name")
-          .all();
-        expect(
-          versions.map((row) => ({ f_name: textOf(row, "f_name"), f_version: numberOf(row, "f_version") })),
-        ).toEqual([
-          { f_name: name, f_version: 1 },
-          { f_name: "goal", f_version: 1 },
-        ]);
+        // 只有 global 的域不建表：介质上就是 `unit_globals` 的一行 + `units` 的一行版本戳。
+        const versions = db.prepare("SELECT name, version FROM units ORDER BY name").all();
+        expect(versions.map((row) => ({ name: textOf(row, "name"), version: numberOf(row, "version") })))
+          .toEqual([
+            { name, version: 1 },
+            { name: "goal", version: 1 },
+          ]);
       } finally {
         db.close();
       }
@@ -322,7 +307,6 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
       ]) {
         seed.exec(statement);
       }
-      seed.prepare("DELETE FROM t_storage_records").run();
       seed
         .prepare(
           "INSERT INTO t_workspaces (f_workspace_id, f_path, f_title, f_created_at, f_updated_at, f_position) VALUES ('w1', '/p', 'P', '1', '2', 0)",
@@ -363,7 +347,13 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
     });
     await reopened.open();
     try {
-      const records = await reopened.storage.listDomainRecords("workspace");
+      // 数据迁移一律离线（打开库只提示）：这里显式跑一遍，等于用户点了「数据整理」。
+      // 只跑这一条：本用例判的是「旧语义表 → 域存储」的映射，不该被别的离线迁移（收尾删旧表）牵连。
+      await runOfflineMigrations(
+        reopened.database,
+        sessionMigrations().filter((migration) => migration.id === "20261028-legacy-domain-storage"),
+      );
+      const records = await reopened.storage.listDomainRecords("workspace", ["workspaces"]);
       expect(records).toEqual([
         {
           table: "workspaces",
@@ -383,7 +373,7 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
         archivedSessionIds: ["s1"],
         pinnedSessionIds: ["s1"],
       });
-      expect(await reopened.storage.listDomainRecords("schedule")).toEqual([
+      expect(await reopened.storage.listDomainRecords("schedule", ["tasks"])).toEqual([
         {
           table: "tasks",
           key: "t1",
@@ -393,10 +383,16 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
       expect(await reopened.storage.readDomainGlobal("cua_permissions_abc")).toEqual({
         migrated: true,
       });
-      // 搬过一次就不再搬：清空通用表后重开不会把旧行搬回来。
+      // 搬过一次就不再搬：清空新表后重开不会把旧行搬回来。
       const cleared = new DatabaseSync(dbPath);
       try {
-        cleared.prepare("DELETE FROM t_storage_records").run();
+        for (const statement of [
+          "DELETE FROM u_workspace_workspaces",
+          "DELETE FROM u_schedule_tasks",
+          "DELETE FROM unit_globals",
+        ]) {
+          cleared.exec(statement);
+        }
       } finally {
         cleared.close();
       }
@@ -411,8 +407,8 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
     });
     await again.open();
     try {
-      expect(await again.storage.listDomainRecords("workspace")).toEqual([]);
-      expect(await again.storage.listDomainRecords("schedule")).toEqual([]);
+      expect(await again.storage.listDomainRecords("workspace", ["workspaces"])).toEqual([]);
+      expect(await again.storage.listDomainRecords("schedule", ["tasks"])).toEqual([]);
     } finally {
       await again.close();
     }
@@ -481,12 +477,8 @@ describe("rdb KV backend contract", () => {
 
       const db = new DatabaseSync(dbPath);
       try {
-        const rows = db
-          .prepare(
-            "SELECT f_key FROM t_storage_records WHERE f_domain = 'workspace' AND f_table = 'workspaces'",
-          )
-          .all();
-        expect(rows.map((row) => textOf(row, "f_key"))).toEqual(["w-drain"]);
+        const rows = db.prepare("SELECT key FROM u_workspace_workspaces").all();
+        expect(rows.map((row) => textOf(row, "key"))).toEqual(["w-drain"]);
       } finally {
         db.close();
       }
@@ -606,9 +598,17 @@ describe("legacy storages import", () => {
         seed.close();
       }
       const result = await importStorages(backend.storage, { dshHome });
-      expect(result).toEqual({ workspaces: 1, workspaceState: true, projcache: 1 });
+      expect(result).toEqual({
+        workspaces: 1,
+        workspaceState: true,
+        projcache: 1,
+        // 搬完就归档：导入件整棵目录改名，介质上只剩这一份（判据「除归档外没有新文件」）。
+        archived: join(dshHome, "storages.imported"),
+      });
+      await expect(stat(join(dshHome, "storages"))).rejects.toThrow();
+      expect((await stat(join(dshHome, "storages.imported"))).isDirectory()).toBe(true);
 
-      const records = await backend.storage.listDomainRecords("workspace");
+      const records = await backend.storage.listDomainRecords("workspace", ["workspaces"]);
       const listed = records
         .filter((entry) => entry.table === "workspaces")
         .map((entry) => ({ id: entry.key, record: recordView(entry.value) }));
@@ -622,6 +622,7 @@ describe("legacy storages import", () => {
         archivedSessionIds: ["s1"],
       });
 
+      // 检查点归 storage 域的 `session_projcache`（per-record）：一个会话一条记录。
       const entries = await backend.storage.loadProjcache();
       expect(entries).toHaveLength(1);
       expect(entries[0]!.sessionId).toBe("sess-1");

@@ -115,6 +115,43 @@ async function harness(root?: string): Promise<Harness> {
   };
 }
 
+// 一条检查点记录：域表 `u_session_projcache_sessions` 的 `key` 是会话 id、`value` 是整份「键 → 行」。
+function checkpointDocOf(dbPath: string, sessionId: string): Record<string, unknown> {
+  const db = new DatabaseSync(dbPath);
+  try {
+    // 域表只在检查点第一次写进库之后才存在（建表由域声明驱动）：还没写过就是「没有记录」。
+    const table = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get("u_session_projcache_sessions");
+    if (table === undefined) return {};
+    const row = db
+      .prepare("SELECT value FROM u_session_projcache_sessions WHERE key = ?")
+      .get(sessionId);
+    if (row === undefined) return {};
+    const doc = recordView(JSON.parse(textOf(row, "value")));
+    if (doc === undefined) throw new TypeError("[projection spec] 检查点记录不是一份对象");
+    return doc;
+  } finally {
+    db.close();
+  }
+}
+
+function writeCheckpointDoc(
+  dbPath: string,
+  sessionId: string,
+  doc: Record<string, unknown>,
+): void {
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.prepare("UPDATE u_session_projcache_sessions SET value = ? WHERE key = ?").run(
+      JSON.stringify(doc),
+      sessionId,
+    );
+  } finally {
+    db.close();
+  }
+}
+
 function cachedTurns(assembled: Harness, id: string): number[] | undefined {
   const live = assembled.ctx.sessions.get(SessionId(id));
   const header = live?.header ?? meta(id);
@@ -125,7 +162,7 @@ function cachedTurns(assembled: Harness, id: string): number[] | undefined {
 }
 
 describe("投影检查点增量写回", () => {
-  test("只 upsert 变化的行、删掉消失的行，未变化的行原样不动", async () => {
+  test("只改变化的那几条、删掉消失的键，未变化的原样不动", async () => {
     const { ctx, dbPath, dispose } = await harness();
     try {
       const storage = ctx.sessionPersistence.backend.storage;
@@ -141,50 +178,18 @@ describe("投影检查点增量写回", () => {
         gamma: { ver: 1, seq: SessionSeq(3), val: "g1" },
       });
 
-      // 行身份用 `f_id`（`INTEGER PRIMARY KEY`，就是这一表的 rowid 别名）：原来查的是裸 `rowid`，
-      // 驱动把这列报成声明名 `f_id`，于是取到 `undefined` —— 「rowid 不变」成了 `undefined === undefined`，
-      // 断言其实一直没查东西。
-      const snapshot = (): Array<{ fId: number; fKey: string; fSeq: number; fVal: string }> => {
-        const db = new DatabaseSync(dbPath!);
-        try {
-          // 逐格按列名读（缺列 / 类型不对就抛带列名的错）：不声明一个行形状再断言。
-          return db
-            .prepare(
-              "SELECT f_id, f_key, f_seq, f_val FROM t_session_projcache_row WHERE f_session_id = ? ORDER BY f_key",
-            )
-            .all("s1")
-            .map((row) => ({
-              fId: numberOf(row, "f_id"),
-              fKey: textOf(row, "f_key"),
-              fSeq: numberOf(row, "f_seq"),
-              fVal: textOf(row, "f_val"),
-            }));
-        } finally {
-          db.close();
-        }
-      };
-
-      const before = snapshot();
+      const before = checkpointDocOf(dbPath!, "s1");
       await storage.patchProjcache("s1", { beta: { ver: 1, seq: SessionSeq(9), val: "b2" } }, [
         "gamma",
       ]);
-      const after = snapshot();
+      const after = checkpointDocOf(dbPath!, "s1");
 
-      // alpha 没变：一行都不该被碰（行身份与值都不动）
-      expect(after.find((row) => row.fKey === "alpha")).toEqual(
-        before.find((row) => row.fKey === "alpha"),
-      );
+      // alpha 没变：那一条原样留在文档里（连 `val` 的 JSON 也是原值）。
+      expect(after["alpha"]).toEqual(before["alpha"]);
       // beta 变了：内容改写到位。
-      // **行身份会变**：`patchProjcache` 是「先删这些 key 的行、再插入变化行」（它自己的注释就这么写），
-      // 所以「原地更新（rowid 不变）」这句从来说不成立——原来那条断言两边都取到 `undefined`，
-      // `undefined === undefined` 一直静默通过；换成按列名读之后才露出来。判据落在下面那条：
-      // 只有被碰过的行换身份，没碰的和原来逐字段相同。
-      expect(after.find((row) => row.fKey === "beta")).toMatchObject({ fSeq: 9, fVal: '"b2"' });
-      expect(after.filter((row) => row.fKey !== "alpha")).not.toEqual(
-        before.filter((row) => row.fKey !== "alpha"),
-      );
-      // gamma 消失
-      expect(after.some((row) => row.fKey === "gamma")).toBe(false);
+      expect(after["beta"]).toMatchObject({ ver: 1, seq: 9, val: "b2" });
+      // gamma 消失（`removedKeys` 由合并时删掉，不是「留一行空行」）。
+      expect(after["gamma"]).toBeUndefined();
     } finally {
       await dispose();
     }
@@ -192,19 +197,15 @@ describe("投影检查点增量写回", () => {
 });
 
 describe("session-rdb projection cache 写回时机", () => {
+  // 这条会话在介质上的检查点（键@水位=值，按键排序）：没有记录时是空串。
   const rowsOf = (dbPath: string, id: string): string => {
-    const db = new DatabaseSync(dbPath);
-    try {
-      const rows = db
-        .prepare("select f_key, f_seq, f_val from t_session_projcache_row where f_session_id = ?")
-        .all(id);
-      return rows
-        .map((row) => `${textOf(row, "f_key")}@${String(numberOf(row, "f_seq"))}=${textOf(row, "f_val")}`)
-        .sort()
-        .join("|");
-    } finally {
-      db.close();
-    }
+    return Object.entries(checkpointDocOf(dbPath, id))
+      .map(
+        ([key, value]) =>
+          `${key}@${String(numberOf(recordView(value), "seq"))}=${JSON.stringify(recordView(value)?.["val"])}`,
+      )
+      .sort()
+      .join("|");
   };
 
   test("投影没有变化时不写库；有变化才有写回（不按事件条数攒批）", async () => {
@@ -389,7 +390,7 @@ describe("session-rdb projection cache replacement", () => {
       const db = new DatabaseSync(dbPath);
       try {
         return numberOf(
-          db.prepare("SELECT COUNT(*) AS c FROM t_session_projcache_row").get(),
+          db.prepare("SELECT COUNT(*) AS c FROM u_session_projcache_sessions").get(),
           "c",
         );
       } finally {
@@ -407,12 +408,14 @@ describe("session-rdb projection cache replacement", () => {
       await waitFor(() => first.cache.cachedSnapshot(live.header));
       expect(staleCount(first.dbPath!)).toBeGreaterThan(0);
 
-      const db = new DatabaseSync(first.dbPath!);
-      try {
-        db.exec("UPDATE t_session_projcache_row SET f_seq = -1");
-      } finally {
-        db.close();
-      }
+      // 造陈旧快照：把这份检查点里每一条的水位都压到 -1（「一行都没落过」的哨兵），会话日志却已经在库里。
+      const staled = Object.fromEntries(
+        Object.entries(checkpointDocOf(first.dbPath!, "stale")).map(([key, value]) => [
+          key,
+          { ...recordView(value), seq: -1 },
+        ]),
+      );
+      writeCheckpointDoc(first.dbPath!, "stale", staled);
     } finally {
       await first.dispose();
     }
@@ -440,7 +443,7 @@ describe("session-rdb projection cache replacement", () => {
     }
   });
 
-  test("读镜像而不是回库（删掉介质里的行，快照不变）", async () => {
+  test("读镜像而不是回库（介质里的键没了，快照不变）", async () => {
     const { ctx, cache, dbPath, dispose } = await harness();
     try {
       const id = SessionId("live");
@@ -450,30 +453,14 @@ describe("session-rdb projection cache replacement", () => {
       await cache.write(live);
       expect(cachedTurns({ ctx, cache, dispose }, "live")).toEqual([1, 2, 3]);
 
-      const db = new DatabaseSync(dbPath!);
-      try {
-        const row = db
-          .prepare(
-            "SELECT f_key, f_ver, f_seq, f_val FROM t_session_projcache_row " +
-              "WHERE f_session_id = 'live' AND f_key = 'turnOutline'",
-          )
-          .get();
-        // 这一行先读出来（逐格判），删掉再原样写回：证明「快照不读介质」。
-        const key = textOf(row, "f_key");
-        const ver = numberOf(row, "f_ver");
-        const seq = numberOf(row, "f_seq");
-        const val = textOf(row, "f_val");
-        db.prepare(
-          "DELETE FROM t_session_projcache_row WHERE f_session_id = 'live' AND f_key = 'turnOutline'",
-        ).run();
-        // 不再有同步直读：快照只读进程内镜像，删介质里的行不会影响它。
-        expect(cachedTurns({ ctx, cache, dispose }, "live")).toEqual([1, 2, 3]);
-        db.prepare(
-          "INSERT INTO t_session_projcache_row (f_session_id, f_key, f_ver, f_seq, f_val) VALUES (?, ?, ?, ?, ?)",
-        ).run("live", key, ver, seq, val);
-      } finally {
-        db.close();
-      }
+      // 介质里那份先读出来，把 `turnOutline` 摘掉再写回：证明「快照不读介质」。
+      const before = checkpointDocOf(dbPath!, "live");
+      const without = { ...before };
+      delete without["turnOutline"];
+      writeCheckpointDoc(dbPath!, "live", without);
+      // 不再有同步直读：快照只读进程内镜像，介质里的键没了也不会影响它。
+      expect(cachedTurns({ ctx, cache, dispose }, "live")).toEqual([1, 2, 3]);
+      writeCheckpointDoc(dbPath!, "live", before);
       expect(cachedTurns({ ctx, cache, dispose }, "live")).toEqual([1, 2, 3]);
     } finally {
       await dispose();

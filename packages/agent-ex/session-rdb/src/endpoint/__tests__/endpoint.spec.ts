@@ -23,6 +23,22 @@ import { openInitializedSqlite } from "../../__tests__/support/sqlite.ts";
 import { zipOf } from "../../__tests__/support/zip.ts";
 import { meta, oneTurnLogStepFirst, turnLog, twoTurnLog } from "@morlay/dsh-session/testing";
 
+// 轮询一次整理作业直到收口（异步作业：提交只回 jobId，报告随状态交回）。
+async function untilOrganizeDone(
+  handlers: RemoteHandlers,
+  jobId: string,
+): Promise<{ stage: string; done: boolean; report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number } }> {
+  for (let attempt = 0; attempt < 600; attempt += 1) {
+    const status = valueOfWire<{
+      stage: string;
+      done: boolean;
+      report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number };
+    }>(await handlers.invoke("sessionAdmin/organizeStatus", { request: { jobId } }));
+    if (status.done) return status;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("整理作业没有在预期时间内收口：" + jobId);
+}
 interface Wired {
   readonly handlers: RemoteHandlers;
   readonly persistence: SessionPersistence;
@@ -318,18 +334,95 @@ describe("sessionAdmin 组", () => {
     expect(unarchived.items.map((item) => item.sessionId)).toEqual(["filter-kept"]);
   });
 
-  test("organize 停掉运行中的 agent、回收孤儿并重算统计", async () => {
+  test("organize 是异步作业：提交只回 jobId，轮询到 done 才有报告", async () => {
     const entry = await start();
     await seed(entry, "organize-1");
 
-    const result = await entry.handlers.invoke("sessionAdmin/organize", {});
-
-    const value = valueOfWire<{ stoppedAgents: number; vacuumed: boolean; rebuiltSessions: number }>(
-      result,
+    const submitted = valueOfWire<{ jobId: string }>(
+      await entry.handlers.invoke("sessionAdmin/organize", {}),
     );
-    expect(value.vacuumed).toBe(true);
-    expect(value.stoppedAgents).toBe(0);
-    expect(value.rebuiltSessions).toBe(1);
+    expect(typeof submitted.jobId).toBe("string");
+
+    const status = await untilOrganizeDone(entry.handlers, submitted.jobId);
+    expect(status.stage).toBe("done");
+    expect(status.report?.vacuumed).toBe(true);
+    expect(status.report?.stoppedAgents).toBe(0);
+    expect(status.report?.rebuiltSessions).toBe(1);
+  });
+
+  test("libraryStatus：未建索引的会话数与待办迁移数报得出来，压缩建议按阈值给", async () => {
+    const entry = await start();
+    await seed(entry, "library-1");
+
+    const status = valueOfWire<{
+      schemaVersion: number;
+      expectedSchemaVersion: number;
+      pendingMigrations: number;
+      unmigratedSessions: number;
+      vacuumRecommended: boolean;
+      reclaimableBytes?: number;
+    }>(await entry.handlers.invoke("sessionAdmin/libraryStatus", {}));
+
+    // 库是新的（结构已对齐、离线迁移还没跑）：待办 > 0；会话是本次刚建的，回合行已在 → 未建索引 0。
+    expect(status.pendingMigrations).toBeGreaterThan(0);
+    expect(status.unmigratedSessions).toBe(0);
+    expect(status.expectedSchemaVersion).toBe(status.schemaVersion);
+    expect(typeof status.vacuumRecommended).toBe("boolean");
+  });
+
+  test("vacuum：独立作业，阶段走 checkpoint → vacuum → checkpoint，报告带回收量与耗时", async () => {
+    const entry = await start();
+    const submitted = valueOfWire<{ jobId: string }>(
+      await entry.handlers.invoke("sessionAdmin/vacuum", { request: {} }),
+    );
+
+    const stages = new Set<string>();
+    let report: { vacuumed?: boolean; reclaimedBytes?: number; durations?: Record<string, number> } | undefined;
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      const status = valueOfWire<{
+        stage: string;
+        done: boolean;
+        report?: { vacuumed?: boolean; reclaimedBytes?: number; durations?: Record<string, number> };
+      }>(await entry.handlers.invoke("sessionAdmin/organizeStatus", { request: { jobId: submitted.jobId } }));
+      stages.add(status.stage);
+      if (status.done) {
+        report = status.report;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    expect(stages.has("done")).toBe(true);
+    expect(report?.vacuumed).toBe(true);
+    expect(typeof report?.reclaimedBytes).toBe("number");
+    // 三段都跑过：耗时按段落在报告里（小库上 checkpoint / vacuum 可能都是 0 ms，但键必须在）。
+    expect(Object.keys(report?.durations ?? {}).sort()).toEqual(["checkpoint", "vacuum"]);
+  });
+
+  test("vacuum: false 时状态里不出现 vacuum 阶段，报告标未压缩", async () => {
+    const entry = await start();
+    await seed(entry, "organize-novacuum");
+
+    const submitted = valueOfWire<{ jobId: string }>(
+      await entry.handlers.invoke("sessionAdmin/organize", { request: { vacuum: false } }),
+    );
+    const stages = new Set<string>();
+    let report: { vacuumed?: boolean } | undefined;
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      const status = valueOfWire<{
+        stage: string;
+        done: boolean;
+        report?: { vacuumed?: boolean };
+      }>(await entry.handlers.invoke("sessionAdmin/organizeStatus", { request: { jobId: submitted.jobId } }));
+      stages.add(status.stage);
+      if (status.done) {
+        report = status.report;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    expect(stages.has("vacuum"), "vacuum: false 不该出现 VACUUM 阶段").toBe(false);
+    expect(report?.vacuumed).toBe(false);
   });
 
   test("locate 回命中片段与窗口（事件文本一律 LIKE，条件下推到宿主）", async () => {

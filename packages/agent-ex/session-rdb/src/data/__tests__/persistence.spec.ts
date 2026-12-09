@@ -95,9 +95,9 @@ describe("RDB 会话落盘", () => {
     await fresh.close();
   });
 
-  // fork 的落法是**前缀共享**：前缀的事件行本来就是父会话那一份，只复制桥接行。
-  // 判据是库里的行数（不是内存里的数组）：事件行不随 fork 增长，桥接行按前缀 + 自己的切点后事件增长。
-  test("fork 只复制桥接行：事件行不翻倍，父会话删掉后子会话仍读得完整前缀", async () => {
+  // fork 的落法是**继承**：前缀一行不复制，子会话只写切点之后的事件 + 1 行继承 + 前缀的回合行。
+  // 判据是库里的行数（不是内存里的数组）：桥接行 = 父会话那份 + 子会话切点之后的那几条。
+  test("fork 零复制：子会话的桥接行只有切点之后那几条，前缀靠继承行拼回来", async () => {
     const harness = await start();
     const parent = await harness.createSession(SessionId("fork-parent"), {
       seed: [...turnLog(0, 1), ...turnLog(6, 2)],
@@ -108,6 +108,7 @@ describe("RDB 会话落盘", () => {
       forkFrom: parent,
       at: SessionSeq(11),
     });
+    await harness.sessionStore.flush(child);
 
     const db = await openInitializedSqlite(join(harness.root, "sessions", "sessions.sqlite"));
     try {
@@ -116,17 +117,33 @@ describe("RDB 会话落盘", () => {
         db.prepare("SELECT count(*) AS n FROM t_session_events").get(),
         "n",
       );
-      // 新写的事件行只有切点之后的（继承标记与合成闭合）：前缀一条都不重写。
+      const childBridges = numberOf(
+        db.prepare("SELECT count(*) AS n FROM t_session_events WHERE f_session_id = 'fork-child'").get(),
+        "n",
+      );
+      const inheritedRows = numberOf(
+        db.prepare("SELECT count(*) AS n FROM t_session_inheritance").get(),
+        "n",
+      );
+      const cut = db
+        .prepare("SELECT f_parent_session_id AS parent, f_upto_seq AS seq FROM t_session_inheritance")
+        .get();
+      // 事件行只有切点之后的（继承标记与合成闭合）：前缀一条都不重写。
       expect(events, "事件行 = 父会话那份 + 切点之后新写的").toBe(
         parentEvents + (child.seq - child.inheritedEventCount),
       );
-      expect(bridges, "桥接行 = 父会话一份 + 子会话（前缀 + 切点之后）").toBe(
-        parentEvents + child.seq,
+      // 桥接行也只有切点之后的：前缀留在父会话名下，读的时候按继承行拼回来。
+      expect(childBridges, "子会话的桥接行 = 切点之后那几条").toBe(
+        child.seq - child.inheritedEventCount,
       );
-
-      // 删除会话只删桥接行（孤儿事件行交给「数据整理」）：事件行还在，子会话仍读得出来。
-      db.exec(`DELETE FROM t_session_events WHERE f_session_id = 'fork-parent'`);
-      db.exec(`DELETE FROM t_sessions WHERE f_session_id = 'fork-parent'`);
+      expect(bridges, "桥接行 = 父会话一份 + 子会话切点之后").toBe(
+        parentEvents + (child.seq - child.inheritedEventCount),
+      );
+      expect(inheritedRows, "一个子会话只有一条继承行").toBe(1);
+      expect(cut?.["parent"]).toBe("fork-parent");
+      expect(numberOf(cut, "seq"), "读路径边界 = 前缀最后一行（含）").toBe(
+        child.inheritedEventCount - 1,
+      );
     } finally {
       db.close();
     }
@@ -134,7 +151,7 @@ describe("RDB 会话落盘", () => {
     const handle = await harness.app.get(SessionPersistence).open(SessionId("fork-child"), "read");
     try {
       const read = await handle.read();
-      expect(read.events.length, "父会话没了，子会话仍是完整日志").toBe(child.seq);
+      expect(read.events.length, "子会话读出整段（父段 + 自己的段）").toBe(child.seq);
       expect(read.events.map((event) => event.seq)).toEqual(
         Array.from({ length: child.seq }, (_value, index) => index),
       );

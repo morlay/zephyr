@@ -1,6 +1,7 @@
 # 债：append 事件的 `sourceEventSeqs` 不落库
 
 **状态**：已知且被接受。**owner**：`@morlay/session-rdb`（写路径 / 读视图）。
+v4 处置：仍有效 —— v4 保留本包的会话表（不换成上游事件表），`sourceEventSeqs` 仍只在读视图里重算。
 
 ## 事实（决定这条债为什么存在）
 

@@ -1,4 +1,5 @@
-// 投影检查点（`sessionProjectionCache`）的 RDB 实现：检查点行落 `t_session_projcache_row`。
+// 投影检查点（`sessionProjectionCache`）的 RDB 实现：检查点归 **storage 域的 `session_projcache`**
+// （per-record：一个会话一条记录，value 是整份检查点），不再有会话库自己的表。
 //
 // 从源包 `session-rdb/src/storage-takeover/projection-cache.ts` 搬来，只换装配写法（`@Injectable` +
 // `inject`）：库句柄从会话持久化那一行取（`storageRepository()`），KV 域与检查点行必须同一个库。

@@ -23,7 +23,11 @@ import {
   type SessionImportValue,
   type SessionLocateRequest,
   type SessionLocateValue,
+  type SessionOrganizeStatusRequest,
+  type SessionOrganizeStatusValue,
+  type SessionLibraryStatusValue,
   type SessionOrganizeValue,
+  type SessionVacuumRequest,
   type SessionRepairRequest,
   type SessionRepairValue,
   type SessionRowsRequest,
@@ -36,9 +40,10 @@ import { RemoteGroup, asRemoteResult } from "@morlay/zephyr-app/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
 import { SessionAdminJobs } from "./session-admin-jobs.service.ts";
+import { OrganizeJobs } from "./organize-jobs.ts";
 import { parseUsageRange, resolveUsageSince } from "@morlay/session-rdb";
 import { MAX_IMPORT_ZIP_BYTES } from "@morlay/session-rdb";
-import { SessionStoreError, throwIfCancelled } from "@morlay/session-rdb";
+import { failureCodeOf, SessionStoreError, throwIfCancelled } from "@morlay/session-rdb";
 
 const MAX_PAGE_SIZE = 200;
 const DEFAULT_PAGE_SIZE = 20;
@@ -57,6 +62,11 @@ function fromBase64(value: string): Uint8Array {
   return new Uint8Array(Buffer.from(value, "base64"));
 }
 
+// 作业身份：页面不给时宿主自己铸一个（随机后缀，够用且不引入新的依赖面）。
+function nextOrganizeJobId(): string {
+  return "organize-" + Math.random().toString(36).slice(2) + "-" + String(Date.now());
+}
+
 @RemoteGroup()
 @Injectable()
 export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
@@ -65,6 +75,12 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
   private readonly agents = inject.optional(SessionAgentControl);
 
   private readonly jobs = new SessionAdminJobs();
+
+  // 整理作业表（内存，一个端点实例一份）：阶段 / 已用时 / 最终报告。重启即失，用户重按即可。
+  private readonly organizeJobs = new OrganizeJobs();
+
+  // 已经起过后台跑的作业（重复提交只订阅，不再起第二个）。
+  private readonly organizeStarted = new Set<string>();
 
   override async rows(request: SessionRowsRequest) {
     return await asRemoteResult(async (): Promise<SessionRowsValue> => {
@@ -204,19 +220,109 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
     });
   }
 
+  // 整理是**异步作业**：提交即返回 jobId（6 GB 库上十几分钟，同步等它等于把页面卡死），
+  // 进度与报告由 `organizeStatus` 轮询。同一个库同一时刻只有一个整理（重复提交拿回同一个 jobId）。
   override async organize(request: SessionOrganizeRequest = {}) {
     return await asRemoteResult(async (): Promise<SessionOrganizeValue> => {
-      const job = this.jobs.begin(request.jobId);
-      try {
-        // 取消点在**停 agent 之前**：取消整理不该留下「被我们停掉的那几个 turn」。
-        throwIfCancelled(job.signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
-        const stoppedAgents = await this.stopRunningAgents(job.signal);
-        const report = await asRdbStore(this.persistence).organize(job.signal);
-        return { stoppedAgents, ...report, vacuumed: true };
-      } finally {
-        job.done();
-      }
+      const jobId = this.organizeJobs.begin(request.jobId ?? nextOrganizeJobId());
+      if (this.organizeStarted.has(jobId)) return { jobId };
+      this.organizeStarted.add(jobId);
+      // 不 await：作业在后台跑，提交只回身份。
+      void this.runOrganize(jobId, request);
+      return { jobId };
     });
+  }
+
+  override async libraryStatus() {
+    return await asRemoteResult(async (): Promise<SessionLibraryStatusValue> =>
+      // 计数与阈值都在能力面上算（端点只转发）——面边界不允许 server 直穿 data。
+      await asRdbStore(this.persistence).libraryStatus(),
+    );
+  }
+
+  // 压缩数据库：独立作业（不进整理）。三段 stage：checkpoint → vacuum → checkpoint。
+  override async vacuum(request: SessionVacuumRequest = {}) {
+    return await asRemoteResult(async (): Promise<SessionOrganizeValue> => {
+      const jobId = this.organizeJobs.begin(request.jobId ?? nextOrganizeJobId());
+      if (this.organizeStarted.has(jobId)) return { jobId };
+      this.organizeStarted.add(jobId);
+      void this.runVacuum(jobId);
+      return { jobId };
+    });
+  }
+
+  /**
+   * 后台跑一次压缩：前后各收一次 WAL（前：别带大 WAL 进去；后：把 VACUUM 写出的 WAL 收掉）。
+   * @param jobId - 作业身份（`cancel` 按它置位）。
+   */
+  private async runVacuum(jobId: string): Promise<void> {
+    const job = this.jobs.begin(jobId);
+    try {
+      // 三段阶段与耗时都在能力面上（`vacuumDatabase`），这里只把阶段同步给作业状态。
+      const result = await asRdbStore(this.persistence).vacuumDatabase({
+        onStage: (stage) => {
+          this.organizeJobs.stage(jobId, stage);
+        },
+      });
+      this.organizeJobs.finish(jobId, {
+        stoppedAgents: 0,
+        orphanSessions: 0,
+        orphanEvents: 0,
+        rebuiltSessions: 0,
+        vacuumed: true,
+        reclaimedBytes: result.reclaimedBytes,
+        durations: result.durations,
+      });
+    } catch (error: unknown) {
+      this.organizeJobs.fail(jobId, {
+        code: failureCodeOf(error) ?? "SESSION_ORGANIZE_FAILED",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.organizeStarted.delete(jobId);
+      job.done();
+    }
+  }
+
+  override async organizeStatus(request: SessionOrganizeStatusRequest) {
+    return await asRemoteResult(async (): Promise<SessionOrganizeStatusValue> => {
+      const status = this.organizeJobs.status(request.jobId);
+      if (status === undefined) throw new Error("sessionAdmin/organizeStatus: unknown job " + request.jobId);
+      return status;
+    });
+  }
+
+  /**
+   * 后台跑一次整理：阶段回报进作业表，报告 / 失败码也落在那里。
+   * @param jobId - 作业身份（`cancel` 按它置位）。
+   * @param request - 提交时的请求（`vacuum` 等）。
+   */
+  private async runOrganize(jobId: string, request: SessionOrganizeRequest): Promise<void> {
+    const job = this.jobs.begin(jobId);
+    try {
+      // 取消点在**停 agent 之前**：取消整理不该留下「被我们停掉的那几个 turn」。
+      throwIfCancelled(job.signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
+      const stoppedAgents = await this.stopRunningAgents(job.signal);
+      const report = await asRdbStore(this.persistence).organize(job.signal, {
+        ...(request.vacuum === undefined ? {} : { vacuum: request.vacuum }),
+        onStage: (stage) => {
+          this.organizeJobs.stage(jobId, stage);
+        },
+      });
+      this.organizeJobs.finish(jobId, {
+        stoppedAgents,
+        ...report,
+        vacuumed: request.vacuum !== false,
+      });
+    } catch (error: unknown) {
+      this.organizeJobs.fail(jobId, {
+        code: failureCodeOf(error) ?? "SESSION_ORGANIZE_FAILED",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.organizeStarted.delete(jobId);
+      job.done();
+    }
   }
 
   override async cancel(request: SessionCancelRequest) {

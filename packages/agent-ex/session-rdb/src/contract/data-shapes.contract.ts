@@ -4,7 +4,7 @@
 // `contract/branch-port.contract.ts` 引用它们；`data` 是 `contract` 的下层，形状落在 `data` 里就是
 // 下层替上层定义类型，落回最底层才对。它们不是**端口**（`contract/index.ts` 只聚合端口），
 // 所以不随包根导出——包出口形状不变。
-import type { Condition, Operand } from "@morlay/zephyr-rdb";
+import type { Condition, Database, Operand } from "@morlay/zephyr-rdb";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import type { SessionStorageMetadata } from "@morlay/dsh-session-persistence/contract";
 
@@ -98,6 +98,13 @@ export interface SegmentRow {
 
 /** 写事务面：写路径与分支只在事务里动行。 */
 export interface BackendTx {
+  /**
+   * 这次事务的执行面：写路径里那些「共享表操作」（回合 / 继承）用它。
+   *
+   * 不许用基础连接：本事务刚写的行在事务外那条路径上读不到（PG 直接把新行挡在快照外），
+   * 回合与切点就会读到上一批的状态。
+   */
+  readonly database: Database;
   upsertSession(storage: SessionStorageMetadata, incarnation: string): Promise<void>;
 
   getHead(id: SessionId): Promise<Pick<SessionRow, "fHeadEventId" | "fHeadSequence">>;
@@ -121,14 +128,6 @@ export interface BackendTx {
     }>,
   ): Promise<void>;
 
-  // 把父会话 `seq 0..length-1` 的桥接行复制给子会话：**事件行仍只有 `t_events` 一份**（fork 共享前缀）。
-  // 段号不复制（段是会话内的读边界，父会话的段行不属于子会话）。
-  // @returns 子会话最后一条桥接行（head 指针）；`length === 0` 时为 undefined。
-  copyBridgesFrom(
-    parentId: SessionId,
-    length: number,
-    childId: SessionId,
-  ): Promise<{ fEventId: string; fSequence: number } | undefined>;
 
   updateHead(id: SessionId, headEventId: string, headSequence: number): Promise<void>;
 

@@ -1,5 +1,5 @@
 import { count, E, sum, type Database, type ExprOperand, type Fragment } from "@morlay/zephyr-rdb";
-import type { SessionCountBucket, SessionRow, SessionUsageBucket } from "../backend.ts";
+import type { SessionRow } from "../backend.ts";
 import { localDayKey } from "../usage.ts";
 import {
   pageWindow,
@@ -24,15 +24,6 @@ import {
  * 执行面由调用方决定，这里不持有连接（与 Go 的 `session.T` 一致）。
  */
 
-/**
- * upsert 累加：冲突时「列 = 列 + 新值」。
- *
- * 列引用必须带表名：PostgreSQL 的 `ON CONFLICT … DO UPDATE` 里裸列名会与 `excluded` 的同名列歧义
- *（`column reference "f_turns" is ambiguous`），SQLite 两种写法都认。
- */
-function accumulated(table: string, column: string): ExprOperand<number> {
-  return E.add(E.column(column, table), E.excluded(column));
-}
 
 /** 会话行的 head 指针（不存在时 fail loud）。 */
 export async function readHead(
@@ -160,68 +151,6 @@ export async function refreshEventUsageFlags(
     await usage.update(
       { f_referenced: flags.referenced, f_subagent: flags.subagent },
       E.inList(usage.f_event_id, chunk),
-    );
-  }
-}
-
-/** 用量旁路累加：同键累加 token，不同键插新行（`ON CONFLICT … DO UPDATE SET 列 = 列 + excluded.列`）。 */
-export async function incrementSessionUsage(
-  rdb: Database,
-  id: string,
-  buckets: readonly SessionUsageBucket[],
-): Promise<void> {
-  if (buckets.length === 0) return;
-  const usage = sessionUsage.table(rdb);
-  for (const bucket of buckets) {
-    await usage.upsertExpr(
-      {
-        f_session_id: id,
-        f_day: bucket.day,
-        f_provider: bucket.provider ?? "",
-        f_model: bucket.model ?? "",
-        f_input_tokens: bucket.inputTokens,
-        f_output_tokens: bucket.outputTokens,
-        f_cache_read_tokens: bucket.cacheReadTokens,
-        f_reasoning_tokens: bucket.reasoningTokens,
-        f_total_tokens: bucket.totalTokens,
-      },
-      ["f_session_id", "f_day", "f_provider", "f_model"],
-      {
-        f_input_tokens: accumulated(usage.name, "f_input_tokens"),
-        f_output_tokens: accumulated(usage.name, "f_output_tokens"),
-        f_cache_read_tokens: accumulated(usage.name, "f_cache_read_tokens"),
-        f_reasoning_tokens: accumulated(usage.name, "f_reasoning_tokens"),
-        f_total_tokens: accumulated(usage.name, "f_total_tokens"),
-      },
-    );
-  }
-}
-
-/** 活动计数累加：同键累加，不同键插新行。 */
-export async function incrementSessionCounts(
-  rdb: Database,
-  id: string,
-  buckets: readonly SessionCountBucket[],
-): Promise<void> {
-  if (buckets.length === 0) return;
-  const counts = sessionCounts.table(rdb);
-  for (const bucket of buckets) {
-    await counts.upsertExpr(
-      {
-        f_session_id: id,
-        f_day: bucket.day,
-        f_turns: bucket.turns,
-        f_steps: bucket.steps,
-        f_user_inputs: bucket.userInputs,
-        f_tool_calls: bucket.toolCalls,
-      },
-      ["f_session_id", "f_day"],
-      {
-        f_turns: accumulated(counts.name, "f_turns"),
-        f_steps: accumulated(counts.name, "f_steps"),
-        f_user_inputs: accumulated(counts.name, "f_user_inputs"),
-        f_tool_calls: accumulated(counts.name, "f_tool_calls"),
-      },
     );
   }
 }

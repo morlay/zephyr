@@ -7,12 +7,15 @@ import type {
   StorageBackend,
 } from "@morlay/dsh-storage/contract";
 import type { StorageRepository } from "@morlay/session-rdb/contract";
+import { assertUnitName } from "../data/entities/v3/storage-records.ts";
 
 export const RDB_STORAGE_BACKEND = "rdb";
 
-// 本后端服务**所有** storage 域：`(域, 表, 键)` 一行落 `t_storage_records`，global 单例用空表名与空键。
-// 上游 `KvUnit` 的契约只有「按表名读写记录 + 一个 global」这几种操作，行存储直接承载它，所以再加一个域
-// （不论它自带几张表、还是只有 global）都不需要新表或新映射——域名就是行的一部分。
+// 本后端服务**所有** storage 域，表形状照上游 `storage-sqlite`：域自己的表是 `u_<unit>_<table>`
+// （`(key, value)` 一行、`value` 是整份 JSON 文档），global 单例在 `unit_globals`，域版本戳在 `units`。
+//
+// 表清单不由这里决定：`KvUnitDescriptor.tables` 是域声明（`defineDomain` 的 `tables`）投影出来的，
+// 加一个域 / 给域加一张表都不需要改这里——打开时按声明建表即可。
 
 // 本后端对 unit 的内部约定：关闭时把域名让回后端（上游 `KvUnit` 没有这个入口，它归"谁能再开一次"这件事）。
 interface ReleasableKvUnit extends KvUnit {
@@ -31,6 +34,9 @@ export class RdbStorageBackend implements StorageBackend {
 
   private async openUnit(descriptor: KvUnitDescriptor): Promise<KvUnit> {
     if (this.closed) throw new StorageError("closed", "rdb storage backend is closed");
+    // 名字先过上游规则：`u_<unit>_<table>` 是 SQL 标识符片段，不合规的名字要在进 DDL 之前挡住。
+    assertUnitName("unit", descriptor.name);
+    for (const table of descriptor.tables) assertUnitName("table", table);
     if (this.open.has(descriptor.name) || this.opening.has(descriptor.name)) {
       throw new Error(`kv unit '${descriptor.name}' is already open (double-open is a caller bug)`);
     }
@@ -54,6 +60,9 @@ export class RdbStorageBackend implements StorageBackend {
             `incompatible with descriptor version ${descriptor.version}`,
         );
       }
+      // 结构对齐：域声明的每张表在这里建出来（`CREATE TABLE IF NOT EXISTS`，秒级）。
+      // **不搬数据**：旧形状的记录由离线迁移搬（`sessionAdmin/organize` 触发）。
+      await repository.ensureDomainTables(descriptor.name, descriptor.tables);
     } catch (error) {
       this.open.delete(descriptor.name);
       this.opening.delete(descriptor.name);
@@ -125,18 +134,20 @@ abstract class TrackedKvUnit {
   }
 }
 
-// 行存储：记录按 `(域, 表, 键)` 一行，global 单例是空表名的那一行。`single` 与 `per-record` 两种布局
-// 在这里同构（一行一条记录），所以布局不再拒绝——版本仍按域戳。
+// 一个域的所有表按 `(key, value)` 落行（`single` 与 `per-record` 两种布局在行存储里同构），
+// global 单例落 `unit_globals`，版本戳按域盖在 `units` 上（与上游行存储一致）。
 class RdbKvUnit extends TrackedKvUnit {
   async loadAll(): Promise<{ tables: Record<string, Record<string, unknown>>; global: unknown }> {
     this.assertOpen();
     // 空原型：表名可能是 `__proto__` 这类，普通对象字面量会被它带偏。
     const tables: Record<string, Record<string, unknown>> = Object.create(null);
-    for (const record of await this.repository.listDomainRecords(this.descriptor.name)) {
+    for (const table of this.descriptor.tables) tables[table] = Object.create(null);
+    for (const record of await this.repository.listDomainRecords(
+      this.descriptor.name,
+      this.descriptor.tables,
+    )) {
       (tables[record.table] ??= {})[record.key] = record.value;
     }
-    // 声明了但从未写过的表也要出现在快照里（域层按 spec.tables 逐表读）。
-    for (const table of this.descriptor.tables) tables[table] ??= {};
     return {
       tables,
       global: this.descriptor.hasGlobal

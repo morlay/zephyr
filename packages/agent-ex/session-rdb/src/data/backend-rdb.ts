@@ -1,12 +1,11 @@
-import { E, count, raw, type Database } from "@morlay/zephyr-rdb";
+import { E, count, fragment, type Database } from "@morlay/zephyr-rdb";
 import type {
   Backend,
   BackendTx,
+  DatabaseReclaimable,
   EventInsert,
   SegmentRow,
-  SessionCountBucket,
   SessionRow,
-  SessionUsageBucket,
 } from "./backend.ts";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { UsageAggregate } from "./usage.ts";
@@ -26,13 +25,18 @@ import type { StorageRepository } from "@morlay/session-rdb/contract";
 import { usageReport } from "./store/stats-report.ts";
 import {
   deleteSessionStats,
-  incrementSessionCounts,
-  incrementSessionUsage,
   rebuildAllStats,
   rebuildSessionStats,
   refreshEventUsageFlags,
 } from "./store/stats-rebuild.ts";
 import { pruneWorkspaceDocuments } from "./store/workspace-documents.ts";
+import { deleteTurns, truncateTurns } from "./store/session-turns.ts";
+import { assertNoDanglingInheritance } from "./store/orphans.ts";
+import {
+  deleteAttachmentRefsFrom,
+  deleteAttachmentRefsOf,
+  pruneDanglingAttachmentRefs,
+} from "./store/attachments.ts";
 
 const INSERT_BATCH_ROWS = 1000;
 
@@ -87,20 +91,20 @@ export class RdbBackend implements Backend {
   async collectOrphans(): Promise<number> {
     // 回收是「删事件行 + 删跟着走的用量行」两步：不在一个事务里时中途失败会留下没有事件行的用量，
     // 统计里就多出一批永远算不进去的行。
-    return await this.database.transaction(async (scoped) => collectOrphans(scoped));
+    return await this.database.transaction(async (scoped) => {
+      // 先判「有没有悬空继承」：有就 fail loud，一个事件都不删（判据见 `data/store/orphans.ts`）。
+      await assertNoDanglingInheritance(scoped, "collect");
+      const removed = await collectOrphans(scoped);
+      // 孤儿事件行没了，指向它们的附件引用也一起清（索引不跟着走就会永久拦住回收）。
+      await pruneDanglingAttachmentRefs(scoped);
+      return removed;
+    });
   }
 
   async usageReport(sinceMs?: number): Promise<UsageAggregate> {
     return await usageReport(this.database, sinceMs);
   }
 
-  async incrementSessionUsage(id: string, buckets: readonly SessionUsageBucket[]): Promise<void> {
-    await incrementSessionUsage(this.database, id, buckets);
-  }
-
-  async incrementSessionCounts(id: string, buckets: readonly SessionCountBucket[]): Promise<void> {
-    await incrementSessionCounts(this.database, id, buckets);
-  }
 
   async deleteSessionStats(id: string): Promise<void> {
     await deleteSessionStats(this.database, id);
@@ -122,8 +126,32 @@ export class RdbBackend implements Backend {
     await this.database.vacuum();
   }
 
+  async reclaimable(): Promise<DatabaseReclaimable | undefined> {
+    if (this.kind !== "sqlite") return undefined;
+    const pragmaOf = async (name: "freelist_count" | "page_count" | "page_size") => {
+      const rows = await this.database.read<{ n: number | bigint }>(
+        fragment(`PRAGMA ${name}`),
+      );
+      return Number(Object.values(rows[0] ?? {})[0] ?? 0);
+    };
+    const [freelistCount, pageCount, pageSize] = await Promise.all([
+      pragmaOf("freelist_count"),
+      pragmaOf("page_count"),
+      pragmaOf("page_size"),
+    ]);
+    return { pageCount, pageSize, freelistCount, reclaimableBytes: freelistCount * pageSize };
+  }
+
+  async checkpointWal(): Promise<void> {
+    // PostgreSQL 没有 WAL checkpoint 这一层（vacuum 自己管），只有 SQLite 需要先收 WAL。
+    if (this.kind !== "sqlite") return;
+    // `PRAGMA wal_checkpoint(TRUNCATE)` 是语句而不是「pragma = 值」，所以走一次 raw 执行。
+    await this.database.run(fragment("PRAGMA wal_checkpoint(TRUNCATE)"));
+  }
+
   #txFor(rdb: Database): BackendTx {
     return {
+      database: rdb,
       upsertSession: (storage, incarnation) => this.#upsertSession(rdb, storage, incarnation),
       getHead: (id) => readHead(rdb, id),
       getSeedLength: (id) => readSeedLength(rdb, id),
@@ -131,8 +159,6 @@ export class RdbBackend implements Backend {
       refreshTitle: (id) => this.#refreshTitle(rdb, id),
       insertEvents: (eventRows, usageRows) => this.#insertEvents(rdb, eventRows, usageRows),
       insertBridges: (rows) => this.#insertBridges(rdb, rows),
-      copyBridgesFrom: (parentId, length, childId) =>
-        this.#copyBridgesFrom(rdb, parentId, length, childId),
       updateHead: (id, headEventId, headSequence) =>
         this.#updateHead(rdb, id, headEventId, headSequence),
       updateHeadAndRevision: (id, headEventId, headSequence, lastEventAt) =>
@@ -257,35 +283,6 @@ export class RdbBackend implements Backend {
     }
   }
 
-  // fork 的前缀共享：只插子会话的桥接行，事件行不动（`t_events` 仍只有父会话那一份）。
-  // 一条 `INSERT … SELECT` 完成——不把前缀读进 JS、不重铸 event id、不重写 JSON。
-  async #copyBridgesFrom(
-    rdb: Database,
-    parentId: SessionId,
-    length: number,
-    childId: SessionId,
-  ): Promise<{ fEventId: string; fSequence: number } | undefined> {
-    if (length <= 0) return undefined;
-    const links = sessionEvents.table(rdb);
-    const source = rdb.dialect.tableName(links.name, rdb.schema);
-    await links.insertFromSelect(
-      ["f_session_id", "f_event_id", "f_sequence", "f_surface_op"],
-      // 不加 ORDER BY：桥接行的读序由 `(f_session_id, f_sequence)` 唯一索引决定，插入顺序不影响任何读法。
-      raw(
-        `SELECT ?, f_event_id, f_sequence, f_surface_op FROM ${source} WHERE f_session_id = ? AND f_sequence < ?`,
-        [childId, parentId, length],
-      ),
-    );
-    for await (const row of links
-      .select({ fEventId: links.f_event_id, fSequence: links.f_sequence })
-      .where(E.eq(links.f_session_id, childId))
-      .orderBy("f_sequence", "desc")
-      .limit(1)) {
-      return { fEventId: row.fEventId, fSequence: row.fSequence };
-    }
-    return undefined;
-  }
-
   async #updateHead(
     rdb: Database,
     id: string,
@@ -400,17 +397,28 @@ export class RdbBackend implements Backend {
     await segments.delete(
       E.and(E.eq(segments.f_session_id, id), E.gte(segments.f_end_seq, fromSequence)),
     );
+    // 回合也收：跨过截断点的那个回合收回成 open（父会话的回合行不在本会话名下，不会被这里动到）。
+    await truncateTurns(rdb, id, fromSequence);
+    // 附件引用跟着被删的事件行走。
+    await deleteAttachmentRefsFrom(rdb, id, fromSequence);
     return rows.map((row) => row.f_event_id);
   }
 
+  // 删除**只删会话行**与它自己的派生行：桥接行（`t_session_events`）与继承行一条都不碰。
+  //
+  // 为什么：子会话的前缀是靠「父的桥接行 + 自己的继承行」读出来的。删父会话时若把这两样一起删，
+  // 子会话当场读不出来（而且不可恢复）。所以删除是「即时、不检查子会话」的，关联表留给整理：
+  // 整理先物化（把前缀补成子会话自己的桥接行）、再按「没有会话行、也没有继承行引用」收桥接行。
+  // 判据见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「删除：只删会话行，关联表留给整理」。
   async #deleteSession(rdb: Database, id: string): Promise<readonly string[]> {
-    const links = sessionEvents.table(rdb);
-    const rows = await links.delete(E.eq(links.f_session_id, id), ["f_event_id"]);
+    await deleteTurns(rdb, id);
+    await deleteAttachmentRefsOf(rdb, [id]);
     await this.#deleteSessionStatsRows(rdb, [id]);
     const table = sessions.table(rdb);
     await table.delete(E.eq(table.f_session_id, id));
     await this.#pruneWorkspace(rdb, [id]);
-    return rows.map((row) => row.f_event_id);
+    // 没有事件行被删：返回值恒为空数组（调用方的「刷新用量引用标记」那一步因此是空转，见 maintenance）。
+    return [];
   }
 
   async #deleteSessions(
@@ -418,8 +426,10 @@ export class RdbBackend implements Backend {
     ids: string[],
   ): Promise<{ deleted: number; eventIds: readonly string[] }> {
     if (ids.length === 0) return { deleted: 0, eventIds: [] };
-    const links = sessionEvents.table(rdb);
-    const removed = await links.delete(E.inList(links.f_session_id, ids), ["f_event_id"]);
+    for (const id of ids) {
+      await deleteTurns(rdb, id);
+    }
+    await deleteAttachmentRefsOf(rdb, ids);
     await this.#deleteSessionStatsRows(rdb, ids);
     const table = sessions.table(rdb);
     let deleted = 0;
@@ -428,7 +438,8 @@ export class RdbBackend implements Backend {
     }
     await table.delete(E.inList(table.f_session_id, ids));
     await this.#pruneWorkspace(rdb, ids);
-    return { deleted, eventIds: removed.map((row) => row.f_event_id) };
+    // 同 `#deleteSession`：桥接行留着（子会话可能还在借前缀），事件 id 一个都没删。
+    return { deleted, eventIds: [] };
   }
 
   async #deleteSessionStatsRows(rdb: Database, ids: readonly string[]): Promise<void> {

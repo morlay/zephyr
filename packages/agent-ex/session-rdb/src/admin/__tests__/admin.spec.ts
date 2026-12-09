@@ -116,7 +116,7 @@ describe("管理面", () => {
     });
   });
 
-  test("删除会话报出派生状态的重算结果（统计行与用量引用标记两步都完成）", async () => {
+  test("删除会话报出派生状态的重算结果（统计行清掉；事件行与桥接行留给整理）", async () => {
     const harness = await start();
     const store = rdbOf(harness.app);
     await seedMeasured(harness, "deletable");
@@ -134,8 +134,9 @@ describe("管理面", () => {
 
     expect(report.sessionId).toBe("deletable");
     expect(report.repair).toEqual({ repaired: true, failures: [] });
-    // 引用标记真的重算过：会话没了，那批事件行还在（等孤儿回收），但不再计入总览。
-    expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(0);
+    // 删除只删会话行：桥接行与事件行都还在（留给整理），所以总览不变。
+    // 这是新语义（见 designs 的「删除：只删会话行，关联表留给整理」）：整理物化 + 收桥接行之后才会降。
+    expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(100);
   });
 
   test("bulkDelete 逐条结算（已归档 / 运行中 / 未归档 / 不存在各自有码），并把成功删除的统计重算", async () => {
@@ -175,7 +176,8 @@ describe("管理面", () => {
       { sessionId: "absent", ok: false, code: "SESSION_NOT_FOUND" },
     ]);
     // 整批不回滚：成功的两条删掉了，失败的还在列表里。
-    expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(0);
+    // 总量仍是 300：删除不动事件行与桥接行（留给整理），所以用量照旧计入。
+    expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(300);
     const page = await asRdbStore(store).listRows({ limit: 10 });
     expect(page.items.map((row) => row.sessionId).sort()).toEqual(["bulk-live", "bulk-unarchived"]);
     // 统计行跟着删除清掉；用量引用标记重算后不再计入总览（上面已经断言）。

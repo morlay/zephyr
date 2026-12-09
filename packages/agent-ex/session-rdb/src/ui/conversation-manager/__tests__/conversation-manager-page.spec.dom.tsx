@@ -130,6 +130,21 @@ async function renderPage(options: {
     })),
     loadUsage: vi.fn(async () => EMPTY_REPORT),
     // 数据整理：四项计数 + 压缩标记都要给（页面按它们写一句话）。
+    vacuum: vi.fn(async () => ({
+      stoppedAgents: 0,
+      orphanSessions: 0,
+      orphanEvents: 0,
+      rebuiltSessions: 0,
+      vacuumed: true,
+    })),
+    // 库状态：用例不关心时给「没有待迁移、也不建议压缩」。
+    libraryStatus: vi.fn(async () => ({
+      schemaVersion: 4,
+      expectedSchemaVersion: 4,
+      pendingMigrations: 0,
+      unmigratedSessions: 0,
+      vacuumRecommended: false,
+    })),
     organize: vi.fn(async () => ({
       stoppedAgents: 1,
       orphanSessions: 2,
@@ -618,7 +633,8 @@ describe("对话管理页：动作", () => {
       [...heading.querySelectorAll("[data-action]")].map((node) =>
         node.getAttribute("data-action"),
       ),
-    ).toEqual(["import", "export-filtered", "organize"]);
+      // `vacuum` 与 `organize` 并列（运维动作区）：压缩是独立动作，默认不可用（库状态说「不值得压缩」）。
+    ).toEqual(["import", "export-filtered", "organize", "vacuum"]);
     // 体检只报不修（没有前因就没有人读），修复 / 定位同理：它们仍在端点上。
     expect(bench.container.querySelector('[data-action="consistency"]')).toBeNull();
     expect(bench.container.querySelector('[data-action="repair"]')).toBeNull();

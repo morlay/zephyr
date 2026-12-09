@@ -28,9 +28,9 @@ function captureWarnings(): string[] {
   return [];
 }
 
-// 只看漂移：打开库还会提示「离线迁移待办」（结构重建不在启动路径上），那不是漂移。
+// 只看漂移：打开库还会提示「数据迁移待执行」（结构重建不在启动路径上），那不是漂移。
 function driftWarnings(warnings: readonly string[]): string[] {
-  return warnings.filter((line) => !line.includes("离线迁移"));
+  return warnings.filter((line) => !line.includes("数据迁移待执行"));
 }
 
 function tableNames(sqlite: DatabaseSync): string[] {
@@ -83,6 +83,36 @@ describe("打开库时的结构漂移", () => {
     } finally {
       reader.close();
     }
+  });
+
+  test("域表不算漂移：u_<unit>_<table> 且 unit 在 units 里有行就不报；手工建的 u_* 表照报", async () => {
+    const path = await freshDatabase();
+    const writer = new DatabaseSync(path);
+    try {
+      // 域表的落法（生产顺序：先盖版本戳，再由域声明建表，见 `RdbStorageBackend.openUnit`）。
+      writer.prepare("INSERT INTO units (name, version) VALUES (?, ?)").run("workspace", 2);
+      writer.exec('CREATE TABLE "u_workspace_workspaces" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
+      // 名字带同一个前缀、但 units 里没有对应 unit 的表：别人手工建的，照旧要报给人看。
+      writer.exec('CREATE TABLE "u_manual_probe" ("f_id" TEXT NOT NULL)');
+    } finally {
+      writer.close();
+    }
+
+    const warnings = captureWarnings();
+    const backend = await openRdbBackend({
+      type: "sqlite",
+      path,
+      journalMode: "wal",
+      busyTimeout: 5000,
+      warn: (message) => warnings.push(message),
+    });
+    await backend.close();
+
+    // 域表是按域声明建的（结构对齐的一部分）：不报。手工表仍进那条汇总 warn，且点名是它。
+    const drift = driftWarnings(warnings);
+    expect(drift).toHaveLength(1);
+    expect(drift[0]).toContain("u_manual_probe");
+    expect(drift[0]).not.toContain("u_workspace_workspaces");
   });
 
   test("可自动修的漂移不进 warn：同名索引被改过，打开时重建回定义的样子", async () => {

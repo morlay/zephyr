@@ -242,3 +242,13 @@
   padding: 32px 0;
   text-align: center;
 }
+/* 待迁移 banner：一条窄提示 + 一个直达动作，与过滤 chip 行同一层级的视觉重量。 */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--vscode-inputValidation-warningBorder, #b89500);
+  border-radius: 6px;
+  background: var(--vscode-inputValidation-warningBackground, rgba(184, 149, 0, 0.1));
+}

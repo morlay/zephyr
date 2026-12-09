@@ -31,11 +31,12 @@ import { RdbBackendTracker } from "./handles.ts";
 import type { RdbLogView, RdbStoreHost } from "./host.ts";
 import { LiveRouting } from "./live-routing.ts";
 import { createReadPath } from "./read-path.ts";
+import { createLogRead, type LogRowsRequest, type LogRowsResult } from "./log-read.ts";
 import { createWritePath } from "./write-path.ts";
 import { createMaintenanceGate } from "./maintenance-gate.ts";
 import { WriteGuard } from "../write-guard.ts";
 import { openRdbBackend, type BackendConfig } from "./open.ts";
-import { DEFAULT_BUSY_TIMEOUT_MS } from "../version.ts";
+import { DEFAULT_ATTACHMENT_RETENTION_DAYS, DEFAULT_BUSY_TIMEOUT_MS } from "../version.ts";
 import type { JournalMode } from "../version.ts";
 import { createHandleModel } from "./handle-model.ts";
 import { createLogEntries } from "./log-entries.ts";
@@ -54,12 +55,15 @@ export type RdbConfig =
       readonly busyTimeout?: number | undefined;
       // 冷会话观察缓存容量（条数，最小 1）：每个条目持一份完整日志，越小越不放大内存。
       readonly preparedSessionCacheSize?: number | undefined;
+      // 附件保留期（天）：回收只删早于它的对象（见 `admin/maintenance.ts` 的附件回收一步）。
+      readonly attachmentRetentionDays?: number | undefined;
     }
   | {
       readonly type: "postgres";
       readonly connectionString: string;
       readonly schema?: string | undefined;
       readonly preparedSessionCacheSize?: number | undefined;
+      readonly attachmentRetentionDays?: number | undefined;
     };
 
 export const DEFAULT_CONFIG: RdbConfig = { type: "sqlite" };
@@ -74,7 +78,8 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
 
   readonly identity: symbol = Symbol("sessionPersistence");
 
-  private readonly appEnv = inject(AppEnv);
+  // `protected`：门面要拿数据根算附件目录（附件回收只删 `<数据根>/attachments/v1` 下的文件）。
+  protected readonly appEnv = inject(AppEnv);
 
   protected readonly sessions = inject(Sessions);
 
@@ -124,6 +129,12 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     return this.config.preparedSessionCacheSize ?? 1;
   }
 
+  // 附件保留期（毫秒）：部署值，缺省 7 天（`data/version.ts` 的默认值口径）。
+  protected get attachmentsRetentionMs(): number {
+    const days = this.config.attachmentRetentionDays ?? DEFAULT_ATTACHMENT_RETENTION_DAYS;
+    return days * 24 * 60 * 60 * 1000;
+  }
+
   // 数据面端口：门面把这些入口交给 handle 模型 / 日志入口 / 运维动作（它们不认识本类）。
   private readonly ports: StorePorts = {
     ready: () => this.opened,
@@ -137,6 +148,12 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     drainLiveWrites: () => this.drainLiveWrites(),
     revisionOf: (row) => this.rowRevision(row),
   };
+
+  /** 日志行的唯一读入口：读路径与查询面都从它取行（`.agents/standards/rdb-读路径.md`）。 */
+  protected readonly logRead = createLogRead({
+    ready: this.opened,
+    backend: () => this.backendOf(),
+  });
 
   private readonly handles = createHandleModel(this.ports);
 
@@ -160,6 +177,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     this.readPathState = createReadPath({
       ready: this.opened,
       backend: () => this.backendOf(),
+      read: this.logRead,
       tracker: this.tracker,
       logger: { warn: (message) => this.logger.warn(message) },
       revisionOf: (row) => this.rowRevision(row),
@@ -340,6 +358,11 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     signal?: AbortSignal,
   ): Promise<RdbLogView | undefined> {
     return this.readPath().readLog(id, options, signal);
+  }
+
+  /** 日志行的一次读（查询面与端点用：窗口 / 地板 / 条件 / 事件体）。 */
+  readLogRows(request: LogRowsRequest): Promise<LogRowsResult | undefined> {
+    return this.logRead.read(request);
   }
 
   materializeEmpty(meta: SessionHeader, inheritedEventCount: SessionLogOffset): Promise<void> {

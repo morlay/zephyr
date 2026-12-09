@@ -1,8 +1,11 @@
-// 派生统计的写入与重建：旁路累加、按会话重算、引用标记刷新、整库清空重建。
+// 派生统计的写入与重建：按会话重算、引用标记刷新、整库清空重建。
 //
+// 两张会话汇总表（`t_session_usage` / `t_session_counts`）**只由 `rebuildSessionStats(id)` 写**：
+// 口径是「本会话视图（含继承前缀）」，与读路径同一份段条件（`logScopeCondition`）。写入时不再顺手累加——
+// 累加看不出前缀（子会话的前缀不在自己的桥接行里），两种口径并存就会漂。
 // 失败只 warn（统计可丢、可重建）；重建走「删了再回填」这条与打开时自愈相同的路径。
 import { E, count, sum, type Database, type OperandInput } from "@morlay/zephyr-rdb";
-import type { SessionCountBucket, SessionUsageBucket } from "../backend.ts";
+
 import {
   eventUsage,
   events,
@@ -13,29 +16,12 @@ import {
 } from "../entities/index.ts";
 import {
   deleteSessionStats as deleteSessionStatsRows,
-  incrementSessionCounts as incrementSessionCountsRows,
-  incrementSessionUsage as incrementSessionUsageRows,
   rebuildSessionStats as rebuildSessionStatsRows,
   refreshEventUsageFlags as refreshEventUsageFlagsRows,
 } from "./session-ops.ts";
+import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 import { COUNTED_EVENT_TYPES } from "../usage.ts";
 import { backfillUsageTables } from "./stats-backfill.ts";
-
-export async function incrementSessionUsage(
-  database: Database,
-  id: string,
-  buckets: readonly SessionUsageBucket[],
-): Promise<void> {
-  await incrementSessionUsageRows(database, id, buckets);
-}
-
-export async function incrementSessionCounts(
-  database: Database,
-  id: string,
-  buckets: readonly SessionCountBucket[],
-): Promise<void> {
-  await incrementSessionCountsRows(database, id, buckets);
-}
 
 export async function deleteSessionStats(database: Database, id: string): Promise<void> {
   await deleteSessionStatsRows(database, id);
@@ -45,11 +31,19 @@ export async function rebuildSessionStats(database: Database, id: string): Promi
   const links = sessionEvents.table(database);
   const eventsTable = events.table(database);
   const usageTable = eventUsage.table(database);
+  // 口径 = 本会话视图（含继承前缀）：段条件与读路径同一份翻译。
+  const scope = logScopeCondition(await logSegmentsOf(database, id), {
+    session: links.f_session_id,
+    seq: links.f_sequence,
+  });
 
-  // 用量：本会话桥接行 × 用量行，按 (本地日, provider, model) 聚合。
+  // 归属列写**这个会话**（常量绑定）：前缀那些行的 `f_session_id` 是父会话的，照抄会把账记到父头上。
+  const owner = E.expr("?", [id]);
+
+  // 用量：本会话视图的桥接行 × 用量行，按 (本地日, provider, model) 聚合。
   const usage = links
     .select({
-      f_session_id: links.f_session_id,
+      f_session_id: owner,
       f_day: usageTable.f_day,
       f_provider: E.coalesce(usageTable.f_provider, ""),
       f_model: E.coalesce(usageTable.f_model, ""),
@@ -60,16 +54,17 @@ export async function rebuildSessionStats(database: Database, id: string): Promi
       f_total_tokens: sum("f_total_tokens", "t_event_usage"),
     })
     .join(eventUsage, E.eq(usageTable.f_event_id, links.f_event_id))
-    .where(E.eq(links.f_session_id, id))
+    .where(scope)
     // 按列分组而不是按 `COALESCE` 表达式：PostgreSQL 的 GROUP BY 匹配按语法树，参数化的表达式
     // 在 SELECT 与 GROUP BY 里是两个不同的 Param 节点，会被判成「不在 GROUP BY 里」。
-    .groupBy(links.f_session_id, usageTable.f_day, usageTable.f_provider, usageTable.f_model)
+    // 归属列是常量（这个会话），不需要进 GROUP BY。
+    .groupBy(usageTable.f_day, usageTable.f_provider, usageTable.f_model)
     .toFragment();
 
-  // 活动计数：本会话桥接行 × 事件行，按本地日聚合四项。
+  // 活动计数：本会话视图的桥接行 × 事件行，按本地日聚合四项。
   const counts = links
     .select({
-      f_session_id: links.f_session_id,
+      f_session_id: owner,
       f_day: E.localDay(eventsTable.f_created_at),
       f_turns: E.countIf(E.eq(eventsTable.f_type, "turn/start")),
       f_steps: E.countIf(E.eq(eventsTable.f_type, "step/start")),
@@ -77,10 +72,8 @@ export async function rebuildSessionStats(database: Database, id: string): Promi
       f_tool_calls: E.countIf(E.eq(eventsTable.f_type, "tool/call")),
     })
     .join(events, E.eq(eventsTable.f_event_id, links.f_event_id))
-    .where(
-      E.and(E.eq(links.f_session_id, id), E.inList(eventsTable.f_type, [...COUNTED_EVENT_TYPES])),
-    )
-    .groupBy(links.f_session_id, E.localDay(eventsTable.f_created_at))
+    .where(E.and(scope, E.inList(eventsTable.f_type, [...COUNTED_EVENT_TYPES])))
+    .groupBy(E.localDay(eventsTable.f_created_at))
     .toFragment();
 
   await rebuildSessionStatsRows(database, id, { usage, counts });

@@ -133,7 +133,16 @@ describe("整理的取消点", () => {
       stopAgent: async () => {
         touched.push("stopAgent");
       },
-      logger: () => ({ warn: () => {} }),
+      logger: () => ({ warn: () => {}, info: () => {} }),
+      // 附件回收的端口：取消在它之前就生效，所以这两处一次都不会被读。
+      attachmentsRoot: () => {
+        touched.push("attachmentsRoot");
+        return "/nonexistent";
+      },
+      attachmentRetentionMs: () => {
+        touched.push("attachmentRetentionMs");
+        return 0;
+      },
       // 判据只咬取消点：跨度面对这里是直通。
       span: async (_name, run) => run({ recording: false, setAttribute: () => {}, setError: () => {} }),
     });
