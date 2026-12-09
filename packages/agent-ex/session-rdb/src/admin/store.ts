@@ -13,6 +13,7 @@
 //
 // **装配期错误的约定**（本文件与 query.ts 一致）：清单里缺本包依赖的服务是装配错误，抛裸 `Error` 并以
 // `session-rdb: ` 开头（它不是域失败，不该占一个 wire 域码）；只有运行期失败才带 `SessionStoreError` 的域码。
+import { join } from "node:path";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context, type OnInit, type OnDispose } from "@morlay/zephyr";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
@@ -44,6 +45,9 @@ import { DEFAULT_CONFIG, type RdbConfig } from "../data/store/persistence-core.t
 import { isTracer, Tracer, type Span } from "@morlay/zephyr-log";
 import { failureCodeOf } from "../data/errors.ts";
 import { listSessionRows } from "./stats/index.ts";
+import { libraryStatusOf } from "../data/store/migration-state.ts";
+import { sessionMigrations } from "../data/store/migrations.ts";
+import type { SessionLibraryStatusValue, SessionVacuumResult } from "@morlay/session-rdb/contract";
 
 export type { RdbConfig };
 
@@ -82,6 +86,8 @@ export class SessionPersistenceRdb
     stopAgent: (id) => this.stopAgent(id),
     logger: () => this.logger,
     span: (name, run) => this.withSpan(name, run),
+    attachmentsRoot: () => join(this.appEnv.values.dataDir, "attachments", "v1"),
+    attachmentRetentionMs: () => this.attachmentsRetentionMs,
   });
 
   /**
@@ -185,8 +191,36 @@ export class SessionPersistenceRdb
     return { items };
   }
 
-  organize(signal?: AbortSignal) {
-    return this.ops.organize(signal);
+  async libraryStatus(): Promise<SessionLibraryStatusValue> {
+    await this.opened;
+    const backend = this.backendOf();
+    return await libraryStatusOf(backend.database, sessionMigrations(), await backend.reclaimable());
+  }
+
+  vacuumDatabase(options?: {
+    readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
+  }): Promise<SessionVacuumResult> {
+    return this.ops.vacuumDatabase(options);
+  }
+
+  organize(
+    signal?: AbortSignal,
+    options?: {
+      readonly vacuum?: boolean;
+      readonly onStage?: (
+        stage:
+          | "migrations"
+          | "sessions"
+          | "materialize"
+          | "prune"
+          | "orphans"
+          | "stats"
+          | "checkpoint"
+          | "vacuum",
+      ) => void;
+    },
+  ) {
+    return this.ops.organize(signal, options);
   }
 
   collectOrphanSessions(): Promise<number> {

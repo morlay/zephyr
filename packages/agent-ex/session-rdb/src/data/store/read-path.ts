@@ -11,11 +11,14 @@ import type {
   SessionPersistenceSnapshot,
 } from "@morlay/dsh-session-persistence/contract";
 import type { Backend, SessionRow } from "../backend.ts";
+import { createLogRead } from "./log-read.ts";
 import type { RdbBackendTracker } from "./handles.ts";
 
 export interface ReadPathDeps {
   readonly ready: Promise<void>;
   backend(): Backend;
+  /** 日志行的唯一读入口（窗口 / 地板 / 条件 / 事件体）。 */
+  readonly read: ReturnType<typeof createLogRead>;
   readonly tracker: RdbBackendTracker;
   readonly logger: { warn(message: string): void };
   /** materialization 身份的 revision 串（`storeIdentity:incarnation:…`）。 */
@@ -54,10 +57,17 @@ export function createReadPath(deps: ReadPathDeps) {
       signal?.throwIfAborted();
       await deps.ready;
       signal?.throwIfAborted();
-      const row = await deps.backend().reads.getSession(id);
-      if (row === undefined) return undefined;
+      // 整段 / 窗口都走唯一入口：继承会话的「父段 + 自己的段」在它里面拼（这里不另开一条读法）。
+      const read = await deps.read.read({
+        id,
+        ...(options.fromSeq === undefined ? {} : { fromSeq: options.fromSeq }),
+        ...(options.toSeq === undefined ? {} : { toSeq: options.toSeq }),
+        payload: true,
+      });
+      if (read === undefined) return undefined;
+      const row = read.row;
       const meta = rowToMeta(row);
-      const eventRows = await deps.backend().reads.getEventRows(id, options.fromSeq, options.toSeq);
+      const eventRows = read.rows;
       signal?.throwIfAborted();
 
       if (isLegacyVersion(row.fVersion)) {

@@ -4,6 +4,33 @@
 // `locateEvents` / `repairSession` / 行查询）的签名。契约面引端点面（`contract→endpoint`）在面矩阵里是红，
 // 端点面引契约面才是允许的那条边——所以形状的 home 在这里，端点面反过来从契约面取。
 
+/**
+ * 库层面的状态（`sessionAdmin/libraryStatus`）：页面据此显示「待迁移」banner 与压缩入口。
+ *
+ * 家的理由：它既是 wire 载荷，也是能力面（`session-rdb-store.contract.ts`）的返回值——
+ * 端点面引契约面才是允许的那条边。
+ */
+export interface SessionLibraryStatusValue {
+  /** 库身份版本（= SQLite 的 `user_version` / PG 的注释版本）。 */
+  readonly schemaVersion: number;
+  /** 当前构建期望的结构版本。 */
+  readonly expectedSchemaVersion: number;
+  /** 账本里没有的离线迁移条数。 */
+  readonly pendingMigrations: number;
+  /** 有事件、但回合表为空的会话数（= 「历史会话还没建索引」）。 */
+  readonly unmigratedSessions: number;
+  /** 可回收字节（`freelist_count × page_size`）：只有 SQLite 给，PG 省略。 */
+  readonly reclaimableBytes?: number;
+  /** 服务端按阈值算好的「值不值得压缩」：客户端只消费，不自己判。 */
+  readonly vacuumRecommended: boolean;
+}
+
+/** 一次压缩数据库的结果：各步毫秒 + 实际回收的字节（页面显示「回收 X MB」）。 */
+export interface SessionVacuumResult {
+  readonly reclaimedBytes: number;
+  readonly durations: Readonly<Record<string, number>>;
+}
+
 /** 一条会话行：完整语料（含归档）+ 标题 + 最后活动时间。 */
 export interface SessionRowsItem {
   readonly sessionId: string;

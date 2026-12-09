@@ -12,7 +12,6 @@ import type {
   SessionImportManyItem,
   SessionImportManyValue,
   SessionImportValue,
-  SessionOrganizeValue,
   SessionRowsItem,
   SessionUsageBucket,
   SessionUsageSessionRow,
@@ -136,16 +135,101 @@ export function importValueOf(value: unknown): SessionImportValue | undefined {
   return isText(sessionId) ? { sessionId } : undefined;
 }
 
-// 数据整理的计数格（页面要用它们写一句话：停掉的 agent、两类孤儿、重算的会话）。
-const ORGANIZE_COUNT_FIELDS = [
-  "stoppedAgents",
-  "orphanSessions",
-  "orphanEvents",
-  "rebuiltSessions",
-] as const;
+// 整理作业的提交结果：只有作业身份（6 GB 库上整理是十几分钟，提交即返回）。
+export function organizeJobOf(value: unknown): { readonly jobId: string } | undefined {
+  const jobId = recordView(value)?.["jobId"];
+  return isText(jobId) ? { jobId } : undefined;
+}
 
-/** 数据整理的结果：四项计数 + 这次确实压缩过库的标记（缺一格就是没做完，不交给页面）。 */
-export function organizeValueOf(value: unknown): SessionOrganizeValue | undefined {
+// 整理作业的阶段（与页面文案一一对应）：认不出来的阶段当 undefined（页面回退到「整理中」）。
+const ORGANIZE_STAGES = new Set([
+  "queued",
+  "migrations",
+  "orphans",
+  "stats",
+  "checkpoint",
+  "vacuum",
+  "sessions",
+  "materialize",
+  "prune",
+  "done",
+  "failed",
+]);
+
+// 数据整理的报告：各项计数 + 压缩标记 + 各步耗时（缺格就是没做完，不交给页面）。
+export interface OrganizeReport {
+  readonly stoppedAgents: number;
+  readonly orphanSessions: number;
+  readonly orphanEvents: number;
+  readonly orphanAttachments?: number;
+  readonly rebuiltSessions: number;
+  readonly materializedSessions?: number;
+  readonly prunedBridgeRows?: number;
+  readonly vacuumed: boolean;
+  readonly durations?: Readonly<Record<string, number>>;
+  // 压缩动作实际回收的字节（只有压缩作业给）。
+  readonly reclaimedBytes?: number;
+}
+
+// 库层面的状态（`sessionAdmin/libraryStatus`）：banner 与压缩入口都从它判。
+export interface LibraryStatus {
+  readonly schemaVersion: number;
+  readonly expectedSchemaVersion: number;
+  readonly pendingMigrations: number;
+  readonly unmigratedSessions: number;
+  readonly reclaimableBytes?: number;
+  readonly vacuumRecommended: boolean;
+}
+
+/**
+ * 库层面的状态：待迁移 / 未建索引的会话数缺一不可（缺了就当没有状态，页面不显示 banner）。
+ * @param value - `libraryStatus` 的原值。
+ * @returns 状态；形状不对时 undefined。
+ */
+export function libraryStatusOf(value: unknown): LibraryStatus | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const schemaVersion = record["schemaVersion"];
+  const expectedSchemaVersion = record["expectedSchemaVersion"];
+  const pendingMigrations = record["pendingMigrations"];
+  const unmigratedSessions = record["unmigratedSessions"];
+  const reclaimableBytes = record["reclaimableBytes"];
+  const vacuumRecommended = record["vacuumRecommended"];
+  if (
+    typeof schemaVersion !== "number" ||
+    typeof expectedSchemaVersion !== "number" ||
+    typeof pendingMigrations !== "number" ||
+    typeof unmigratedSessions !== "number" ||
+    typeof vacuumRecommended !== "boolean"
+  ) {
+    return undefined;
+  }
+  return {
+    schemaVersion,
+    expectedSchemaVersion,
+    pendingMigrations,
+    unmigratedSessions,
+    vacuumRecommended,
+    ...(typeof reclaimableBytes === "number" ? { reclaimableBytes } : {}),
+  };
+}
+
+// 一次作业的状态（页面轮询它）：阶段 / 已用时 / 完成 / 失败码 / 报告。
+export interface OrganizeStatus {
+  readonly jobId: string;
+  readonly stage: string;
+  readonly elapsedMs: number;
+  readonly done: boolean;
+  readonly code?: string;
+  readonly report?: OrganizeReport;
+}
+
+/**
+ * 数据整理的报告（status.report）：四项计数必须齐，缺一格就不交给页面。
+ * @param value - status.report 的原值。
+ * @returns 报告；形状不对时 undefined。
+ */
+export function organizeValueOf(value: unknown): OrganizeReport | undefined {
   const record = recordView(value);
   if (record === undefined) return undefined;
   const stoppedAgents = record["stoppedAgents"];
@@ -153,17 +237,78 @@ export function organizeValueOf(value: unknown): SessionOrganizeValue | undefine
   const orphanEvents = record["orphanEvents"];
   const rebuiltSessions = record["rebuiltSessions"];
   const vacuumed = record["vacuumed"];
-  if (!ORGANIZE_COUNT_FIELDS.every((field) => typeof record[field] === "number")) return undefined;
-  if (typeof vacuumed !== "boolean") return undefined;
   if (
     typeof stoppedAgents !== "number" ||
     typeof orphanSessions !== "number" ||
     typeof orphanEvents !== "number" ||
-    typeof rebuiltSessions !== "number"
+    typeof rebuiltSessions !== "number" ||
+    typeof vacuumed !== "boolean"
   ) {
     return undefined;
   }
-  return { stoppedAgents, orphanSessions, orphanEvents, rebuiltSessions, vacuumed };
+  const orphanAttachments = record["orphanAttachments"];
+  const durations = organizeDurationsOf(record["durations"]);
+  const reclaimedBytes = record["reclaimedBytes"];
+  return {
+    stoppedAgents,
+    orphanSessions,
+    orphanEvents,
+    rebuiltSessions,
+    vacuumed,
+    ...(typeof orphanAttachments === "number" ? { orphanAttachments } : {}),
+    ...(typeof reclaimedBytes === "number" ? { reclaimedBytes } : {}),
+    ...(durations === undefined ? {} : { durations }),
+  };
+}
+
+// 各步耗时（四格数字）：任一格缺失就当没给（页面只显示「整理用时」那一句整体）。
+function organizeDurationsOf(
+  value: unknown,
+): Readonly<Record<"migrations" | "orphans" | "stats" | "vacuum", number>> | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const migrations = record["migrations"];
+  const orphans = record["orphans"];
+  const stats = record["stats"];
+  const vacuum = record["vacuum"];
+  if (
+    typeof migrations !== "number" ||
+    typeof orphans !== "number" ||
+    typeof stats !== "number" ||
+    typeof vacuum !== "number"
+  ) {
+    return undefined;
+  }
+  return { migrations, orphans, stats, vacuum };
+}
+
+/**
+ * 整理作业的状态（`sessionAdmin/organizeStatus` 的返回值）。
+ * @param value - 原值。
+ * @returns 状态；缺关键格时 undefined。
+ */
+export function organizeStatusOf(value: unknown): OrganizeStatus | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const jobId = record["jobId"];
+  const stage = record["stage"];
+  const elapsedMs = record["elapsedMs"];
+  const done = record["done"];
+  if (!isText(jobId) || !isText(stage) || typeof elapsedMs !== "number" || typeof done !== "boolean") {
+    return undefined;
+  }
+  if (!ORGANIZE_STAGES.has(stage)) return undefined;
+  const error = recordView(record["error"]);
+  const code = error?.["code"];
+  const report = record["report"] === undefined ? undefined : organizeValueOf(record["report"]);
+  return {
+    jobId,
+    stage,
+    elapsedMs,
+    done,
+    ...(isText(code) ? { code } : {}),
+    ...(report === undefined ? {} : { report }),
+  };
 }
 
 // 一份用量总数（九格数字）：页面按它们排版，缺一格就是错数。

@@ -3,10 +3,8 @@ import {
   and,
   E,
   eq,
-  gte,
   isNull,
   like,
-  lt,
   notInSubquery,
   or,
   type Condition,
@@ -14,6 +12,7 @@ import {
 } from "@morlay/zephyr-rdb";
 import type { EventRow, ReadModel, SegmentRow, SessionRow } from "../backend.ts";
 import { events, sessionEvents, sessionSegments, sessions } from "../entities/index.ts";
+import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 
 export type { ReadModel };
 
@@ -21,7 +20,7 @@ export function createReadModel(database: Database): ReadModel {
   const sessionsTable = sessions.table(database);
   const eventsTable = events.table(database);
   const links = sessionEvents.table(database);
-  const segments = sessionSegments.table(database);
+  const segmentsTable = sessionSegments.table(database);
 
   const columns = {
     session: {
@@ -39,6 +38,24 @@ export function createReadModel(database: Database): ReadModel {
     },
   };
 
+  // 一个会话的日志由哪几段拼成（父段 + 自己的段；没有继承就一段）。**所有**按会话读事件的地方都从
+  // 这一个条件进：继承会话的前缀不在自己的桥接行里，漏了它就是「子会话读出来少一段」。
+  // 段 → 条件的翻译只有一个 home（`logScopeCondition`），派生统计也用同一份。
+  // `fromSeq` 含、`toSeq` 不含（与 `handle.read` 同一口径）。
+  const windowCondition = async (
+    id: string,
+    fromSeq?: number,
+    toSeq?: number,
+  ): Promise<Condition> =>
+    logScopeCondition(
+      await logSegmentsOf(database, id),
+      { session: links.f_session_id, seq: links.f_sequence },
+      {
+        ...(fromSeq === undefined ? {} : { fromSeq }),
+        ...(toSeq === undefined ? {} : { toSeq }),
+      },
+    );
+
   return {
     columns,
 
@@ -52,11 +69,7 @@ export function createReadModel(database: Database): ReadModel {
     async getEventRows(id, fromSequence, toSequence) {
       const rows: EventRow[] = [];
       // 窗口：`fromSequence` 含、`toSequence` 不含（`handle.read` 的范围读靠它只反序列化那几行）。
-      const condition = and(
-        eq(links.f_session_id, id),
-        fromSequence === undefined ? E.always() : gte(links.f_sequence, fromSequence),
-        toSequence === undefined ? E.always() : lt(links.f_sequence, toSequence),
-      );
+      const condition = await windowCondition(id, fromSequence, toSequence);
       for await (const row of links
         .select({
           fEventId: links.f_event_id,
@@ -82,7 +95,7 @@ export function createReadModel(database: Database): ReadModel {
       for await (const row of links
         .select({ fType: eventsTable.f_type })
         .join(events, eq(eventsTable.f_event_id, links.f_event_id))
-        .where(and(eq(links.f_session_id, id), eq(links.f_sequence, sequence)))
+        .where(await windowCondition(id, sequence, sequence + 1))
         .limit(1)) {
         return row.fType;
       }
@@ -94,7 +107,7 @@ export function createReadModel(database: Database): ReadModel {
       for await (const row of links
         .select({ fSequence: links.f_sequence, fType: eventsTable.f_type })
         .join(events, eq(eventsTable.f_event_id, links.f_event_id))
-        .where(and(eq(links.f_session_id, id), lt(links.f_sequence, beforeSequence)))
+        .where(await windowCondition(id, undefined, beforeSequence))
         .orderBy("f_sequence", "desc")
         .limit(limit)) {
         rows.push({ fSequence: row.fSequence, fType: row.fType });
@@ -126,7 +139,7 @@ export function createReadModel(database: Database): ReadModel {
           fSurfaceOp: links.f_surface_op,
         })
         .join(events, eq(eventsTable.f_event_id, links.f_event_id))
-        .where(and(eq(links.f_session_id, id), condition ?? E.always()))
+        .where(and(await windowCondition(id), condition ?? E.always()))
         .orderBy("f_sequence")) {
         rows.push(eventRowOf(row));
       }
@@ -143,7 +156,7 @@ export function createReadModel(database: Database): ReadModel {
           fSurfaceOp: links.f_surface_op,
         })
         .join(events, eq(eventsTable.f_event_id, links.f_event_id))
-        .where(and(eq(links.f_session_id, id), condition ?? E.always()))
+        .where(and(await windowCondition(id), condition ?? E.always()))
         .orderBy("f_sequence")) {
         rows.push({
           seq: row.fSequence,
@@ -157,14 +170,14 @@ export function createReadModel(database: Database): ReadModel {
 
     async listSegments(id) {
       const rows: SegmentRow[] = [];
-      for await (const row of segments
+      for await (const row of segmentsTable
         .select({
-          fSegmentId: segments.f_segment_id,
-          fStartSeq: segments.f_start_seq,
-          fEndSeq: segments.f_end_seq,
-          fParentSegment: segments.f_parent_segment,
+          fSegmentId: segmentsTable.f_segment_id,
+          fStartSeq: segmentsTable.f_start_seq,
+          fEndSeq: segmentsTable.f_end_seq,
+          fParentSegment: segmentsTable.f_parent_segment,
         })
-        .where(eq(segments.f_session_id, id))
+        .where(eq(segmentsTable.f_session_id, id))
         .orderBy("f_segment_id")) {
         rows.push({
           fSegmentId: row.fSegmentId,
@@ -180,7 +193,9 @@ export function createReadModel(database: Database): ReadModel {
       // replace 的桥接列是 {"op":"replace",…} 的 JSON；append 是字符串 "append"。
       for await (const row of links
         .select({ fSequence: links.f_sequence })
-        .where(and(eq(links.f_session_id, id), like(links.f_surface_op, '%"op":"replace"%')))
+        .where(
+          and(await windowCondition(id), like(links.f_surface_op, '%"op":"replace"%')),
+        )
         .limit(1)) {
         void row;
         return true;

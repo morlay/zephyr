@@ -91,7 +91,15 @@ function countReads(persistence: SessionPersistenceRdb): { loads: number; rows: 
     counts.loads += 1;
     return await originalLoad(id, signal);
   };
+  // 账单挂在**窗口读**上：读法收敛到 `log-read` 之后按「传没传窗口」分，不按方法名分
+  //（整段读由 `counts.loads` 记）。
   const reads = persistence.backend.reads;
+  const originalRows = reads.getEventRows.bind(reads);
+  reads.getEventRows = async (id, from, to) => {
+    const rows = await originalRows(id, from, to);
+    if (from !== undefined || to !== undefined) counts.rows.push(rows.length);
+    return rows;
+  };
   const originalSelect = reads.selectEventRows.bind(reads);
   reads.selectEventRows = async (id, condition) => {
     const rows = await originalSelect(id, condition);

@@ -1,5 +1,5 @@
 // storage 域的 RDB 接管：把 `rdb` 注册成 storage 后端，所有 KV 域（workspace / session_projcache …）
-// 都落到 `t_storage_units` / `t_storage_records` 上，不再写 `storages/*.json`。
+// 都落到会话库的 `units` / `unit_globals` / `u_<unit>_<table>` 上，不再写 `storages/*.json`。
 //
 // 为什么要有这一条：better-session 接管会话落盘只是**一半**——域令牌 `DomainFacility` 的 KV 后端还是 json
 // （`provideStorageJson` 那一行），所以 `dataDir/storages/` 会继续被创建与写入。源包靠 bundle patch

@@ -47,11 +47,12 @@ import type {
   SessionTitleObservationResult,
 } from "@morlay/dsh-session/contract";
 import { foldSessionTitle } from "@morlay/dsh-conversation";
-import { E, between, gte, inList, type Database } from "@morlay/zephyr-rdb";
+import { E, inList, type Database } from "@morlay/zephyr-rdb";
 import type { SessionRdbStore } from "@morlay/session-rdb/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
-import type { Backend, SegmentRow } from "../data/backend.ts";
+import type { Backend } from "../data/backend.ts";
 import { rowToEvent, rowToMeta } from "../data/store/log/rows.ts";
+import { createLogRead } from "../data/store/log-read.ts";
 import { isLegacyVersion } from "../data/store/read-view/legacy.ts";
 import { rowCodec } from "../data/store/jsontext.ts";
 import { readLatestTitleEvent } from "../data/store/session-ops.ts";
@@ -237,7 +238,7 @@ export class SessionQueryRdb extends SessionQuery {
    * 一次完整日志：**只有库这一条读路径**。
    *
    * live 会话先把内存缓冲排空（`session/flush` 是上游的公开同步点，落盘行在它里面等写句柄排空），
-   * 再从库里读——一个事实只有一个 home（见 `设计 20261109-会话查询直读RDB读面`）。冷读补上中断轮次的
+   * 再从库里读——一个事实只有一个 home（见 `.agents/designs/20261209-会话日志、派生与继承.md`）。冷读补上中断轮次的
    * 闭合事件（与上游 cold read 同一个"平衡日志"口径）。
    */
   private async loadLog(sessionId: SessionId, signal?: AbortSignal): Promise<LoadedLog> {
@@ -284,42 +285,34 @@ export class SessionQueryRdb extends SessionQuery {
     floorRaisedBySegment: boolean;
   }> {
     await this.flushLive(sessionId);
-    const id = String(sessionId);
-    const store = asRdbStore(this.persistence);
-    const header = await store.headerOf(id, signal);
+    const read = await logReaderOf(asRdbStore(this.persistence)).read({
+      id: sessionId,
+      ...(window.fromSeq === undefined ? {} : { fromSeq: window.fromSeq }),
+      ...(window.toSeq === undefined ? {} : { toSeq: window.toSeq }),
+      ...(window.floor === undefined ? {} : { floor: window.floor }),
+      payload: true,
+    });
     signal?.throwIfAborted();
-    if (header === undefined) throw notFound(sessionId);
-    const readModel = store.readModel();
-    const seq = readModel.columns.event.seq;
+    if (read === undefined) throw notFound(sessionId);
     // 压缩段地板只在调用方点名 `floor: "segment"` 时生效：上下文装配类读（`readSurface` / resume 窗口）
     // 要的就是"段以下没有可读行"这个权威边界；而 `history` 分页用默认 `estimate`——界外还有更早的
-    // append 事件可翻，段边界不能替它回答"没有了"（那样会把页过滤空）。
-    const requested = SessionLogOffset(window.fromSeq ?? 0);
-    const fromSeq =
-      window.floor === "segment"
-        ? SessionLogOffset(segmentFloor(await readModel.listSegments(id), requested))
-        : requested;
-    const toSeq = window.toSeq;
-    const rows = await readModel.selectEventRows(
-      id,
-      toSeq === undefined ? gte(seq, fromSeq) : between(seq, fromSeq, toSeq - 1),
-    );
-    signal?.throwIfAborted();
-    // 延迟反序列化：异步阶段只拿 `f_data` 文本（`rows` 里就是），事件对象按需解析——翻一页只解析它要的那几条。
-    // 一次反序列化整段窗口（实测懒解析只省 15%，却要背 Proxy 的全量退化代价，见设计「两条后续决定 A」）。
-    // 解码仍只走 `rowCodec` 一处，将来换 scanner 只改那里。
-    const events = rows.map((row) => rowCodec.parseRow(row));
+    // append 事件可翻，段边界不能替它回答"没有了"（那样会把页过滤空）。地板由读入口算（`log-read`）。
+    //
+    // 延迟反序列化：读入口交回的是行（`f_data` 文本），事件对象在这里一次解析（实测懒解析只省 15%，
+    // 却要背 Proxy 的全量退化代价）；解码仍只走 `rowCodec` 一处，将来换 scanner 只改那里。
+    const events = read.rows.map((row) => rowCodec.parseRow(row));
     const live = this.sessions.get(sessionId) !== undefined;
     return {
-      header: header.header,
-      inheritedEventCount: SessionLogOffset(header.inheritedEventCount),
-      persistedEventCount: SessionLogOffset(fromSeq + events.length),
+      header: rowToMeta(read.row),
+      inheritedEventCount: SessionLogOffset(read.row.fSeedLength ?? 0),
+      persistedEventCount: SessionLogOffset(read.fromSeq + events.length),
       events:
-        toSeq === undefined && !live ? [...events, ...interruptedTurnClosers(events)] : events,
-      // 有效地板与"它是不是被压缩段抬上去的"：段边界是权威边界（段之前的行本来就该看不见），
-      // 估算出来的地板只是猜测——入口据此决定要不要回退全量。
-      fromSeq,
-      floorRaisedBySegment: window.floor === "segment" && fromSeq > requested,
+        window.toSeq === undefined && !live
+          ? [...events, ...interruptedTurnClosers(events)]
+          : events,
+      fromSeq: SessionLogOffset(read.fromSeq),
+      // 段边界是权威边界（段之前的行本来就该看不见），估算出来的地板只是猜测——入口据此决定要不要回退全量。
+      floorRaisedBySegment: read.floorRaisedBySegment,
     };
   }
 
@@ -410,18 +403,19 @@ export class SessionQueryRdb extends SessionQuery {
   ): Promise<ReturnType<typeof buildSessionEventRecords>> {
     const id = String(sessionId);
     await this.flushLive(sessionId);
-    const readModel = asRdbStore(this.persistence).readModel();
-    if (await readModel.hasSurfaceReplace(id)) {
+    const store = asRdbStore(this.persistence);
+    if (await store.readModel().hasSurfaceReplace(id)) {
       return buildSessionEventRecords(sessionId, (await this.loadLog(sessionId)).events);
     }
-    const metas = await readModel.selectEventMetas(id);
+    // 窄读：只取坐标四列（不反序列化事件体），继承会话的父段由读入口拼进来。
+    const metas = (await logReaderOf(store).read({ id: sessionId, payload: false }))?.rows ?? [];
     return metas.map((meta) => ({
       sessionId,
-      seq: SessionSeq(meta.seq),
+      seq: SessionSeq(meta.fSequence),
       // `f_type` 是裸 TEXT：按已知事件类型表判一次，判不过就报出来（带会话与坐标，便于定位那一行）。
-      type: eventTypeAt(meta.type, id, meta.seq),
-      time: meta.time,
-      surface: meta.surfaceOp === null ? "log-only" : "current",
+      type: eventTypeAt(meta.fType, id, meta.fSequence),
+      time: meta.fCreatedAt,
+      surface: meta.fSurfaceOp === null ? "log-only" : "current",
     }));
   }
 
@@ -446,11 +440,20 @@ export class SessionQueryRdb extends SessionQuery {
         materialized,
       );
     }
-    const current = currentSurfaceSeqs(await readModel.selectEventMetas(id));
-    const rows = await store.selectEventRows(
-      id,
-      eventFilterCondition(materialized, store.eventFilterColumns()),
+    const reader = logReaderOf(store);
+    const current = currentSurfaceSeqs(
+      coordinateOf((await reader.read({ id: sessionId, payload: false }))?.rows ?? []),
     );
+    // 命中的行才读事件体：条件进 WHERE，读入口只交回命中那几行。
+    const condition = eventFilterCondition(materialized, store.eventFilterColumns());
+    const rows =
+      (
+        await reader.read({
+          id: sessionId,
+          ...(condition === undefined ? {} : { condition }),
+          payload: true,
+        })
+      )?.rows ?? [];
     const documents = rows.flatMap((row) => {
       const document = searchDocumentOf(sessionId, rowToEvent(row), current);
       return document === undefined ? [] : [document];
@@ -480,21 +483,30 @@ export class SessionQueryRdb extends SessionQuery {
     }
     // 已压缩段的 log-only 行整段跳过（surface 行必须留着：replace 的端点是段里的节点），
     // 与 `f_surface_op` 同一口径——`segment IS NULL` 就是"还没被任何一次压缩收进段"。
+    const reader = logReaderOf(store);
     const columns = readModel.columns.event;
-    const metas = await readModel.selectEventMetas(
-      id,
-      E.or(E.isNull(columns.segment), E.isNotNull(columns.surface)),
-    );
-    const nodes = currentSurfaceNodeSeqs(sessionId, metas);
+    const metas =
+      (
+        await reader.read({
+          id: sessionId,
+          condition: E.or(E.isNull(columns.segment), E.isNotNull(columns.surface)),
+          payload: false,
+        })
+      )?.rows ?? [];
+    const nodes = currentSurfaceNodeSeqs(sessionId, coordinateOf(metas));
     const nodeRows =
       nodes.length === 0
         ? []
-        : await readModel.selectEventRows(id, inList(readModel.columns.event.seq, nodes));
+        : ((await reader.read({
+            id: sessionId,
+            condition: inList(columns.seq, nodes),
+            payload: true,
+          }))?.rows ?? []);
     const rowOf = new Map(nodeRows.map((nodeRow) => [nodeRow.fSequence, nodeRow]));
     // surface 行的 seq（升序）：replace 的 `sourceEventSeqs` 就是"区间内的 surface 行"——
     // 与读视图的 `recomputeReplaceProvenance` 同一公式（那条规则的家在 read-view/surface.ts），
     // 这里只是从坐标重算一次，不重算返回的事件就少一个派生字段。
-    const surfaceSeqs = [...currentSurfaceSeqs(metas)];
+    const surfaceSeqs = [...currentSurfaceSeqs(coordinateOf(metas))];
     const lastMeta = metas.at(-1);
     return {
       session: structuredClone(rowToMeta(row)),
@@ -502,7 +514,7 @@ export class SessionQueryRdb extends SessionQuery {
       // **有意修正**：这里是"库里最后一行"的水位，不是"整段读回来那份数组的末行"。
       // 冷读会在内存里补合成 closer（`interruptedTurnClosers`），它**不落库**、也没有存储坐标，
       // 拿它当水位等于报一个库里不存在的位置；所以少那一条不是退化，是把水位收回它该指的行。
-      capturedThroughSeq: lastMeta === undefined ? null : SessionSeq(lastMeta.seq),
+      capturedThroughSeq: lastMeta === undefined ? null : SessionSeq(lastMeta.fSequence),
       // 顺序是 surface 顺序（节点列表），不是 seq 顺序。
       events: nodes.flatMap((seq): SurfaceEvent[] => {
         const nodeRow = rowOf.get(seq);
@@ -553,20 +565,20 @@ export class SessionQueryRdb extends SessionQuery {
     const before = readWindow("before", request.before);
     const after = readWindow("after", request.after);
     const sessionId = request.sessionId;
-    const id = String(sessionId);
     const seq = request.seq;
     const startSeq = SessionSeq(Math.max(0, seq - before));
     await this.flushLive(sessionId);
     const store = asRdbStore(this.persistence);
-    const header = await store.headerOf(id, signal);
+    // 窗口读走唯一入口：`seq ∈ [startSeq, seq + after]`（含端点的闭区间 → `toSeq` 不含的右界 +1）。
+    const read = await logReaderOf(store).read({
+      id: sessionId,
+      fromSeq: startSeq,
+      toSeq: seq + after + 1,
+      payload: true,
+    });
     signal?.throwIfAborted();
-    if (header === undefined) throw notFound(sessionId);
-    const readModel = store.readModel();
-    const rows = await readModel.selectEventRows(
-      id,
-      between(readModel.columns.event.seq, startSeq, seq + after),
-    );
-    signal?.throwIfAborted();
+    if (read === undefined) throw notFound(sessionId);
+    const rows = read.rows;
     const targetRow = rows.find((row) => row.fSequence === seq);
     if (targetRow === undefined) throw eventNotFound(sessionId, seq);
     const targetSnapshot = snapshotSessionEvent(rowToEvent(targetRow));
@@ -574,8 +586,8 @@ export class SessionQueryRdb extends SessionQuery {
     // 冷会话的合成 closer 不进窗口：它是冷读配平补出来的，库里没有那一行。
     const endSeq = SessionSeq(rows.at(-1)?.fSequence ?? seq);
     return {
-      session: structuredClone(header.header),
-      inheritedEventCount: SessionLogOffset(header.inheritedEventCount),
+      session: structuredClone(rowToMeta(read.row)),
+      inheritedEventCount: SessionLogOffset(read.row.fSeedLength ?? 0),
       target: targetSnapshot,
       events: rows.map((row) =>
         row.fSequence === seq ? targetSnapshot : snapshotSessionEvent(rowToEvent(row)),
@@ -657,25 +669,6 @@ function eventNotFound(sessionId: SessionId, seq: number): SessionQueryError {
 }
 
 /**
- * 压缩段给出的读边界：`fromSeq` 落在某段起点之前时，抬到那一段的起点（没有则原样返回）。
- *
- * 段是按压缩发生的顺序**铺满**过去的（`[上一段 end + 1, 这次压缩的 seq]`）：`fromSeq` 落在段内就从段尾
- * 之后读，落在段起点之前就抬到段起点。两种情况都不再读那段已被压缩收走的行。
- * @param segments - 本会话的压缩段（段号升序）。
- * @param fromSeq - 请求的窗口起点。
- * @returns 抬高后的起点。
- */
-function segmentFloor(segments: readonly SegmentRow[], fromSeq: number): number {
-  for (const segment of segments) {
-    // 落在段起点之前：抬到段起点（那段之前没有可读的东西了）。
-    if (fromSeq < segment.fStartSeq) return segment.fStartSeq;
-    // 落在段内：整段跳过，从段尾之后读（段里的行都已被这次压缩收走）。
-    if (fromSeq <= segment.fEndSeq) return segment.fEndSeq + 1;
-  }
-  // 开尾（最后一段之后）不动。
-  return fromSeq;
-}
-/**
  * 当前 surface 节点的 seq（surface 顺序）：**只看四列坐标**（seq + surfaceOp），不碰 f_data。
  *
  * 节点语义与 `foldSurface` 同一套：`append` 入列；`replace` 把 `startSeq..endSeq` 之间的节点换成自己。
@@ -724,6 +717,17 @@ function eventTypeAt(type: string, sessionId: string, seq: number): SessionEvent
 }
 
 /** 桥接行里的 replace 端点（`{"op":"replace","startSeq":…,"endSeq":…}`；旧写法是 `start` / `end`）。 */
+/**
+ * 事件行 → surface 判定要的两格（seq + surfaceOp）：读入口交回的是行，折叠与分类要的是坐标。
+ * @param rows - 读入口交回的行。
+ * @returns 坐标（`filters.ts` 与节点折叠共用这一份口径）。
+ */
+function coordinateOf(
+  rows: readonly { fSequence: number; fSurfaceOp: string | null }[],
+): Array<{ seq: number; surfaceOp: string | null }> {
+  return rows.map((row) => ({ seq: row.fSequence, surfaceOp: row.fSurfaceOp }));
+}
+
 function replaceOpOf(raw: string): { startSeq: number; endSeq: number } | undefined {
   const parsed: unknown = JSON.parse(raw);
   const record = recordView(parsed);
@@ -741,11 +745,28 @@ function replaceOpOf(raw: string): { startSeq: number; endSeq: number } | undefi
  * @returns 后端的执行面句柄。
  */
 function executionSurface(store: SessionRdbStore): Database {
+  return backendOf(store).database;
+}
+
+/**
+ * 日志行的唯一读入口（与数据面同一个实现：`data/store/log-read.ts`）。
+ *
+ * 查询面拿到的只是存储契约，不 new 一个后端：执行面就是后端那个句柄，读法在 `log-read` 里只有一份。
+ * @param store - `sessionPersistence` 的 RDB 能力面。
+ * @returns 读入口。
+ */
+function logReaderOf(store: SessionRdbStore): ReturnType<typeof createLogRead> {
+  const backend = backendOf(store);
+  return createLogRead({ ready: store.ready, backend: () => backend });
+}
+
+// 后端句柄：契约面只给读模型，日志行的读入口要执行面（与读面同一个连接，不新开连接）。
+function backendOf(store: SessionRdbStore): Backend {
   const backend = (store as SessionRdbStore & { readonly backend?: Backend }).backend;
   if (backend === undefined) {
     throw new Error("session-rdb: 存储没有执行面（不是 RDB 后端）");
   }
-  return backend.database;
+  return backend;
 }
 
 /**

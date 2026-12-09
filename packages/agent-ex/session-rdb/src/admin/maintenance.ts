@@ -7,10 +7,36 @@ import type { Span } from "@morlay/zephyr-log";
 import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
+import { referencedAttachmentIds } from "../data/store/attachments.ts";
+import { materializePrefix, pruneBridgeRows } from "../data/store/inheritance.ts";
+import { sessionInheritance } from "../data/entities/index.ts";
+import { assertNoDanglingInheritance } from "../data/store/orphans.ts";
+import { collectOrphanAttachments as collectOrphanAttachmentsOnDisk } from "../data/store/attachments-gc.ts";
+import { schemaMigrations } from "@morlay/zephyr-rdb";
+import { E } from "@morlay/zephyr-rdb";
 import type { MaintenanceGate } from "../data/store/maintenance-gate.ts";
 import { repairDerivations, type DerivationRepairReport } from "./consistency.ts";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
+import { runOfflineMigrations, type Database } from "@morlay/zephyr-rdb";
 import { sessionMigrations } from "../data/store/migrations.ts";
+
+// 附件回填那条离线迁移的 id：回收拿它当「索引可信」的门槛（回填没跑完，差集没有意义）。
+const ATTACHMENT_BACKFILL_ID = "20261212-attachment-refs-backfill";
+
+/**
+ * 附件回填跑过没有（迁移账本里那一条在不在）。
+ * @param database - 执行面。
+ * @returns 跑过为 true。
+ */
+async function backfilled(database: Database): Promise<boolean> {
+  const ledger = schemaMigrations.table(database);
+  for await (const row of ledger
+    .select({ id: ledger.f_id })
+    .where(E.eq(ledger.f_id, ATTACHMENT_BACKFILL_ID))) {
+    void row;
+    return true;
+  }
+  return false;
+}
 
 /** 运维动作要的端口：只碰后端、句柄账本与归档面。 */
 export interface MaintenanceDeps {
@@ -24,7 +50,12 @@ export interface MaintenanceDeps {
   /** 维护门：整理期间挡住写（见 `data/store/maintenance-gate.ts`）。 */
   maintenance: MaintenanceGate;
   stopAgent(id: SessionId): Promise<void>;
-  logger(): { warn(message: string): void };
+  // 整理的分步进度走 info（用户在生产上「以为卡死」就是缺这几条）；失败面仍走 warn。
+  logger(): { warn(message: string): void; info(message: string): void };
+  /** 附件目录（`<数据根>/attachments/v1`）：回收只在这里删文件。 */
+  attachmentsRoot(): string;
+  /** 附件保留期（毫秒）：比它新的对象一律不动（部署值，默认 7 天）。 */
+  attachmentRetentionMs(): number;
   /**
    * 给一段运维动作开一个 span（装配给了跨度面才有；没给就直通）。
    *
@@ -86,19 +117,20 @@ export function createMaintenance(deps: MaintenanceDeps) {
       return { sessionId: String(sessionId), repair };
     },
 
-    // 删除之后的两步重算：失败进 report（不吞掉，也不打断删除）。
+    // 删除之后的重算：失败进 report（不吞掉，也不打断删除）。
+    //
+    // 只剩一步：**删除不再删任何事件行**（桥接行与继承行都留给整理），所以「刷新用量引用标记」没有东西
+    // 可刷——那些事件行仍被桥接行引用着，标记原样正确。`eventIds` 参数保留是为了调用方的形状不改，
+    // 但恒为空（`#deleteSession` 的返回值），这里不再拿它做事。
     async repairDeletedSession(
       sessionId: SessionId,
       eventIds: readonly string[],
     ): Promise<DerivationRepairReport> {
+      void eventIds;
       const repair = await repairDerivations([
         {
           step: "session-stats",
           run: () => deps.backend().deleteSessionStats(sessionId),
-        },
-        {
-          step: "usage-flags",
-          run: () => deps.backend().refreshEventUsageFlags(eventIds),
         },
       ]);
       for (const failure of repair.failures) {
@@ -117,18 +149,48 @@ export function createMaintenance(deps: MaintenanceDeps) {
     },
 
     /**
-     * 整理数据：孤儿回收 → 统计重建 → VACUUM。
+     * 整理数据：迁移 → 孤儿回收（会话 / 事件 / 附件）→ 统计重建 → VACUUM。
      *
-     * **取消只在起手之前生效**：这三步不是可分段提交的（统计重建是清表再全量回填），跑到一半停下会留下
+     * **取消只在起手之前生效**：这几步不是可分段提交的（统计重建是清表再全量回填），跑到一半停下会留下
      * 一张半成品派生表——它可重建，但没人说得清「哪些会话已重算、哪些没动」。所以取消点全在破坏性动作
      * 之前，取消即「一行没动」，没有中途取消。
+     *
+     * **分步与阶段日志**：每步起止各一条 info（`整理：迁移` / `整理：孤儿回收` / `整理：统计重建` /
+     * `整理：VACUUM`），结束那条带耗时与这一步的数字——VACUUM 在 6 GB 库上是分钟级，没有这几条日志
+     * 时用户会以为卡死。
      * @param signal - 取消信号（`sessionAdmin/cancel` 置位）。
-     * @returns 整理的计数。
+     * @param options - `vacuum: false` 跳过 VACUUM（先看统计与回收结果时用）。
+     * @returns 整理的计数与各步耗时。
      */
-    async organize(signal?: AbortSignal): Promise<{
+    async organize(
+      signal?: AbortSignal,
+      options: {
+        readonly vacuum?: boolean;
+        /** 进度出口：每步开始时调一次（异步作业据此回报阶段）。 */
+        readonly onStage?: (
+          stage:
+            | "migrations"
+            | "sessions"
+            | "materialize"
+            | "prune"
+            | "orphans"
+            | "stats"
+            | "checkpoint"
+            | "vacuum",
+        ) => void;
+      } = {},
+    ): Promise<{
       orphanSessions: number;
       orphanEvents: number;
+      /** 删掉的附件对象数（对象 + alias；回填完成前恒为 0）。 */
+      orphanAttachments: number;
       rebuiltSessions: number;
+      /** 各步毫秒（`migrations` / `materialize` / `prune` / `orphans` / `stats` / `checkpoint` / `vacuum`）。 */
+      durations: Readonly<Record<string, number>>;
+      /** 物化了几条继承（每条前缀补成子会话自己的桥接行）。 */
+      materializedSessions: number;
+      /** 收掉的桥接行数（没有会话行、也没有继承行引用的那些）。 */
+      prunedBridgeRows: number;
     }> {
       // 整理是**一个**运维动作：span 包住排水、回收、重建与 VACUUM，子步骤的查询落在同一条 trace 上。
       return deps.span("session.organize", async () => {
@@ -155,30 +217,256 @@ export function createMaintenance(deps: MaintenanceDeps) {
               pending.join(", "),
           );
         }
-        // 最后一个取消点：破坏性动作（删孤儿行、清表重建）起手之前。过了这里就一路跑到底。
+        // 最后一个取消点：破坏性动作（删孤儿行、清表重建、删附件文件）起手之前。过了这里就一路跑到底。
         throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
         // 维护门：从这一刻起，所有写入口（append / 建会话 / 覆盖导入 / fork）排队等整理结束。
         // 已在途的那几批写不受影响——它们要么已经提交，要么在下一批之前被门挡住。
         deps.maintenance.enter();
+        // VACUUM 默认**不跑**（真机：迁移 448 s、随后 checkpoint 91 s、VACUUM 写 4.2 GB WAL）。
+        // 迁移是必须的，压缩空间是可选动作；要跑得显式 `vacuum: true`。
+        const durations: Record<string, number> = {
+          migrations: 0,
+          sessions: 0,
+          materialize: 0,
+          prune: 0,
+          orphans: 0,
+          stats: 0,
+          checkpoint: 0,
+          vacuum: 0,
+        };
+        const log = deps.logger();
+        // 一步：起止各一条 info，结束那条带耗时与这一步的数字（VACUUM 是分钟级，没有它就「像卡死」）。
+        type Stage =
+          | "migrations"
+          | "sessions"
+          | "materialize"
+          | "prune"
+          | "orphans"
+          | "stats"
+          | "checkpoint"
+          | "vacuum";
+        const step = async <T>(
+          name: Stage,
+          label: string,
+          run: () => Promise<T>,
+          detail: (value: T) => string,
+        ): Promise<T> => {
+          log.info("整理：" + label + " 开始");
+          options.onStage?.(name);
+          const started = Date.now();
+          const value = await run();
+          durations[name] = Date.now() - started;
+          log.info("整理：" + label + " 完成（" + detail(value) + "，用时 " + String(durations[name]) + " ms）");
+          return value;
+        };
         try {
           // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
           // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
-          const applied = await runOfflineMigrations(
-            deps.backend().database,
-            sessionMigrations(),
+          const applied = await step(
+            "migrations",
+            "迁移",
+            async () =>
+              await runOfflineMigrations(
+                deps.backend().database,
+                // 降级 / 跳过的会话在这里报出来（迁移自己不写日志：它只交回结果）。
+                sessionMigrations({ warn: (message) => log.warn("session-rdb: " + message) }),
+              ),
+            (ids) => (ids.length === 0 ? "没有待执行的迁移" : "执行 " + String(ids.length) + " 条：" + ids.join(", ")),
           );
           if (applied.length > 0) {
-            deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+            log.warn("session-rdb: offline migrations applied: " + applied.join(", "));
           }
-          const orphanSessions = await this.collectOrphanSessions();
-          const orphanEvents = await deps.backend().collectOrphans();
-          const rebuiltSessions = await deps.backend().rebuildAllStats();
-          await deps.backend().vacuum();
-          return { orphanSessions, orphanEvents, rebuiltSessions };
+          // 孤儿会话回收**必须排在 `prune` 之前**：它只删会话行、桥接行留着，靠同一轮的 `prune` 收掉；
+          // 排到 `prune` 之后的话，这批桥接行要等下一次整理才收（用户会看到「整理完库没变小」）。
+          // 排在 `materialize` 之前还顺带保证：刚被删掉会话行、但桥接行还在的那些继承行，会在同一轮被物化。
+          const orphanSessions = await step(
+            "sessions",
+            "孤儿会话",
+            async () => await this.collectOrphanSessions(),
+            (value) => String(value) + " 个",
+          );
+          // 物化 → 收桥接行 → 回收（顺序不能换）：物化把父前缀补成子会话自己的行，收桥接行才安全；
+          // 两步都排在事件孤儿回收之前，否则父的桥接行会先被当孤儿删掉（子会话的前缀就断了）。
+          const materialized = await step(
+            "materialize",
+            "物化继承",
+            async () => await this.materializeInheritance(),
+            (value) => "物化 " + String(value.materialized) + "/" + String(value.total) + " 条",
+          );
+          const prunedBridgeRows = await step(
+            "prune",
+            "收桥接行",
+            async () => await this.pruneBridgeRows(),
+            (value) => "收掉 " + String(value) + " 行",
+          );
+          // 事件孤儿 + 附件（会话孤儿已在 `sessions` 步做过，且必须在 `prune` 之前）。
+          const orphans = await step(
+            "orphans",
+            "孤儿回收",
+            async () => {
+              const events = await deps.backend().collectOrphans();
+              const attachments = await this.collectOrphanAttachments();
+              return { events, attachments };
+            },
+            (value) =>
+              "事件 " + String(value.events) + " 条、附件 " + String(value.attachments) + " 个",
+          );
+          const rebuiltSessions = await step(
+            "stats",
+            "统计重建",
+            async () => await deps.backend().rebuildAllStats(),
+            (value) => String(value) + " 个会话",
+          );
+          // WAL 只在要 VACUUM 时先收（真机：checkpoint 91 s，单独计时才看得出它值不值）。
+          if (options.vacuum === true) {
+            await step(
+              "checkpoint",
+              "WAL checkpoint",
+              async () => await deps.backend().checkpointWal(),
+              () => "WAL 已收",
+            );
+            await step(
+              "vacuum",
+              "VACUUM",
+              async () => await deps.backend().vacuum(),
+              () => "空间已回收",
+            );
+          } else {
+            log.info("整理：VACUUM 跳过（默认不压缩；需要时显式 vacuum: true）");
+          }
+          return {
+            orphanSessions,
+            orphanEvents: orphans.events,
+            orphanAttachments: orphans.attachments,
+            rebuiltSessions,
+            materializedSessions: materialized.materialized,
+            prunedBridgeRows,
+            durations,
+          };
         } finally {
           deps.maintenance.leave();
         }
       });
+    },
+
+    /**
+     * 物化继承：对**每一条**继承行，把父前缀补成子会话自己的桥接行，然后删掉那条继承行。
+     *
+     * 父在不在都做（删除只删会话行，桥接行还在，所以前缀读得出来）；批次上限只影响事务次数，
+     * 不影响结果——继承行删掉之后重跑是空操作（可续跑）。
+     * @param batchSize - 每批物化几条继承行。
+     * @returns 物化条数与总条数（日志里的「物化 i/N」）。
+     */
+    async materializeInheritance(
+      batchSize = 20,
+    ): Promise<{ materialized: number; total: number }> {
+      await deps.ready();
+      const backend = deps.backend();
+      const log = deps.logger();
+      // 物化会产出空前缀（静默丢数据）的唯一前提是「父的桥接行缺失」：动手之前先判一次。
+      await assertNoDanglingInheritance(backend.database, "materialize");
+
+      const rows = sessionInheritance.table(backend.database);
+      const children: string[] = [];
+      for await (const row of rows.select({ child: rows.f_session_id })) children.push(row.child);
+      const total = children.length;
+      let materialized = 0;
+      for (let index = 0; index < total; index += batchSize) {
+        const batch = children.slice(index, index + batchSize);
+        // 计数写在**事务之外**：今天两个执行器（sqlite / postgres）都是「回调只跑一次、失败就回滚抛出」
+        // （见 `zephyr-rdb` 的 `transaction` 实现，没有重试循环），所以计数进闭包也不会重复；但计数的语义
+        // 是「本批提交成功了几条」，摆在提交之后才对得上——将来若给事务加重试，这里不会翻倍。
+        let done = 0;
+        await backend.transaction(async (tx) => {
+          for (const child of batch) {
+            const changed = await materializePrefix(tx.database, child);
+            if (changed) done += 1;
+          }
+        });
+        materialized += done;
+        log.info(
+          "整理：物化继承 " + String(materialized) + "/" + String(total) + " 条（前缀已补成子会话自己的桥接行）",
+        );
+      }
+      return { materialized, total };
+    },
+
+    /**
+     * 收桥接行：删「没有会话行、也没有继承行引用」的那些（物化之后的清理步）。
+     * @returns 删掉的行数。
+     */
+    async pruneBridgeRows(): Promise<number> {
+      await deps.ready();
+      const backend = deps.backend();
+      return await backend.transaction(async (tx) => await pruneBridgeRows(tx.database));
+    },
+
+    /**
+     * 压缩数据库：`checkpoint → vacuum → checkpoint`（前：别带大 WAL 进去；后：把 VACUUM 写出的 WAL 收掉）。
+     *
+     * 独立动作、不进整理：迁移是必须的，压缩空间是可选（真机 6 GB 库上 VACUUM 是分钟级）。
+     * @param options - 进度出口（阶段 `checkpoint` / `vacuum`）。
+     * @returns 各步毫秒与实际回收的字节。
+     */
+    async vacuumDatabase(options: {
+      readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
+    } = {}): Promise<{ reclaimedBytes: number; durations: Record<string, number> }> {
+      await deps.ready();
+      const backend = deps.backend();
+      const log = deps.logger();
+      const before = await backend.reclaimable();
+      const durations: Record<string, number> = { checkpoint: 0, vacuum: 0 };
+
+      log.info("压缩：WAL checkpoint 开始");
+      options.onStage?.("checkpoint");
+      let started = Date.now();
+      await backend.checkpointWal();
+      durations["checkpoint"] = Date.now() - started;
+      log.info("压缩：WAL checkpoint 完成（用时 " + String(durations["checkpoint"]) + " ms）");
+
+      log.info("压缩：VACUUM 开始");
+      options.onStage?.("vacuum");
+      started = Date.now();
+      await backend.vacuum();
+      durations["vacuum"] = Date.now() - started;
+      log.info("压缩：VACUUM 完成（用时 " + String(durations["vacuum"]) + " ms）");
+
+      // VACUUM 会写出一份等量级的 WAL（真机 4.2 GB）：不收掉的话下次启动要先恢复它。
+      log.info("压缩：收尾 checkpoint 开始");
+      options.onStage?.("checkpoint");
+      started = Date.now();
+      await backend.checkpointWal();
+      durations["checkpoint"] = (durations["checkpoint"] ?? 0) + (Date.now() - started);
+      log.info("压缩：收尾 checkpoint 完成（累计 " + String(durations["checkpoint"]) + " ms）");
+
+      const after = await backend.reclaimable();
+      const reclaimedBytes =
+        before === undefined || after === undefined
+          ? 0
+          : Math.max(0, before.reclaimableBytes - after.reclaimableBytes);
+      log.info("压缩：完成（回收 " + String(reclaimedBytes) + " 字节）");
+      return { reclaimedBytes, durations };
+    },
+
+    /**
+     * 回收附件对象：磁盘上有、索引里没有任何引用、且过了保留期。
+     *
+     * **回填完成前是空操作**：索引还没建立时，「没有任何引用」不等于「没人用」，照差集删就是删掉
+     * 正在被引用的图片。判据是迁移账本里有 `20261212-attachment-refs-backfill`（回填那一条）。
+     * @returns 删掉的对象数（没删就是 0）。
+     */
+    async collectOrphanAttachments(): Promise<number> {
+      await deps.ready();
+      const backend = deps.backend();
+      if (!(await backfilled(backend.database))) return 0;
+      const referenced = await referencedAttachmentIds(backend.database);
+      const report = await collectOrphanAttachmentsOnDisk({
+        root: deps.attachmentsRoot(),
+        referenced,
+        retentionMs: deps.attachmentRetentionMs(),
+        now: Date.now(),
+      });
+      return report.objects + report.aliases;
     },
 
     // 「还在途」的判据只剩 pending：建了会话但事件还没落库（这种会话在整理期间才写出第一行）。

@@ -270,21 +270,17 @@ async function checkUsageFlags(database: Database, issues: ConsistencyIssue[]): 
 
 async function checkSeedLength(database: Database, issues: ConsistencyIssue[]): Promise<void> {
   const sessionsTable = sessions.table(database);
-  const links = sessionEvents.table(database);
-  const lengths = new Map<string, number>();
-  for await (const row of links
-    .select({ f_session_id: links.f_session_id, n: count() })
-    .groupBy(links.f_session_id)) {
-    lengths.set(row.f_session_id, Number(row.n));
-  }
+  // 日志长度取会话行的 head（`f_head_sequence + 1`），不数自己的桥接行：fork 的前缀不再复制进子会话
+  // （继承行借父会话的行），数自己的行会把每一份正常的 fork 都报成漂移。
   for await (const row of sessionsTable
     .select({
       f_session_id: sessionsTable.f_session_id,
       f_seed_length: sessionsTable.f_seed_length,
+      f_head_sequence: sessionsTable.f_head_sequence,
     })
     .where(E.isNotNull(sessionsTable.f_seed_length))) {
     const seed = Number(row.f_seed_length);
-    const logLength = lengths.get(row.f_session_id) ?? 0;
+    const logLength = row.f_head_sequence + 1;
     if (seed > logLength) {
       issues.push({
         kind: "seed-length-drift",
@@ -330,11 +326,12 @@ async function sessionUsageFromEvents(database: Database): Promise<Map<string, T
   for await (const row of links
     .select({
       f_session_id: links.f_session_id,
-      f_input_tokens: sum("f_input_tokens", "t_event_usage"),
-      f_output_tokens: sum("f_output_tokens", "t_event_usage"),
-      f_cache_read_tokens: sum("f_cache_read_tokens", "t_event_usage"),
-      f_reasoning_tokens: sum("f_reasoning_tokens", "t_event_usage"),
-      f_total_tokens: sum("f_total_tokens", "t_event_usage"),
+      // 不带表名限定：这五列只在被 join 的用量表里有（表名引用只许出现在 `data/store/`）。
+      f_input_tokens: sum("f_input_tokens"),
+      f_output_tokens: sum("f_output_tokens"),
+      f_cache_read_tokens: sum("f_cache_read_tokens"),
+      f_reasoning_tokens: sum("f_reasoning_tokens"),
+      f_total_tokens: sum("f_total_tokens"),
     })
     .join(eventUsage, E.eq(usage.f_event_id, links.f_event_id))
     .join(sessions, E.eq(sessionsTable.f_session_id, links.f_session_id))

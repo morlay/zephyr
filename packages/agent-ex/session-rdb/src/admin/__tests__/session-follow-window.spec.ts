@@ -28,14 +28,17 @@ function longLog(): SessionEvent[] {
   return Array.from({ length: 10 }, (_, index) => turnLog(index * 6, index + 1)).flat();
 }
 
-// 读的账单：整段读取了几行（`getEventRows`）+ 窗口读取了几行（`selectEventRows`）。
+// 读的账单：整段读取了几行 + 窗口读取了几行。
+// 读法收敛到 `log-read` 之后按「传没传窗口」分（不按方法名分）：`getEventRows` 不带窗口就是整段读，
+// 带窗口是窗口读；`selectEventRows` 一律算窗口读（条件读）。
 function countReads(persistence: SessionPersistenceRdb): { whole: number[]; windowed: number[] } {
   const reads = persistence.backend.reads;
   const counts = { whole: [] as number[], windowed: [] as number[] };
   const originalWhole = reads.getEventRows.bind(reads);
   reads.getEventRows = async (id, from, to) => {
     const rows = await originalWhole(id, from, to);
-    counts.whole.push(rows.length);
+    const bucket = from === undefined && to === undefined ? counts.whole : counts.windowed;
+    bucket.push(rows.length);
     return rows;
   };
   const originalWindow = reads.selectEventRows.bind(reads);

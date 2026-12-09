@@ -24,6 +24,7 @@ import {
   relativeTime,
 } from "@morlay/zephyr-ui";
 import type { SessionUsageRange, SessionUsageValue } from "@morlay/session-rdb/endpoint";
+import type { LibraryStatus, OrganizeStatus } from "../shape.ts";
 import { useActionFeedback } from "../shared/action-feedback.ts";
 import { Feedback } from "../shared/feedback.tsx";
 import frameCss from "./conversation-manager-page.module.css";
@@ -35,6 +36,11 @@ import type {
 import { failureCopy, failureText } from "./failure.ts";
 import { FilterChip } from "./filter-chip.tsx";
 import type { ConversationManagerTranslate } from "./locales.ts";
+import { organizeStageText } from "./organize-stage.ts";
+import { humanBytesOf, opsActionsOf } from "./ops-actions.ts";
+
+// 整理中的按钮文案：有阶段就写「正在整理：X · 已用 Ns」，没有就退回「整理中…」。
+// 阶段来自宿主（异步作业），页面只负责把码翻成文案。
 import { useRowsQuery } from "./rows-query.ts";
 import type { ConversationRow } from "./rows-query.ts";
 import { UsageView } from "./usage-view.tsx";
@@ -105,6 +111,8 @@ export function ConversationManagerPage({
   importMany,
   loadUsage,
   organize,
+  vacuum,
+  libraryStatus,
 }: ConversationManagerPageProps): ReactNode {
   const rowsQuery = useRowsQuery({ listRows }, t);
   const copy = useMemo(() => failureCopy(t), [t]);
@@ -119,8 +127,17 @@ export function ConversationManagerPage({
   const [usageError, setUsageError] = useState<string | null>(null);
   // 数据整理：确认弹窗、在途标记与取消信号（整理是长任务，取消走 `sessionAdmin/cancel`）。
   const [organizeConfirming, setOrganizeConfirming] = useState(false);
+  // 整理作业的进度（异步作业：阶段 + 已用时由宿主回报，页面只渲染）。
+  const [organizeStatus, setOrganizeStatus] = useState<OrganizeStatus | undefined>(undefined);
+  // 库层面的状态（banner 与压缩入口都按它判）：进页读一次，动作完成后再读。
+  const [libraryState, setLibraryState] = useState<LibraryStatus | undefined>(undefined);
+  const [vacuumConfirming, setVacuumConfirming] = useState(false);
+  const [vacuuming, setVacuuming] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const organizeAbort = useRef<AbortController | null>(null);
+  const vacuumAbort = useRef<AbortController | null>(null);
+  // 动作区的判据（banner / 压缩入口）：纯函数算，页面照着画。
+  const ops = opsActionsOf(libraryState);
   const [confirming, setConfirming] = useState<ConversationRow | null>(null);
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -260,12 +277,53 @@ export function ConversationManagerPage({
     });
   };
 
+  // 库状态：进页读一次（banner / 压缩入口都按它判）；失败就不显示入口，不打扰用户。
+  useEffect(() => {
+    void (async () => {
+      try {
+        setLibraryState(await libraryStatus());
+      } catch {
+        setLibraryState(undefined);
+      }
+    })();
+  }, [libraryStatus]);
+
+
+  // 压缩数据库：确认之后提交独立作业（不停 agent，但期间不能发消息）。完成显示回收量。
+  const runVacuum = (): void => {
+    const controller = new AbortController();
+    vacuumAbort.current = controller;
+    setVacuuming(true);
+    const action = vacuum({
+      signal: controller.signal,
+      onStage: (status) => setOrganizeStatus(status),
+    }).then((value) => {
+      feedback.notify(
+        t("vacuum.done", { reclaimed: humanBytesOf(value.reclaimedBytes ?? 0) }),
+      );
+      return value;
+    });
+    feedback.run(action, {
+      onSuccess: () => {
+        void libraryStatus().then(setLibraryState, () => undefined);
+      },
+      onSettled: () => {
+        vacuumAbort.current = null;
+        setVacuuming(false);
+        setOrganizeStatus(undefined);
+      },
+    });
+  };
+
   // 数据整理：确认之后才跑（会停掉运行中的 agent）。成功提示带四项计数，失败按域码给原因。
   const runOrganize = (): void => {
     const controller = new AbortController();
     organizeAbort.current = controller;
     setOrganizing(true);
-    const action = organize({ signal: controller.signal }).then((value) => {
+    const action = organize({
+      signal: controller.signal,
+      onStage: (status) => setOrganizeStatus(status),
+    }).then((value) => {
       feedback.notify(
         t("organized", {
           stoppedAgents: value.stoppedAgents,
@@ -284,6 +342,7 @@ export function ConversationManagerPage({
       onSettled: () => {
         organizeAbort.current = null;
         setOrganizing(false);
+        setOrganizeStatus(undefined);
       },
     });
   };
@@ -464,13 +523,48 @@ export function ConversationManagerPage({
                   data-action="organize"
                   disabled={organizing || feedback.busy}
                   aria-busy={organizing}
-                  aria-label={organizing ? t("organizing") : t("organize")}
+                  aria-label={organizing ? organizeStageText(t, organizeStatus) : t("organize")}
                   onClick={() => {
                     setOrganizeConfirming(true);
                   }}
                 >
-                  {organizing ? t("organizing") : t("organize")}
+                  {organizing ? organizeStageText(t, organizeStatus) : t("organize")}
                 </Button>
+                {/* 压缩数据库：与整理并列的运维动作。只在服务端说「值得压缩」时可用，旁边显示可回收量。 */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-action="vacuum"
+                  disabled={!ops.compress.enabled || vacuuming || feedback.busy}
+                  aria-busy={vacuuming}
+                  aria-label={
+                    ops.compress.enabled
+                      ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
+                      : t("vacuum")
+                  }
+                  onClick={() => {
+                    setVacuumConfirming(true);
+                  }}
+                >
+                  {vacuuming
+                    ? organizeStageText(t, organizeStatus)
+                    : ops.compress.enabled
+                      ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
+                      : t("vacuum")}
+                </Button>
+                {vacuuming ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-action="vacuum-cancel"
+                    aria-label={t("vacuum.cancel")}
+                    onClick={() => {
+                      vacuumAbort.current?.abort();
+                    }}
+                  >
+                    {t("vacuum.cancel")}
+                  </Button>
+                ) : null}
                 {organizing ? (
                   <Button
                     variant="outline"
@@ -608,6 +702,23 @@ export function ConversationManagerPage({
                 </div>
               </div>
             )}
+            {ops.banner.visible && view !== "usage" ? (
+              // 只说「有历史会话还没建索引」这一件事，并给一条直达动作（不解释后续）。
+              <div className={frameCss.banner} data-role="migration-banner">
+                <Text size="sm">{t("banner.unmigrated", { sessions: ops.banner.sessions })}</Text>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-action="banner-organize"
+                  disabled={organizing || feedback.busy}
+                  onClick={() => {
+                    setOrganizeConfirming(true);
+                  }}
+                >
+                  {t("banner.goOrganize")}
+                </Button>
+              </div>
+            ) : null}
             {view === "usage" ? null : (
               <div className={frameCss.searchField}>
                 <Input
@@ -978,6 +1089,39 @@ export function ConversationManagerPage({
               }}
             >
               {t("bulkArchive.confirmAccept")}
+            </Button>
+          </>
+        }
+      />
+      <Modal
+        open={vacuumConfirming}
+        onClose={() => {
+          setVacuumConfirming(false);
+        }}
+        title={t("vacuum.confirmTitle")}
+        closeLabel={t("close")}
+        tone="warning"
+        description={t("vacuum.confirmDescription")}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              disabled={feedback.busy}
+              onClick={() => {
+                setVacuumConfirming(false);
+              }}
+            >
+              {t("confirmCancel")}
+            </Button>
+            <Button
+              disabled={feedback.busy}
+              aria-busy={feedback.busy}
+              onClick={() => {
+                setVacuumConfirming(false);
+                runVacuum();
+              }}
+            >
+              {t("vacuum.confirmAccept")}
             </Button>
           </>
         }

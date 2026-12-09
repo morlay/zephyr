@@ -1,7 +1,7 @@
 import type { SessionId } from "@morlay/dsh-session/contract";
 import type { Database } from "@morlay/zephyr-rdb";
 import type { StorageRepository } from "@morlay/session-rdb/contract";
-import type { UsageActivityTotals, UsageAggregate, UsageTokenTotals } from "./usage.ts";
+import type { UsageAggregate } from "./usage.ts";
 
 // 行 / 读面 / 写事务 / 列引用 / 行过滤条件都是**上下层共用的形状**，家在 `contract/`（最底层）：
 // `contract/session-rdb-store.contract.ts` 与 `contract/branch-port.contract.ts` 也要引用它们，
@@ -53,16 +53,14 @@ export interface SessionListRowsPage {
   total: number;
 }
 
-// 活动计数的一个桶：本地日 + 四项计数（轮次 / 步骤 / 用户输入 / 工具调用）。
-export interface SessionCountBucket extends UsageActivityTotals {
-  day: string;
-}
 
-// 用量累加的一个桶：本地日 + 模型归属 + 五个 token 列。
-export interface SessionUsageBucket extends UsageTokenTotals {
-  day: string;
-  provider: string | null;
-  model: string | null;
+// 可回收空间：空闲页数与「这些页折成多少字节」（阈值判据用，不额外建表）。
+export interface DatabaseReclaimable {
+  readonly pageCount: number;
+  readonly pageSize: number;
+  readonly freelistCount: number;
+  /** 空闲页 × 页大小（字节）：VACUUM 之后大概能还回去这么多。 */
+  readonly reclaimableBytes: number;
 }
 
 export interface Backend {
@@ -92,15 +90,9 @@ export interface Backend {
   // 按天×模型的桶与按会话的行（事件行去重、排除孤儿）；`sinceMs` 起算（省略即全量），起点须对齐本地零点。
   usageReport(sinceMs?: number): Promise<UsageAggregate>;
 
-  // token 用量**旁路累加**（派生表 `t_session_usage`，不参与写事务、失败可丢——表可销毁重建）：每个
-  // (会话, 本地日, 模型) 记一行；`buckets` 是本批要累加的 (day, provider, model, tokens)。
-  incrementSessionUsage(id: SessionId, buckets: readonly SessionUsageBucket[]): Promise<void>;
-
-  // 活动计数**旁路累加**（派生表 `t_session_counts`，同上）：每个 (会话, 本地日) 累加四项计数，
-  // `buckets` 是本批要累加的 (day, turns, steps, userInputs, toolCalls)。
-  incrementSessionCounts(id: SessionId, buckets: readonly SessionCountBucket[]): Promise<void>;
-
-  // 按会话从事件表重算两张汇总表（旧日志重写之后调用：迁移进来的会话没有旁路累加的历史，得补算）。
+  // 按会话重算两张汇总表（`t_session_usage` / `t_session_counts`）：**这两张表的唯一写入口**。
+  // 口径 = 本会话视图（含继承前缀），与读路径同一份段条件；append / fork / 整段重写之后都调它。
+  // 见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「派生数据」。
   rebuildSessionStats(id: SessionId): Promise<void>;
 
   // 三张派生统计表清空后全量重算（整理数据的一步）；返回涉及的会话数。
@@ -108,7 +100,8 @@ export interface Backend {
 
   // 重算这些用量行的引用标记（`f_referenced` / `f_subagent`）：会话删除 / 日志重写之后调用，
   // `eventIds` 是被删掉的那批桥接行引用的事件（只有它们的引用可能消失）。
-  // fork 与撤回（rewind）都**不**走这里——它们不改变已发生过的消耗（见 ADR-fork不继承统计、ADR-撤回不回退统计）。
+  // fork 与撤回（rewind）都**不**走这里——它们不改变已发生过的消耗（会话级汇总按「含继承前缀」重算，见
+  // `.agents/designs/20261209-会话日志、派生与继承.md` 的「派生数据」与「读面口径」）。
   refreshEventUsageFlags(eventIds: readonly string[]): Promise<void>;
 
   // 删掉一个会话的汇总行（会话删除时显式清；库里没有外键，没有任何级联可依赖）。
@@ -116,6 +109,14 @@ export interface Backend {
 
   // 回收空间与统计（含 VACUUM）；不得在事务内执行。
   vacuum(): Promise<void>;
+
+  // VACUUM 之前把 WAL 收干净（SQLite `wal_checkpoint(TRUNCATE)`；PostgreSQL 没有这一层，空操作）。
+  // 带着几百 MB 的 WAL 进 VACUUM 会让它慢到像卡死（真机观察）。
+  checkpointWal(): Promise<void>;
+
+  // 库的空闲空间：VACUUM 值不值得跑由它决定（SQLite 读 `freelist_count` / `page_count` / `page_size`）。
+  // PostgreSQL 没有等价口径（autovacuum 自己管），返回 undefined。
+  reclaimable(): Promise<DatabaseReclaimable | undefined>;
 
   close(): Promise<void>;
 }

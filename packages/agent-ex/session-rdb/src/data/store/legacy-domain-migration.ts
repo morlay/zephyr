@@ -1,5 +1,6 @@
 // 一次性搬运：旧版把 workspace / schedule / cua 授权域拆成各自的语义表，现在所有域只落
-// `t_storage_records`。旧表保留不删（可回退），这里把数据读成上游的文档形状写进新表。
+// 自己的 `u_<unit>_<table>` 与 `unit_globals`。旧表保留不删（可回退），这里把数据读成上游的
+// 文档形状写进新表（仓储按 `(域, 表)` 建表与写行，本文件不碰表名）。
 //
 // 幂等由调用方用 `t_schema_migrations` 账本控制：搬过一次就不再搬，否则用户清空工作区后重启会把旧数据搬回来。
 import { SessionId } from "@morlay/dsh-session/contract";

@@ -11,24 +11,39 @@ import {
 } from "@morlay/zephyr-rdb";
 import type { Backend } from "../backend.ts";
 import { recordView } from "../record.ts";
-import { catalog, persistenceState } from "../entities/index.ts";
+import { catalog, persistenceState, storageUnits } from "../entities/index.ts";
+import { isDomainTableName } from "../entities/v3/storage-records.ts";
 import { applicationIdOfFingerprint, classifyStoredApplicationId } from "./identity.ts";
 import { sessionMigrations } from "./migrations.ts";
 import { createReadModel } from "./read-model.ts";
 import { createStorageRepository } from "./storage-repository.ts";
 import {
   DEFAULT_BUSY_TIMEOUT_MS,
+  DEFAULT_SQLITE_CACHE_SIZE_KB,
+  DEFAULT_SQLITE_MMAP_SIZE,
+  READABLE_SCHEMA_VERSIONS,
   SCHEMA_VERSION,
   SESSION_LIBRARY_NAME,
   SESSION_PERSISTENCE_SQLITE_APPLICATION_ID,
+  isReadableSchemaVersion,
   type JournalMode,
 } from "../version.ts";
 import { backfillUsageTables } from "./stats-backfill.ts";
+import { dropRedundantIndexes } from "./redundant-indexes.ts";
 import { RdbBackend } from "../backend-rdb.ts";
 import { SessionStoreError } from "../errors.ts";
 
 export type BackendConfig = (
-  | { type: "sqlite"; path: string; journalMode?: JournalMode; busyTimeout?: number }
+  | {
+      type: "sqlite";
+      path: string;
+      journalMode?: JournalMode;
+      busyTimeout?: number;
+      /** 页缓存（KB）；缺省 `DEFAULT_SQLITE_CACHE_SIZE_KB`（256 MB）。 */
+      cacheSizeKb?: number;
+      /** mmap 窗口（字节）；缺省 `DEFAULT_SQLITE_MMAP_SIZE`（1 GB），0 关闭。 */
+      mmapSize?: number;
+    }
   | { type: "postgres"; connectionString: string; schema?: string }
 ) & {
   /**
@@ -71,8 +86,8 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
           // journal_mode 等校验通过后再切（拒绝旧库时不能改动它）。
           applyJournalMode: false,
           busyTimeout: config.busyTimeout ?? DEFAULT_BUSY_TIMEOUT_MS,
-          cacheSizeKb: 65536,
-          mmapSize: 268435456,
+          cacheSizeKb: config.cacheSizeKb ?? DEFAULT_SQLITE_CACHE_SIZE_KB,
+          mmapSize: config.mmapSize ?? DEFAULT_SQLITE_MMAP_SIZE,
         }
       : {
           dialect: "postgres",
@@ -103,20 +118,36 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
     //（旧版本 / 别人的库被拒时，连表与版本戳都不该出现）。
     let storeId: string | undefined;
     await inWrite(async (scoped) => {
-      // 库身份是事务的第一步：初始化失败时连身份戳也不留在库里。
-      await claimLibrary(scoped, config);
+      // 库身份是事务的第一步：初始化失败时连身份戳也不留在库里。它同时交回**打开时读到的结构版本**
+      // （0 = 新库刚认领，3 = 旧结构待迁移，4 = 已迁移）：后面据此判断「有没有待办的数据迁移」。
+      const structureVersion = await claimLibrary(scoped, config);
       // 结构对齐由 `runMigrations` 自己做（它还多管迁移账本）：这里只取它交回的漂移。
       const { drift, pendingOffline } = await runMigrations(scoped, {
         catalog,
         migrations: sessionMigrations(),
       });
-      warnManualDrift(drift, config.warn);
-      // 离线迁移（分钟级）不在打开路径上跑：这里只把待办记一条 warn，库照常可用。
-      if (pendingOffline.length > 0) {
+      // 域表（`u_<unit>_<table>`）是打开域时按声明建的，不是结构漂移：判据是 `units` 里真有这个 unit。
+      // 只按 `u_` 前缀排除会把「别人手工建的表」一起放过，所以这里读一次已声明的域名。
+      warnManualDrift(drift, config.warn, await declaredUnitNames(scoped));
+      // 数据迁移（分钟级）不在打开路径上跑：这里只把待办记一条 warn 指路，库照常可用。
+      // 只在「还没迁到当前结构版本」时提示（`4` = 已迁移、新库刚认领）：文案不带迁移 id，
+      // 用户要的是去处，不是内部编号（见 designs/20261209-结构迁移与版本 的边界）。
+      if (pendingOffline.length > 0 && structureVersion !== 0 && structureVersion !== SCHEMA_VERSION) {
         config.warn?.(
-          "session-rdb: 有离线迁移还没跑（" +
-            pendingOffline.join(", ") +
-            "）：打开不受影响，需要时用运维入口显式执行。",
+          "session-rdb: 有 " +
+            String(pendingOffline.length) +
+            " 项数据迁移待执行，请到「会话管理 → 数据整理」执行。",
+        );
+      }
+      // 结构对齐只「增」不删：定义之外、与某份保留索引等价的索引在这里收掉（历史版本的第二份索引）。
+      // 每次打开都收敛（幂等）：它影响的是每次写事件的成本，不是一次性的结构升级。
+      const dropped = await dropRedundantIndexes(scoped);
+      if (dropped.length > 0) {
+        config.warn?.(
+          "session-rdb: 清理了 " +
+            String(dropped.length) +
+            " 个冗余索引（与表定义里的索引列重复）：" +
+            dropped.join(", "),
         );
       }
       await backfillUsageTables(scoped);
@@ -162,11 +193,17 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
 // 结构漂移的消费口径：库里有、catalog 没有的表（orphan），以及改列类型 / 可空 / 默认值这类差异，
 // **只报告不自动修**——记一条汇总 warn（列出表名 / 列名），不阻塞打开：DDL 的破坏性动作由人决定。
 // 可自动修的漂移（索引重建 / 补唯一约束）在 `runMigrations` 里已经修好，不进这条 warn。
+// 域表例外：`u_<unit>_<table>` 是运行期按域声明建的，那个 unit 在 `units` 里有行——它不是漂移。
 function warnManualDrift(
   drift: readonly SchemaDrift[],
   warn: ((message: string) => void) | undefined,
+  declaredUnits: readonly string[],
 ): void {
-  const manual = drift.filter((entry) => entry.fix === "manual");
+  const manual = drift.filter(
+    (entry) =>
+      entry.fix === "manual" &&
+      !(entry.kind === "orphan" && isDomainTableName(entry.table, declaredUnits)),
+  );
   if (manual.length === 0) return;
   warn?.(
     "session-rdb: 库结构与表定义有 " +
@@ -174,6 +211,20 @@ function warnManualDrift(
       " 处漂移，只报告不自动修（改列 / 删表由人决定）：" +
       manual.map((entry) => entry.detail).join("; "),
   );
+}
+
+/**
+ * 介质上已声明过的域名（`units` 表的那些行）。
+ *
+ * 只给结构漂移的消费口径用：域表的名字里带着 unit，而「这个 unit 真的声明过」只有 `units` 说得清。
+ * @param database - 当前执行面（打开时就是那个事务）。
+ * @returns 域名清单（空库为空数组）。
+ */
+async function declaredUnitNames(database: Database): Promise<readonly string[]> {
+  const units = storageUnits.table(database);
+  const names: string[] = [];
+  for await (const row of units.select({ name: units.column("name") })) names.push(row.name);
+  return names;
 }
 
 /** 库文件身份：`file:dev:ino:birthtimeNs:store:<storeId>`（符号链接指向同一 inode 时身份相同）。 */
@@ -186,21 +237,28 @@ async function fileIdentity(path: string, storeId: string): Promise<string> {
 // 有表却没身份就是旧库或别人的库（拒绝并要求显式迁移，破坏性动作由人决定）。
 // 唯一例外是本仓更早版本写的旧身份（0x44534850 "DSHP"）：那是**自己的旧库**，就地升级，
 // 不要求用户删库；其它不认识的 id 照样拒绝。
-async function claimLibrary(database: Database, config: BackendConfig): Promise<void> {
+//
+// **打开不改写结构版本**：`3`（旧结构，可读、数据迁移待执行）与 `4`（已迁移）都由离线迁移推进，
+// 打开只判「读不读得动」，读得动就照常开。为什么不在这里把「身份版本」提前升到 4：两个方言的
+// 身份版本与结构版本是**同一格**（SQLite 的 `user_version`、PostgreSQL 的 schema 注释里那一位，见
+// `zephyr-rdb` 的 `database/identity.ts`），提前升就等于提前宣布「已迁移」。
+async function claimLibrary(database: Database, config: BackendConfig): Promise<number> {
   const identity: LibraryIdentity = { name: SESSION_LIBRARY_NAME, version: SCHEMA_VERSION };
   const where = config.type === "sqlite" ? config.path : config.connectionString;
+  // 打开时读到的结构版本（新库 / 未认领的库是 0）：调用方据此判断「有没有待办的数据迁移」。
+  let structureVersion = 0;
   if (config.type === "sqlite") {
     // 结构版本不是库身份：没写过身份的库也可能带着一个我们不认识的结构版本。
-    const onDisk = Number((await database.sqlitePragma("user_version")) ?? 0);
-    if (onDisk !== 0 && onDisk !== SCHEMA_VERSION) {
+    structureVersion = Number((await database.sqlitePragma("user_version")) ?? 0);
+    if (structureVersion !== 0 && !isReadableSchemaVersion(structureVersion)) {
       throw new SessionStoreError(
         "SESSION_STORAGE_INCOMPATIBLE",
         "session database at " +
           where +
           " has schema version " +
-          String(onDisk) +
-          ", incompatible with this build (" +
-          String(SCHEMA_VERSION) +
+          String(structureVersion) +
+          ", incompatible with this build (readable: " +
+          READABLE_SCHEMA_VERSIONS.join(", ") +
           ")",
       );
     }
@@ -214,50 +272,61 @@ async function claimLibrary(database: Database, config: BackendConfig): Promise<
         "session database at " + where + " has an unversioned schema or application identity",
       );
     }
+    // 空库：认领（新库直接就是当前结构版本）。
     await database.writeIdentity(identity);
-    return;
+    return structureVersion;
   }
+  // PostgreSQL 没有 `user_version`：结构版本就是身份注释里那一位。
+  if (config.type === "postgres") structureVersion = stored.version;
   // 指纹按归一后的 32 位比：写入是有符号 int32，读回是无符号口径，两侧直接比会误判。
   const storedApplicationId = applicationIdOfFingerprint(stored.fingerprint);
   const storedKind = classifyStoredApplicationId(storedApplicationId);
-  if (storedKind !== "current" || stored.version !== identity.version) {
-    if (config.type === "sqlite") {
-      // 本库更早版本写的旧身份：就地升级（一次迁移、写在打开事务里——失败时库连身份戳都不变）。
-      // 排在版本 0 的判定之前：旧身份本来就不带结构版本，认它比「未认领」优先。
-      if (storedKind === "legacy") {
-        await database.writeIdentity(identity);
-        return;
-      }
-      if (stored.version === 0) {
-        throw new SessionStoreError(
-          "SESSION_STORAGE_INCOMPATIBLE",
-          "session database at " + where + " has an unversioned schema or application identity",
-        );
-      }
-      // 文案里的 id 按 int32 写：就是库浏览器 / PRAGMA application_id 直接读到的那个值。
+  if (storedKind === "current" && stored.version === identity.version) return structureVersion;
+  // 同一个库、更早但**可读**的结构版本（首次整理之前就是这一支）：照常打开，**一个字节都不写**。
+  // 结构版本 4 由离线迁移收尾时写（`legacy-tables.ts`），打开只提示待办。
+  if (storedKind === "current" && isReadableSchemaVersion(stored.version)) return structureVersion;
+  if (config.type === "sqlite") {
+    // 本库更早版本写的旧身份：就地认领成当前指纹。结构版本保持打开时读到的那个值——
+    // `writeIdentity` 在 SQLite 上会连 `user_version` 一起写，所以写完还原回去（认领不是「已迁移」）。
+    // 排在版本 0 的判定之前：旧身份本来就不带结构版本，认它比「未认领」优先。
+    if (storedKind === "legacy") {
+      await database.writeIdentity(identity);
+      // 只还原「已经带着结构版本」的库：`0` 是「还没写过」，那种库认领时一并写成当前版本才对
+      // （它没有任何旧结构要迁）。
+      if (structureVersion !== 0) await database.setSqlitePragma("user_version", structureVersion);
+      return structureVersion;
+    }
+    if (stored.version === 0) {
       throw new SessionStoreError(
         "SESSION_STORAGE_INCOMPATIBLE",
-        "session database at " +
-          where +
-          " has application id " +
-          String(storedApplicationId | 0) +
-          ", expected " +
-          String(SESSION_PERSISTENCE_SQLITE_APPLICATION_ID),
+        "session database at " + where + " has an unversioned schema or application identity",
       );
     }
+    // 文案里的 id 按 int32 写：就是库浏览器 / PRAGMA application_id 直接读到的那个值。
     throw new SessionStoreError(
       "SESSION_STORAGE_INCOMPATIBLE",
       "session database at " +
         where +
-        " has library identity " +
-        stored.fingerprint +
-        "@" +
-        String(stored.version) +
-        ", incompatible with this build (" +
-        fingerprintHex(identity.name) +
-        "@" +
-        String(identity.version) +
-        ")",
+        " has application id " +
+        String(storedApplicationId | 0) +
+        ", expected " +
+        String(SESSION_PERSISTENCE_SQLITE_APPLICATION_ID),
     );
   }
+  throw new SessionStoreError(
+    "SESSION_STORAGE_INCOMPATIBLE",
+    "session database at " +
+      where +
+      " has library identity " +
+      stored.fingerprint +
+      "@" +
+      String(stored.version) +
+      ", incompatible with this build (" +
+      fingerprintHex(identity.name) +
+      "@" +
+      String(identity.version) +
+      "; readable versions: " +
+      READABLE_SCHEMA_VERSIONS.join(", ") +
+      ")",
+  );
 }

@@ -73,5 +73,3 @@ export async function listSessionRows(
 }
 
 export * from "../../data/store/stats-backfill.ts";
-
-export * from "../../data/store/log/usage-fold.ts";

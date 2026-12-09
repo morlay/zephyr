@@ -33,6 +33,21 @@ function facesWith(options: {
     exportFiltered: vi.fn(async () => ({ items: [] })),
     importZip: vi.fn(options.importZip),
     importMany: vi.fn(async () => ({ items: [] })),
+    // 运维动作区：这份用例不碰压缩与库状态，给「没有待迁移、也不建议压缩」的空实现。
+    vacuum: vi.fn(async () => ({
+      stoppedAgents: 0,
+      orphanSessions: 0,
+      orphanEvents: 0,
+      rebuiltSessions: 0,
+      vacuumed: true,
+    })),
+    libraryStatus: vi.fn(async () => ({
+      schemaVersion: 4,
+      expectedSchemaVersion: 4,
+      pendingMigrations: 0,
+      unmigratedSessions: 0,
+      vacuumRecommended: false,
+    })),
     organize: vi.fn(async () => ({
       stoppedAgents: 0,
       orphanSessions: 0,

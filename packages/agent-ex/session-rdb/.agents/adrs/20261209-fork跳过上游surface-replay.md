@@ -1,6 +1,7 @@
 # fork 自己落库：跳过上游对同一份前缀的 surface replay
 
 状态：**生效**（2026-12-09）。位置：`src/data/observed-session-data.ts`（`forkedDataOf`）、`src/data/store/write-path.ts`（`createFork`）。
+v4 处置：结论仍成立，实现点变化 —— fork 不再复制前缀桥接行（改为写继承行），「前缀来自已存储的父日志、不重放 surface」这条理由不变。
 
 ## 背景
 

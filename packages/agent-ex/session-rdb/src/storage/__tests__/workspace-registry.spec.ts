@@ -93,18 +93,16 @@ async function seedSession(ctx: Context, id: string, cwd: string): Promise<Sessi
   return sessionId;
 }
 
-// 归属只住在 workspace 文档里（`t_storage_records` 的 `workspace / workspaces` 行），顺序就是数组顺序。
+// 归属只住在 workspace 文档里（域表 `u_workspace_workspaces` 的每行），顺序就是数组顺序。
 function membershipIds(dbPath: string): string[] {
   const db = new DatabaseSync(dbPath);
   try {
     const rows = db
-      .prepare(
-        "SELECT f_key, f_value FROM t_storage_records WHERE f_domain = 'workspace' AND f_table = 'workspaces'",
-      )
+      .prepare("SELECT key, value FROM u_workspace_workspaces")
       .all();
     // 逐格按列名读；文档里的 `sessionIds` 也按记录读。
     return rows.flatMap((row) => {
-      const sessionIds = recordView(JSON.parse(textOf(row, "f_value")))?.["sessionIds"];
+      const sessionIds = recordView(JSON.parse(textOf(row, "value")))?.["sessionIds"];
       if (!Array.isArray(sessionIds)) throw new TypeError("[workspace spec] 文档里没有 sessionIds");
       return sessionIds.map(String);
     });

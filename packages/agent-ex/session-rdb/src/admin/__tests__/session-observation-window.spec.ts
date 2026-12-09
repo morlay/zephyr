@@ -55,7 +55,15 @@ function countReads(persistence: SessionPersistenceRdb): { loads: number; rows: 
     counts.loads += 1;
     return await originalLoad(id, signal);
   };
+  // 账单挂在**窗口读**上：读法收敛到 `log-read` 之后按「传没传窗口」分，不按方法名分——
+  // 整段读由 `counts.loads` 记，这里只记「带窗口的那次读回了几行」。
   const reads = persistence.backend.reads;
+  const originalRows = reads.getEventRows.bind(reads);
+  reads.getEventRows = async (id, from, to) => {
+    const rows = await originalRows(id, from, to);
+    if (from !== undefined || to !== undefined) counts.rows.push(rows.length);
+    return rows;
+  };
   const originalSelect = reads.selectEventRows.bind(reads);
   reads.selectEventRows = async (id, condition) => {
     const rows = await originalSelect(id, condition);
@@ -395,12 +403,19 @@ describe("session/page 的窗口", () => {
     onTestFinished(() => dispose());
     await seed(ctx, "handle-range");
     const persistence = asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence");
-    // 账单挂在读面的 `getEventRows` 上：这是 handle 读的唯一取行入口。
+    // 账单挂在**窗口读**上（与 `countReads` 同一口径）：范围读取行只有 `log-read` 一个入口，
+    // 它带窗口时走条件读那条，所以两个取行口都要记。
     const counts: number[] = [];
     const reads = persistence.backend.reads;
     const originalRows = reads.getEventRows.bind(reads);
     reads.getEventRows = async (id, from, to) => {
       const rows = await originalRows(id, from, to);
+      if (from !== undefined || to !== undefined) counts.push(rows.length);
+      return rows;
+    };
+    const originalSelect = reads.selectEventRows.bind(reads);
+    reads.selectEventRows = async (id, condition) => {
+      const rows = await originalSelect(id, condition);
       counts.push(rows.length);
       return rows;
     };

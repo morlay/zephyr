@@ -112,7 +112,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
   ): Promise<SessionObservation> {
     const { signal, projectionMode = "all", window } = options;
     signal?.throwIfAborted();
-    // live 也走库读：先排空 live 缓冲，再按落盘 revision 取切面（理由见 `设计 20261109-会话查询直读RDB读面`）。
+    // live 也走库读：先排空 live 缓冲，再按落盘 revision 取切面（理由见 `.agents/designs/20261209-会话日志、派生与继承.md`）。
     await deps.flushLive(sessionId);
     signal?.throwIfAborted();
     const live = deps.sessions().get(sessionId) !== undefined;

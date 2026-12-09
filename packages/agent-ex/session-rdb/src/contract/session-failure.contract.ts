@@ -39,6 +39,7 @@ export type SessionStoreFailure =
   // 管理面：删除的三条拒绝理由、整理、修法、列表与用量的入参。
   | "SESSION_LIVE"
   | "SESSION_NOT_ARCHIVED"
+
   | "SESSION_ORGANIZE_LIVE"
   | "SESSION_FLUSH_FAILED"
   | "SESSION_REPAIR_INVALID_ACTION"
