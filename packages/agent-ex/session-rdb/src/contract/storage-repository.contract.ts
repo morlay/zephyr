@@ -46,7 +46,7 @@ export interface StorageRepository {
   insertUnitVersion(name: string, version: number): Promise<void>;
 
   // 建这批域表（`CREATE TABLE IF NOT EXISTS`）：域声明的 `tables` 在这里落成 `u_<unit>_<table>`。
-  // **只建表、不搬数据**——搬旧数据是离线迁移（`sessionAdmin/organize`），不在打开路径上。
+  // **只建表、不搬数据**——搬旧数据是打开路径上的域迁移（storage 第一次 open 之前已跑完），这里不重复。
   ensureDomainTables(domain: string, tables: readonly string[]): Promise<void>;
 
   // 一个域在介质上的全部记录：每张表 `(key, value)` 一行，`value` 是整份文档。global 单例不在

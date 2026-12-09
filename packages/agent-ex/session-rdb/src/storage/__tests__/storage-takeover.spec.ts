@@ -4,7 +4,6 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
 
 import { SessionId } from "@morlay/dsh-session/contract";
 import { StorageHub as Storage } from "@morlay/dsh-storage";
@@ -23,7 +22,6 @@ import {
 import { implOf } from "../../__tests__/support/impl.ts";
 import { numberOf, textOf } from "../../__tests__/support/sqlite.ts";
 import { recordView } from "../../data/record.ts";
-import { sessionMigrations } from "../../data/store/migrations.ts";
 
 async function tempDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
@@ -347,12 +345,7 @@ describe("旧语义表到通用域存储的一次性搬运", () => {
     });
     await reopened.open();
     try {
-      // 数据迁移一律离线（打开库只提示）：这里显式跑一遍，等于用户点了「数据整理」。
-      // 只跑这一条：本用例判的是「旧语义表 → 域存储」的映射，不该被别的离线迁移（收尾删旧表）牵连。
-      await runOfflineMigrations(
-        reopened.database,
-        sessionMigrations().filter((migration) => migration.id === "20261028-legacy-domain-storage"),
-      );
+      // 旧语义表 → 域存储是打开路径上的启动前提：打开时已经搬完（本用例判的就是这条映射）。
       const records = await reopened.storage.listDomainRecords("workspace", ["workspaces"]);
       expect(records).toEqual([
         {

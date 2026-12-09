@@ -1,7 +1,8 @@
 // 旧域存储形状 → `units` / `unit_globals` / `u_<unit>_<table>` / `u_session_projcache_sessions` 的搬迁。
 //
-// **不在打开路径上**：这是 `offline: true` 的迁移，只由「数据整理」（`sessionAdmin/organize`）触发；
-// 打开库只做结构对齐，另加一条「有离线迁移还没跑」的 warn 指路。
+// **在打开路径上**（启动前提）：storage 域第一次 open 就要读新形状，搬晚了域数据不可见、workspace
+// 的启动校验还会直接拒绝启动。它只碰域记录（与会话日志行数无关），留在打开路径上不会因为库大而卡住。
+// 会话级的搬移（回合 / 旧 fork / 去外键 / 附件索引）仍是 `offline: true`，由「数据整理」触发。
 //
 // 幂等口径：每一条都是「旧里有的、新里没有的才补」（`INSERT … ON CONFLICT DO NOTHING`），所以重跑安全；
 // 也因此**不会**用旧值盖掉新版已经写进去的记录。
@@ -49,14 +50,14 @@ const LEGACY_TABLES = [legacyRecords.name, legacyUnits.name, legacyProjcache.nam
 /**
  * 把旧形状的域存储搬进新形状（幂等，可重跑）。
  *
- * 没有旧表时也记账（返回 `true`，由迁移账本记下）——否则每次打开都会提示一条永远跑不完的待办；
- * 旧表只可能来自旧版本，那一版升级后已经写不回来了。
+ * 没有旧表时返回 `false`（不记账）：旧表只可能来自旧版本，等它真的出现再搬——打开路径上这一项只是
+ * 一次 `objectNames`，不记账比「空跑一次就宣布搬完」更安全（也免得账本把后来的升级挡在门外）。
  * @param database - 迁移事务的执行面。
- * @returns 是否算这次迁移已完成（迁移账本据此记账）。
+ * @returns 是否搬过（`false` 时不记账，下次打开再试）。
  */
 export async function moveDomainStorage(database: Database): Promise<boolean> {
   const objects = new Set(await database.objectNames());
-  if (!LEGACY_TABLES.some((name) => objects.has(name))) return true;
+  if (!LEGACY_TABLES.some((name) => objects.has(name))) return false;
   if (objects.has(legacyUnits.name)) await moveUnits(database);
   if (objects.has(legacyRecords.name)) await moveRecords(database);
   if (objects.has(legacyProjcache.name)) await moveProjcache(database);

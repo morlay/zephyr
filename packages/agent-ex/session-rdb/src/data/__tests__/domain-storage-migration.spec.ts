@@ -1,10 +1,9 @@
-// 域存储换形状的搬移（离线迁移）：旧里有的、新里没有的才补。
+// 域存储换形状的搬移（**打开路径上的启动前提**）：旧里有的、新里没有的才补。
 //
-// 两条判据：① 打开库**只**做结构对齐 + 一条「有数据迁移待执行」的指路 warn，绝不搬数据；
-// ② 搬一次之后每域记录数不变，重跑不重复。
+// 两条判据：① 打开库就搬（storage 域第一次 open 之前必须读到新形状），旧表行不删、结构版本仍是 3，
+// 待办 warn 只剩会话级那几项；② 搬一次之后每域记录数不变，重跑不重复。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
 import { openRdbBackend, type Backend } from "@morlay/session-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
@@ -13,10 +12,6 @@ import { numberOf } from "../../__tests__/support/sqlite.ts";
 import { sessionMigrations } from "../store/migrations.ts";
 
 const MIGRATION_ID = "20261209-domain-storage-shape";
-
-// 只跑这一条：收尾那一步（删旧表 / 写结构版本 4）归 `legacy-tables`，那条有自己的用例；
-// 这里判的是「搬移本身」的行为，不该被别的离线迁移顺带改掉旧表。
-const onlyThisMigration = () => sessionMigrations().filter((migration) => migration.id === MIGRATION_ID);
 
 async function freshDatabase(): Promise<string> {
   const root = await makeRoot();
@@ -78,6 +73,15 @@ function rowCount(path: string, sql: string): number {
   }
 }
 
+function structureVersion(path: string): number {
+  const db = new DatabaseSync(path);
+  try {
+    return numberOf(db.prepare("PRAGMA user_version").get(), "user_version");
+  } finally {
+    db.close();
+  }
+}
+
 // 打开一份**上一版留下的库**：结构版本 3（4 = 已迁移，由「数据整理」收尾时写）。
 function stampLegacyStructureVersion(path: string): void {
   const db = new DatabaseSync(path);
@@ -100,28 +104,36 @@ async function open(path: string, warn?: (message: string) => void): Promise<Bac
   return backend;
 }
 
+async function close(backend: Backend): Promise<void> {
+  await backend.close();
+}
+
 describe("域存储换形状的搬移", () => {
-  test("打开库只做结构对齐 + 一条待办 warn，旧数据一行都不动", async () => {
+  test("打开库就搬：新形状能读到全部域数据，旧表行不删、结构版本仍是 3，待办只剩会话级", async () => {
     const path = await freshDatabase();
     seedLegacyShape(path);
     stampLegacyStructureVersion(path);
     const warnings: string[] = [];
     const backend = await open(path, (message) => warnings.push(message));
     try {
-      // 结构对齐建了新表（`units` / `unit_globals` 在 catalog 里），域表一张都没建。
+      // 结构对齐建了新表，域迁移把旧行搬了进来（storage 域 open 之前就已就位）。
       expect(tableExists(path, "units")).toBe(true);
       expect(tableExists(path, "unit_globals")).toBe(true);
-      expect(tableExists(path, "u_workspace_workspaces")).toBe(false);
-      // 旧数据留在旧表里（打开路径不搬）。
+      expect(tableExists(path, "u_workspace_workspaces")).toBe(true);
+      expect(await backend.storage.listDomainRecords("workspace", ["workspaces"])).toHaveLength(1);
+      expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({ migrated: true });
+      expect(await backend.storage.readUnitVersion("workspace")).toBe(2);
+      // 旧表行一行没动：删旧表是「数据整理」收尾那一步的事。
       expect(rowCount(path, "SELECT count(*) AS n FROM t_storage_records")).toBe(3);
-      expect(await backend.storage.listDomainRecords("nothing", [])).toEqual([]);
-      // 一条 warn 指路（文案归打开路径，见 designs/20261209-结构迁移与版本 的边界：
-      // 「打开库只 warn 不搬家」「文案要指路、不带技术 id」）。
+      expect(structureVersion(path), "打开不改写结构版本").toBe(3);
+      // 待办 warn 只剩会话级那几项（域迁移已在打开路径上跑完）。
       const pending = warnings.filter((message) => message.includes("数据迁移待执行"));
       expect(pending).toHaveLength(1);
       expect(pending[0]).toContain("会话管理 → 数据整理");
+      const offline = sessionMigrations().filter((migration) => migration.offline === true);
+      expect(pending[0]).toContain(String(offline.length));
     } finally {
-      await backend.close();
+      await close(backend);
     }
   });
 
@@ -130,9 +142,6 @@ describe("域存储换形状的搬移", () => {
     seedLegacyShape(path);
     const backend = await open(path);
     try {
-      const executed = await runOfflineMigrations(backend.database, onlyThisMigration());
-      expect(executed).toContain(MIGRATION_ID);
-
       // 域记录：条数不变、内容原样。
       const workspaces = await backend.storage.listDomainRecords("workspace", ["workspaces"]);
       expect(workspaces).toEqual([
@@ -156,21 +165,26 @@ describe("域存储换形状的搬移", () => {
 
       // 旧表不删（删旧表是收口那一步的事）：搬完之后旧行还在原处。
       expect(rowCount(path, "SELECT count(*) AS n FROM t_storage_records")).toBe(3);
+    } finally {
+      await close(backend);
+    }
 
-      // 幂等：抹掉账本再跑一次，记录数不变（每一条都是「旧里有的、新里没有的才补」）。
-      const db = new DatabaseSync(path);
-      try {
-        db.prepare("DELETE FROM t_schema_migrations WHERE f_id = ?").run(MIGRATION_ID);
-      } finally {
-        db.close();
-      }
-      expect(await runOfflineMigrations(backend.database, onlyThisMigration())).toContain(MIGRATION_ID);
-      expect(await backend.storage.listDomainRecords("workspace", ["workspaces"])).toHaveLength(1);
-      expect(await backend.storage.listDomainRecords("schedule", ["tasks"])).toHaveLength(1);
+    // 幂等：抹掉账本再打开一次（等价于「中断后再次打开」），记录数不变
+    // （每一条都是「旧里有的、新里没有的才补」）。
+    const db = new DatabaseSync(path);
+    try {
+      db.prepare("DELETE FROM t_schema_migrations WHERE f_id = ?").run(MIGRATION_ID);
+    } finally {
+      db.close();
+    }
+    const again = await open(path);
+    try {
+      expect(await again.storage.listDomainRecords("workspace", ["workspaces"])).toHaveLength(1);
+      expect(await again.storage.listDomainRecords("schedule", ["tasks"])).toHaveLength(1);
       expect(rowCount(path, "SELECT count(*) AS n FROM u_workspace_workspaces")).toBe(1);
       expect(rowCount(path, "SELECT count(*) AS n FROM u_session_projcache_sessions")).toBe(1);
     } finally {
-      await backend.close();
+      await close(again);
     }
   });
 });
