@@ -750,7 +750,7 @@ export async function generateContracts(
       }
       // E：上游事件（`interface Events` 的投影）。**上游的事件也是上游面**，所以生成；
       // 我们自己加的事件走 `_internal/events.ts`。
-      if (parsed !== undefined) {
+      if (parsed !== undefined && domainEntry?.noEvents !== true) {
         const events = eventsOf(parsed);
         if (events.length > 0) {
           // **一上游包一文件**：一个 owner 接多个上游包时，合并成一个 `events.ts` 就看不出

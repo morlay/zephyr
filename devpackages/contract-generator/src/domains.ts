@@ -56,6 +56,13 @@ export interface DomainEntry {
    */
   readonly noBrand?: true;
   /**
+   * **不产 `*.events.ts`**。
+   *
+   * 用在「事件参数带 `node:` 内置类型」的域：那种事件属宿主面，投影到契约面（两端共用）会让浏览器半
+   * 也去引 `node:http`（判据「前后端友好」）。本仓这类事件的消费方都在宿主侧，包根/`server` 自己转出。
+   */
+  readonly noEvents?: true;
+  /**
    * `Context` 键 → **强制退回索引访问形态**的成员名。
    *
    * 用在「抄不到可用签名」的那一类：签名的泛型约束依赖**别的上游包**的 declaration merging，
@@ -337,7 +344,9 @@ export const DOMAINS: readonly DomainEntry[] = [
   // 恒放行的 `RemoteAccessDefault` 该 `extends` 这份契约，而不是另立一个手写面。
   { upstream: "@deepseek-ai/dsh-api-remote-access", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-api-remotes", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-connection", owner: "@morlay/zephyr-app" },
+  // `noEvents`：`connection/request` 的载荷是 `node:http` 的 `IncomingMessage` / `ServerResponse`（宿主面），
+  // 投影到契约面会让浏览器半引到 `node:http`。这一域的事件只在宿主侧消费。
+  { upstream: "@deepseek-ai/dsh-client-connection", owner: "@morlay/zephyr-app", noEvents: true },
   { upstream: "@deepseek-ai/dsh-client-locale", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-client-resources", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-client-shortcuts", owner: "@morlay/zephyr-app" },
