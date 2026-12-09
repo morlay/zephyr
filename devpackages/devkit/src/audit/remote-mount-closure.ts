@@ -67,6 +67,8 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
     "上游 session-controller / ui-deliverables / ui-chat / ui-plan / ui-model-selection 的 `inject: [..., 'remote.session']`",
   workspace: "上游 ClientWorkspaceModel 与我们的 workspace-controller（remote.workspace）",
   terminal: "我们的终端消费方（remote.terminal.attach）",
+  fileReferences:
+    "上游 ui-reference（`inject: ['remote.fileReferences']` + `ctx.remote.fileReferences.list(...)`：`client/index.ts:57` / `:109`；挂载在 dsh-conversation 的 `file-references.mount.ts`）",
 };
 
 /**
