@@ -12,7 +12,12 @@ import {
   TrajectorySlot,
   WorkflowRunSlot,
 } from "./conversation/index.ts";
-import { CommandUiSlot, InputTriggerSlot, ReferenceSlot } from "./input/index.ts";
+import {
+  CommandUiSlot,
+  FileReferencesGroupMount,
+  InputTriggerSlot,
+  ReferenceSlot,
+} from "./input/index.ts";
 import { SessionLayout } from "./session-layout.ts";
 import { SessionStatusSlots } from "./session-status-slots.ts";
 
@@ -47,5 +52,9 @@ export const provideSessionInputSlots = provide([
   InputTriggerSlot,
   // 命令 UI 行：`static inject` 的头一项是 `inputTriggers`，所以排在触发器之后。
   CommandUiSlot,
+  // `@` 菜单的两个 remote 组（文件候选 / 会话候选）里，会话那一组的挂载在 `provideSessions()`
+  // （`SessionReferenceEndpointClient`），文件那一组归这里——谁消费谁让它存在：消费者是同目录的
+  // `ReferenceSlot`（上游 `ui-reference` 读 `ctx.remote.fileReferences.list`）。
+  FileReferencesGroupMount,
   ReferenceSlot,
 ]);
