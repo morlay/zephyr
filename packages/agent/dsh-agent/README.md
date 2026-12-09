@@ -1,10 +1,10 @@
 # @morlay/dsh-agent
 
-agent 的运行时骨架：会话与 agent 的注册表、LLM 调用、系统提示词、工具注册表和 agent loop。
+agent 的运行时骨架：会话与 agent 的注册表、LLM 调用、系统提示词与工具注册表（agent loop 在 `@morlay/dsh-agent-loop`）。
 
 ## 用法
 
-- 导出：`AgentDirectory` / `Llm` / `SystemPrompt` / `ToolRegistry` / `AgentLoop` / `AgentDefaultModel` / `LaunchEnvironment` 七个契约与各自的默认实现。
+- 导出：`Agents`（默认实现 `AgentDirectoryDefault`）/ `Llm` / `SystemPrompt` / `Tools`（默认实现 `ToolRegistryDefault`）/ `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory` 七个契约与各自的默认实现。
 - 装配：`provideAgent()`（包根，含 `TimerDefault`）；其余域从这里取契约，不复制实现。
 - `WorkingDirectory.defaultDirectory`（新会话的起始目录）不给时取 `AppEnv.defaultWorkingDirectory`：
   环境事实只有一个来源，装配面要另给值就 `configure(WorkingDirectoryDefault, { defaultDirectory })`。

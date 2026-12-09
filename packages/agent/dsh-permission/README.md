@@ -4,7 +4,7 @@
 
 ## 用法
 
-- 导出（包根，**宿主面**）：`Permission` / `Approval` / `UserQuestions` 三个契约与默认实现、`PermissionMode`。
+- 导出（包根，**宿主面**）：`PermissionPresets` / `Approval` / `UserQuestions` 三个契约与默认实现、`PermissionMode`。
 - 装配（宿主）：`providePermission()`（默认档位 `workspace-write`）或 `providePermissionFor(mode)`，都从 `./server` 取。
 - 模型面向的 `ask_user_question` 工具行单独装：`provideAskUserTool()`（`./server`，per-agent）。它读本包
   `userQuestions` 队列的 `ask`，所以那个队列也要装（`providePermission*` 已含）。

@@ -17,8 +17,8 @@ await generateTypert({
 ```
 
 声明树（`target/dts`）由本包**直接依赖** `@local/dts-prepare` 自己确保：缺省从 `cwd` 找
-仓库根、`ensureWorkspaceDts()` 等声明树就绪、再取 `<root>/target/dts`——与 tsdown 构建
-（`repoRootOf(cwd) → ensureWorkspaceDts → dtsRootOf`）同一条流程。调用方不需要先跑单独的 dts 子命令，
+仓库根、`ensureWorkspaceDts()` 等声明树就绪、再取 `<root>/target/dts`——与 `devkit build` 的构建期
+声明（`repoRootOf(cwd) → ensureWorkspaceDts → dtsRootOf`）同一条流程。调用方不需要先跑单独的 dts 子命令，
 也不自己判断声明树在不在；`dtsRoot` 只在对照某一份已生成的声明树或测试里显式传入。
 
 产物三件：`lib/typert.host.ts`（宿主面 TYPERT）、`lib/typert.client.ts`（client 面，双面包才有）、

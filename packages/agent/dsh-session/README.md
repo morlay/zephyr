@@ -1,11 +1,11 @@
 # @morlay/dsh-session
 
 会话的**数据面**：存储、投影、查询、token 计量的契约与默认实现，外加 `session/*` 的两端契约与测试支撑。
-本包没有 `./ui` 面：会话界面不属本包。
+`./ui` 面只有端点的客户端形态：会话界面不属本包。
 
 ## 用法
 
-- 契约（`@Injectable() abstract class`）：`SessionStore` / `SessionProjectionStore` /
+- 契约（`@Injectable() abstract class`）：`SessionData` / `SessionProjections` /
   `SessionQuery` / `SessionProjectionCache` / `TokenMeter`；实现在同目录的 `*Default`。
   持久化的契约与实现**不在本包**：用 `@morlay/dsh-session-persistence`。
 - 装配（宿主半，`./server`）：`provideSession` / `provideSessionProjection` /
@@ -20,7 +20,7 @@ bootstrapApplication({ providers: [...provideSession(), ...provideSessionProject
 
 ## 边界
 
-- **没有 `./ui` 面**：数据面不持有任何浏览器半的实现。
+- **`./ui` 面只有端点的客户端形态**（`session.endpoint.client.ts`）：数据面不持有会话界面的实现。
 
 ## 设计
 

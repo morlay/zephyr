@@ -25,7 +25,7 @@
 ## 契约成员逐条投影，并带覆盖守卫
 
 `abstract class` 逐条声明，成员类型直接取上游实例（`abstract x(): Upstream["x"]`），文件末尾一行
-`AssertCovered<上游实例, 本契约>`——它把「上游有、契约没列」变成编译错误。上游同名符号的处置：
+`AssertCoveredStrict<上游实例, 本契约>`——它把「上游有、契约没列」变成编译错误。上游同名符号的处置：
 
 1. 本地端口优先占名字（`TokenMeter` 是本地端口，上游同名类只在 `./server` 面出）；
 2. 上游的值类型按「结果 / 输入」语义改名（`SandboxPolicy.resolve()` 的结果叫 `ResolvedSandboxPolicy`），不用 `Upstream` 前缀这类实现词；

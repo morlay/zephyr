@@ -38,14 +38,16 @@ clean-dist:
 fmt:
     pnpm exec oxfmt .
 
-# 静态检查：oxlint 单进程扫全仓（含 type-aware 规则；`.oxlintrc.json` 的 ignorePatterns 已排除 `vendor/**`）。
+# 静态检查：oxlint 单进程扫全仓（含 type-aware 规则；配置在 `devpackages/devkit/src/lint/`，
+# 其中 `rules/base.ts` 的 ignorePatterns 已排除 `vendor/**`）。
 # 格式（`oxfmt --check`）不进这道门：它是提交前的本地习惯。
 lint *args=".":
     TSRS_FAST=1 pnpm exec oxlint {{ args }}
 
 # 结构性判据（面边界 / 面入口 / 值边 / 前后端友好 / 唯一化 / 声明未用 / 扩展边界 / 部署值 …）：有违规退出 1。
-# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`，42 个）+ 6 类全仓扫描（文档引用 / 部署值 / 目录名 /
-# repository 字段 / 测试夹具 / 端点三面的文件名）；`vendor/**`、`devpackages/**`、`apps/**` 不进逐包扫描。
+# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`，43 个）+ 7 类全仓扫描（文档引用 / 部署值 / 目录名 /
+# repository 字段 / 测试夹具 / 端点三面的文件名 / remote 组的读挂闭合）；`vendor/**`、`devpackages/**`、`apps/**`
+# 不进逐包扫描。
 # 逐条范围见 devpackages/devkit/.agents/standards/how-to-verify.md 的「范围」一节。
 # `--filter <包>` 目前只透传给汇总器、不缩小扫描；要单包跑进包目录直接执行 audit/package-audit.ts。
 audit *args:

@@ -21,7 +21,7 @@ await bootstrapClient({ providers: [...provideClientChain(), ...provideConversat
 ```
 
 - 每个域导出一个 `provideXxx(...features)`；外部只调它，不手写 provider 清单。
-- 契约 + `XxxDefault`：宿主面见 `src/{web,api-gateway,app-env,connection,remote,remote-access,typert}/`，浏览器链见 `src/client/<domain>/`。
+- 契约 + `XxxDefault`：宿主面见 `src/*.service.ts`（契约在 `src/contract/`），浏览器链见 `src/ui/`。
 - 路径全部来自 `AppEnv` 契约（`dataDir` / `profileDir` / `defaultWorkingDirectory` / `profileManifest` / `cacheDir`），不读环境变量、不向上找目录。
   它是**装配方必须给的**（`provideAppEnv(configure(AppEnvDefault, {...}))`）；`process.cwd()` 只在 `AppEnvDefault` 的构造里出现一次，
   其余代码一律读 `AppEnv` 给的派生值。
@@ -51,7 +51,7 @@ await bootstrapClient({ providers: [...provideClientChain(), ...provideConversat
 | `DevHmr`       | `install({ restart })`（「忙不忙」由 `IdleGuard` 汇总，不在这里传）        | 开发运行时的 `ServerHmr`              | 不装                                                   |
 | `IdleGuard`    | `isIdle()`（**多值**令牌）                                                 | 各域自己装（`dsh-agent` / `dsh-job`） | 不装                                                   |
 
-`ClientAssets` 的两端分在两头：dev 实现要 vite（构建链，在开发运行时那个包），prod 实现 `StaticClientAssets` 只投文件（在本包，见 `src/client-assets/`）。
+`ClientAssets` 的两端分在两头：dev 实现要 vite（构建链，在开发运行时那个包），prod 实现 `StaticClientAssets` 只投文件（在本包，见 `src/static-client-assets.service.ts`）。
 
 ## 装配顺序（client 半）
 
@@ -70,7 +70,7 @@ ConfigForms（必需前置：SettingsHost 或 ConfigFormsInMemory）
 - **链之后必须紧跟** `provideTheme()` 再 `provideLayout()`；两者都不在链里，漏了会缺渲染面（`Layout` 契约）。
 - **`configForms` 不在链里**：cordis store 里一个名字只能有一个提供者，链里塞空实现等于让装配面再也装不进真实现。缺它是编译期错误（`Locale` / `Theme` 的必需注入）。
 - **`Slots` 在 `Resources` / `Access` 之前**：`SlotContribution.onInit` 里就要 `slots.effect`。
-- 测试里要一个不抛的配置面时用 `ConfigFormsInMemory`（从 `@morlay/zephyr-app/client` 出），它**不注册任何真设置**，只保证 `get()` 不炸。
+- 测试里要一个不抛的配置面时用 `ConfigFormsInMemory`（从 `@morlay/zephyr-app/ui` 出），它**不注册任何真设置**，只保证 `get()` 不炸。
 
 ## 观测点
 
@@ -90,6 +90,6 @@ pnpm exec oxlint packages/zephyr/zephyr-app/src   # type-aware，含 typeCheck
 两条端到端用例是主判据：
 
 - 宿主：`src/__tests__/api-gateway.spec.ts`（真 http + 真 WebSocket 升级）；
-- 浏览器：`src/client/__tests__/render.smoke.spec.ts`（happy-dom 里装官方链 → layout 注册 `root` → mount 出 AppFrame）。
+- 浏览器：`src/ui/__tests__/render.smoke.spec.dom.ts`（happy-dom 里装官方链 → layout 注册 `root` → mount 出 AppFrame）。
 
 `src/__tests__/dev-deps-absent.spec.ts` 守着「运行时不带开发态」。

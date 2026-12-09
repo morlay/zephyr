@@ -13,8 +13,8 @@
 
 ## 根因
 
-1. 上游 `RuntimeContextProjection`（`vendor/deepseek-harness/packages/core/agent-loop/src/runtime-context.ts:145-154`）
-   把 `ctx.on('session/event', …)` 挂在 **agent scope** 上（`agent.ts:149` 的 `this.ctx = this.scope.ctx`）。
+1. 上游 `RuntimeContextProjection`（`vendor/deepseek-harness/packages/core/agent-loop/src/runtime-context.ts:57`）
+   把 `ctx.on('session/event', …)` 挂在 **agent scope** 上（`agent.ts:147` 的 `this.ctx = this.scope.ctx`）。
 2. `session.append` 经 `entry.emitCtx` 派发（`core/session/src/index.ts:915`），而 `emitCtx` 是**会话存储实例的
    ctx**（同文件 `:1337`）——本仓的 `provideSession()` 是根上的一行。
 3. cordis 的事件**只向上流**：`scopeTarget` 的 filter 只放行「tag 是 dispatch key 或其祖先」的监听器

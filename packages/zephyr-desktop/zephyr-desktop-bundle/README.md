@@ -33,8 +33,8 @@ export default {
 打包时还会写一个 `bootstrap.mjs`（`main` 的第一跳）：Finder 启动没有环境变量，而 `userData` 只能在 ready
 之前设——启动器在那一刻算出部署值交给壳。
 
-宿主的那一份**不在 electron-builder 的清单里**：打包之后把 `<outputDir>` **整份复制**到
-`Contents/Resources/runtime`（`cp` 带 `verbatimSymlinks`：pnpm 的相对链原样保留，不会被解析成指向构建机的绝对路径）。
+宿主的那一份**不在 electron-builder 的清单里**：打包之后由 `PackagerDefault` 装进 `Contents/Resources/runtime`——`client_modules/` 与 `src/`
+（`cp` 带 `verbatimSymlinks`：pnpm 的相对链原样保留，不会被解析成指向构建机的绝对路径）、`bootstrap.mjs` 与 `package.json`，闭包 `deploy` 到暂存目录再 `rename` 进来。
 它本来就是自包含的一份应用（`bootstrap.mjs` / `client_modules/` / 闭包 / `src/server.ts` / 清单），再 deploy 一次只会让两处产物分叉。
 
 打完会跑一次**打包期冒烟**（`src/runtime-smoke.ts`）：`node_modules/@morlay/*` 的 symlink 允许（pnpm 的

@@ -57,7 +57,7 @@ _避免使用_：重生成、regenerate
 ### 服务面
 
 **会话管理组（sessionAdmin）**：
-一组端点（`rows` / `delete` / `bulkDelete` / `export` / `exportMany` / `import` / `importMany` / `organize` / `consistency` / `locate` / `repair` / `usage`），由本包的宿主半实现，对话管理页只用它；归档与取消归档仍委托工作区面。浏览器半经 remote 调用——不直读库表。
+一组端点（`rows` / `delete` / `bulkDelete` / `export` / `exportMany` / `import` / `importMany` / `organize` / `cancel` / `consistency` / `locate` / `repair` / `usage`），由本包的宿主半实现，对话管理页只用它；归档与取消归档仍委托工作区面。浏览器半经 remote 调用——不直读库表。
 _避免使用_：管理接口、后台任务
 
 **归档集（archive set）**：

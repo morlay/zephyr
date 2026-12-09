@@ -25,8 +25,8 @@
 - **可判定的四条**：`document.getElementById("root")` 非空且 `innerHTML` 非空；运行期 `console.error` 为零；
   `Debugger.diagnostics().rows` 的每一行都是 `started`；`dispose` 后不留临时数据根。
 - **端口与数据根由用例给**：`PORT=0`（内核分配），数据根用 `appEnv` 夹具（[`createTestingAppEnv`](../../packages/zephyr/zephyr-app/src/testing/fixtures.ts)，落在 `.tmp/` 下并在用例结束时删掉）。
-- **happy-dom 的缺口补桩，并写明是环境缺口**：`document.fonts` 缺失要让上游输入条能挂载，桩代码在
-  `beforeEach` 里、注释说明「真浏览器有、这里没有」。
+- **happy-dom 的缺口补桩，并写明是环境缺口**：`document.fonts` 缺失要让上游输入条能挂载，桩放在包级 `test`
+  的 `{ auto: true }` fixture 里（不写 `beforeEach`），注释说明「真浏览器有、这里没有」。
 - **收尾给足预算**：`dispose` 用 `Promise.race` 兜底 10s，用例显式给 `{ timeout: 90_000 }`；否则一个卡住的行会把
   整轮测试拖成超时。
 

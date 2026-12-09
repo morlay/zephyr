@@ -41,8 +41,8 @@
 | 层          | 放什么                                                                                                                                                                                                  | 不该有                                                       |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `endpoint/` | **接口定义**：`@RemoteGroup({ name })` 契约类、请求/应答类型、组名函数                                                                                                                                  | 实现、`$mount`、UI                                           |
-| `server/`   | **host 侧实现**：`extends <Endpoint>` 的实现 + `registerRemoteGroup(实现)` + 端点服务（`*EndpointDefault`）                                                                                        | client 形态、UI                                              |
-| `ui/`       | ① **客户端形态**：`@RemoteClient() class <Xxx>EndpointClient extends <Endpoint>`——消费端点、转成 client，**在 `onInit` 里 `$mount(remoteDescriptorsOf(<Endpoint>))`**；② **本组 UI 组件/槽位**，只消费① | 契约（`*.contract.ts` 归 `endpoint`）、只做挂载的 binding 类 |
+| `server/`   | **host 侧实现**：`extends <Endpoint>` 的实现（类上标 `@RemoteGroup()`）+ 端点服务（`*EndpointDefault`），**不写注册**（归装配入口）                                                                                        | client 形态、UI                                              |
+| `ui/`       | ① **客户端形态**：`@RemoteClientDecorator() class <Xxx>EndpointClient extends <Endpoint>`——消费端点、转成 client，**在 `onInit` 里 `$mount(remoteDescriptorsOf(<Endpoint>))`**；② **本组 UI 组件/槽位**，只消费① | 契约（`*.contract.ts` 归 `contract` 面）、只做挂载的 binding 类 |
 
 **上层（对话域）二次组装**：把各组的 `ui/` 拼起来，定义它自己的组装层契约（`ui-session` / `ui-conversation` …）；
 它不定义别组的端点契约、不实现别组的 host。
@@ -50,11 +50,12 @@
 判据：
 
 - **没有 `*.binding.ts` / `*mount.ts` 这种「只做 `$mount`」的类**——挂载是客户端形态自己的 `onInit`；
-- **`ui/` 里没有 `*.contract.ts`**——契约在 `endpoint/`；
+- **`ui/` 里没有 `*.contract.ts`**——契约在 `contract/` 面（`@Injectable() abstract class` 与值令牌）；
 - **`endpoint/` 里没有实现**（`extends` 别的类、`registerRemoteGroup`、`inject` 业务服务都不该出现）；
-- **`server/` 里没有 `@RemoteClient()`**——那是客户端形态；
-- 判据可查：`rg -l 'RemoteClient' <pkg>/src/server`、`rg -l 'extends .*Endpoint' <pkg>/src/ui | xargs rg -L 'RemoteClient'`、
-  `rg -l 'binding\.ts|mount\.ts' <pkg>/src/ui`。
+- **`server/` 里没有 `@RemoteClientDecorator()`**——那是客户端形态；
+- **`server/` 里不写 `registerRemoteGroup`**——注册归装配入口（`provideRemoteGroups()` 的 `RemoteGroupsHost` 遍历 `@RemoteGroup` 实例）；
+- 判据可查：`rg -l 'RemoteClientDecorator' <pkg>/src/server`、`rg -l 'extends .*Endpoint' <pkg>/src/ui | xargs rg -L 'RemoteClientDecorator'`、
+  `rg -l 'binding\.ts|mount\.ts' <pkg>/src/ui`、`rg -n 'registerRemoteGroup' <pkg>/src/server`。
 
 ## 换上游抽象
 
@@ -74,17 +75,18 @@
 
 ## 面边界
 
-包内四个面：`root`（包根的 `index.ts` 与同目录的一文件一类型）、`server`、`ui`、共享面
-（`contract` / `endpoint`）。越界由 [`package-audit.ts`](../../devpackages/devkit/src/audit/package-audit.ts) 判：
+包内的面：`root`（包根的 `index.ts` 与同目录的一文件一类型）、`server`、`ui`、`client`（上游 client 包的适配）、
+`compat`，以及共享面（`contract` / `endpoint`）。矩阵的唯一 truth 是
+[`rules.ts` 的 `FACE_EDGES`](../../devpackages/devkit/src/audit/rules.ts)，越界由
+[`package-audit.ts`](../../devpackages/devkit/src/audit/package-audit.ts) 判：
 
-| **import 方** → **被 import 方** | 允许                                              | 判据（越界即红）                             |
-| ------------------------------- | --------------------------------------------------- | -------------------------------------------- |
-| `ui` → `server`                | 不许                                                | `ui→host`                                    |
-| `ui` → `root`                  | 只许类型与纯函数，不许 `*.service.ts` / `*.host.ts` | `ui→host`（按目标文件名判）                  |
-| `server` → `ui`                | 不许                                                | `server→ui`                                  |
-| `root` → `ui`                  | 不许                                                | `root→ui`                                    |
-| `contract` / `endpoint` → 任意 | 只许类型与纯值                                      | 审计跳过共享面；靠 `just build` 与包层规范守 |
-
+| 从 ＼ 到                   | 面内 `./` | `contract` | `endpoint` | `server` | 包根         |
+| -------------------------- | --------- | ---------- | ---------- | -------- | ------------ |
+| `ui` / `client` / `compat` | ✓         | ✓          | ✓          | ✗        | ✗            |
+| `endpoint`                 | ✓         | ✓          | ✓          | ✗        | ✗            |
+| `contract`                 | ✓         | ✓          | ✗          | ✗        | ✗            |
+| `server`                   | ✓         | ✓          | ✓          | ✓        | ✓            |
+| 包根                       | ✓         | ✓          | ✓          | ✓        | —（**唯独不许 `ui`**） |
 
 - **`root ↔ server` 双向都允许**（这是唯一双向通的一对面）：
   包根要列 `server/` 的端点实现与注册行（装配清单就在包根），`server/` 的端点实现要读包根的服务实现。
@@ -94,7 +96,7 @@
 - **判据只覆盖生产代码**：`__tests__` 不参与面边界（测试装整个应用是正当的）。
 - **装配面只写清单**：`apps/zephyr-custom` 的 `providers: [...]` 与 `zephyr.config.ts`；生命周期归
   `@morlay/zephyr-cli`。判据：`just custom build` 能构建 + 清单评审（apps 不设测试门禁）。
-- **浏览器半不引宿主专属的包根**：包根若只出宿主面（例：permission 的包根带三个宿主 service，远端身份在它的 `./endpoint`），浏览器半只引它的 `./contract` / `./endpoint`。`@morlay/zephyr` 的包根两端共用（DSL 与装配内核是同一份，浏览器里 cordis 是合法运行期），框架的浏览器面与类型断言工具是 `@morlay/zephyr-app/client`——这两者的用法按[框架层设计](../../packages/zephyr/.agents/designs/20261113-框架层.md)。
+- **浏览器半不引宿主专属的包根**：包根若只出宿主面（例：permission 的包根带三个宿主 service，远端身份在它的 `./endpoint`），浏览器半只引它的 `./contract` / `./endpoint`。`@morlay/zephyr` 的包根两端共用（DSL 与装配内核是同一份，浏览器里 cordis 是合法运行期），框架的浏览器面是 `@morlay/zephyr-app/ui`（类型断言工具 `AssertWireFace` 从 `@morlay/zephyr-app` 包根与 `/ui` 都出）——这两者的用法按[框架层设计](../../packages/zephyr/.agents/designs/20261113-框架层.md)。
   判据：`grep -rn 'from "@morlay/dsh-permission"' packages/*/*/src/ui packages/*/*/src/client` 去测试后为 0（引一次就把三个宿主 service 拖进前端 bundle）；这些面里 `from "node:` 也为 0。
 
 ## 依赖声明

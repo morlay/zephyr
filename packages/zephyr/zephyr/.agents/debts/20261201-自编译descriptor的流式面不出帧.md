@@ -1,7 +1,7 @@
 # `remoteDescriptorsOf(<Endpoint>)` 的流式面拿不到首帧
 
 状态：未销账——修法与判据都清楚，代价超本轮；本轮只把线索收窄到「descriptor 少一个字段」。
-位置：`packages/zephyr/zephyr-app/src/remote/decorators.ts` 的 `remoteDescriptorsOf`（descriptor 编译）与 `Remote.$mount` 出来的 `remote.<组>.<方法>()` 动态面。
+位置：`packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts` 的 `remoteDescriptorsOf`（descriptor 编译）与 `Remote.$mount` 出来的 `remote.<组>.<方法>()` 动态面。
 
 **现象**
 
@@ -13,7 +13,7 @@
 
 **本轮收窄到的线索**
 
-上游 descriptor 契约（`vendor/deepseek-harness/packages/typert/protocol/src/types.ts` 的 `InvocationDescriptor`）里，流式方法的取消信号**不进 wire 参数**，而是声明成 `cancellation: { parameter: "signal" }`；host 侧按它 `args.push(signal)`（`packages/api/gateway/src/index.ts` 的 `prepareInvocation`）。我们的编译只做了「按 `handler.length - 1` 少算一个形参」，**没有产出 `cancellation`**——两边形状因此对不上。
+上游 descriptor 契约（`vendor/deepseek-harness/packages/typert/protocol/src/types.ts` 的 `InvocationDescriptor`）里，流式方法的取消信号**不进 wire 参数**，而是声明成 `cancellation: { parameter: "signal" }`；host 侧按它 `args.push(signal)`（`vendor/deepseek-harness/packages/api/gateway/src/index.ts` 的 `prepareInvocation`）。我们的编译只做了「按 `handler.length - 1` 少算一个形参」，**没有产出 `cancellation`**——两边形状因此对不上。
 
 **触发条件**
 

@@ -88,9 +88,9 @@ export class PanelContribution extends SlotContribution {
 - `own()` 收的是**撤销函数**（一般就是注册表 `register` 的返回值）；`onDispose` 时**逆序**跑（后登记的先撤），且只跑一次（重复 `onDispose` 幂等）。同一个 disposer 传两次**不去重**——调用方自己负责。
 - **子类 override `onDispose` 必须 `super.onDispose()`**：不然基类 own 住的那批静默不回滚，症状还是 `already registered`。
 - `@Slot` 声明里的贡献（`root` / `scope` / `register` / `registerFactory`）由基类自己 own，不用手写。
-- **`locale` 面同样可撤销**：`installLocale` 返回撤销函数（`own()` 记账），所以同一行重挂不会再撞 boot-once；「第二条 locale 行」仍然抛（同一时刻只装一套字典）。判据 `packages/zephyr/zephyr-app/src/client/renderer/__tests__/slot-own.spec.dom.ts`。
+- **`locale` 面同样可撤销**：`installLocale` 返回撤销函数（`own()` 记账），所以同一行重挂不会再撞 boot-once；「第二条 locale 行」仍然抛（同一时刻只装一套字典）。判据 `packages/zephyr/zephyr-app/src/ui/__tests__/slot-own.spec.dom.ts`。
 
-判据：`zephyr-app/src/client/renderer/__tests__/slot-own.spec.dom.ts`（挂载后有、卸载后干净、`own()` 逆序且幂等）。
+判据：`zephyr-app/src/ui/__tests__/slot-own.spec.dom.ts`（挂载后有、卸载后干净、`own()` 逆序且幂等）。
 
 ## 令牌
 
@@ -131,7 +131,7 @@ export class PanelContribution extends SlotContribution {
     发布、清单里没有以它为令牌的条目——**没有依赖边**，`inject(Token)` 只是把读法从 `ctx.get(name)` 换成
     类型面，**顺序仍靠清单行序**：消费者排在发布方之前，装配期报「没有提供者：<名字>」（`ctx.get(name)`
     时代是 `onInit` 里读不到——同一个前提，只是报错更早、更指得出是谁）。
-    例：`sidebarRightTabs`（值令牌，注册表由 `packages/agent/dsh-conversation/src/ui/shell/sidebar-right-slots.ts`
+    例：`sidebarRightTabs`（值令牌，注册表由 `packages/agent/dsh-conversation/src/ui/shell/index.ts` 的 `provideSessionShellSlots()`
     那行 `mount` 时发布，所以 `provideSessionShellSlots()` 里发布方排在消费行之前是**前提**）与 `fileDrag`
     （类令牌 `FileDragDefault`，清单里就是一行，排哪都行）。
     与上一条是同一件事的两面：上一条管「**晚于装配期**发布的不被采纳」，这一条管「**装配期内但晚于消费者**
@@ -156,17 +156,14 @@ export class PanelContribution extends SlotContribution {
    读得到根上发布的服务，也读得到这个 agent 自己那层——这正是「scope 上按调用方读」那件事，
    而单行装配没有清单可以让它 `inject`。判成正当：名字来自 `tokenMetaOf(provider).name`（同一个 home），
    不是手写字符串。
-4. `zephyr-app/src/connection/connection.service.ts`（`ctx.get("connection", false)` 与
-   `ctx.inject(["connection"], (scoped) => scoped.get("connection", false))`）—— **晚绑定 + 要上游实例本身**：
-   上游是函数插件（`apply` 里 `new HostConnectionService(...)` 再 `ctx.provide`），发布的时刻在
-   `mount` 返回之后（实测立刻读是 `undefined`），而 `inject` 的填充期**早于**它；并且这里要的是那个
-   **上游实例**（给它的 `generation` 装兜底 observable、拿它的共享 fetch 分派器），不是我们的契约面——
-   `inject.optional(Connection)` 两件都做不到（拿到的是契约代理，且那时还没有）。
+4. ~~`zephyr-app/src/connection.service.ts` 按名读 `connection`~~ —— **已退场**：宿主那一行现在显式 `new` 上游实现、
+   从 `mount` 的返回值取实例（`hostConnectionOf`），既不 `ctx.get("connection")` 也不 `inject(["connection"])`，
+   所以这一条不再是例外；同一个上游协议名的按名读只剩第 9 条那处占位检查。
 5. `configurable-sandbox/src/runtime-contexts.service.ts`（`current.ctx.get("approval", false)`）—— **别人的 scope**：
    `current.ctx` 是**上游 agent 的 ctx**（prompt 组装回调里拿到的那个），它的 `approval` 是上游在 agent 装配期发的；
-   我们的令牌绑不到别人的 ctx（`EventEmitter` / 字段注入都只能绑本行）。与第 4 条同类（晚绑定），只是作用域是 agent 而非应用根。
+   我们的令牌绑不到别人的 ctx（`EventEmitter` / 字段注入都只能绑本行）。同属晚绑定那一类，只是作用域是 agent 而非应用根。
    读回来只用一次（渲染审批上下文），改成 `inject` 需要上游在 prompt 组装面给出显式成员——那是上游改造，不现实。
-6. `zephyr-dev/src/http/serve.service.ts`（`ctx.get("connection", false)`）—— 同上（晚绑定），
+6. `zephyr-dev/src/http/serve.service.ts`（`ctx.get("zephyr-connection", false)`）—— 同上（晚绑定），
    而且读的是 **host 侧才有的** `authorizeIndex`（页面响应的准入），它不在「浏览器侧连接面」契约里。
 7. `zephyr-ui/src/client/schema-form/hints.ts` / `index.ts`（`ctx.root.reflect.get(SERVICE_NAME, false)`）
    —— **运行期自注册服务的探测**：本包是内联库、不是装配行，提示面由它在 `apply` 里 `reflect.provide`
@@ -178,17 +175,17 @@ export class PanelContribution extends SlotContribution {
    `inject` 的填充期只认同一个清单里的依赖边，跨 apply 求值只会拿到 `undefined` 且不再更新——症状是
    「传输层忙碌判据静默缺席」（mux 有在途调用时照样换树）。晚绑定读不进依赖图，所以这里按名字取。
    判据：`zephyr-dev/src/__tests__/server-hmr.spec.ts`「有在途调用时等着，空了才换树」。
-9. `zephyr-app/src/client/connection/connection.service.ts`（`ctx.get("connection", false)` 之后才 `ctx.provide`）
+9. `zephyr-app/src/ui/connection.service.ts`（`ctx.get("connection", false)` 之后才 `ctx.provide`）
    —— **发布前的占位检查**，不是「读服务来用」：`connection` 是上游按名字严格读的协议名，我们必须在根 ctx 上
    按这个名字发布；混合装配里宿主面先在时让位，否则重复注册直接抛。名字会不会被占取决于宿主装了什么，
    编译期不可知。与第 6 条同族（同一个上游协议名）。**没有用例**。
-10. `zephyr-app/src/client/remote/remote.service.ts`（`this.rowCtx?.get("client-scope-resolver", false)`）—— **三元环**：
+10. `zephyr-app/src/ui/remote.service.ts`（`this.rowCtx?.get("client-scope-resolver", false)`）—— **三元环**：
     `RemoteDefault` → `ClientScopeResolver` → `SessionControllerDefault` → `RemoteDefault`；写成 `inject`
     环上的 fiber 永远停在 pending（症状：客户端一个端点都不发）。晚绑定读不进依赖图。
-    判据：`client/remote/__tests__/answer-wait.spec.ts`（用 `ScopesStub` 当解析面）。
+    判据：`ui/__tests__/answer-wait.spec.ts`（用 `ScopesStub` 当解析面）。
 
-其中四处有用例守着：`api-gateway.spec.ts`（第 4 条）、`hints-injection.spec.ts`（第 7 条）、
-`server-hmr.spec.ts`（第 8 条）、`answer-wait.spec.ts`（第 10 条）；第 5、6、9 条没有用例。
+其中三处有用例守着：`hints-injection.spec.ts`（第 7 条）、`server-hmr.spec.ts`（第 8 条）、
+`answer-wait.spec.ts`（第 10 条）；第 5、6、9 条没有用例（`api-gateway.spec.ts` 守的是 `/api` 前缀与准入那一条链）。
 `serve.service.ts` 的准入那一段**也没有**用例——它只有一个调用点，改它时要自己验（浏览器 cookie 没下发时
 `/api/remote.mux` 的 upgrade 会被 401）。
 

@@ -37,15 +37,15 @@ pnpm exec devkit audit [--write]         # 逐包判据 + 根上汇总；--write
 
 结构性判据分两层。**逐包**：面边界、上游包唯一化、声明未用、扩展边界、类型纪律（契约面值边）。
 **全仓**（逐包扫描看不见别的包的 md、别的层的读点、别的包的目录名 / 夹具，所以挂在根汇总）：文档引用（死链 /
-裸路径）、部署值读点、目录名 = 包名去 scope、发布包 `repository` 一致、测试夹具全部入库。两层都是**空输入退出 1**，
-不让判据假绿。
+裸路径）、部署值读点、目录名 = 包名去 scope、发布包 `repository` 一致、测试夹具全部入库、端点三面的文件名 =
+组名 + 面后缀、`remote.<组>` 的读 ↔ 挂闭合。两层都是**空输入退出 1**，不让判据假绿。
 
 | 命令                   | 作用                                                   |
 | ---------------------- | ------------------------------------------------------ |
 | `devkit audit`         | 跑全部判据；任一判据有违规就让命令 exit 1              |
 | `devkit audit --write` | 同上，并把「声明未用」的依赖从各包 `package.json` 删掉 |
 
-判据口径在 `src/audit/rules.ts`，逐包扫描在 `src/audit/package-audit.ts`，全仓判据在 `src/audit/{docs,deploy,package-dirs,repository-fields,fixture-files}-scan.ts`（判据本体是同目录去掉 `-scan` 的那份：`docs-links.ts` / `deploy-values.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts`），汇总在 `src/audit/summarize.ts`；**判据口径只改 `rules.ts`**。
+判据口径在 `src/audit/rules.ts`，逐包扫描在 `src/audit/package-audit.ts`，全仓判据在 `src/audit/{docs,deploy,package-dirs,repository-fields,fixture-files,endpoint-names,remote-mount-closure}-scan.ts`（判据本体是同目录的 `docs-links.ts` / `deploy-values.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` / `remote-mount-closure.ts`），汇总在 `src/audit/summarize.ts`；**判据口径只改 `rules.ts`**。
 
 **没有豁免表，也没有数字基线**：判据只有「0 = 通过」一种形态。一处命中就说明代码该改——品牌铸造走上游 `brand.ts`、纯函数搬包根、令牌自声明 + 类型对齐守卫；存量债不许用基线或具名豁免合法化（这条口径来自「删光豁免表」的收口）。
 

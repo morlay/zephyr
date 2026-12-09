@@ -5,7 +5,7 @@
 ## 用法
 
 - 导出：`Compaction` 契约与 `CompactionBasic` 行。
-- 装配：`CompactionBasicModule`（压缩本身）与 `CommandCompactModule`（命令入口）。
+- 装配：`provideCompactionBasic`（压缩本身）与 `provideCommandCompact`（命令入口），都在包根。
 
 ## 设计
 
