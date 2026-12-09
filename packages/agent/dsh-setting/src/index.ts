@@ -8,6 +8,9 @@
 export * from "./setting.service.ts";
 // 整份文档读口的适配行（`SettingDocumentSource` → `SettingDefault` 的同一份文档）：装配面要装它。
 export * from "./setting-document.service.ts";
+// `modelController` 的适配行（上游 `@deepseek-ai/dsh-api-settings-controller` 的 `ModelController`）：
+// `models/*` 的端点行注入它转发，模型选择器读的就是它发布的模型目录。
+export * from "./model-controller.service.ts";
 export * from "./setting-loader.service.ts";
 // `setting-view.ts` 的读写原语（`effectiveValueOf` / `setPath` / `namespaceOf` …）：
 // 宿主侧的端点与别的域都用它们，是这一域公共词汇的一部分。

@@ -1,7 +1,7 @@
 import { provide } from "@morlay/zephyr";
 import { SettingEndpointDefault } from "./settings.endpoint.ts";
 import { ModelsEndpointRow } from "./models.endpoint.ts";
-import { SettingLoader } from "@morlay/dsh-setting";
+import { ModelControllerRow, SettingLoader } from "@morlay/dsh-setting";
 import { SettingSchema } from "@morlay/zephyr-app";
 import { SettingDefault, SettingDocumentDefault } from "@morlay/dsh-setting";
 
@@ -22,8 +22,11 @@ export const provideSetting = provide([
   // 配置文档的 wire 面（`settings/*` 与 `credentials/*` 两组都在这份上游 descriptor 里，
   // 绑定归契约 `endpoint/settings.endpoint.ts`；这一行只声明「组名从契约继承」）。
   SettingEndpointDefault,
-  // `models/*` 的 wire 面（同一份上游产物 `dsh-api-settings-controller` 的第三组）。本仓没有装那个上游
-  // 控制器，所以这一行只做「有行 + 显式报错」：调 `models/catalog` 得到一条指名道姓的错误，
-  // 而不是一个没人应答的 404（见 `models.endpoint.ts` 的 `face()`）。
+  // `models/*` 的 wire 面（同一份上游产物 `dsh-api-settings-controller` 的第三组）。
+  //
+  // 两行缺一不可，且**顺序是依赖边**：适配行先发布 `modelController`（模型目录的实现），端点行再注入
+  // 它把 `models/*` 接上 wire。上游那个控制器必须装成一行——不装的话这一组只有 404，装配期看不出来。
+  // 上游按名字读 `llm` / `agentDefaultModel`：这两行属 agent 域，装配面要排在 `provideSetting()` 之前。
+  ModelControllerRow,
   ModelsEndpointRow,
 ]);
