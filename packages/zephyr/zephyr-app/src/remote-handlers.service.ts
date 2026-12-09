@@ -12,12 +12,30 @@ import { inject, Injectable, Logger, type OnDispose, type OnInit } from "@morlay
 import { Connection } from "@morlay/zephyr-app/contract";
 import { failureOf } from "@morlay/zephyr-app/contract";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
+import { isTracer, Tracer, type TaskSpan } from "@morlay/zephyr-log";
 import {
   RemoteHandlers,
   type RemoteEventListener,
   type RemoteHandler,
   type RemoteStreamHandler,
 } from "@morlay/zephyr-app/contract";
+
+/**
+ * 给一条流挂上 span 的生命周期：消费结束、出错都收。
+ * @param source - 处理器的输出流。
+ * @param span - 这条流的手动跨度。
+ * @returns 同一份流。
+ */
+async function* spanStreamOf<T>(source: AsyncIterable<T>, span: TaskSpan): AsyncGenerator<T> {
+  try {
+    for await (const value of source) yield value;
+  } catch (error) {
+    span.setError(error);
+    throw error;
+  } finally {
+    span.end();
+  }
+}
 
 /** 没有上行面时给处理器的空序列（只下行的流读了它只会结束）。 */
 const EMPTY_UPLINK: AsyncIterable<unknown> = {
@@ -42,6 +60,9 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
   private readonly listeners = new Map<string, Set<RemoteEventListener>>();
 
   private readonly logger = inject(Logger);
+
+  /** 跨度面（装配给了就用；构造期是占位符，见 `isTracer`）。 */
+  private readonly tracerProvided = inject.optional(Tracer);
 
   /** 物理拦截项的注销函数（`onDispose` 里调）。 */
   private disposeRpc: (() => Promise<void>) | undefined;
@@ -122,9 +143,27 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
     signal: AbortSignal,
     uplink: AsyncIterable<unknown> = EMPTY_UPLINK,
   ): AsyncIterable<unknown> | undefined {
-    return this.streams.get(endpoint)?.(args, signal, uplink);
+    const handler = this.streams.get(endpoint);
+    if (handler === undefined) return undefined;
+    const source = handler(args, signal, uplink);
+    const tracer = this.tracerOf();
+    if (tracer === undefined) return source;
+    // 流式端点：span 的生命周期跟着消费走（结束或出错时收），不是「调用发出」那一刻。
+    const span = tracer.startSpan(endpoint);
+    span.setAttribute("rpc.method", endpoint);
+    return spanStreamOf(source, span);
   }
 
+  /**
+   * 一次已认领的 unary 调用：**所有传输的统一入口**（HTTP 拦截器、mux 分派、判据的 `invoke`）。
+   *
+   * 埋点放在这一处而不是每个端点：endpoint 的名字就是 span 名（`sessionAdmin/organize`），
+   * 维护动作与它的语句日志都落在这条 trace 上。
+   * @param endpoint - `<namespace>/<method>`。
+   * @param args - 命名参数。
+   * @param signal - 取消信号。
+   * @returns 处理器的结果。
+   */
   async invoke(
     endpoint: string,
     args: Readonly<Record<string, unknown>>,
@@ -134,7 +173,20 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
     if (handler === undefined) {
       throw new Error(`[remote] ${endpoint} 没有实现：检查对应的服务有没有注册它`);
     }
-    return handler(args, signal);
+    const tracer = this.tracerOf();
+    if (tracer === undefined) return handler(args, signal);
+    return tracer.withSpan(endpoint, async (span) => {
+      span.setAttribute("rpc.method", endpoint);
+      return await handler(args, signal);
+    });
+  }
+
+  /**
+   * 这次调用用的跨度面；装配没装时 `undefined`（直通）。
+   * @returns 跨度面或 `undefined`。
+   */
+  private tracerOf(): Tracer | undefined {
+    return isTracer(this.tracerProvided) ? this.tracerProvided : undefined;
   }
 
   subscribe(channel: string, listener: RemoteEventListener): () => void {

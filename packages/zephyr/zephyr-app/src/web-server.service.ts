@@ -177,7 +177,8 @@ export class WebServerDefault extends WebServer implements OnInit, OnDispose {
     const requestedPort = this.startup.values.port ?? 3080;
     const server = createServer((req, res) => {
       // 访问日志与首字节计时的**唯一 home**：每个请求恰好一行结构化记录（方法 / 路径 / 状态 / 耗时 /
-      // 正文大小 / 首字节），走 `LogSink`（默认 OTLP Logs JSON）。`404` 没有 handler 也照样有一行——
+      // 正文大小 / 首字节），走 `Logger`（开发态人读 text，生产态一行 OTLP Logs JSON）。`404` 没有
+      // handler 也照样有一行——
       // 计时挂在通道上，不挂在 handler 上。
       this.apiTiming.track(req, res);
       const path = pathOf(req);

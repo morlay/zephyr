@@ -1,6 +1,7 @@
 // `ApiTiming` 的判据：一次 HTTP 请求**恰好一行**记录（首字节 + total + 状态 + 正文大小），
-// 一条 upgrade socket 首帧一行；两条都经 `Logger` → sdk-logs 的 exporter（默认一行 OTLP Logs JSON，
-// `ZEPHYR_LOG_FORMAT=text` 退回人读）。
+// 一条 upgrade socket 首帧一行；两条都经 `LogSink` → sdk-logs 的 exporter。
+//
+// 判据解析 JSON 行，所以本文件固定 `ZEPHYR_LOG_FORMAT=json`（开发态默认是 text，人读）。
 //
 // 计时只写日志，所以每条用例同时咬住「响应没被改」：状态码与正文照旧；多次 `write` 也只记一次首字节。
 import { createServer, type Server } from "node:http";
@@ -8,10 +9,13 @@ import { PassThrough } from "node:stream";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
-import { Logger } from "../logger.service.ts";
-import { OtelLogger } from "../otel-logger.service.ts";
+import { LoggerDefault, LogSinkDefault, TracerDefault } from "@morlay/zephyr-log";
 import { isRecord } from "@morlay/zephyr-app/contract";
 import { ApiTiming } from "../api-timing.service.ts";
+
+// 判据逐行解析 JSON，所以本文件的记录固定成 json 形态（开发态的默认是 text，人读）。
+// 模块级一次、不随用例反复翻：vitest 每个文件有独立的进程环境，`text` 那条用例自己覆盖再恢复成这一档。
+process.env["ZEPHYR_LOG_FORMAT"] = "json";
 
 /** 一条抓到的记录：原始行 + 解析结果。 */
 interface CapturedRecord {
@@ -72,12 +76,12 @@ function captureStdout(): {
 }
 
 /**
- * 起一份只装日志两层 + 计时的最小装配（`Logger` 依赖 sdk-logs 的 provider，所以必须过装配）。
+ * 起一份只装日志两层 + 计时的最小装配（`Logger` 依赖接收侧，所以必须过装配）。
  * @returns app 与计时面。
  */
 async function timingOf(): Promise<{ app: App; timing: ApiTiming }> {
   const app = await bootstrapApplication({
-    providers: [OtelLogger, Logger, ApiTiming],
+    providers: [LogSinkDefault, LoggerDefault, ApiTiming],
     timeoutMs: 10_000,
   });
   return { app, timing: app.get(ApiTiming) };
@@ -225,11 +229,37 @@ describe("ApiTiming", () => {
     const lines = captured.lines();
     captured.stop();
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain("INFO http request");
+    expect(lines[0]).toMatch(/INFO\s+http request/);
     expect(lines[0]).toContain("http.request.method=GET");
     expect(lines[0]).toContain("url.path=/api/session/list");
     expect(lines[0]).toContain("http.response.status_code=200");
     expect(lines[0]).toContain("duration_ms=");
+  });
+
+  test("有跨度面时：duration_ms 由 span 算，日志带 traceId", async () => {
+    const captured = captureStdout();
+    const app = await bootstrapApplication({
+      providers: [LogSinkDefault, LoggerDefault, TracerDefault, ApiTiming],
+      timeoutMs: 10_000,
+    });
+    const timing = app.get(ApiTiming);
+    const server = createServer((req, res) => {
+      timing.track(req, res);
+      res.end("ok");
+    });
+    const { base, close } = await listenOf(server);
+    try {
+      const response = await fetch(`${base}/api/session/list`);
+      await response.text();
+    } finally {
+      await close();
+      await app.dispose();
+    }
+    const records = captured.records();
+    captured.stop();
+    expect(records).toHaveLength(1);
+    expect(records[0]?.record.traceId, "请求 span 的 trace id 随日志出去").toMatch(/^[0-9a-f]{32}$/);
+    expect(records[0]?.record.attributes?.["duration_ms"], "耗时来自 span").toBeTypeOf("number");
   });
 
   test("upgrade 交接的 socket：第一条写出即首帧，只打一行", async () => {

@@ -74,11 +74,13 @@ ConfigForms（必需前置：SettingsHost 或 ConfigFormsInMemory）
 
 ## 观测点
 
-长期观测（不是调试探针），都走 `inject(Logger)`（`Logger` 的值就是 cordis 的 `ctx.logger`）：
+长期观测（不是调试探针）分两面：
 
-- 开发运行时的路由装配在收尾打印路由表（`[routes] <kind> <path>`）——只有它知道路由是否都注册完了。
-- `ConnectionDefault` 在 `rpc.intercept` 上包一层，打印 `[rpc] <channel>`。
-- `LoggerExporterDefault` 把 `ctx.logger` 接到 stdout（cordis 默认只把消息留在内存里）；严重级别落 stderr。
+- **`inject(Logger)`（= cordis 的 `ctx.logger`）**：开发运行时的路由装配在收尾打印路由表（`[routes] <kind> <path>`）、
+  `ConnectionDefault` 在 `rpc.intercept` 上打印 `[rpc] <channel>`。
+- **`Logger`（`@morlay/zephyr-log` 的日志面）**：请求与首帧计时的结构化记录写它；
+  `LoggerExporterDefault` 把 `ctx.logger` 的消息接进同一层（cordis 默认只把消息留在内存里）。
+  输出格式跟着部署形态：开发态一行人读 text，生产态一行一条 OTLP Logs json（`ZEPHYR_LOG_FORMAT` 可覆盖）。
 
 ## 验证
 

@@ -420,7 +420,7 @@ export function directoryOf(owner: string): string {
  *   - `superseded` = 我们用自己的实现替代了。
  */
 export const UNOWNED: Readonly<Record<string, string>> = {
-  "@deepseek-ai/dsh-session-telemetry": "未使用（本仓的会话遥测走自己的 otel-logger 面）",
+  "@deepseek-ai/dsh-session-telemetry": "未使用（本仓的会话遥测走 @morlay/zephyr-log 的 Logger / Tracer）",
   "@deepseek-ai/dsh-workflow": "未使用——Goal / Workflow 编排链已整条 exclude",
   "@deepseek-ai/dsh-shared-texture": "已由框架层替代（usage=superseded，见 package-exports.json）",
 };
