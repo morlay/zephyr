@@ -7,7 +7,7 @@
 
 | 判据       | 命令                                     | 判什么                                                                                                     |
 | ---------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 类型与规则 | `just lint`                              | oxlint `typeAware` + `typeCheck`（[`.oxlintrc.json`](../../.oxlintrc.json)），全仓                         |
+| 类型与规则 | `just lint`                              | oxlint `typeAware` + `typeCheck`（[`oxlint.config.ts`](../../oxlint.config.ts)），全仓                         |
 | 面边界     | `just audit`                             | root / ui / server 互相越界即红                                                                            |
 | 依赖声明   | `just audit`（`--write` 一键删）         | 声明却没有用到的依赖即红；「必须保留」的判据只在 [`rules.ts`](../../devpackages/devkit/src/audit/rules.ts) |
 | 扩展边界   | `just audit`                             | `packages/agent-ex/*` 的入口越界与扩展间互相依赖                                                           |
@@ -224,7 +224,7 @@
   不是「感觉会成环」；② 名字必须等于某个 `@Injectable()` 契约类的派生名（`rg` 能对上那个类）；
   ③ 读到的面按**契约接口**收窄（`{ resolve?(id: string): T | undefined }` 这种），不写 `unknown`。
   三条都写在同文件注释里；现状唯一实例是
-  [`remote.service.ts`](../../packages/zephyr/zephyr-app/src/client/remote/remote.service.ts) 读
+  [`remote.service.ts`](../../packages/zephyr/zephyr-app/src/ui/remote.service.ts) 读
   `client-scope-resolver`。**晚挂载的服务是第二类合法场景**，见下一条。
 - **`inject.optional` 只在「装配期必然就绪」时用**：它在装配期求值一次，读到 `undefined` 之后**不再更新**。
   服务若可能挂在**后一段清单**里、或可能被 `without` 剔除，就改成**调用时读**：`onInit(ctx)` 存 ctx，
@@ -280,7 +280,7 @@
   看着能开、能用，缺的是能力。上面三条（`getVersion: () => 0`、`dispose` 无调用点、preload 缺）都是这一类：
   系统不崩，缺失静默。判据：写兜底前问「缺了它，谁会知道？」——若答案是「没人」，兜底就换成**启动期硬判 +
   一行可定位日志**（壳的做法：`openWindow` 缺 `dist/preload.mjs` 就不开窗并记 `加载 preload`）。
-- **oxlint 的 `no-sync` 规则全开、无豁免**（[`.oxlintrc.json`](../../.oxlintrc.json) 的 `error`）：运行时、测试与
+- **oxlint 的 `no-sync` 规则全开、无豁免**（[`oxlint.config.ts`](../../oxlint.config.ts) 的 `error`）：运行时、测试与
   脚本一律用异步 node API。仅 `node:sqlite` / better-sqlite3 这类驱动语义例外。
 - **注释与记录的分工：事实归测试，理由归 `.agents/`，注释只留代码表达不了的那一点。**
   **文档与测试用例是唯一事实**。注释一旦复述实现或陈述事实，它就成了一份会漂的第二真源，而它
