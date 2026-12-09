@@ -93,11 +93,11 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
 ```
 
 - **视图里没有 slot 字符串、没有 `slots.register`**：注册由 `SlotViewBase.onInit` 完成，位置由
-  `extends` 的类型决定（[`slot-view.tsx`](../../packages/zephyr/zephyr-app/src/client/renderer/slot-view.tsx)）。
+  `extends` 的类型决定（[`slot-view.tsx`](../../packages/zephyr/zephyr-app/src/ui/slot-view.tsx)）。
 - **子位置用位置类声明**：`protected readonly seats = [SomeSlot]`，渲染用 `this.child(SomeSlot)`；
   名字由位置类自己的 `@SlotProvider` 决定，视图不写名字。
 - **要带 `locale` / `priority` / `children` 的贡献用 `@Slot({...})` + `slotRegistrations()`**
-  （[`slot.decorator.ts`](../../packages/zephyr/zephyr-app/src/client/renderer/slot.decorator.ts)），
+  （[`slot.decorator.ts`](../../packages/zephyr/zephyr-app/src/ui/slot.decorator.ts)），
   那是 `@SlotView` 的加强形态，不是另一套机制。
 - **视图只组合、不写样式**：控件与样式从 `@morlay/zephyr-ui` 取；业务包不定义 `*.module.css`、
   不写 inline `style`（判据在该包规范）。
@@ -142,7 +142,7 @@ export class CommandPaletteView extends ConversationInputOverlaySlot {
   `ui-layout` 同步读 `ctx.theme`，所以装配面必须写成「真 `configForms` → 链 → `provideTheme()` →
   `provideLayout()`」（[zephyr-app 的 README](../../packages/zephyr/zephyr-app/README.md) 的「装配顺序」）。
   漏装 `provideTheme()` 时，`ClientChainRequiresTheme` 让错误报在链自己身上
-  （[`provide.ts`](../../packages/zephyr/zephyr-app/src/client/provide.ts)）。
+  （[`provide.ts`](../../packages/zephyr/zephyr-app/src/ui/provide.ts)）。
 - **这个哨兵不是死代码**：它不导出、字段永不被读，删掉之后同样的错误会退回到
   「`layout` 缺 `theme`，不知道漏了哪个装配函数」。
 - **`apps/*` 只写清单**：`appClientProviders()` 里数组顺序即激活顺序，改动要在注释写明依赖理由

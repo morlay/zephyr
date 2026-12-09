@@ -13,7 +13,7 @@
 | 真机门控      | 内核真的照我们生成的参数执行                                              | **当前没有这种 spec**：要验时按下面「门控 e2e 的判据」新写一条（自带门控，变量名用 `TEST_SEATBELT`） | **否**：人工门             |
 
 框架自己的渲染骨架（链 → root slot → `mount`）在
-[`render.smoke.spec.dom.ts`](../../packages/zephyr/zephyr-app/src/client/__tests__/render.smoke.spec.dom.ts)，
+[`render.smoke.spec.dom.ts`](../../packages/zephyr/zephyr-app/src/ui/__tests__/render.smoke.spec.dom.ts)，
 它不装业务行——骨架能力归框架，组合由装配层的构建与清单评审看。
 
 ## 整装渲染（人工门）的判据
