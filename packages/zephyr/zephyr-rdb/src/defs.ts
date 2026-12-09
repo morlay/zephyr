@@ -8,8 +8,6 @@ import type { Database } from "./database/types.ts";
 // 它的用途是**把大块字节放到堆外**（例如会话的 `f_data`），不是给业务当文本用。
 export type ColumnTypeName = "serial" | "integer" | "bigint" | "text" | "boolean" | "json" | "blob";
 
-// 外键的删除动作（与 SQL 的 ON DELETE 同名）。
-export type DeleteAction = "cascade" | "set null" | "restrict" | "no action";
 
 // 一列的定义。
 export interface ColumnDef {
@@ -21,11 +19,8 @@ export interface ColumnDef {
   unique?: boolean;
   // 受检 text：只允许这些取值（DDL 上是 CHECK 约束，写入时构造期校验，读回来是 string）。
   values?: readonly string[];
-  references?: {
-    table: string;
-    column: string;
-    onDelete?: DeleteAction;
-  };
+  // 没有 `references`：**这张层不提供外键**（见 `defineTable` 的拒绝与 `database/sqlite.ts` 的 PRAGMA）。
+  // 引用完整性是各域写路径的事：什么时候删、删谁、孤儿谁收，都要有能说清的地方，而不是库里一个级联。
 }
 
 // 表级约束与索引。
@@ -83,6 +78,13 @@ export function defineTable<const T extends TableDef>(def: T): Table<T> {
     }
     if (column.values !== undefined && column.values.length === 0) {
       throw new Error(`zephyr-rdb: column '${def.name}.${name}' declares an empty values list`);
+    }
+    // 外键在本层**不支持**（类型里已经没有这一位，这里拦住绕过类型的调用）：
+    // 引用完整性归各域的写路径维护——库级联会把「谁负责删」藏进 DDL，改起来要动 schema。
+    if ("references" in column) {
+      throw new Error(
+        `zephyr-rdb: column '${def.name}.${name}' declares references; foreign keys are not supported (own the integrity in the writing path)`,
+      );
     }
   }
   // 定义即操作钩子：`users.table(db)` 等价于 `db.table(users)`，业务侧不需要记两套写法。

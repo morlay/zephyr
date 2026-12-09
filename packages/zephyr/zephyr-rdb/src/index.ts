@@ -5,7 +5,6 @@ export {
   type CheckDef,
   type ColumnDef,
   type ColumnTypeName,
-  type DeleteAction,
   type IndexDef,
   type Table,
   type TableDef,
@@ -135,6 +134,7 @@ export * as E from "./expr.ts";
 export {
   MigrationRegistry,
   runMigrations,
+  runOfflineMigrations,
   schemaMigrations,
   type Migration,
   type RunMigrationsOptions,

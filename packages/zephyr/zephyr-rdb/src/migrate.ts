@@ -35,6 +35,8 @@ export type SchemaDriftKind =
   | "index-columns"
   | "index-uniqueness"
   | "missing-unique"
+  // 库里有外键：本层不支持（表定义里已经没有这一位），要由各域的一次性迁移重建表摘掉。
+  | "foreign-key"
   // 库里有、catalog 没有的表：只报告，不生成任何 DDL（尤其不删表）。
   | "orphan";
 
@@ -342,11 +344,20 @@ export async function ensureSchema(
   // schema 是连接上的事实：配置给了就用配置的，没给就跟着连接打开时的有效 schema。
   const schema = options.schema ?? database.schema;
   const shapes = new Map<string, TableShape | undefined>();
+  const reader = shapeReader(database);
+  // 历史库里的外键：本层不生成、也不支持（见 `defs.ts` 的 `defineTable`），只报给人看。
+  const foreignKeyDrift: SchemaDrift[] = [];
   for (const table of catalog) {
-    shapes.set(
-      table.name,
-      await database.dialect.readShape(shapeReader(database), table.name, schema),
-    );
+    shapes.set(table.name, await database.dialect.readShape(reader, table.name, schema));
+    if (shapes.get(table.name) === undefined) continue;
+    const foreignKeys = await database.dialect.readForeignKeys(reader, table.name, schema);
+    if (foreignKeys.length === 0) continue;
+    foreignKeyDrift.push({
+      table: table.name,
+      kind: "foreign-key",
+      fix: "manual",
+      detail: `${table.name}: database declares foreign keys (${foreignKeys.join(", ")}); foreign keys are not supported — rebuild the table without them`,
+    });
   }
   // 库里现有的表名（orphan 的差集基数）：在读完各表结构之后问，语句顺序与结构探测一致。
   const tables = await tableNames(database);
@@ -359,7 +370,10 @@ export async function ensureSchema(
     options.onStatement?.(change.statement);
     await database.run(fragment(change.statement));
   }
-  return { statements: plan.changes.map((change) => change.statement), drift: plan.drift };
+  return {
+    statements: plan.changes.map((change) => change.statement),
+    drift: [...plan.drift, ...foreignKeyDrift],
+  };
 }
 
 export type { TableShape };

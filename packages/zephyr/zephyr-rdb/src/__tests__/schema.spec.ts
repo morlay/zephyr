@@ -31,11 +31,7 @@ const catalog = defineCatalog([
   defineTable({
     name: "t_links",
     columns: {
-      f_owner: {
-        type: "text",
-        notNull: true,
-        references: { table: "t_items", column: "f_owner", onDelete: "cascade" },
-      },
+      f_owner: { type: "text", notNull: true },
       f_key: { type: "text", notNull: true },
     },
     primaryKey: ["f_owner", "f_key"],
@@ -59,10 +55,47 @@ describe("DDL 由表定义生成", () => {
     expect(postgresSql).toContain('CREATE TABLE IF NOT EXISTS "public"."t_items"');
 
     const link = catalog[1];
-    expect(createTableSql(sqlite, link)).toContain(
-      'REFERENCES "t_items"("f_owner") ON DELETE CASCADE',
-    );
+    // 外键不支持：建表语句里不该出现 REFERENCES（引用完整性归各域写路径）。
+    expect(createTableSql(sqlite, link)).not.toContain("REFERENCES");
     expect(createTableSql(sqlite, link)).toContain('PRIMARY KEY ("f_owner", "f_key")');
+  });
+});
+
+describe("外键不支持", () => {
+  test("表定义里出现 references 直接拒绝（类型里没有这一位，运行期也拦住）", () => {
+    // 绕过类型：模拟「从外部配置 / 旧代码解析出来的定义」，只为了喂给运行期那道判据。
+    const column = Object.assign({ type: "text" as const, notNull: true }, {
+      references: { table: "t_items", column: "f_owner" },
+    });
+    expect(() => defineTable({ name: "t_illegal", columns: { f_owner: column } })).toThrow(
+      /foreign keys are not supported/u,
+    );
+  });
+
+  test("历史库里的外键：ensureSchema 报一条 manual 漂移，不自动修", async () => {
+    const database = await openDatabase({ dialect: "sqlite", path: ":memory:" });
+    try {
+      // 造一张「旧实现建出来的」表：外键内联在 DDL 文本里（现在 defineTable 已经生成不出来）。
+      await database.run(
+        fragment(
+          'CREATE TABLE "t_legacy" ("f_id" INTEGER PRIMARY KEY, "f_owner" TEXT NOT NULL REFERENCES "t_items"("f_owner"))',
+        ),
+      );
+      const legacy = defineTable({
+        name: "t_legacy",
+        columns: {
+          f_id: { type: "serial", primaryKey: true },
+          f_owner: { type: "text", notNull: true },
+        },
+      });
+      const result = await ensureSchema(database, [legacy]);
+      expect(result.statements, "只报告，不改结构").toEqual([]);
+      expect(result.drift).toEqual([
+        expect.objectContaining({ table: "t_legacy", kind: "foreign-key", fix: "manual" }),
+      ]);
+    } finally {
+      await database.close();
+    }
   });
 });
 
@@ -215,10 +248,10 @@ describe("PostgreSQL 自定义 schema", () => {
   const items = catalog[0];
   const links = catalog[1];
 
-  test("DDL 的建表 / 外键引用 / 补列 / 索引都带 schema", () => {
+  test("DDL 的建表 / 补列 / 索引都带 schema（外键不再生成）", () => {
     const createLinks = createTableSql(postgres, links, "dsh_test");
     expect(createLinks).toContain('CREATE TABLE IF NOT EXISTS "dsh_test"."t_links"');
-    expect(createLinks).toContain('REFERENCES "dsh_test"."t_items"("f_owner")');
+    expect(createLinks).not.toContain("REFERENCES");
 
     const existing = new Map([
       [
