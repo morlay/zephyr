@@ -3,6 +3,7 @@
 // 判据：删除与整理都先排水、再判有没有运行中的写者，拒绝比猜安全（派生表可销毁重建）。
 import { SessionId as toSessionId, type SessionId } from "@morlay/dsh-session/contract";
 import type { Sessions } from "@morlay/dsh-session/contract";
+import type { Span } from "@morlay/zephyr-log";
 import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
@@ -24,6 +25,12 @@ export interface MaintenanceDeps {
   maintenance: MaintenanceGate;
   stopAgent(id: SessionId): Promise<void>;
   logger(): { warn(message: string): void };
+  /**
+   * 给一段运维动作开一个 span（装配给了跨度面才有；没给就直通）。
+   *
+   * 端口而不是直接 import：这层不认识 Tracer，装不装归装配。
+   */
+  span<T>(name: string, run: (span: Span) => Promise<T>): Promise<T>;
 }
 
 /**
@@ -34,7 +41,10 @@ export interface MaintenanceDeps {
 export function createMaintenance(deps: MaintenanceDeps) {
   return {
     async deleteSession(id: string, signal?: AbortSignal): Promise<void> {
-      await this.deleteSessionWithRepair(id, signal);
+      await deps.span("session.delete", async (span) => {
+        span.setAttribute("session.id", id);
+        await this.deleteSessionWithRepair(id, signal);
+      });
     },
 
     /**
@@ -120,52 +130,55 @@ export function createMaintenance(deps: MaintenanceDeps) {
       orphanEvents: number;
       rebuiltSessions: number;
     }> {
-      throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
-      await deps.ready();
-      throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
-      // 先排水：live 会话缓冲里的事件还没落库时清表，重算出来的账会把它们算漏。
-      for (const failure of await deps.drainLiveWrites()) {
-        deps
-          .logger()
-          .warn("session-rdb: organize drained with a pending write failure: " + String(failure));
-      }
-      // 停写不变量在 store 自身（不是端点的可选依赖），但口径是「**没有并发写**」而不是「没有写句柄」：
-      // 宿主的 agent 在闲置时不会释放写句柄（页面上切走的会话就是这种），拿句柄当判据等于让整理永远被自己人挡住。
-      // 真正的危险是「整理跑着的时候有人在写」——那由维护门挡（`enter()` 之后到达的写请求排队）。
-      // 这里只拒绝**已经建了但还没落库**的会话：它们在整理期间才会写出第一行，清表会把它算漏。
-      const pending = this.pendingSessions();
-      if (pending.length > 0) {
-        throw new SessionStoreError(
-          "SESSION_ORGANIZE_LIVE",
-          "session-rdb: organize refused; " +
-            String(pending.length) +
-            " session(s) have events that were never flushed: " +
-            pending.join(", "),
-        );
-      }
-      // 最后一个取消点：破坏性动作（删孤儿行、清表重建）起手之前。过了这里就一路跑到底。
-      throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
-      // 维护门：从这一刻起，所有写入口（append / 建会话 / 覆盖导入 / fork）排队等整理结束。
-      // 已在途的那几批写不受影响——它们要么已经提交，要么在下一批之前被门挡住。
-      deps.maintenance.enter();
-      try {
-        // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
-        // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
-        const applied = await runOfflineMigrations(
-          deps.backend().database,
-          sessionMigrations(),
-        );
-        if (applied.length > 0) {
-          deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+      // 整理是**一个**运维动作：span 包住排水、回收、重建与 VACUUM，子步骤的查询落在同一条 trace 上。
+      return deps.span("session.organize", async () => {
+        throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
+        await deps.ready();
+        throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
+        // 先排水：live 会话缓冲里的事件还没落库时清表，重算出来的账会把它们算漏。
+        for (const failure of await deps.drainLiveWrites()) {
+          deps
+            .logger()
+            .warn("session-rdb: organize drained with a pending write failure: " + String(failure));
         }
-        const orphanSessions = await this.collectOrphanSessions();
-        const orphanEvents = await deps.backend().collectOrphans();
-        const rebuiltSessions = await deps.backend().rebuildAllStats();
-        await deps.backend().vacuum();
-        return { orphanSessions, orphanEvents, rebuiltSessions };
-      } finally {
-        deps.maintenance.leave();
-      }
+        // 停写不变量在 store 自身（不是端点的可选依赖），但口径是「**没有并发写**」而不是「没有写句柄」：
+        // 宿主的 agent 在闲置时不会释放写句柄（页面上切走的会话就是这种），拿句柄当判据等于让整理永远被自己人挡住。
+        // 真正的危险是「整理跑着的时候有人在写」——那由维护门挡（`enter()` 之后到达的写请求排队）。
+        // 这里只拒绝**已经建了但还没落库**的会话：它们在整理期间才会写出第一行，清表会把它算漏。
+        const pending = this.pendingSessions();
+        if (pending.length > 0) {
+          throw new SessionStoreError(
+            "SESSION_ORGANIZE_LIVE",
+            "session-rdb: organize refused; " +
+              String(pending.length) +
+              " session(s) have events that were never flushed: " +
+              pending.join(", "),
+          );
+        }
+        // 最后一个取消点：破坏性动作（删孤儿行、清表重建）起手之前。过了这里就一路跑到底。
+        throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
+        // 维护门：从这一刻起，所有写入口（append / 建会话 / 覆盖导入 / fork）排队等整理结束。
+        // 已在途的那几批写不受影响——它们要么已经提交，要么在下一批之前被门挡住。
+        deps.maintenance.enter();
+        try {
+          // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
+          // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
+          const applied = await runOfflineMigrations(
+            deps.backend().database,
+            sessionMigrations(),
+          );
+          if (applied.length > 0) {
+            deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+          }
+          const orphanSessions = await this.collectOrphanSessions();
+          const orphanEvents = await deps.backend().collectOrphans();
+          const rebuiltSessions = await deps.backend().rebuildAllStats();
+          await deps.backend().vacuum();
+          return { orphanSessions, orphanEvents, rebuiltSessions };
+        } finally {
+          deps.maintenance.leave();
+        }
+      });
     },
 
     // 「还在途」的判据只剩 pending：建了会话但事件还没落库（这种会话在整理期间才写出第一行）。
