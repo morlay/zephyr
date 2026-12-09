@@ -1,10 +1,11 @@
-// workspace 能力的 client 半：三组端点的客户端形态 + 数据面（`workspaces`）+ `file` 资源 provider
+// workspace 能力的 client 半：四组端点的客户端形态 + 数据面（`workspaces`）+ `file` 资源 provider
 // + 两个**独立**的 UI 行（上下文菜单、右栏「文件夹」标签：只依赖框架通用令牌与本域数据面）。
 //
 // 契约在 `./endpoint`（`WorkspaceController` 的服务面与 `@RemoteGroup` 组契约），不放 UI 层。
 // 上游 `ui-workspace` / `ui-directory-picker-native` 那两行要**跨域 UI 上下文**（`uiSession` / `uiWorkspace`），
 // 属于「对话界面大组装」的一块：契约与装配都在 `@morlay/dsh-conversation`。
 export { DesktopFilesEndpointClient } from "./desktop-files.endpoint.client.ts";
+export { DirectoryPickerEndpointClient } from "./directory-picker.endpoint.client.ts";
 export { WorkspaceEndpointClient } from "./workspace.endpoint.client.ts";
 export { WorkspaceFilesEndpointClient } from "./workspace-files.endpoint.client.ts";
 export { WorkspaceControllerDefault } from "./workspace-controller.service.ts";

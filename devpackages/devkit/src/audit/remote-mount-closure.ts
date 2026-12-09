@@ -62,6 +62,8 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
     "上游 ui-sidebar-documentpreview / ui-open-in-app（inject: remote.workspaceFiles）",
   desktopFiles:
     "上游 ui-open-in-app（`inject: [..., 'remote.desktopFiles']`，`open-path.ts` 读那一面）与 ui-file-actions（`ctx.inject` 同名列）",
+  directoryPicker:
+    "上游 ui-workspace 的 client 行（`inject: ['remote.directoryPicker']`，`navigation.ts` 的 `pickDirectory()` 读那一面的 `pick`；装配在 dsh-conversation 的 `workspace-slots.ts`，挂载在 dsh-workspace 的 `directory-picker.endpoint.client.ts`）",
   fileUploads: "上游 client/file-upload 的 `runtime.ts`（`remote.fileUploads.upload(...)`）",
   session:
     "上游 session-controller / ui-deliverables / ui-chat / ui-plan / ui-model-selection 的 `inject: [..., 'remote.session']`",
