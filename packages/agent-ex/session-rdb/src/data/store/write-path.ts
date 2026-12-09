@@ -8,6 +8,7 @@ import {
 import { validateStoredEvents } from "@morlay/dsh-session-persistence";
 import type { Backend, BackendTx, EventInsert } from "../backend.ts";
 import type { WriteGuard } from "../write-guard.ts";
+import type { MaintenanceGate } from "./maintenance-gate.ts";
 import type { RdbBackendTracker } from "./handles.ts";
 import { EVENT_ENCODING } from "../version.ts";
 import { eventDimensions } from "../event-shape.ts";
@@ -34,6 +35,8 @@ export interface WritePathDeps {
   backend(): Backend;
   readonly tracker: RdbBackendTracker;
   readonly writeGuard: WriteGuard;
+  /** 维护门：整理期间挡住写（见 `maintenance-gate.ts`）。 */
+  readonly maintenance: MaintenanceGate;
   readonly logger: { warn(message: string): void };
   readLog(
     id: SessionId,
@@ -54,6 +57,7 @@ export function createWritePath(deps: WritePathDeps) {
       inheritedEventCount: SessionLogOffset,
     ): Promise<void> {
       await deps.ready;
+      await deps.maintenance.wait();
       await deps.backend().transaction(async (tx) => {
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
         await tx.bumpRevision(meta.id);
@@ -80,6 +84,7 @@ export function createWritePath(deps: WritePathDeps) {
       events: readonly SessionEvent[],
     ): Promise<void> {
       await deps.ready;
+      await deps.maintenance.wait();
       const first = events[0];
       if (first !== undefined && first.seq !== source.length) {
         throw new TypeError(
@@ -118,6 +123,8 @@ export function createWritePath(deps: WritePathDeps) {
       tornTruncateTo?: number,
     ): Promise<boolean> {
       await deps.ready;
+      // 整理期间挂起：整理在读整张表重建统计，写进来的一批会落在它的窗口之外。
+      await deps.maintenance.wait();
       if (events.length === 0) return false;
 
       // 本仓库自造的事件类型落库前补上 `ignorable` 信封：不补的话上游那道校验连写入都拒。
@@ -228,6 +235,7 @@ export function createWritePath(deps: WritePathDeps) {
       events: readonly SessionEvent[],
     ): Promise<void> {
       await deps.ready;
+      await deps.maintenance.wait();
       sealOwnEvents(events);
       validateStoredEvents(meta, [...events]);
       let removed: readonly string[] = [];

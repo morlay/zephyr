@@ -67,6 +67,7 @@ export class SessionPersistenceRdb
     sessions: () => this.sessions,
     forgetLive: (id) => this.liveRouting?.forget(id),
     drainLiveWrites: () => this.drainLiveWrites(),
+    maintenance: this.maintenanceGate,
     stopAgent: (id) => this.stopAgent(id),
     logger: () => this.logger,
   });

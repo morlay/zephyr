@@ -266,6 +266,8 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
 
   // 整理数据要重写事件与统计表，运行中的写路径必须先停下来。
   // 每个 agent 之前都看一次取消：取消落在中途时，后面那几个就不停（已停的 turn 保留待发输入）。
+  // 闲置但还开着写句柄的会话不在这里处理：那由存储层的维护门挡住写（见 organize 的判据），
+  // 不能为了整理把用户切走的会话拆掉——那会让「切回来」变成一次冷开。
   private async stopRunningAgents(signal: AbortSignal | undefined): Promise<number> {
     const running = this.agents?.list() ?? [];
     for (const agent of running) {
