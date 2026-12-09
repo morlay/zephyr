@@ -9,11 +9,7 @@
 // 契约服务不声明它们——声明了，每个只关心目录的替身都得再实现一遍空流。
 // 流面（`RemoteStream` / `carrierFailure` / `RemoteStreamOptions`）的承载者是上游 gateway 的 client 面：
 // 框架层不再转出它们（`@morlay/zephyr-app/typert` 那一面已删），调用方直接引上游那一条出口。
-import {
-  RemoteStream,
-  carrierFailure,
-  type RemoteStreamOptions,
-} from "@deepseek-ai/dsh-api-gateway/client";
+import { carrierFailure, RemoteStream, type RemoteStreamOptions } from "@morlay/zephyr-app/ui";
 import type { SessionRemotes } from "@deepseek-ai/dsh-api-session-controller/src/client/sessions/remotes.ts";
 import type { CommandRunner } from "@morlay/dsh-command/contract";
 import { splitCommandLine } from "@morlay/dsh-command/endpoint";
