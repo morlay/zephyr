@@ -104,6 +104,7 @@ export function ConversationManagerPage({
   importZip,
   importMany,
   loadUsage,
+  organize,
 }: ConversationManagerPageProps): ReactNode {
   const rowsQuery = useRowsQuery({ listRows }, t);
   const copy = useMemo(() => failureCopy(t), [t]);
@@ -116,6 +117,10 @@ export function ConversationManagerPage({
   const [usage, setUsage] = useState<SessionUsageValue | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
+  // 数据整理：确认弹窗、在途标记与取消信号（整理是长任务，取消走 `sessionAdmin/cancel`）。
+  const [organizeConfirming, setOrganizeConfirming] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
+  const organizeAbort = useRef<AbortController | null>(null);
   const [confirming, setConfirming] = useState<ConversationRow | null>(null);
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [bulkArchiving, setBulkArchiving] = useState(false);
@@ -253,6 +258,39 @@ export function ConversationManagerPage({
         focusHeading();
       },
     });
+  };
+
+  // 数据整理：确认之后才跑（会停掉运行中的 agent）。成功提示带四项计数，失败按域码给原因。
+  const runOrganize = (): void => {
+    const controller = new AbortController();
+    organizeAbort.current = controller;
+    setOrganizing(true);
+    const action = organize({ signal: controller.signal }).then((value) => {
+      feedback.notify(
+        t("organized", {
+          stoppedAgents: value.stoppedAgents,
+          orphanSessions: value.orphanSessions,
+          orphanEvents: value.orphanEvents,
+          rebuiltSessions: value.rebuiltSessions,
+        }),
+      );
+      return value;
+    });
+    feedback.run(action, {
+      onSuccess: () => {
+        reloadRows();
+        focusHeading();
+      },
+      onSettled: () => {
+        organizeAbort.current = null;
+        setOrganizing(false);
+      },
+    });
+  };
+
+  // 取消整理：中断面是动作自己（controller 在收口时清掉）。
+  const cancelOrganize = (): void => {
+    organizeAbort.current?.abort();
   };
 
   const pickFile = (): void => {
@@ -419,6 +457,31 @@ export function ConversationManagerPage({
                 >
                   {t("exportFiltered")}
                 </Button>
+                {/* 数据整理：页面上唯一会**停掉运行中 agent** 的动作，所以先确认、再执行、可取消。 */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-action="organize"
+                  disabled={organizing || feedback.busy}
+                  aria-busy={organizing}
+                  aria-label={organizing ? t("organizing") : t("organize")}
+                  onClick={() => {
+                    setOrganizeConfirming(true);
+                  }}
+                >
+                  {organizing ? t("organizing") : t("organize")}
+                </Button>
+                {organizing ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-action="organize-cancel"
+                    aria-label={t("organize.cancel")}
+                    onClick={cancelOrganize}
+                  >
+                    {t("organize.cancel")}
+                  </Button>
+                ) : null}
               </div>
             </div>
             <input
@@ -915,6 +978,41 @@ export function ConversationManagerPage({
               }}
             >
               {t("bulkArchive.confirmAccept")}
+            </Button>
+          </>
+        }
+      />
+      <Modal
+        open={organizeConfirming}
+        onClose={() => {
+          setOrganizeConfirming(false);
+        }}
+        title={t("organize.confirmTitle")}
+        closeLabel={t("close")}
+        tone="warning"
+        description={t("organize.confirmDescription")}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              disabled={feedback.busy}
+              onClick={() => {
+                setOrganizeConfirming(false);
+              }}
+            >
+              {t("confirmCancel")}
+            </Button>
+            <Button
+              variant="primary"
+              data-action="organize-confirm"
+              disabled={feedback.busy}
+              aria-busy={feedback.busy}
+              onClick={() => {
+                setOrganizeConfirming(false);
+                runOrganize();
+              }}
+            >
+              {t("organize.confirmAccept")}
             </Button>
           </>
         }

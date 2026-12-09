@@ -33,6 +33,13 @@ function facesWith(options: {
     exportFiltered: vi.fn(async () => ({ items: [] })),
     importZip: vi.fn(options.importZip),
     importMany: vi.fn(async () => ({ items: [] })),
+    organize: vi.fn(async () => ({
+      stoppedAgents: 0,
+      orphanSessions: 0,
+      orphanEvents: 0,
+      rebuiltSessions: 0,
+      vacuumed: true,
+    })),
     loadUsage: vi.fn(async () => ({
       totals: {
         turns: 0,

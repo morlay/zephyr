@@ -129,6 +129,14 @@ async function renderPage(options: {
       items: files.map((file) => ({ ok: true, filename: file.name })),
     })),
     loadUsage: vi.fn(async () => EMPTY_REPORT),
+    // 数据整理：四项计数 + 压缩标记都要给（页面按它们写一句话）。
+    organize: vi.fn(async () => ({
+      stoppedAgents: 1,
+      orphanSessions: 2,
+      orphanEvents: 3,
+      rebuiltSessions: 4,
+      vacuumed: true,
+    })),
     ...options.faces,
   };
   // 页面自己的 props 就是 `ConversationManagerPageProps`（`t` + 注入面），替身按那份面拼即可。
@@ -602,7 +610,7 @@ describe("对话管理页：动作", () => {
     ).toEqual(["archive", "export", "remove"]);
   });
 
-  test("标题行只有日常动作：导入与导出筛选结果，没有数据体检与整理数据", async () => {
+  test("标题行给日常动作与数据整理：没有体检 / 修复 / 定位这类「没有前因」的运维动作", async () => {
     const bench = await renderPage({ archived: [] });
     const heading = bench.container.querySelector('[class*="pageHeading"]');
     if (heading === null) throw new Error("missing heading");
@@ -610,11 +618,24 @@ describe("对话管理页：动作", () => {
       [...heading.querySelectorAll("[data-action]")].map((node) =>
         node.getAttribute("data-action"),
       ),
-    ).toEqual(["import", "export-filtered"]);
-    // 运维动作（体检 / 整理 / 修复 / 定位）在端点上，页面上连按钮都没有。
+    ).toEqual(["import", "export-filtered", "organize"]);
+    // 体检只报不修（没有前因就没有人读），修复 / 定位同理：它们仍在端点上。
     expect(bench.container.querySelector('[data-action="consistency"]')).toBeNull();
-    expect(bench.container.querySelector('[data-action="gc"]')).toBeNull();
+    expect(bench.container.querySelector('[data-action="repair"]')).toBeNull();
     expect(bench.container.querySelector("[data-consistency]")).toBeNull();
+  });
+
+  test("数据整理：先确认再跑，成功提示带四项计数并重拉列表", async () => {
+    const bench = await renderPage({ archived: [] });
+    fireEvent.click(elementOf(bench.container, '[data-action="organize"]'));
+    // 确认弹窗里才有真正的执行按钮：整理会停掉运行中的 agent，不能一点就跑。
+    expect(bench.faces.organize).not.toHaveBeenCalled();
+    fireEvent.click(elementOf(document.body, '[data-action="organize-confirm"]'));
+    await waitFor(() => {
+      expect(bench.faces.organize).toHaveBeenCalledTimes(1);
+    });
+    expect(await screen.findByText(/整理完成/)).toBeTruthy();
+    expect(screen.getByText(/停掉 1 个 agent/)).toBeTruthy();
   });
 
   test("导入只有新建一条路：选文件直接发请求，不再有覆盖确认弹窗", async () => {

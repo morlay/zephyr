@@ -1,9 +1,11 @@
 // 对话管理页的动作面：页面只见数据与回调，wire 与下载细节收在这里。
 //
-// 列表 / 删除 / 导入 / 导出 / 用量走 `sessionAdmin` 组；归档与取消归档不重复提供，
+// 列表 / 删除 / 导入 / 导出 / 用量 / 数据整理走 `sessionAdmin` 组；归档与取消归档不重复提供，
 // 仍归 `uiWorkspace`（它的 __h 是归档状态的 owner）。
 //
-// 整理与体检**不在这里**：它们是运维动作（`sessionAdmin/{organize,consistency}`），页面上没有入口。
+// 体检**不在这里**：它只报不修，没有前因就没有人读（`sessionAdmin/consistency` 仍是端点）。
+// 数据整理**在这里**：它是「库变慢 / 库变大」时用户能自己按的那一下（回收孤儿、重算统计、跑离线迁移、收缩库），
+// 代价是停掉运行中的 agent，所以页面给入口、先确认、可取消。
 import { inject, Injectable } from "@morlay/zephyr";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -12,6 +14,7 @@ import type {
   SessionBulkDeleteValue,
   SessionExportManyValue,
   SessionImportManyValue,
+  SessionOrganizeValue,
   SessionRowsItem,
   SessionRowsRequest,
   SessionRowsSearchStage,
@@ -25,6 +28,7 @@ import {
   exportValueOf,
   importManyValueOf,
   importValueOf,
+  organizeValueOf,
   recordView,
   rowsItemsOf,
   usageValueOf,
@@ -54,11 +58,12 @@ export interface ConversationManagerRowsPage {
 export type ConversationImportStage = "reading" | "committing";
 
 // 作业身份的前缀与序号：wire 上的 `jobId` 由**调用方**给（宿主不铸 id），页面这一侧保证唯一即可。
-let importJobSeq = 0;
+// 导入与整理各自带前缀，便于宿主日志里分辨是哪一类长任务。
+let jobSeq = 0;
 
-function nextImportJobId(): string {
-  importJobSeq += 1;
-  return "conversation-import-" + String(importJobSeq);
+function nextJobId(prefix: string): string {
+  jobSeq += 1;
+  return prefix + "-" + String(jobSeq);
 }
 
 // 导入只有一个意思：**新建**一个会话。端点请求里的 `sessionId`（整段覆盖已有会话）
@@ -92,6 +97,8 @@ export interface ConversationManagerFace {
     options?: ConversationCancelOptions,
   ) => Promise<SessionImportManyValue>;
   loadUsage: (range: SessionUsageRange) => Promise<SessionUsageValue>;
+  // 数据整理：停掉运行中的 agent → 回收孤儿 → 重算统计 → 跑离线迁移 → VACUUM。
+  organize: (options?: ConversationCancelOptions) => Promise<SessionOrganizeValue>;
 }
 
 // 带宿主错误码的失败：页面据此选本地化文案。
@@ -213,6 +220,7 @@ export class ConversationManagerController {
     importZip: (file, options) => this.importZip(file, options),
     importMany: (files, options) => this.importMany(files, options),
     loadUsage: (range) => this.loadUsage(range),
+    organize: (options) => this.organize(options),
   };
 
   private async listRows(query: SessionRowsRequest): Promise<ConversationManagerRowsPage> {
@@ -290,7 +298,7 @@ export class ConversationManagerController {
     files: readonly File[],
     options: ConversationCancelOptions = {},
   ): Promise<SessionImportManyValue> {
-    const jobId = nextImportJobId();
+    const jobId = nextJobId("conversation-import");
     const abort = (): void => {
       void this.endpoint.cancel({ jobId });
     };
@@ -312,7 +320,7 @@ export class ConversationManagerController {
   // 取消：页面给一个 `AbortSignal`，这里把它翻成一次 `sessionAdmin/cancel`（宿主据此在起手前退出）。
   // 请求本身仍是 unary——中断只有另一条调用这一条通道。
   private async importZip(file: File, options: ConversationImportOptions = {}): Promise<string> {
-    const jobId = nextImportJobId();
+    const jobId = nextJobId("conversation-import");
     const abort = (): void => {
       void this.endpoint.cancel({ jobId });
     };
@@ -327,6 +335,27 @@ export class ConversationManagerController {
       if (value === undefined) return unusable("会话导入");
       await this.refresh();
       return value.sessionId;
+    } finally {
+      options.signal?.removeEventListener("abort", abort);
+    }
+  }
+
+  // 数据整理：作业身份在这一层铸（页面不认识 wire），取消翻成一次 `sessionAdmin/cancel`。
+  // 宿主那边取消点是「停 agent 之前」与存储层的破坏性动作之前——取消即「一行没动」。
+  private async organize(
+    options: ConversationCancelOptions = {},
+  ): Promise<SessionOrganizeValue> {
+    const jobId = nextJobId("conversation-organize");
+    const abort = (): void => {
+      void this.endpoint.cancel({ jobId });
+    };
+    options.signal?.addEventListener("abort", abort, { once: true });
+    if (options.signal?.aborted === true) abort();
+    try {
+      const value = organizeValueOf(unwrapValue(await this.endpoint.organize({ jobId })));
+      if (value === undefined) return unusable("数据整理");
+      await this.refresh();
+      return value;
     } finally {
       options.signal?.removeEventListener("abort", abort);
     }

@@ -101,6 +101,15 @@ export const zh = {
   "import.committing": "正在写入会话；长会话包需要一段时间，可以取消（取消后目标会话保持原样）。",
   "import.cancel": "取消导入",
   "import.cancelled": "导入已取消。",
+  organize: "数据整理",
+  organizing: "整理中…",
+  "organize.cancel": "取消整理",
+  "organize.confirmTitle": "整理数据",
+  "organize.confirmDescription":
+    "会先停掉正在运行的 agent，再回收孤儿数据、重算统计、跑离线迁移并压缩库；百万行级的库需要几十秒，可以取消。",
+  "organize.confirmAccept": "开始整理",
+  organized:
+    "整理完成：停掉 {stoppedAgents} 个 agent，回收孤儿会话 {orphanSessions} 条、孤儿事件 {orphanEvents} 条，重算 {rebuiltSessions} 个会话。",
   confirmTitle: "删除会话",
   confirmDescription: "删除后无法恢复：该会话的内容会从存储中移除。",
   confirmAccept: "删除",
@@ -226,6 +235,15 @@ export const en = {
     "Writing the session; large archives take a while and can be cancelled (the target session stays untouched).",
   "import.cancel": "Cancel import",
   "import.cancelled": "Import cancelled.",
+  organize: "Organize data",
+  organizing: "Organizing…",
+  "organize.cancel": "Cancel organize",
+  "organize.confirmTitle": "Organize data",
+  "organize.confirmDescription":
+    "Stops running agents first, then reclaims orphans, rebuilds stats, runs offline migrations and compacts the database; a multi-million-row database takes tens of seconds and can be cancelled.",
+  "organize.confirmAccept": "Start organizing",
+  organized:
+    "Organized: stopped {stoppedAgents} agent(s), reclaimed {orphanSessions} orphan session(s) and {orphanEvents} orphan event(s), rebuilt {rebuiltSessions} session(s).",
   confirmTitle: "Delete session",
   confirmDescription: "This cannot be undone: the session's content is removed from storage.",
   confirmAccept: "Delete",
