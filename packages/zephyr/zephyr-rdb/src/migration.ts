@@ -126,3 +126,39 @@ export async function runMigrations(
   }
   return { executed, drift, pendingOffline };
 }
+
+/**
+ * 执行登记为 `offline: true` 的迁移（打开库时不跑：它们按定义是分钟级，例如整表重建）。
+ *
+ * 与 `runMigrations` 同一把迁移锁、同一本账：已记账的跳过，执行成功才记账；返回本次真的执行了哪些 id。
+ * 只能在没有运行中会话时调用（由运维入口保证，见各域的 organize）。
+ * @param database - 库执行面。
+ * @param migrations - 迁移清单或注册表。
+ * @returns 本次执行的迁移 id。
+ */
+export async function runOfflineMigrations(
+  database: Database,
+  migrations: readonly Migration[] | MigrationRegistry,
+): Promise<readonly string[]> {
+  const list =
+    migrations instanceof MigrationRegistry ? migrations.list() : [...migrations];
+  const executed: string[] = [];
+  for (const migration of list) {
+    if (migration.offline !== true) continue;
+    const appliedNow = await withMigrationLock(database, async (tx) => {
+      const ledger = tx.table(schemaMigrations);
+      for await (const row of ledger
+        .select({ id: ledger.f_id })
+        .where(eq(ledger.f_id, migration.id))) {
+        void row;
+        return false;
+      }
+      const result = await migration.up(tx);
+      if (result === false) return false;
+      await ledger.insert({ f_id: migration.id, f_applied_at: Date.now() });
+      return true;
+    });
+    if (appliedNow) executed.push(migration.id);
+  }
+  return executed;
+}

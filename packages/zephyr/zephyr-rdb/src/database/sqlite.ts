@@ -29,7 +29,9 @@ function bindableParams(params: readonly unknown[]): SQLInputValue[] {
 export function openSqlite(config: Extract<OpenConfig, { dialect: "sqlite" }>): Executor {
   const client = new DatabaseSync(config.path);
   try {
-    client.exec("PRAGMA foreign_keys = ON");
+    // 外键在本层不支持（见 `defs.ts`）：引用完整性由各域的写路径维护，库不强制。
+    // 历史上建过外键的库要重建表才能摘掉约束，那一步归各域的一次性迁移。
+    client.exec("PRAGMA foreign_keys = OFF");
     client.exec(`PRAGMA busy_timeout = ${config.busyTimeout ?? 5000}`);
     if (config.cacheSizeKb !== undefined) client.exec(`PRAGMA cache_size = -${config.cacheSizeKb}`);
     if (config.mmapSize !== undefined) client.exec(`PRAGMA mmap_size = ${config.mmapSize}`);

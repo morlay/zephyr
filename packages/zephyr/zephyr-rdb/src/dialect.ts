@@ -62,6 +62,16 @@ export interface Dialect {
   supports(capability: DialectCapability): boolean;
   // 读现有表的列与索引；表不存在返回 undefined。
   readShape(database: ShapeReader, table: string, schema?: string): Promise<TableShape | undefined>;
+  /**
+   * 读现有表上的外键（名字列表；SQLite 的匿名外键用固定占位名）。
+   *
+   * 只用于**报漂移**：本层不生成外键（见 `defs.ts` 的 `defineTable`），历史库里的外键要由各域的一次性迁移重建表摘掉。
+   * @param database - 结构读面。
+   * @param table - 表名。
+   * @param schema - PostgreSQL 的 schema（SQLite 忽略）。
+   * @returns 外键名；没有外键时为空数组。
+   */
+  readForeignKeys(database: ShapeReader, table: string, schema?: string): Promise<readonly string[]>;
 }
 
 // 读结构所需的最小执行面（`database/wrap.ts` 的 `shapeReader` 把 `Database` 包成它）。
@@ -177,6 +187,15 @@ function sqliteDialect(): Dialect {
         indexShapes,
       };
     },
+    async readForeignKeys(database, table) {
+      // SQLite 的外键只能内联在 CREATE TABLE 的 SQL 文本里：读建表语句判 REFERENCES。
+      const rows = await database.query<{ sql: string | null }>(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
+        [table],
+      );
+      const sql = rows[0]?.sql ?? "";
+      return /\bREFERENCES\b/iu.test(sql) ? ["(inline)"] : [];
+    },
   };
 }
 
@@ -280,16 +299,23 @@ function postgresDialect(): Dialect {
         indexShapes,
       };
     },
+    async readForeignKeys(database, table, schema) {
+      // PostgreSQL 的外键是命名约束：查 pg_constraint（`contype = 'f'`）。
+      const rows = await database.query<{ conname: string }>(
+        "SELECT c.conname FROM pg_constraint c " +
+          "JOIN pg_class t ON t.oid = c.conrelid " +
+          "JOIN pg_namespace n ON n.oid = t.relnamespace " +
+          "WHERE c.contype = 'f' AND n.nspname = ? AND t.relname = ? ORDER BY c.conname",
+        [schema ?? "public", table],
+      );
+      return rows.map((row) => row.conname);
+    },
   };
 }
 
-// 一列的定义 SQL（`"name" TEXT NOT NULL ...`）；外键引用跟着表名一起落在同一 schema。
-export function columnSql(
-  dialect: Dialect,
-  name: string,
-  column: ColumnDef,
-  schema?: string,
-): string {
+// 一列的定义 SQL（`"name" TEXT NOT NULL ...`）。
+// 不带外键引用：本层不支持外键（见 `defs.ts` 的 `defineTable`）。
+export function columnSql(dialect: Dialect, name: string, column: ColumnDef): string {
   assertIdentifier("column", name);
   const parts = [dialect.quote(name), dialect.columnType(column)];
   if (column.type === "serial" && dialect.name === "sqlite")
@@ -307,15 +333,6 @@ export function columnSql(
   }
   if (column.default !== undefined)
     parts.push(`DEFAULT ${literal(dialect, column.default, column.type)}`);
-  if (column.references !== undefined) {
-    const { table, column: referenced, onDelete } = column.references;
-    assertIdentifier("table", table);
-    assertIdentifier("column", referenced);
-    parts.push(
-      `REFERENCES ${dialect.tableName(table, schema)}(${dialect.quote(referenced)})` +
-        (onDelete === undefined ? "" : ` ON DELETE ${onDelete.toUpperCase()}`),
-    );
-  }
   return parts.join(" ");
 }
 
@@ -337,7 +354,7 @@ function literal(dialect: Dialect, value: string | number, type: ColumnDef["type
 // 建表语句（IF NOT EXISTS；列与表级约束都由定义算出来）。
 export function createTableSql(dialect: Dialect, table: TableDef, schema?: string): string {
   const parts = Object.entries(table.columns).map(([name, column]) =>
-    columnSql(dialect, name, column, schema),
+    columnSql(dialect, name, column),
   );
   const primaryKey =
     table.primaryKey === undefined
@@ -407,5 +424,5 @@ export function addColumnSql(
   column: ColumnDef,
   schema?: string,
 ): string {
-  return `ALTER TABLE ${dialect.tableName(table, schema)} ADD COLUMN ${columnSql(dialect, name, column, schema)}`;
+  return `ALTER TABLE ${dialect.tableName(table, schema)} ADD COLUMN ${columnSql(dialect, name, column)}`;
 }
