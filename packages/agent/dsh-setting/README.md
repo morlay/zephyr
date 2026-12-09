@@ -6,7 +6,9 @@
 ## 用法
 
 - 导出：`SettingDeclaration` / `settingRow`（设置项声明与挂载模板）与 `SettingDefault`（`Settings` 服务的默认实现）、`diffTree` / `mergeTree`（用户层与下沿互逆的一对）。两份契约都在 `@morlay/zephyr-app`：投影面 `Settings`（生成物，上游 `SettingsForms` 的 8 个成员）与本仓另立的整份文档读口 `SettingDocumentSource`（`snapshot()`，由本包的 `SettingDocumentDefault` 桥接同一份文档）。`./contract` 整份转出那一面。
-- 装配函数：`provideSetting()`（`./server`）；`settings/*` 的两端形状（组名、deps 键、方法名）在 `./endpoint`。
+- 装配函数：`provideSetting()`（`./server`）；`settings/*` 与 `models/*` 的两端形状（组名、deps 键、方法名）都在 `./endpoint`。
+  这两组的宿主行都在同一个装配函数里：`ModelsEndpointRow`（组名 `models`）读契约 `modelController`，|n  而 `modelController` 的承载者是上游控制器装成的那一行 `ModelControllerRow`（`src/model-controller.service.ts`，
+  按名字取 agent 域的 `llm` / `agentDefaultModel` 两份面）——装配面不用再单独装它。
 - 本包**不装任何 LLM provider**：那是 agent 域的装配。本包也不拥有装配清单。
 
 ## 设置视图的三层（schema 默认 → 装配层 → 用户层）
