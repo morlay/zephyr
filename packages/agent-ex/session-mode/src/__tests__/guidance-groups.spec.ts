@@ -1,5 +1,5 @@
 // 单层工具组：key / 工具名唯一、每组有中文名与 guideline、injection 只能是 init | on-demand、
-// base 是唯一的常驻组，正文按可见工具过滤。
+// 常驻组（`init`）的正文按可见工具过滤。
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import {
   SHORT_TOOL_DESCRIPTIONS,
@@ -33,11 +33,11 @@ describe("工具组表", () => {
     }
   });
 
-  test("init 组就是那几个基础域，其余按需", () => {
+  test("init 组就是那几个常驻域，其余按需", () => {
     const init = TOOL_GROUPS.filter((group) => group.injection === "init").map(
       (group) => group.key,
     );
-    expect(init.sort()).toEqual(["ask", "code", "fs", "shell", "skill"]);
+    expect(init.sort()).toEqual(["ask", "code", "fs", "shell", "skill", "timeline"]);
     const lazy = TOOL_GROUPS.filter((group) => group.injection === "on-demand").map(
       (group) => group.key,
     );
@@ -53,6 +53,12 @@ describe("工具组表", () => {
 });
 
 describe("groupSkillBody", () => {
+  test("组内工具都可见时每组正文非空（`when` 写错会让整组说明静默消失）", () => {
+    for (const group of TOOL_GROUPS) {
+      expect(groupSkillBody(group).length, group.key).toBeGreaterThan(0);
+    }
+  });
+
   test("按可见工具过滤正文行", () => {
     const fs = groupByKey("fs");
     const all = groupSkillBody(fs);
