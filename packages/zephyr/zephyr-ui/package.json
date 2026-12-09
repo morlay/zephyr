@@ -23,10 +23,10 @@
   "type": "module",
   "exports": {
     ".": "./src/client/index.ts",
-    "./client": "./src/client/index.ts",
     "./testing": "./src/testing/index.ts",
     "./brand-font.css": "./src/styles/brand-font.css",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client": "./src/client/index.ts"
   },
   "publishConfig": {
     "exports": {
@@ -34,13 +34,10 @@
         "types": "./dist/index.d.mts",
         "default": "./dist/index.mjs"
       },
+      "./client": "./dist/client.mjs",
       "./testing": {
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
-      },
-      "./reference": {
-        "types": "./dist/reference.d.mts",
-        "default": "./dist/reference.mjs"
       },
       "./brand-font.css": "./src/styles/brand-font.css",
       "./package.json": "./package.json"

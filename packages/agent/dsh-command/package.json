@@ -54,11 +54,15 @@
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "@deepseek-ai/dsh-commands": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-agent-loop": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
     "react": "catalog:"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:^",
+    "@deepseek-ai/cordis": "workspace:^",
     "@deepseek-ai/dsh-client-ui-commands": "workspace:^",
     "@deepseek-ai/dsh-client-ui-input-trigger": "workspace:^",
     "@deepseek-ai/dsh-commands": "workspace:^",

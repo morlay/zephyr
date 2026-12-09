@@ -44,10 +44,15 @@
     "@morlay/zephyr-app": "workspace:^"
   },
   "devDependencies": {
+    "@morlay/dsh-fs": "workspace:^",
+    "@morlay/dsh-sandbox": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
     "vitest": "5.x"
   },
   "engines": {
     "dsh": ">= 0.2.3-alpha.3 < 0.2.4"
-  }
+  },
+  "peerDependencies": {}
 }

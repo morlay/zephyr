@@ -32,8 +32,10 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh-fs-local": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-fs": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
     "vitest": "5.x"
   },
   "peerDependencies": {
