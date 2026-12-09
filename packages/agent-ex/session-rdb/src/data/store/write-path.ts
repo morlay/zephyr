@@ -62,6 +62,54 @@ export function createWritePath(deps: WritePathDeps) {
       deps.writeGuard.confirmHead(meta.id, -1);
     },
 
+    /**
+     * 落一条 fork 出来的子会话：前缀**共享**父会话的事件行（只复制桥接行），切点之后的事件才写新行。
+     *
+     * 为什么不是「整段 append 前缀」：前缀的事件行已经在 `t_events` 里，再写一遍就是同一份日志存两份
+     * （真机 19692 条 / 30MB，约 18 秒）；事件行被多个会话的桥接行引用是本表本来就允许的形状
+     * （会话删除只删桥接行，孤儿事件行交给「数据整理」回收），所以复制关联表就够。
+     * @param meta - 子会话头。
+     * @param inheritedEventCount - 继承前缀长度（记在会话行上）。
+     * @param source - 前缀来自哪个会话、取它前多少条（= 切点，不含）。
+     * @param events - 切点之后要新写的事件（继承标记与修复闭合），`seq` 从 `source.length` 起连续。
+     */
+    async createFork(
+      meta: SessionHeader,
+      inheritedEventCount: SessionLogOffset,
+      source: { readonly sessionId: SessionId; readonly length: number },
+      events: readonly SessionEvent[],
+    ): Promise<void> {
+      await deps.ready;
+      const first = events[0];
+      if (first !== undefined && first.seq !== source.length) {
+        throw new TypeError(
+          `fork "${meta.id}": 切点之后的第一条事件 seq 必须是 ${source.length}，实际 ${String(first.seq)}`,
+        );
+      }
+      sealOwnEvents(events);
+      validateStoredEvents(meta, [...events]);
+      let confirmedHead = -1;
+      await deps.backend().transaction(async (tx) => {
+        await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
+        const cut = await tx.copyBridgesFrom(source.sessionId, source.length, meta.id);
+        const appended = await appendEventTail(tx, meta, events, {
+          parentId: cut?.fEventId ?? "",
+          nextSeq: cut === undefined ? 0 : cut.fSequence + 1,
+        });
+        await tx.updateHeadAndRevision(
+          meta.id,
+          appended.headEventId,
+          appended.headSequence,
+          maxEventTime(events),
+        );
+        confirmedHead = appended.headSequence;
+      });
+      deps.writeGuard.confirmHead(meta.id, confirmedHead);
+      deps.tracker.materialized(meta.id);
+      // 统计是派生表、按事件行重算（含共享的前缀），与「整理数据」的重建同一口径。
+      await this.rebuildSessionStats(meta.id);
+    },
+
     async appendBatch(
       meta: SessionHeader,
       inheritedEventCount: SessionLogOffset,

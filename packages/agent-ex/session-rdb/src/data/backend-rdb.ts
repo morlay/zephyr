@@ -1,4 +1,4 @@
-import { E, count, type Database } from "@morlay/zephyr-rdb";
+import { E, count, raw, type Database } from "@morlay/zephyr-rdb";
 import type {
   Backend,
   BackendTx,
@@ -131,6 +131,8 @@ export class RdbBackend implements Backend {
       refreshTitle: (id) => this.#refreshTitle(rdb, id),
       insertEvents: (eventRows, usageRows) => this.#insertEvents(rdb, eventRows, usageRows),
       insertBridges: (rows) => this.#insertBridges(rdb, rows),
+      copyBridgesFrom: (parentId, length, childId) =>
+        this.#copyBridgesFrom(rdb, parentId, length, childId),
       updateHead: (id, headEventId, headSequence) =>
         this.#updateHead(rdb, id, headEventId, headSequence),
       updateHeadAndRevision: (id, headEventId, headSequence, lastEventAt) =>
@@ -253,6 +255,34 @@ export class RdbBackend implements Backend {
         })),
       );
     }
+  }
+
+  // fork 的前缀共享：只插子会话的桥接行，事件行不动（`t_events` 仍只有父会话那一份）。
+  // 一条 `INSERT … SELECT` 完成——不把前缀读进 JS、不重铸 event id、不重写 JSON。
+  async #copyBridgesFrom(
+    rdb: Database,
+    parentId: SessionId,
+    length: number,
+    childId: SessionId,
+  ): Promise<{ fEventId: string; fSequence: number } | undefined> {
+    if (length <= 0) return undefined;
+    const links = sessionEvents.table(rdb);
+    const source = rdb.dialect.tableName(links.name, rdb.schema);
+    await links.insertFromSelect(
+      ["f_session_id", "f_event_id", "f_sequence", "f_surface_op"],
+      raw(
+        `SELECT ?, f_event_id, f_sequence, f_surface_op FROM ${source} WHERE f_session_id = ? AND f_sequence < ? ORDER BY f_sequence`,
+        [childId, parentId, length],
+      ),
+    );
+    for await (const row of links
+      .select({ fEventId: links.f_event_id, fSequence: links.f_sequence })
+      .where(E.eq(links.f_session_id, childId))
+      .orderBy("f_sequence", "desc")
+      .limit(1)) {
+      return { fEventId: row.fEventId, fSequence: row.fSequence };
+    }
+    return undefined;
   }
 
   async #updateHead(

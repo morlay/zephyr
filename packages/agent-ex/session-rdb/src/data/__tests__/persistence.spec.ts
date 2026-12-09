@@ -3,12 +3,13 @@
 // 这些用例只经 `SessionPersistence` 的公开面（create / open / stat / list），不直测内部映射函数。
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { SessionId } from "@morlay/dsh-session/contract";
+import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
-import { meta, oneTurnLogStepFirst, twoTurnLog } from "@morlay/dsh-session/testing";
+import { numberOf, openInitializedSqlite } from "../../__tests__/support/sqlite.ts";
+import { meta, oneTurnLogStepFirst, turnLog, twoTurnLog } from "@morlay/dsh-session/testing";
 
 async function start(): Promise<Harness> {
   const harness = await startHarness();
@@ -92,6 +93,54 @@ describe("RDB 会话落盘", () => {
     // 新的数据根：同一 id 现在可以重新建。
     const fresh = await again.app.get(SessionPersistence).create(meta("gone"));
     await fresh.close();
+  });
+
+  // fork 的落法是**前缀共享**：前缀的事件行本来就是父会话那一份，只复制桥接行。
+  // 判据是库里的行数（不是内存里的数组）：事件行不随 fork 增长，桥接行按前缀 + 自己的切点后事件增长。
+  test("fork 只复制桥接行：事件行不翻倍，父会话删掉后子会话仍读得完整前缀", async () => {
+    const harness = await start();
+    const parent = await harness.createSession(SessionId("fork-parent"), {
+      seed: [...turnLog(0, 1), ...turnLog(6, 2)],
+    });
+    await harness.sessionStore.flush(parent);
+    const parentEvents = parent.readonlyView().snapshotEvents().length;
+    const child = await harness.createSession(SessionId("fork-child"), {
+      forkFrom: parent,
+      at: SessionSeq(11),
+    });
+
+    const db = await openInitializedSqlite(join(harness.root, "sessions", "sessions.sqlite"));
+    try {
+      const events = numberOf(db.prepare("SELECT count(*) AS n FROM t_events").get(), "n");
+      const bridges = numberOf(
+        db.prepare("SELECT count(*) AS n FROM t_session_events").get(),
+        "n",
+      );
+      // 新写的事件行只有切点之后的（继承标记与合成闭合）：前缀一条都不重写。
+      expect(events, "事件行 = 父会话那份 + 切点之后新写的").toBe(
+        parentEvents + (child.seq - child.inheritedEventCount),
+      );
+      expect(bridges, "桥接行 = 父会话一份 + 子会话（前缀 + 切点之后）").toBe(
+        parentEvents + child.seq,
+      );
+
+      // 删除会话只删桥接行（孤儿事件行交给「数据整理」）：事件行还在，子会话仍读得出来。
+      db.exec(`DELETE FROM t_session_events WHERE f_session_id = 'fork-parent'`);
+      db.exec(`DELETE FROM t_sessions WHERE f_session_id = 'fork-parent'`);
+    } finally {
+      db.close();
+    }
+
+    const handle = await harness.app.get(SessionPersistence).open(SessionId("fork-child"), "read");
+    try {
+      const read = await handle.read();
+      expect(read.events.length, "父会话没了，子会话仍是完整日志").toBe(child.seq);
+      expect(read.events.map((event) => event.seq)).toEqual(
+        Array.from({ length: child.seq }, (_value, index) => index),
+      );
+    } finally {
+      await handle.close();
+    }
   });
 
   test("空会话要 flush 之后才落地，落地后 stat 看得到", async () => {

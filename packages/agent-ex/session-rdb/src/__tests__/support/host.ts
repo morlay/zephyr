@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { without } from "@morlay/zephyr";
 import { SessionData, Sessions } from "@morlay/dsh-session/contract";
-import type { Session, SessionId } from "@morlay/dsh-session/contract";
+import type { SessionId } from "@morlay/dsh-session/contract";
+// 与 `createSessionOf` 同一个 `Session`（`@morlay/dsh-session` 的会话对象）：两处签名不能各取一份。
+import type { Session } from "@morlay/dsh-session";
 import { createSessionOf, type CreateSessionOptions } from "@morlay/session-rdb/testing";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
