@@ -12,16 +12,23 @@ import { Agents } from "@morlay/dsh-agent/contract";
 import { SystemPrompt } from "@morlay/dsh-agent/contract";
 /** 上游 `AgentSetup`：`(agentCtx, agent) => commit | void`（从工厂签名派生，不另引一份上游类型）。 */
 type AgentSetup = NonNullable<Parameters<AgentLoopService["createAgent"]>[1]["setup"]>;
-/** 包装位置：上游实例上这两个方法（`mount()` 的返回值按它们收窄）。 */
-type AgentFactories = Pick<AgentLoopService, "createAgent" | "resume">;
+/**
+ * 包装位置：上游实例上这三个方法（`mount()` 的返回值按它们收窄）。
+ *
+ * 三个都要包：`session/fork` 不走 `createAgent`/`resume`，而是把已有的子会话数据交给
+ * `createFromData`（上游 `commands.fork` 直接调它）——漏了它，fork 出来的会话就没有这一轮行。
+ */
+type AgentFactories = Pick<AgentLoopService, "createAgent" | "createFromData" | "resume">;
 
 /**
- * 判 `mount()` 的返回值上有 `createAgent` / `resume` 两个方法位。
+ * 判 `mount()` 的返回值上有 `createAgent` / `createFromData` / `resume` 三个方法位。
  * @param host - 按方法表判过的上游实例。
  * @returns 能不能当 {@link AgentFactories} 用。
  */
 function hasAgentFactories(host: Record<string, unknown>): host is AgentFactories & Record<string, unknown> {
-  return isCallable(host["createAgent"]) && isCallable(host["resume"]);
+  return (
+    isCallable(host["createAgent"]) && isCallable(host["createFromData"]) && isCallable(host["resume"])
+  );
 }
 /**
  * 判一个值可调用（`typeof === "function"` 的收窄：`Function` 交不出调用签名）。
@@ -89,12 +96,17 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
     this.installAgentRowsOnCreate(mounted);
   }
   /**
-   * 把 per-agent 装配链到上游的 agent 创建上。
+   * 把 per-agent 装配链到上游的**每条** agent 创建入口上。
    *
    * 为什么包 `kFace` 上的方法：上游 `agents.setFactory` 是独占的（重复注册直接抛
-   * `an agent factory is already registered`），`CreateAgentOptions.setup` 又由上游
-   * `api/session-controller` 传进来——我们唯一的缝就是这个 factory 实例本身。手法与
+   * `an agent factory is already registered`），`setup` 又由各调用方（`api/session-controller`、
+   * `session/fork`）传进来——我们唯一的缝就是这个 factory 实例本身。手法与
    * `ApiSessionControllerHost.attachWorkspaceOnCreate` 相同：就地包装，不改 vendor。
+   *
+   * 为什么三个都包：新建走 `createAgent`，冷恢复走 `resume`，**fork 走 `createFromData`**
+   * （上游 `commands.fork` 把源会话切出的子会话数据直接交给它）。只包前两个时，fork 出来的
+   * 会话第一轮就以 `TOOL_REGISTRY_UNAVAILABLE` 结束——这一轮行（PTC 根、skill、job、ask-user…）
+   * 一份都没装上，而 agent scope 沿链也找不到别的根。
    *
    * 位置：调用方的 `setup` 先跑（它组合的是这个 agent 的权威世界：模型选择、preset 行），我们的行
    * 随后装进**同一个 `agentCtx`**——两边的注册都在 `agent/created` 与第一次装配之前就位，且都落在
@@ -104,9 +116,13 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
     // 上游实例按**方法位**判（`mount()` 的返回值是 `unknown`：判不过就什么都不包，不猜形状）。
     if (!isMethodHost(mounted) || !hasAgentFactories(mounted)) return;
     const createAgent = mounted.createAgent.bind(mounted);
+    const createFromData = mounted.createFromData.bind(mounted);
     const resume = mounted.resume.bind(mounted);
     mounted.createAgent = (ownerCtx, options) =>
       createAgent(ownerCtx, { ...options, setup: this.withAgentRows(options.setup) });
+    // fork 的唯一入口：子会话的数据已由源会话切好，这里只补这一轮行（不碰数据的来历）。
+    mounted.createFromData = (ownerCtx, data, options) =>
+      createFromData(ownerCtx, data, { ...options, setup: this.withAgentRows(options.setup) });
     mounted.resume = (ownerCtx, options) =>
       resume(ownerCtx, { ...options, setup: this.withAgentRows(options.setup) });
   }

@@ -7,6 +7,7 @@ import { AgentScoped } from "@morlay/dsh-agent/contract";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { SessionData } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
@@ -56,6 +57,21 @@ async function boot(appEnv: TestingAppEnv): Promise<App> {
   });
 }
 
+/** `createFromData` 契约面的数据参数（见用例里的收窄说明）。 */
+type DataOfCreate = Parameters<Agents["createFromData"]>[0];
+
+/**
+ * 判一个值是不是 `createFromData` 要的数据面。
+ *
+ * 为什么要判：契约把数据参数投影成了本仓同名令牌 `SessionData`（上游那一面是数据面接口，见
+ * `session-data.contract.ts` 的 `SessionDataUpstream`）。运行期交回的就是可写数据面，判它的写入口在不在。
+ * @param value - `sessionData.create()` 交回的对象。
+ * @returns 有 `append` / `flush` / `close` 为 `true`。
+ */
+function isWritableSessionData(value: object): value is DataOfCreate {
+  return ["append", "flush", "close"].every((name) => typeof Reflect.get(value, name) === "function");
+}
+
 describe("per-agent 装配的触发点", () => {
   test(
     "每建一个 agent 装一次：装配期 0 份，第一个 agent 1 份，第二个 agent 2 份",
@@ -76,6 +92,29 @@ describe("per-agent 装配的触发点", () => {
           meta: { cwd: appEnv.values.dataDir },
         });
         expect(installed, "第二个 agent 再加一份").toEqual(["probe", "probe"]);
+      } finally {
+        await app.dispose();
+      }
+    },
+  );
+
+  // `session/fork` 不走上面那条路：上游把源会话切出的子会话数据直接交给 `createFromData`。
+  // 漏了这个入口时，fork 出来的会话第一轮就以 `TOOL_REGISTRY_UNAVAILABLE` 结束
+  // （真机：session-1c5e9de2 / session-7e1411ed 的 turn 2）——这一轮行（PTC 根等）一份都没装上。
+  test(
+    "fork 走 createFromData：子会话的 agent 也装一份（否则第一轮就没有根注册表）",
+    { timeout: 60_000 },
+    async ({ appEnv }) => {
+      const app = await boot(appEnv);
+      installed.length = 0;
+      try {
+        expect(installed, "装配期不装").toEqual([]);
+        const created = await app
+          .get(SessionData)
+          .create(SessionId("per-agent-forked"), { cwd: appEnv.values.dataDir });
+        if (!isWritableSessionData(created)) throw new Error("sessionData.create() 没交回可写数据面");
+        await app.get(Agents).createFromData(created, { mode: "create" });
+        expect(installed, "fork 出来的 agent 同样一份").toEqual(["probe"]);
       } finally {
         await app.dispose();
       }
