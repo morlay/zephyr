@@ -41,10 +41,18 @@ import { createRepair } from "./repair.ts";
 import { createMaintenance } from "./maintenance.ts";
 import { createImporter } from "./import-export/index.ts";
 import { DEFAULT_CONFIG, type RdbConfig } from "../data/store/persistence-core.ts";
+import { isTracer, Tracer, type Span } from "@morlay/zephyr-log";
 import { failureCodeOf } from "../data/errors.ts";
 import { listSessionRows } from "./stats/index.ts";
 
 export type { RdbConfig };
+
+/** 没装跨度面时的空 span：埋点不因缺日志而崩。 */
+const NOOP_SPAN: Span = {
+  recording: false,
+  setAttribute(): void {},
+  setError(): void {},
+};
 
 @Injectable()
 export class SessionPersistenceRdb
@@ -59,6 +67,9 @@ export class SessionPersistenceRdb
   // 日志之后按需调一次。可选注入——没有这一行时钩子缺席，导入照常进行（退化路径）。
   private readonly derivedStateRow = inject.optional(SessionDerivedStateRdb);
 
+  /** 跨度面（装配给了就用；构造期是占位符，见 `isTracer`）。 */
+  private readonly tracerProvided = inject.optional(Tracer);
+
   // 管理面端口：门面把这些入口交给运维动作 / 导入（它们不认识本类）。
   private readonly ops = createMaintenance({
     ready: () => this.opened,
@@ -70,7 +81,19 @@ export class SessionPersistenceRdb
     maintenance: this.maintenanceGate,
     stopAgent: (id) => this.stopAgent(id),
     logger: () => this.logger,
+    span: (name, run) => this.withSpan(name, run),
   });
+
+  /**
+   * 给一段运维动作开 span；装配没装跨度面时用空 span 直通（业务照跑）。
+   * @param name - span 名。
+   * @param run - 这段动作。
+   * @returns `run` 的结果。
+   */
+  private withSpan<T>(name: string, run: (span: Span) => Promise<T>): Promise<T> {
+    const tracer = isTracer(this.tracerProvided) ? this.tracerProvided : undefined;
+    return tracer === undefined ? run(NOOP_SPAN) : tracer.withSpan(name, run);
+  }
 
   private readonly repair = createRepair({
     ready: () => this.opened,
