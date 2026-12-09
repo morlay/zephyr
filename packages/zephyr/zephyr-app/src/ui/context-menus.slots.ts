@@ -2,7 +2,7 @@
 //
 // **home 在框架层**：只依赖框架通用令牌（`ContextMenusClient` / `Slots` / `Locale` / `ShortcutsClient`），
 // 与 `Layout` / `Theme` 同层——右键菜单是每条界面都要的能力，挂在某个业务域下就等于
-// 「不装那个域就没有菜单」（`dsh-conversation` / `dsh-shell` / `zephyr-desktop-panel` 都在用它）。
+// 「不装那个域就没有菜单」（`dsh-conversation` / `dsh-shell` 都在用它）。
 //
 // 侧栏的工作区/会话行现在用**结构化菜单**（`ctx.contextMenus.register`），`ui-workspace` 的 client 行
 // 在 `inject` 里点名要它——少这一行，那条 inject 不激活、`ui-workspace` 整个不跑，
