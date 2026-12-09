@@ -77,48 +77,42 @@ export interface SessionMigrationOptions {
 /**
  * 会话库的数据迁移清单（顺序 = `id` 字典序）。
  *
- * 分两类：**启动前提**在打开路径上跑（域存储形状 / 旧语义表 / workspace 域自洽）——域数据必须在
- * storage 域被读之前就位，否则 workspace 的启动校验会直接把服务拦下来（`absent from registry order` /
- * `path ... is claimed by both`）；**会话级搬移**标 `offline: true`，仍由「数据整理」触发
- * （分钟级，见 `.agents/designs/20261209-结构迁移与版本.md`）。
+ * **全部在打开路径上跑**（打开时、storage 域第一次 `open` 之前）：读路径假定表结构与派生数据已经
+ * 是最终形状——留下任何一条不跑，都可能让启动校验拒绝（例如 workspace 的 registry order），或让读者
+ * 看到半迁移的库。代价是升级后的**首次**打开要等迁移跑完（大库分钟级），之后由账本跳过。
+ * 「数据整理」不再跑迁移：它只做回收 / 统计重建 / 压缩这些维护动作。
  * 旧表保留可回退；是否搬过由 `t_schema_migrations` 账本决定。
  * @param options - 降级告警出口。
  * @returns 迁移清单。
  */
 export function sessionMigrations(options: SessionMigrationOptions = {}): readonly Migration[] {
-  // 显式标注数组类型：`.sort()` 会丢掉字面量的上下文类型（`offline: true` 与 `tx` 的推断都靠它）。
+  // 显式标注数组类型：`.sort()` 会丢掉字面量的上下文类型（`tx` 的推断靠它）。
   const list: Migration[] = [
     // 历史库去外键：外键在本仓已不支持（`zephyr-rdb` 拒绝表定义里的 references、SQLite 也不再开启检查）。
-    // 百万行表的原地重建是分钟级动作，所以标 `offline`：打开库时只提示，`sessionAdmin/organize` 里显式跑。
+    // 百万行表的原地重建是分钟级动作，但只能一次性做：打开时跑完（升级后的首次启动会慢）。
     {
       id: "20261209-drop-foreign-keys",
-      offline: true,
       up: async (tx) => {
         // 只在**确有外键**的库上重建：这条迁移是历史包袱，现代库扫一遍元数据就结束（与行数无关）。
-        // 一个表都没动就返回 false（不记账）——下次整理再扫一遍，成本只是每表一次元数据查询。
+        // 扫完就记账：表定义里不会再有外键（`zephyr-rdb` 拒绝），不必每次打开都重扫。
         const changed = await dropForeignKeys(tx);
         if (changed > 0) {
           options.warn?.("去外键：重建了 " + String(changed) + " 张表");
         }
-        return changed > 0;
       },
     },
     // 压缩段：老库按已有 `compaction/summary` 事件补段（表本身由 catalog 建，这一步只补数据）。
     // 与写路径同一事务口径（回填与读写切换都在迁移事务里）；幂等靠 `insertIgnore` + `f_segment_id IS NULL`。
-    // 它也是**数据迁移**：按设计一律离线（打开库只提示，不搬数据）。
     {
       id: "20261202-compact-segments",
-      offline: true,
       up: async (tx) => {
         await backfillSegments(tx);
       },
     },
     // 回合：老库没有回合行，按 `turn/start` / `turn/end` 事件补出来（fork 的切点只读它定）。
-    // 数据迁移不在打开路径上：登记为离线，由「会话管理 → 数据整理」触发（见
-    // `.agents/designs/20261209-结构迁移与版本.md`）。幂等：已有行的会话跳过、插入 DO NOTHING。
+    // 打开时跑：fork 的切点读它，半迁移的库会让 fork 切错。幂等：已有行的会话跳过、插入 DO NOTHING。
     {
       id: "20261209-session-turns",
-      offline: true,
       up: async (tx) => {
         const { filled, total } = await backfillSessionTurns(tx);
         if (total > 0) {
@@ -126,8 +120,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             "回合回填：已处理 " + String(filled) + "/" + String(total) + " 个会话（重跑只做剩下的那些）",
           );
         }
-        // 一个会话都没填（库里没有带回合的会话）：不记账，下次整理再试。
-        return filled > 0;
+        // 扫完就记账：空会话（只有 config 事件）本来就没有回合行，它们不是「没搬完」。
       },
     },
     // 旧 fork 识别：v3 的 fork 把父会话的前缀复制进了子会话，这一步认回父会话（继承行 + 零复制），
@@ -135,7 +128,6 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
     // 那时父会话的回合行已在，`copyTurnPrefix` 才复制得动那些前缀回合。
     {
       id: "20261209-v4-legacy-forks",
-      offline: true,
       up: async (tx) => {
         const report = await identifyLegacyForks(
           tx,
@@ -291,19 +283,17 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
     },
     // v4 收尾：删旧表 + 对账 + 把结构版本写成 4。
     // 它必须排在**所有**数据搬迁之后：`t_storage_records` / `t_workspaces` 等在那些迁移里还要读。
-    // 清单在这里按 id 字典序返回（`runOfflineMigrations` 对数组是按数组顺序跑的），这条因此排最后。
+    // （对账只要求搬迁已记账；后面的 workspace 对账 / 附件索引都不读旧表，排在它后面无妨。）
     {
       id: "20261210-v4-cleanup",
-      offline: true,
       up: async (tx) => {
         await dropLegacyTables(tx);
       },
     },
-    // 附件引用索引的回填：老库没有索引，扫一遍带 `attachment` 的事件补出来（离线、幂等）。
+    // 附件引用索引的回填：老库没有索引，扫一遍带 `attachment` 的事件补出来（打开时跑、幂等）。
     // 它同时是附件回收的**门槛**：账本里没有这条，回收就是空操作（没有索引的差集会把在用的图片删掉）。
     {
       id: "20261212-attachment-refs-backfill",
-      offline: true,
       up: async (tx) => {
         const { scanned, written } = await backfillAttachmentRefs(tx);
         if (scanned > 0) {

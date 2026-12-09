@@ -171,7 +171,7 @@ export async function deleteTurns(rdb: Database, id: string): Promise<void> {
 }
 
 /**
- * 按事件表回填回合（离线迁移：**不在打开库的路径上跑**）。
+ * 按事件表回填回合（打开路径上的迁移：fork 的切点读它，半迁移的库会让 fork 切错）。
  *
  * 幂等：已经有回合行的会话直接跳过，插入带 `ON CONFLICT DO NOTHING`——中断后重跑不产生重复行。
  * 判据：每个会话的回合行数 = 它的 `turn/end` 事件数（回合都闭合的日志）。

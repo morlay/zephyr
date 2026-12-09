@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { E, schemaMigrations } from "@morlay/zephyr-rdb";
-import { runOfflineMigrations } from "@morlay/zephyr-rdb";
+import { runMigrations } from "@morlay/zephyr-rdb";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { meta, turnLog, userMessage } from "@morlay/dsh-session/testing";
@@ -162,7 +162,7 @@ describe("附件引用索引", () => {
   });
 });
 
-describe("附件回填（离线迁移）与整理", () => {
+describe("附件回填（打开路径迁移）与整理", () => {
   test("回填行数 = 事件里实际引用数；回填前回收是空操作", async () => {
     const root = await mkdtemp(join(tmpdir(), "attachments-backfill-"));
     const dbPath = join(root, "sessions.sqlite");
@@ -194,11 +194,12 @@ describe("附件回填（离线迁移）与整理", () => {
       const store = asRdbStore(mounted.persistence);
       expect(await readdir(join(disk, "objects"))).toContain(ORPHAN.sha.slice(0, 2));
 
-      // 只跑回填那一条（等价于用户点整理时那条离线迁移）。
+      // 模拟「老库第一次打开」：抹掉账本里那一条，再只跑回填。
+      await schemaMigrations.table(db).delete();
       const backfillOnly = sessionMigrations().filter(
         (migration) => migration.id === "20261212-attachment-refs-backfill",
       );
-      await runOfflineMigrations(db, backfillOnly);
+      await runMigrations(db, { migrations: backfillOnly });
 
       // 索引行数 = 事件里实际引用数（att-a 2 条 + att-b 1 条 = 3）。
       expect(await countAttachmentRefs(db), "回填行数 = 实际引用数").toBe(3);
@@ -216,7 +217,7 @@ describe("附件回填（离线迁移）与整理", () => {
       expect(organized.orphanAttachments ?? 0).toBeGreaterThan(0);
       expect(await readdir(join(disk, "tmp"))).toEqual([]);
       expect(await readdir(join(disk, "objects"))).toEqual([IMAGE.sha.slice(0, 2)]);
-      // 整理之后索引仍在（回填是幂等的，organize 里又跑了一遍）。
+      // 整理之后索引仍在（回收只删对象，不动索引）。
       expect(await countAttachmentRefs(db)).toBeGreaterThanOrEqual(3);
     } finally {
       await mounted.dispose();
@@ -230,6 +231,8 @@ describe("附件回收的门槛", () => {
     const root = await mkdtemp(join(tmpdir(), "attachments-gate-"));
     const mounted = await mount({ root, config: { type: "sqlite", path: join(root, "sessions.sqlite") } });
     try {
+      // 打开时回填会记账；这里先抹掉，模拟「老库的账本里没有回填记录」。
+      await schemaMigrations.table(mounted.persistence.backend.database).delete();
       const disk = join(root, "attachments", "v1");
       await seedDisk(disk);
       const ops = createMaintenance({

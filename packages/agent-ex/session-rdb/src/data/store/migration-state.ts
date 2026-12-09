@@ -1,7 +1,8 @@
-// 库层面的迁移状态：页面据此在列表顶部提示「还有历史会话没建索引」。
+// 库层面的迁移状态：页面据此提示「还有历史会话没建索引」。
 //
-// 为什么单列一条事实：v3→v4 的迁移全在离线（用户点「数据整理」才跑），没跑之前打开旧会话，
-// 日志 / 分支 / 统计都不完整——这不是数据坏了，是索引还没建。页面要说清这件事，就得有一个能问的地方。
+// 迁移现在都在打开路径上跑完（首次升级可能慢），所以账本里通常没有待办：`pendingMigrations` 只
+// 统计离线迁移（现在一条都没有，留着给将来「不能挂启动」的迁移）；`unmigratedSessions` 是派生数据
+// 没建全时的兜底判据（打开中途失败 / 旧库的异常会话）。
 import { E, type Database } from "@morlay/zephyr-rdb";
 import { events, sessionEvents, sessionTurns, sessions } from "../entities/index.ts";
 import { schemaMigrations } from "@morlay/zephyr-rdb";

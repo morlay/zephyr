@@ -114,7 +114,9 @@ async function seedV3(): Promise<Seeded> {
     );
     for (const statement of LEGACY_DDL) db.exec(statement);
     for (const statement of LEGACY_ROWS) db.exec(statement);
-    // 结构版本：v3 库（打开先跑启动前提的域迁移，但不改写版本）。
+    // 模拟「这版构建第一次打开这个库」：账本清空，打开时全部迁移都会跑。
+    db.exec("DELETE FROM t_schema_migrations");
+    // 结构版本：v3 库（打开跑完全部迁移后由收尾写成 4）。
     db.exec("PRAGMA user_version = 3");
     return {
       path,
@@ -207,41 +209,67 @@ async function open(path: string, warn?: (message: string) => void): Promise<Bac
 }
 
 describe("v3 → v4 的迁移", () => {
-  test("打开 v3 库：域数据前置搬好、会话级旧表还在、版本仍是 3、一条待办提醒", async () => {
+  test("打开 v3 库：一次打开跑完全部迁移（旧表 0 张、版本 4、旧 fork 认回）", async () => {
     const seeded = await seedV3();
     try {
       const warnings: string[] = [];
       const backend = await open(seeded.path, (message) => warnings.push(message));
       try {
-        // 启动前提的域数据已经搬进新形状（storage 域 open 之前就位）。
+        // 旧表全部删掉（含只删不搬的 `t_cua_permissions`）。
+        const names = tableNames(seeded.path);
+        for (const legacy of [
+          "t_storage_records",
+          "t_storage_globals",
+          "t_storage_units",
+          "t_workspaces",
+          "t_workspace_sessions",
+          "t_workspace_state",
+          "t_schedule_tasks",
+          "t_cua_permissions",
+        ]) {
+          expect(names, "旧表删掉了").not.toContain(legacy);
+        }
+        // 版本 4（迁移收尾写的）：打开即最终态。
+        expect(userVersionOf(seeded.path), "打开跑完迁移并写成 4").toBe(4);
+        // 域数据真的搬过来了（storage 域 open 之前就位）。
         expect(await countIn(seeded.path, "u_workspace_workspaces"), "工作区记录搬进域表").toBe(1);
         expect(await countIn(seeded.path, "unit_globals"), "域 global 搬进 unit_globals").toBe(1);
-        // 会话级的旧表与行数一行没动（它们仍归「数据整理」）。
-        const names = tableNames(seeded.path);
-        expect(names).toContain("t_storage_records");
-        expect(names).toContain("t_workspaces");
-        expect(await readInheritance(backend.database, "c"), "没有跑旧 fork 识别").toBeUndefined();
-        expect(userVersionOf(seeded.path), "打开不改写结构版本").toBe(3);
-        // 待办提示只有一条（会话级那几项），且指路（不带迁移 id）。
-        const pending = warnings.filter((message) => message.includes("数据迁移"));
-        expect(pending.length).toBe(1);
-        expect(pending[0]).toContain("数据整理");
+        // 旧 fork 认回父会话：继承行在，子会话复制的前缀行删掉。
+        expect(await readInheritance(backend.database, "c")).toMatchObject({
+          parentSessionId: "p",
+          uptoSeq: 5,
+          uptoTurn: 1,
+        });
+        expect(await countIn(seeded.path, "t_session_events")).toBe(seeded.counts.bridges - 6);
+        // 没有「待办迁移」也没有结构漂移（旧表已在同一次打开里删掉）。
+        expect(warnings.filter((message) => message.includes("数据迁移"))).toEqual([]);
+        expect(warnings.filter((message) => message.includes("漂移"))).toEqual([]);
       } finally {
         await backend.close();
+      }
+
+      // 读出来：子会话的 7 条 = 父会话前 6 条 + 自己那条继承标记（逐条相同）。
+      const mounted = await mount({ config: { type: "sqlite", path: seeded.path } });
+      try {
+        const parent = await mounted.persistence.load(SessionId("p"));
+        const child = await mounted.persistence.load(SessionId("c"));
+        expect(child.events.map((event) => event.seq)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+        expect(child.events.slice(0, 6)).toEqual(parent.events.slice(0, 6));
+      } finally {
+        await mounted.dispose();
       }
     } finally {
       await rm(join(seeded.path, ".."), { recursive: true, force: true });
     }
   });
 
-  test("点整理之后：旧表 0 张、版本 4、旧 fork 改成继承（前缀行删掉、读出来与父前缀逐条相同）", async () => {
+  test("打开即最终态：旧 fork 改成继承、前缀行删掉、读出来与父前缀逐条相同", async () => {
     const seeded = await seedV3();
     try {
       const backend = await open(seeded.path);
       try {
-        const executed = await runOfflineMigrations(backend.database, sessionMigrations());
-        expect(executed).toContain("20261209-v4-legacy-forks");
-        expect(executed).toContain("20261210-v4-cleanup");
+        // 「数据整理」不再跑迁移：离线入口是空的（迁移全在打开路径上跑完了）。
+        expect(await runOfflineMigrations(backend.database, sessionMigrations())).toEqual([]);
 
         // 旧表 0 张（含只删不搬的 `t_cua_permissions`）。
         const names = tableNames(seeded.path);
@@ -408,20 +436,16 @@ describe("v3 → v4 的迁移", () => {
     }
   });
 
-  test("整理之后再打开：结构对齐不再报 orphan（旧表都删了，包括 t_cua_permissions）", async () => {
+  test("迁移之后再打开：结构对齐不再报 orphan（旧表在同一次打开里删掉了）", async () => {
     const seeded = await seedV3();
     try {
       const backend = await open(seeded.path);
-      try {
-        await runOfflineMigrations(backend.database, sessionMigrations());
-      } finally {
-        await backend.close();
-      }
+      await backend.close();
 
       const warnings: string[] = [];
       const reopened = await open(seeded.path, (message) => warnings.push(message));
       try {
-        // 打开只做结构对齐 + 启动前提的域迁移：库里不该再有「有表、catalog 没有」的名字。
+        // 迁移已记账：库里不该再有「有表、catalog 没有」的名字，也不该有漂移。
         expect(warnings.filter((message) => message.includes("t_cua_permissions"))).toEqual([]);
         expect(warnings.filter((message) => message.includes("漂移"))).toEqual([]);
       } finally {
@@ -432,15 +456,11 @@ describe("v3 → v4 的迁移", () => {
     }
   });
 
-  test("中断后再次整理：不产生重复行、迁移继续完成（账本被抹掉也一样）", async () => {
+  test("账本抹掉后再打开：迁移重跑不产生重复行", async () => {
     const seeded = await seedV3();
     try {
       const backend = await open(seeded.path);
-      try {
-        await runOfflineMigrations(backend.database, sessionMigrations());
-      } finally {
-        await backend.close();
-      }
+      await backend.close();
       const db = new DatabaseSync(seeded.path);
       const once = {
         bridges: countOf(db, "t_session_events"),
@@ -453,12 +473,7 @@ describe("v3 → v4 的迁移", () => {
       db.close();
 
       const again = await open(seeded.path);
-      try {
-        const executed = await runOfflineMigrations(again.database, sessionMigrations());
-        expect(executed.length, "账本抹掉之后确实又跑了一遍").toBeGreaterThan(0);
-      } finally {
-        await again.close();
-      }
+      await again.close();
 
       const check = new DatabaseSync(seeded.path);
       try {
@@ -469,6 +484,10 @@ describe("v3 → v4 的迁移", () => {
         }).toEqual(once);
         expect(domainRowCount(check), "各域记录数不变").toBe(domainRows);
         expect(numberOf(check.prepare("PRAGMA user_version").get(), "user_version")).toBe(4);
+        expect(
+          numberOf(check.prepare("SELECT COUNT(*) AS n FROM t_schema_migrations").get(), "n"),
+          "账本被重新记上（迁移确实又跑了一遍）",
+        ).toBeGreaterThan(0);
       } finally {
         check.close();
       }

@@ -1,12 +1,12 @@
-// 回合表（`t_session_turns`）：建表、回填（离线迁移）、幂等。
+// 回合表（`t_session_turns`）：建表、回填（打开路径迁移）、幂等。
 //
 // 判据来自 `.scratch/session-rdb-v4-施工计划.md` 的 M2：**每会话回合行数 = 该会话 `turn/end` 事件数**。
-// 回填不在打开库的路径上（`.agents/designs/20261209-结构迁移与版本.md` 判据 1），所以用例直接调回填函数，
-// 另有一条用例钉住「打开库不搬家」。
+// 回填在打开路径上跑（`.agents/designs/20261209-结构迁移与版本.md`）：用例直接调回填函数测口径，
+// 另有一条用例钉住「老库一次打开就补齐、账本记过之后不再扫」。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { count, E } from "@morlay/zephyr-rdb";
+import { count, E, schemaMigrations } from "@morlay/zephyr-rdb";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { meta, oneTurnLog, twoTurnLog } from "@morlay/dsh-session/testing";
@@ -122,8 +122,8 @@ describe("回合表：回填", () => {
   });
 });
 
-describe("回合表：数据迁移不在打开路径上", () => {
-  test("重开一个 v3 形状的库：回合表还是空的，只有一条待办提示", async () => {
+describe("回合表：回填在打开路径上", () => {
+  test("老库一次打开就补齐；账本记过之后不再扫（迁移只跑一次）", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rdb-turns-backfill-"));
     const path = join(dir, "sessions.sqlite");
     try {
@@ -131,15 +131,28 @@ describe("回合表：数据迁移不在打开路径上", () => {
       try {
         await writeLog(first, "one-turn", oneTurnLog());
         await withoutTurns(first);
+        // 模拟「这版构建第一次打开」：账本清空，打开时回填会真的跑。
+        await schemaMigrations.table(backendOf(first).database).delete();
       } finally {
         await first.dispose();
       }
 
       const second = await mount({ config: { type: "sqlite", path } });
       try {
-        expect(await turnCountOf(backendOf(second), "one-turn"), "打开库不搬家").toBe(0);
+        expect(await turnCountOf(backendOf(second), "one-turn"), "打开即回填").toBe(
+          endsOf(oneTurnLog()),
+        );
+        // 把回合行再删掉：账本已经记过，下一次打开不该再回填。
+        await withoutTurns(second);
       } finally {
         await second.dispose();
+      }
+
+      const third = await mount({ config: { type: "sqlite", path } });
+      try {
+        expect(await turnCountOf(backendOf(third), "one-turn"), "迁移只跑一次").toBe(0);
+      } finally {
+        await third.dispose();
       }
     } finally {
       await rm(dir, { recursive: true, force: true });
