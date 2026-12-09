@@ -1,0 +1,56 @@
+{
+  "name": "@morlay/zephyr-log",
+  "version": "0.2.0-alpha.0",
+  "description": "日志出口的框架层语汇：自己的 LogRecord / LogExporter / LogSink 一行不缺，OTLP 序列化与 sdk-logs 的装配留在实现里。",
+  "keywords": [
+    "log",
+    "otel",
+    "zephyr"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/zephyr/zephyr-log"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/__tests__",
+    "!**/.agents"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "prepublishOnly": "pnpm exec devkit build --filter @morlay/zephyr-log"
+  },
+  "dependencies": {
+    "@morlay/zephyr": "workspace:^",
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/api-logs": "catalog:",
+    "@opentelemetry/context-async-hooks": "catalog:",
+    "@opentelemetry/core": "catalog:",
+    "@opentelemetry/resources": "catalog:",
+    "@opentelemetry/sdk-logs": "catalog:",
+    "@opentelemetry/sdk-trace-node": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "^26.5.0"
+  },
+  "engines": {
+    "dsh": ">= 0.2.3-alpha.4 < 0.2.4",
+    "node": ">=24.11.0"
+  }
+}

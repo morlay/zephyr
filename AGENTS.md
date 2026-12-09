@@ -20,7 +20,7 @@
 | 域        | 由哪份 `AGENTS.md` 定义         | 管什么                                                                             |
 | --------- | ------------------------------- | ---------------------------------------------------------------------------------- |
 | 根        | 本文件                          | 全仓红线、记录与 home 规则                                                         |
-| 框架层    | `packages/zephyr/AGENTS.md`     | `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-desktop-*` · `dsh-oxc-node`（引导：TS 运行时 loader） |
+| 框架层    | `packages/zephyr/AGENTS.md`     | `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log` · `zephyr-desktop-*` · `dsh-oxc-node`（引导：TS 运行时 loader） |
 | 能力层    | `packages/agent/AGENTS.md`      | `packages/agent/**`（上游 harness 的核心依赖）                                     |
 | 扩展层    | `packages/agent-ex/AGENTS.md`   | `packages/agent-ex/**`（同一令牌的第二实现与追加行）                               |
 | bundle 层 | `packages/dsh-bundle/AGENTS.md` | `packages/dsh-bundle/**`（把扩展反向转换成 dsh 的插件声明）                        |
