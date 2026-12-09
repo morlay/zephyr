@@ -38,9 +38,18 @@
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
       },
-      "./ui": "./dist/ui.mjs",
-      "./ui/app-boot": "./dist/ui-app-boot.mjs",
-      "./ui/boot-page": "./dist/ui-boot-page.mjs",
+      "./ui": {
+        "types": "./dist/ui.d.mts",
+        "default": "./dist/ui.mjs"
+      },
+      "./ui/app-boot": {
+        "types": "./dist/ui/app-boot.d.mts",
+        "default": "./dist/ui/app-boot.mjs"
+      },
+      "./ui/boot-page": {
+        "types": "./dist/ui/boot-page.d.mts",
+        "default": "./dist/ui/boot-page.mjs"
+      },
       "./package.json": "./package.json",
       "./ui/base.css": "./src/ui/base.css"
     }
@@ -106,7 +115,7 @@
     "vitest": "5.x"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.3 < 0.2.4"
+    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
   },
   "repository": {
     "type": "git",

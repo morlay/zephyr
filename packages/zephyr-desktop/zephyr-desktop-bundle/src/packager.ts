@@ -27,7 +27,7 @@ import {
 import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { callableOf, jsonRecordOf, propertyOf, stringRecordOf } from "./shape.ts";
+import { callableOf, isRecord, jsonRecordOf, propertyOf } from "./shape.ts";
 import { inject, Injectable, Logger } from "@morlay/zephyr";
 import { appPackageNameOf, CliError } from "@morlay/zephyr-cli";
 import { packagedBootstrap } from "./desktop-dirs.ts";
@@ -194,8 +194,12 @@ export class PackagerDefault extends Packager {
       const manifest = jsonRecordOf(await readFile(manifestPath, "utf8"), "打包用的 package.json");
       // deploy 会把壳的 peer `electron` 装成 dependency，electron-builder 只允许它在 devDependencies。
       // 只改清单：`node_modules/electron` 还要留着给它算版本。
-      const dependencies = stringRecordOf(propertyOf(manifest, "dependencies"));
-      delete dependencies.electron;
+      //
+      // **必须在原对象上删**：`stringRecordOf` 返回的是**副本**，删它等于什么都没做——那份副本不进清单，
+      // 写回后 `electron` 仍在 `dependencies` 里，electron-builder 当场报
+      // `Package "electron" is only allowed in "devDependencies"`。
+      const dependencies: unknown = propertyOf(manifest, "dependencies");
+      if (isRecord(dependencies)) delete dependencies["electron"];
       // **必须连包一起删**：`pnpm deploy` 把壳的 peer `electron` 装进了 `node_modules`，打包后
       // `require("electron")` 会解析到那个 **npm 包**（导出的是可执行文件路径字符串），
       // `electron.app` 于是是 `undefined`（症状：启动即崩 `Cannot read properties of undefined (reading 'setPath')`）。

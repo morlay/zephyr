@@ -49,7 +49,7 @@
   },
   "icon": "./icon.svg",
   "engines": {
-    "dsh": ">= 0.2.3-alpha.3 < 0.2.4"
+    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
   },
   "dsh": {
     "client": {
