@@ -55,6 +55,6 @@ rg -n 'process\.env' apps -g '*.ts'
 
 ## 记录
 
-层记录在 [`zephyr-custom/.agents/designs/`](./zephyr-custom/.agents/designs/)：[装配层的边界原文](./zephyr-custom/.agents/designs/20261113-装配层.md)
+层记录在 [装配层的记录树](./zephyr-custom/.agents/designs/)：[装配层的边界原文](./zephyr-custom/.agents/designs/20261113-装配层.md)
 （也是「部署值 / 宿主装配面 / 补洞行」的定义处）与 [整装测试的分层与生命周期](./zephyr-custom/.agents/designs/20261113-整装测试的分层与生命周期.md)（判据落在哪一层）。
-门面与用法：[`zephyr-custom/README.md`](./zephyr-custom/README.md) · [`dsh/README.md`](./dsh/README.md)。记录格式与 home 见[仓库根规则](../AGENTS.md)。
+门面与用法：[示例工作区的门面](./zephyr-custom/README.md) · [容器部署壳的门面](./dsh/README.md)。记录格式与 home 见[仓库根规则](../AGENTS.md)。

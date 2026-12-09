@@ -22,7 +22,7 @@
 
 ## 环境与辅助
 
-- **环境由文件名声明**：`.spec.dom.ts(x)` → happy-dom，其余 → node（[`vitest.config.ts`](../../../../../vitest.config.ts) 的 projects）；**不写** `// @vitest-environment` 文件头。
+- **环境由文件名声明**：`.spec.dom.ts(x)` → happy-dom，其余 → node（[收集规则与 projects](../../../../../vitest.config.ts)）；**不写** `// @vitest-environment` 文件头。
 - **收尾不写 `afterEach`**：`describe` / `test` 从 `@morlay/zephyr-ui/testing` 取，那份 `test` 上挂着 `auto: true` 的 `rtlCleanup`（`cleanup()`）与 `stubRestore`（还原 `vi.stub*` / `spyOn`）——import 哪份 `test` 就带哪份收尾。
 - **官方 `Tooltip` 要 `ResizeObserver`**（气泡的可见性由它的回调给），happy-dom 没有这个 API：hover 类用例先调 `stubResizeObserver()`（`src/client/schema-form/testing/resize-observer-stub.ts`）。替身只让气泡进入可见态，**不是几何证据**——尺寸与定位、以及「值撑不撑宽」只能在浏览器里量。
 - **「被截断」的两种状态要显式给**：没有布局时 `scrollWidth` / `clientWidth` 恒为 0，截断判据永远不成立（也就永远不挂浮层）。用例给被测元素定义这两个读数，再调 `notifyResize()` 让替身通知一次。判据本身（`scrollWidth > clientWidth`）不放宽、不改成字符数阈值。

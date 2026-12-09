@@ -27,7 +27,7 @@ zephyr 桌面应用的 Electron 壳：窗口与状态、产品菜单、单实例
 | `ZEPHYR_DESKTOP_DATA_DIR_SPEC`           | `workspace` / `xdg` / 路径 | 数据根的原始写法（`desktop dev` 递进来；启动行原样报出来，壳不推断）                      |
 
 调试面（`log` / `renderer` 受开关控制，`fail` 不受）是**开发者模式的只读投影**，实现在
-[`src/debug.ts`](./src/debug.ts)；三源合并与运行期切换在下一节。
+[调试出口](./src/debug.ts)；三源合并与运行期切换在下一节。
 
 ## 开发者模式与主进程 Inspector
 
@@ -45,10 +45,10 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 
 | 模块                                     | 拥有                                                           |
 | ---------------------------------------- | -------------------------------------------------------------- |
-| [`src/dev-mode.ts`](./src/dev-mode.ts)   | 三源合并、运行期切换、持久化与订阅（`DevMode`）                |
-| [`src/inspector.ts`](./src/inspector.ts) | 开关主进程调试端口与地址（`InspectorPort` + `node:inspector`） |
-| [`src/dev-tools.ts`](./src/dev-tools.ts) | 两者接线：关模式收端口、打不开标灰、退出收端口                 |
-| [`src/debug.ts`](./src/debug.ts)         | `ShellDebug`：上面那个状态的只读投影（日志与渲染 console）     |
+| [开发模式](./src/dev-mode.ts)             | 三源合并、运行期切换、持久化与订阅（`DevMode`）                |
+| [调试端口开关](./src/inspector.ts)        | 开关主进程调试端口与地址（`InspectorPort` + `node:inspector`） |
+| [两者的接线](./src/dev-tools.ts)          | 两者接线：关模式收端口、打不开标灰、退出收端口                 |
+| [状态的只读投影](./src/debug.ts)          | `ShellDebug`：上面那个状态的只读投影（日志与渲染 console）     |
 
 设计：[开发者模式与主进程 Inspector](./.agents/designs/20261117-开发者模式与主进程Inspector.md)。
 **不做**跨 realm 的 CDP（上游那套 Host Worker + Client 只读 Sources）：我们只有一个主进程和一个页面。
@@ -64,13 +64,13 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 字段与 CLI 侧的 `[cli-mode]` / `[app-env]` 同名同序，两行并排就能看出三形态（`desktop dev`、打包后的 app、
 `zephyr dev`）各自的装配根与缓存根为什么不同。`userData` 取 Electron 的 `app.getPath("userData")`（拿不到写 `?`），
 `packaged` 是 `ZEPHYR_DESKTOP_PACKAGED=1` 的判定结果。这一行只说壳算出的值，不改解析。
-实现在 [`src/deployment-line.ts`](./src/deployment-line.ts)。
+实现在[部署线](./src/deployment-line.ts)。
 
 ## 构建与装配：preload 是包的一个出口
 
-窗口的桥全在 `dist/preload.mjs` 里：[preload](./src/preload.ts) 往页面暴露 `__DSH_DIRECTORY_PICKER__` /
+窗口的桥全在 `dist/preload.mjs` 里：[往页面注入桥的实现](./src/preload.ts) 往页面暴露 `__DSH_DIRECTORY_PICKER__` /
 `__DSH_BROWSER_PANE__` / `__DSH_STORAGE__` / `dshDesktop`，并把平台标到 `<html data-platform data-titlebar>`
-（[document-marks](./src/document-marks.ts)）——**没有它，桌面形态就是"界面能开、桌面能力全无"**：
+（[把平台与标题栏标到 html 的那一步](./src/document-marks.ts)）——**没有它，桌面形态就是"界面能开、桌面能力全无"**：
 
 - 没有 `__DSH_BROWSER_PANE__` → 右栏的浏览器页不注册（`DesktopPanelTab` 无桥即退）；
 - 没有 `data-platform="darwin"` → `isDarwinDesktop()` 为假、`base.css` 的 `[data-window-drag]` 不命中：
@@ -90,12 +90,12 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 缺产物时窗口**不开**（兜底让缺失可见，不让缺失不崩）：`openWindow` 先判文件在不在，缺了记 `加载 preload` 到
 `<日志目录>/shell-entry.log`（macOS：`~/Library/Logs/zephyr-desktop/`）然后按启动失败退出；preload 在但
 执行错（语法 / 顶层 await / 依赖解析）由 WebContents 的 `preload-error` 记 `执行 preload`。判据见
-[`src/__tests__/build-entries.spec.ts`](./src/__tests__/build-entries.spec.ts)。
+[入口清单的用例](./src/__tests__/build-entries.spec.ts)。
 
 ## 纯逻辑出口
 
 `windowOptionsOf` / `windowStateOf` / `menuTemplateOf` / `navigationPlanOf` / `focusWindowOf` 都可以单独引用
-与单测；`electron` 是可选 peer，壳包不静态依赖它——原生能力只经 [`src/electron-like.ts`](./src/electron-like.ts)
+与单测；`electron` 是可选 peer，壳包不静态依赖它——原生能力只经[Electron 的那份面](./src/electron-like.ts)
 的声明面调用。
 
 ## 用户数据
@@ -114,9 +114,9 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 
 | 文件                                                 | 拥有                                                                            |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------- |
-| [`src/storage.ts`](./src/storage.ts)                 | 真源：内存表 + `<userData>/storage.json`；`write` 立即改内存、落盘去抖（100ms） |
-| [`src/storage-bridge.ts`](./src/storage-bridge.ts)   | preload 转发（`window.__DSH_STORAGE__`），不带任何决策                          |
-| [`src/storage-backend.ts`](./src/storage-backend.ts) | 页面侧后端工厂 `desktopStorageBackend()`（浏览器半，`./storage-backend` 出口）  |
+| [存储的真源](./src/storage.ts)                       | 真源：内存表 + `<userData>/storage.json`；`write` 立即改内存、落盘去抖（100ms） |
+| [preload 转发](./src/storage-bridge.ts)              | preload 转发（`window.__DSH_STORAGE__`），不带任何决策                          |
+| [页面侧后端工厂](./src/storage-backend.ts)           | 页面侧后端工厂 `desktopStorageBackend()`（浏览器半，`./storage-backend` 出口）  |
 
 **为什么要搬到主进程**：`localStorage` 按 origin 隔离，桌面壳换端口（dev server 重启、多窗口不同 origin）
 就读不到同一份偏好。数据住在主进程、按 `appId`（配置里的 `desktop.id`）分桶——**键里不含 origin**，
@@ -125,7 +125,7 @@ Chrome DevTools）；打不开（端口全占）就标灰并记一行，不弹�
 **当前状态**：主进程这一侧与 preload 桥已就位，但**装配还没接**——桌面入口还没把
 `desktopStorageBackend()` 递给 `installStorageShim`，那之前页面仍用 IndexedDB 后端（同样按 origin 隔离）。
 
-判据在主进程侧：[`src/__tests__/storage.spec.ts`](./src/__tests__/storage.spec.ts)（同 appId 往返 / 不同
+判据在主进程侧：[存储的用例](./src/__tests__/storage.spec.ts)（同 appId 往返 / 不同
 appId 隔离 / `write` 同步返回 / 落盘后新实例预载）。跨端口本身要两个真 origin（真机），但「落盘 + 预载」
 通过就满足了它的数据前提，剩下的只是装配。
 

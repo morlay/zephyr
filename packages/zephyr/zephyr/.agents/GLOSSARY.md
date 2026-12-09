@@ -1,7 +1,7 @@
 # zephyr 框架层
 
 cordis 之上的强类型适配层：把「类 + 字段注入」翻译成 cordis 的服务注册与生命周期，向上游兼容 cordis 插件。
-运行期语义全归 cordis；本层不认识任何领域概念。上下文边界见仓库根 [`.agents/GLOSSARY-MAP.md`](../../../../.agents/GLOSSARY-MAP.md)。
+运行期语义全归 cordis；本层不认识任何领域概念。上下文边界见仓库根 [定义权地图](../../../../.agents/GLOSSARY-MAP.md)。
 
 ## 术语
 

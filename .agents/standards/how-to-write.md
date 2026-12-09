@@ -7,9 +7,9 @@
 
 | 判据       | 命令                                     | 判什么                                                                                                     |
 | ---------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| 类型与规则 | `just lint`                              | oxlint `typeAware` + `typeCheck`（[`oxlint.config.ts`](../../oxlint.config.ts)），全仓                         |
+| 类型与规则 | `just lint`                              | oxlint `typeAware` + `typeCheck`（[lint 配置入口](../../oxlint.config.ts)），全仓                         |
 | 面边界     | `just audit`                             | root / ui / server 互相越界即红                                                                            |
-| 依赖声明   | `just audit`（`--write` 一键删）         | 声明却没有用到的依赖即红；「必须保留」的判据只在 [`rules.ts`](../../devpackages/devkit/src/audit/rules.ts) |
+| 依赖声明   | `just audit`（`--write` 一键删）         | 声明却没有用到的依赖即红；「必须保留」的判据只在[依赖清单的判据表](../../devpackages/devkit/src/audit/rules.ts) |
 | 扩展边界   | `just audit`                             | `packages/agent-ex/*` 的入口越界与扩展间互相依赖                                                           |
 | 出口能出活 | `just build`                             | 每个有 TS 源码入口的包（`exports` 的值指 `./src/*`）产物与 `exports` 对得上                                |
 | 格式       | `just fmt` / `pnpm exec oxfmt --check .` | 换行、引号、表格对齐                                                                                       |
@@ -78,7 +78,7 @@
 包内的面：`root`（包根的 `index.ts` 与同目录的一文件一类型）、`server`、`ui`、`client`（上游 client 包的适配）、
 `compat`，以及共享面（`contract` / `endpoint`）。矩阵的唯一 truth 是
 [`rules.ts` 的 `FACE_EDGES`](../../devpackages/devkit/src/audit/rules.ts)，越界由
-[`package-audit.ts`](../../devpackages/devkit/src/audit/package-audit.ts) 判：
+[逐包判据的实现](../../devpackages/devkit/src/audit/package-audit.ts) 判：
 
 | 从 ＼ 到                   | 面内 `./` | `contract` | `endpoint` | `server` | 包根         |
 | -------------------------- | --------- | ---------- | ---------- | -------- | ------------ |
@@ -105,7 +105,7 @@
   的契约进 `peerDependencies`）；只在测试里用的进 `devDependencies`。
 - **声明未用就是死依赖**：`just audit` 报「声明未用」；AST 看不见的五类（自引用、`@types/*`、
   清单的 scripts 字段、清单其它字段、生成物运行时）由 `keepReason` 保下，想放宽先改
-  [`rules.ts`](../../devpackages/devkit/src/audit/rules.ts) 与它的 `rules.spec.ts`。
+  [依赖清单的判据表](../../devpackages/devkit/src/audit/rules.ts) 与它的 `rules.spec.ts`。
 - **转译器注入的 helper 不声明、由构建内联**：rolldown 的 oxc 降级 legacy 装饰器时会现写一条
   `@oxc-project/runtime/helpers/*` 的 import，源码里没有它。它由 `devkit build` 打进产物（产物里只剩
   那几个 helper 函数），发布包**不声明**它——声明了就得跟着 rolldown 的 oxc 版本线走，而消费方装不到它
@@ -114,7 +114,7 @@
 - **包内测试走包名**（`@morlay/<包>/<面>`）：测试是唯一每次 CI 都跑的消费方，它顺带守住 `exports`。
   自引用因此要在 `devDependencies` 里写自己的包名（`keepReason` ② 认这个理由）。
 - **上游依赖不进装配面**：应用只声明它自己 import 的包与按字符串引用的包（`remoteDescriptor("<包名>")`
-  这类），其余由提供方声明。判据见 [`apps/zephyr-custom/README.md`](../../apps/zephyr-custom/README.md)。
+  这类），其余由提供方声明。判据见 [装配层的门面与用法](../../apps/zephyr-custom/README.md)。
 
 ## 包出口
 
@@ -152,7 +152,7 @@
 - **发布给 dsh 的插件面随包走**（形状照[上游 terminal-bundle](../../vendor/deepseek-harness/packages/experimental/terminal-bundle/package.json)）：
   顶层 `"icon": "./icon.svg"`，`locale/<lang>.json` 写 `meta.title` / `meta.description`（中文 `zh.json`、
   英文 `en.json`），两样都进 `files`。`icon` 与 `files` 是**手写字段**（构建不写它们）；`./locale/*.json`
-  出口由构建按 `locale/en.json` 是否存在补。消费方是上游 [`readPluginMeta`](../../vendor/deepseek-harness/packages/boot/app-boot/src/package-meta.ts)：
+  出口由构建按 `locale/en.json` 是否存在补。消费方是上游 [读插件元信息的实现](../../vendor/deepseek-harness/packages/boot/app-boot/src/package-meta.ts)：
   `<包>/locale/en.json` 走 exports 解析后读同目录全部字典，`icon` 按清单相对路径直接读文件
   （SVG / PNG / JPEG / WebP，≤256 KiB）。没有 `docs/` 就不写 `meta.detail`，也别造空目录。
 - **`dsh.bundle` 指产物里的 patch**：bundle 包写 `"dsh.bundle": { "patch": "./dist/cordis.patch.yml" }`——
@@ -166,25 +166,25 @@
 - **`publishConfig.exports` 只在发布包上有意义**：它是**整体替换**，键集合必须覆盖顶层
   `exports` 每个键（外加 `./package.json` 与只发布态入口），漏一个键就是发布包少一个面；`private: true`
   的包只写 `exports`，不写 `publishConfig` / `engines.dsh`。
-- **`engines.dsh` 只写在发布包上**（`private` 不是 `true`；`@morlay/dsh-oxc-node` 没有 TS 入口，也不写）：范围与 [`mise.toml`](../../mise.toml) 的
+- **`engines.dsh` 只写在发布包上**（`private` 不是 `true`；`@morlay/dsh-oxc-node` 没有 TS 入口，也不写）：范围与 [版本与工具链](../../mise.toml) 的
   `DEEPSEEK_HARNESS_VERSION` 同源，跨 major.minor 就换新范围。判据：
   `grep -h '"dsh"' packages/*/*/package.json` 与 `mise.toml` 对照。
 - **应用图标随包走**：`icon.svg` 在应用包根、`files` 里带上，`zephyr.config.ts` 的 `desktop.icon`
-  指向它（当前唯一实例是 [`apps/zephyr-custom`](../../apps/zephyr-custom/zephyr.config.ts)）。
+  指向它（当前唯一实例是 [唯一实例的配置](../../apps/zephyr-custom/zephyr.config.ts)）。
   判据：`files` 含 `icon.svg`，且 `icon` 指的文件存在。
 
 ## 类型
 
-- **类型口径只来自根 [`tsconfig.json`](../../tsconfig.json)**：`strict`、`noUncheckedIndexedAccess`、
+- **类型口径只来自根[类型口径配置](../../tsconfig.json)**：`strict`、`noUncheckedIndexedAccess`、
   `exactOptionalPropertyTypes`、`include: ["**/*"]`；**类型检查由 `just lint` 承担**（`typeAware` +
   `typeCheck`），本仓没有独立的 `tsc` 步骤。
 - **另有两份非口径的 tsconfig，新增第三份要在文件头写清用途**：
-  [`devpackages/typert-generator/tsconfig.json`](../../devpackages/typert-generator/tsconfig.json)（包内自检）
+  [包内自检那一份](../../devpackages/typert-generator/tsconfig.json)（包内自检）
   与
   [zephyr-app 的 federation 解析用 tsconfig](../../packages/zephyr/zephyr-dev/federation.resolve.tsconfig.json)
   （rolldown 的模块解析输入，不是编译）。
 - **声明树是产物，不进 git**：`target/dts` 由
-  [`@local/dts-prepare`](../../devpackages/dts-prepare/src/dts.ts) 的 `ensureWorkspaceDts` 生成，是
+  [声明树的生成器](../../devpackages/dts-prepare/src/dts.ts) 的 `ensureWorkspaceDts` 生成，是
   [typert-generator](../../devpackages/typert-generator/src/index.ts) 的输入；各包 `dist/*.d.mts` 由
   `devkit build` 从这棵树按入口聚合（不再有第二个出声明的地方）。`tsc -b` 只在需要类型图时手动跑。
 - **外部 API 的形状以 d.ts 为准，不以我们写的注解为准**：Electron / DOM / node 的事件与回调参数，
@@ -208,7 +208,7 @@
 ## 令牌与依赖注入
 
 - **有实现类的服务就用契约类当令牌**：`@Injectable() abstract class`，名字是类名的连字符化形（同时是
-  cordis 服务名与 dsh 行 id，见 [`token.ts`](../../packages/zephyr/zephyr/src/token.ts)）。
+  cordis 服务名与 dsh 行 id，见 [令牌与服务名的定义](../../packages/zephyr/zephyr/src/token.ts)）。
 - **不自己 `new InjectionToken`**：即使「没有实现类、由上游行在 mount 期按名字发布」，令牌也用
   `@Injectable({ name })` 抽象类（`name` 显式对齐上游服务名，不靠派生）。判据：
   `rg 'new InjectionToken' packages --glob '!**/__tests__/**' --glob '!**/dist/**'` 应为 0。
@@ -226,14 +226,14 @@
   不是「感觉会成环」；② 名字必须等于某个 `@Injectable()` 契约类的派生名（`rg` 能对上那个类）；
   ③ 读到的面按**契约接口**收窄（`{ resolve?(id: string): T | undefined }` 这种），不写 `unknown`。
   三条都写在同文件注释里；现状唯一实例是
-  [`remote.service.ts`](../../packages/zephyr/zephyr-app/src/ui/remote.service.ts) 读
+  [按名晚绑定的实例](../../packages/zephyr/zephyr-app/src/ui/remote.service.ts) 读
   `client-scope-resolver`。**晚挂载的服务是第二类合法场景**，见下一条。
 - **`inject.optional` 只在「装配期必然就绪」时用**：它在装配期求值一次，读到 `undefined` 之后**不再更新**。
   服务若可能挂在**后一段清单**里、或可能被 `without` 剔除，就改成**调用时读**：`onInit(ctx)` 存 ctx，
   用 `ctx.get("<契约派生名>", false)` 取，并把「它为什么是晚挂载的」写进同文件注释。
   **判不出「必然就绪」就用调用时读** —— 装配期求值的错只在后挂载时暴露，而那是最难查的一类。
   **跨包消费 + 提供方各自 `apply`（app 清单 vs bundle）→ 不用判，直接调用时读**：bundle 形态下两段是常态，
-  形状就能判。实例：[`serve.service.ts`](../../packages/zephyr/zephyr-dev/src/http/serve.service.ts) 读 `connection`——
+  形状就能判。实例：[调用时读的实例](../../packages/zephyr/zephyr-dev/src/http/serve.service.ts) 读 `connection`——
   那条服务由**另一段清单**（上游宿主行）发布，我们要的 `authorizeIndex` 还只有 host 侧才有，所以按名字在**调用时**读。
   正例：[`SessionDerivedStateRdb` 的 `lookup`](../../packages/agent-ex/session-rdb/src/data/store/derived-state.ts)
   （两条理由逐条写明：`sessionProjectionCache` 晚挂载、且本包实现 `implements` 上游契约因而令牌不等；
@@ -241,7 +241,7 @@
   `inject.optional(SessionControllerService)`，装配期读到 `undefined`，症状是「派生报『装配里没有 sessionController』」，
   改成 `onInit` 存 ctx + 调用时读才通（那条派生链已删，形状仍成立）。
   **第二实例（跨包 + 两段 apply，且有实测症状）**：
-  [`server-hmr.ts`](../../packages/zephyr/zephyr-dev/src/internal/server-hmr.ts) 的 `ServerHmr` 读 `MuxServer`。
+  [第二实例](../../packages/zephyr/zephyr-dev/src/internal/server-hmr.ts) 的 `ServerHmr` 读 `MuxServer`。
   **现象**：dev 形态下「传输层忙碌判据」**静默缺席** —— 有在途调用照样换树（不是装配报错，是行为错）。
   **为什么以前没抓到**：判据把 `MuxServer` 与 `ServerHmr` 塞进**同一份** `providers`，而真装配是两段
   （`devProviders()` 叠在前、应用清单在后）—— 夹具按「我们以为的装配」写，缺陷被夹具盖住。
@@ -282,7 +282,7 @@
   看着能开、能用，缺的是能力。上面三条（`getVersion: () => 0`、`dispose` 无调用点、preload 缺）都是这一类：
   系统不崩，缺失静默。判据：写兜底前问「缺了它，谁会知道？」——若答案是「没人」，兜底就换成**启动期硬判 +
   一行可定位日志**（壳的做法：`openWindow` 缺 `dist/preload.mjs` 就不开窗并记 `加载 preload`）。
-- **oxlint 的 `no-sync` 规则全开、无豁免**（[`oxlint.config.ts`](../../oxlint.config.ts) 的 `error`）：运行时、测试与
+- **oxlint 的 `no-sync` 规则全开、无豁免**（[lint 配置入口](../../oxlint.config.ts) 的 `error`）：运行时、测试与
   脚本一律用异步 node API。仅 `node:sqlite` / better-sqlite3 这类驱动语义例外。
 - **注释与记录的分工：事实归测试，理由归 `.agents/`，注释只留代码表达不了的那一点。**
   **文档与测试用例是唯一事实**。注释一旦复述实现或陈述事实，它就成了一份会漂的第二真源，而它
@@ -298,7 +298,7 @@
   先问「这条有对应的用例吗」—— 没有就先写用例，用例写不出来说明这条注释在猜。
 - **导出的 API 用 JSDoc**：`/** … */` 首行是一句话结论，参数与返回值用 `@param` / `@returns`；
   签名自明的参数说明可以省。判据：`just lint`；风格照
-  [`from-cordis.ts`](../../packages/zephyr/zephyr/src/compat/from-cordis.ts)。
+  [适配行实现的风格样本](../../packages/zephyr/zephyr/src/compat/from-cordis.ts)。
 - **文件以单个换行结尾**：`pnpm exec oxfmt --check .` 判。
 
 ## 日志
@@ -308,11 +308,11 @@
 | 在哪                                              | 出口                                                                                                                           | 怎么写                                                                                                |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | cordis 树内（`packages/**` 的行、宿主、CLI 装配） | `ctx.logger(name)`（`@morlay/zephyr` 的 `Logger` 契约；`LoggerExporterDefault` 接 stdout，严重级别落 stderr）                  | 失败 `warn` / `error`；里程碑 `info`；逐包 / 逐请求的细节走 `traceOf(ctx, name)`，由 `DSH_TRACE=1` 开 |
-| 壳（Electron 主进程，没有 cordis 树）             | `shellDebugOf(env)` 的 `log` / `fail`（[`debug.ts`](../../packages/zephyr-desktop/zephyr-desktop-shell/src/debug.ts)，stderr） | 生命周期与失败；`fail` 不受 `ZEPHYR_DESKTOP_DEBUG` 开关吞掉                                           |
+| 壳（Electron 主进程，没有 cordis 树）             | `shellDebugOf(env)` 的 `log` / `fail`（[壳的日志出口](../../packages/zephyr-desktop/zephyr-desktop-shell/src/debug.ts)，stderr） | 生命周期与失败；`fail` 不受 `ZEPHYR_DESKTOP_DEBUG` 开关吞掉                                           |
 | 注入到页面 / preload 的脚本（浏览器里跑）         | `console`                                                                                                                      | 原样保留，代码里写明理由                                                                              |
 
 - **键名用 `.` 分层、不带空格**（`seed.bundles`）；**值走参数不拼文本**：cordis 的 `meta` 是 logger
-  实例级的，结构化字段只能作 `%o` 参数传（[`trace.ts`](../../packages/zephyr/zephyr-dev/src/internal/trace.ts)）。
+  实例级的，结构化字段只能作 `%o` 参数传（[结构化参数的实现](../../packages/zephyr/zephyr-dev/src/internal/trace.ts)）。
 - 判据：`grep -rn 'ctx.logger(' packages` 与 `grep -rn 'traceOf(' packages` 对得上；新增日志不新开出口。
 
 ## 可测试性接缝：装配期注入，且有真实消费方

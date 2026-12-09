@@ -6,9 +6,9 @@
 
 ## 必读
 
-- 命令与版本：[`justfile`](./justfile)（`just --list`）· [`mise.toml`](./mise.toml)
-- 记录树的布局与命名：[`.agents/README.md`](./.agents/README.md)
-- 术语与上下文边界：[`.agents/GLOSSARY-MAP.md`](./.agents/GLOSSARY-MAP.md)
+- 命令与版本：[命令入口](./justfile)（`just --list`）· [版本与工具链](./mise.toml)
+- 记录树的布局与命名：[记录树布局](./.agents/README.md)
+- 术语与上下文边界：[定义权地图](./.agents/GLOSSARY-MAP.md)
 - 规范（如何写 / 如何验证）：本层 `.agents/standards/`
 - 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`
 - 带队友干活：[派活与交接的判据](./TEAMMATES.md)
@@ -45,7 +45,7 @@
 
 | 你要写的事实                   | home                                                                                                        |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| 词是什么意思                   | 它被定义的那个包或层 `.agents/GLOSSARY.md`；定义权见 [`.agents/GLOSSARY-MAP.md`](./.agents/GLOSSARY-MAP.md) |
+| 词是什么意思                   | 它被定义的那个包或层 `.agents/GLOSSARY.md`；定义权见 [定义权地图](./.agents/GLOSSARY-MAP.md) |
 | 代码与包怎么写 / 怎么验证      | 改动所属层的 `.agents/standards/`                                                                           |
 | 设计与取舍（跨包跨层或改边界） | 改动所属层的 `.agents/designs/`                                                                             |
 | 难逆的决策与理由               | 同层 `.agents/adrs/`                                                                                        |

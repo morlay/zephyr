@@ -4,8 +4,8 @@
 PostgreSQL 共用一套代码，业务侧只拿到注入的 `Database`，不接触方言、连接或 SQL。
 
 能力面（查询 / 写入 / 事务 / 迁移 / 观测 / 取消 / 库身份）与方言矩阵见
-[`.agents/designs/20261120-完整库设计.md`](./.agents/designs/20261120-完整库设计.md)；
-业务侧接口与明确不做项见 [`.agents/designs/20261103-业务侧接口与不做项.md`](./.agents/designs/20261103-业务侧接口与不做项.md)。
+[完整库设计](./.agents/designs/20261120-完整库设计.md)；
+业务侧接口与明确不做项见[业务侧接口与不做项](./.agents/designs/20261103-业务侧接口与不做项.md)。
 
 ## 出口
 
@@ -231,7 +231,7 @@ await runMigrations(database, { catalog, migrations }); // 账本也在 dsh_test
 | bigint 读取                                        | 语句级 `setReadBigInts` | 连接级 int8 解析器  |
 | 取消                                               | 语句前后 + 迭代行间     | 真取消 + 游标批次间 |
 
-完整矩阵与判据见[`.agents/designs/20261120-完整库设计.md`](./.agents/designs/20261120-完整库设计.md)的「方言能力矩阵」。
+完整矩阵与判据见[完整库设计](./.agents/designs/20261120-完整库设计.md)的「方言能力矩阵」。
 
 ## PostgreSQL 契约测试
 

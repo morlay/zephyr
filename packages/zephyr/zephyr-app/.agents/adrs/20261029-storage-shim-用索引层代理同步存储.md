@@ -24,4 +24,4 @@
 - **两处已知缺口**：原生 `storage` 事件（跨标签页通知）不触发，本装配是单标签页；配额回收与迁移回退都没做。
 - `instanceof Storage` 对 shim 为 `false`（它是六个成员的同步面，不是 DOM 实例）。
 - **安装是幂等的、可撤销的**：结果带 `migrated`（这次搬了多少个键）与 `dispose`（把两个 `window` 属性还原成安装前的样子）——第二次安装会直接覆盖第一次，两个 app 于是共享一份内存表，所以生命周期归调用方（产品里挂在 `bootstrapClient` 的 `app.dispose` 链尾）。
-- **判据**：[`storage-shim.spec.ts`](../../src/ui/__tests__/storage-shim.spec.ts) 用注入的假后端判同步语义、迁移与回落，不需要真 IndexedDB；`storage-shim/__tests__/memory-storage.spec.dom.ts` 判纯内存版的隔离与还原。对外是 [`./client` 出口](../../src/ui/index.ts) 上的 `installStorageShim` / `installMemoryStorage` / `idbStorageBackend` 与 `StorageShim` / `StorageShimResult` / `StorageBackend` / `StorageStore` 四个类型。
+- **判据**：[同步语义、迁移与回落的用例](../../src/ui/__tests__/storage-shim.spec.ts) 用注入的假后端判同步语义、迁移与回落，不需要真 IndexedDB；`storage-shim/__tests__/memory-storage.spec.dom.ts` 判纯内存版的隔离与还原。对外是 [`./client` 出口](../../src/ui/index.ts) 上的 `installStorageShim` / `installMemoryStorage` / `idbStorageBackend` 与 `StorageShim` / `StorageShimResult` / `StorageBackend` / `StorageStore` 四个类型。

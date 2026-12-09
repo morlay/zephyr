@@ -56,6 +56,6 @@ ls packages/dsh-bundle/*/src/dsh-bundle.client.ts | wc -l   # 2，与上一条�
 ## 记录
 
 这一层没有 `.agents/`。事实在四处：[系统设计第二 / 七节](../../.agents/designs/20260917-系统设计.md#二分层与依赖)（依赖箭头、bundle 行的拥有 / 不拥有）；
-每份 [`src/dsh-bundle.ts`](./better-session/src/dsh-bundle.ts) 与 [`src/dsh-bundle.client.ts`](./better-session/src/dsh-bundle.client.ts) 的头注（patch 行 / client 行、
+每份 [行入口](./better-session/src/dsh-bundle.ts) 与 [浏览器半入口](./better-session/src/dsh-bundle.client.ts) 的头注（patch 行 / client 行、
 `inject` 为什么只列外部服务）；各包 `package.json` 的两份声明；`self-sufficiency.spec.ts` 的头注。要立层设计就用 `packages/dsh-bundle/.agents/designs/`。
 记录格式与 home 规则见[仓库根规则](../../AGENTS.md)，这里不重复。

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { formatViolation, isScannedDoc, scanDocs } from "../docs-links.ts";
+import { DOC_RULES, formatViolation, isScannedDoc, scanDocs } from "../docs-links.ts";
 
 /**
  * 造一棵临时 md 树。
@@ -64,12 +64,15 @@ describe("② label 重写文件名", () => {
         "| [各层的决策记录](../adrs) | 正例 |",
         "| [仓库根规则](../../AGENTS.md) | 正例 |",
         "| [`AGENTS.md`](../../AGENTS.md) | 反例：反引号不影响判定 |",
+        "| [`src/schema.ts`](../../src/schema.ts) | 反例：label 是一段路径 |",
+        "| [表格渲染的实现](../../src/schema.ts) | 正例：说清它是什么 |",
         "",
       ].join("\n"),
       ".agents/standards/how-to-verify.md": "# 怎么验证\n",
       ".agents/standards/record-format.md": "# 记录格式\n",
       ".agents/adrs/20260101-一条决策.md": "# 一条决策\n",
       "AGENTS.md": "# 根\n",
+      "src/schema.ts": "export {};\n",
     });
     const { violations } = await scanDocs(root);
     expect(violations.map((violation) => violation.rule)).toEqual([
@@ -77,11 +80,12 @@ describe("② label 重写文件名", () => {
       "label-rewrite",
       "label-rewrite",
       "label-rewrite",
+      "label-rewrite-file",
     ]);
-    expect(violations.map((violation) => violation.line)).toEqual([3, 5, 6, 9]);
+    expect(violations.map((violation) => violation.line)).toEqual([3, 5, 6, 9, 10]);
   });
 
-  test("同一条命中落在代码文件上是 warn 档（只计数，不计退出码）", async () => {
+  test("同一条命中落在代码文件上报 label-rewrite-file（与文档目标同一个判据）", async () => {
     const root = await makeTree({
       ".agents/standards/README.md":
         "见 [`rules.ts`](../../devpackages/devkit/src/audit/rules.ts)。\n",
@@ -89,6 +93,7 @@ describe("② label 重写文件名", () => {
     });
     const { violations } = await scanDocs(root);
     expect(violations.map((violation) => violation.rule)).toEqual(["label-rewrite-file"]);
+    expect(DOC_RULES["label-rewrite-file"].mode).toBe("error");
   });
 });
 

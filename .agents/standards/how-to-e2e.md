@@ -1,6 +1,6 @@
 # 真装配与端到端
 
-本仓**没有浏览器驱动层**：根 [`package.json`](../../package.json) 不装 playwright / stagehand。
+本仓**没有浏览器驱动层**：根[清单](../../package.json) 不装 playwright / stagehand。
 **门禁只认包内用例**（能力层与扩展包的 `__tests__`，happy-dom 跑）；整装渲染与真机行为是**显式人工门**——
 跑它们是加证据，不是交付门槛，`apps/*` 不设测试门禁。这一层管三件事：哪类证据落在哪、门控怎么写、什么不算证据。
 
@@ -13,7 +13,7 @@
 | 真机门控      | 内核真的照我们生成的参数执行                                              | **当前没有这种 spec**：要验时按下面「门控 e2e 的判据」新写一条（自带门控，变量名用 `TEST_SEATBELT`） | **否**：人工门             |
 
 框架自己的渲染骨架（链 → root slot → `mount`）在
-[`render.smoke.spec.dom.ts`](../../packages/zephyr/zephyr-app/src/ui/__tests__/render.smoke.spec.dom.ts)，
+[渲染骨架的用例](../../packages/zephyr/zephyr-app/src/ui/__tests__/render.smoke.spec.dom.ts)，
 它不装业务行——骨架能力归框架，组合由装配层的构建与清单评审看。
 
 ## 整装渲染（人工门）的判据
@@ -24,7 +24,7 @@
   `appClientProviders()` 起 `bootstrapClient`；把某一面换成假件就不是这一层。
 - **可判定的四条**：`document.getElementById("root")` 非空且 `innerHTML` 非空；运行期 `console.error` 为零；
   `Debugger.diagnostics().rows` 的每一行都是 `started`；`dispose` 后不留临时数据根。
-- **端口与数据根由用例给**：`PORT=0`（内核分配），数据根用 `appEnv` 夹具（[`createTestingAppEnv`](../../packages/zephyr/zephyr-app/src/testing/fixtures.ts)，落在 `.tmp/` 下并在用例结束时删掉）。
+- **端口与数据根由用例给**：`PORT=0`（内核分配），数据根用 `appEnv` 夹具（[夹具的实现](../../packages/zephyr/zephyr-app/src/testing/fixtures.ts)，落在 `.tmp/` 下并在用例结束时删掉）。
 - **happy-dom 的缺口补桩，并写明是环境缺口**：`document.fonts` 缺失要让上游输入条能挂载，桩放在包级 `test`
   的 `{ auto: true }` fixture 里（不写 `beforeEach`），注释说明「真浏览器有、这里没有」。
 - **收尾给足预算**：`dispose` 用 `Promise.race` 兜底 10s，用例显式给 `{ timeout: 90_000 }`；否则一个卡住的行会把

@@ -6,9 +6,9 @@
 
 | 文件                                       | 负责什么                                                                                      |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| [`app-boot.ts`](./app-boot.ts)             | 入口：引样式后 `bootstrapClient({ providers: appClientProviders() })`；装配与挂载都在框架里。 |
-| [`client.provide.ts`](./client.provide.ts) | 清单（`appClientProviders()`）：框架链一次装全，其余按域追加各包的入口。                      |
-| [`index.html`](./index.html)               | 页面：vite 的 root 是本目录，HTML 里引 `./app-boot.ts`。                                       |
+| [浏览器侧的引导入口](./app-boot.ts)        | 入口：引样式后 `bootstrapClient({ providers: appClientProviders() })`；装配与挂载都在框架里。 |
+| [浏览器侧的装配清单](./client.provide.ts)  | 清单（`appClientProviders()`）：框架链一次装全，其余按域追加各包的入口。                      |
+| [vite 的页面骨架](./index.html)            | 页面：vite 的 root 是本目录，HTML 里引 `./app-boot.ts`。                                       |
 
 ## 约定
 
