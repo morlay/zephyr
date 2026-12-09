@@ -6,11 +6,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 export const sessionUsage = defineTable({
   name: "t_session_usage",
   columns: {
-    f_session_id: {
-      type: "text",
-      notNull: true,
-      references: { table: "t_sessions", column: "f_session_id", onDelete: "cascade" },
-    },
+    f_session_id: { type: "text", notNull: true },
     f_day: { type: "text", notNull: true },
     // 模型未知时落空串（不是 NULL）：唯一键里的 NULL 在 SQLite 下互不冲突，空串才保证一行。
     f_provider: { type: "text", notNull: true, default: "" },

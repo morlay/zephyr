@@ -1703,6 +1703,9 @@ describe("SessionPersistenceSqlite: durability and crash semantics", () => {
     await first.dispose();
 
     const cleanup = await openInitializedSqlite(path, "wal");
+    // 删除会话必须**自己收桥接行**：库里没有外键（引用完整性归写路径），没有级联可依赖。
+    // 删除路径就是这么做的（`#deleteSession` 先删桥接行再删会话行），这里按同一口径模拟。
+    cleanup.prepare("DELETE FROM t_session_events WHERE f_session_id = ?").run(m.id);
     cleanup.prepare("DELETE FROM t_sessions WHERE f_session_id = ?").run(m.id);
     cleanup.close();
 

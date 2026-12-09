@@ -9,6 +9,7 @@ import {
 } from "./legacy-domain-migration.ts";
 import { createStorageRepository } from "./storage-repository.ts";
 import { backfillSegments } from "./segment-backfill.ts";
+import { dropForeignKeys } from "./drop-foreign-keys.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -69,6 +70,15 @@ const legacyGlobals = defineTable({
  */
 export function sessionMigrations(): readonly Migration[] {
   return [
+    // 历史库去外键：外键在本仓已不支持（`zephyr-rdb` 拒绝表定义里的 references、SQLite 也不再开启检查）。
+    // 百万行表的原地重建是分钟级动作，所以标 `offline`：打开库时只提示，`sessionAdmin/organize` 里显式跑。
+    {
+      id: "20261209-drop-foreign-keys",
+      offline: true,
+      up: async (tx) => {
+        await dropForeignKeys(tx);
+      },
+    },
     // 压缩段：老库按已有 `compaction/summary` 事件补段（表本身由 catalog 建，这一步只补数据）。
     // 与写路径同一事务口径（回填与读写切换都在迁移事务里）；幂等靠 `insertIgnore` + `f_segment_id IS NULL`。
     {

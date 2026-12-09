@@ -32,6 +32,11 @@ function captureWarnings(): string[] {
   return messages;
 }
 
+// 只看漂移：打开库还会提示「离线迁移待办」（结构重建不在启动路径上），那不是漂移。
+function driftWarnings(warnings: readonly string[]): string[] {
+  return warnings.filter((line) => !line.includes("离线迁移"));
+}
+
 function tableNames(sqlite: DatabaseSync): string[] {
   // 逐行按列名读（`textOf`）：列名改过或列没了，报错点落在那一次读上，不是一条 `undefined` 的断言。
   const rows = rowsOf(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all());
@@ -64,10 +69,12 @@ describe("打开库时的结构漂移", () => {
     await backend.close();
 
     // 一条汇总，不是每条一条：表名与「只报告不自动修」都在里面。
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain("t_legacy_orphan");
-    expect(warnings[0]).toContain("t_zzz_orphan");
-    expect(warnings[0]).toContain("只报告不自动修");
+    // 只看**漂移**那条：打开库还会提示「离线迁移待办」（结构重建不在启动路径上），那是另一件事。
+    const drift = driftWarnings(warnings);
+    expect(drift).toHaveLength(1);
+    expect(drift[0]).toContain("t_legacy_orphan");
+    expect(drift[0]).toContain("t_zzz_orphan");
+    expect(drift[0]).toContain("只报告不自动修");
 
     // 只报告：库没被改写（表清单不变、孤儿表里的行还在）。
     const reader = new DatabaseSync(path);
@@ -97,8 +104,8 @@ describe("打开库时的结构漂移", () => {
     });
     await backend.close();
 
-    // 自动修好了（不需要人决定）：不告警。
-    expect(warnings).toEqual([]);
+    // 自动修好了（不需要人决定）：不告警（离线迁移待办那条不算漂移）。
+    expect(driftWarnings(warnings)).toEqual([]);
     const reader = new DatabaseSync(path);
     try {
       expect(indexColumns(reader, "idx_sessions_title")).toEqual(["f_title"]);

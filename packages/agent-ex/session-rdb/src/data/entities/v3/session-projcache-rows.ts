@@ -4,11 +4,7 @@ export const sessionProjcacheRows = defineTable({
   name: "t_session_projcache_row",
   columns: {
     f_id: { type: "serial", primaryKey: true },
-    f_session_id: {
-      type: "text",
-      notNull: true,
-      references: { table: "t_sessions", column: "f_session_id", onDelete: "cascade" },
-    },
+    f_session_id: { type: "text", notNull: true },
     f_key: { type: "text", notNull: true },
     f_ver: { type: "integer", notNull: true },
     f_seq: { type: "integer", notNull: true },
