@@ -6,6 +6,7 @@ import type { Sessions } from "@morlay/dsh-session/contract";
 import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
+import type { MaintenanceGate } from "../data/store/maintenance-gate.ts";
 import { repairDerivations, type DerivationRepairReport } from "./consistency.ts";
 import { runOfflineMigrations } from "@morlay/zephyr-rdb";
 import { sessionMigrations } from "../data/store/migrations.ts";
@@ -19,6 +20,8 @@ export interface MaintenanceDeps {
   /** live 路由的记账回收（会话删除 / 孤儿回收时）。 */
   forgetLive(id: SessionId): void;
   drainLiveWrites(): Promise<unknown[]>;
+  /** 维护门：整理期间挡住写（见 `data/store/maintenance-gate.ts`）。 */
+  maintenance: MaintenanceGate;
   stopAgent(id: SessionId): Promise<void>;
   logger(): { warn(message: string): void };
 }
@@ -126,47 +129,49 @@ export function createMaintenance(deps: MaintenanceDeps) {
           .logger()
           .warn("session-rdb: organize drained with a pending write failure: " + String(failure));
       }
-      // 停写不变量在 store 自身（不是端点的可选依赖）：还有写句柄的会话就是运行中，这时清表等于赌它不再写。
-      const running = this.openWriteSessions();
-      if (running.length > 0) {
+      // 停写不变量在 store 自身（不是端点的可选依赖），但口径是「**没有并发写**」而不是「没有写句柄」：
+      // 宿主的 agent 在闲置时不会释放写句柄（页面上切走的会话就是这种），拿句柄当判据等于让整理永远被自己人挡住。
+      // 真正的危险是「整理跑着的时候有人在写」——那由维护门挡（`enter()` 之后到达的写请求排队）。
+      // 这里只拒绝**已经建了但还没落库**的会话：它们在整理期间才会写出第一行，清表会把它算漏。
+      const pending = this.pendingSessions();
+      if (pending.length > 0) {
         throw new SessionStoreError(
           "SESSION_ORGANIZE_LIVE",
           "session-rdb: organize refused; " +
-            String(running.length) +
-            " session(s) are still open for writing: " +
-            running.join(", "),
+            String(pending.length) +
+            " session(s) have events that were never flushed: " +
+            pending.join(", "),
         );
       }
       // 最后一个取消点：破坏性动作（删孤儿行、清表重建）起手之前。过了这里就一路跑到底。
       throwIfCancelled(signal, "SESSION_ORGANIZE_CANCELLED", "organize was cancelled");
-      // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
-      // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
-      const applied = await runOfflineMigrations(
-        deps.backend().database,
-        sessionMigrations(),
-      );
-      if (applied.length > 0) {
-        deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+      // 维护门：从这一刻起，所有写入口（append / 建会话 / 覆盖导入 / fork）排队等整理结束。
+      // 已在途的那几批写不受影响——它们要么已经提交，要么在下一批之前被门挡住。
+      deps.maintenance.enter();
+      try {
+        // 离线迁移（分钟级结构重建，例如历史库去外键）：organize 是唯一允许在「没有运行中会话」时改结构的入口，
+        // 所以放在这里跑——打开库时只报「有待办」，不会在启动路径上重建百万行表。
+        const applied = await runOfflineMigrations(
+          deps.backend().database,
+          sessionMigrations(),
+        );
+        if (applied.length > 0) {
+          deps.logger().warn("session-rdb: offline migrations applied: " + applied.join(", "));
+        }
+        const orphanSessions = await this.collectOrphanSessions();
+        const orphanEvents = await deps.backend().collectOrphans();
+        const rebuiltSessions = await deps.backend().rebuildAllStats();
+        await deps.backend().vacuum();
+        return { orphanSessions, orphanEvents, rebuiltSessions };
+      } finally {
+        deps.maintenance.leave();
       }
-      const orphanSessions = await this.collectOrphanSessions();
-      const orphanEvents = await deps.backend().collectOrphans();
-      const rebuiltSessions = await deps.backend().rebuildAllStats();
-      await deps.backend().vacuum();
-      return { orphanSessions, orphanEvents, rebuiltSessions };
     },
 
-    // 「运行中」的判据是写侧的两本账：还有写句柄（会话没关），或还有没落地的 pending（建了还没落库）。
-    openWriteSessions(): string[] {
-      const candidates = new Set<SessionId>();
-      for (const session of deps.sessions().list()) candidates.add(session.header.id);
-      for (const [id] of deps.tracker.pendingEntries()) candidates.add(id);
-      const running: string[] = [];
-      for (const id of candidates) {
-        if (deps.tracker.hasPending(id) || deps.tracker.writerOf(id) !== undefined) {
-          running.push(id);
-        }
-      }
-      return running;
+    // 「还在途」的判据只剩 pending：建了会话但事件还没落库（这种会话在整理期间才写出第一行）。
+    // 写句柄不再算——闲置句柄由维护门挡住，不构成「并发写」。
+    pendingSessions(): string[] {
+      return [...deps.tracker.pendingEntries()].map(([id]) => String(id));
     },
 
     async collectOrphanSessions(): Promise<number> {

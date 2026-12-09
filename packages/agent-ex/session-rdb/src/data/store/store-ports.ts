@@ -7,6 +7,7 @@ import type { RdbStoreHost } from "./host.ts";
 import type { WriteGuard } from "../write-guard.ts";
 import type { createReadPath } from "./read-path.ts";
 import type { createWritePath } from "./write-path.ts";
+import type { MaintenanceGate } from "./maintenance-gate.ts";
 
 export type ReadPath = ReturnType<typeof createReadPath>;
 
@@ -22,6 +23,8 @@ export interface StorePorts {
   host(): RdbStoreHost;
   readonly tracker: RdbBackendTracker;
   readonly writeGuard: WriteGuard;
+  /** 维护门：整理期间挡住写（见 `maintenance-gate.ts`）。 */
+  readonly maintenance: MaintenanceGate;
   /** 真屏障：排干 live 写缓冲之后再等写句柄（上游 flush 的语义）。 */
   drainLiveWrites(): Promise<unknown[]>;
   /** 存储行的 revision 串（storeIdentity:incarnation:…）。 */

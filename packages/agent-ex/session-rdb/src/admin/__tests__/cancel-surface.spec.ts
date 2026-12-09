@@ -120,6 +120,16 @@ describe("整理的取消点", () => {
         touched.push("drainLiveWrites");
         return [];
       },
+      // 维护门：取消在进门前就生效，所以这两处一次都不会被调（调了就是用例写错）。
+      maintenance: {
+        enter: () => {
+          touched.push("maintenance.enter");
+        },
+        leave: () => {
+          touched.push("maintenance.leave");
+        },
+        wait: async () => undefined,
+      },
       stopAgent: async () => {
         touched.push("stopAgent");
       },

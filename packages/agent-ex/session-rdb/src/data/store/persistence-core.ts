@@ -30,6 +30,7 @@ import type { RdbLogView, RdbStoreHost } from "./host.ts";
 import { LiveRouting } from "./live-routing.ts";
 import { createReadPath } from "./read-path.ts";
 import { createWritePath } from "./write-path.ts";
+import { createMaintenanceGate } from "./maintenance-gate.ts";
 import { WriteGuard } from "../write-guard.ts";
 import { openRdbBackend, type BackendConfig } from "./open.ts";
 import { DEFAULT_BUSY_TIMEOUT_MS } from "../version.ts";
@@ -90,6 +91,9 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
 
   protected readonly writeGuardState = new WriteGuard();
 
+  /** 维护门：整理期间挡住写（所有写路径共用同一道门）。 */
+  protected readonly maintenanceGate = createMaintenanceGate();
+
   protected backendState: Backend | undefined;
 
   private storeIdentity = "";
@@ -124,6 +128,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     host: () => this.hostOf(),
     tracker: this.tracker,
     writeGuard: this.writeGuardState,
+    maintenance: this.maintenanceGate,
     drainLiveWrites: () => this.drainLiveWrites(),
     revisionOf: (row) => this.rowRevision(row),
   };
@@ -159,6 +164,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       backend: () => this.backendOf(),
       tracker: this.tracker,
       writeGuard: this.writeGuardState,
+      maintenance: this.maintenanceGate,
       logger: { warn: (message) => this.logger.warn(message) },
       readLog: async (id) => {
         const log = await this.readLog(id, {});

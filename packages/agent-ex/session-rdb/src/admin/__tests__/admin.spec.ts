@@ -76,12 +76,14 @@ describe("管理面", () => {
     expect(Number.isSafeInteger(report.orphanEvents)).toBe(true);
   });
 
-  test("organize 在还有写句柄的会话时拒绝清表（SESSION_ORGANIZE_LIVE），统计没被动过", async () => {
+  // 真机上「切走页面就整理不了」的那条：会话写句柄还开着（agent 闲置、没人释放），旧判据据此拒绝。
+  // 现在的口径是「没有并发写」而不是「没有写句柄」：整理照样跑，写由维护门挡（见 `maintenance-gate.spec.ts`）。
+  test("organize 不被闲置写句柄挡住：句柄开着也照样清表重建，差异被补回来", async () => {
     const harness = await start();
     const persistence = asRdbStore(harness.app.get(SessionPersistence));
     const session = await harness.createSession(SessionId("busy"), { meta: { cwd: "/work" } });
     session.append("turn/start", { turn: 1 });
-    // 句柄就位、事件落库，但句柄还开着：这就是「运行中」。
+    // 句柄就位、事件落库，但句柄还开着：页面上切走的会话就是这个状态。
     await harness.sessionStore.flush(session);
 
     // 先制造一处只有整理会修的差异：把统计行删掉（累加漏记的形态）。
@@ -89,10 +91,11 @@ describe("管理面", () => {
     try {
       sqlite.exec("DELETE FROM t_session_counts");
 
-      await expect(persistence.organize()).rejects.toMatchObject({ code: "SESSION_ORGANIZE_LIVE" });
+      const report = await persistence.organize();
 
-      // 清表与重算都没发生：差异还在（整理会把它补回来）。
-      expect(countRows(sqlite, "t_session_counts")).toBe(0);
+      expect(report.rebuiltSessions).toBe(1);
+      // 重建把差异补回来了（整理真的跑过，不是被挡下）。
+      expect(countRows(sqlite, "t_session_counts")).toBeGreaterThan(0);
     } finally {
       sqlite.close();
     }
