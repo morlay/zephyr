@@ -301,19 +301,28 @@
   [适配行实现的风格样本](../../packages/zephyr/zephyr/src/compat/from-cordis.ts)。
 - **文件以单个换行结尾**：`pnpm exec oxfmt --check .` 判。
 
-## 日志
+## 日志与跨度
 
-一个出口一处名字：名字交给 logger，消息里不拼 `[xxx]` 前缀。级别按用途分，不一律 `log`。
+**日志记事件，span 记耗时与嵌套**：一次操作要在排查时看得见，靠它有一个 span，不靠多打一行日志。
+一个出口：结构化记录走 `@morlay/zephyr-log`（`logSink` → `LogExporter`），名字交给 `withName`，消息里不拼 `[xxx]` 前缀。
 
-| 在哪                                              | 出口                                                                                                                           | 怎么写                                                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| cordis 树内（`packages/**` 的行、宿主、CLI 装配） | `ctx.logger(name)`（`@morlay/zephyr` 的 `Logger` 契约；`LoggerExporterDefault` 接 stdout，严重级别落 stderr）                  | 失败 `warn` / `error`；里程碑 `info`；逐包 / 逐请求的细节走 `traceOf(ctx, name)`，由 `DSH_TRACE=1` 开 |
-| 壳（Electron 主进程，没有 cordis 树）             | `shellDebugOf(env)` 的 `log` / `fail`（[壳的日志出口](../../packages/zephyr-desktop/zephyr-desktop-shell/src/debug.ts)，stderr） | 生命周期与失败；`fail` 不受 `ZEPHYR_DESKTOP_DEBUG` 开关吞掉                                           |
-| 注入到页面 / preload 的脚本（浏览器里跑）         | `console`                                                                                                                      | 原样保留，代码里写明理由                                                                              |
+| 在哪 | 出口 | 怎么写 |
+| --- | --- | --- |
+| cordis 树内（`packages/**` 的行、宿主、CLI 装配） | `ctx.log`（结构化）/ `ctx.logger`（上游 printf 兼容面）/ `ctx.trace` | 失败 `error`、可恢复 `warn`、里程碑 `info`、细节 `debug`；耗时用 `Tracer.startSpan(...).end()`，不在调用点自己算 |
+| 壳（Electron 主进程，没有 cordis 树） | `shellDebugOf(env)` 的 `log` / `fail`（[壳的日志出口](../../packages/zephyr-desktop/zephyr-desktop-shell/src/debug.ts)） | 生命周期与失败；`fail` 不受 `ZEPHYR_DESKTOP_DEBUG` 开关吞掉 |
+| 浏览器半 / preload（没有 OTel provider） | `console.warn` / `console.error` | 只留给启动失败与连接异常，代码里写明理由 |
 
-- **键名用 `.` 分层、不带空格**（`seed.bundles`）；**值走参数不拼文本**：cordis 的 `meta` 是 logger
-  实例级的，结构化字段只能作 `%o` 参数传（[结构化参数的实现](../../packages/zephyr/zephyr-dev/src/internal/trace.ts)）。
-- 判据：`grep -rn 'ctx.logger(' packages` 与 `grep -rn 'traceOf(' packages` 对得上；新增日志不新开出口。
+**业务代码不许 `console.log` / `console.debug` / `console.info`**：`just lint` 的 `no-console` 拦（`devpackages/**` 与 `.agents/skills/**` 是工具链输出，豁免）。
+
+**什么时候必须有 span**：跨进程 / 跨网络调用、一次事务或运维动作（`session.organize`）、一次 agent turn / 工具调用、批处理（每批一个，不用一个大 span 包住全程）。
+
+- **属性用 semconv**：`db.system.name` / `db.operation.name` / `db.query.text`、`http.request.method` / `url.path` / `http.response.status_code`、作用域 `log.logger`（`withName` 自动落）；
+  `duration_ms` / `first_byte_ms` 是**自定义**键（不属于 semconv），用到的注释里写明；
+- **远端边界一处埋**：unary 端点在 `RemoteHandlers.invoke` 开 span（名字就是 endpoint，如 `sessionAdmin/organize`），流式在 `stream` 上开——不在每个 endpoint 里各写一次；
+- **失败必须 `setError`**（状态 + 异常事件）且异常原样抛；不吞、不包装；
+- **装配没装日志与跨度时业务照跑**：`inject.optional` + 形状判据（`isLogger` / `isTracer`），缺了就直通；
+- 判据：`rg -n 'withSpan\(' packages` 里每个运维 / 批量入口都能指到一处；判据用假 `LogExporter` / 直通 `span` 就能跑；
+- 语汇与依赖口径：[zephyr-log 的设计](../../packages/zephyr/zephyr-log/.agents/designs/20261205-日志统一到OTel日志语义.md)。
 
 ## 可测试性接缝：装配期注入，且有真实消费方
 

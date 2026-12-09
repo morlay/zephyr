@@ -18,6 +18,7 @@ import tests from "./rules/tests.ts";
 import agent from "./rules/agent.ts";
 import toolchain from "./rules/toolchain.ts";
 import exportsRules from "./rules/exports.ts";
+import observability from "./rules/observability.ts";
 
 export { ZEPHYR_AGENT_PLUGIN } from "./rules/agent.ts";
 export { ZEPHYR_FACES_PLUGIN } from "./rules/exports.ts";
@@ -61,4 +62,4 @@ function combine(...parts: readonly OxlintConfig[]): OxlintConfig {
   };
 }
 
-export default combine(base, typescript, faces, tests, agent, exportsRules, toolchain);
+export default combine(base, typescript, faces, tests, agent, exportsRules, toolchain, observability);
