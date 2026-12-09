@@ -28,6 +28,10 @@ export * from "./remote-transport.ts";
 // 上游 `remote.<ns>` 那一面的**读口**（`remoteNamespaceOf` / `remoteMethodOf` / `remoteNamespaceKey`）。
 // 业务包的客户端形态与装配观测都用它：类型面没有这些成员，读法收在这里，调用方不必各写一次断言。
 export * from "./dynamic-face.ts";
+// 流面的**词汇**（`RemoteStream` / `RemoteStreamOptions` / `carrierFailure`）：承载者是本包的 `./contract`
+// 与 `remote.service.ts`（上游 gateway 的 client 面）。上层（各域 ui 行）取它就走这里——
+// 「上游包唯一化」口径下，本层是这个面的 owner，上层再直连即红。
+export { RemoteStream, carrierFailure, type RemoteStreamOptions } from "@deepseek-ai/dsh-api-gateway/client";
 // 传输契约（`RemoteTransport` + 它的 wire 形状）在契约面，上面那条 `export * from "@morlay/zephyr-app/contract"`
 // 已经转出；这里只出生产实现行与装配函数：转发层注入 `RemoteTransport`，装配面用 `provideRemoteTransport()`。
 export * from "./mux-transport.service.ts";

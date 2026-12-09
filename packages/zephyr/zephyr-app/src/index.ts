@@ -92,9 +92,9 @@ export { WebStartup, type WebStartupConfig, type WebStartupValues } from "@morla
 // 服务名就是上游那个 `settings`。设置项的**注册机制**（schema 注册表 + `@Setting` 装饰器）在各域用；
 // setting 包只留数据面（`settings.toml` 的读写）。
 export { Settings } from "@morlay/zephyr-app/contract";
-// 凭证键的**值面**（铸造 + 校验 + 拆段）：这三个是运行期函数，住上游包根；本仓按值出在包根，
-// 契约面（两端共用）不收这条运行期边（浏览器半引一次契约就会把上游包根拖进闭包）。
-export { credentialKey, credentialKeyId, parseCredentialKey } from "@deepseek-ai/dsh-credentials";
+// 凭证键的三个值（`credentialKey` / `credentialKeyId` / `parseCredentialKey`）**不在这里转出**：
+// 凭证域的承载者是 `@morlay/dsh-auth`（它实现 `Credentials` 契约、转发上游 `LocalCredentialProvider`），
+// 「上游包唯一化」口径下这个上游面归它，本层再出就是第二个 owner。要用的走 `@morlay/dsh-auth`。
 // 整份文档的读口 `snapshot` 是本仓自造的独立契约（红线④：上游 `SettingsForms` 没有这个成员）。
 export {
   SettingDocumentSource,
