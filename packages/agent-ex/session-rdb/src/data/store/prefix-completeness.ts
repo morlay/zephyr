@@ -14,7 +14,7 @@
 // 两处调用：整理里的 `materialize` 步之前、`collectOrphans` 之前（防御绕过整理的路径）。
 import { E, type Database } from "@morlay/zephyr-rdb";
 import { sessionInheritance } from "../entities/index.ts";
-import { prefixLengthOf } from "./inheritance.ts";
+import { prefixIdentityMatches, prefixLengthOf } from "./inheritance.ts";
 
 /** 前缀不完整的域码：整理拒绝执行（继承行保留，等人修）。 */
 export const PREFIX_INCOMPLETE = "SESSION_PREFIX_INCOMPLETE";
@@ -39,11 +39,15 @@ export async function incompletePrefixes(rdb: Database): Promise<InheritancePref
     child: table.f_session_id,
     parent: table.f_parent_session_id,
     uptoSeq: table.f_upto_seq,
+    uptoEventId: table.f_upto_event_id,
   })) {
     const uptoSeq = row.uptoSeq;
     if (uptoSeq < 0) continue;
     const present = await prefixLengthOf(rdb, row.parent, uptoSeq);
-    if (present >= uptoSeq + 1) continue;
+    // 两道判据**同一个码**：行数不足（前缀缺了一段）与「切点那一行被换成了别的事件」（父被截断后同一 seq 重写）。
+    // 后者行数完全正常，只看行数看不出来——所以还要比 `f_upto_event_id`。
+    const matches = await prefixIdentityMatches(rdb, row.parent, uptoSeq, row.uptoEventId);
+    if (present >= uptoSeq + 1 && matches) continue;
     broken.push({ child: row.child, parent: row.parent, uptoSeq, present });
   }
   return broken;

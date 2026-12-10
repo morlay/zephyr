@@ -49,6 +49,8 @@ export async function countUnmigratedSessions(rdb: Database): Promise<number> {
             .where(
               E.and(
                 E.eq(links.f_session_id, sessionRows.f_session_id),
+                // 按**活行**判：被 rewind 撤空的会话不该继续算「未迁移」。
+                E.eq(links.f_deleted_at, 0),
                 E.exists(
                   eventsTable
                     .select({ one: eventsTable.f_event_id })

@@ -15,6 +15,8 @@ export interface InheritanceRow {
   readonly parentSessionId: string;
   readonly uptoTurn: number;
   readonly uptoSeq: number;
+  /** 切点那一行的**事件 id**（老库里是空串：退回只比 seq，见 `prefixMatches`）。 */
+  readonly uptoEventId: string;
   readonly mode: InheritanceMode;
   readonly createdAt: number;
 }
@@ -51,6 +53,7 @@ export async function readInheritance(
       parentSessionId: table.f_parent_session_id,
       uptoTurn: table.f_upto_turn,
       uptoSeq: table.f_upto_seq,
+      uptoEventId: table.f_upto_event_id,
       mode: table.f_mode,
       createdAt: table.f_created_at,
     })
@@ -60,6 +63,7 @@ export async function readInheritance(
       parentSessionId: row.parentSessionId,
       uptoTurn: row.uptoTurn,
       uptoSeq: row.uptoSeq,
+      uptoEventId: row.uptoEventId,
       mode: modeOf(row.mode),
       createdAt: Number(row.createdAt),
     };
@@ -80,6 +84,7 @@ export async function writeInheritance(rdb: Database, row: InheritanceRow): Prom
       f_parent_session_id: row.parentSessionId,
       f_upto_turn: row.uptoTurn,
       f_upto_seq: row.uptoSeq,
+      f_upto_event_id: row.uptoEventId,
       f_mode: row.mode,
       f_created_at: row.createdAt,
     },
@@ -146,7 +151,7 @@ export async function logSegmentsOf(rdb: Database, id: string): Promise<readonly
  */
 export function logScopeCondition(
   segments: readonly LogSegment[],
-  links: { readonly session: Operand; readonly seq: Operand },
+  links: { readonly session: Operand; readonly seq: Operand; readonly deletedAt: Operand },
   bounds: { readonly fromSeq?: number; readonly toSeq?: number } = {},
 ): Condition {
   return E.or(
@@ -163,6 +168,8 @@ export function logScopeCondition(
       if (high !== null && low > high) return E.never();
       return E.and(
         E.eq(links.session, segment.sessionId),
+        // 软删行不属于任何日志视图（rewind 截断掉的那些）。条件只写在这一个 translation 里，读模型与派生统计都跟着走。
+        E.eq(links.deletedAt, 0),
         E.gte(links.seq, low),
         high === null ? E.always() : E.lte(links.seq, high),
       );
@@ -191,12 +198,49 @@ export async function bridgeAtSeq(
   const links = sessionEvents.table(rdb);
   for await (const row of links
     .select({ fEventId: links.f_event_id, fSequence: links.f_sequence })
-    .where(E.and(E.eq(links.f_session_id, owner.sessionId), E.eq(links.f_sequence, seq)))
+    .where(
+      E.and(
+        E.eq(links.f_session_id, owner.sessionId),
+        E.eq(links.f_sequence, seq),
+        // 软删行不算这个 seq 上的那一行（rewind 之后同一 seq 可能只剩软删行）。
+        E.eq(links.f_deleted_at, 0),
+      ),
+    )
     .limit(1)) {
     return { fEventId: row.fEventId, fSequence: row.fSequence };
   }
   return undefined;
 }
+/**
+ * 继承行的**身份**对不对：父在 `uptoSeq` 上的那一行，还是当初借的那条事件吗。
+ *
+ * 为什么必须比事件 id：只比 seq 的话，父被截断后从同一 seq 重新写，子会话借的前缀会静默换成别的内容——
+ * 读得出来、看起来正常，行数判据看不出这种替换。
+ * 老库的 `uptoEventId` 是空串（回填失败 / 迁移前）：退回只比 seq，并 warn 一次（不是长期形态）。
+ * @param rdb - 执行面。
+ * @param parent - 父会话 id。
+ * @param uptoSeq - 继承到的 seq（含）。
+ * @param uptoEventId - 继承行上记的事件 id。
+ * @returns 身份一致为 `true`；切点那一行读不到也是 `false`。
+ */
+export async function prefixIdentityMatches(
+  rdb: Database,
+  parent: string,
+  uptoSeq: number,
+  uptoEventId: string,
+  warn?: (message: string) => void,
+): Promise<boolean> {
+  if (uptoSeq < 0) return true;
+  const at = await bridgeAtSeq(rdb, parent, uptoSeq);
+  if (at === undefined) return false;
+  if (uptoEventId === "") {
+    // 老库的兜底：没有事件 id 可比，只能看 seq。回填迁移失败时才会走到这里。
+    warn?.("session-rdb: 继承行没有 upto_event_id，前缀校验退回只比 seq");
+    return true;
+  }
+  return at.fEventId === uptoEventId;
+}
+
 /**
  * 一条继承的前缀现在有多少行：按**父的日志视图**数（父自己 + 它的祖先段），不是按父自己的桥接行数。
  *
@@ -215,7 +259,7 @@ export async function prefixLengthOf(
   const links = sessionEvents.table(rdb);
   const scope = logScopeCondition(
     await logSegmentsOf(rdb, parent),
-    { session: links.f_session_id, seq: links.f_sequence },
+    { session: links.f_session_id, seq: links.f_sequence, deletedAt: links.f_deleted_at },
     { toSeq: uptoSeq + 1 },
   );
   let total = 0;
@@ -267,7 +311,7 @@ export async function materializePrefix(rdb: Database, child: string): Promise<b
       const rows: { f_event_id: string; f_sequence: number; f_surface_op: string | null }[] = [];
       const pageScope = logScopeCondition(
         await logSegmentsOf(rdb, parent),
-        { session: links.f_session_id, seq: links.f_sequence },
+        { session: links.f_session_id, seq: links.f_sequence, deletedAt: links.f_deleted_at },
         { fromSeq: cursor + 1, toSeq: uptoSeq + 1 },
       );
       for await (const row of links
@@ -284,7 +328,8 @@ export async function materializePrefix(rdb: Database, child: string): Promise<b
       if (rows.length === 0) break;
       await links.insertMany(
         rows.map((row) => ({ f_session_id: child, ...row })),
-        { conflict: ["f_session_id", "f_sequence"] },
+        // 冲突键是**三元**唯一约束（软删形态）：物化出来的行一律是活行（`f_deleted_at = 0`）。
+        { conflict: ["f_session_id", "f_sequence", "f_deleted_at"] },
       );
       cursor = rows[rows.length - 1]!.f_sequence;
       if (rows.length < COPY_BATCH) break;

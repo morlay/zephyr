@@ -10,7 +10,7 @@
 // 见 `.scratch/session-rdb-v4-实现细节.md` 第 6 节与 `designs/20261209-结构迁移与版本.md`。
 import { E, type Database } from "@morlay/zephyr-rdb";
 import { sessionEvents, sessionSegments, sessions } from "../entities/index.ts";
-import { readInheritance, writeInheritance } from "./inheritance.ts";
+import { bridgeAtSeq, readInheritance, writeInheritance } from "./inheritance.ts";
 import { copyTurnPrefix, readTurnCut } from "./session-turns.ts";
 
 /** 一次识别的结果（用例与运维日志都用它）。 */
@@ -74,11 +74,14 @@ export async function identifyLegacyForks(
     }
 
     const uptoSeq = child.seed - 1;
+    // 切点那一行的事件 id：旧 fork 的前缀逐条比对过，父在 `uptoSeq` 上的那一行就是它借的最后一行。
+    const anchor = await bridgeAtSeq(rdb, parent, uptoSeq);
     await writeInheritance(rdb, {
       sessionId: child.id,
       parentSessionId: parent,
       uptoTurn: (await readTurnCut(rdb, parent, uptoSeq)) ?? 0,
       uptoSeq,
+      uptoEventId: anchor?.fEventId ?? "",
       mode: "fork",
       createdAt: child.createdAt,
     });

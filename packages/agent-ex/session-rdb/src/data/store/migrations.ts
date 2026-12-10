@@ -18,6 +18,7 @@ import { backfillAttachmentRefs } from "./attachments.ts";
 import { dropForeignKeys } from "./drop-foreign-keys.ts";
 import { normalizeParentSessionColumn } from "./parent-session-not-null.ts";
 import { backfillAttachmentRefsByEvent } from "./attachment-refs-by-event.ts";
+import { applyRewindSchema } from "./rewind-schema.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -110,6 +111,18 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
       up: async (tx) => {
         const changed = await normalizeParentSessionColumn(tx);
         if (changed) options.warn?.("会话表：f_parent_session 已改成 NOT NULL DEFAULT ''");
+      },
+    },
+    // rewind（就地截断）+ 软删的**一次** schema 变更：桥接表加 `f_deleted_at`（bigint）并把唯一约束改成三元
+    // （SQLite 只能重建表）、继承行加并回填 `f_upto_event_id`。
+    //
+    // **留在打开路径**（不登记 offline）：留到 organize 才重建的话，升级后「新代码 + 旧两列约束」的窗口里
+    // 用户第一次编辑就会撞 UNIQUE，而 organize 是用户手动点的。幂等判据是「唯一约束的列形状」（见实现）。
+    {
+      id: "20261214-rewind-soft-delete",
+      up: async (tx) => {
+        const changed = await applyRewindSchema(tx, options);
+        if (changed) options.warn?.("会话日志：桥接表已支持软删、继承行已带切点事件 id");
       },
     },
     // 附件引用改按**事件**归属（老库是「会话 + seq」）：老形状整表重建 + 回填。

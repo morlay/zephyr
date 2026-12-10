@@ -47,7 +47,7 @@ export function createReadModel(database: Database): ReadModel {
   ): Promise<Condition> =>
     logScopeCondition(
       await logSegmentsOf(database, id),
-      { session: links.f_session_id, seq: links.f_sequence },
+      { session: links.f_session_id, seq: links.f_sequence, deletedAt: links.f_deleted_at },
       {
         ...(fromSeq === undefined ? {} : { fromSeq }),
         ...(toSeq === undefined ? {} : { toSeq }),

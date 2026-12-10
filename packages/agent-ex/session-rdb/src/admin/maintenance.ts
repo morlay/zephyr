@@ -160,6 +160,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
         .where(
           E.and(
             E.eq(table.f_session_id, String(sessionId)),
+            // 按**活行**判：被 rewind 撤空的会话应当算空会话（否则它删不掉）。
+            E.eq(table.f_deleted_at, 0),
             E.eq(eventsTable.f_type, "turn/start"),
           ),
         )
