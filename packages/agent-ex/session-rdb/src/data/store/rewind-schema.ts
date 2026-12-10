@@ -34,6 +34,19 @@ async function firstOwnSeqOf(database: Database, child: string): Promise<number 
   return undefined;
 }
 
+// 还有没有「没盖章」的继承行（空串 = 迁移时父有缺口 / 还没来得及回填）。
+async function hasUnstampedInheritance(database: Database): Promise<boolean> {
+  const handle = sessionInheritance.table(database);
+  for await (const row of handle
+    .select({ one: handle.f_session_id })
+    .where(E.eq(handle.f_upto_event_id, ""))
+    .limit(1)) {
+    void row;
+    return true;
+  }
+  return false;
+}
+
 export async function applyRewindSchema(
   database: Database,
   options: { readonly warn?: (message: string) => void } = {},
@@ -68,7 +81,12 @@ export async function applyRewindSchema(
       index.columns[1] === "f_sequence",
   );
   const needsEvents = !hasLiveUnique || hasLegacyUnique;
-  const needsInheritance = inheritanceShape?.columns.has("f_upto_event_id") !== true;
+  // **继承行的判据不能只看「列在不在」**：`ensureSchema` 先跑，它会把 `f_upto_event_id` 这一列补上
+  // （`NOT NULL DEFAULT ''`）——只看列就会跳过回填，留下一库「永久免检」的空串。
+  // 所以还要求「没有待回填的空串」；空串只可能来自没盖章（父有缺口），条数很少，重扫一遍是便宜的。
+  const hasUptoEventColumn = inheritanceShape?.columns.has("f_upto_event_id") === true;
+  const needsInheritance =
+    !hasUptoEventColumn || (await hasUnstampedInheritance(database));
   if (!needsEvents && !needsInheritance) return false;
 
   if (needsEvents) {
@@ -102,9 +120,12 @@ export async function applyRewindSchema(
   if (needsInheritance) {
     const target = database.dialect.tableName(sessionInheritance.name, database.schema);
     // 老库加 NOT NULL 列必须有 default：先补空串，再逐条回填成真实的事件 id。
-    await database.run(
-      fragment(`ALTER TABLE ${target} ADD COLUMN "f_upto_event_id" text NOT NULL DEFAULT ''`),
-    );
+    // 列已经在了（`ensureSchema` 补的 / 上次回填后留了空串）就只做回填。
+    if (!hasUptoEventColumn) {
+      await database.run(
+        fragment(`ALTER TABLE ${target} ADD COLUMN "f_upto_event_id" text NOT NULL DEFAULT ''`),
+      );
+    }
     // 继承行数量很小（真机 4 条），逐行读切点那一行就够了。
     const table = sessionInheritance.table(database);
     const rows: { child: string; uptoSeq: number }[] = [];
