@@ -100,7 +100,12 @@ export interface Backend {
   rebuildSessionStats(id: SessionId): Promise<void>;
 
   // 三张派生统计表清空后全量重算（整理数据的一步）；返回涉及的会话数。
-  rebuildAllStats(): Promise<number>;
+  // `options.sessions: false` 时只回填 `t_event_usage`（两张会话汇总表由调用方按会话分批重算）。
+  rebuildAllStats(options?: {
+    readonly batchSize?: number;
+    readonly onBatch?: (batch: { phase: string; rows: number; cursor: string | undefined }) => Promise<void>;
+    readonly sessions?: boolean;
+  }): Promise<number>;
 
   // 重算这些用量行的引用标记（`f_referenced` / `f_subagent`）：会话删除 / 日志重写之后调用，
   // `eventIds` 是被删掉的那批桥接行引用的事件（只有它们的引用可能消失）。

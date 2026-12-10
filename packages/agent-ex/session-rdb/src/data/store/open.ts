@@ -29,7 +29,7 @@ import {
   isReadableSchemaVersion,
   type JournalMode,
 } from "../version.ts";
-import { backfillUsageTables } from "./stats-backfill.ts";
+import { backfillUsageTables, USAGE_BACKFILL_BATCH } from "./stats-backfill.ts";
 import { dropRedundantIndexes } from "./redundant-indexes.ts";
 import { RdbBackend } from "../backend-rdb.ts";
 import { SessionStoreError } from "../errors.ts";
@@ -157,7 +157,9 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
             dropped.join(", "),
         );
       }
-      await backfillUsageTables(scoped);
+      // 打开期同样分批：不分批时这一条 `INSERT … SELECT` 会在大库上把启动阻塞几十秒（同步驱动）。
+      // 这里不给 `onBatch`：启动期没有 HTTP 在等，分批的意义是「别一条语句扫全表」，不是让出。
+      await backfillUsageTables(scoped, { batchSize: USAGE_BACKFILL_BATCH });
 
       const state = persistenceState.table(scoped);
       await state.insertIgnore({ f_singleton: 1, f_store_id: randomUUID() }, ["f_singleton"]);

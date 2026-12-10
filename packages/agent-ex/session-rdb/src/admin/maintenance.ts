@@ -526,9 +526,24 @@ export function createMaintenance(deps: MaintenanceDeps) {
     async rebuildStats(runId: string, onProgress?: ProgressSink): Promise<number> {
       await deps.ready();
       const database = deps.backend().database;
-      // `t_event_usage`（每条事件一行）的键是事件而不是会话：这一层一次性补齐（分批不会更省）。
-      await deps.backend().rebuildAllStats();
       let rebuilt = 0;
+      // `t_event_usage`（每条事件一行）按 `t_events.f_id` 分批回填，每批一条回执并让出事件循环；
+      // 两张**会话**汇总表交给下面的按会话分批（这里传 `sessions: false`，否则同一件事做两次）。
+      await deps.backend().rebuildAllStats({
+        sessions: false,
+        onBatch: async (batch) => {
+          await recordOrganizeBatch(database, {
+            runId,
+            stage: "stats",
+            cursor: batch.cursor,
+            rows: batch.rows,
+            counts: { rebuilt },
+            startedAt: Date.now(),
+          });
+          onProgress?.({ stage: "stats", done: rebuilt, total: rebuilt });
+          await yieldToLoop();
+        },
+      });
       let after: string | undefined;
       for (;;) {
         const startedAt = Date.now();
