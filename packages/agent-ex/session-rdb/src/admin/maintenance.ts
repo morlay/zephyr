@@ -475,12 +475,19 @@ export function createMaintenance(deps: MaintenanceDeps) {
       return [...deps.tracker.pendingEntries()].map(([id]) => String(id));
     },
 
+    // 孤儿 subagent 会话（`origin=subagent` 且父会话已不存在）的回收：判据里**不看归档**，也**不看写句柄**。
+    //
+    // 为什么句柄不算：组织里的那条口径是「停写靠维护门，句柄不算」——`organize` 进门时已经拒绝过 pending、
+    // 门挡住之后到达的写，所以闲置句柄既不构成并发写、也不该保护任何一行。孤儿 subagent 会话尤其没有
+    // 「用户切回来」这回事：父已经不存在、它自己也不在列表里（`includeSubagents` 默认 false），留着只是
+    // 一堆没人会再打开的行。按句柄跳过它，用户看到的就是「整理没清干净」。
+    //
+    // 为什么保留 pending：pending 是「内存里有还没落库的事件」，删会话行会连它一起丢——`organize` 在进门
+    // 前已经拒绝过这种状态，这里再判一次是为了独立调用（`collectOrphanSessions` 也对外）。
     async collectOrphanSessions(): Promise<number> {
       await deps.ready();
       const orphans = await deps.backend().listOrphanSubagentSessions();
-      const deletable = orphans.filter(
-        (id) => !deps.tracker.hasPending(id) && !deps.tracker.hasOpenHandle(id),
-      );
+      const deletable = orphans.filter((id) => !deps.tracker.hasPending(id));
       if (deletable.length === 0) return 0;
       const { deleted, eventIds } = await deps
         .backend()
