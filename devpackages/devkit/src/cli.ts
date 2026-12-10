@@ -113,6 +113,7 @@ async function audit(args: readonly string[]): Promise<number> {
     [
       "audit/docs-scan.ts",
       "audit/deploy-scan.ts",
+      "audit/sql-escapes-scan.ts",
       "audit/package-dirs-scan.ts",
       "audit/repository-fields-scan.ts",
       "audit/fixture-files-scan.ts",
