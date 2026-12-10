@@ -217,6 +217,12 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
       banner: factoryBanner(options.name),
       footer: FACTORY_FOOTER,
       intro: FACTORY_INTRO,
+      // 压字节，但**必须保名**：令牌表按**类名**建索引 —— 服务名是
+      // `packages/zephyr/zephyr/src/token.ts:173` 的 `options.name ?? inherited?.name ?? serviceNameOf(target.name)`
+      // （`target.name` 就是类名），`byName.set(meta.name, meta.token)` 按它登记，
+      // `packages/zephyr/zephyr/src/bootstrap.ts:742` 再拿 `tokenNamed(impl.name)` 取令牌。把类名 mangle 掉
+      // 就等于打断「按名字取令牌」这条路（装配期读不到实例）。`keepNames` 只钉住 `Function.name`，其余照压。
+      minify: { compress: true, mangle: { keepNames: true }, codegen: true },
     });
     const chunk = output.find((item) => item.type === "chunk");
     if (chunk === undefined || chunk.type !== "chunk")
