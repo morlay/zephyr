@@ -1,20 +1,13 @@
 // 会话编辑的浏览器半状态：按会话懒建一个控制器，界面只拿它的那几个动作。
 //
-// 动作 = 一次派生 + N 次重放 + 一次归档。派生走**客户端面** `sessions.fork`（它在同一拍把子会话植入
-// 客户端目录），重放走原始 remote `session/prompt`，归档走 `uiWorkspace.archiveSession`；后端的
-// `sessionEditor/*` 中间层不再参与（锚点换算本来就只有前端知道）。
+// 动作 = **一次就地截断 + N 次重放**（`sessionEdit/rewind`）。编辑 / 重试不再派生新会话：
+// 父会话原地退回到该轮之前，子代理的血缘天然还在（见 ADR「rewind 走就地截断与软删」）。
 //
-// **四步的顺序是体验判据，不是风格**（用户报的「切过去整页跳一下」就在这条顺序上）：
+// 两步的顺序也是判据：**先截断、再回填/重放**。反过来（先回填草稿）会在截断把消息撤掉之前把原文写进输入框，
+// 用户看到的是「草稿 + 还没撤掉的那条」，一帧之后才对齐。
 //
-// ```
-//   derive -> 回填草稿 -> focus（切到子会话）-> 归档源会话
-// ```
-//
-// - 回填必须在 `focus` **之前**：切会话是导航触发点，`openSession` 同步签名、异步生效。
-// - 归档必须在 `focus` **之后**：`uiWorkspace.archiveSession` 会在「被归档的正是当前主视图」时
-//   `clearMain()`；先归档的话主视图先被清空（父会话消失 -> 空态），过一帧才设成子会话 —— 那就是跳。
-// - 派生走客户端面而不是 `remote.session.fork`：后者不更新客户端目录，子会话要等宿主事件流才出现在
-//   侧栏与工作区分组里（晚一拍），`openSession` 也就没有可 retain 的那一行。
+// 截断是**我们在库里改的**，客户端的事件窗口不会自己知道：所以截断成功后要让客户端把这段日志重新读一遍
+// （`refreshAfterRewind`），否则那条被撤掉的消息还挂在界面上。
 import { inject, Injectable, Logger } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -23,9 +16,11 @@ import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
 import {
   deriveAndReplay,
+  toPromptParts,
   type DeriveDeps,
   type MessageContentBlock,
 } from "./session-editor.derive.ts";
+import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
 import type { SessionEditorFace } from "./session-editor.face.ts";
 import {
   createConversationStore,
@@ -90,17 +85,42 @@ function callOf(
 }
 
 /**
- * 锚点：该轮 `turn/start` 之前的那一条 seq（上游 `fork` 的 `atSeq` 是**含**切点）。
+ * rewind 的切点：该轮 `turn/start` 的 seq **本身**（`rewind` 的 `atSeq` 是**不含**切点）。
  *
- * `undefined` 在这里是【我们的空前缀 -> 走 `create`】，
- * 不是上游 `fork(undefined)` 的「最新完成回合前缀」—— 这个偏移是有意的（否则「编辑第一条」没法表达）。
- * 用 `turnStartSeq - 1` 而不是 `eventSeq - 1`：后者等于 `turn/start` 自己，会让子会话里留下一条孤立的
- * `turn/start`（该轮的 user 被撤掉了）；`turnStartSeq - 1` 落在上一轮的 `turn/end` 上。
+ * 与 fork 的口径**差一格**（fork 的 `atSeq` 含切点，所以它算的是 `turnStartSeq - 1`）：别混用。
+ * 另外 `atSeq = 0`（撤掉第一轮）对 rewind 是**合法值**，而 fork 的 `undefined` 表示「空前缀 -> 走 create」。
  * @param turnStartSeq - 该轮 `turn/start` 的 seq。
- * @returns `fork` 的切点；首轮（`turn/start` 就是 seq 0）给 `undefined`。
+ * @returns `rewind` 的切点。
  */
-function anchorOf(turnStartSeq: number): number | undefined {
-  return turnStartSeq === 0 ? undefined : turnStartSeq - 1;
+function rewindAtSeqOf(turnStartSeq: number): number {
+  return turnStartSeq;
+}
+
+// 截断失败时的可读文案：**不吞码**（`code` 原样带出去，文案按码本地化）。
+interface RewindFailure {
+  readonly code: string;
+  readonly message: string;
+}
+
+// 带码的截断失败（`rewindTo` 抛出它，`rewindApplied` 据此把文案留在 face 上）。
+class RewindError extends Error {
+  readonly failure: RewindFailure;
+
+  constructor(failure: RewindFailure) {
+    super(failure.code + "：" + failure.message);
+    this.failure = failure;
+  }
+}
+
+// wire 上的错误体 → `RewindFailure`（码认不出来时保留原文案，别把码弄丢）。
+function rewindFailureOf(error: unknown): RewindFailure {
+  const body = recordView(error);
+  const code = body?.["code"];
+  const message = body?.["message"];
+  return {
+    code: typeof code === "string" ? code : "SESSION_REWIND_FAILED",
+    message: typeof message === "string" ? message : "",
+  };
 }
 
 /**
@@ -207,6 +227,10 @@ export class SessionEditorStore {
   // `Locale.bind(ns)` 给的是 `(key: string) => string`，对得上本包的 `SessionEditorTranslate`（键更窄即可）。
   private readonly locale = inject(Locale);
 
+  // 这一组自己的契约实例（客户端行 `session-edit.endpoint.client.ts` 发布 `remote.sessionEdit`）：
+  // 注入令牌而不是按名字拼 wire——名字拼错只会在运行期变成「面不存在」。
+  private readonly sessionEdit = inject(SessionEditEndpoint);
+
   private readonly controllers = new Map<string, SessionEditorController>();
 
   faceOf(sessionId: string): SessionEditorFace {
@@ -223,6 +247,7 @@ export class SessionEditorStore {
       this.sessions,
       this.workspace,
       this.remote,
+      this.sessionEdit,
       this.logger,
       this.locale.bind(NS),
       SessionId(sessionId),
@@ -235,23 +260,28 @@ class SessionEditorController {
 
   private pending = false;
 
+  // 最近一次截断失败的形状（渲染面读它显示文案；成功时清空）。
+  private failure: RewindFailure | undefined;
+
   constructor(
     private readonly sessions: SessionController,
     /** 派生成功后切到子会话：动作的落点在**新**会话，不是被派生的那个。 */
     private readonly workspace: UiWorkspace,
     private readonly remote: RemoteClient,
+    /** `sessionEdit` 组的契约实例：就地截断走它。 */
+    private readonly sessionEdit: SessionEditEndpoint,
     private readonly logger: Logger,
     private readonly t: SessionEditorTranslate,
     private readonly sessionId: SessionId,
   ) {
     this.face = {
-      // 重试 = 从该轮的 `turn/start` 之前派生 + 重放这条输入：父会话一条不动（不截断、不重写）。
+      // 重试 = **就地截断到该轮之前** + 重放这条输入（不再派生、不再归档）。
       retry: (turnStartSeq, replay) =>
-        this.deriveApplied({ atSeq: anchorOf(turnStartSeq), replay: [replay] }),
-      // 撤回 = 派生 + 把原文放回输入框（**不重放**：重放了就等于「改了没生效 + 多一条」）。
+        this.rewindApplied({ atSeq: rewindAtSeqOf(turnStartSeq), replay: [replay] }),
+      // 撤回 = 截断 + 把原文放回输入框（**不重放**：重放了就等于「改了没生效 + 多一条」）。
       recall: (texts, turnStartSeq) =>
-        this.deriveApplied({
-          atSeq: anchorOf(turnStartSeq),
+        this.rewindApplied({
+          atSeq: rewindAtSeqOf(turnStartSeq),
           replay: [],
           draft: texts.join("\n\n"),
         }),
@@ -262,6 +292,7 @@ class SessionEditorController {
           this.focus(childId);
           return childId;
         }),
+      lastFailure: () => this.failure,
       editorT: this.t,
     };
   }
@@ -360,6 +391,78 @@ class SessionEditorController {
       // 每条 prompt 的去重键**各铸一个**：重复会让第二条被上游当成同一条拒掉。
       mintRequestId: () => crypto.randomUUID(),
     };
+  }
+
+  /**
+   * 就地截断到 `atSeq`（`[0, atSeq)` 保留）。
+   *
+   * 调的是**这一组自己的契约实例**（`SessionEditEndpoint` 的客户端行发布 `remote.sessionEdit`），不按名字拼 wire：
+   * 名字拼错只会在运行期变成「面不存在」，而注入的令牌错会在装配期就炸。
+   * @param atSeq - 切点（**不含**）。
+   * @throws 失败时抛带码的错误（`SESSION_REWIND_*`），由 {@link rewindApplied} 翻成文案。
+   */
+  private async rewindTo(atSeq: number): Promise<void> {
+    const result = await this.sessionEdit.rewind({ sessionId: String(this.sessionId), atSeq });
+    const outcome = recordView(result);
+    if (outcome?.["ok"] === false) {
+      throw new RewindError(rewindFailureOf(outcome["error"]));
+    }
+  }
+
+  /**
+   * 截断之后让客户端把这段日志重新读一遍。
+   *
+   * 截断是在库里改的，客户端的事件窗口不会自己知道：不刷新的话被撤掉的消息还挂在界面上。
+   * 走 `sessions.reload`（目录那一层的重读口）；没有这一面时**不静默**——留 warn 并把失败说清。
+   */
+  private async refreshAfterRewind(): Promise<void> {
+    const reload = Reflect.get(this.workspace, "reloadSession");
+    if (typeof reload !== "function") {
+      this.logger.warn(
+        "截断成功，但客户端没有重读这段日志的口子（会话 %s 的界面可能还显示被撤掉的消息）",
+        String(this.sessionId),
+      );
+      return;
+    }
+    await Reflect.apply(reload, this.workspace, [this.sessionId]);
+  }
+
+  /**
+   * 一次**就地截断** + 重放（+ 可选回填）。
+   *
+   * 两步的顺序是判据：先截断（库里那段真的不在了），再回填草稿 / 重放输入。反过来会在截断之前把原文写进
+   * 输入框，用户看到「草稿 + 还没撤掉的那条」。
+   * @param plan - 切点、要重放的用户内容，以及要回填到输入框的草稿（撤回那一支）。
+   * @returns 是否已生效（失败时把可读文案留在 `lastFailure` 上，不吞码）。
+   */
+  private async rewindApplied(plan: {
+    readonly atSeq: number;
+    readonly replay: readonly (readonly MessageContentBlock[])[];
+    readonly draft?: string;
+  }): Promise<boolean> {
+    // 失败**不吞码**：文案进 `lastFailure`（渲染面读它显示），码原样保留给日志与测试。
+    return await this.applied(async () => {
+      try {
+        await this.rewindTo(plan.atSeq);
+      } catch (error: unknown) {
+        const failure = error instanceof RewindError ? error.failure : rewindFailureOf(error);
+        this.failure = failure;
+        this.logger.warn("就地截断失败（%s）：%s", failure.code, failure.message);
+        throw error;
+      }
+      this.failure = undefined;
+      if (plan.draft !== undefined) this.setComposerDraft(String(this.sessionId), plan.draft);
+      for (const content of plan.replay) {
+        await this.sessionFace().prompt({
+          requestId: crypto.randomUUID(),
+          sessionId: this.sessionId,
+          mode: "queue",
+          content: [...toPromptParts(content)],
+        });
+      }
+      await this.refreshAfterRewind();
+      return true;
+    });
   }
 
   /**
