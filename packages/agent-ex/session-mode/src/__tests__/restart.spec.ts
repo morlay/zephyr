@@ -76,12 +76,12 @@ interface FollowupCapable {
   whenIdle(): Promise<void>;
 }
 
-// 每个请求里 `<system-reminder id="…">` 的条数：模型实际看到几条。
+// 每个请求里 `<system-reminder>` 的条数：模型实际看到几条（信封不带 id，与上游同形）。
 function remindersPerRequest(adapter: RecordingAdapter): number[] {
   return adapter.requests.map(
     (request) =>
       request.messages.filter((message) =>
-        JSON.stringify(message.content).includes("<system-reminder id="),
+        JSON.stringify(message.content).includes("<system-reminder>"),
       ).length,
   );
 }

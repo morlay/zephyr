@@ -51,7 +51,7 @@ export class ContextAssemblerDefault extends ContextAssembler {
     const entries = new Map<string, string>();
     if (this.withoutInstructions.has(agent)) return entries;
     for (const [id, text] of this.states.get(agent)?.sections ?? new Map<string, string>()) {
-      entries.set(id, renderReminder(id, text));
+      entries.set(id, renderReminder(text));
     }
     return entries;
   }

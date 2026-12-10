@@ -358,8 +358,9 @@ describe("base 组正文的常驻注入", () => {
       form: "instructions",
     });
     const text = textOf(injected);
-    expect(text.startsWith("<system-reminder>\n\n")).toBe(true);
-    expect(text.endsWith("\n\n</system-reminder>")).toBe(true);
+    // 与其余提醒同一个裸信封（不带 id、不再上下各空一行）。
+    expect(text.startsWith("<system-reminder>\n")).toBe(true);
+    expect(text.endsWith("\n</system-reminder>")).toBe(true);
     expect(text).toContain("- read：读文本文件");
     // 手写信封：不带官方 `renderSkillContent` 的 `<skill_resources>` 段（虚拟 skill 没有资源目录）。
     expect(text).not.toContain("<skill_resources>");

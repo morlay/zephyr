@@ -12,7 +12,7 @@ import type { ToolDefinition } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { SHORT_TOOL_DESCRIPTIONS } from "./guidance/groups.ts";
-import { constantMessage, latestConstantText, renderConstantReminder } from "./reminder.ts";
+import { constantMessage, latestConstantText, renderReminder } from "./reminder.ts";
 import { SessionMode } from "@morlay/session-mode/contract";
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import { AgentCreated, AgentPreStep, SystemPromptAssemble, ToolsChanged } from "./events.ts";
@@ -235,7 +235,7 @@ export class ToolGuidance implements OnInit {
         );
       }
       if (sections.length === 1) return decision;
-      const text = renderConstantReminder(sections.join("\n\n"));
+      const text = renderReminder(sections.join("\n\n"));
       if (latestConstantText(agent, BASELINE_KEY) === text) return decision;
       signal.throwIfAborted();
 

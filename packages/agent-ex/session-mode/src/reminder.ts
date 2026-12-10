@@ -1,9 +1,10 @@
 // 两种按步送达的条目，身份都写在 `source` 上（不扩上游 `MessageSourceMap`：source 只是随消息落账的普通对象）：
 //
-// - **通道**（降级 section）：`kind: "context-assembler"`，幂等键是 `id`（一条 section 一个 id），
-//   信封是带 id 的 `<system-reminder id="…">`——与源包 `context-assembler/src/reminder.ts` 同形；
-// - **工具说明的常驻正文**：借上游已有的 `kind: "skill-invocation"` + `name`（与按需加载的技能同形态），
-//   信封是不带 id 的 `<system-reminder>`。
+// - **通道**（降级 section）：`kind: "context-assembler"`，幂等键是 `id`（一条 section 一个 id）；
+// - **工具说明的常驻正文**：借上游已有的 `kind: "skill-invocation"` + `name`（与按需加载的技能同形态）。
+//
+// **信封统一是裸的 `<system-reminder>`**（与上游一致：`agent-instructions/src/render.ts`、`cua/held-inputs.ts`
+// 都不往标签里写东西）。幂等键在 `source` 上，不在模型看到的文本里——信封只负责「这块是提醒」这一件事。
 //
 // 两者都是同一条 user 消息形态，所以「读哪一条」必须按来源分开，否则会互相顶掉。
 import type { Agent } from "@morlay/dsh-agent/contract";
@@ -36,18 +37,15 @@ function escapeFrameBody(body: string): string {
   return body.replaceAll(REMINDER_CLOSE, "<\\/system-reminder>");
 }
 
-function escapeAttr(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-}
-
-// 带 id 的信封（通道用）。
-export function renderReminder(id: string, body: string): string {
-  return `${REMINDER_OPEN} id="${escapeAttr(id)}">\n${escapeFrameBody(body)}\n${REMINDER_CLOSE}`;
-}
-
-// 不带 id 的信封（工具说明的常驻正文用）：上下各空一行，身份由 `source.name` 给。
-export function renderConstantReminder(body: string): string {
-  return `${REMINDER_OPEN}>\n\n${escapeFrameBody(body)}\n\n${REMINDER_CLOSE}`;
+/**
+ * 一条提醒的信封：`<system-reminder>` + 正文 + `</system-reminder>`（与上游同形，不带 id）。
+ *
+ * 正文里的闭合标记会被转义，信封不会被提前截断。
+ * @param body - 正文（Markdown）。
+ * @returns 可直接作为 user 消息文本的整块。
+ */
+export function renderReminder(body: string): string {
+  return `${REMINDER_OPEN}>\n${escapeFrameBody(body)}\n${REMINDER_CLOSE}`;
 }
 
 // surface 上最近一条该 id 的 reminder 原文（含信封）；没有则 `undefined`。
