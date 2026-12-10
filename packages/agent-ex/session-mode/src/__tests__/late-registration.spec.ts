@@ -276,3 +276,35 @@ describe("判据⑥：并集不会把白名单模式变成全放行", () => {
     expect(names).toEqual(["ask_user_question"]);
   });
 });
+describe("判据⑦：稳定之后工具面序列不抖（提示词不被无谓重注入）", () => {
+  test("连续 5 个 pre-step：getAll(agent) 与 catalog 的序列逐项相同", async () => {
+    // `tools:sdk` 那段系统提示词按 `getAll(scope)` 的**顺序**渲染（上游 `ToolsService` 构造里挂的回调），
+    // 序列抖一次提示词就重注入一次。所以这里比的是**整份序列**（名字 + 顺序），不是条数。
+    const { ctx, agent, enableTeam } = await mount();
+    const session = await agent("stable-order");
+    // 用一个**会重装收窄**的模式（deny 一件晚注册的团队工具）：稳定点就是在这次重装之后。
+    apply(ctx, session, "denyTeam");
+    await ctx.systemPrompt.assemble(assembleContextFor(session));
+    enableTeam();
+    // 稳定点：这一步把晚注册的名字并入，并按新的 known 重装 restrict。
+    await step(ctx, session);
+
+    const visible: string[][] = [];
+    const catalogs: string[][] = [];
+    for (let index = 0; index < 5; index += 1) {
+      await step(ctx, session);
+      visible.push(visibleNames(ctx, session));
+      catalogs.push(await catalogNames(ctx, session));
+    }
+
+    for (const [index, names] of visible.entries()) {
+      expect(names, "第 " + String(index + 1) + " 步的可见序列与稳定点相同").toEqual(visible[0]);
+    }
+    for (const [index, names] of catalogs.entries()) {
+      expect(names, "第 " + String(index + 1) + " 步的目录序列与稳定点相同").toEqual(catalogs[0]);
+    }
+    // 稳定之后 deny 仍然生效、目录仍然留着它（面板能勾回来）。
+    expect(visible[0]).not.toContain("team_task_create");
+    expect(catalogs[0]).toContain("team_task_create");
+  });
+});
