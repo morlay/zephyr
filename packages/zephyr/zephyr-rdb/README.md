@@ -88,7 +88,8 @@ await database.close();
 | `expr.ts`     | 条件与值表达式、窗口函数（`rowNumber` / `rank` / `lag`）、keyset 分页（`keysetAfter`）                                                                                                                                                                                            |
 | `table/`      | 表句柄（业务面）：插入 / upsert / 更新 / 删除 / 迭代查询 / 计数 / 插入选择；渲染、值归一（`normalize.ts`）                                                                                                                                                                        |
 | `database/`   | `Database`：`table` / `iterate` / `read` / `write` / `run` / `transaction` / `explain` / `readIdentity` / `writeIdentity` / 库级操作；连接、生命周期、库身份与队列（`create` / `sqlite` / `postgres` / `lifecycle` / `library` / `identity` / `queue` / `capabilities` / `wrap`） |
-| `migrate.ts`  | 结构差异：`planSchema`（纯函数，含漂移报告）与 `ensureSchema`（缺表建表、缺列补列、缺索引补索引、索引重建）                                                                                                                                                                       |
+| `migrate.ts`  | 结构差异：`planSchema`（纯函数，含漂移报告）与 `ensureSchema`（缺表建表、缺列补列、缺索引补索引、索引重建、按定义重建表）                                                                                                                                                          |
+| `rebuild.ts`  | 按表定义重建一张表的 DDL：SQLite 整表重写（建暂存表 → 搬数据 → 删旧表 → 换名 → 重建索引），PostgreSQL 删约束 + 补约束的等价路径                                                                                                                                                    |
 
 ## 事务与写通道
 
@@ -144,7 +145,7 @@ SQLite 侧在语句前后与迭代行间检查（同步驱动不能中途打断�
 
 ## 迁移
 
-结构（建表 / 补列 / 补索引 / 索引重建）由 `ensureSchema` 从表定义算差异；**数据迁移**走注册表，账本是内置的
+结构（建表 / 补列 / 补索引 / 索引重建 / 按定义重建表）由 `ensureSchema` 从表定义算差异；**数据迁移**走注册表，账本是内置的
 `t_schema_migrations`（与业务表同 schema）：
 
 ```ts
@@ -175,6 +176,37 @@ const { executed, drift } = await runMigrations(database, { catalog, migrations 
 （差集已排除视图、迁移账本 `t_schema_migrations` 与方言自有表如 `sqlite_*`）：只报告、不生成 DDL，
 `allowDestructive` 也不会删它——DDL 的破坏性动作由人决定。所以打开库的人拿 `runMigrations` 的一次返回
 就能同时知道「跑了哪些迁移」与「库里多了什么」，不必自己再调一遍 `planSchema`。
+
+### 唯一约束改了列：自己重建表
+
+表定义里的 `uniques` 改了列（两列 → 三列）时，库里的表内 `UNIQUE (...)` 是**删不掉**的：SQLite 的
+`sqlite_autoindex_*` 不是独立索引（`DROP INDEX` 会报错），PostgreSQL 那条索引背后是一条约束。所以判据不是
+「索引名对不对」，而是**索引的来历**（`IndexShape.origin`，`ensureSchema` 从 `PRAGMA index_list` 的 `origin`
+与 `pg_index` + `pg_constraint` 读出来）：
+
+| `origin`      | 从哪来                                              | 怎么改                                     |
+| ------------- | --------------------------------------------------- | ------------------------------------------ |
+| `index`       | 独立 `CREATE [UNIQUE] INDEX`                        | `DROP INDEX` + 重建（`drop-index`）        |
+| `constraint`  | 表内 UNIQUE 约束（`origin = 'u'` / `contype = 'u'`） | 只能按定义重建表（`rebuild-table`）        |
+| `primary-key` | 主键索引（`origin = 'pk'` / `indisprimary`）         | 不归唯一约束管：缺唯一约束时只补一个索引   |
+
+判定：**某条 `uniques` 在库里找不到列相同的唯一索引，而库里确实有一个 `origin: "constraint"` 的唯一条目**
+→ 产出 `rebuild-table`。只有独立唯一索引时仍走原来的「删了重建」——白付一次全表复制没有意义；主键索引不算，
+否则「复合主键 + 后加唯一约束」这种只需补索引的表也会被整表重写。
+
+`rebuild-table` 一条就解决该表的其余变更（补列 / 补索引 / 删索引）与漂移，它们全跳过（先补列再重写是白做）：
+SQLite 是「建 `<表>__rebuild`（暂存名按表派生、避开库里已有的表）→ 只搬旧表真有的列 → `DROP TABLE` →
+`RENAME` → 按定义重建索引」，整段在一个事务里（中途失败不会留下「旧表已删、新表没到位」）；PostgreSQL 不重写
+表，走 `DROP CONSTRAINT` / `ADD CONSTRAINT` 的等价路径。
+
+**代价**：表定义改到无法原地表达时（SQLite 的唯一约束改列），**打开库会整表复制一次，量级 = 表大小**
+（真机百万行约 4s，开 journal 更久）。这一轮把 SQLite 的 `busy_timeout` 临时抬到 60s、跑完恢复原值——
+否则另一个实例（第二实例 / 桌面端）的写会在这段时间里直接 BUSY；没有重建的那一轮不碰这个会话级设置。
+PostgreSQL 不需要这条：它的等待由锁与隔离级别管。
+
+**重建会丢掉定义之外的列**，所以默认只在库里没有多余列时才做；有多余列时要显式
+`ensureSchema(database, catalog, { allowDestructive: true })`，否则只报一条 `fix: "manual"` 的漂移
+——「升级不丢数据」不能因为重建从后门破了。
 
 ## 表达式（`E`）
 
@@ -255,7 +287,8 @@ PostgreSQL 门控的用例自动跳过（照源包的 `describe.skipIf` 门控�
 
 - **不写 SQL**：查询、写入、DDL、迁移都从定义算出来；方言相关的东西（JSON 提取、本地日、PRAGMA、`EXPLAIN`）
   由本包渲染，业务侧只调方法。
-- **迁移只做增**：缺表建表、缺列补列、缺索引补索引、索引重建；删列只在显式 `allowDestructive: true` 时才做；
+- **迁移只做增**：缺表建表、缺列补列、缺索引补索引、索引重建；唯一约束的列变了时按定义重建那张表
+  （见「迁移」里的「唯一约束改了列」）；删列只在显式 `allowDestructive: true` 时才做；
   列类型 / 可空 / 默认值的变化**只报告**（`ensureSchema` 的漂移清单），不改表。
 - **同进程同库串行，跨进程不承诺**：多个 `Database` 指向同一个库时共用一条写队列；跨进程靠库自己的锁。
 - **业务不认数据库**：`Database` 是注入项，方言只在装配层出现；换库不改业务代码。

@@ -4,6 +4,7 @@ import {
   createTableSql,
   dropColumnSql,
   dropIndexSql,
+  sameColumns,
   type Dialect,
   type IndexShape,
   type TableShape,
@@ -13,6 +14,7 @@ import { tableNames } from "./database/capabilities.ts";
 import type { Database } from "./database/types.ts";
 import { shapeReader } from "./database/wrap.ts";
 import { fragment } from "./fragment.ts";
+import { rebuildStatements } from "./rebuild.ts";
 
 // 迁移账本的表名（定义在 `migration.ts`，由 `runMigrations` 自管）：它不出现在业务 catalog 里，
 // 但也不算 orphan——账本的增删不归结构对齐管。
@@ -21,8 +23,19 @@ export const SCHEMA_MIGRATIONS_TABLE = "t_schema_migrations";
 // 一条结构变更（按顺序执行）。
 export interface SchemaChange {
   readonly table: string;
-  readonly kind: "create-table" | "add-column" | "create-index" | "drop-index" | "drop-column";
+  readonly kind:
+    | "create-table"
+    | "add-column"
+    | "create-index"
+    | "drop-index"
+    | "drop-column"
+    // 表定义与库里的形状差在「删不掉的约束」上（SQLite 的表内 UNIQUE）：只能按定义重写这张表。
+    | "rebuild-table";
+  // 第一条 DDL（`rebuild-table` 是多条，全量在 `statements`）。
   readonly statement: string;
+  // 一条 change 需要多条语句才完成时给全量：`rebuild-table` 在 SQLite 上是「建暂存表 → 搬数据 →
+  // 删旧表 → 换名 → 重建索引」，在 PostgreSQL 上是「删约束 / 删索引 → 补约束 / 补索引」。
+  readonly statements?: readonly string[];
 }
 
 // 漂移的两类：库里已有的表「同名不同形」，以及库里有、catalog 没有的表（orphan）。
@@ -107,12 +120,6 @@ function definedDefault(column: ColumnDef): string | undefined {
   return text;
 }
 
-function sameColumns(actual: readonly string[], expected: readonly string[]): boolean {
-  return (
-    actual.length === expected.length && actual.every((name, index) => name === expected[index])
-  );
-}
-
 // 一列的同名不同形：类型 / 可空 / 默认值各报一条，都是 `manual`（改它们要人决定，SQLite 也改不了列）。
 function columnDrifts(
   dialect: Dialect,
@@ -188,6 +195,48 @@ function indexDrift(
   return undefined;
 }
 
+// 这次要不要「按定义重写这张表」，以及为什么。
+//
+// 判据（只在库里的表**已经存在**时成立）：某条 `uniques` 在库里找不到列相同的唯一索引，而库里确实有一个
+// **约束形态**（`origin: "constraint"`）的唯一条目——后者是关键：
+//
+// - 只有独立 `CREATE UNIQUE INDEX` 时，`DROP INDEX` + `CREATE UNIQUE INDEX` 就够（旧路），不该白付一次
+//   全表复制；
+// - 主键索引（`origin: "primary-key"`）不算：它不是表定义里的唯一约束，删不掉也不该由它驱动重写。
+//   漏了这条，`t_links`（复合主键 + 后加唯一约束）这种只会「补一个唯一索引」的表会被整表重写。
+//
+// 重写是破坏性的（旧表被换掉）：库里还有定义之外的列时，只有 `allowDestructive: true` 才做，否则只报
+// 一条 `manual` 漂移——「升级不丢数据」的红线不能因为重建从后门破了。
+function tableRebuild(
+  dialect: Dialect,
+  table: TableDef,
+  shape: TableShape,
+  options: { schema?: string; allowDestructive?: boolean; tables?: readonly string[] },
+): { readonly rebuild: readonly string[] } | { readonly blocked: SchemaDrift } | undefined {
+  const uniques = Object.entries(table.uniques ?? {});
+  if (uniques.length === 0) return undefined;
+  const indexes = [...(shape.indexShapes?.entries() ?? [])];
+  const missing = uniques.filter(
+    ([, unique]) =>
+      !indexes.some(([, actual]) => actual.unique && sameColumns(actual.columns, unique.columns)),
+  );
+  if (missing.length === 0) return undefined;
+  if (!indexes.some(([, actual]) => actual.origin === "constraint")) return undefined;
+  // 重建后库里那些「定义里没有的列」就没了：默认不丢数据，要人显式开。
+  const extra = [...shape.columns].filter((column) => table.columns[column] === undefined).sort();
+  if (extra.length > 0 && options.allowDestructive !== true) {
+    return {
+      blocked: {
+        table: table.name,
+        kind: "missing-unique",
+        fix: "manual",
+        detail: `${table.name}: the unique constraints in the definition no longer match the table, which needs a rebuild; the rebuild would drop ${extra.join(", ")} (not in the definition) — pass allowDestructive to proceed`,
+      },
+    };
+  }
+  return { rebuild: rebuildStatements(dialect, table, shape, options) };
+}
+
 // 结构差异（纯函数）：缺表建表、缺列补列、缺索引补索引；「同名不同形」与 orphan 表进 drift。
 //
 // 默认只做「增」（缺表建表、缺列补列、缺索引补索引），不改类型、不删索引；删多出来的列只由
@@ -208,6 +257,22 @@ export function planSchema(
   };
   for (const table of catalog) {
     const shape = shapes.get(table.name);
+    // 表已经存在，且差在「删不掉的唯一约束」上：整表重写一次，把这张表**其余**的变更一并解决。
+    // 顺序很关键——先判重建再判补列 / 补索引：反过来的话「先补列、再重建」等于白做一遍。
+    if (shape !== undefined) {
+      const decision = tableRebuild(dialect, table, shape, options);
+      if (decision !== undefined) {
+        if ("blocked" in decision) {
+          drift.push(decision.blocked);
+          continue;
+        }
+        const change = rebuildChange(table.name, decision.rebuild);
+        if (change !== undefined) {
+          add(change);
+          continue;
+        }
+      }
+    }
     if (shape === undefined) {
       add({
         table: table.name,
@@ -325,6 +390,13 @@ export function planSchema(
   return { changes, drift };
 }
 
+// 一条重建 change：`statement` 取第一条（调用方只看一条语句时也不会拿到空串）。
+function rebuildChange(table: string, statements: readonly string[]): SchemaChange | undefined {
+  const first = statements[0];
+  if (first === undefined) return undefined;
+  return { table, kind: "rebuild-table", statement: first, statements };
+}
+
 function assertAddable(table: string, name: string, column: ColumnDef): ColumnDef {
   // 已有数据的表加 NOT NULL 列必须带默认值，否则方言会拒绝（或写入空值）。
   if (column.notNull === true && column.default === undefined) {
@@ -333,6 +405,27 @@ function assertAddable(table: string, name: string, column: ColumnDef): ColumnDe
     );
   }
   return column;
+}
+
+// 重建那一轮把 SQLite 的锁等待抬到有界值：整表复制期间另一个实例（第二实例 / 桌面端）的写会撞
+// `SQLITE_BUSY`，驱动的默认只等 5s（`openDatabase` 的 `busyTimeout`），真机百万行表约 4s、开 journal 更久——
+// 贴着线。抬到 60s 是「够跨过最慢的一次重建，又不是无限等」。
+const REBUILD_BUSY_TIMEOUT_MS = 60_000;
+
+// 抬 SQLite 的 `busy_timeout`，返回要恢复的原值（`undefined` = 这轮不用动，也没有要恢复的）。
+//
+// 为什么用 `sqlitePragma` / `setSqlitePragma` 而不是自己拼 `PRAGMA`：会话级设置在 `Database` 上已经有一个口子，
+// 结构对齐不该在它之外再开一个。
+async function raiseBusyTimeout(database: Database): Promise<number | undefined> {
+  // PostgreSQL 的等待由锁与隔离级别管，没有这条 PRAGMA。
+  if (database.dialect.name !== "sqlite") return undefined;
+  const current = await database.sqlitePragma("busy_timeout");
+  // 读不到（宿主自造的执行面）就不动：改不回去的设置不该改。
+  if (typeof current !== "number") return undefined;
+  // 已经等得比我们要的更久：不改，也就没有要恢复的东西。
+  if (current >= REBUILD_BUSY_TIMEOUT_MS) return undefined;
+  await database.setSqlitePragma("busy_timeout", REBUILD_BUSY_TIMEOUT_MS);
+  return current;
 }
 
 // 让库结构与表定义对齐：执行可自动修的变更，并把漂移清单一起返回。
@@ -366,13 +459,38 @@ export async function ensureSchema(
     ...(schema === undefined ? {} : { schema }),
     tables,
   });
-  for (const change of plan.changes) {
-    options.onStatement?.(change.statement);
-    await database.run(fragment(change.statement));
+  // 这一轮要整表重建才抬锁等待：没有重建就不碰这个会话级设置（否则每次打开都改一次）。
+  const rebuilding = plan.changes.some((change) => change.kind === "rebuild-table");
+  const previousBusyTimeout = rebuilding ? await raiseBusyTimeout(database) : undefined;
+  const rebuilt = new Set<string>();
+  try {
+    // 整表重建是多条 DDL（删旧表在换名之前）：中途失败不能留下「旧表已删、新表没到位」，所以整段进一个事务
+    //（在 `runMigrations` 的迁移锁里就是一层保存点）。其余单条 DDL 照旧各自执行。
+    for (const change of plan.changes) {
+      if (change.kind !== "rebuild-table") {
+        options.onStatement?.(change.statement);
+        await database.run(fragment(change.statement));
+        continue;
+      }
+      rebuilt.add(change.table);
+      const statements = change.statements ?? [change.statement];
+      await database.transaction(async (tx) => {
+        for (const statement of statements) {
+          options.onStatement?.(statement);
+          await tx.run(fragment(statement));
+        }
+      });
+    }
+  } finally {
+    // 恢复原值：这条设置是连接级的，留着会把「以后的写都等 60s」带出这个函数。
+    if (previousBusyTimeout !== undefined) {
+      await database.setSqlitePragma("busy_timeout", previousBusyTimeout);
+    }
   }
   return {
-    statements: plan.changes.map((change) => change.statement),
-    drift: [...plan.drift, ...foreignKeyDrift],
+    statements: plan.changes.flatMap((change) => change.statements ?? [change.statement]),
+    // 重建过的表：外键已经被新表的定义摘掉了（`defineTable` 生成不出 REFERENCES），再报就是假报告。
+    drift: [...plan.drift, ...foreignKeyDrift.filter((entry) => !rebuilt.has(entry.table))],
   };
 }
 
