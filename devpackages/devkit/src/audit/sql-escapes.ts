@@ -49,22 +49,57 @@ export interface SqlEscapeHit {
 /** `zephyr-rdb` 的两个逃生口：手写 SQL 片段与原生查询。 */
 const SQL_ESCAPES: ReadonlySet<string> = new Set(["fragment", "raw"]);
 
+/** 一条基线：`max` 是精确处数；`why` 缺省 = 待搬的账，写了 = 判定为不该搬（永久保留）。 */
+export interface SqlEscapeAllowance {
+  /** 这个文件**当前有几处**手写 SQL 出口（精确数：多一处违规，少一处没跟上）。 */
+  readonly max: number;
+  /** 为什么**不该**搬。写了它就不再是欠账，而是「这里就该手写 SQL」的记录。 */
+  readonly why?: string;
+}
+
 /**
- * 基线：路径 → 这个文件**当前有几处**。**这是待搬的账，不是豁免**。
+ * 基线：路径 → 这个文件**当前有几处**，以及**为什么还要有**。
  *
- * 逐条都是「手拼 DDL / 原生 SQL 的迁移工具，本该在 `zephyr-rdb`」。多一处即红（新写的 SQL 进不来），
- * 少一处也红（搬走过就把数降下来）——「只降不升」靠这一条机械判，不靠人记。归零的条目直接删掉。
+ * **没写 `why` 的是待搬的账（只降不升）**：多一处即红（新写的 SQL 进不来），少一处也红（搬走过就把数降下来）；
+ * 归零的条目直接删掉。**写了 `why` 的是判定为不该搬**：理由在条目上，改动它要先推翻那条理由。
  * 加/改之前先答一句：这段 SQL 能不能由表定义、表句柄或 `zephyr-rdb` 的 schema 变更算出来？能就别加。
  */
-export const SQL_ESCAPE_ALLOW: ReadonlyMap<string, number> = new Map([
-  ["packages/agent-ex/session-rdb/src/data/backend-rdb.ts", 2],
-  ["packages/agent-ex/session-rdb/src/data/entities/v3/storage-records.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/attachment-refs-by-event.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/attachments.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/legacy-tables.ts", 2],
-  ["packages/agent-ex/session-rdb/src/data/store/parent-session-not-null.ts", 3],
-  ["packages/agent-ex/session-rdb/src/data/store/redundant-indexes.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/session-turns.ts", 1],
+export const SQL_ESCAPE_ALLOW: ReadonlyMap<string, SqlEscapeAllowance> = new Map([
+  [
+    "packages/agent-ex/session-rdb/src/data/backend-rdb.ts",
+    {
+      max: 1,
+      why: "`PRAGMA wal_checkpoint(TRUNCATE)` 是**动作型** PRAGMA（没有 `= 值`），`Database.sqlitePragma` 只做单值读写；把它搬进框架等于新开一个运维方法，等真需求",
+    },
+  ],
+  [
+    "packages/agent-ex/session-rdb/src/data/store/attachment-refs-by-event.ts",
+    {
+      max: 1,
+      why: "删老表：框架层明确不生成 `DROP TABLE`（`planSchema` 只把多余表报成 orphan，删表由人决定），这是一次性迁移的收尾",
+    },
+  ],
+  [
+    "packages/agent-ex/session-rdb/src/data/store/legacy-tables.ts",
+    {
+      max: 2,
+      why: "① 删旧表（同上，删表不在框架层）；② `countOf` 按**表名**计数，而它数的是写死的历史表名（`__drizzle_*` 这类没有 `defineTable`）与动态域表名",
+    },
+  ],
+  [
+    "packages/agent-ex/session-rdb/src/data/store/parent-session-not-null.ts",
+    {
+      max: 3,
+      why: "PG 上改列可空性要先 UPDATE 洗 NULL 再 SET NOT NULL，那是数据清洗不是 schema 对齐；框架默默 UPDATE 全表会破「显式 > 隐式」",
+    },
+  ],
+  [
+    "packages/agent-ex/session-rdb/src/data/store/redundant-indexes.ts",
+    {
+      max: 1,
+      why: "语句已由 `dropIndexSql` 算（不是手拼），只差「执行一条 DDL」的通道；框架不提供那个通道，因为那就是 SQL 出口。删索引是清理动作，`planSchema` 只「增」",
+    },
+  ],
 ]);
 
 /** 判据范围的目录前缀（与 `deploy-values.ts` 的上层三包一致）。 */
@@ -99,7 +134,7 @@ export function isSqlEscapeCheckedPath(path: string): boolean {
 /** 违规文案的正面部分：怎么改。 */
 const ADVICE =
   "业务包不写 SQL：DDL 与方言差异由 `zephyr-rdb` 从 `defineTable` 的定义算（表结构变更走 `planSchema` 的 change）；" +
-  "数据迁移用表句柄与 `E.*`。确实绕不过时，把文件与**处数**加进 `sql-escapes.ts` 的 `SQL_ESCAPE_ALLOW` 并写清为什么。";
+  "数据迁移用表句柄与 `E.*`。确实绕不过时，把文件与**处数**加进 `sql-escapes.ts` 的 `SQL_ESCAPE_ALLOW`，并在条目上写 `why` 说清这段为什么算不出来。";
 
 /**
  * 某个偏移所在的行号（1-based）。
@@ -216,10 +251,15 @@ export async function scanSqlEscapes(root: string): Promise<SqlEscapeScan> {
   for (const file of files) {
     const hits = await sqlEscapesOfFile(file, await readFile(join(root, file), "utf8"));
     const baseline = SQL_ESCAPE_ALLOW.get(file);
-    const max = baseline ?? 0;
+    const max = baseline?.max ?? 0;
     if (hits.length > max) {
       for (const hit of hits.slice(max)) {
-        violations.push({ file, line: hit.line, what: hit.what, why: ADVICE });
+        // 文件里已有「判定不该搬」的条目时，把那条理由一并说出来：新加第 N+1 处的人得先推翻它。
+        const why =
+          baseline?.why === undefined
+            ? ADVICE
+            : ADVICE + "（这个文件另有 " + String(max) + " 处是判定不该搬的，理由见 `SQL_ESCAPE_ALLOW` 的 `why`）";
+        violations.push({ file, line: hit.line, what: hit.what, why });
       }
       continue;
     }

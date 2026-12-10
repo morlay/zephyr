@@ -137,12 +137,9 @@ export class RdbBackend implements Backend {
 
   async reclaimable(): Promise<DatabaseReclaimable | undefined> {
     if (this.kind !== "sqlite") return undefined;
-    const pragmaOf = async (name: "freelist_count" | "page_count" | "page_size") => {
-      const rows = await this.database.read<{ n: number | bigint }>(
-        fragment(`PRAGMA ${name}`),
-      );
-      return Number(Object.values(rows[0] ?? {})[0] ?? 0);
-    };
+    // 三个页计数走 `Database.sqlitePragma`：业务侧不该自己拼 `PRAGMA`（框架层的那个口子就为这件事在）。
+    const pragmaOf = async (name: "freelist_count" | "page_count" | "page_size") =>
+      Number((await this.database.sqlitePragma(name)) ?? 0);
     const [freelistCount, pageCount, pageSize] = await Promise.all([
       pragmaOf("freelist_count"),
       pragmaOf("page_count"),

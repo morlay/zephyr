@@ -1,7 +1,7 @@
 // 回合表（`t_session_turns`）的库操作：写路径维护、fork 的切点与复制、离线回填。
 //
 // 表引用只在这里（`data/store/` 是表名的唯一 home）；行的折法在 `./turns.ts`。
-import { E, raw, type Database } from "@morlay/zephyr-rdb";
+import { E, expr, type Database } from "@morlay/zephyr-rdb";
 import { events, sessionEvents, sessionTurns, sessions } from "../entities/index.ts";
 import { turnEdgesOf, turnRowsOf, type TurnEdge, type TurnRow, type TurnStatus } from "./turns.ts";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
@@ -97,14 +97,19 @@ export async function copyTurnPrefix(
   childId: string,
 ): Promise<void> {
   const table = sessionTurns.table(rdb);
-  const source = rdb.dialect.tableName(table.name, rdb.schema);
+  // 源查询由表句柄与 `E.*` 算：常量列（子会话 id）走一个绑定参数的表达式，其余按前缀边界过滤。
+  const source = table
+    .select({
+      sessionId: expr("?", [childId]),
+      turnNo: table.f_turn_no,
+      firstSeq: table.f_first_seq,
+      lastSeq: table.f_last_seq,
+      status: table.f_status,
+    })
+    .where(E.and(E.eq(table.f_session_id, parentId), E.lte(table.f_last_seq, uptoSeq)));
   await table.insertFromSelect(
     ["f_session_id", "f_turn_no", "f_first_seq", "f_last_seq", "f_status"],
-    raw(
-      `SELECT ?, f_turn_no, f_first_seq, f_last_seq, f_status FROM ${source}` +
-        " WHERE f_session_id = ? AND f_last_seq <= ?",
-      [childId, parentId, uptoSeq],
-    ),
+    source.toFragment(),
     { conflict: [...CONFLICT] },
   );
 }

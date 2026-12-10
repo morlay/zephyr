@@ -1,15 +1,20 @@
 import { concat, fragment, text, type Fragment } from "../fragment.ts";
 import type { Database, SqlitePragmaName } from "./types.ts";
 
+// 放行的 PRAGMA 名（`SqlitePragmaName` 的代码事实）：类型上已经收窄，这里拦的是绕过类型的外部值。
+const PRAGMA_NAMES: ReadonlySet<SqlitePragmaName> = new Set<SqlitePragmaName>([
+  "user_version",
+  "application_id",
+  "journal_mode",
+  "busy_timeout",
+  "freelist_count",
+  "page_count",
+  "page_size",
+]);
+
 function assertPragmaName(name: SqlitePragmaName): void {
-  if (
-    name !== "user_version" &&
-    name !== "application_id" &&
-    name !== "journal_mode" &&
-    name !== "busy_timeout"
-  ) {
-    throw new Error(`zephyr-rdb: unsupported pragma '${String(name)}'`);
-  }
+  if (PRAGMA_NAMES.has(name)) return;
+  throw new Error(`zephyr-rdb: unsupported pragma '${name}'`);
 }
 
 // PRAGMA 不支持绑定参数，值只能内联：只放行整数与标识符形状的字符串。
