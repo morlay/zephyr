@@ -46,6 +46,15 @@ export function column<T = unknown>(name: string, table?: string): ColumnRef<T> 
   return { kind: "column", name, ...(table === undefined ? {} : { table }) };
 }
 
+/**
+ * 一个绑定参数（值表达式 / 条件里直接用）。
+ *
+ * 只能当**条件或值表达式**用；**投影里的常量要用 `expr("?", [x])`**，`value(x)` 放进投影会在渲染期炸
+ * （`Cannot read properties of undefined (reading 'split')`，指不到源头）——投影只认 `ColumnRef` /
+ * `ExprOperand` / `Aggregate`，而 `Value` 只是 `Operand`，`select()` 构造期并不校验，炸得比写错的地方晚得多。
+ * @param input - 绑定的值（驱动能接受的字面量或 Date / Uint8Array 之类）。
+ * @returns 值操作数。
+ */
 export function value(input: unknown): Value {
   return { kind: "value", value: input };
 }
@@ -62,6 +71,9 @@ export function operandSql(ref: Operand): Fragment {
 }
 
 // 表达式操作数的便捷构造（如 `expr('"f_count" + 1')`）。
+//
+// 投影里的常量走它（`?` + params）：`select({ sessionId: expr("?", [childId]), ... })`——
+// 不能用 `value(x)`，那不是 `ExprOperand`（见 `value` 的 JSDoc）。
 export function expr(sql: string, params: readonly unknown[] = []): ExprOperand {
   return { kind: "expr", sql, params };
 }
