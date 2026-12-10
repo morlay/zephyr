@@ -45,6 +45,11 @@ export type SessionStoreFailure =
   | "SESSION_REPAIR_INVALID_ACTION"
   | "SESSION_ROWS_INVALID_PAGE"
   | "SESSION_USAGE_INVALID_RANGE"
+  // rewind（就地截断 / 恢复）的四条：越界、正在跑、seq 被占用、切点落在继承前缀里。
+  | "SESSION_REWIND_OUT_OF_RANGE"
+  | "SESSION_REWIND_LIVE"
+  | "SESSION_REWIND_TAKEN"
+  | "SESSION_REWIND_IN_PREFIX"
   // 有子会话还在借这段前缀（截断 / 整段重写被拒）：删掉尾巴会让它们的读面静默变短。
   | "SESSION_PREFIX_IN_USE"
   // 整理的前缀完整性断言：父的日志视图覆盖不了 `[0, upto_seq]`，继承行已保留。

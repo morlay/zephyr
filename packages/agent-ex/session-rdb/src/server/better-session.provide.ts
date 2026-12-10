@@ -6,6 +6,7 @@ import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { SessionQueryRdb } from "@morlay/session-rdb";
 import { SessionListMetadataProjection } from "./session-list-metadata.projection.ts";
 import { SessionAdminEndpointDefault } from "./session-admin.endpoint.ts";
+import { SessionEditEndpointDefault } from "./session-edit.endpoint.ts";
 import { SessionAgentControlDefault } from "./session-agent-control.service.ts";
 
 /**
@@ -48,4 +49,5 @@ export const provideBetterSession = provide([
   SessionAgentControlDefault,
   // wire 端点跟着这一面走：它们只转发到上面的实现，分开装只会多一个漏装的机会。
   SessionAdminEndpointDefault,
+  SessionEditEndpointDefault,
 ]);

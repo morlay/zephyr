@@ -18,7 +18,17 @@ import type {
 import type { ConsistencyReport } from "./consistency.contract.ts";
 import type { SessionUsageValue } from "./session-usage.contract.ts";
 import type { SessionRowsFilterArgs } from "./data-shapes.contract.ts";
+
 import type { SessionLibraryStatusValue, SessionVacuumResult } from "./session-admin.contract.ts";
+
+// rewind（就地截断 / 恢复）的结果：端点契约（`sessionEdit/rewind`）与写口共用同一份。
+export interface RewindOutcome {
+  /** 保留的事件条数，**配平之后**的实际值（悬空的 `step/start` 会被一并丢掉）。 */
+  readonly keptLength: number;
+  readonly softDeletedEvents: number;
+  /** 连带修剪的会话（含递归到的孙）。 */
+  readonly softDeletedSessions: readonly string[];
+}
 
 // 整理数据的计数。
 export interface SessionOrganizeReport {
@@ -190,6 +200,14 @@ export interface SessionRdbStore {
 
   // 只允许删除已归档且不在运行中的会话。
   deleteSession(id: string, signal?: AbortSignal): Promise<void>;
+
+  // 就地截断（rewind）：软删 `[atSeq, head]` 的桥接行，`restore: true` 时把最近一批还回来。
+  // `atSeq` **不含**切点（与 fork 的 `atSeq` 相反）；返回配平之后的保留条数。
+  rewindSession(
+    id: string,
+    atSeq: number,
+    options?: { readonly restore?: boolean },
+  ): Promise<RewindOutcome>;
 
   // 事件定位：条件（文本 LIKE / 类型 / 角色 / 名字 / 时间 / seq 窗口）下推到 SQL，只回命中片段与窗口。
   locateEvents(sessionId: string, query?: SessionEventLocatorQuery): Promise<SessionLocateValue>;

@@ -23,6 +23,8 @@ import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Logger } from "@morlay/zephyr";
 import { isLogger, Logger as StructuredLogger } from "@morlay/zephyr-log";
 import { observedDatabase } from "./observed-database.ts";
+import { truncateLiveSession } from "./live-log.ts";
+import { rewindKeepLength } from "@morlay/session-rdb/endpoint";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionEvents } from "@morlay/dsh-session/contract";
 import type { Backend, EventRow, SessionRow } from "../backend.ts";
@@ -189,6 +191,10 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       writeGuard: this.writeGuardState,
       maintenance: this.maintenanceGate,
       logger: { warn: (message) => this.logger.warn(message) },
+      // 配平规则归端点面（`endpoint/balance.ts`），写路径只调用：数据面不认识「什么算悬空的 step/start」。
+      keepLength: rewindKeepLength,
+      // 活会话的 log 与派生水位一起收口（截断之后内存里的那段必须跟着短，否则读出来还是旧长度）。
+      truncateLive: (id, newLength) => this.truncateLiveLogOf(id, newLength),
       readLog: async (id) => {
         const log = await this.readLog(id, {});
         return log === undefined
@@ -196,6 +202,17 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
           : { meta: log.meta, inheritedEventCount: log.inheritedEventCount, events: log.events };
       },
     });
+  }
+
+  // 派生水位复位挂在门面上（`admin/store.ts` 持有 `SessionDerivedStateRdb`）：数据面只回调，不认识它。
+  protected onLiveTruncated: ((session: unknown) => void) | undefined;
+
+  // 截断活会话的内存 log（读出来也要跟着短），并复位派生水位（投影 cell / token-meter）。
+  private truncateLiveLogOf(id: SessionId, newLength: number): void {
+    const live = this.sessions.get(id);
+    if (live === undefined) return;
+    truncateLiveSession(live, newLength);
+    this.onLiveTruncated?.(live);
   }
 
   /** 接上 live 路由（四个生命周期事件 + 现场写句柄）。 */

@@ -1,8 +1,12 @@
-// `applyRewindSchema`（rewind 软删的**唯一**迁移）的老库判据。
+// `applyRewindSchema`：rewind（就地截断）软删形态里的**数据回填**那一步的老库判据。
 //
 // 为什么必须用「老形状的库」起步：`mount()` 建的是新库，表按定义建好、迁移那条根本不会执行——
-// 那样测出来的绿是假的。这里先把两张表改回老形状（无 `f_deleted_at`、两列唯一约束；继承表无 `f_upto_event_id`），
-// 再调迁移本体。
+// 那样测出来的绿是假的。这里先把两张表改回老形状（无 `f_deleted_at`、两列唯一约束；继承表无
+// `f_upto_event_id`），再走**生产同一条路**：结构对齐（`ensureSchema`，`runMigrations` 的第一件事）
+// 把形状带回来，迁移只做回填。
+//
+// 这里**不再**断言「唯一约束从两列变成三元」：那是框架层的能力（`zephyr-rdb` 的 `rebuild-table`），
+// 判据在 `packages/zephyr/zephyr-rdb/src/__tests__/schema-rebuild.spec.ts`，业务包再测一遍只是重复。
 import { DatabaseSync } from "node:sqlite";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,6 +15,8 @@ import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/con
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { ensureSchema } from "@morlay/zephyr-rdb";
+import { catalog } from "../entities/index.ts";
 import { applyRewindSchema } from "../store/rewind-schema.ts";
 import { mount, type MountedRow } from "../../__tests__/support/base.ts";
 import { recordView } from "../record.ts";
@@ -64,10 +70,9 @@ async function forkChild(
 }
 
 /**
- * 把两张表改回**老形状**（迁移之前的样子）：
- * - `t_session_events`：无 `f_deleted_at`、唯一约束两列；
- * - `t_session_inheritance`：无 `f_upto_event_id`。
- * 列清单手写是有意的：老形状本来就是这一份，用当前定义反推反而测不出「迁移能不能识别旧约束」。
+ * 把两张表改回**老形状**（升级之前的样子）：`t_session_events` 无 `f_deleted_at`、唯一约束两列；
+ * `t_session_inheritance` 无 `f_upto_event_id`。
+ * 列清单手写是有意的：老形状本来就是这一份，用当前定义反推就测不出「老库升级这条路走不走得通」。
  * @param path - 库路径。
  */
 function degradeToLegacyShape(path: string): void {
@@ -106,40 +111,6 @@ function degradeToLegacyShape(path: string): void {
   }
 }
 
-function bridgeIds(path: string): { id: number; eventId: string }[] {
-  const sqlite = new DatabaseSync(path, { readOnly: true });
-  try {
-    return sqlite
-      .prepare("SELECT f_id, f_event_id FROM t_session_events ORDER BY f_id")
-      .all()
-      .map((value) => {
-        const row = rowOf(value);
-        return { id: Number(row["f_id"]), eventId: String(row["f_event_id"]) };
-      });
-  } finally {
-    sqlite.close();
-  }
-}
-
-// 表级唯一约束的列（`origin = "u"` 那条）：SQLite 的 UNIQUE 建在 `sqlite_autoindex_*` 上，只能这样读。
-function uniqueConstraintColumns(path: string, table: string): string[] {
-  const sqlite = new DatabaseSync(path, { readOnly: true });
-  try {
-    for (const value of sqlite.prepare(`PRAGMA index_list("${table}")`).all()) {
-      const index = rowOf(value);
-      if (index["origin"] !== "u") continue;
-      const name = String(index["name"]);
-      return sqlite
-        .prepare(`PRAGMA index_info("${name}")`)
-        .all()
-        .map((info) => String(rowOf(info)["name"]));
-    }
-    return [];
-  } finally {
-    sqlite.close();
-  }
-}
-
 function inheritanceRow(path: string, child: string): Record<string, unknown> {
   const sqlite = new DatabaseSync(path, { readOnly: true });
   try {
@@ -152,34 +123,30 @@ function inheritanceRow(path: string, child: string): Record<string, unknown> {
 }
 
 describe("rewind 软删的迁移（老库）", () => {
-  test("迁一次是 true、再一次是 false；行数与 f_id 逐一相等；唯一约束变成三元", async () => {
+  test("结构由 ensureSchema 对齐；回填一次是 true、再一次是 false", async () => {
     const path = await freshPath();
     const mounted = await mount({ config: { type: "sqlite", path } });
     try {
       await seedParent(mounted, "p");
       await forkChild(mounted, "p", "c", 6);
-      await mounted.dispose();
-      degradeToLegacyShape(path);
-      const before = bridgeIds(path);
-
-      const reopened = await mount({ config: { type: "sqlite", path } });
-      try {
-        const db = reopened.persistence.backend.database;
-        expect(await applyRewindSchema(db), "第一次真的改了").toBe(true);
-        expect(await applyRewindSchema(db), "形状已对就短路（不记账、不重建）").toBe(false);
-      } finally {
-        await reopened.dispose();
-      }
-
-      expect(bridgeIds(path), "行数与 f_id 逐一相等（f_id 跳号会断增量读）").toEqual(before);
-      expect(uniqueConstraintColumns(path, "t_session_events"), "唯一约束是三元").toEqual([
-        "f_session_id",
-        "f_sequence",
-        "f_deleted_at",
-      ]);
     } finally {
-      await mounted.dispose().catch(() => {});
+      await mounted.dispose();
     }
+    degradeToLegacyShape(path);
+
+    const reopened = await mount({ config: { type: "sqlite", path } });
+    try {
+      const db = reopened.persistence.backend.database;
+      // 结构（两列 + 三元唯一约束）由表定义算：生产里这是 `runMigrations` 的第一件事。
+      // 这里显式跑一遍，好让回填只面对「结构已对齐的数据」——迁移本体不再补列、也不再重建表。
+      await ensureSchema(db, catalog);
+      expect(await applyRewindSchema(db), "第一次真的回填了").toBe(true);
+      expect(await applyRewindSchema(db), "都盖过章就短路（不再扫表）").toBe(false);
+    } finally {
+      await reopened.dispose();
+    }
+
+    expect(inheritanceRow(path, "c")["f_upto_event_id"], "切点事件 id 盖上了").not.toBe("");
   });
 });
 
@@ -223,9 +190,9 @@ describe("继承行的切点事件 id 回填", () => {
       const warnings: string[] = [];
       const reopened = await mount({ config: { type: "sqlite", path } });
       try {
-        await applyRewindSchema(reopened.persistence.backend.database, {
-          warn: (message) => warnings.push(message),
-        });
+        const db = reopened.persistence.backend.database;
+        await ensureSchema(db, catalog);
+        await applyRewindSchema(db, { warn: (message) => warnings.push(message) });
       } finally {
         await reopened.dispose();
       }
