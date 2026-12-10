@@ -13,6 +13,7 @@ devkit 是构建期与审计工具的合体：没有运行期产物，判据都�
 | `pnpm exec oxlint devpackages/devkit`                            | 规则与类型（`src/lint/rules/base.ts` 的 `typeAware` + `typeCheck`） |
 | `pnpm exec oxfmt --check devpackages/devkit`                     | 格式                                                               |
 | `pnpm install --lockfile-only` 后看 `pnpm-lock.yaml` 的 importer | 改过 `package.json` 时 lock 认识新依赖                             |
+| `pnpm exec vitest run devpackages`（**改了 `sql-escapes.ts` 的基线就得跑**） | 那条自测是这个判据唯一的自测：`just audit` 的退出码只说明「当前基线跟实际一致」，不说明那条自测还认识它 |
 
 从仓库根跑（测试里有 `process.chdir` 的用例，cwd 由 vitest 的 fork 隔离）。
 
