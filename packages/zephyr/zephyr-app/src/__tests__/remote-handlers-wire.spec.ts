@@ -7,7 +7,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { bootstrapApplication, Logger, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import {
@@ -21,6 +21,19 @@ import {
 import { AppEnv } from "@morlay/zephyr-app";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
+
+/** 静音日志：共享通道层每次登记留一条 `info`，用例只看注册行为。 */
+class SilentLogger extends Logger {
+  error(): void {}
+
+  warn(): void {}
+
+  info(): void {}
+
+  debug(): void {}
+}
+
+const SILENT = new SilentLogger();
 
 /** 注册项上的处理器（`...rest` 是 wire 的取消信号与调用方 peer，本 spec 按需给）。 */
 type CapturedHandler = (
@@ -82,6 +95,36 @@ describe("`RemoteHandlersDefault.has`", () => {
       "流式端点不能算进来：拦截器一次只回一个值",
     ).toBe(false);
     expect(handlers.has("sessionMode/roster"), "没注册就是 false").toBe(false);
+  });
+});
+
+describe("宿主自带 connection 的装配（dsh 形态）", () => {
+  test("两个贡献方各跑一次 onInit 不会撞 already has an interceptor：共享层由 onInit 自己确保", () => {
+    // 与上游同口径的假 connection：同一条通道第二次装物理拦截器直接抛——dsh 里就是这么炸的
+    // （三个 bundle 各自 bootstrapApplication，各装一个 RemoteHandlers，共用宿主那一个 connection）。
+    // `handle` 也要在：`shareRpcChannels` 的判据是「两个注册口都在才算注册面」，缺一个它就不包装。
+    const state = { physical: 0 };
+    const connection = {
+      rpc: {
+        handle: () => async (): Promise<void> => undefined,
+        intercept: () => {
+          if (state.physical > 0) {
+            throw new Error('connection: shared RPC channel "/api" already has an interceptor');
+          }
+          state.physical += 1;
+          return async (): Promise<void> => undefined;
+        },
+      },
+    };
+    // 两个贡献方：各自一个表，共用同一个 connection。没有任何一方装过我们那条 `Connection` 行。
+    // 不接 `Object.assign` 的返回值：它的交叉类型会因 `connection` 是 private 被归约成 `never`（同 `wireOf`）。
+    const first = new RemoteHandlersDefault();
+    Object.assign(first, { connection, logger: SILENT });
+    first.onInit();
+    const second = new RemoteHandlersDefault();
+    Object.assign(second, { connection, logger: SILENT });
+    expect(() => second.onInit()).not.toThrow();
+    expect(state.physical, "物理拦截器只有一条").toBe(1);
   });
 });
 
