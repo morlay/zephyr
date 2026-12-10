@@ -5,16 +5,31 @@
 // node 侧加载不了。
 import type { ReactNode } from "react";
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideRenderer, Slots } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups, provideRenderer, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { Locale, RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { provideBetterSessionUi } from "../better-session.provide.ts";
 
+// 客户端行 `onInit` 会 `$mount` 本组的 descriptor。这一格**照上游 registry 的语义记账**：
+// 同一个 `package` 注册两次直接抛（`typert: Remote package "X" is already registered`）——
+// 那正是 dsh 形态里页面报「本页面的插件未能完成同步」的原因（两行写死同一个 npm 包名）。
+// 让它在用例里当场红，而不是等真机。
+const mountedPackages = new Set<string>();
 const remoteStub = {
-  // 客户端行 `onInit` 会 `$mount` 本组的 descriptor：替身给一个不记事的挂载口。
-  $mount: async () => () => {},
+  $mount: async (contribution: { readonly package?: string }) => {
+    const pkg = contribution.package;
+    if (pkg !== undefined) {
+      if (mountedPackages.has(pkg)) {
+        throw new Error(`typert: Remote package "${pkg}" is already registered`);
+      }
+      mountedPackages.add(pkg);
+    }
+    return async () => {
+      if (pkg !== undefined) mountedPackages.delete(pkg);
+    };
+  },
   invoke: async () => ({ ok: true, value: { sessionId: "s1", queuedTurns: 0 } }),
 };
 
@@ -106,9 +121,22 @@ function liveDictionaries(): Record<string, string[]> {
 }
 
 describe("浏览器半的装配面", () => {
+  test("同一个 package 挂两次就撞：这条替身真的按上游语义查重", async () => {
+    // 上半段是自检：`remoteStub.$mount` 的记账如果哪天被改成「不记事」，上面那条断言就变成永远绿。
+    // 上游语义见 vendor/.../typert/registry/src/service.ts:203。
+    const dispose = await remoteStub.$mount({ package: "probeGroup" });
+    await expect(remoteStub.$mount({ package: "probeGroup" })).rejects.toThrow(
+      `typert: Remote package "probeGroup" is already registered`,
+    );
+    await dispose();
+    // 撤掉之后能再挂：这条同时说明记账表是随 disposer 走的，不会把上一个用例的键留给下一个。
+    const again = await remoteStub.$mount({ package: "probeGroup" });
+    await again();
+  });
   test("装出两条 chat-node 注册与一对 main / sidebar.panellist 注册", async () => {
     const app = await bootstrapApplication({
       providers: [
+        ...provideClientRemoteGroups(),
         ...provideRenderer(),
         { provide: RemoteClient, useValue: remoteStub },
         // 转发走 `transport`（我们的组不注册进上游 `remote`）；这里的调用面与上面同形。
@@ -148,6 +176,9 @@ describe("浏览器半的装配面", () => {
       // 这里是**第二个 i18n namespace**（页面文案 / 消息动作行文案各一份），不是新增 slot 注册：
       // 上面 chat-node 的两条 keyed 注册数与 main / sidebar.panellist 的成对注册都没变。
       expect(registered).toEqual(["conversationManager", "sessionEditor"]);
+      // 两个组各挂一份 contribution、各占一个键：写成同一个 npm 包名时，上游 registry 在第二行就抛
+      // （`typert: Remote package "@morlay/session-rdb" is already registered`）。
+      expect([...mountedPackages].sort()).toEqual(["sessionAdmin", "sessionEdit"]);
       expect(liveDictionaries()).toEqual({
         conversationManager: ["en", "zh"],
         sessionEditor: ["en", "zh"],
@@ -158,5 +189,7 @@ describe("浏览器半的装配面", () => {
     // ② 卸载归零：行没了，它注册进上游 `locale` 的字典也必须走——留一份就会在重装本面时撞单占规则
     // （`locale namespace "conversationManager" already has locale "zh"`）。
     expect(liveDictionaries()).toEqual({ conversationManager: [], sessionEditor: [] });
+    // 卸载归零：`$mount` 的 disposer 必须真的撤掉键，否则重装本面时第二行照样撞。
+    expect([...mountedPackages], "卸载后不许留挂载键").toEqual([]);
   });
 });

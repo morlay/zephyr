@@ -2,17 +2,25 @@
 //
 // 宿主半在包根 `remote-groups.host.ts`（`registerRemoteGroup` 的执行面）。两半拆开的原因是**面不同**：
 // 这一半只读 `RemoteClient`、跑在浏览器里；那一半只读 `RemoteHandlers`、跑在宿主里。
+//
+// **一个组只在这里挂一次**：谁也不必在自己的 `onInit` 里再调 `$mount`。手写那一步的代价不是多几行——
+// 挂载参数（尤其 `package`，上游 registry 的**去重键**）被每个域各抄一份，同一个包的两组抄成同一个包名就撞
+// `typert: Remote package "X" is already registered`，dsh 形态里表现为「本页面的插件未能完成同步」。
 import { inject, Injectable, type Context, type OnDispose, type OnInit } from "@morlay/zephyr";
 import {
   isRecord,
   propertyOf,
   RemoteClient,
+  remoteDescriptorsOf,
   remoteGroupBindingOf,
+  remoteGroupInstancesOf,
   remoteGroupNameOf,
   type RemoteGroupContribution,
 } from "@morlay/zephyr-app/contract";
-import type { InvocationDescriptor, TypertRemoteContribution } from "@deepseek-ai/dsh-typert-protocol/types";
-import { remoteGroupHostsOf } from "@morlay/zephyr-app/contract";
+import type {
+  InvocationDescriptor,
+  TypertRemoteContribution,
+} from "@deepseek-ai/dsh-typert-protocol/types";
 import { provide } from "@morlay/zephyr";
 
 /**
@@ -44,7 +52,8 @@ function mountedFormOf(contribution: unknown): unknown {
  */
 function isInvocationDescriptor(value: unknown): value is InvocationDescriptor {
   return (
-    typeof value === "object" && value !== null &&
+    typeof value === "object" &&
+    value !== null &&
     typeof Reflect.get(value, "id") === "string" &&
     typeof Reflect.get(value, "service") === "string" &&
     typeof Reflect.get(value, "namespace") === "string" &&
@@ -58,67 +67,117 @@ function isInvocationDescriptor(value: unknown): value is InvocationDescriptor {
 /**
  * 我们的贡献 → 上游 `$mount` 吃的形状。
  *
- * `package`（「这些方法归哪个 npm 包」）：我们自己的组没有上游包，用组名占位——它只在网关的
- * 诊断与去重里被读。描述符逐条过 {@link isInvocationDescriptor}，形状不对当场抛。
+ * `package`（「这些方法归哪个 npm 包」）：上游产物自带包名；我们自己的组没有上游包，用组名占位——
+ * 它只在网关的诊断与去重里被读（一个组一份，见 {@link remoteDescriptorsOf}）。描述符逐条过
+ * {@link isInvocationDescriptor}，形状不对当场抛。
  * @param contribution - 我们的组贡献。
- * @param constructorFace - 组契约类（取组名做 `package` 兜底）。
+ * @param face - 组契约类（取组名做 `package` 兜底）。
  * @returns 上游 `$mount` 的入参。
  * @throws 描述符不是 `InvocationDescriptor` 的形状。
  */
 function mountableOf(
   contribution: RemoteGroupContribution,
-  constructorFace: unknown,
+  face: unknown,
 ): TypertRemoteContribution {
   if (!contribution.descriptors.every(isInvocationDescriptor))
     throw new Error("[remote] descriptors 不是 InvocationDescriptor 的形状：$mount 只认那一种");
   return {
-    package: contribution.package ?? remoteGroupNameOf(constructorFace) ?? "",
+    package: contribution.package ?? remoteGroupNameOf(face) ?? "",
     descriptors: contribution.descriptors,
   };
 }
 
 /**
- * 客户端半的装载行：遍历已装配的 `@RemoteGroup` 实例，逐个把 API 面 `$mount` 上去。
+ * 这一组挂什么：**上游产物优先**（`TypertRemote` 静态那一份，其次 `loadTypertRemote`），
+ * 两者都没有就按契约编译那一份（自研组，见 {@link remoteDescriptorsOf}）。
+ * @param face - 组实例的构造面。
+ * @returns `$mount` 的入参。
+ * @throws 声明了绑定，但它不是 `$mount` 能吃的形状。
+ */
+async function contributionOf(face: unknown): Promise<RemoteGroupContribution> {
+  const binding = remoteGroupBindingOf(face);
+  const loaded =
+    binding?.TypertRemote ??
+    (binding?.loadTypertRemote === undefined ? undefined : await binding.loadTypertRemote());
+  if (loaded === undefined) return remoteDescriptorsOf(face);
+  const contribution = mountedFormOf(loaded);
+  if (!isContribution(contribution)) {
+    throw new Error(
+      `[remote] ${remoteGroupNameOf(face) ?? "(无组名)"} 的 TypertRemote 不是 ` +
+        "`{ descriptors: [...] }` 形状：$mount 只能挂这一种（检查 @RemoteGroup 的 TypertRemote / loadTypertRemote）",
+    );
+  }
+  return contribution;
+}
+
+/**
+ * 客户端半的装载行：把已装配的每个组（宿主实现与 `@RemoteClient()` 的消费形态）挂上 API 面。
  *
- * `RemoteClient` 是 optional：宿主装配里没有它，那时这一行不做事。
+ * `RemoteClient` 是必需注入：装配方没有它时该在装配期响，而不是静默地一个组都不挂。
  */
 @Injectable()
 export class RemoteGroupsClient implements OnInit, OnDispose {
-  private readonly remote = inject.optional(RemoteClient);
+  //
+  // **必需**而不是 optional：`optional` 在 dsh 形态（`remote` 是上游实现、令牌由装配末尾的
+  // `adoptNamedServices` 补）下会在 `onInit` 读到 `undefined`，于是整行静默不做事——组一个都不挂，
+  // 症状与「忘了装装载行」一样难查。装配方没有 `RemoteClient` 时该响。
+  private readonly remote = inject(RemoteClient);
 
   private readonly disposers: Array<() => Promise<void> | void> = [];
 
+  /** 已挂过的组名：一个 namespace 只挂一份 contribution（上游 registry 按 `package` 查重）。 */
+  private readonly mountedNames = new Set<string>();
+
+  /** 订阅服务面变化的退订（见 `onInit`）。 */
+  private unsubscribe: (() => unknown) | undefined;
+
   /**
-   * 逐个宿主实例挂 API 面。
-   * @param ctx - 本行的 ctx（`remoteGroupHostsOf` 读它的根）。
-   * @throws 声明了 `TypertRemote`，但它不是 `$mount` 能吃的形状。
+   * 首扫 + 订阅服务面变化：业务行的实例可能晚于本行出现（本行只 optional 依赖 `RemoteClient`，
+   * 拓扑排序排不到业务行后面），dsh 形态里更是每个 bundle 各自装配、共用宿主 ctx。
+   * @param ctx - 本行的 ctx（`remoteGroupInstancesOf` 读它的根）。
    */
   async onInit(ctx: Context): Promise<void> {
     const remote = this.remote;
-    if (remote === undefined) return;
-    for (const instance of remoteGroupHostsOf(ctx)) {
-      const binding = remoteGroupBindingOf(propertyOf(instance, "constructor"));
-      // 没声明绑定：这一组只做执行面（API 面由该域自己的行负责，或它本来就没有上游工作面）。
-      if (binding === undefined) continue;
-      // 两个都给时**以 `TypertRemote` 为准**：静态引用是显性的那一份，惰性通道只在没给静态时才走。
-      const loaded =
-        binding.TypertRemote ??
-        (binding.loadTypertRemote === undefined ? undefined : await binding.loadTypertRemote());
-      if (loaded === undefined) continue;
-      const contribution = mountedFormOf(loaded);
-      if (!isContribution(contribution)) {
-        throw new Error(
-          `[remote] ${remoteGroupNameOf(instance.constructor) ?? "(无组名)"} 的 TypertRemote 不是 ` +
-            "`{ descriptors: [...] }` 形状：$mount 只能挂这一种（检查 @RemoteGroup 的 TypertRemote / loadTypertRemote）",
-        );
-      }
-      this.disposers.push(await remote.$mount(mountableOf(contribution, instance.constructor)));
-    }
+    await this.mountNew(ctx, remote);
+    // **与宿主半同一个事实来源**：上游 gateway 也靠 `internal/service` 失效它的 SRC 缓存
+    // （`dsh-api-gateway/src/index.ts:252-254`），补挂与它不会分叉。
+    this.unsubscribe = ctx.on("internal/service", () => {
+      void this.mountNew(ctx, remote).catch((error: unknown) => {
+        console.error("[remote] 补挂晚出现的 remote 组失败：", error);
+      });
+    });
   }
 
   async onDispose(): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+    this.mountedNames.clear();
     for (const dispose of [...this.disposers].toReversed()) await dispose();
     this.disposers.length = 0;
+  }
+
+  /**
+   * 挂上这一轮里新出现的组。判据是「这个**组名**挂过没有」：`$mount` 对同一 namespace 再来一份会撞。
+   * @param ctx - 读组实例的根 ctx。
+   * @param remote - 挂载目标（上游或本仓的实现，两处同形）。
+   */
+  private async mountNew(ctx: Context, remote: RemoteClient): Promise<void> {
+    for (const instance of remoteGroupInstancesOf(ctx)) {
+      const face = propertyOf(instance, "constructor");
+      const name = remoteGroupNameOf(face);
+      if (name === undefined || this.mountedNames.has(name)) continue;
+      // **占位在 `await` 之前**：`internal/service` 每来一个服务就触发一次补扫，几次补扫会同时在飞；
+      // 等 `contributionOf`（可能异步加载上游产物）回来再占位，两次补扫就都挂、第二次撞上游的
+      // `client api: direct method <组>/<方法> is already mounted`（真机页面实测）。
+      this.mountedNames.add(name);
+      try {
+        const contribution = await contributionOf(face);
+        this.disposers.push(await remote.$mount(mountableOf(contribution, face)));
+      } catch (error) {
+        this.mountedNames.delete(name);
+        throw error;
+      }
+    }
   }
 }
 

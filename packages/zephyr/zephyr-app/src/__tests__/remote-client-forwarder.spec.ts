@@ -101,10 +101,13 @@ describe("`@RemoteClientDecorator()` 的转发（假 transport）", { timeout: 1
 
       // 同一份声明也能编译成 `$mount` 的 descriptors，让 `remote.<group>` 这一面存在
       // （上游那些按 namespace 读的消费方——`ui-commands` 读 `remote.commands`——靠它）。
-      await remote.$mount({ package: "spec:demo", ...remoteDescriptorsOf(DemoEndpoint) });
+      await remote.$mount(remoteDescriptorsOf(DemoEndpoint));
       // 这一面包 `RemoteResult`：上游消费方就是按 `result.ok` / `result.value` 读的。
       const demo = recordOf(propertyOf(remote, "demo"), "remote.demo");
-      expect(await methodOf(demo, "echo")({ text: "again" }), "`remote.<group>` 面与契约同形").toEqual({
+      expect(
+        await methodOf(demo, "echo")({ text: "again" }),
+        "`remote.<group>` 面与契约同形",
+      ).toEqual({
         ok: true,
         value: { text: "again!" },
       });

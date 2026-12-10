@@ -9,6 +9,7 @@ import { onTestFinished } from "vitest";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { TypertGateway, WireDispatch } from "@morlay/zephyr-app/contract";
 import { provideLocalRemote } from "./provide.ts";
+import { provideClientRemoteGroups } from "../ui/remote-groups.client.ts";
 import type { StreamOpener } from "./local-remote.ts";
 import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
 import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
@@ -234,5 +235,10 @@ export function clientWithTransport(
   host: App,
   extra: readonly ProviderEntry[],
 ): readonly ProviderEntry[] {
-  return [...provideLocalRemote(hostInvokerOf(host), hostStreamOpenerOf(host)), ...extra];
+  return [
+    ...provideLocalRemote(hostInvokerOf(host), hostStreamOpenerOf(host)),
+    // 组的挂载归装载行（生产链里也是这一行）：用例不必再让每个业务行自己 `$mount`。
+    ...provideClientRemoteGroups(),
+    ...extra,
+  ];
 }

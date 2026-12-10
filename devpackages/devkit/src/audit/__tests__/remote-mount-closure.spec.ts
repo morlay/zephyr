@@ -174,4 +174,26 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
     expect(report.mounted).toEqual(["job"]);
     expect(report.violations).toEqual([]);
   });
+
+  test("⑨ 客户端形态两种写法都算挂载点：`@RemoteClient()` + extends 契约，以及 `extends remoteClientOf(契约)`", async () => {
+    const decoratorForm: RemoteMountSource = {
+      file: "packages/agent/dsh-probe/src/ui/DecoratedClient.endpoint.client.ts",
+      source: [
+        '@RemoteClientDecorator()',
+        "export class DecoratedClient extends ProbedEndpoint {}",
+      ].join("\n"),
+    };
+    const mixinForm: RemoteMountSource = {
+      file: "packages/agent/dsh-probe/src/ui/MixedClient.endpoint.client.ts",
+      source: "export class MixedClient extends remoteClientOf(ProbedEndpoint) {}",
+    };
+    const report = await findRemoteMountViolations([
+      contractFile("ProbedEndpoint", "probed"),
+      decoratorForm,
+      mixinForm,
+    ]);
+    // 两组写法都进了 `mounted`；没登记消费者的那两条会红在「挂了没人读」，所以这里只判 `mounted`。
+    expect(report.mounted).toEqual(["probed"]);
+    expect(report.violations.map((item) => item.kind)).toEqual(["mount-without-reader"]);
+  });
 });

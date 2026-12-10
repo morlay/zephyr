@@ -21,7 +21,12 @@ import { provideClientRemoteGroups } from "../ui/remote-groups.client.ts";
 import { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import { RemoteHandlersDefault } from "../remote-handlers.service.ts";
 import { callableOf, propertyOf, recordOf } from "@morlay/zephyr-app/contract";
-import { RemoteGroup, RemoteMethod, RemoteClient, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+import {
+  RemoteGroup,
+  RemoteMethod,
+  RemoteClient,
+  remoteDescriptorsOf,
+} from "@morlay/zephyr-app/contract";
 
 /**
  * 取一个动态面上的成员并当方法用（`remote.<组>` 的运行期成员没有静态类型）。
@@ -57,7 +62,9 @@ const PROBE_REMOTE = {
 };
 
 /** 两条通道都给时的两份**不同**绑定：哪一份生效，看 `remote.<组>` 上有哪个方法。 */
-const BOTH_REMOTE = { descriptors: [{
+const BOTH_REMOTE = {
+  descriptors: [
+    {
       id: "probeBoth#probeBoth/stat",
       service: "probeBoth",
       namespace: "probeBoth",
@@ -65,8 +72,12 @@ const BOTH_REMOTE = { descriptors: [{
       invocation: { kind: "direct" as const },
       parameters: [],
       result: { mode: "strict" as const },
-    }] };
-const BOTH_LAZY_REMOTE = { descriptors: [{
+    },
+  ],
+};
+const BOTH_LAZY_REMOTE = {
+  descriptors: [
+    {
       id: "probeBoth#probeBoth/lazy",
       service: "probeBoth",
       namespace: "probeBoth",
@@ -74,7 +85,9 @@ const BOTH_LAZY_REMOTE = { descriptors: [{
       invocation: { kind: "direct" as const },
       parameters: [],
       result: { mode: "strict" as const },
-    }] };
+    },
+  ],
+};
 
 /** `probeBoth` 的惰性通道被走过几次（`descriptor` 优先时必须一直是 0）。 */
 let lazyLoads = 0;
@@ -101,16 +114,22 @@ class ProbeEndpoint {
 /** 宿主实现行：`@RemoteGroup()` 不写名字也不写 descriptor——两个都从契约继承。 */
 @RemoteGroup()
 class ProbeEndpointDefault extends ProbeEndpoint {
-  override async rows(request: { readonly q?: string }): Promise<{ readonly rows: readonly string[] }> {
+  override async rows(request: {
+    readonly q?: string;
+  }): Promise<{ readonly rows: readonly string[] }> {
     return { rows: [`${request.q ?? ""}:ok`] };
   }
 }
 
 /** 两个通道都给：`TypertRemote` 必须先赢，`loadTypertRemote` 一次都不该被调。 */
-@RemoteGroup({ name: "probeBoth", TypertRemote: BOTH_REMOTE, loadTypertRemote: async () => {
-  lazyLoads += 1;
-  return BOTH_LAZY_REMOTE;
-} })
+@RemoteGroup({
+  name: "probeBoth",
+  TypertRemote: BOTH_REMOTE,
+  loadTypertRemote: async () => {
+    lazyLoads += 1;
+    return BOTH_LAZY_REMOTE;
+  },
+})
 class ProbeBothEndpoint {
   /**
    * 只是让契约有一个方法（本组的判据在 `remote.probeBoth` 那一面，不看调用）。
@@ -147,10 +166,12 @@ class ProbeLazyEndpoint {
  * 惰性通道写在**实现类**上：`remoteDescriptorsOf(ProbeLazyEndpoint)` 在这里求值时契约已经声明完
  * （写在契约自己的装饰器实参里是 TDZ：那时类绑定还没初始化）。
  */
-@RemoteGroup({ loadTypertRemote: async () => {
-  lazyOnlyLoads += 1;
-  return remoteDescriptorsOf(ProbeLazyEndpoint);
-} })
+@RemoteGroup({
+  loadTypertRemote: async () => {
+    lazyOnlyLoads += 1;
+    return remoteDescriptorsOf(ProbeLazyEndpoint);
+  },
+})
 class ProbeLazyEndpointDefault extends ProbeLazyEndpoint {
   override async ping(): Promise<string> {
     return "pong";
@@ -181,8 +202,9 @@ async function boot(halves: "both" | "host" | "client" = "both"): Promise<App> {
       ...(halves === "client" ? [] : [RemoteHandlersDefault]),
       ...PROBE_ROWS,
       ...provideRemoteGroups(),
-      // 客户端半：`$mount` 出 `remote.<组>` 那一面（本 spec 的四条断言都读它）。
-      ...provideClientRemoteGroups(),
+      // 客户端半：装载行把 `remote.<组>` 那一面挂出来（本 spec 的四条断言都读它）。
+      // **只在有 client 半时装**：它必需注入 `RemoteClient`，纯宿主装配里没有那个服务。
+      ...(halves === "host" ? [] : provideClientRemoteGroups()),
     ],
     timeoutMs: 15_000,
   });

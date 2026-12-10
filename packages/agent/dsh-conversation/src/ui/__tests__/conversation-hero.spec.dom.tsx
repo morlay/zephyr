@@ -21,6 +21,7 @@ import {
   UiRendererClient,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
   provideLocale,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
@@ -68,7 +69,10 @@ function summaryOf(id: string, blank: boolean): Record<string, unknown> {
  * @param sessions - 会话契约（数据面）。
  * @returns 一份 adapter。
  */
-function sessionMaybeAdapterOf(ctx: ScopedStandardSourceBinding["ctx"], sessions: SessionController): SlotScopeAdapter {
+function sessionMaybeAdapterOf(
+  ctx: ScopedStandardSourceBinding["ctx"],
+  sessions: SessionController,
+): SlotScopeAdapter {
   const bindingOf = (): ScopedStandardSourceBinding => {
     const list = sessions.list.getSnapshot();
     const sessionId = list.ids[0];
@@ -96,7 +100,11 @@ function sessionMaybeAdapterOf(ctx: ScopedStandardSourceBinding["ctx"], sessions
   // 绑定**只算一次**：`useSyncExternalStore` 按 `getSnapshot()` 的返回身份比较，每次新建对象会无限重渲染。
   const binding = bindingOf();
   const source = { getSnapshot: () => binding, subscribe: () => () => {} };
-  return { current: source, bindingSource: () => source, renderArea: (_binding, props) => props.children };
+  return {
+    current: source,
+    bindingSource: () => source,
+    renderArea: (_binding, props) => props.children,
+  };
 }
 
 /**
@@ -140,7 +148,11 @@ function RootShell(props: PropsRenderSlots<"main.conversation">): ReactNode {
  * @param blank - 该行在 wire 上的 `blank`（空白会话为 true）。
  * @returns 应用、契约实例与渲染挂载点。
  */
-async function boot(blank: boolean): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplication>>; sessions: SessionController; container: HTMLElement }> {
+async function boot(blank: boolean): Promise<{
+  app: Awaited<ReturnType<typeof bootstrapApplication>>;
+  sessions: SessionController;
+  container: HTMLElement;
+}> {
   const host = new MockHost(
     {
       "session/list": () => ({ items: [{ sessionId: "s1", ...summaryOf("s1", blank) }] }),
@@ -154,6 +166,7 @@ async function boot(blank: boolean): Promise<{ app: Awaited<ReturnType<typeof bo
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
+      ...provideClientRemoteGroups(),
       { provide: MockHost, useValue: host },
       MockHostTransport,
       ...provideSessionsStore(),
@@ -182,7 +195,10 @@ async function boot(blank: boolean): Promise<{ app: Awaited<ReturnType<typeof bo
  * @param value - 快照值。
  * @returns `HostObservable`。
  */
-function observableOf<T>(value: T): { getSnapshot(): T; subscribe(listener: () => void): () => void } {
+function observableOf<T>(value: T): {
+  getSnapshot(): T;
+  subscribe(listener: () => void): () => void;
+} {
   return { getSnapshot: () => value, subscribe: () => () => {} };
 }
 

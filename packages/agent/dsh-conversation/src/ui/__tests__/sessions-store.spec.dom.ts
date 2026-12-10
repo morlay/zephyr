@@ -12,6 +12,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
 } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SessionController, type SessionCatalogState } from "@morlay/dsh-conversation/contract";
@@ -86,6 +87,7 @@ async function boot(
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
+      ...provideClientRemoteGroups(),
       { provide: MockHost, useValue: host },
       MockHostTransport,
       ...provideSessionsStore(),

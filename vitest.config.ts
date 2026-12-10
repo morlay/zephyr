@@ -23,12 +23,7 @@ import { defineConfig } from "vitest/config";
 // （federation / bundle 这类用例会复制一整个包树），不能被当成测试收进来。
 // `target/**` 用 `**/` 前缀：各 app 自己的 `target/` 里也会落部署副本（`apps/zephyr-custom/target/Zephyr Custom`、
 // `apps/zephyr-custom/target/.zephyr-deploy-*`），那里面的 `*.spec.dom.ts` 会在下一轮被当成测试收进来（0 test / 直接失败）。
-const EXCLUDE = [
-  "**/node_modules/**",
-  "**/target/**",
-  ".scratch/**",
-  ".tmp/**",
-];
+const EXCLUDE = ["**/node_modules/**", "**/target/**", ".scratch/**", ".tmp/**"];
 
 // 用例的临时目录落在**项目本地**的 `.tmp/<project>/`，而不是机器共享的 tmp 根。
 //
@@ -80,10 +75,7 @@ const SUITES = [
     environment: "happy-dom",
     pool: "threads",
     isolate: false,
-    include: [
-      "**/__tests__/**/*.spec.dom.ts",
-      "**/__tests__/**/*.spec.dom.tsx",
-    ],
+    include: ["**/__tests__/**/*.spec.dom.ts", "**/__tests__/**/*.spec.dom.tsx"],
     setupFiles: [UI_SETUP],
   },
   {
@@ -91,10 +83,7 @@ const SUITES = [
     environment: "happy-dom",
     isolate: true,
     pool: "forks",
-    include: [
-      "**/__tests__/**/*.spec.dom.isolate.ts",
-      "**/__tests__/**/*.spec.dom.isolate.tsx",
-    ],
+    include: ["**/__tests__/**/*.spec.dom.isolate.ts", "**/__tests__/**/*.spec.dom.isolate.tsx"],
     setupFiles: [UI_SETUP],
   },
 ] as const;
@@ -106,20 +95,20 @@ function tmpdirOf(name: string): string {
 
 export default defineConfig(async () => {
   await Promise.all(
-    SUITES.map(
-      async (suite) => await mkdir(tmpdirOf(suite.name), { recursive: true }),
-    ),
+    SUITES.map(async (suite) => await mkdir(tmpdirOf(suite.name), { recursive: true })),
   );
   return {
     oxc: { decorator: { legacy: true } },
+    // 上游的 `/remote` 产物（`lib/typert.remote-client.ts`）会 `import { z } from "zod"`，而 pnpm 不把 zod
+    // 提升到根（根清单里没有它），vendor 包自己的 `node_modules` 里也只有 workspace 链接——
+    // 用例里从产物路径解析就是 `ERR_MODULE_NOT_FOUND`。指到 store 里那一份：`overrides` 已把全仓收成同一个
+    // 4.6.6，所以测试解析到的实现与生产是同一种（不是替身、不是另一代）。
+    resolve: {
+      alias: { zod: join(import.meta.dirname, "node_modules/.pnpm/zod@4.6.6/node_modules/zod") },
+    },
     server: {
       watch: {
-        ignored: [
-          "**/.git/**",
-          "**/node_modules/**",
-          "**/dist/**",
-          "**/coverage/**",
-        ],
+        ignored: ["**/.git/**", "**/node_modules/**", "**/dist/**", "**/coverage/**"],
       },
     },
     test: {

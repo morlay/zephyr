@@ -12,7 +12,10 @@
 import { PermissionSelect } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/PermissionSelect.tsx";
 import type { PermissionSelectInjected } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/PermissionSelect.tsx";
 import type { PermissionCatalogState } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/catalog.ts";
-import { accessZh, PERMISSION_ACCESS_NS } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
+import {
+  accessZh,
+  PERMISSION_ACCESS_NS,
+} from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
 import { type CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { CommandRunner } from "@morlay/dsh-command/contract";
@@ -28,6 +31,7 @@ import {
   UiRendererClient,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
   provideLocale,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
@@ -36,9 +40,15 @@ import { createElement, useSyncExternalStore, type ReactNode } from "react";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished, vi } from "vitest";
 import { MockHost, MockHostTransport, emptyStream } from "@morlay/zephyr-app/testing";
-import type { ScopedStandardSourceBinding, SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type {
+  ScopedStandardSourceBinding,
+  SlotScopeAdapter,
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { Context as CordisContext } from "@deepseek-ai/cordis";
-import type { PropsRenderSlots, SessionProviderComponent } from "@deepseek-ai/dsh-client-ui-slots/client";
+import type {
+  PropsRenderSlots,
+  SessionProviderComponent,
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 
 const SESSION_ID = "s-ui";
 
@@ -145,6 +155,7 @@ async function boot(): Promise<{
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
+      ...provideClientRemoteGroups(),
       // 换装行排在消费方之前：`sessions` 行 `onInit` 里的首拉也走 mock 宿主。
       { provide: MockHost, useValue: new MockHost(HANDLERS, STREAMS) },
       MockHostTransport,
@@ -337,7 +348,11 @@ async function chipMounted(): Promise<void> {
  * @param props - 根位置的 props（标准席位由渲染器补，这里只用到 `renderSlot`）。
  * @returns 座位节点。
  */
-function ChipShell(props: PropsRenderSlots<"conversation.input.permission"> & { readonly SessionProvider?: SessionProviderComponent }): ReactNode {
+function ChipShell(
+  props: PropsRenderSlots<"conversation.input.permission"> & {
+    readonly SessionProvider?: SessionProviderComponent;
+  },
+): ReactNode {
   const seat = props.renderSlot("conversation.input.permission", { locked: false });
   // 座位的 scope 是 `session`：渲染器给「声明了 session 子位置」的根座位配了 `SessionProvider`
   // （它把作用域绑定喂进上下文），不套它座位就没有会话作用域。

@@ -9,14 +9,10 @@
 //
 // `remote` 字段在这里显式声明：契约类**不**继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
-import { inject } from "@morlay/zephyr";
-import { RemoteClientDecorator } from "@morlay/zephyr-app/contract";
-import { RemoteTransport } from "@morlay/zephyr-app/ui";
+
+import { remoteClientOf } from "@morlay/zephyr-app/contract";
+
 import { PermissionPresetsEndpoint } from "@morlay/dsh-permission/endpoint";
 
 /** `permissionPresets` 组的客户端契约实例。 */
-@RemoteClientDecorator()
-export class PermissionPresetsEndpointClient extends PermissionPresetsEndpoint {
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-}
+export class PermissionPresetsEndpointClient extends remoteClientOf(PermissionPresetsEndpoint) {}

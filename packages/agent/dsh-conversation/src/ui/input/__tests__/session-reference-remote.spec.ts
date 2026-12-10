@@ -11,6 +11,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
   mockTransport,
   RemoteClient,
   RemoteDefault,
@@ -19,11 +20,7 @@ import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { SessionReferenceEndpointClient } from "../../session-reference-resolver.endpoint.client.ts";
 import { hasNamespaceMembers, namespaceOf } from "../../remote-namespace.ts";
-import {
-  arrayFieldOf,
-  booleanFieldOf,
-  stringFieldOf,
-} from "../../../__tests__/support/wire.ts";
+import { arrayFieldOf, booleanFieldOf, stringFieldOf } from "../../../__tests__/support/wire.ts";
 
 /** `remote.sessionReferenceResolver` 的调用面（namespace 在契约上是动态面：按运行期形状收窄一次）。 */
 interface SessionReferenceFace {
@@ -44,6 +41,7 @@ describe("客户端 @ 会话候选的 remote 绑定", { timeout: 15_000 }, () =>
           configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
         ),
         ...provideClientRemote(),
+        ...provideClientRemoteGroups(),
         SessionReferenceEndpointClient,
       ],
       timeoutMs: 8_000,
@@ -62,7 +60,10 @@ describe("客户端 @ 会话候选的 remote 绑定", { timeout: 15_000 }, () =>
       }),
     );
     const face = namespaceOf(remote, "sessionReferenceResolver");
-    expect(face, "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）").toBeDefined();
+    expect(
+      face,
+      "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）",
+    ).toBeDefined();
     if (!hasNamespaceMembers<SessionReferenceFace>(face, ["candidates"])) {
       throw new Error("remote.sessionReferenceResolver 面缺 `candidates`：$mount 没跑？");
     }

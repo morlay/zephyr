@@ -16,7 +16,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups, RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { onTestFinished } from "vitest";
 import { configure, type App } from "@morlay/zephyr";
 import {
@@ -152,6 +152,7 @@ describe("terminal 组的客户端面（全链路）", () => {
     const { provideLocalRemote } = await import("@morlay/zephyr-app/testing");
     const app = await bootstrapApplication({
       providers: [
+        ...provideClientRemoteGroups(),
         ...provideLocalRemote(async (endpoint) => {
           throw new Error(`没有宿主接 ${endpoint}`);
         }),
