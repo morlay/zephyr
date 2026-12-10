@@ -55,6 +55,9 @@ export interface TableShape {
   readonly indexes: ReadonlySet<string>;
   readonly columnShapes?: ReadonlyMap<string, ColumnShape>;
   readonly indexShapes?: ReadonlyMap<string, IndexShape>;
+  // 库里的外键约束名（SQLite 的匿名外键只有一个占位名，反正那边只能整表重写）。
+  // 本层不生成外键（`defineTable` 拒绝 `references`）：这个事实只用来报漂移与「重建时一并摘掉」。
+  readonly foreignKeys?: readonly string[];
 }
 
 // 两串列是不是同一组（顺序也算）：索引 / 唯一约束的等价判据只有这一条，别的比较都会误报。
@@ -79,16 +82,6 @@ export interface Dialect {
   supports(capability: DialectCapability): boolean;
   // 读现有表的列与索引；表不存在返回 undefined。
   readShape(database: ShapeReader, table: string, schema?: string): Promise<TableShape | undefined>;
-  /**
-   * 读现有表上的外键（名字列表；SQLite 的匿名外键用固定占位名）。
-   *
-   * 只用于**报漂移**：本层不生成外键（见 `defs.ts` 的 `defineTable`），历史库里的外键要由各域的一次性迁移重建表摘掉。
-   * @param database - 结构读面。
-   * @param table - 表名。
-   * @param schema - PostgreSQL 的 schema（SQLite 忽略）。
-   * @returns 外键名；没有外键时为空数组。
-   */
-  readForeignKeys(database: ShapeReader, table: string, schema?: string): Promise<readonly string[]>;
 }
 
 // 读结构所需的最小执行面（`database/wrap.ts` 的 `shapeReader` 把 `Database` 包成它）。
@@ -171,8 +164,9 @@ function sqliteDialect(): Dialect {
       return SQLITE_CAPABILITIES.has(capability);
     },
     async readShape(database, table) {
-      const exists = await database.query<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      // 顺手取建表 SQL：SQLite 的外键只能内联在 `CREATE TABLE` 文本里，这一句同时判「表在不在」与「有没有 REFERENCES」。
+      const exists = await database.query<{ name: string; sql: string | null }>(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name = ?",
         [table],
       );
       if (exists.length === 0) return undefined;
@@ -211,16 +205,9 @@ function sqliteDialect(): Dialect {
         indexes: new Set(indexes.map((row) => row.name)),
         columnShapes,
         indexShapes,
+        // 匿名外键没有名字可删（SQLite 只能整表重写），给一个占位名足够说清「有」。
+        foreignKeys: /\bREFERENCES\b/iu.test(exists[0]?.sql ?? "") ? ["(inline)"] : [],
       };
-    },
-    async readForeignKeys(database, table) {
-      // SQLite 的外键只能内联在 CREATE TABLE 的 SQL 文本里：读建表语句判 REFERENCES。
-      const rows = await database.query<{ sql: string | null }>(
-        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?",
-        [table],
-      );
-      const sql = rows[0]?.sql ?? "";
-      return /\bREFERENCES\b/iu.test(sql) ? ["(inline)"] : [];
     },
   };
 }
@@ -339,23 +326,22 @@ function postgresDialect(): Dialect {
       }
       const indexShapes = new Map<string, IndexShape>();
       for (const [name, shape] of indexColumns) indexShapes.set(name, shape);
+      // 外键是命名约束（`contype = 'f'`）：本层不生成它，只在「报漂移」与「重建时摘掉」两处用到名字。
+      const foreignKeyRows = await database.query<{ conname: string }>(
+        "SELECT c.conname FROM pg_constraint c " +
+          "JOIN pg_class t ON t.oid = c.conrelid " +
+          "JOIN pg_namespace n ON n.oid = t.relnamespace " +
+          "WHERE c.contype = 'f' AND n.nspname = ? AND t.relname = ? ORDER BY c.conname",
+        [schema, table],
+      );
+      const foreignKeys = foreignKeyRows.map((row) => row.conname);
       return {
         columns: new Set(columns.map((row) => row.column_name)),
         indexes: new Set(indexShapes.keys()),
         columnShapes,
         indexShapes,
+        foreignKeys,
       };
-    },
-    async readForeignKeys(database, table, schema) {
-      // PostgreSQL 的外键是命名约束：查 pg_constraint（`contype = 'f'`）。
-      const rows = await database.query<{ conname: string }>(
-        "SELECT c.conname FROM pg_constraint c " +
-          "JOIN pg_class t ON t.oid = c.conrelid " +
-          "JOIN pg_namespace n ON n.oid = t.relnamespace " +
-          "WHERE c.contype = 'f' AND n.nspname = ? AND t.relname = ? ORDER BY c.conname",
-        [schema ?? "public", table],
-      );
-      return rows.map((row) => row.conname);
     },
   };
 }

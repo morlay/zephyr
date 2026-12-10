@@ -61,12 +61,10 @@ export const SQL_ESCAPE_ALLOW: ReadonlyMap<string, number> = new Map([
   ["packages/agent-ex/session-rdb/src/data/entities/v3/storage-records.ts", 1],
   ["packages/agent-ex/session-rdb/src/data/store/attachment-refs-by-event.ts", 1],
   ["packages/agent-ex/session-rdb/src/data/store/attachments.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/drop-foreign-keys.ts", 1],
   ["packages/agent-ex/session-rdb/src/data/store/legacy-tables.ts", 2],
-  ["packages/agent-ex/session-rdb/src/data/store/parent-session-not-null.ts", 4],
+  ["packages/agent-ex/session-rdb/src/data/store/parent-session-not-null.ts", 3],
   ["packages/agent-ex/session-rdb/src/data/store/redundant-indexes.ts", 1],
   ["packages/agent-ex/session-rdb/src/data/store/session-turns.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/table-rebuild.ts", 6],
 ]);
 
 /** 判据范围的目录前缀（与 `deploy-values.ts` 的上层三包一致）。 */

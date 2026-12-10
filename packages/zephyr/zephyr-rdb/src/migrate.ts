@@ -14,7 +14,7 @@ import { tableNames } from "./database/capabilities.ts";
 import type { Database } from "./database/types.ts";
 import { shapeReader } from "./database/wrap.ts";
 import { fragment } from "./fragment.ts";
-import { rebuildStatements } from "./rebuild.ts";
+import { rebuildStatements, type RebuildOptions } from "./rebuild.ts";
 
 // 迁移账本的表名（定义在 `migration.ts`，由 `runMigrations` 自管）：它不出现在业务 catalog 里，
 // 但也不算 orphan——账本的增删不归结构对齐管。
@@ -428,6 +428,45 @@ async function raiseBusyTimeout(database: Database): Promise<number | undefined>
   return current;
 }
 
+export interface RebuildTableOptions extends RebuildOptions {
+  // 显式点名重建时的事务边界：默认不包（调用方多半已经在事务里——迁移就是这样）。
+  readonly onStatement?: (statement: string) => void;
+}
+
+/**
+ * 按表定义**显式点名**重建一张表（自动判那条路是 `planSchema` 的 `rebuild-table`；这条是「我知道要重建，点名它」）。
+ *
+ * 与自动判的分工：自动判只认「唯一约束改列」这一种能确凿判出来的形状；改列可空性、摘外键这类判定各有方言差异，
+ * 交给调用方显式点名——判定留在调用方，语句生成与「两方言等价路径」留在这一层。
+ *
+ * 不包事务：`ensureSchema` 自己把重建段包一层；迁移本身已在事务里，调用方按自己的边界来。
+ * @param database - 执行面。
+ * @param table - 表定义（重建后库里的形状就等于它）。
+ * @param options - `schema` / `tables` / `selectOf`（见 `RebuildOptions`）；`onStatement`：给日志面看。
+ * @returns 无（语句按顺序执行完）；表不存在时抛错——重建一张不存在的表是调用方的错。
+ */
+export async function rebuildTable(
+  database: Database,
+  table: TableDef,
+  options: RebuildTableOptions = {},
+): Promise<void> {
+  const schema = options.schema ?? database.schema;
+  const shape = await database.dialect.readShape(shapeReader(database), table.name, schema);
+  if (shape === undefined) {
+    throw new Error(`zephyr-rdb: cannot rebuild '${table.name}': the table does not exist`);
+  }
+  const tables = options.tables ?? (await tableNames(database));
+  const statements = rebuildStatements(database.dialect, table, shape, {
+    tables,
+    ...(schema === undefined ? {} : { schema }),
+    ...(options.selectOf === undefined ? {} : { selectOf: options.selectOf }),
+  });
+  for (const statement of statements) {
+    options.onStatement?.(statement);
+    await database.run(fragment(statement));
+  }
+}
+
 // 让库结构与表定义对齐：执行可自动修的变更，并把漂移清单一起返回。
 export async function ensureSchema(
   database: Database,
@@ -441,9 +480,10 @@ export async function ensureSchema(
   // 历史库里的外键：本层不生成、也不支持（见 `defs.ts` 的 `defineTable`），只报给人看。
   const foreignKeyDrift: SchemaDrift[] = [];
   for (const table of catalog) {
-    shapes.set(table.name, await database.dialect.readShape(reader, table.name, schema));
-    if (shapes.get(table.name) === undefined) continue;
-    const foreignKeys = await database.dialect.readForeignKeys(reader, table.name, schema);
+    // 一次探测就够：列 / 索引 / 外键都在 `TableShape` 里（外键是「报漂移」与「重建时摘掉」两处要用的事实）。
+    const shape = await database.dialect.readShape(reader, table.name, schema);
+    shapes.set(table.name, shape);
+    const foreignKeys = shape?.foreignKeys ?? [];
     if (foreignKeys.length === 0) continue;
     foreignKeyDrift.push({
       table: table.name,
