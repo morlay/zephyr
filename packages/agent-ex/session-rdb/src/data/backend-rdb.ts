@@ -23,6 +23,7 @@ import {
 import { headerChangedCondition, lastEventAtExpr, type ReadModel } from "./store/read-model.ts";
 import type { StorageRepository } from "@morlay/session-rdb/contract";
 import { usageReport } from "./store/stats-report.ts";
+import type { BackfillBatch } from "./store/stats-backfill.ts";
 import {
   deleteSessionStats,
   rebuildAllStats,
@@ -118,8 +119,12 @@ export class RdbBackend implements Backend {
     await rebuildSessionStats(this.database, id);
   }
 
-  async rebuildAllStats(): Promise<number> {
-    return await rebuildAllStats(this.database);
+  async rebuildAllStats(options: {
+    readonly batchSize?: number;
+    readonly onBatch?: (batch: BackfillBatch) => Promise<void>;
+    readonly sessions?: boolean;
+  } = {}): Promise<number> {
+    return await rebuildAllStats(this.database, options);
   }
 
   async refreshEventUsageFlags(eventIds: readonly string[]): Promise<void> {

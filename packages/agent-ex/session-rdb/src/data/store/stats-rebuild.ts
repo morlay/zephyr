@@ -21,7 +21,7 @@ import {
 } from "./session-ops.ts";
 import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 import { COUNTED_EVENT_TYPES } from "../usage.ts";
-import { backfillUsageTables } from "./stats-backfill.ts";
+import { backfillUsageTables, type BackfillBatch } from "./stats-backfill.ts";
 
 export async function deleteSessionStats(database: Database, id: string): Promise<void> {
   await deleteSessionStatsRows(database, id);
@@ -176,11 +176,18 @@ export async function dropOrphanStats(database: Database): Promise<number> {
   return dropped;
 }
 
-export async function rebuildAllStats(database: Database): Promise<number> {
+export async function rebuildAllStats(
+  database: Database,
+  options: {
+    readonly batchSize?: number;
+    readonly onBatch?: (batch: BackfillBatch) => Promise<void>;
+    readonly sessions?: boolean;
+  } = {},
+): Promise<number> {
   await sessionUsage.table(database).delete();
   await sessionCounts.table(database).delete();
   await eventUsage.table(database).delete();
-  await backfillUsageTables(database);
+  await backfillUsageTables(database, options);
   let total = 0;
   for await (const row of sessions.table(database).select({ n: count() })) {
     total = Number(row.n);
