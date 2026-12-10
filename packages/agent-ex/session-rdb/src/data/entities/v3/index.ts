@@ -11,6 +11,7 @@ import { sessionSegments } from "./session-segments.ts";
 import { sessionTurns } from "./session-turns.ts";
 import { sessionInheritance } from "./session-inheritance.ts";
 import { attachmentRefs } from "./attachment-refs.ts";
+import { organizeRuns } from "./organize-runs.ts";
 
 export { persistenceState };
 export { sessions };
@@ -25,6 +26,7 @@ export { sessionSegments };
 export { sessionTurns };
 export { sessionInheritance };
 export { attachmentRefs };
+export { organizeRuns };
 
 // 库结构的唯一事实来源：一份定义两方言共用（列类型由 rdbkit 的方言渲染，不另抄一份 PG 清单）。
 export const sqliteTableDefs = [
@@ -41,4 +43,5 @@ export const sqliteTableDefs = [
   sessionTurns,
   sessionInheritance,
   attachmentRefs,
+  organizeRuns,
 ] as const;

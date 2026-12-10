@@ -46,6 +46,7 @@ import { isTracer, Tracer, type Span } from "@morlay/zephyr-log";
 import { failureCodeOf } from "../data/errors.ts";
 import { listSessionRows } from "./stats/index.ts";
 import { libraryStatusOf } from "../data/store/migration-state.ts";
+import type { OrganizeProgress } from "./maintenance.ts";
 import { sessionMigrations } from "../data/store/migrations.ts";
 import type { SessionLibraryStatusValue, SessionVacuumResult } from "@morlay/session-rdb/contract";
 
@@ -219,13 +220,15 @@ export class SessionPersistenceRdb
           | "checkpoint"
           | "vacuum",
       ) => void;
+      readonly onProgress?: (progress: OrganizeProgress) => void;
+      readonly jobId?: string;
     },
   ) {
     return this.ops.organize(signal, options);
   }
 
-  collectOrphanSessions() {
-    return this.ops.collectOrphanSessions();
+  collectOrphanSessions(runId = "manual-" + String(Date.now())) {
+    return this.ops.collectOrphanSessions(runId);
   }
 
   vacuum(): Promise<void> {

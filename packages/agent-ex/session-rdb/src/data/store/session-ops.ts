@@ -103,6 +103,50 @@ const ORPHAN_CHUNK_SIZE = 400;
  * @param chunkSize - 每次删除的批大小（判据可以给小值验证分批）。
  * @returns 回收的事件行数。
  */
+/**
+ * 回收孤儿事件行的一**批**：按 `t_events.f_id` 升序取前 `batchSize` 条「没有任何桥接行」的事件删掉
+ * （用量行跟着走）。
+ *
+ * 为什么按 `f_id` 游标：它是自增主键，天然单调、能直接当键值；不用 `OFFSET`（删过一批之后 OFFSET 会跳行）。
+ * 幂等：判据是「没有桥接行」，删过的行不会再出现。
+ * @param rdb - 事务作用域的执行面（一批一个事务）。
+ * @param options - `after`：上一批处理到的 `f_id`；`batchSize`：这一批最多几条事件。
+ * @returns 这一批删掉的事件行数、游标（没有下一批时 `undefined`）与是否还有下一批。
+ */
+export async function collectOrphansBatch(
+  rdb: Database,
+  options: { readonly after?: number; readonly batchSize: number },
+): Promise<{ readonly removed: number; readonly cursor: number | undefined }> {
+  const eventsTable = events.table(rdb);
+  const links = sessionEvents.table(rdb);
+  const orphans = eventsTable
+    .select({ id: eventsTable.f_event_id, at: eventsTable.f_id })
+    .where(
+      E.and(
+        E.notInSubquery(eventsTable.f_event_id, links.select({ id: links.f_event_id }).toFragment()),
+        options.after === undefined ? E.always() : E.gt(eventsTable.f_id, options.after),
+      ),
+    )
+    .orderBy(eventsTable.f_id)
+    .limit(options.batchSize)
+    .toFragment();
+  const rows: Array<{ id: string; at: number }> = [];
+  for await (const row of rdb.iterate<{ id: string; at: number | bigint }>(orphans)) {
+    rows.push({ id: row.id, at: Number(row.at) });
+  }
+  if (rows.length === 0) return { removed: 0, cursor: undefined };
+  await eventsTable.delete(E.inList(eventsTable.f_event_id, rows.map((row) => row.id)));
+  // 用量行跟着事件行走：没有事件行的用量不再计入统计（判据与整段回收同一句）。
+  const usageTable = eventUsage.table(rdb);
+  await usageTable.delete(
+    E.notInSubquery(
+      usageTable.f_event_id,
+      eventsTable.select({ id: eventsTable.f_event_id }).toFragment(),
+    ),
+  );
+  return { removed: rows.length, cursor: rows[rows.length - 1]!.at };
+}
+
 export async function collectOrphans(
   rdb: Database,
   chunkSize = ORPHAN_CHUNK_SIZE,

@@ -183,6 +183,8 @@ export interface SessionOrganizeStatusValue {
   readonly stage: SessionOrganizeStage;
   readonly elapsedMs: number;
   readonly done: boolean;
+  // **当前阶段**的进度（每批一次）：页面据此画确定进度条，没有就是不确定态。
+  readonly progress?: { readonly done: number; readonly total: number };
   readonly error?: { readonly code: string; readonly message: string };
   readonly report?: SessionOrganizeReportValue;
 }
@@ -212,6 +214,8 @@ export interface SessionVacuumRequest {
 export interface SessionOrganizeReportValue {
   readonly stoppedAgents: number;
   readonly orphanSessions: number;
+  // 孤儿候选总数（`orphanSessions` 的分母）。
+  readonly orphanSessionCandidates?: number;
   // 其中「因父已删」删掉的 subagent 会话数（含级联）与因「父未知」跳过的数目。
   readonly orphanSubagentSessions?: number;
   readonly skippedUnknownParent?: number;

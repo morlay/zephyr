@@ -19,6 +19,7 @@ interface JobState {
   finishedAt: number | undefined;
   error: { code: string; message: string } | undefined;
   report: SessionOrganizeReportValue | undefined;
+  progress: { done: number; total: number } | undefined;
 }
 
 export class OrganizeJobs {
@@ -45,6 +46,7 @@ export class OrganizeJobs {
       finishedAt: undefined,
       error: undefined,
       report: undefined,
+      progress: undefined,
     });
     return jobId;
   }
@@ -58,6 +60,17 @@ export class OrganizeJobs {
     const state = this.jobs.get(jobId);
     if (state === undefined || state.finishedAt !== undefined) return;
     state.stage = stage;
+  }
+
+  /**
+   * 更新**当前阶段**的进度（每批一次）：页面据此画确定进度条。
+   * @param jobId - 作业身份。
+   * @param progress - 已处理 / 总数。
+   */
+  progressOf(jobId: string, progress: { done: number; total: number }): void {
+    const state = this.jobs.get(jobId);
+    if (state === undefined || state.finishedAt !== undefined) return;
+    state.progress = progress;
   }
 
   /**
@@ -103,6 +116,7 @@ export class OrganizeJobs {
       elapsedMs: end - state.startedAt,
       done: state.finishedAt !== undefined,
       ...(state.error === undefined ? {} : { error: state.error }),
+      ...(state.progress === undefined ? {} : { progress: state.progress }),
       ...(state.report === undefined ? {} : { report: state.report }),
     };
   }

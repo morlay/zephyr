@@ -8,7 +8,16 @@ import type { Backend } from "../data/backend.ts";
 import type { RdbBackendTracker } from "../data/store/handles.ts";
 import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
 import { referencedAttachmentIds } from "../data/store/attachments.ts";
-import { materializePrefix, pruneBridgeRows } from "../data/store/inheritance.ts";
+import { materializePrefix, pruneBridgeRowsBatch } from "../data/store/inheritance.ts";
+import { collectOrphansBatch } from "../data/store/session-ops.ts";
+import {
+  rebuildStatsBatch,
+  dropOrphanStats,
+} from "../data/store/stats-rebuild.ts";
+import {
+  recordOrganizeBatch,
+  recordOrganizeStop,
+} from "../data/store/organize-runs.ts";
 import { sessionInheritance } from "../data/entities/index.ts";
 import { assertPrefixComplete } from "../data/store/prefix-completeness.ts";
 import { collectOrphanAttachments as collectOrphanAttachmentsOnDisk } from "../data/store/attachments-gc.ts";
@@ -18,6 +27,27 @@ import type { MaintenanceGate } from "../data/store/maintenance-gate.ts";
 import { repairDerivations, type DerivationRepairReport } from "./consistency.ts";
 import { runOfflineMigrations, type Database } from "@morlay/zephyr-rdb";
 import { sessionMigrations } from "../data/store/migrations.ts";
+
+// 整理各步的批大小（每批一个事务）：几百行的量级——既让进度可见，也不给 SQLite 的绑定参数上限制造压力。
+const SESSION_BATCH = 200;
+const BRIDGE_SESSION_BATCH = 200;
+const EVENT_BATCH = 400;
+const STATS_SESSION_BATCH = 200;
+
+// 每批之间**让出事件循环**：SQLite 是 `node:sqlite` 的同步 API，一批在跑就阻塞主线程——让出之后
+// HTTP、`organizeStatus` 轮询与页面渲染能挤进来（这不是并发，但足以解决「页面卡死」）。
+/** 阶段内进度：当前阶段处理到多少 / 共多少（每批一次，不是每步一次）。 */
+export interface OrganizeProgress {
+  readonly stage: "sessions" | "prune" | "events" | "stats";
+  readonly done: number;
+  readonly total: number;
+}
+
+type ProgressSink = (progress: OrganizeProgress) => void;
+
+async function yieldToLoop(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
 
 // 附件回填那条离线迁移的 id：回收拿它当「索引可信」的门槛（回填没跑完，差集没有意义）。
 const ATTACHMENT_BACKFILL_ID = "20261212-attachment-refs-backfill";
@@ -166,6 +196,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
       signal?: AbortSignal,
       options: {
         readonly vacuum?: boolean;
+        /** 阶段内进度（每批一次）：宿主侧拿它更新作业状态里的 `progress`。 */
+        readonly onProgress?: ProgressSink;
+        /** 这一轮整理的身份（写进回执 `t_organize_runs`；省略时铸 `manual-<ts>`）。 */
+        readonly jobId?: string;
         /** 进度出口：每步开始时调一次（异步作业据此回报阶段）。 */
         readonly onStage?: (
           stage:
@@ -182,6 +216,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
       } = {},
     ): Promise<{
       orphanSessions: number;
+      /** 孤儿候选总数（`orphanSessions` 的分母：分批删的进度靠它）。 */
+      orphanSessionCandidates: number;
       /** 其中「因父已删」删掉的 subagent 会话数（含级联，与 `orphanSessions` 相同口径）。 */
       orphanSubagentSessions: number;
       /** 「没有父」（`f_parent_session` 为空串）而**跳过**的 subagent 会话数。 */
@@ -227,6 +263,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
         // 维护门：从这一刻起，所有写入口（append / 建会话 / 覆盖导入 / fork）排队等整理结束。
         // 已在途的那几批写不受影响——它们要么已经提交，要么在下一批之前被门挡住。
         deps.maintenance.enter();
+        // 这一轮的身份：作业给了就用它（页面能对上），没给就铸一个 `manual-<ts>`。
+        const runId = options.jobId ?? "manual-" + String(Date.now());
         // VACUUM 默认**不跑**（真机：迁移 448 s、随后 checkpoint 91 s、VACUUM 写 4.2 GB WAL）。
         // 迁移是必须的，压缩空间是可选动作；要跑得显式 `vacuum: true`。
         const durations: Record<string, number> = {
@@ -289,10 +327,12 @@ export function createMaintenance(deps: MaintenanceDeps) {
           const sessions = await step(
             "sessions",
             "孤儿会话",
-            async () => await this.collectOrphanSessions(),
+            async () => await this.collectOrphanSessions(runId, options.onProgress),
             (value) =>
               "删 " +
               String(value.deleted) +
+              "/" +
+              String(value.candidates) +
               " 个、跳过（父未知）" +
               String(value.skippedUnknownParent) +
               " 个",
@@ -308,7 +348,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
           const prunedBridgeRows = await step(
             "prune",
             "收桥接行",
-            async () => await this.pruneBridgeRows(),
+            async () => await this.pruneBridgeRows(runId, options.onProgress),
             (value) => "收掉 " + String(value) + " 行",
           );
           // 事件孤儿与附件回收**分成两步**：`events` 必须在 `prune` 之后（桥接行收完，事件行才成孤儿），
@@ -317,7 +357,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
           const orphanEvents = await step(
             "events",
             "孤儿事件",
-            async () => await deps.backend().collectOrphans(),
+            async () => await this.collectOrphanEvents(runId, options.onProgress),
             (value) => String(value) + " 条",
           );
           // 附件回收：**回填完成前是空操作**（索引没建时「没有引用」不等于「没人用」，见 `collectOrphanAttachments`）。
@@ -330,7 +370,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
           const rebuiltSessions = await step(
             "stats",
             "统计重建",
-            async () => await deps.backend().rebuildAllStats(),
+            async () => await this.rebuildStats(runId, options.onProgress),
             (value) => String(value) + " 个会话",
           );
           // WAL 只在要 VACUUM 时先收（真机：checkpoint 91 s，单独计时才看得出它值不值）。
@@ -352,6 +392,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
           }
           return {
             orphanSessions: sessions.deleted,
+            // 分母：这一轮的孤儿候选总数（页面显示「已删 N / 共 M」）。
+            orphanSessionCandidates: sessions.candidates,
             // 拆开报两个数：因父已删而删的（含级联）与因「不知道父是谁」跳过的。
             orphanSubagentSessions: sessions.deleted,
             skippedUnknownParent: sessions.skippedUnknownParent,
@@ -414,19 +456,105 @@ export function createMaintenance(deps: MaintenanceDeps) {
      * 收桥接行：删「没有会话行、也没有继承行引用」的那些（物化之后的清理步）。
      * @returns 删掉的行数。
      */
-    async pruneBridgeRows(): Promise<number> {
+    // 收桥接行：按会话 id 分批（每批一个事务），每批一条回执。
+    async pruneBridgeRows(runId: string, onProgress?: ProgressSink): Promise<number> {
       await deps.ready();
-      const backend = deps.backend();
-      return await backend.transaction(async (tx) => await pruneBridgeRows(tx.database));
+      let total = 0;
+      let after: string | undefined;
+      for (;;) {
+        const startedAt = Date.now();
+        const batch = await deps.backend().transaction((tx) =>
+          pruneBridgeRowsBatch(tx.database, {
+            ...(after === undefined ? {} : { after }),
+            batchSize: BRIDGE_SESSION_BATCH,
+          }),
+        );
+        if (batch.cursor === undefined) {
+          if (batch.removed === 0) break;
+        }
+        total += batch.removed;
+        await recordOrganizeBatch(deps.backend().database, {
+          runId,
+          stage: "prune",
+          cursor: batch.cursor,
+          rows: batch.removed,
+          counts: { removed: total },
+          startedAt,
+        });
+        onProgress?.({ stage: "prune", done: total, total: total });
+        await yieldToLoop();
+        if (batch.cursor === undefined) break;
+        after = batch.cursor;
+      }
+      return total;
     },
 
-    /**
-     * 压缩数据库：`checkpoint → vacuum → checkpoint`（前：别带大 WAL 进去；后：把 VACUUM 写出的 WAL 收掉）。
-     *
-     * 独立动作、不进整理：迁移是必须的，压缩空间是可选（真机 6 GB 库上 VACUUM 是分钟级）。
-     * @param options - 进度出口（阶段 `checkpoint` / `vacuum`）。
-     * @returns 各步毫秒与实际回收的字节。
-     */
+    // 事件孤儿：按 `t_events.f_id` 分批（每批一个事务），每批一条回执。
+    async collectOrphanEvents(runId: string, onProgress?: ProgressSink): Promise<number> {
+      await deps.ready();
+      // 先判前缀完整（与整段回收同一道闸）：有缺口就 fail loud，一个事件都不删。
+      await assertPrefixComplete(deps.backend().database, "collect");
+      let total = 0;
+      let after: number | undefined;
+      for (;;) {
+        const startedAt = Date.now();
+        const batch = await deps.backend().transaction((tx) =>
+          collectOrphansBatch(tx.database, {
+            ...(after === undefined ? {} : { after }),
+            batchSize: EVENT_BATCH,
+          }),
+        );
+        total += batch.removed;
+        await recordOrganizeBatch(deps.backend().database, {
+          runId,
+          stage: "events",
+          cursor: batch.cursor === undefined ? undefined : String(batch.cursor),
+          rows: batch.removed,
+          counts: { removed: total },
+          startedAt,
+        });
+        onProgress?.({ stage: "events", done: total, total: total });
+        await yieldToLoop();
+        if (batch.cursor === undefined) break;
+        after = batch.cursor;
+      }
+      // 事件行没了，指向它们的附件引用也一起清（索引不跟着走就永久拦住回收）。
+      return total;
+    },
+
+    // 统计重建：按会话 id 分批（每批一个事务，逐个「删旧行 + 重算」），每批一条回执。
+    async rebuildStats(runId: string, onProgress?: ProgressSink): Promise<number> {
+      await deps.ready();
+      const database = deps.backend().database;
+      // `t_event_usage`（每条事件一行）的键是事件而不是会话：这一层一次性补齐（分批不会更省）。
+      await deps.backend().rebuildAllStats();
+      let rebuilt = 0;
+      let after: string | undefined;
+      for (;;) {
+        const startedAt = Date.now();
+        const batch = await deps.backend().transaction((tx) =>
+          rebuildStatsBatch(tx.database, {
+            ...(after === undefined ? {} : { after }),
+            batchSize: STATS_SESSION_BATCH,
+          }),
+        );
+        rebuilt += batch.rebuilt;
+        await recordOrganizeBatch(database, {
+          runId,
+          stage: "stats",
+          cursor: batch.cursor,
+          rows: batch.rebuilt,
+          counts: { rebuilt },
+          startedAt,
+        });
+        onProgress?.({ stage: "stats", done: rebuilt, total: rebuilt });
+        await yieldToLoop();
+        if (batch.cursor === undefined) break;
+        after = batch.cursor;
+      }
+      await dropOrphanStats(database);
+      return rebuilt;
+    },
     async vacuumDatabase(options: {
       readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
     } = {}): Promise<{ reclaimedBytes: number; durations: Record<string, number> }> {
@@ -504,45 +632,87 @@ export function createMaintenance(deps: MaintenanceDeps) {
     // 为什么保留 pending：pending 是「内存里有还没落库的事件」，删会话行会连它一起丢——`organize` 在进门
     // 前已经拒绝过这种状态，这里再判一次是为了独立调用（`collectOrphanSessions` 也对外）。
     // 返回值分两类数：这轮删掉多少（`deleted`，含级联）与因「不知道父是谁」跳过多少（`skippedUnknownParent`）。
-    async collectOrphanSessions(): Promise<{
+    // **分批**（每批一个事务、每批一条回执）：候选一次算完（含级联闭包），再按 `f_session_id` 分批删。
+    //
+    // 为什么候选必须一次算完：级联靠「父自己也在这批里」推进，边删边算会退化——删掉 A(subagent) 之后，
+    // A 的子要等 `prune` 收掉 A 的桥接行才成孤儿，同一轮就删不到它。
+    // 为什么可以分批（而不是原子）：孤儿判据**完全基于库状态**，不依赖「上一轮删了什么」——断了之后没删的
+    // 仍是孤儿，下次整理接着删，收敛且幂等。「删了一半」不是错误状态，只是进度停在一半。
+    // 游标只用于**回执与进度**（`f_session_id` 排序稳定）：重跑时候选会重新算，已删的自然不在。
+    async collectOrphanSessions(runId: string, onProgress?: ProgressSink): Promise<{
       readonly deleted: number;
+      readonly candidates: number;
       readonly skippedUnknownParent: number;
     }> {
       await deps.ready();
       const orphans = await deps.backend().listOrphanSubagentSessions();
       // pending 的跳过（内存里有还没落库的事件）：整理在进门前已经拒绝过这种状态，这里再判一次是为了独立调用。
-      const deletable = orphans.ids.filter((id) => !deps.tracker.hasPending(id));
+      const deletable = orphans.ids
+        .filter((id) => !deps.tracker.hasPending(id))
+        .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
       const skippedUnknownParent = orphans.skippedUnknownParent;
-      if (deletable.length === 0) return { deleted: 0, skippedUnknownParent };
-      const { deleted, eventIds } = await deps
-        .backend()
-        .transaction((tx) => tx.deleteSessions(deletable));
-      for (const id of deletable) {
-        deps.forgetLive(id);
-      }
-      const repair = await repairDerivations([
-        ...deletable.map((id) => ({
-          step: "session-stats" as const,
-          run: () => deps.backend().deleteSessionStats(id),
-        })),
-        {
-          step: "usage-flags",
-          run: () => deps.backend().refreshEventUsageFlags(eventIds),
-        },
-      ]);
-      for (const failure of repair.failures) {
-        deps
-          .logger()
-          .warn(
-            "session-rdb: orphan session recovered but a derivation is stale (" +
-              failure.step +
-              "): " +
-              failure.message,
+      const candidates = deletable.length;
+      if (candidates === 0) return { deleted: 0, candidates, skippedUnknownParent };
+      let deleted = 0;
+      for (let at = 0; at < deletable.length; at += SESSION_BATCH) {
+        const batch = deletable.slice(at, at + SESSION_BATCH);
+        const startedAt = Date.now();
+        const counts = { deleted, candidates };
+        void counts;
+        try {
+          const result = await deps.backend().transaction((tx) => tx.deleteSessions(batch));
+          for (const id of batch) deps.forgetLive(id);
+          deleted += result.deleted;
+          // 派生行跟着会话走（统计行 + 用量引用标记）：失败只 warn（可重建），不打断整理。
+          const repair = await repairDerivations([
+            ...batch.map((id) => ({
+              step: "session-stats" as const,
+              run: () => deps.backend().deleteSessionStats(id),
+            })),
+            {
+              step: "usage-flags",
+              run: () => deps.backend().refreshEventUsageFlags(result.eventIds),
+            },
+          ]);
+          for (const failure of repair.failures) {
+            deps
+              .logger()
+              .warn(
+                "session-rdb: orphan session recovered but a derivation is stale (" +
+                  failure.step +
+                  "): " +
+                  failure.message,
+              );
+          }
+          await recordOrganizeBatch(deps.backend().database, {
+            runId,
+            stage: "sessions",
+            cursor: batch[batch.length - 1],
+            rows: batch.length,
+            counts: { deleted, candidates },
+            startedAt,
+          });
+          onProgress?.({ stage: "sessions", done: deleted, total: candidates });
+          await yieldToLoop();
+        } catch (error: unknown) {
+          // 这一批没做完：写一条「没跑完」的回执（进度与错误都留档），再把错误往上抛。
+          await recordOrganizeStop(
+            deps.backend().database,
+            {
+              runId,
+              stage: "sessions",
+              cursor: batch[0],
+              rows: 0,
+              counts: { deleted, candidates },
+              startedAt,
+            },
+            error instanceof Error ? error.message : String(error),
           );
+          throw error;
+        }
       }
-      return { deleted, skippedUnknownParent };
+      return { deleted, candidates, skippedUnknownParent };
     },
-
     async vacuum(): Promise<void> {
       await deps.ready();
       await deps.backend().vacuum();

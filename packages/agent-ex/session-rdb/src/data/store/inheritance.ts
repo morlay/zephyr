@@ -303,6 +303,50 @@ export async function materializePrefix(rdb: Database, child: string): Promise<b
  * @param rdb - 事务作用域的执行面。
  * @returns 删掉的桥接行数。
  */
+/**
+ * 收桥接行的**一批**：按 `f_session_id` 升序取前 `batchSize` 个「没有会话行、也没有继承行引用」的会话，
+ * 删掉它们名下的桥接行。
+ *
+ * 为什么按会话分批而不是一条大 DELETE：一条大 DELETE 在百万行上是**一个**长事务（中途断掉全回滚，
+ * 且用户看不到进展）。按会话分批之后每批一个事务、游标是会话 id——断了就从下一个会话续。
+ * 幂等：判据（没有会话行、没有继承行引用）本身不会因为「删过一批」而改变语义，重跑是 no-op。
+ * @param rdb - 事务作用域的执行面（一批一个事务）。
+ * @param options - `after`：上一批处理到的会话 id（不含）；`batchSize`：这一批最多几个会话。
+ * @returns 这一批删掉的桥接行数与游标（没有下一批时 `cursor` 是 `undefined`）。
+ */
+export async function pruneBridgeRowsBatch(
+  rdb: Database,
+  options: { readonly after?: string; readonly batchSize: number },
+): Promise<{ readonly removed: number; readonly cursor: string | undefined; readonly sessions: number }> {
+  const links = sessionEvents.table(rdb);
+  const sessionRows = sessions.table(rdb);
+  const inheritance = sessionInheritance.table(rdb);
+  const orphans = links
+    .select({ id: links.f_session_id })
+    .where(
+      E.and(
+        E.notInSubquery(
+          links.f_session_id,
+          sessionRows.select({ id: sessionRows.f_session_id }).toFragment(),
+        ),
+        E.notInSubquery(
+          links.f_session_id,
+          inheritance.select({ id: inheritance.f_parent_session_id }).toFragment(),
+        ),
+        options.after === undefined ? E.always() : E.gt(links.f_session_id, options.after),
+      ),
+    )
+    .groupBy(links.f_session_id)
+    .orderBy(links.f_session_id)
+    .limit(options.batchSize)
+    .toFragment();
+  const ids: string[] = [];
+  for await (const row of rdb.iterate<{ id: string }>(orphans)) ids.push(row.id);
+  if (ids.length === 0) return { removed: 0, cursor: undefined, sessions: 0 };
+  const rows = await links.delete(E.inList(links.f_session_id, ids), ["f_event_id"]);
+  return { removed: rows.length, cursor: ids[ids.length - 1], sessions: ids.length };
+}
+
 export async function pruneBridgeRows(rdb: Database): Promise<number> {
   const links = sessionEvents.table(rdb);
   const sessionRows = sessions.table(rdb);

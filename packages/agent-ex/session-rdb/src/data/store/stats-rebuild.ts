@@ -126,6 +126,56 @@ export async function refreshEventUsageFlags(
  * @param database - 执行面。
  * @returns 重建涉及的会话数。
  */
+/**
+ * 统计重建的**一批**：按 `f_session_id` 升序取前 `batchSize` 个会话，逐个「删旧行 + 重算」（同一事务）。
+ *
+ * 为什么按会话而不是一条全局 SQL：全局清表 + 全量回填是**一个**长事务，中途断掉会留下一张半成品表，
+ * 而且没有「从哪继续」的键。按会话分批之后，每批一个事务、游标是会话 id；重跑同一会话结果相同（幂等）。
+ * `t_event_usage` 那一层（每条事件一行）由 `backfillUsageTables` 单独一次性补齐——它的键是事件而不是会话，
+ * 分批不会更省。
+ * @param database - 事务作用域的执行面（一批一个事务）。
+ * @param options - `after`：上一批处理到的会话 id（不含）；`batchSize`：这一批最多几个会话。
+ * @returns 这一批重算的会话数与游标（没有下一批时 `undefined`）。
+ */
+export async function rebuildStatsBatch(
+  database: Database,
+  options: { readonly after?: string; readonly batchSize: number },
+): Promise<{ readonly rebuilt: number; readonly cursor: string | undefined }> {
+  const table = sessions.table(database);
+  const ids: string[] = [];
+  for await (const row of table
+    .select({ id: table.f_session_id })
+    .where(options.after === undefined ? E.always() : E.gt(table.f_session_id, options.after))
+    .orderBy(table.f_session_id)
+    .limit(options.batchSize)) {
+    ids.push(row.id);
+  }
+  if (ids.length === 0) return { rebuilt: 0, cursor: undefined };
+  for (const id of ids) {
+    await deleteSessionStats(database, id);
+    await rebuildSessionStats(database, id);
+  }
+  return { rebuilt: ids.length, cursor: ids[ids.length - 1] };
+}
+
+/**
+ * 清掉「会话已经不在」的统计行（分批重建之后仍可能留下已删会话的行）。
+ * @param database - 执行面。
+ * @returns 删掉的会话数（按会话计）。
+ */
+export async function dropOrphanStats(database: Database): Promise<number> {
+  const table = sessions.table(database);
+  let dropped = 0;
+  for (const stats of [sessionUsage.table(database), sessionCounts.table(database)]) {
+    const rows = await stats.delete(
+      E.notInSubquery(stats.f_session_id, table.select({ id: table.f_session_id }).toFragment()),
+      ["f_session_id"],
+    );
+    dropped += rows.length;
+  }
+  return dropped;
+}
+
 export async function rebuildAllStats(database: Database): Promise<number> {
   await sessionUsage.table(database).delete();
   await sessionCounts.table(database).delete();
