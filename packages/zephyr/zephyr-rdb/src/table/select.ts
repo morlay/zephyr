@@ -87,6 +87,18 @@ export function selectQuery<T>(
   table: TableDef,
   projection: Projection,
 ): SelectQuery<T> {
+  // 投影只认**列引用 / 表达式 / 聚合**：`value(x)` 是值操作数（绑定参数），类型上本来就进不来——但 JS 调用方绕得过类型。
+  // 不在这里拦，它要等到渲染期才炸（`Cannot read properties of undefined (reading 'split')`，报错指不到写错的那一行）。
+  // 只判投影位：`where` / `having` / 值表达式里的 `value` 仍然合法，那是绑定参数的正规写法。
+  for (const [alias, entry] of Object.entries(projection)) {
+    const kind: unknown =
+      typeof entry === "object" && entry !== null ? Reflect.get(entry, "kind") : undefined;
+    if (kind !== "value") continue;
+    throw new Error(
+      `zephyr-rdb: projection '${alias}' is a bound value (value(x)); projections take column refs, ` +
+        `expressions and aggregates — use expr("?", [x]) for a constant`,
+    );
+  }
   const state: {
     condition?: Condition | undefined;
     joins: {

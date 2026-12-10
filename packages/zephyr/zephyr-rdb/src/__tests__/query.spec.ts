@@ -5,6 +5,7 @@ import {
   count,
   defineTable,
   eq,
+  expr,
   fragment,
   inList,
   isNull,
@@ -60,6 +61,26 @@ describe("投影查询（业务不写 SQL）", () => {
     }
   });
 
+  // 投影只认列 / 表达式 / 聚合：`value(x)` 是绑定参数，类型上它进不来，JS 调用方却绕得过——所以要在这里（构造期）拦住。
+  // 拦不住的后果是渲染期才炸，报错是 `split of undefined`，指不到写错的那一行。
+  test("投影里放 value(x)：构造期就抛，并指得出 expr 正例", async () => {
+    const database = await openDatabase({ dialect: "sqlite", path: ":memory:" });
+    try {
+      const table = database.table(users);
+      // 绕过类型：`Object.assign` 不做收窄（与 `schema.spec.ts` 造非法列定义同一个手法），这里判的正是运行期那道防线。
+      const projection: Record<string, never> = {};
+      Object.assign(projection, { x: value(1) });
+      expect(() => table.select(projection)).toThrow(/expr\("\?", \[x\]\)/u);
+
+      // 正例与别处的 value 都不受影响：常量列走 `expr("?", [x])`，条件里照旧用 `value`。
+      expect(() => table.select({ x: expr("?", [1]) })).not.toThrow();
+      expect(() =>
+        table.select({ id: table.f_id }).where(eq(column("f_name"), value("ada"))),
+      ).not.toThrow();
+    } finally {
+      await database.close();
+    }
+  });
   test("片段是惰性迭代器：可重复消费，占位符只由参数节点生成", () => {
     const condition = eq(column("f_name"), value("ada"));
     expect(render(condition, "sqlite")).toEqual({
