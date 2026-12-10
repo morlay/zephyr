@@ -17,7 +17,7 @@ import { reconcileWorkspaceRegistry } from "./workspace-documents.ts";
 import { backfillAttachmentRefs } from "./attachments.ts";
 import { dropForeignKeys } from "./drop-foreign-keys.ts";
 import { normalizeParentSessionColumn } from "./parent-session-not-null.ts";
-import { rebuildAttachmentRefsByEvent } from "./attachment-refs-by-event.ts";
+import { backfillAttachmentRefsByEvent } from "./attachment-refs-by-event.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -117,9 +117,11 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
     {
       id: "20261214-attachment-refs-by-event",
       up: async (tx) => {
-        const { rebuilt, written } = await rebuildAttachmentRefsByEvent(tx);
-        if (rebuilt) {
-          options.warn?.("附件引用：重建为按事件归属，回填 " + String(written) + " 条引用");
+        // 老形状的表已经在 `open.ts` 的 `dropLegacyAttachmentRefs` 里删掉了（必须早于结构对齐，理由见那个文件），
+        // 新表由 `ensureSchema` 按定义建好；这一步只负责按事件重扫一遍补引用（幂等，重跑只补差额）。
+        const { written } = await backfillAttachmentRefsByEvent(tx);
+        if (written > 0) {
+          options.warn?.("附件引用：按事件归属回填 " + String(written) + " 条引用");
         }
       },
     },
