@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-loop",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "private": false,
   "description": "agent 的循环期：一轮里的执行器、检查点、工具输出与调用策略、子代理派生。契约在 dsh-agent，行为在这里。",
   "files": [
