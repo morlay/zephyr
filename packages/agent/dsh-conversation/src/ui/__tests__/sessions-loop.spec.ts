@@ -5,7 +5,7 @@
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
-import { muxTransport, RemoteDefault } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups, muxTransport, RemoteDefault } from "@morlay/zephyr-app/ui";
 import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { ClientConnectionDefault } from "@morlay/zephyr-app/ui";
 import { provideClientConnection } from "@morlay/zephyr-app/ui";
@@ -56,6 +56,7 @@ describe("会话链路（纯 node：真 WebSocket）", { timeout: 15_000 }, () =
     // （浏览器里默认取 `location`，非浏览器宿主必须给）——不是伪造全局。
     const app = await bootstrapApplication({
       providers: [
+        ...provideClientRemoteGroups(),
         ...provideClientConnection(
           configure(ClientConnectionDefault, {
             origin: `http://127.0.0.1:${new URL(url).port}`,

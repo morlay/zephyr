@@ -14,6 +14,7 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
 } from "@morlay/zephyr-app/ui";
 import { provideSessionsStore } from "../sessions.provide.ts";
 import { MockHost, MockHostTransport, controlStreams } from "@morlay/zephyr-app/testing";
@@ -53,6 +54,7 @@ async function boot(createReply: () => unknown): Promise<{
         configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
       ),
       ...provideClientRemote(),
+      ...provideClientRemoteGroups(),
       { provide: MockHost, useValue: host },
       MockHostTransport,
       // 会话 store 的数据面装配函数。

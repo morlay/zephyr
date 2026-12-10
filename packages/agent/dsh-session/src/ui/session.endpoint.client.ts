@@ -1,35 +1,26 @@
 // `SessionEndpoint` 的**客户端形态**：只消费、不实现。
 //
-// 只有两个方法自己写（`follow` / `control`）：`@RemoteClient()` 生成的转发走 `face()`——即 `$mount`
-// 之后的 `remote.session` 调用面（按 descriptor 拼命名参数、直接给逐帧句柄）。两个流式方法在
+// 只有两个方法自己写（`follow` / `control`）：`@RemoteClient()` 生成的转发走 `face()`——即装载行挂上之后
+// 的 `remote.session` 调用面（按 descriptor 拼命名参数、直接给逐帧句柄）。两个流式方法在
 // `@RemoteClient()` 的 unary 兜底里不成立（`invoke` 只带第一个实参、没有逐帧通道），所以显式转发。
 //
-// **这一组的 wire 描述符用上游那份**（`SESSION_CONTROLLER_REMOTE`，宿主侧实现就是上游控制器）：
-// 契约只管组名、方法名与类型，不再编译第二份 descriptor——两份对不上时只在运行时炸，
-// `session/list` 的 `_request` vs `request` 就是这么来的（见 `endpoint/session-controller.remote.ts`）。
+// **这一组的 wire 描述符只有上游那一份**（宿主侧实现就是上游控制器，见 `endpoint/session-controller.remote.ts`）：
+// 契约上的 `loadTypertRemote` 指的就是它，装载行照它挂。不再从我们的组契约编译第二份——两份对不上时只在运行时炸，
+// `session/list` 的 `_request` vs `request` 就是这么来的。
 //
 // 组名的 home 是契约上的 `@RemoteGroup({ name })`：这里从契约读（`remoteGroupNameOf`），不另写一份字符串。
 //
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
-import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteClient, RemoteTransport, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClientDecorator, groupNameOf } from "@morlay/zephyr-app/contract";
-import { SESSION_CONTROLLER_REMOTE, SessionEndpoint } from "@morlay/dsh-session/endpoint";
+
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
+import { SessionEndpoint } from "@morlay/dsh-session/endpoint";
 import type {
   SessionControlFrame,
   SessionFollowFrame,
   SessionFollowRequest,
 } from "@morlay/dsh-session/endpoint";
-
-/**
- * 一个值得人读的失败文案（`catch` 到的值是 `unknown`）。
- * @param value - `catch` 到的值。
- * @returns 文案。
- */
-function messageOf(value: unknown): string {
-  return value instanceof Error ? value.message : String(value);
-}
 
 /**
  * 判据：值能不能当流式方法面用（本组真正被调的那几个方法在）。
@@ -59,40 +50,10 @@ interface SessionStreamFace {
 }
 
 /** `session` 组的客户端契约实例。 */
-@RemoteClientDecorator()
-export class SessionEndpointClient extends SessionEndpoint implements OnInit {
+export class SessionEndpointClient extends remoteClientOf(SessionEndpoint) {
   /** 转发目标：`@RemoteClient()` 生成的方法都走 `remote.<组名>` 面（`face()`）；流式方法自己转发同一面。 */
-  protected readonly remote = inject(RemoteClient);
-
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-
   /**
-   * 挂上这一组的 descriptor：客户端形态**自己挂自己那一组**，不另开 binding / mount 行。
-   *
-   * 挂的是**上游那份**（`SESSION_CONTROLLER_REMOTE`）：宿主侧实现就是上游控制器，wire 描述符只有它
-   * 一份。这里不编译我们的组契约——那会造出第二份声明，`session/list` 的 `_request` / `request`
-   * 分叉就是这么来的。
-   *
-   * 挂完**立即发布** `remote.<组名>` 这个嵌套服务名：把它写成 `static inject` 的行（上游 `ui-session`
-   * 等）在它出现之前停在待激活，而「哪个 ns 要提前可读」是本域知道的事（框架不认识任何 ns）。
-   * @param ctx - 本行 ctx：disposer 挂在它上面，卸载随行 fiber。
-   */
-  async onInit(ctx: Context): Promise<void> {
-    try {
-      const dispose = await this.remote.$mount(SESSION_CONTROLLER_REMOTE);
-      ctx.effect(() => dispose);
-      // 这一组要能被 `static inject: ['remote.session']` 的行**按名字**读到（上游若干行这么写）：
-      // `$mount` 登记完就自动发布 `remote.<ns>`（框架 `RemoteDefault.$mount` 的那一步），本行不再自己发。
-    } catch (error) {
-      throw new Error(`挂载 remote.${this.groupName()} 失败：${messageOf(error)}`, {
-        cause: error,
-      });
-    }
-  }
-
-  /**
-   * 这一组的面挂上没有（`$mount` 在 {@link onInit} 里跑，装配完成前读它就是 `false`）。
+   * 这一组的面挂上没有（挂载归装载行，装配完成前读它就是 `false`）。
    * @returns 有面时 `true`。
    */
   get mounted(): boolean {

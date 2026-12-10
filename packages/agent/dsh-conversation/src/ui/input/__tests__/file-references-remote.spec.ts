@@ -14,13 +14,14 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
   mockTransport,
   RemoteClient,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
-import { FileReferencesGroupMount } from "../file-references.mount.ts";
+import { FileReferencesEndpointClient } from "../file-references.endpoint.client.ts";
 import { hasNamespaceMembers, namespaceOf } from "../../remote-namespace.ts";
 import { arrayFieldOf, stringFieldOf } from "../../../__tests__/support/wire.ts";
 
@@ -42,7 +43,8 @@ describe("客户端 @ 文件候选的 remote 绑定", { timeout: 15_000 }, () =>
           configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
         ),
         ...provideClientRemote(),
-        FileReferencesGroupMount,
+        FileReferencesEndpointClient,
+        ...provideClientRemoteGroups(),
       ],
       timeoutMs: 8_000,
     });
@@ -59,14 +61,17 @@ describe("客户端 @ 文件候选的 remote 绑定", { timeout: 15_000 }, () =>
       }),
     );
     const face = namespaceOf(remote, "fileReferences");
-    expect(face, "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）").toBeDefined();
+    expect(
+      face,
+      "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）",
+    ).toBeDefined();
     if (!hasNamespaceMembers<FileReferencesFace>(face, ["list"])) {
       throw new Error("remote.fileReferences 面缺 `list`：$mount 没跑？");
     }
     const result: unknown = await face.list("s1", "hello");
-    expect(arrayFieldOf(result, "value")?.map((candidate) => stringFieldOf(candidate, "path"))).toEqual([
-      "/tmp/a.ts",
-    ]);
+    expect(
+      arrayFieldOf(result, "value")?.map((candidate) => stringFieldOf(candidate, "path")),
+    ).toEqual(["/tmp/a.ts"]);
     // wire 上的键是 descriptor 的 `wire`（`agentId`）而不是调用方的形参名（`agent`）——
     // 用 `agent` 发出去，服务端 schema 会报 `missing "agentId"; unexpected "agent"`。
     expect(calls).toEqual([

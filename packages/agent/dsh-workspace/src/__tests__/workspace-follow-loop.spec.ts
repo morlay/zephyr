@@ -85,10 +85,7 @@ describe("workspace follow 流（假 transport）", { timeout: 15_000 }, () => {
       // `remote.<组名>` 是按名字回落的面（挂上之后才有）：用 `remoteNamespaceOf` 读、按「有 `follow`」收窄。
       const remote = app.get(RemoteDefault);
       remote.useTransport(transport);
-      await remote.$mount({
-        package: "@morlay/dsh-workspace",
-        ...remoteDescriptorsOf(WorkspaceEndpoint),
-      });
+      await remote.$mount(remoteDescriptorsOf(WorkspaceEndpoint));
 
       const controller = new AbortController();
       const face = remoteNamespaceOf(remote, "workspace");

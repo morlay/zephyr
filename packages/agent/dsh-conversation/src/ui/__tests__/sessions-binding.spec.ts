@@ -15,10 +15,15 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { CommandRunner } from "@morlay/dsh-command/contract";
 import type { CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
-import { provideClientRemote } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups, provideClientRemote } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
-import { arrayFieldOf, isRecord, recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
+import {
+  arrayFieldOf,
+  isRecord,
+  recordFieldOf,
+  stringFieldOf,
+} from "../../__tests__/support/wire.ts";
 import { methodOf } from "./support/private-face.ts";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { Projections } from "../projections/projections.service.ts";
@@ -240,6 +245,7 @@ async function boot(): Promise<{
   const runner = new RecordingCommandRunner();
   const app = await bootstrapApplication({
     providers: [
+      ...provideClientRemoteGroups(),
       { provide: CommandRunner, useValue: runner },
       { provide: ClientConnection, useFactory: () => new FakeConnection() },
       // 真 `RemoteClient` + 真 `SessionEndpointClient`（本 spec 只换传输）：分派、`whenNamespace`、
@@ -412,9 +418,10 @@ describe("sessions 行的目录与 binding", () => {
         "事件帧必须是 `event` 包装",
       ).toContain("event");
       const pushed = entries.find((entry) => stringFieldOf(entry, "type") === "event");
-      expect(stringFieldOf(recordFieldOf(pushed, "event"), "type"), "包装里是宿主推的那条事件").toBe(
-        "turn/start",
-      );
+      expect(
+        stringFieldOf(recordFieldOf(pushed, "event"), "type"),
+        "包装里是宿主推的那条事件",
+      ).toBe("turn/start");
     },
   );
 

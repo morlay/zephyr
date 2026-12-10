@@ -14,7 +14,7 @@ import {
 } from "./conversation/index.ts";
 import {
   CommandUiSlot,
-  FileReferencesGroupMount,
+  FileReferencesEndpointClient,
   InputTriggerSlot,
   ReferenceSlot,
 } from "./input/index.ts";
@@ -55,6 +55,6 @@ export const provideSessionInputSlots = provide([
   // `@` 菜单的两个 remote 组（文件候选 / 会话候选）里，会话那一组的挂载在 `provideSessions()`
   // （`SessionReferenceEndpointClient`），文件那一组归这里——谁消费谁让它存在：消费者是同目录的
   // `ReferenceSlot`（上游 `ui-reference` 读 `ctx.remote.fileReferences.list`）。
-  FileReferencesGroupMount,
+  FileReferencesEndpointClient,
   ReferenceSlot,
 ]);

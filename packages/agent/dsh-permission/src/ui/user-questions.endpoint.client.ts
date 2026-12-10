@@ -3,23 +3,14 @@
 // 消费方调契约方法（`client.answer({ agent, callId, answer })`），不再拼 `"userQuestions/answer"`
 // 这种 wire 名——名字的唯一 home 是契约上的 `@RemoteGroup` / `@RemoteMethod`。
 //
-// `@RemoteClientDecorator()` 负责两件事：注册成 provider、给契约里声明的每个方法生成转发
-// （`remote.invoke("<group>/<method>", { request })`，见 `zephyr-app` 的 `defineForwarder`）。
-// 组名从契约继承，这里不写；方法体也不用写。
-//
-// `remote` 字段在这里显式声明：契约类**不**继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
-// 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
-import { inject } from "@morlay/zephyr";
-import { RemoteClientDecorator } from "@morlay/zephyr-app/contract";
-import { RemoteTransport } from "@morlay/zephyr-app/ui";
+// `remoteClientOf(契约)` 三件事：注册成 provider、给契约里声明的每个方法生成转发
+// （`remote.invoke("<group>/<method>", { request })`，见 `zephyr-app` 的 `defineForwarder`）、装上
+// `remote` / `transport` 两格注入。组名从契约继承，这里不写；方法体也不用写。
+import { remoteClientOf } from "@morlay/zephyr-app/contract";
 import { UserQuestionsEndpoint } from "@morlay/dsh-permission/endpoint";
 
 /** `userQuestions` 组的客户端契约实例。 */
-@RemoteClientDecorator()
-export class UserQuestionsEndpointClient extends UserQuestionsEndpoint {
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-
+export class UserQuestionsEndpointClient extends remoteClientOf(UserQuestionsEndpoint) {
   /**
    * `attachWait` 是**流**，而 `@RemoteClientDecorator()` 的转发只走 `remote.invoke`（unary，回一个 Promise），
    * 拿不到逐帧面——所以这里明确说不支持，而不是让自动生成的那条转发返回一个「看着像

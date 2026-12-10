@@ -5,45 +5,22 @@
 // 多参、流式都不需要手写转发；`face()` 没挂上时它抛在调用处（不回落 unary `invoke`，否则错点会漂到
 // `this.remote.x is not a function`）。
 //
-// 挂载也归它自己（`onInit` 里 `$mount(remoteDescriptorsOf(TerminalEndpoint))`）：浏览器里没有全局的
-// remotes 装载（`provideClientModules` 只在宿主装），每个域挂自己那份。少了这一步 `remote.terminal`
-// 永远是 `undefined`，右栏终端打开就炸在调用处。
+// 消费方：右栏终端（`remote.terminal`）。浏览器里唯一的挂载点是装载行，域不各自 `$mount`：
+// 少了那一行 `remote.terminal` 永远是 `undefined`，右栏终端打开就炸在调用处。
+// **挂载归装载行**（`RemoteGroupsClient`）：本类的 `extends` 就是「这一组在浏览器里声明了」，
+// descriptor 由契约上的 `loadTypertRemote` 给出——类里不写 `$mount`。手写那一步的参数（尤其 `package`，
+// 上游 registry 的**去重键**）被各域各抄一份时，同一个包的两组就撞 `typert: Remote package "X" is already registered`。
 //
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
-import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteClient, RemoteTransport, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+
+import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
 import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
-
 /** `terminal` 组的客户端契约实例（`ClientTerminals` 的 `remote` 参数就是它）。 */
-@RemoteClientDecorator()
-export class TerminalEndpointClient extends TerminalEndpoint implements OnInit {
+export class TerminalEndpointClient extends remoteClientOf(TerminalEndpoint) {
   /** 调用面的来源：`remote.<组名>` 由 `Remote` 按 descriptor 回落，本类不持有上游实例。 */
-  protected readonly remote = inject(RemoteClient);
-
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-
-  /**
-   * 挂上这一组的 descriptor：客户端形态**自己挂自己那一组**，不另开 binding / mount 行。
-   * @param ctx - 本行 ctx：disposer 挂在它上面，卸载随行 fiber。
-   */
-  async onInit(ctx: Context): Promise<void> {
-    try {
-      const dispose = await this.remote.$mount({
-        package: "@morlay/dsh-shell",
-        ...remoteDescriptorsOf(TerminalEndpoint),
-      });
-      ctx.effect(() => dispose);
-    } catch (error) {
-      throw new Error(`挂载 remote.${this.groupName()} 失败：${messageOf(error)}`, {
-        cause: error,
-      });
-    }
-  }
-
   /**
    * 这一组的面挂上没有（本行 `onInit` 的 `$mount` 之后才有）。
    *
@@ -62,14 +39,4 @@ export class TerminalEndpointClient extends TerminalEndpoint implements OnInit {
   private groupName(): string {
     return groupNameOf(this.constructor);
   }
-}
-
-
-/**
- * 一段错误说明：`Error` 取 `message`，其余值原样转字符串。
- * @param error - 抛出来的东西。
- * @returns 可读的一行。
- */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

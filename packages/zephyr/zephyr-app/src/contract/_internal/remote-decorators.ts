@@ -14,7 +14,9 @@ import type {
   InvocationDescriptor,
   InvocationParameterDescriptor,
 } from "@deepseek-ai/dsh-typert-protocol";
-import { Injectable } from "@morlay/zephyr";
+import { inject, Injectable } from "@morlay/zephyr";
+import { RemoteClient as RemoteClientToken } from "../remote.contract.client.ts";
+import { RemoteTransport } from "./remote-transport.ts";
 import { classNameOf, isObjectLike, isRecord, propertyOf } from "./shape.ts";
 
 const kRemoteGroup = Symbol.for("zephyr.remote-group");
@@ -301,10 +303,20 @@ export type RemoteDescriptor = Pick<
  *
  * 参数名统一叫 `request`：宿主侧 `registerRemoteGroup` 的 `requestOf(args)` 读的就是 `args.request`，
  * 两边是同一个约定。流式方法的最后一个形参是取消信号，不进 wire 参数。
+ *
+ * **`package` 用组名，不用 npm 包名**：上游 registry 拿它当**去重键**（`typert: Remote package "X"
+ * is already registered`），上游 codegen 每包产一份 `TYPERT_REMOTE`，所以「一个包只注册一次」在那边
+ * 天然成立。我们是**按 namespace 拆组**的（`@morlay/session-rdb` 有 `sessionEdit` 与 `sessionAdmin`
+ * 两组，各自一行 `$mount`），写包名就是同一个键注册两次——dsh 形态下 `remote` 是上游实现，
+ * 第二行当场抛，页面报「本页面的插件未能完成同步」。组名在这里是唯一的（`remote.<ns>` 本身唯一），
+ * 与 {@link RemoteGroupsClient} 的兜底口径也一致。
  * @param cls - 组契约类。
- * @returns `$mount` 的入参。
+ * @returns `$mount` 的入参（`package` 是组名）。
  */
-export function remoteDescriptorsOf(cls: unknown): { descriptors: readonly RemoteDescriptor[] } {
+export function remoteDescriptorsOf(cls: unknown): {
+  readonly package: string;
+  readonly descriptors: readonly RemoteDescriptor[];
+} {
   const namespace = remoteGroupNameOf(cls);
   if (namespace === undefined) {
     throw new Error(`${classNameOf(cls)} 没有 @RemoteGroup：无法编译 remote descriptors`);
@@ -337,7 +349,7 @@ export function remoteDescriptorsOf(cls: unknown): { descriptors: readonly Remot
       result: PASS_THROUGH_CODEC,
     };
   });
-  return { descriptors };
+  return { package: namespace, descriptors };
 }
 
 /**
@@ -346,7 +358,9 @@ export function remoteDescriptorsOf(cls: unknown): { descriptors: readonly Remot
  * @returns 选项，或 `undefined`（本类没标 `@RemoteGroup`）。
  */
 export function remoteGroupOptionsOf(cls: unknown): RemoteGroupOptions | undefined {
-  const meta = isObjectLike(cls) ? Object.getOwnPropertyDescriptor(cls, kRemoteGroup)?.value : undefined;
+  const meta = isObjectLike(cls)
+    ? Object.getOwnPropertyDescriptor(cls, kRemoteGroup)?.value
+    : undefined;
   return isGroupMeta(meta) ? meta.options : undefined;
 }
 
@@ -569,4 +583,54 @@ export function RemoteClient(): ClassDecorator {
       defineForwarder(target, name);
     }
   };
+}
+
+/** 客户端形态的公共壳要的那两格（`remoteClientOf` 的返回类型）。 */
+export interface RemoteClientFacade {
+  /** `remote.<组名>` 的注册面：`$mount` 之后的调用面由它回落。 */
+  readonly remote: RemoteClientToken;
+  /** 传输：契约方法的转发走它（我们的组不注册进上游 `remote`）。 */
+  readonly transport: RemoteTransport;
+}
+
+/**
+ * 客户端形态的**公共壳**：组契约 + 两格注入 + 契约方法的转发，一次装好。
+ *
+ * ```ts
+ * export class SessionEditEndpointClient extends remoteClientOf(SessionEditEndpoint) {}
+ * ```
+ *
+ * **为什么是 mixin 而不是装饰器加字段**：`@RemoteClient()` 是 legacy `ClassDecorator`，返回 `void` 就改不了类型，
+ * 返回子类也推不出新字段——各包 `face()` 里 `this.remote` 会立刻 `Property does not exist`。mixin 表达式能完整推断，
+ * 于是 `remote` / `transport` 这两行（每个客户端形态都抄一遍、还可能抄成 `inject.optional`）不必再写。
+ *
+ * 契约类本身**不**带这两格：它被宿主侧共用，宿主没有 `remote` 服务。
+ * @param Base - 组契约类。
+ * @returns 可以 `extends` 的客户端形态基类。
+ */
+/**
+ * mixin 的基类约束：TS 要求被 `extends` 的类型变量其构造是**单个 `any[]` rest 参数**（TS2545），
+ * `never[]` 不被接受。这个 `any` 是编译器规则的字面要求，不出现在任何调用方（同 `settingRow` / `CommandClass`）。
+ */
+// oxlint-disable-next-line typescript/no-explicit-any -- mixin 的构造签名必须是 `any[]`（TS2545），`never[]` 不被 `extends` 接受
+type RemoteClientBase = new (...args: any[]) => object;
+
+export function remoteClientOf<T extends RemoteClientBase>(
+  Base: T,
+): new () => InstanceType<T> & RemoteClientFacade {
+  // 两格写成公开成员：`protected` 在 mixin 的返回类型上会与 {@link RemoteClientFacade} 的公开成员冲突，
+  // 只能靠断言硬转（本仓禁止双重断言）。公开也只是可读，改不了它们指向的实例。
+  class Face extends Base {
+    readonly remote = inject(RemoteClientToken);
+
+    readonly transport = inject(RemoteTransport);
+  }
+  Injectable()(Face);
+  for (const name of remoteMethodsOf(Base)) defineForwarder(Face, name);
+  // 一次 `unknown` 中转：运行期 `Face` 的实例就是 `InstanceType<T>` + 那两格，但 TS 不把泛型构造器的子类
+  // 归约过去（mixin 的已知限制）。`settingRow` 因此改用「并回 Base」，这里不能那么做——契约被宿主侧共用，
+  // 宿主没有 `remote` 服务，字段只能出现在客户端形态上。
+  // oxlint-disable-next-line typescript/TS2352 -- 同上：泛型 mixin 的归约限制，`Face` 与目标只差这一层
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 同上：唯一能把 mixin 产物交出去的方式
+  return Face as unknown as new () => InstanceType<T> & RemoteClientFacade;
 }

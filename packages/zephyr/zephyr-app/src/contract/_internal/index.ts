@@ -10,8 +10,6 @@
 
 // 上游有那一面，但**生成物只覆盖一部分成员**：缺口是我们补的，生成器按上游面投影会把它们丢掉。
 
-
-
 // 上游**没有**对应物（没有那个包、或那个包不归本包）：生成器的输入是上游包，没有输入就没有产物。
 
 // 遍历已装配的 `@RemoteGroup` 宿主实例（读 `ctx[根].reflect.store` 的纯函数）：宿主半与客户端半都要用它，
@@ -71,7 +69,6 @@ export * from "./settings-document.ts";
 // 与任何上游包无关，生成器没有输入）。
 export * from "./coverage.ts";
 
-
 // 上游 `ClientRemoteAccess` 的形参类型：生成物按需 import 它、不转出，而消费方（实现类与装扩展的行）
 // 要按名字写「效果工厂」的类型。上游那个名字只有类型身份，转出一条同名别名即可。
 export type { AccessEffect } from "@deepseek-ai/dsh-api-remote-access/client";
@@ -111,6 +108,7 @@ export {
   groupNameOf,
   isRemoteGroupHost,
   kRemoteGroupHost,
+  remoteClientOf,
   remoteDescriptorsOf,
   remoteGroupBindingOf,
   remoteGroupNameOf,
@@ -121,6 +119,7 @@ export {
 } from "./remote-decorators.ts";
 export type {
   PassThroughCodec,
+  RemoteClientFacade,
   RemoteDescriptor,
   RemoteGroupContribution,
   RemoteGroupOptions,

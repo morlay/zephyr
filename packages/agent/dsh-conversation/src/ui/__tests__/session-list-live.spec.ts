@@ -43,6 +43,7 @@ import {
   muxTransport,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/ui";
@@ -107,6 +108,7 @@ describe("新建会话（真宿主 + 真浏览器半）", { timeout: 30_000 }, (
       providers: [
         ...provideClientConnection(configure(ClientConnectionDefault, { origin })),
         ...provideClientRemote(),
+        ...provideClientRemoteGroups(),
         ...provideSessionsStore(),
       ],
       timeoutMs: 20_000,
@@ -118,11 +120,10 @@ describe("新建会话（真宿主 + 真浏览器半）", { timeout: 30_000 }, (
     // 非浏览器宿主没有 `location`：socket 与 unary 都接到本用例的宿主上。
     client.get(RemoteDefault).useTransport(
       muxTransport(
-        () =>
-          ({
-            openWebSocket: (path: string) =>
-              new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-          }),
+        () => ({
+          openWebSocket: (path: string) =>
+            new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
+        }),
         (input, init) => fetch(`${origin}${new URL(String(input), origin).pathname}`, init),
       ),
     );

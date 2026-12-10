@@ -8,10 +8,13 @@
 //    `rg` 很难搜到，于是很容易被判成「没有消费方」删掉 —— 删了立刻报上面那句装配期错误（实测）。
 //
 // 读法（消费方）三种形态都算：`inject: ['remote.x']`、`whenNamespace("x")`、`remoteNamespaceOf(remote, "x")`。
-// 挂法两种：我们自己的 `$mount(remoteDescriptorsOf(<契约>))`——紧邻形态，或把同一份产物展开进选项
-// （`$mount({ package, ...remoteDescriptorsOf(<契约>) })`，见 {@link MOUNT_PATTERNS}）——组名从契约的
-// `@RemoteGroup` 读；以及挂**上游贡献**的（`$mount(TYPERT_REMOTE)` / `$mount(SESSION_CONTROLLER_REMOTE)`
-// 这类，组名静态看不出，走白名单 + 证据）。
+// 挂法三种：
+//
+// 1. **客户端形态**（常态）：`@RemoteClient()` + `extends <契约>` 的类——装载行 `RemoteGroupsClient` 扫到实例后
+//    按契约上的 `loadTypertRemote` 挂这一组。组名从被继承的那份契约读。
+// 2. 手写 `$mount(remoteDescriptorsOf(<契约>))`（紧邻形态，或展开进选项 `$mount({ package, ... })`，
+//    见 {@link MOUNT_PATTERNS}）——框架收口之后各域不该再有，留着是兼容。
+// 3. 挂**上游贡献**且没有我们的契约实例的（`$mount(TYPERT_REMOTE)` 这类，组名静态看不出，走白名单 + 证据）。
 //
 // **为什么是工具（audit 规则），不是包内用例**：判据跨包（扫 `packages/**` 全部承载者），把它放进任何一个
 // 单包的 `__tests__` 都会让那个包的 `just test` 绿红取决于别的包的状态 —— 局部不闭环。用户裁决原话：
@@ -34,17 +37,8 @@ import { isAstNode, propertyOf, stringOf } from "../shape.ts";
  * 白名单里每一项都要能指到「哪一行的哪个 `$mount`」。
  */
 export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
-  session:
-    "dsh-session 的 client 行 `$mount(SESSION_CONTROLLER_REMOTE)`（上游 session-controller）",
-  llm: "dsh-agent 的 ui 行 `$mount(TYPERT_REMOTE)`（`llm.endpoint.client.ts`，上游 `@deepseek-ai/dsh-llm/remote`；消费方是上游设置页的 `inject: ['remote.llm']`）",
-  agentTeams: "dsh-agent-team 的 ui 行自己挂上游那份（`agent-team.ui.ts` 的 onInit：先挂面再装行）",
-  commands:
-    "dsh-command 的 ui 行 `$mount(TYPERT_REMOTE)`（`commands.endpoint.client.ts`，上游 `@deepseek-ai/dsh-commands/remote`；消费方是上游 ui-commands / ui-plan / session-controller client 的 `inject: ['remote.commands']`）",
-  job: "dsh-job 的 ui 行 `$mount(TYPERT_REMOTE)`（`job.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-job-controller/remote`；消费方是上游 job-controller client 的 `inject: ['remote', 'remote.job']`）",
-  workspaceFiles:
-    "dsh-workspace 的 ui 行 `$mount(TYPERT_REMOTE)`（`workspace-files.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-workspace-files/remote`；同一份产物里还声明了 `desktopFiles`，兄弟行挂的是同一个常量）",
-  desktopFiles:
-    "dsh-workspace 的 ui 行 `$mount(TYPERT_REMOTE)`（`desktop-files.endpoint.client.ts`，上游 `@deepseek-ai/dsh-api-workspace-files/remote`；消费方是上游 ui-open-in-app 的 `inject: [..., 'remote.desktopFiles']`）",
+  agentTeams:
+    "dsh-agent-team 的 ui 行自己挂上游那份（`agent-team.ui.ts` 的 onInit：先挂面再装行）——那一组没有我们的客户端形态类",
 };
 
 /** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
@@ -72,7 +66,12 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
   workspace: "上游 ClientWorkspaceModel 与我们的 workspace-controller（remote.workspace）",
   terminal: "我们的终端消费方（remote.terminal.attach）",
   fileReferences:
-    "上游 ui-reference（`inject: ['remote.fileReferences']` + `ctx.remote.fileReferences.list(...)`：`client/index.ts:57` / `:109`；挂载在 dsh-conversation 的 `file-references.mount.ts`）",
+    "上游 ui-reference（`inject: ['remote.fileReferences']` + `ctx.remote.fileReferences.list(...)`：`client/index.ts:57` / `:109`；挂载归装载行，客户端形态是 `file-references.endpoint.client.ts`）",
+  llm: "上游设置页（`ui-settings-models` 的 `inject: ['remote.llm']`）；挂载归装载行，客户端形态是 `dsh-agent` 的 `llm.endpoint.client.ts`",
+  permissionPresets:
+    "我们的权限面（`dsh-conversation` 的 `ui-permission.service.ts` 在 onInit 里挂并摊平交上游；上游 `ui-permission` 读 `remote.permissionPresets`）",
+  userQuestions:
+    "我们的用户提问位置（`dsh-conversation` 的 `user-questions-slots.ts` 在 onInit 里挂）与上游 `ui-user-questions`（`inject: ['remote.userQuestions']`）",
 };
 
 /**
@@ -196,9 +195,13 @@ export async function mapLimit<T, R>(
 async function contractGroupsIn(
   file: string,
   source: string,
-): Promise<readonly (readonly [string, string])[]> {
+): Promise<{
+  readonly groups: readonly (readonly [string, string])[];
+  readonly clientFaces: readonly string[];
+}> {
   const { program } = await parse(file, source);
-  const found: (readonly [string, string])[] = [];
+  const groups: (readonly [string, string])[] = [];
+  const clientFaces: string[] = [];
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -208,7 +211,11 @@ async function contractGroupsIn(
     if (node.type === "ClassDeclaration") {
       const name = stringOf(propertyOf(node, "id"), "name");
       const group = declaredGroupOf(propertyOf(node, "decorators"));
-      if (name !== undefined && group !== "") found.push([name, group]);
+      if (name !== undefined && group !== "") groups.push([name, group]);
+      // 客户端形态：装载行按这类实例挂载，所以「被继承的契约」就是判据要的挂载点。
+      // 两种写法都认：`@RemoteClient()` + `extends <契约>`，以及 `extends remoteClientOf(<契约>)`。
+      const face = clientFaceOf(node);
+      if (face !== undefined) clientFaces.push(face);
     }
     for (const [key, value] of Object.entries(node)) {
       if (key === "type" || key === "parent") continue;
@@ -216,7 +223,42 @@ async function contractGroupsIn(
     }
   };
   visit(program);
-  return found;
+  return { groups, clientFaces };
+}
+
+/**
+ * 一个类声明是不是**客户端形态**，是的话返回它继承的那份契约类名。
+ *
+ * 两种写法都算：`@RemoteClient()` / `@RemoteClientDecorator()` + `extends <契约>`，以及
+ * `extends remoteClientOf(<契约>)`（mixin：两格注入与转发器都由它装好，装饰器就不写了）。
+ * @param node - `ClassDeclaration` 节点。
+ * @returns 契约类名，或 `undefined`。
+ */
+function clientFaceOf(node: unknown): string | undefined {
+  const sup = propertyOf(node, "superClass");
+  const direct = stringOf(sup, "name");
+  if (direct !== undefined && hasRemoteClientDecorator(propertyOf(node, "decorators"))) return direct;
+  if (stringOf(propertyOf(sup, "callee"), "name") !== "remoteClientOf") return undefined;
+  const args = propertyOf(sup, "arguments");
+  if (!Array.isArray(args)) return undefined;
+  return stringOf(args[0], "name");
+}
+
+/**
+ * 类上的装饰器里有没有 `@RemoteClient()` / `@RemoteClientDecorator()`。
+ *
+ * 两者是同一条装饰器的两个名字：契约面为避开出口撞名把它别名成 `RemoteClientDecorator`（见
+ * `zephyr-app` 的 `contract/_internal/index.ts`），各包按习惯任写一个。
+ * @param decorators - 类声明的 `decorators` 节点。
+ * @returns 有客户端形态标记时为 `true`。
+ */
+function hasRemoteClientDecorator(decorators: unknown): boolean {
+  if (!Array.isArray(decorators)) return false;
+  return decorators.some((item) => {
+    const callee = propertyOf(propertyOf(item, "expression"), "callee");
+    const name = stringOf(callee, "name");
+    return name === "RemoteClient" || name === "RemoteClientDecorator";
+  });
 }
 
 /**
@@ -250,9 +292,15 @@ async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFac
   const mountSites: MountSite[] = [];
   for (const { file, source } of sources) {
     // 组名从 AST 取；只有提到 `@RemoteGroup` 的文件才值得解析（全仓一千多份，契约一百来份）。
-    if (source.includes("@RemoteGroup")) {
-      for (const [cls, group] of await contractGroupsIn(file, source))
-        contractGroups.set(cls, group);
+    if (
+      source.includes("@RemoteGroup") ||
+      source.includes("@RemoteClient") ||
+      source.includes("remoteClientOf")
+    ) {
+      const parsed = await contractGroupsIn(file, source);
+      for (const [cls, group] of parsed.groups) contractGroups.set(cls, group);
+      // 客户端形态的 `extends` 就是挂载点（装载行照它的契约挂）。
+      for (const cls of parsed.clientFaces) mountSites.push({ file, cls });
     }
     // 消费方的三种读法。只认「按名字读服务」的字符串：`Symbol("remote.next")` 这类描述不是服务名
     // （排除掉，否则假红）。

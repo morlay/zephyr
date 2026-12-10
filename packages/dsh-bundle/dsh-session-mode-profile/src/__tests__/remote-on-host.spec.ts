@@ -7,7 +7,7 @@
 // 两条断言：① 上游 `remote` 上**没有**我们的组；② 契约方法的转发照样打到传输（wire 形状 `{ args }`）。
 import { bootstrapApplication, type ProviderEntry } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { RemoteTransport } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { mountUpstreamRemote } from "@morlay/zephyr-app/testing";
 import { SessionModeEndpointClient } from "@morlay/session-mode/ui";
 import { bootstrapContextOf } from "../dsh-bundle.ts";
@@ -27,6 +27,8 @@ interface WireCall {
  */
 function rowsOf(calls: WireCall[]): readonly ProviderEntry[] {
   return [
+    // 组的挂载归装载行（`remote` 由宿主的上游实现提供，令牌由装配末尾的 `adoptNamedServices` 补）。
+    ...provideClientRemoteGroups(),
     SessionModeEndpointClient,
     {
       provide: RemoteTransport,
@@ -60,7 +62,10 @@ describe("我们的组与宿主的上游 remote", () => {
       // 组名从契约继承，所以 `remote.sessionMode` 必须**在**（按名字读的消费方靠它解析），
       // 而不撞上游保留名（`RemoteNamespaceService` 原型链上的 `remove` 曾经撞过，已改名 `removeMode`）。
       const face: unknown = upstream.ctx.get("remote.sessionMode");
-      expect(face, "装配之后 `remote.sessionMode` 必须在（挂载是客户端行自己的职责）").toBeDefined();
+      expect(
+        face,
+        "装配之后 `remote.sessionMode` 必须在（挂载是客户端行自己的职责）",
+      ).toBeDefined();
       // 保留名判据只关心「这一格有没有 `remove`」：实例上没有这一格就说明没撞。
       expect(Object.getOwnPropertyNames(Object(face))).not.toContain("remove");
     } finally {

@@ -4,12 +4,10 @@
 // （`list(sessionId, path)`、`read(sessionId, path, range)` …），而生成转发的 unary 兜底是
 // `invoke('<组>/<方法>', { request: 实参[0] })`——只包第一个实参，其余会丢。
 //
-// 挂载也归它自己（`onInit` 里 `$mount(TYPERT_REMOTE)`）：右栏「文件夹」标签与 `file` 资源 provider 都读
-// `remote.workspaceFiles`，那一面只有挂上 descriptor 之后才存在。挂的是**上游那份**产物
-// （`@deepseek-ai/dsh-api-workspace-files/remote`；宿主侧实现就是上游 `WorkspaceFiles` 那一行），不另从契约
-// 编译第二份：契约（`WorkspaceFilesEndpoint`）只管组名与类型，`@RemoteGroup` 的 `loadTypertRemote` 指的正是它。
-// 同一份产物里还声明了 `desktopFiles`（兄弟行 `desktop-files.endpoint.client.ts` 挂的是同一个常量）：
-// 两行各挂一次是幂等的（同一份 descriptor 重登记），换来「每一行自己保证自己那一组的面存在」，不靠清单顺序。
+// **挂载归装载行**（`RemoteGroupsClient`）：本类的 `extends` 就是「这一组在浏览器里声明了」，
+// descriptor 由契约上的 `loadTypertRemote` 给出——类里不写 `$mount`。手写那一步的参数（尤其 `package`，
+// 上游 registry 的**去重键**）被各域各抄一份时，同一个包的两组就撞 `typert: Remote package "X" is already registered`。
+// 消费方：右栏「文件夹」标签与 `file` 资源 provider（都读 `remote.workspaceFiles`）。
 //
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(RemoteClient)`，
 // 而契约被宿主侧共用，宿主没有 `remote` 这个服务）。
@@ -24,12 +22,10 @@ import type {
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
 } from "@deepseek-ai/dsh-api-workspace-files";
-import { TYPERT_REMOTE } from "@deepseek-ai/dsh-api-workspace-files/remote";
 import type { SessionId } from "@morlay/dsh-session/contract";
-import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClientDecorator, groupNameOf } from "@morlay/zephyr-app/contract";
+import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 
 /** `remote.<组名>` 的变更流面：本类只用这一个方法（`invoke` 只回一个值，拿不到逐帧句柄）。 */
@@ -120,24 +116,9 @@ function isChangesFace(value: unknown): value is ChangesFace {
   return isRecord(value) && typeof Reflect.get(value, "changes") === "function";
 }
 
-/**
- * 一段错误说明：`Error` 取 `message`，其余值原样转字符串。
- * @param error - 抛出来的东西。
- * @returns 可读的一行。
- */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** `workspaceFiles` 组的客户端契约实例。 */
-@RemoteClientDecorator()
-export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint implements OnInit {
+export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesEndpoint) {
   /** 转发目标：`remote.workspaceFiles`（`$mount` 之后的调用面）。 */
-  protected readonly remote = inject(RemoteClient);
-
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-
   /**
    * 这一组的组名（wire 上的 `workspaceFiles`）：消费方拼 deps 键与按名字等挂载时用它，不手抄字符串。
    * @returns wire 上的组名。
@@ -146,23 +127,6 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
     return groupNameOf(this.constructor);
   }
 
-  /**
-   * 挂上这一组的 descriptor：客户端形态**自己挂自己那一组**，不另开 binding / mount 行。
-   * @param ctx - 本行 ctx：disposer 挂在它上面，卸载随行 fiber。
-   */
-  async onInit(ctx: Context): Promise<void> {
-    try {
-      const dispose = await this.remote.$mount(TYPERT_REMOTE);
-      ctx.effect(() => dispose);
-    } catch (error) {
-      throw new Error(
-        `挂载 remote.${groupNameOf(WorkspaceFilesEndpoint)} 失败：${messageOf(error)}`,
-        {
-          cause: error,
-        },
-      );
-    }
-  }
   /**
    * 列一个目录：wire 是 `{ workspaceFileScopeId: sessionId, path }`（位置实参按 `parameters` 映射成命名参数）。
    * @param sessionId - 会话身份。
@@ -286,7 +250,11 @@ export class WorkspaceFilesEndpointClient extends WorkspaceFilesEndpoint impleme
    * @returns 收窄后的返回值。
    * @throws Error 返回值不是契约里的形状。
    */
-  private checked<T>(method: string, value: unknown, is: (candidate: unknown) => candidate is T): T {
+  private checked<T>(
+    method: string,
+    value: unknown,
+    is: (candidate: unknown) => candidate is T,
+  ): T {
     if (is(value)) return value;
     throw new Error(
       `remote.${this.name}/${method} 的返回不是契约里的形状：${JSON.stringify(value)?.slice(0, 200) ?? String(value)}`,

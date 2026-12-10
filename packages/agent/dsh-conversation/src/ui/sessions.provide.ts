@@ -2,7 +2,6 @@
 import { provide } from "@morlay/zephyr";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { provideProjections } from "./projections/provide.ts";
-import { SessionGroupMount } from "./session-group.mount.ts";
 import { SessionControllerDefault } from "./session-controller.service.ts";
 import { SessionReferenceEndpointClient } from "./session-reference-resolver.endpoint.client.ts";
 
@@ -19,10 +18,8 @@ import { SessionReferenceEndpointClient } from "./session-reference-resolver.end
  * 按它注入，不反向依赖对话聚合层。
  */
 export const provideSessionsStore = provide([
-  // `session` 组的挂载行：`remote.session` 面由它登记，后面两行的 `onInit` 直接读那一面
-  // （不按名字等，顺序就是依赖序）。
-  SessionGroupMount,
-  // `session` 组的客户端形态：上游行按名字读 `remote.session`，这一行负责把它发布出去。
+  // `session` 组的客户端形态：本类的 `extends` 就是「这一组在浏览器里声明了」，
+  // 挂载归装载行（`RemoteGroupsClient` 按契约上的 `loadTypertRemote` 挂上游那份 descriptor）。
   SessionEndpointClient,
   ...provideProjections(),
   SessionControllerDefault,

@@ -1,6 +1,10 @@
 // client 行（dsh 的浏览器半）：与宿主侧同一条装配形状，只是挂在 client ctx 上。
 import { bootstrapApplication, type Context, type ProviderEntry } from "@morlay/zephyr";
-import { provideClientConnection, provideRemoteTransport } from "@morlay/zephyr-app/ui";
+import {
+  provideClientConnection,
+  provideClientRemoteGroups,
+  provideRemoteTransport,
+} from "@morlay/zephyr-app/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
 
 /**
@@ -12,6 +16,8 @@ import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
 export const clientProviders = (): readonly ProviderEntry[] => [
   ...provideClientConnection(),
   ...provideRemoteTransport(),
+  // 组的挂载归装载行：本 bundle 的业务行（`*EndpointClient`）只声明自己那一组，不各自 `$mount`。
+  ...provideClientRemoteGroups(),
   ...provideBetterSessionUi(),
 ];
 

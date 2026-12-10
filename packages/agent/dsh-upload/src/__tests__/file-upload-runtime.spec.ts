@@ -8,6 +8,7 @@
 import { FileUploadClient } from "../contract/index.ts";
 import { provideFileUploadUi } from "../ui/file-upload.provide.ts";
 import {
+  provideClientRemoteGroups,
   ClientConnection,
   RemoteClient,
   RemoteDefault,
@@ -101,6 +102,7 @@ async function boot(): Promise<{
 }> {
   const app = await bootstrapApplication({
     providers: [
+      ...provideClientRemoteGroups(),
       FakeConnection,
       RemoteDefault,
       // `RemoteDefault` 直接入清单（没走 `provideClientRemote()`），传输行要单独给。

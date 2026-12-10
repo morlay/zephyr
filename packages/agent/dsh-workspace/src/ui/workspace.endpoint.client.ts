@@ -10,43 +10,14 @@
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(RemoteClient)`，
 // 而契约被宿主侧共用，宿主没有 `remote` 这个服务）。
 import type { WorkspaceRemote } from "@deepseek-ai/dsh-api-workspace-controller/client";
-import { inject, type Context, type OnInit } from "@morlay/zephyr";
-import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { RemoteClientDecorator, groupNameOf, remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
+import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 
 /** `workspace` 组的客户端契约实例（`ClientWorkspaceModel` 的 `remote` 参数就是它）。 */
-@RemoteClientDecorator()
-export class WorkspaceEndpointClient extends WorkspaceEndpoint implements OnInit {
+export class WorkspaceEndpointClient extends remoteClientOf(WorkspaceEndpoint) {
   /** 调用面的来源：`remote.<组名>` 由 `RemoteClient` 按 descriptor 回落，本类不持有上游实例。 */
-  protected readonly remote = inject(RemoteClient);
-
-  /** 传输：转发走它（我们的组不注册进上游 `remote`）。 */
-  protected readonly transport = inject(RemoteTransport);
-
-  /**
-   * 挂上这一组的 descriptor：客户端形态**自己挂自己那一组**，不另开 binding / mount 行。
-   *
-   * 描述符从本包的 `@RemoteGroup` 契约编译（与宿主侧 `registerRemoteGroup` 同一份声明）：
-   * 不 `$mount` 上游的 `TYPERT_REMOTE`——那是**上游控制器**的声明，不是我们的 wire 契约。
-   * `$mount` 自己会登记 namespace（`remote.<组名>` 随之可用），不另调 `publishNamespace`。
-   * @param ctx - 本行 ctx：disposer 挂在它上面，卸载随行 fiber。
-   */
-  async onInit(ctx: Context): Promise<void> {
-    try {
-      const dispose = await this.remote.$mount({
-        package: "@morlay/dsh-workspace",
-        ...remoteDescriptorsOf(WorkspaceEndpoint),
-      });
-      ctx.effect(() => dispose);
-    } catch (error) {
-      throw new Error(`挂载 remote.${this.groupName()} 失败：${messageOf(error)}`, {
-        cause: error,
-      });
-    }
-  }
-
   /**
    * 这一组的组名（wire 上的 `workspace`）。
    *
@@ -78,7 +49,7 @@ export class WorkspaceEndpointClient extends WorkspaceEndpoint implements OnInit
     const face = remoteNamespaceOf(this.remote, this.groupName());
     if (!isWorkspaceRemote(face)) {
       throw new Error(
-        `remote.${this.groupName()} 还没有挂载（或方法面不完整）：等这一行的 onInit（$mount）之后再调用`,
+        `remote.${this.groupName()} 还没有挂载（或方法面不完整）：等装载行（RemoteGroupsClient）挂上之后再调用`,
       );
     }
     return face;
@@ -87,7 +58,7 @@ export class WorkspaceEndpointClient extends WorkspaceEndpoint implements OnInit
   /**
    * 这一组挂上之后的调用面（`remote.<组名>`）。
    *
-   * 上游 `ClientWorkspaceModel` 的构造参数就是它（`WorkspaceRemote`）：`onInit` 的 `$mount` 之后才有。
+   * 上游 `ClientWorkspaceModel` 的构造参数就是它（`WorkspaceRemote`）：装载行挂上之后才有。
    * @returns 与上游同形的调用面。
    */
   get remoteFace(): WorkspaceRemote {
@@ -107,7 +78,7 @@ export class WorkspaceEndpointClient extends WorkspaceEndpoint implements OnInit
  * 一组的调用面是不是本包契约那一份。
  *
  * `WorkspaceRemote` 是这一组的方法表：判据是**整面都是方法**（缺一个方法就会在调用处炸，而缺哪个
- * 只有运行期知道）；空面也算缺——`$mount` 之前读到的就是它。
+ * 只有运行期知道）；空面也算缺——装载行挂上之前读到的就是它。
  * @param value - `remoteNamespaceOf` 的读数。
  * @returns 是这一面为 `true`。
  */
@@ -115,13 +86,4 @@ function isWorkspaceRemote(value: unknown): value is WorkspaceRemote {
   if (typeof value !== "object" || value === null) return false;
   const methods = Object.values(value);
   return methods.length > 0 && methods.every((method) => typeof method === "function");
-}
-
-/**
- * 一段错误说明：`Error` 取 `message`，其余值原样转字符串。
- * @param error - 抛出来的东西。
- * @returns 可读的一行。
- */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
