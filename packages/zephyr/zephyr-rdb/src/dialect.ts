@@ -32,10 +32,20 @@ export interface ColumnShape {
   readonly defaultValue: string | undefined;
 }
 
-// 一个索引在库里的样子：列按索引里的顺序，`unique` 是唯一索引。
+// 一个索引是**怎么来的**：这决定它能不能被 `DROP INDEX` 删掉。
+//
+// - `index`：独立的 `CREATE [UNIQUE] INDEX`——能删，改名 / 改列都只是重建索引；
+// - `constraint`：表内 UNIQUE 约束的产物（SQLite 的 `sqlite_autoindex_*`、PostgreSQL 的 `contype = 'u'`）——
+//   删不掉：SQLite 只能整表重写，PostgreSQL 要 `ALTER TABLE … DROP CONSTRAINT`；
+// - `primary-key`：主键索引（SQLite 的 `origin = 'pk'`、PostgreSQL 的 `indisprimary`）——同样删不掉，
+//   但它不是「表定义里的唯一约束」，所以不参与唯一约束的判定（见 `migrate.ts` 的 `tableRebuild`）。
+export type IndexOrigin = "index" | "constraint" | "primary-key";
+
+// 一个索引在库里的样子：列按索引里的顺序，`unique` 是唯一索引，`origin` 是它的来历。
 export interface IndexShape {
   readonly columns: readonly string[];
   readonly unique: boolean;
+  readonly origin: IndexOrigin;
 }
 
 // 现有结构的一块：名字集合是「有没有」，细节是「同不同形」。
@@ -45,6 +55,13 @@ export interface TableShape {
   readonly indexes: ReadonlySet<string>;
   readonly columnShapes?: ReadonlyMap<string, ColumnShape>;
   readonly indexShapes?: ReadonlyMap<string, IndexShape>;
+}
+
+// 两串列是不是同一组（顺序也算）：索引 / 唯一约束的等价判据只有这一条，别的比较都会误报。
+export function sameColumns(actual: readonly string[], expected: readonly string[]): boolean {
+  return (
+    actual.length === expected.length && actual.every((name, index) => name === expected[index])
+  );
 }
 
 // 一个方言：类型映射、标识符、DDL 片段，以及读现有结构的查询。
@@ -118,6 +135,13 @@ export function createDialect(name: DialectName): Dialect {
   return name === "sqlite" ? sqliteDialect() : postgresDialect();
 }
 
+// `PRAGMA index_list` 的 `origin`：`u` 是表内 UNIQUE 约束、`pk` 是主键，其余（`c` 与未知）都算独立索引。
+function sqliteIndexOrigin(origin: string): IndexOrigin {
+  if (origin === "u") return "constraint";
+  if (origin === "pk") return "primary-key";
+  return "index";
+}
+
 function sqliteDialect(): Dialect {
   return {
     name: "sqlite",
@@ -158,7 +182,8 @@ function sqliteDialect(): Dialect {
         notnull: number;
         dflt_value: string | null;
       }>(`PRAGMA table_info("${table}")`);
-      const indexes = await database.query<{ name: string; unique: number }>(
+      // `origin` 是 SQLite 给的索引来历：`u` = 表内 UNIQUE 约束、`c` = `CREATE INDEX`、`pk` = 主键。
+      const indexes = await database.query<{ name: string; unique: number; origin: string }>(
         `PRAGMA index_list("${table}")`,
       );
       const columnShapes = new Map<string, ColumnShape>();
@@ -178,6 +203,7 @@ function sqliteDialect(): Dialect {
         indexShapes.set(index.name, {
           columns: info.flatMap((row) => (row.name === null ? [] : [row.name])),
           unique: index.unique === 1,
+          origin: sqliteIndexOrigin(index.origin),
         });
       }
       return {
@@ -197,6 +223,16 @@ function sqliteDialect(): Dialect {
       return /\bREFERENCES\b/iu.test(sql) ? ["(inline)"] : [];
     },
   };
+}
+
+// `pg_index` 一行的来历：主键 → `primary-key`；有 UNIQUE 约束行（`contype = 'u'`）→ `constraint`；其余是独立索引。
+function postgresIndexOrigin(row: {
+  is_primary: boolean;
+  unique_constraint: string | null;
+}): IndexOrigin {
+  if (row.is_primary) return "primary-key";
+  if (row.unique_constraint !== null) return "constraint";
+  return "index";
 }
 
 function postgresDialect(): Dialect {
@@ -253,13 +289,20 @@ function postgresDialect(): Dialect {
       );
       if (columns.length === 0) return undefined;
       // 索引的列按索引里的顺序取（`indkey` 是 int2vector，下标从 0 开始）。
+      //
+      // 来历靠 `indisprimary`（主键）与约束表（UNIQUE 约束）判：PostgreSQL 里表内 UNIQUE 约束也有一条
+      // `pg_index` 行（`indisunique`），只有 `pg_constraint` 那条能把它和独立唯一索引区分开。
       const indexes = await database.query<{
         index_name: string;
         is_unique: boolean;
+        is_primary: boolean;
+        unique_constraint: string | null;
         column_name: string;
         position: number;
       }>(
         "SELECT i.relname AS index_name, ix.indisunique AS is_unique, " +
+          "ix.indisprimary AS is_primary, " +
+          "(SELECT c.contype FROM pg_constraint c WHERE c.conindid = ix.indexrelid AND c.contype = 'u' LIMIT 1) AS unique_constraint, " +
           "a.attname AS column_name, s.pos AS position " +
           "FROM pg_index ix " +
           "JOIN pg_class i ON i.oid = ix.indexrelid " +
@@ -278,13 +321,17 @@ function postgresDialect(): Dialect {
           defaultValue: row.column_default ?? undefined,
         });
       }
-      const indexColumns = new Map<string, { columns: string[]; unique: boolean }>();
+      const indexColumns = new Map<
+        string,
+        { columns: string[]; unique: boolean; origin: IndexOrigin }
+      >();
       for (const row of indexes) {
         const shape = indexColumns.get(row.index_name);
         if (shape === undefined) {
           indexColumns.set(row.index_name, {
             columns: [row.column_name],
             unique: row.is_unique,
+            origin: postgresIndexOrigin(row),
           });
         } else {
           shape.columns.push(row.column_name);
@@ -414,6 +461,35 @@ export function dropColumnSql(
 // 报错时说的才是「invalid index」。
 export function dropIndexSql(dialect: Dialect, name: string, schema?: string): string {
   return `DROP INDEX IF EXISTS ${dialect.indexName(name, schema)}`;
+}
+
+// 删约束（PostgreSQL 的等价路径：表内 UNIQUE 约束背后那条索引 `DROP INDEX` 删不掉，要按约束删）。
+//
+// SQLite 没有这条语句：它的表内约束只能靠整表重写摘掉（见 `rebuild.ts`）。
+export function dropConstraintSql(
+  dialect: Dialect,
+  table: string,
+  name: string,
+  schema?: string,
+): string {
+  assertIdentifier("constraint", name);
+  return `ALTER TABLE ${dialect.tableName(table, schema)} DROP CONSTRAINT IF EXISTS ${dialect.quote(name)}`;
+}
+
+// 补唯一约束（PostgreSQL 的等价路径：`DROP CONSTRAINT` 之后按定义补回来，名字仍是定义里的那个）。
+export function addUniqueConstraintSql(
+  dialect: Dialect,
+  table: string,
+  name: string,
+  columns: readonly string[],
+  schema?: string,
+): string {
+  assertIdentifier("constraint", name);
+  const quoted = columns.map((column) => {
+    assertIdentifier("column", column);
+    return dialect.quote(column);
+  });
+  return `ALTER TABLE ${dialect.tableName(table, schema)} ADD CONSTRAINT ${dialect.quote(name)} UNIQUE (${quoted.join(", ")})`;
 }
 
 // 加列语句（启动迁移只做「缺列则补」，不改类型、不删列）。

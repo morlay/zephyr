@@ -2,7 +2,12 @@ import { concat, fragment, text, type Fragment } from "../fragment.ts";
 import type { Database, SqlitePragmaName } from "./types.ts";
 
 function assertPragmaName(name: SqlitePragmaName): void {
-  if (name !== "user_version" && name !== "application_id" && name !== "journal_mode") {
+  if (
+    name !== "user_version" &&
+    name !== "application_id" &&
+    name !== "journal_mode" &&
+    name !== "busy_timeout"
+  ) {
     throw new Error(`zephyr-rdb: unsupported pragma '${String(name)}'`);
   }
 }
@@ -77,7 +82,9 @@ export async function sqlitePragma(
     throw new Error(`zephyr-rdb: '${name}' is a SQLite PRAGMA; this database is postgres`);
   }
   const rows = await database.read<Record<string, unknown>>(fragment(`PRAGMA ${name}`));
-  const value = rows[0]?.[name];
+  // 这几个 PRAGMA 都只回一列，但列名不都等于 PRAGMA 名（`PRAGMA busy_timeout` 回的列叫 `timeout`）：
+  // 取第一列的值，不按名字取——按名字取会让 `busy_timeout` 永远读到 undefined。
+  const value = Object.values(rows[0] ?? {})[0];
   return typeof value === "number" || typeof value === "string" ? value : undefined;
 }
 

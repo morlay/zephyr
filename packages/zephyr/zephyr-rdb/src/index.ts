@@ -21,7 +21,9 @@ export {
   type Dialect,
   type DialectCapability,
   type DialectName,
+  type IndexOrigin,
   type IndexShape,
+  type ShapeReader,
   type TableShape,
 } from "./dialect.ts";
 export { concat, fragment, readBigInts, render, type Fragment } from "./fragment.ts";
@@ -127,7 +129,12 @@ export {
   UNSUPPORTED_CODE,
   type DbErrorKind,
 } from "./error.ts";
-export { dropColumnSql, dropIndexSql } from "./dialect.ts";
+export {
+  addUniqueConstraintSql,
+  dropColumnSql,
+  dropConstraintSql,
+  dropIndexSql,
+} from "./dialect.ts";
 // 表达式/条件：业务侧用 `E.eq(table.f_id, id)` 这样写。
 export * as E from "./expr.ts";
 export {

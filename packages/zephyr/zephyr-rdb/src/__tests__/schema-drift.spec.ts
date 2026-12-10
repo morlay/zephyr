@@ -105,7 +105,7 @@ describe("结构漂移", () => {
         ["f_owner", { type: "TEXT", notNull: false, defaultValue: undefined }],
         ["f_count", { type: "TEXT", notNull: true, defaultValue: "1" }],
       ]),
-      indexShapes: new Map([["idx_items_owner", { columns: ["f_owner"], unique: false }]]),
+      indexShapes: new Map([["idx_items_owner", { columns: ["f_owner"], unique: false, origin: "index" }]]),
     };
     const plan = planSchema(dialect, [items], new Map([["t_items", shape]]));
 

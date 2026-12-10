@@ -46,8 +46,8 @@ export interface Database<C extends Catalog = Catalog> {
   close(): Promise<void>;
 }
 
-// 业务侧用得到的 SQLite PRAGMA（库身份与日志模式；其余不开口子）。
-export type SqlitePragmaName = "user_version" | "application_id" | "journal_mode";
+// 业务侧用得到的 SQLite PRAGMA（库身份、日志模式，以及结构对齐重建那一轮要临时抬高的锁等待；其余不开口子）。
+export type SqlitePragmaName = "user_version" | "application_id" | "journal_mode" | "busy_timeout";
 
 export type OpenConfig =
   | {
