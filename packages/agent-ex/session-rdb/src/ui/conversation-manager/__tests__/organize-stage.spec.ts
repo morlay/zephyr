@@ -28,7 +28,10 @@ function statusOf(stage: string, elapsedMs: number) {
 describe("整理阶段文案", () => {
   test("每个阶段都有自己的文案，并带上已用秒数", () => {
     expect(organizeStageText(t, statusOf("migrations", 1200))).toBe("正在整理：迁移 · 已用 1s");
-    expect(organizeStageText(t, statusOf("orphans", 0))).toBe("正在整理：回收 · 已用 0s");
+    expect(organizeStageText(t, statusOf("events", 0))).toBe("正在整理：孤儿事件 · 已用 0s");
+    expect(organizeStageText(t, statusOf("attachments", 60000))).toBe(
+      "正在整理：孤儿附件 · 已用 60s",
+    );
     expect(organizeStageText(t, statusOf("stats", 61000))).toBe("正在整理：统计 · 已用 61s");
     // VACUUM 的文案要写出「数分钟」的预期（用户「以为卡死」就是这一阶段）。
     expect(organizeStageText(t, statusOf("vacuum", 2000))).toBe(

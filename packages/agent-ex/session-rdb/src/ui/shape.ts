@@ -152,6 +152,8 @@ const ORGANIZE_STAGES = new Set([
   "sessions",
   "materialize",
   "prune",
+  "events",
+  "attachments",
   "done",
   "failed",
 ]);

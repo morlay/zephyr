@@ -416,7 +416,7 @@ describe("rowToMeta", () => {
         fVersion: 0,
         fCreatedAt: 1.5,
         fCwd: null,
-        fParentSession: null,
+        fParentSession: "",
         fSeedLength: null,
         fOrigin: null,
         fDelegationDepth: null,
@@ -1319,7 +1319,7 @@ describe("SessionPersistenceSqlite: durability and crash semantics", () => {
       INSERT INTO t_sessions
         (f_session_id, f_head_event_id, f_head_sequence, f_version, f_created_at, f_cwd,
          f_parent_session, f_seed_length, f_origin, f_delegation_depth, f_incarnation, f_revision)
-      VALUES (?, '', -1, ?, ?, ?, NULL, NULL, NULL, NULL, ?, 1)
+      VALUES (?, '', -1, ?, ?, ?, '', NULL, NULL, NULL, ?, 1)
     `).run(m.id, m.version, m.createdAt, m.cwd ?? null, "legacy-header-delta");
     let parent = "";
     insertEventRow(db, m.id, 0, "turn/start", { turn: 1 }, parent);

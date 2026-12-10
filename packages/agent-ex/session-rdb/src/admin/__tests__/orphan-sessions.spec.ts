@@ -41,7 +41,7 @@ async function seedOrphan(harness: Harness, id: string, archived = false): Promi
   }
 }
 
-// 造一个 subagent 会话，`f_parent_session` 与归档状态都由用例给（NULL 表示「不知道父是谁」）。
+// 造一个 subagent 会话，`f_parent_session` 与归档状态都由用例给（`""` 表示「没有父」）。
 async function seedSubagent(
   harness: Harness,
   id: string,
@@ -55,7 +55,7 @@ async function seedSubagent(
   try {
     sqlite.exec(
       "UPDATE t_sessions SET f_origin = 'subagent', f_parent_session = " +
-        (parent === null ? "NULL" : "'" + parent + "'") +
+        "'" + (parent ?? "") + "'" +
         (archived ? ", f_archived_at = 1" : "") +
         " WHERE f_session_id = '" + id + "'",
     );
@@ -111,25 +111,25 @@ describe("孤儿 subagent 会话的回收", () => {
   });
 });
 describe("父判定：NULL 不算孤儿、id 跨形态要归一化", () => {
-  test("parent 为 NULL（不知道父是谁）：跳过，不删；报告里有 skippedUnknownParent", async () => {
+  test("没有父（`f_parent_session` 为空串）：跳过，不删；报告里有 skippedUnknownParent", async () => {
     const harness = await start();
-    await seedSubagent(harness, "subagent-unknown-parent", null);
+    await seedSubagent(harness, "subagent-without-parent", "");
 
     const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
 
-    expect(await sessionRows(harness, "subagent-unknown-parent"), "NULL 父不删").toBe(1);
+    expect(await sessionRows(harness, "subagent-without-parent"), "没有父不删").toBe(1);
     expect(report.skippedUnknownParent, "跳过数进报告").toBeGreaterThanOrEqual(1);
   });
 
-  test("父 id 与子的 f_parent_session 形态不同（一个带 session-、一个裸）：判成有父，不删", async () => {
+  test("父 id 与子的 f_parent_session 完全是同一个值时：判成有父，不删", async () => {
     const harness = await start();
-    // 主会话带前缀，子会话记的是**裸 id**（上游两种形态都出现过）。
-    await seedMain(harness, "session-parent-bare");
-    await seedSubagent(harness, "subagent-cross-shape", "parent-bare");
+    // 写入侧保证 `f_parent_session` 存的是**能 join 的 id**，所以判据直接用原值比（读取侧不再归一化）。
+    await seedMain(harness, "session-parent-exact");
+    await seedSubagent(harness, "subagent-parent-exact", "session-parent-exact");
 
     const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
 
-    expect(await sessionRows(harness, "subagent-cross-shape"), "有父就不删").toBe(1);
+    expect(await sessionRows(harness, "subagent-parent-exact"), "有父就不删").toBe(1);
     expect(report.orphanSessions).toBe(0);
   });
 

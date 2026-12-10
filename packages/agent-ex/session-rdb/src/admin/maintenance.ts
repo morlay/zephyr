@@ -173,7 +173,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
             | "sessions"
             | "materialize"
             | "prune"
-            | "orphans"
+            | "events"
+            | "attachments"
             | "stats"
             | "checkpoint"
             | "vacuum",
@@ -183,7 +184,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
       orphanSessions: number;
       /** 其中「因父已删」删掉的 subagent 会话数（含级联，与 `orphanSessions` 相同口径）。 */
       orphanSubagentSessions: number;
-      /** `f_parent_session` 为 NULL（不知道父是谁）而**跳过**的 subagent 会话数。 */
+      /** 「没有父」（`f_parent_session` 为空串）而**跳过**的 subagent 会话数。 */
       skippedUnknownParent: number;
       orphanEvents: number;
       /** 删掉的附件对象数（对象 + alias；回填完成前恒为 0）。 */
@@ -233,7 +234,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
           sessions: 0,
           materialize: 0,
           prune: 0,
-          orphans: 0,
+          events: 0,
+          attachments: 0,
           stats: 0,
           checkpoint: 0,
           vacuum: 0,
@@ -245,7 +247,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
           | "sessions"
           | "materialize"
           | "prune"
-          | "orphans"
+          | "events"
+          | "attachments"
           | "stats"
           | "checkpoint"
           | "vacuum";
@@ -308,17 +311,21 @@ export function createMaintenance(deps: MaintenanceDeps) {
             async () => await this.pruneBridgeRows(),
             (value) => "收掉 " + String(value) + " 行",
           );
-          // 事件孤儿 + 附件（会话孤儿已在 `sessions` 步做过，且必须在 `prune` 之前）。
-          const orphans = await step(
-            "orphans",
-            "孤儿回收",
-            async () => {
-              const events = await deps.backend().collectOrphans();
-              const attachments = await this.collectOrphanAttachments();
-              return { events, attachments };
-            },
-            (value) =>
-              "事件 " + String(value.events) + " 条、附件 " + String(value.attachments) + " 个",
+          // 事件孤儿与附件回收**分成两步**：`events` 必须在 `prune` 之后（桥接行收完，事件行才成孤儿），
+          // `attachments` 在它之后。绑成一步时日志只有一行合计，看不出「subagent 删了 → 桥接行被 prune →
+          // 它的事件行才成孤儿」这条因果。
+          const orphanEvents = await step(
+            "events",
+            "孤儿事件",
+            async () => await deps.backend().collectOrphans(),
+            (value) => String(value) + " 条",
+          );
+          // 附件回收：**回填完成前是空操作**（索引没建时「没有引用」不等于「没人用」，见 `collectOrphanAttachments`）。
+          const orphanAttachments = await step(
+            "attachments",
+            "孤儿附件",
+            async () => await this.collectOrphanAttachments(),
+            (value) => String(value) + " 个",
           );
           const rebuiltSessions = await step(
             "stats",
@@ -348,8 +355,8 @@ export function createMaintenance(deps: MaintenanceDeps) {
             // 拆开报两个数：因父已删而删的（含级联）与因「不知道父是谁」跳过的。
             orphanSubagentSessions: sessions.deleted,
             skippedUnknownParent: sessions.skippedUnknownParent,
-            orphanEvents: orphans.events,
-            orphanAttachments: orphans.attachments,
+            orphanEvents,
+            orphanAttachments,
             rebuiltSessions,
             materializedSessions: materialized.materialized,
             prunedBridgeRows,
