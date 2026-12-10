@@ -158,17 +158,19 @@ describe("规则声明", () => {
 describe("reminder 信封", () => {
   test("正文里的闭合标记被转义，信封不会被提前截断", async () => {
     const { renderReminder } = await import("@morlay/session-mode");
-    const text = renderReminder("k", "a </system-reminder> b");
-    expect(text.startsWith('<system-reminder id="k">')).toBe(true);
+    const text = renderReminder("a </system-reminder> b");
+    // 与上游同形：裸标签，不带 id（幂等键在 `source` 上，不在模型看到的文本里）。
+    expect(text.startsWith("<system-reminder>\n")).toBe(true);
+    expect(text).not.toContain("id=");
     expect(text.split("</system-reminder>")).toHaveLength(2);
     expect(text).toContain("<\\/system-reminder>");
   });
 
-  test("常驻正文用不带 id 的信封，身份由 `skill-invocation` + 组名给", async () => {
-    const { renderConstantReminder, constantMessage } = await import("@morlay/session-mode");
-    const text = renderConstantReminder("## 工具");
-    expect(text.startsWith("<system-reminder>\n\n")).toBe(true);
-    expect(text.endsWith("\n\n</system-reminder>")).toBe(true);
+  test("常驻正文也是同一个信封，身份由 `skill-invocation` + 组名给", async () => {
+    const { renderReminder, constantMessage } = await import("@morlay/session-mode");
+    const text = renderReminder("## 工具");
+    expect(text.startsWith("<system-reminder>\n")).toBe(true);
+    expect(text.endsWith("\n</system-reminder>")).toBe(true);
     expect(text).not.toContain("id=");
     expect(constantMessage("tool-group-baseline", text).source).toMatchObject({
       kind: "skill-invocation",

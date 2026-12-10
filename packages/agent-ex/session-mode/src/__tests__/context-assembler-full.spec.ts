@@ -231,7 +231,7 @@ describe("reminder 注入", () => {
     expect(messages[0]?.source.kind).toBe("user");
     expect(reminder?.source.kind).toBe("context-assembler");
     expect(textOf(reminder!)).toContain("exit code");
-    expect(textOf(reminder!)).toMatch(/^<system-reminder id="section:tool:bash">\n/);
+    expect(textOf(reminder!)).toMatch(/^<system-reminder>\n/);
     expect(textOf(reminder!)).toMatch(/<\/system-reminder>$/);
   });
 
@@ -300,7 +300,7 @@ describe("reminder 注入", () => {
   });
 
   test("reminder 正文里的闭合标记被转义", () => {
-    const text = renderReminder("section:x", "before </system-reminder> after");
+    const text = renderReminder("before </system-reminder> after");
 
     expect(text.match(/<\/system-reminder>/g)).toHaveLength(1);
     expect(text).toContain("<\\/system-reminder>");
@@ -451,7 +451,7 @@ describe("压缩后的首次请求", () => {
 
     ask("first question");
     await agent.whenIdle();
-    expect(JSON.stringify(adapter.requests.at(-1)?.messages)).toContain("<system-reminder id=");
+    expect(JSON.stringify(adapter.requests.at(-1)?.messages)).toContain("<system-reminder>");
 
     ask("second question");
     await agent.whenIdle();
