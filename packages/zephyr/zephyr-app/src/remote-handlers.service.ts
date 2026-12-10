@@ -5,13 +5,20 @@
 // 在本行 `onInit` 里挂到 `Connection` 的共享通道上；拆成两行时每个装配点都有一次忘记装桥的机会
 // （dsh 形态就是这么全 404 的：三个 bundle 只装了表）。
 //
-// 上游一条共享通道只容一个物理拦截器，多个贡献方怎么共存归 `Connection` 行（`shareRpcChannels`）：
+// 上游一条共享通道只容一个物理拦截器，多个贡献方怎么共存归 `shareRpcChannels`：
 // 这里只管登记自己那一段认领范围。`matches` 是**运行期查表**，所以 `onInit` 时表还空着也没关系。
+//
+// **共享层由本行自己确保**（`onInit` 里第一件事）：它原本只由我们那条 `Connection` 行装。
+// 宿主自己带 connection 的形态（dsh 的 profile 就是）没有那一行，于是这里拿到的是**原始** `rpc`，
+// 直接 `intercept('/api')` 撞上宿主已经装好的物理拦截器——`connection: shared RPC channel "/api"
+// already has an interceptor`，整个 better-session 起不来。`shareRpcChannels` 自带幂等守卫，
+// 装过的实例上重复调用是 no-op。
 import type { ConnectionRpcHandlerResult, PeerScope } from "@deepseek-ai/dsh-client-connection";
 import { inject, Injectable, Logger, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { Connection } from "@morlay/zephyr-app/contract";
 import { failureOf } from "@morlay/zephyr-app/contract";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
+import { shareRpcChannels } from "./connection.service.ts";
 import { isTracer, Tracer, type TaskSpan } from "@morlay/zephyr-log";
 import {
   RemoteHandlers,
@@ -80,8 +87,10 @@ export class RemoteHandlersDefault extends RemoteHandlers implements OnInit, OnD
   onInit(): void {
     const connection = this.connection;
     if (connection === undefined) return;
-    // 契约面就是这个上游实例（`Connection` 行显式 `new HostConnectionService`），它的 `rpc` 上已经装好
-    // 共享通道层（见 `shareRpcChannels`）：物理拦截器一条通道只能有一个。
+    // 先把共享通道层装上（幂等）：宿主自己带 connection 时不会有我们那条 `Connection` 行，
+    // 少这一步就是直接往上游物理通道上插第二个拦截器。
+    shareRpcChannels(connection, this.logger);
+    // 包装过之后 `rpc` 是共享层：物理拦截器一条通道只能有一个，多个贡献方按登记顺序认领。
     const rpc = hostRpcOf(connection);
     if (rpc === undefined) {
       throw new Error(
