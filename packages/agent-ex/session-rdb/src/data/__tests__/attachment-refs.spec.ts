@@ -15,7 +15,7 @@ import { meta, turnLog, userMessage } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "vitest";
 import { createMaintenance } from "../../admin/maintenance.ts";
-import { attachmentRefs } from "../entities/index.ts";
+import { attachmentRefs, sessionEvents } from "../entities/index.ts";
 import { backfillAttachmentRefs, countAttachmentRefs } from "../store/attachments.ts";
 import { RdbBackendTracker } from "../store/handles.ts";
 import { collectOrphanAttachments } from "../store/attachments-gc.ts";
@@ -88,15 +88,25 @@ async function appendEvents(mounted: MountedRow, id: string, events: readonly Se
   }
 }
 
-// 这个会话的索引行（按事件顺序）。
+// 这个会话**日志里那些事件**的索引行（按事件顺序）：引用按事件归属，所以先取桥接行的 event id。
 async function refsOf(mounted: MountedRow, id: string): Promise<string[]> {
-  const table = attachmentRefs.table(mounted.persistence.backend.database);
+  const db = mounted.persistence.backend.database;
+  const table = attachmentRefs.table(db);
+  const links = sessionEvents.table(db);
+  const eventIds: string[] = [];
+  for await (const row of links
+    .select({ id: links.f_event_id })
+    .where(E.eq(links.f_session_id, id))
+    .orderBy("f_sequence")) {
+    eventIds.push(row.id);
+  }
   const refs: string[] = [];
-  for await (const row of table
-    .select({ id: table.f_attachment_id })
-    .where(E.eq(table.f_session_id, id))
-    .orderBy("f_event_seq")) {
-    refs.push(row.id);
+  for (const eventId of eventIds) {
+    for await (const row of table
+      .select({ id: table.f_attachment_id })
+      .where(E.eq(table.f_event_id, eventId))) {
+      refs.push(row.id);
+    }
   }
   return refs;
 }
@@ -145,7 +155,9 @@ describe("附件引用索引", () => {
     }
   });
 
-  test("删会话：索引行跟着会话一起走（孤儿回收也清悬空行）", async () => {
+  // 这是 A 类缺陷的判据：引用**按事件归属**，删会话不删事件行与桥接行，所以引用必须留着。
+  // 旧的「跟着会话一起走」口径会让「删父会话把子会话还在用的图从磁盘删掉」——不可恢复。
+  test("删会话：索引行**仍在**（引用按事件归属，事件行没被删）", async () => {
     const mounted = await mount();
     try {
       await appendEvents(mounted, "att-drop", [
@@ -153,9 +165,13 @@ describe("附件引用索引", () => {
       ]);
       expect(await refsOf(mounted, "att-drop")).toEqual([IMAGE.id]);
 
-      // 删除守卫要求已归档：这里直接走底层删除事务，判据是「索引行跟着会话没了」。
       await mounted.persistence.backend.transaction((tx) => tx.deleteSession(SessionId("att-drop")));
-      expect(await refsOf(mounted, "att-drop")).toEqual([]);
+
+      // 会话行没了，但事件行与桥接行还在（v4 的删除语义），引用当然也还在。
+      expect(await countAttachmentRefs(mounted.persistence.backend.database), "引用行保留").toBe(1);
+      // 悬空引用清理也不该动它：那个 event id 还有桥接行。
+      await mounted.persistence.backend.collectOrphans();
+      expect(await countAttachmentRefs(mounted.persistence.backend.database), "不是悬空引用").toBe(1);
     } finally {
       await mounted.dispose();
     }

@@ -45,6 +45,10 @@ export type SessionStoreFailure =
   | "SESSION_REPAIR_INVALID_ACTION"
   | "SESSION_ROWS_INVALID_PAGE"
   | "SESSION_USAGE_INVALID_RANGE"
+  // 有子会话还在借这段前缀（截断 / 整段重写被拒）：删掉尾巴会让它们的读面静默变短。
+  | "SESSION_PREFIX_IN_USE"
+  // 整理的前缀完整性断言：父的日志视图覆盖不了 `[0, upto_seq]`，继承行已保留。
+  | "SESSION_PREFIX_INCOMPLETE"
   // 库层：版本或身份对不上（这份库不是本构建认识的会话库）。
   | "SESSION_STORAGE_INCOMPATIBLE"
   // 编辑面：重放面不可用。

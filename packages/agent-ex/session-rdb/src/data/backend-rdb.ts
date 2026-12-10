@@ -31,10 +31,10 @@ import {
 } from "./store/stats-rebuild.ts";
 import { pruneWorkspaceDocuments } from "./store/workspace-documents.ts";
 import { deleteTurns, truncateTurns } from "./store/session-turns.ts";
-import { assertNoDanglingInheritance } from "./store/orphans.ts";
+import { assertPrefixComplete, inheritedChildrenOf } from "./store/prefix-completeness.ts";
+import { SessionStoreError } from "./errors.ts";
 import {
   deleteAttachmentRefsFrom,
-  deleteAttachmentRefsOf,
   pruneDanglingAttachmentRefs,
 } from "./store/attachments.ts";
 
@@ -97,7 +97,7 @@ export class RdbBackend implements Backend {
     // 统计里就多出一批永远算不进去的行。
     return await this.database.transaction(async (scoped) => {
       // 先判「有没有悬空继承」：有就 fail loud，一个事件都不删（判据见 `data/store/orphans.ts`）。
-      await assertNoDanglingInheritance(scoped, "collect");
+      await assertPrefixComplete(scoped, "collect");
       const removed = await collectOrphans(scoped);
       // 孤儿事件行没了，指向它们的附件引用也一起清（索引不跟着走就会永久拦住回收）。
       await pruneDanglingAttachmentRefs(scoped);
@@ -391,6 +391,22 @@ export class RdbBackend implements Backend {
     id: string,
     fromSequence: number,
   ): Promise<readonly string[]> {
+    // **有子会话继承这段区间就拒绝**（不是 warn）：截断把父的前缀砍掉之后，子会话读出来的行会静默变少；
+    // 下一次整理会把这个缺口抄成子会话自己的行并删掉继承行，缺口就**永久固化**了。
+    // 拒绝把损失挡在「造成它的那一步」，而不是留给整理去发现（那时证据已经被物化吃掉）。
+    const inherited = await inheritedChildrenOf(rdb, id, fromSequence);
+    if (inherited.length > 0) {
+      throw new SessionStoreError(
+        "SESSION_PREFIX_IN_USE",
+        "session " +
+          JSON.stringify(id) +
+          " cannot drop its tail from seq " +
+          String(fromSequence) +
+          ": " +
+          inherited.join(", ") +
+          " inherit its prefix up to a later seq (materialize or delete them first)",
+      );
+    }
     const links = sessionEvents.table(rdb);
     const rows = await links.delete(
       E.and(E.eq(links.f_session_id, id), E.gte(links.f_sequence, fromSequence)),
@@ -416,7 +432,6 @@ export class RdbBackend implements Backend {
   // 判据见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「删除：只删会话行，关联表留给整理」。
   async #deleteSession(rdb: Database, id: string): Promise<readonly string[]> {
     await deleteTurns(rdb, id);
-    await deleteAttachmentRefsOf(rdb, [id]);
     await this.#deleteSessionStatsRows(rdb, [id]);
     const table = sessions.table(rdb);
     await table.delete(E.eq(table.f_session_id, id));
@@ -433,7 +448,6 @@ export class RdbBackend implements Backend {
     for (const id of ids) {
       await deleteTurns(rdb, id);
     }
-    await deleteAttachmentRefsOf(rdb, ids);
     await this.#deleteSessionStatsRows(rdb, ids);
     const table = sessions.table(rdb);
     let deleted = 0;

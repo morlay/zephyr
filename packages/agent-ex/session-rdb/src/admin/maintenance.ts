@@ -10,7 +10,7 @@ import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
 import { referencedAttachmentIds } from "../data/store/attachments.ts";
 import { materializePrefix, pruneBridgeRows } from "../data/store/inheritance.ts";
 import { sessionInheritance } from "../data/entities/index.ts";
-import { assertNoDanglingInheritance } from "../data/store/orphans.ts";
+import { assertPrefixComplete } from "../data/store/prefix-completeness.ts";
 import { collectOrphanAttachments as collectOrphanAttachmentsOnDisk } from "../data/store/attachments-gc.ts";
 import { schemaMigrations } from "@morlay/zephyr-rdb";
 import { E } from "@morlay/zephyr-rdb";
@@ -383,7 +383,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
       const backend = deps.backend();
       const log = deps.logger();
       // 物化会产出空前缀（静默丢数据）的唯一前提是「父的桥接行缺失」：动手之前先判一次。
-      await assertNoDanglingInheritance(backend.database, "materialize");
+      await assertPrefixComplete(backend.database, "materialize");
 
       const rows = sessionInheritance.table(backend.database);
       const children: string[] = [];
