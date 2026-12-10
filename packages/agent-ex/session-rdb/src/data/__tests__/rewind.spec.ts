@@ -119,10 +119,12 @@ describe("就地截断（rewind）", () => {
       expect((await mounted.persistence.load(SessionId("rw-restore"))).events).toEqual(before.events);
 
       // 再截一次，然后写一条新事件：恢复必须被拒（否则就是半还原）。
-      await store.rewindSession("rw-restore", 3);
-      await mounted.persistence.append(SessionId("rw-restore"), [turnLog(3, 1)[0]!]);
+      // 切点是第二轮的起点（保留段尾部是 `turn/end`）：配平不动它，切点与配平后的保留长度同一个数。
+      const cut = await store.rewindSession("rw-restore", 6);
+      expect(cut.keptLength).toBe(6);
+      await mounted.persistence.append(SessionId("rw-restore"), [turnLog(6, 2)[0]!]);
       await expect(
-        store.rewindSession("rw-restore", 3, { restore: true }),
+        store.rewindSession("rw-restore", 6, { restore: true }),
       ).rejects.toMatchObject({ code: "SESSION_REWIND_TAKEN" });
     } finally {
       await mounted.dispose();

@@ -5,22 +5,12 @@
 // 客户端按码分派、不解析文案；排障时沿 cause 看库层那条（dbErrorOf 把 cause 统一折成 DbError）。
 import { classifyError, DbError, type DialectName } from "@morlay/zephyr-rdb";
 
-// 域码的形状在 `contract/session-failure.contract.ts`（最底层）：浏览器半的文案映射也要它，
-// 而浏览器半只许从 `./endpoint` 取。这里只转出，抛出方仍用这个类型。
+// 域码与它的错误类型都在 `contract/session-failure.contract.ts`（最底层）：浏览器半的文案映射也要码，
+// 端点面的切点计算（`endpoint/cut.ts`）是第二个抛出方，而它只许引 `contract`。这里只转出，抛出方仍用这个类型。
 export type { SessionStoreFailure } from "@morlay/session-rdb/contract";
+export { SessionStoreError } from "@morlay/session-rdb/contract";
 import type { SessionStoreFailure } from "@morlay/session-rdb/contract";
-
-// 一次失败的域语义：码是稳定面，message 只给人看，cause 是原因链（库层错误在里面）。
-export class SessionStoreError extends Error {
-  constructor(
-    readonly code: SessionStoreFailure,
-    message: string,
-    options?: { readonly cause?: unknown },
-  ) {
-    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
-    this.name = "SessionStoreError";
-  }
-}
+import { SessionStoreError } from "@morlay/session-rdb/contract";
 
 /**
  * 把捕获到的错误折成库层判定（DbError）：cause 统一成它，排障按 kind 判「能不能重试」。

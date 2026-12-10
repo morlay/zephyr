@@ -24,6 +24,7 @@
 export * from "./conversation-client.contract.ts";
 export { InputTriggersClient as InputTriggers } from "../input-triggers.contract.client.ts";
 export * from "./session-controller.contract.ts";
+export * from "./session-live-logs.contract.ts";
 export { UiConversationClient as UiConversation } from "../ui-conversation.contract.client.ts";
 export * from "./ui-session-status.contract.ts";
 export { UiSessionClient as UiSession } from "../ui-session.contract.client.ts";

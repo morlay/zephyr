@@ -141,6 +141,11 @@ export class SessionPersistenceRdb
     this.config = this.rowConfig;
     this.startPaths();
     this.installLiveRouting();
+    // 截断之后的两处收口都挂在门面上（数据面不认识投影水位、也不认识 agent）：
+    // ① 派生水位（投影 cell / token-meter）；② 活 agent 的 turn 游标——不复位它，重放那一轮会接着
+    // 被截掉的那一轮往下数（turn 跳号），上游按 turn 折叠的投影找不到它，界面就是「发出了但一直排队」。
+    this.onLiveTruncated = (session) => this.derivedStateRow?.resetLiveDerivedState(session);
+    this.onLiveTurnReset = (id, turn) => this.agents?.resetTurnCursor(String(id), turn);
   }
 
   async onDispose(): Promise<void> {

@@ -17,7 +17,14 @@ import type { RewindOutcome } from "@morlay/session-rdb/contract";
 export interface SessionRewindRequest {
   readonly sessionId: string;
   /** 保留 `[0, atSeq)`，软删 `[atSeq, head]`。**不含**切点（与 fork 的 `atSeq` 相反）。 */
-  readonly atSeq: number;
+  readonly atSeq?: number;
+  /**
+   * 撤回这条消息（消息自身的 seq，见 `MessageNode.seq`）。
+   *
+   * 给了它，切点、重放范围与闭合都由宿主从日志算（设计：编辑动作的切点与重放）；客户端不再算 `turnStartSeq`。
+   * 与 `atSeq` **恰好给一个**。
+   */
+  readonly eventSeq?: number;
   /** 恢复：把最近一批软删的行还回来（seq 已被新事件占用则拒绝）。 */
   readonly restore?: boolean;
 }
@@ -36,8 +43,12 @@ export type SessionRewindValue = RewindOutcome;
 export class SessionEditEndpoint {
   /**
    * 就地截断 / 恢复。
-   * @param request - 会话、切点与是否恢复。
-   * @returns 配平之后的保留条数与连带修剪的会话。
+   *
+   * 三种形态：`atSeq` 是裸截断（切点由调用方算），`eventSeq` 是撤回这条消息（切点、重放范围与闭合
+   * 由宿主从日志算，截断之后把后缀写回同一个会话），`restore` 是把最近一批软删的行还回来。
+   * `atSeq` 与 `eventSeq` 恰好给一个。
+   * @param request - 会话、切点（或目标消息）与是否恢复。
+   * @returns 配平之后的保留条数、连带修剪的会话、保留段最后一个 turn 与写回条数。
    */
   @RemoteMethod()
   async rewind(_request: SessionRewindRequest): Promise<RemoteResultWire<SessionRewindValue>> {

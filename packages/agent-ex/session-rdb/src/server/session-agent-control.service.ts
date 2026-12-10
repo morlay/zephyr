@@ -32,6 +32,28 @@ export class SessionAgentControlDefault extends SessionAgentControl {
   list(): readonly SessionAgentLike[] {
     return (this.directory?.list() ?? []).map(adapt);
   }
+
+  resetTurnCursor(id: string, turn: number): void {
+    const agent = this.directory?.get(SessionId(id));
+    if (agent === undefined) return;
+    resetTurnCursorOf(agent, turn);
+  }
+}
+
+/**
+ * 复位一个上游 `Agent` 的 turn 游标。
+ *
+ * 上游没把 `phase.lastTurn` 放上公开面（`Agent` 的对外类型只有 session / followup / cancel / whenIdle），
+ * 而 rewind 之后**必须**让它跟着日志走：这一格按记录读一次，写回去；形状不在就什么也不做（不是静默成功——
+ * 调用方只关心「有没有复位」，缺它时表现是重放那一轮 turn 跳号）。
+ * 旧分支的做法与此一致（`ui-conversation-message-actions/src/index.ts`）。
+ * @param agent - 上游 agent 实例。
+ * @param turn - 新的游标值。
+ */
+function resetTurnCursorOf(agent: Agent, turn: number): void {
+  const phase: unknown = Reflect.get(agent, "phase");
+  if (typeof phase !== "object" || phase === null) return;
+  Reflect.set(phase, "lastTurn", turn);
 }
 
 function adapt(agent: Agent): SessionAgentLike {

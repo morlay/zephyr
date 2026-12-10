@@ -60,9 +60,12 @@ export async function rewindSession(
     );
   }
 
-  // 配平：切点之后那段尾部窗口里悬空的 `step/start` 一并丢掉（口径见 `endpoint/balance.ts`）。
+  // 配平：保留前缀尾部悬空的 `step/start` 一并丢掉（口径见 `endpoint/balance.ts`）。
+  // 窗口是**前缀的尾部**（从切点往回扫到最近一个 `turn/end`，含），不是被删的那段：把被删那段交进去，
+  // `rewindKeepLength` 算的是 `rawKeepLength - types.length` 起的那一段，丢掉的条数会凭空多出来。
   const types: string[] = [];
-  for await (const row of bridgeRows(rdb, id, atSeq)) types.push(row.type);
+  for await (const row of prefixTailRows(rdb, id, atSeq)) types.push(row.type);
+  types.reverse();
   const keptLength = options.keepLength(types, atSeq);
   const now = options.now ?? Date.now();
   // **先取子会话清单，再软删**：`catalogChildrenOf` 只认活行（`f_deleted_at = 0`），先软删就查不到
@@ -152,8 +155,9 @@ export async function restoreRewind(rdb: Database, id: string, atSeq: number): P
   return { keptLength: head + 1, softDeletedEvents: 0, softDeletedSessions: [] };
 }
 
-// `atSeq` 之后的**活行**（按 seq 升序）：只取类型给配平用。
-async function* bridgeRows(
+// 切点之前的**活行**（按 seq 降序，只取类型给配平用）：扫到最近一个 `turn/end`（含）就停——
+// 这就是 `rewindKeepLength` 要求的窗口（「覆盖到最近一个 `turn/end` 或前缀开头」）。
+async function* prefixTailRows(
   rdb: Database,
   id: string,
   atSeq: number,
@@ -167,11 +171,12 @@ async function* bridgeRows(
       E.and(
         E.eq(links.f_session_id, id),
         E.eq(links.f_deleted_at, 0),
-        E.gte(links.f_sequence, atSeq),
+        E.lt(links.f_sequence, atSeq),
       ),
     )
-    .orderBy(links.f_sequence)) {
+    .orderBy(links.f_sequence, "desc")) {
     yield { type: row.type };
+    if (row.type === "turn/end") return;
   }
 }
 

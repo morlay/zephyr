@@ -47,6 +47,8 @@ export interface LiveRoutingDeps {
 export interface LiveHandle extends SessionHandle {
   enqueueLive(event: SessionEvent, reportBackgroundFailure: (error: unknown) => void): void;
   drainLive(): Promise<void>;
+  /** 把写水位截到 `newLength`（rewind 之后：句柄是第二份水位，库的 head 已经先复位了）。 */
+  truncateTo(newLength: number): void;
 }
 
 // 句柄面是**两套类型**（`SessionHandle` 与它的 live 子集）：tracker / 后端交回来的是宽的那一份，
@@ -148,6 +150,26 @@ export class LiveRouting {
         void ready.then(closeHandle, closeHandle);
       }),
     );
+  }
+
+  /**
+   * 截断某个会话的 live 记账（rewind 之后：库的 head 已经复位，这里把内存侧的写水位与缓冲对齐）。
+   *
+   * 没有写句柄时**不静默**：说明这条会话的落库路径还没建立（或已失败），水位没法复位——
+   * 那之后的写入会被当成「已经写过」，正是 `skipped seq` 的来源。
+   * @param id - 会话。
+   * @param newLength - 保留的事件条数。
+   */
+  truncate(id: SessionId, newLength: number): void {
+    this.buffers.set(id, []);
+    const handle = this.writerOf(id);
+    if (handle === undefined) {
+      this.deps.warn(
+        `session-rdb: rewind of live session "${id}" had no write handle; its 已写水位 was not reset`,
+      );
+      return;
+    }
+    handle.truncateTo(newLength);
   }
 
   async shutdown(): Promise<void> {
