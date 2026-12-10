@@ -465,7 +465,19 @@ export function shareRpcChannels(instance: unknown, logger: Logger): void {
             );
           } catch (error) {
             shared.entries.splice(shared.entries.indexOf(entry), 1);
-            throw error;
+            // 通道已被别人占着：**不抛**。抛出去是「整个 bundle 起不来」，而端点在那种形态下还有
+            // 另一条认领路径——dsh 的 web profile 自己装了上游 `api gateway`，它先 `intercept('/api')`，
+            // 然后按 SRC 标记认领我们 `@RemoteGroup` 的端点（见 `registerRemoteGroup` 与
+            // `src-markers.spec.ts`：dsh 里「能认领的只有上游 gateway 的 SRC 标记」）。
+            //
+            // 记一个 no-op 的 `dispose`，表示「这条通道我们管不了」：后面的注册只登记、不再重试装物理拦截器，
+            // 也就不会每个端点各抛一次。
+            shared.dispose = async (): Promise<void> => undefined;
+            logger.warn(
+              "rpc 拦截：%s 已被占用，本进程不认领（端点靠上游 gateway 的 SRC 标记）：%s",
+              channel,
+              error instanceof Error ? error.message : String(error),
+            );
           }
         }
         logger.info("rpc 拦截：%s", channel);
