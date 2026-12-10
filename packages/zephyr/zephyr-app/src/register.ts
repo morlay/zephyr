@@ -3,7 +3,7 @@
 // 声明在类上（组名 + 方法名），注册在这里（一次调用），所以服务端不必手写
 // `handlers.register("commands/list", …)` 这种字符串——名字只有一个 home：契约。
 import { tokenMetaOf } from "@morlay/zephyr";
-import { isObjectLike } from "@morlay/zephyr-app/contract";
+import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
 import type { RemoteHandlers } from "@morlay/zephyr-app/contract";
 import {
   remoteGroupNameOf,
@@ -86,6 +86,9 @@ interface UpstreamRemoteMethodMarker {
  * @param streams - 流式方法名（标记里要带 `mode: "stream"`）。
  */
 function markUpstreamSrc(instance: object, namespace: string, streams: ReadonlySet<string>): void {
+  // **幂等**：重扫 / 重复登记时不要把已经挂好的标记覆盖掉（`collectSrcClaims` 读的是它，
+  // 覆盖成空等于把这一组从认领表里删掉）。已有就原样留着——同一实例的组名不会变。
+  if (propertyOf(instance, "typertRemote") !== undefined) return;
   const serviceKey = tokenMetaOf(instance.constructor).name;
   Object.defineProperty(instance, "typertRemote", {
     value: Object.freeze({ service: instance, serviceKey, namespace }),
