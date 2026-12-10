@@ -79,6 +79,9 @@ export async function apply(ctx: Context, config?: Config): Promise<() => Promis
 // 全部关掉，由上面那些 rdb 行接管。行 id 是上游默认行的 id（装配清单里的键），不是我们的类名。
 export const rows = [
   { id: "session-persistence-jsonl", disabled: true },
+  // 上游换实现时的同一条行：现在没有这一行（`patch: entry not found` 只 warn 一条、不影响装配），
+  // 但一旦上游把默认持久化的 id 从 `-jsonl` 换成 `-sqlite`，这里已经先关了——否则两份持久化会同时在场。
+  { id: "session-persistence-sqlite", disabled: true },
   { id: "storage-json", disabled: true },
   { id: "session-query-sqlite", disabled: true },
   { id: "session-projection-cache", disabled: true },
