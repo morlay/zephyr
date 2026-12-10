@@ -18,7 +18,7 @@ import {
   recordOrganizeBatch,
   recordOrganizeStop,
 } from "../data/store/organize-runs.ts";
-import { sessionInheritance } from "../data/entities/index.ts";
+import { events, sessionEvents, sessionInheritance } from "../data/entities/index.ts";
 import { assertPrefixComplete } from "../data/store/prefix-completeness.ts";
 import { collectOrphanAttachments as collectOrphanAttachmentsOnDisk } from "../data/store/attachments-gc.ts";
 import { schemaMigrations } from "@morlay/zephyr-rdb";
@@ -129,7 +129,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
       if (row === undefined) {
         throw new SessionStoreError("SESSION_NOT_FOUND", "session " + id + " not found");
       }
-      if (row.fArchivedAt === null) {
+      // 未归档的会话默认删不掉（它可能还有内容）。**例外：一条 `turn/start` 都没有的会话是空会话**
+      // ——新建之后什么都没做的那个，删它没有内容可丢。这条是前端「切走时清空会话」的服务端兜底：
+      // 即使前端判错（比如它以为没发过消息），有回合的会话仍然被拒（错误码不变）。
+      if (row.fArchivedAt === null && (await this.hasTurns(sessionId))) {
         throw new SessionStoreError(
           "SESSION_NOT_ARCHIVED",
           "session " + id + " is not archived; only archived sessions can be deleted",
@@ -145,6 +148,26 @@ export function createMaintenance(deps: MaintenanceDeps) {
       deps.forgetLive(sessionId);
       const repair = await this.repairDeletedSession(sessionId, referenced);
       return { sessionId: String(sessionId), repair };
+    },
+
+    // 这个会话有没有回合（`turn/start`）：空会话的判据，与「有没有内容」同一件事。
+    async hasTurns(sessionId: Parameters<typeof deps.tracker.hasPending>[0]): Promise<boolean> {
+      const table = sessionEvents.table(deps.backend().database);
+      const eventsTable = events.table(deps.backend().database);
+      for await (const row of table
+        .select({ one: table.f_event_id })
+        .join(events, E.eq(eventsTable.f_event_id, table.f_event_id))
+        .where(
+          E.and(
+            E.eq(table.f_session_id, String(sessionId)),
+            E.eq(eventsTable.f_type, "turn/start"),
+          ),
+        )
+        .limit(1)) {
+        void row;
+        return true;
+      }
+      return false;
     },
 
     // 删除之后的重算：失败进 report（不吞掉，也不打断删除）。

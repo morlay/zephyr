@@ -3,7 +3,8 @@
 // 为什么句柄不算：整理停写靠维护门（进门已拒绝 pending、门挡住之后到达的写），闲置句柄既不构成并发写、
 // 也不该保护任何一行。孤儿 subagent 会话尤其没有「用户切回来」这回事——父已经不存在、它自己也不在列表里，
 // 按句柄跳过它，用户看到的就是「整理没清干净」（真机症状）。
-import { SessionId } from "@morlay/dsh-session/contract";
+import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";
+import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
@@ -189,5 +190,38 @@ describe("级联：父在同一次整理里被删，子同批走", () => {
     expect(await sessionRows(harness, "cascade-b")).toBe(0);
     expect(await sessionRows(harness, "cascade-c"), "孙会话同批删掉").toBe(0);
     expect(report.orphanSessions).toBeGreaterThanOrEqual(2);
+  });
+});
+describe("未归档的空会话可以删（前端「切走时清掉空会话」的服务端兜底）", () => {
+  test("未归档 + 一条 turn/start 都没有 → 删得掉", async () => {
+    const harness = await start();
+    // 空会话：只有 config 事件，没有回合（真机上「新建之后什么都没做」的那种）。
+    const handle = await harness.app.get(SessionPersistence).create(meta("empty-session", "/work"));
+    try {
+      await handle.append([
+        {
+          type: "permission/preset",
+          seq: SessionSeq(0),
+          time: 1,
+          data: { preset: "workspace-write" },
+        } satisfies SessionEvent,
+      ]);
+    } finally {
+    await handle.close();
+    }
+
+    await asRdbStore(harness.app.get(SessionPersistence)).deleteSession("empty-session");
+
+    expect(await sessionRows(harness, "empty-session"), "会话行没了").toBe(0);
+  });
+
+  test("未归档但**有回合** → 仍然 SESSION_NOT_ARCHIVED（错误码不变）", async () => {
+    const harness = await start();
+    await seedMain(harness, "has-turns");
+
+    await expect(
+      asRdbStore(harness.app.get(SessionPersistence)).deleteSession("has-turns"),
+    ).rejects.toMatchObject({ code: "SESSION_NOT_ARCHIVED" });
+    expect(await sessionRows(harness, "has-turns")).toBe(1);
   });
 });
