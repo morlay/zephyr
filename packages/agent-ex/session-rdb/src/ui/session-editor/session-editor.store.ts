@@ -27,7 +27,10 @@ import {
   type MessageContentBlock,
 } from "./session-editor.derive.ts";
 import type { SessionEditorFace } from "./session-editor.face.ts";
-import { createConversationStore } from "@deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts";
+import {
+  createConversationStore,
+  readConversationDraft,
+} from "@deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts";
 import { NS, type SessionEditorTranslate } from "./locales.ts";
 import { recordView } from "../shape.ts";
 
@@ -171,6 +174,24 @@ function pendingIdsOf(projections: unknown): string[] {
   return ids;
 }
 
+/**
+ * 目标会话的**持久草稿位**是不是空的 —— 与本文件里 `persistDraft` 的写口同一处。
+ *
+ * 「空」按语义内容判，不按长度：只敲了空白等于没写；带引用 / 引用的草稿是**有内容**的（用户贴了文件只是还没发）。
+ * 读口与写口放一处，是因为它们说的是同一件事（`dsh.conversation.<sessionId>` 那一格），分开写就会漂。
+ * @param sessionId - 目标会话。
+ * @returns 草稿位为空（含存储不可用读不出来）时 `true`。
+ */
+export function draftIsEmpty(sessionId: string): boolean {
+  // `readConversationDraft` 自己吞掉存储不可用与坏 JSON（给一份空文档），所以这里不套 try：
+  // 读不出草稿时按「空」处理，与上游「读不出就是没有草稿」的口径一致。
+  const draft = readConversationDraft(SessionId(sessionId));
+  return (
+    draft.text.trim() === "" &&
+    draft.references.length === 0 &&
+    (draft.quotes?.length ?? 0) === 0
+  );
+}
 @Injectable()
 export class SessionEditorStore {
   private readonly sessions = inject(SessionController);
