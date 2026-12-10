@@ -2,6 +2,7 @@
 
 状态：**未销账**——这是上游 `session/fork` 的形状（只切主会话日志前缀），我们这边也不改；真机上的症状是「fork 之后 subagent 全没了」。
 v4 处置：仍有效 —— v4 的 fork 仍只切主会话日志（写继承行），不派生 subagent 会话。
+v5 处置：**编辑 / 重试不再走 fork**（[ADR](../adrs/20261214-rewind走就地截断与软删.md)），所以这条债只剩「分叉」按钮 —— 就地截断不移动父会话，子代理的血缘天然还在。
 位置：上游 `vendor/deepseek-harness/packages/api/session-controller/src/commands.ts` 的 `fork`（只 `source.data.fork` + `agents.createFromData`，不写 `parentSession`、不碰 subagent 会话）；列表侧的归属读的是 `t_sessions.f_parent_session`（`packages/agent-ex/session-rdb/src/data/store/read-model.ts`）。
 
 **现象**
