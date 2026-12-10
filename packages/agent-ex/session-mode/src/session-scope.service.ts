@@ -46,13 +46,6 @@ const SKILL_TOOL_NAME = "skill";
 
 type Denial = "not-allowlisted" | "denylisted";
 
-// 两份工具名清单是不是同一套（不看顺序）：比长度 + 逐个在集合里。
-function sameNames(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false;
-  const seen = new Set(left);
-  return right.every((name) => seen.has(name));
-}
-
 const SKILL_REFUSAL = (skill: string, mode: string, denial: Denial): string =>
   denial === "denylisted"
     ? `${skill} 被「${mode}」的技能黑名单排除，加载它不会有结果；按当前模式可用的技能完成任务，或让用户切到别的模式。`
@@ -148,15 +141,12 @@ interface Applied {
   readonly definition: SessionScopeDefinition;
   // 这个会话的 agent 作用域：放行一组时要在同一层重算收窄（不再二次做边界 cast）。
   readonly scope: AgentScope;
-  // 收窄的那一份（`known` 会随注册项变化被重算，所以这里存 face 而不是它的快照）。
-  readonly face: ToolFace;
+  readonly known: readonly string[];
   readonly dispose: () => void;
 }
 
 interface ToolFace {
-  // 注册项的快照：**会变**（团队工具在成员资格变化之后才注册），所以不是 readonly——
-  // 每回合的 `agent/pre-step` 上比对一次，变了就按新的重装收窄（见 `refreshFace`）。
-  known: readonly string[];
+  readonly known: readonly string[];
   readonly baseDeny: ReadonlySet<string>;
   readonly groups: ReadonlyMap<string, readonly string[]>;
   disposeRestriction?: (() => void) | undefined;
@@ -182,6 +172,8 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
   private readonly activatedGroups = new WeakMap<Agent, Set<string>>();
 
   private readonly faces = new WeakMap<Agent, ToolFace>();
+
+  private readonly catalogs = new WeakMap<Agent, readonly ScopedToolEntry[]>();
 
   private row: Context | undefined;
 
@@ -224,9 +216,12 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (!definition.runtimeContext) {
       account.add(scope.systemPrompt.suppressRuntimeContext());
     }
-    // 注册项**只在需要时读一次**：目录是读时现算（`catalogOf`），这里这份是「这一刻的 known」，
-    // 之后注册项再变（团队工具按成员资格注册）由 `refreshFace` 在 pre-step 上比对重装。
-    const known = this.registrations.getAll(agent).map((tool) => tool.name);
+    const definitions = this.registrations.getAll(agent);
+    const known = definitions.map((tool) => tool.name);
+    this.catalogs.set(
+      agent,
+      definitions.map((tool) => ({ name: tool.name, description: tool.description ?? "" })),
+    );
     // 按需组默认不可见：设了白名单的模式不做按需（那些模式的意图本来就是"只留这几件"）。
     const groups =
       gate === undefined || gate.allow === undefined
@@ -282,11 +277,6 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
       scope.on(
         "agent/pre-step",
         async (_payload: unknown, next: () => Promise<PreStepDecision>) => {
-          // 注册项会变（团队工具在成员资格变化之后才注册）：变了就按新的 known 重装收窄。
-          // 判据是**名字集合**，不是长度（一个进一个出同样长度）；重装只改 deny 里「名字存在与否」那一层过滤。
-          // 为什么挂在 pre-step：上游 `Tools` 契约面没有「注册变化」事件（只有 register / restrict / get / getAll），
-          // 这里是每回合唯一的入口，且够快（一次 `getAll`）。
-          this.refreshFace(agent);
           const decision = await next();
           if (decision.kind !== "enter") return decision;
           const current = this.applied.get(agent);
@@ -305,7 +295,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
       skillGate,
       definition,
       scope,
-      face,
+      known,
       dispose: () => account.release(),
     });
   }
@@ -355,13 +345,8 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     return gate === undefined ? names : names.filter((tool) => denialOf(gate, tool) === undefined);
   }
 
-  // 目录**读时现算**：注册项会变（团队工具在成员资格变化之后才注册），快照会让面板永远漏那一套。
-  // 几百项、只在打开面板 / 读状态时算一次，不为它加缓存层（缓存过就是下一个同类 bug）。
   catalogOf(agent: Agent): readonly ScopedToolEntry[] {
-    return this.registrations.getAll(agent).map((tool) => ({
-      name: tool.name,
-      description: tool.description ?? "",
-    }));
+    return this.catalogs.get(agent) ?? [];
   }
 
   async skillCatalog(agent: Agent): Promise<readonly ScopedToolEntry[]> {
@@ -400,7 +385,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     // MCP server 的指令是一条 `mcp:<server>` section：整组工具都不可见时它也不该留着。
     if (name.startsWith("mcp:")) {
       const server = name.slice("mcp:".length);
-      return applied.face.known.some(
+      return applied.known.some(
         (tool) => tool.startsWith(`mcp__${server}__`) && denialOf(gate, tool) === undefined,
       );
     }
@@ -419,25 +404,6 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (!face.groups.has(ref) || activated.has(ref)) return;
     activated.add(ref);
     applied.gate = this.gateWithOnDemand(applied.baseGate, face, activated);
-    this.restrict(applied.scope, applied.baseGate, face, activated);
-  }
-
-  /**
-   * 注册项变了就按新的 `known` 重装收窄。
-   *
-   * 不变的情况是绝大多数（每次 pre-step 只多一次 `getAll`），变了才调 `restrict`——所以这条每回合检查是便宜的。
-   * @param agent - 这一步的会话。
-   */
-  private refreshFace(agent: Agent): void {
-    const applied = this.applied.get(agent);
-    const face = this.faces.get(agent);
-    if (applied === undefined || face === undefined) return;
-    const activated = this.activatedGroups.get(agent);
-    if (activated === undefined) return;
-    const next = this.registrations.getAll(agent).map((tool) => tool.name);
-    if (sameNames(next, face.known)) return;
-    face.known = next;
-    // 传 `baseGate` 而不是 `applied.gate`：按需组的放行由 `activated` 单独表达（与 `activateGroup` 同口径）。
     this.restrict(applied.scope, applied.baseGate, face, activated);
   }
 
