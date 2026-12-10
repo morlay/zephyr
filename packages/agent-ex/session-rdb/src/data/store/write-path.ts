@@ -104,17 +104,19 @@ export function createWritePath(deps: WritePathDeps) {
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
         // 切点只读回合表：父前缀覆盖到的最后一个完整闭合回合（前缀切在回合中间时，就是它之前的一回合）。
         const uptoTurn = (await readTurnCut(scoped, source.sessionId, uptoSeq)) ?? 0;
+        // 锚点：切点那一行的事件 id。沿父会话的**日志视图**找（多级 fork 时它可能来自更上一层的段），
+        // 同时写进继承行——只记 seq 的话，父被截断后同一 seq 换成别的事件，子会话的前缀会静默变成别的内容。
+        const anchor = await bridgeAtSeq(scoped, source.sessionId, uptoSeq);
         await writeInheritance(scoped, {
           sessionId: meta.id,
           parentSessionId: source.sessionId,
           uptoTurn,
           uptoSeq,
+          uptoEventId: anchor?.fEventId ?? "",
           mode: "fork",
           createdAt: meta.createdAt,
         });
         await copyTurnPrefix(scoped, source.sessionId, uptoSeq, meta.id);
-        // 锚点：切点那一行的事件 id。沿父会话自己的段找（多级 fork 时它可能来自更上一层的段）。
-        const anchor = await bridgeAtSeq(scoped, source.sessionId, uptoSeq);
         const appended = await appendEventTail(tx, meta, events, {
           parentId: anchor?.fEventId ?? "",
           nextSeq: source.length,

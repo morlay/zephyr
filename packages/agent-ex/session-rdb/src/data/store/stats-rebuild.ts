@@ -35,6 +35,7 @@ export async function rebuildSessionStats(database: Database, id: string): Promi
   const scope = logScopeCondition(await logSegmentsOf(database, id), {
     session: links.f_session_id,
     seq: links.f_sequence,
+    deletedAt: links.f_deleted_at,
   });
 
   // 归属列写**这个会话**（常量绑定）：前缀那些行的 `f_session_id` 是父会话的，照抄会把账记到父头上。

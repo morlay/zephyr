@@ -7,6 +7,7 @@ import {
   createIndexSql,
   createTableSql,
   fragment,
+  shapeReader,
   type Database,
   type TableDef,
 } from "@morlay/zephyr-rdb";
@@ -28,8 +29,12 @@ export async function rebuildTable(
   // 建表语句按定义生成，只把表名换成暂存名（列、唯一约束都在里面）。
   const createSql = createTableSql(dialect, table).replace(`"${name}"`, `"${staged}"`);
   await database.run(fragment(createSql));
-  const columns = Object.keys(table.columns).map((column) => `"${column}"`);
-  const sources = columns.map((column) => options.selectOf?.(column.slice(1, -1)) ?? column);
+  // **只搬旧表里真有的列**：定义里新增的列（例如 `f_deleted_at`）由新表的 DEFAULT 补，
+  // 否则「按定义列清单去 SELECT 旧表」会报 `no such column`（老库 / 老形状的用例都会踩）。
+  const shape = await database.dialect.readShape(shapeReader(database), name, database.schema);
+  const present = Object.keys(table.columns).filter((column) => shape?.columns.has(column) !== false);
+  const columns = present.map((column) => `"${column}"`);
+  const sources = present.map((column) => options.selectOf?.(column) ?? `"${column}"`);
   await database.run(
     fragment(
       `INSERT INTO "${staged}" (${columns.join(", ")}) SELECT ${sources.join(", ")} FROM "${name}"`,
@@ -51,6 +56,9 @@ export async function rebuildTable(
 export async function ensureIndexes(database: Database, table: TableDef): Promise<void> {
   const dialect = database.dialect;
   for (const [indexName, index] of Object.entries(table.indexes ?? {})) {
-    await database.run(fragment(createIndexSql(dialect, table, indexName, index, true)));
+    // **`unique` 恒为 `false`**：这里保证的是「表定义里那些普通索引都在」，唯一性由表定义的 UNIQUE 约束负责。
+    // 传 `true` 会把 `idx_*` 建成 `CREATE UNIQUE INDEX`——而 fork 的前缀共享正是多个会话引用同一个
+    // `f_event_id`，一插第二条就撞。
+    await database.run(fragment(createIndexSql(dialect, table, indexName, index, false)));
   }
 }

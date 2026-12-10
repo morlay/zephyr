@@ -15,6 +15,9 @@ export const sessionInheritance = defineTable({
     f_upto_turn: { type: "integer", notNull: true },
     // 读路径边界（含）：前缀的最后一行 seq；本会话自己的行从这个 seq 之后开始。
     f_upto_seq: { type: "integer", notNull: true },
+    // 切点那一行的**事件 id**：只记 seq 的话，父被截断后从同一 seq 重新写，子会话借的前缀会静默换成别的内容。
+    // 老库加 NOT NULL 列必须有 default（回填见迁移 `20261214-rewind-soft-delete`）。
+    f_upto_event_id: { type: "text", notNull: true, default: "" },
     // fork | edit | retry：派生动作的种类（写入口给，读路径不看）。
     f_mode: { type: "text", notNull: true },
     f_created_at: { type: "bigint", notNull: true },

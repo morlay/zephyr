@@ -59,7 +59,14 @@ export async function readPrevBridge(
   const links = sessionEvents.table(rdb);
   for await (const row of links
     .select({ fEventId: links.f_event_id, fSequence: links.f_sequence })
-    .where(E.and(E.eq(links.f_session_id, id), E.eq(links.f_sequence, sequence)))
+    // 软删行不算这个 seq 上的那一行（rewind 后 head 复位会指到墓碑上）。
+    .where(
+      E.and(
+        E.eq(links.f_session_id, id),
+        E.eq(links.f_sequence, sequence),
+        E.eq(links.f_deleted_at, 0),
+      ),
+    )
     .limit(1)) {
     return row;
   }
@@ -85,7 +92,14 @@ export async function readLatestTitleEvent(
       fData: eventsTable.f_data,
     })
     .join(events, E.eq(eventsTable.f_event_id, links.f_event_id))
-    .where(E.and(E.eq(links.f_session_id, id), E.eq(eventsTable.f_type, "session/title")))
+    // 只认活行：撤回之后「未来那条」标题不该还在。
+    .where(
+      E.and(
+        E.eq(links.f_session_id, id),
+        E.eq(links.f_deleted_at, 0),
+        E.eq(eventsTable.f_type, "session/title"),
+      ),
+    )
     .orderBy("f_sequence", "desc")
     .limit(1)) {
     // `f_created_at` 的列类型是 bigint：与读面同一口径收回 number（毫秒时间都在安全整数范围内）。

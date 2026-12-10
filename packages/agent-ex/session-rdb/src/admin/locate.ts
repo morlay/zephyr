@@ -122,6 +122,8 @@ export async function locateSessionEvents(
   const eventTable = events.table(rdb);
   const conditions: Condition[] = [
     E.eq(links.f_session_id, sessionId),
+    // 只搜活行：撤回掉的消息不该被搜到。
+    E.eq(links.f_deleted_at, 0),
     gte(links.f_sequence, window.fromSeq),
     lte(links.f_sequence, window.toSeq),
   ];

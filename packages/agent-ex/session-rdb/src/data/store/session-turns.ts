@@ -226,6 +226,8 @@ async function turnEdgesInLog(rdb: Database, id: string): Promise<TurnEdge[]> {
     .where(
       E.and(
         E.eq(links.f_session_id, id),
+        // 软删行不算：被 rewind 撤掉的回合不该进回合表（否则 fork 切点会错）。
+        E.eq(links.f_deleted_at, 0),
         E.inList(eventsTable.f_type, ["turn/start", "turn/end"]),
       ),
     )
