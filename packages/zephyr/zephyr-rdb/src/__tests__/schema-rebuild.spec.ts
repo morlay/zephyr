@@ -6,6 +6,7 @@ import {
   fragment,
   openDatabase,
   planSchema,
+  rebuildStatements,
   shapeReader,
   wrapDatabase,
   type Database,
@@ -533,5 +534,60 @@ describe("重建那一轮的锁等待", () => {
     } finally {
       await database.close();
     }
+  });
+});
+// 「显式点名重建」的口子：判定留在业务侧（`parent-session-not-null` / `drop-foreign-keys`），语句生成与两方言的
+// 等价路径留在这里。`selectOf` 是「搬数据时把老值折一下」的唯一一位。
+describe("显式点名重建：rebuildStatements 的 selectOf", () => {
+  const sqlite = createDialect("sqlite");
+  const table = defineTable({
+    name: "t_pairs",
+    columns: {
+      f_id: { type: "serial", primaryKey: true },
+      f_a: { type: "text", notNull: true },
+      f_b: { type: "text", notNull: true },
+      f_c: { type: "text", notNull: true },
+    },
+    uniques: { uq_pairs: { columns: ["f_a", "f_b", "f_c"] } },
+  });
+  const shape: TableShape = {
+    columns: new Set(["f_id", "f_a", "f_b", "f_c"]),
+    indexes: new Set(["sqlite_autoindex_t_pairs_1"]),
+    indexShapes: new Map([
+      [
+        "sqlite_autoindex_t_pairs_1",
+        { columns: ["f_a", "f_b"], unique: true, origin: "constraint" },
+      ],
+    ]),
+  };
+
+  test("缺省：源表达式就是同名列", () => {
+    const statements = rebuildStatements(sqlite, table, shape);
+    expect(statements[1]).toBe(
+      'INSERT INTO "t_pairs__rebuild" ("f_id", "f_a", "f_b", "f_c") SELECT "f_id", "f_a", "f_b", "f_c" FROM "t_pairs"',
+    );
+  });
+
+  test("selectOf 换掉某一列的源表达式", () => {
+    const statements = rebuildStatements(sqlite, table, shape, {
+      selectOf: (column) => (column === "f_b" ? `COALESCE("f_b", '')` : sqlite.quote(column)),
+    });
+    expect(statements[1]).toContain(`SELECT "f_id", "f_a", COALESCE("f_b", ''), "f_c"`);
+  });
+
+  test("PostgreSQL：外键在重建时一并摘掉；不搬数据所以不认 selectOf", () => {
+    const statements = rebuildStatements(
+      createDialect("postgres"),
+      table,
+      { ...shape, foreignKeys: ["fk_pairs_a"] },
+      { schema: "dsh_test", selectOf: () => "never" },
+    );
+    expect(statements).toContain(
+      'ALTER TABLE "dsh_test"."t_pairs" DROP CONSTRAINT IF EXISTS "fk_pairs_a"',
+    );
+    expect(
+      statements.some((text) => text.startsWith("INSERT INTO")),
+      "PG 那条分支不搬数据",
+    ).toBe(false);
   });
 });

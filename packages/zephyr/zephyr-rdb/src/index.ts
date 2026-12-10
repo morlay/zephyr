@@ -104,7 +104,9 @@ export {
 export {
   ensureSchema,
   planSchema,
+  rebuildTable,
   type EnsureSchemaOptions,
+  type RebuildTableOptions,
   type SchemaChange,
   type SchemaDrift,
   type SchemaDriftKind,
@@ -135,6 +137,7 @@ export {
   dropConstraintSql,
   dropIndexSql,
 } from "./dialect.ts";
+export { rebuildStatements, type RebuildOptions } from "./rebuild.ts";
 // 表达式/条件：业务侧用 `E.eq(table.f_id, id)` 这样写。
 export * as E from "./expr.ts";
 export {

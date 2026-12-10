@@ -208,6 +208,24 @@ PostgreSQL 不需要这条：它的等待由锁与隔离级别管。
 `ensureSchema(database, catalog, { allowDestructive: true })`，否则只报一条 `fix: "manual"` 的漂移
 ——「升级不丢数据」不能因为重建从后门破了。
 
+### 显式点名重建（`rebuildTable`）
+
+自动判只认「唯一约束改列」这一种它**能确凿判出来**的形状。改列可空性、摘历史外键这类差异各带方言细节
+（PostgreSQL 改列要先洗数据、SQLite 只能整表重写），`planSchema` 把它们报成 `manual`，由调用方**显式点名**：
+
+```ts
+import { rebuildTable } from "@morlay/zephyr-rdb";
+
+// 按定义重写这张表（两方言各自的等价路径都在这一层）。`selectOf` 只 SQLite 生效：
+// 它是「搬数据时把老值折一下」的唯一一位（NULL → 空串）。
+await rebuildTable(database, sessions, {
+  selectOf: (column) => (column === "f_parent_session" ? `COALESCE("f_parent_session", '')` : `"${column}"`),
+});
+```
+
+`rebuildStatements(dialect, table, shape, options)` 是同一件事的纯函数版本（不连库，用例直接断言语句文本）。
+两者都**不包事务**：调用方按自己的边界来（迁移本来就在事务里）。
+
 ## 表达式（`E`）
 
 条件：`E.eq` / `E.ne` / `E.like` / `E.inList` / `E.isNull` / `E.always` / `E.inSubquery` / `E.exists` /

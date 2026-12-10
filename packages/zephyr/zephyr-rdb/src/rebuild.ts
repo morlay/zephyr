@@ -24,6 +24,10 @@ export interface RebuildOptions {
   readonly schema?: string;
   // 库里现有的表名：暂存表名要避开它们（同一个库里的两张表同时重建也不撞名）。
   readonly tables?: readonly string[];
+  // 逐列搬运表达式：`selectOf(column)` 给这一列在 `INSERT … SELECT` 里的**源**表达式，缺省是带引号的列名。
+  // 它是「重建时顺便把老值折一下」的唯一口子（例如 `COALESCE("f_parent_session", '')`）。
+  // **只 SQLite 生效**：PostgreSQL 那条分支不搬数据（原地改约束），没有这一步，硬塞进来就是装作支持。
+  readonly selectOf?: (column: string) => string;
 }
 
 /**
@@ -72,10 +76,12 @@ function sqliteRebuildStatements(
     );
   }
   const columns = shared.map((column) => dialect.quote(column)).join(", ");
+  // 源表达式可以逐列替换（老值要折一下时用），缺省就是同名列。
+  const sources = shared.map((column) => options.selectOf?.(column) ?? dialect.quote(column));
   return [
     // 建表语句按定义生成，只把表名换成暂存名（列、主键、唯一约束、CHECK 都在里面）。
     createTableSql(dialect, { ...table, name: staged }, options.schema),
-    `INSERT INTO ${next} (${columns}) SELECT ${columns} FROM ${current}`,
+    `INSERT INTO ${next} (${columns}) SELECT ${sources.join(", ")} FROM ${current}`,
     `DROP TABLE ${current}`,
     `ALTER TABLE ${next} RENAME TO ${dialect.quote(table.name)}`,
     // 索引随旧表一起没了：按定义重建。**`unique` 恒为 `false`**——唯一性由表定义的 UNIQUE 约束负责，
@@ -104,6 +110,12 @@ function postgresRebuildStatements(
     dropped.add(name);
     statements.push(dropIndexSql(dialect, name, options.schema));
   };
+  // ⓪ 库里的外键：本层不生成（`defineTable` 拒绝 `references`），历史库带着它重建一次就摘掉。
+  // SQLite 那条分支靠整表重写天然摘掉；这里要显式删约束（名字是 `pg_constraint` 给的）。
+  for (const name of shape.foreignKeys ?? []) {
+    dropped.add(name);
+    statements.push(dropConstraintSql(dialect, table.name, name, options.schema));
+  }
   // ① 按定义不该留下的唯一约束 / 唯一索引（等价的那条留着，不动）。
   for (const [name, actual] of indexShapes) {
     if (!actual.unique || keepUnique(actual.columns)) continue;
