@@ -13,6 +13,7 @@ import type { Backend } from "../backend.ts";
 import { recordView } from "../record.ts";
 import { catalog, persistenceState, storageUnits } from "../entities/index.ts";
 import { isDomainTableName } from "../entities/v3/storage-records.ts";
+import { dropLegacyAttachmentRefs } from "./attachment-refs-by-event.ts";
 import { applicationIdOfFingerprint, classifyStoredApplicationId } from "./identity.ts";
 import { sessionMigrations } from "./migrations.ts";
 import { createReadModel } from "./read-model.ts";
@@ -120,6 +121,12 @@ export async function openRdbBackend(config: BackendConfig): Promise<Backend> {
     await inWrite(async (scoped) => {
       // 库身份是事务的第一步：初始化失败时连身份戳也不留在库里。
       await claimLibrary(scoped, config);
+      // **必须先于 `runMigrations`**：它的第一个动作是结构对齐，而 `t_attachment_refs` 换过归属形状——
+      // 给旧表加 `f_event_id NOT NULL` 既没有合法默认值，旧库里同一附件又被多条事件引用（加完列立即撞唯一索引）。
+      // 老形状就整表删掉（派生数据），新表交给结构对齐建，回填在迁移里做。
+      if (await dropLegacyAttachmentRefs(scoped)) {
+        config.warn?.("session-rdb: 附件引用索引改为按事件归属，旧表已删除，稍后按事件回填");
+      }
       // 结构对齐由 `runMigrations` 自己做（它还多管迁移账本）：这里只取它交回的漂移。
       const { drift } = await runMigrations(scoped, {
         catalog,
