@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-attachment",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "private": false,
   "description": "附件存储后端：会话里的图片与文件在此落盘、回读，存储根跟随 DSH_HOME 与配置。",
   "files": [

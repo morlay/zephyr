@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-skill",
-  "version": "0.2.0-alpha.1",
+  "version": "0.2.0-alpha.2",
   "private": false,
   "description": "技能注册表与文件系统技能来源：把「技能」变成可被发现、可注入目录的一等对象。",
   "files": [
