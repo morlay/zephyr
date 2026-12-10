@@ -1,70 +1,29 @@
-// **撤回的全链路**：happy-dom 里真点「编辑」→「撤回并编辑」→ store → 三个上游 remote（空前缀走
-// `session/create`，再 `session/prompt` + `workspace/archiveSession`）→ 真会话库。
+// **撤回的全链路**：happy-dom 里真点「编辑」→「撤回并编辑」→ store → `sessionEdit/rewind` → 真会话库。
 //
-// 判据全部**读库**：父会话一条不动（旧实现会把日志截到边界）、子会话是**全新的空会话**（不含要撤的那条）、
-// 重放进去的是草稿。
+// 判据全部**读库**：父会话**被就地截断**到该轮 `turn/start` 之前（不再派生新会话）、原文回到同一个会话的
+// 输入框、且**不重放**（原文只该在草稿里有一份）。
 import { SessionData, SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { fireEvent, screen } from "@testing-library/react";
 import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { RemoteClient } from "@morlay/zephyr-app/ui";
-import { remoteMethodOf } from "@morlay/zephyr-app/ui";
 import { startClient, type Client } from "../../../__tests__/support/e2e-client.ts";
-import {
-  pendingTextsOf,
-  queueOf,
-  startHost,
-  userTextsOf,
-  type Host,
-} from "../../../__tests__/support/e2e-host.ts";
+import { queueOf, startHost, userTextsOf, type Host } from "../../../__tests__/support/e2e-host.ts";
 import { nodeOf, renderUserMessage } from "../../../__tests__/support/e2e-render.tsx";
 import { waitFor } from "../../../__tests__/support/wait.ts";
-import { inboxTurnLog, meta, turnLog } from "@morlay/dsh-session/testing";
+import { meta, turnLog } from "@morlay/dsh-session/testing";
 
 // 三个闭合回合，每回合 6 条事件（turn/start … turn/end）。
 function threeTurnLog() {
   return [...turnLog(0, 1), ...turnLog(6, 2), ...turnLog(12, 3)];
 }
 
-// 两个回合的**生产形状**（每回合 8 条，含入队 / 领取两条 splice）：撤回的第二条消息走 `fork`。
-function inboxShapedLog() {
-  return [...inboxTurnLog(0, 1), ...inboxTurnLog(8, 2)];
-}
 
 // 库里的日志是 `SessionEvent`：`seq` 本来就带着品牌类型，直接读即可（不再断言一次）。
 const seqsOf = (events: readonly SessionEvent[]): number[] => events.map((event) => event.seq);
 
-interface Inserted {
-  readonly content?: readonly { readonly type?: string; readonly text?: string }[];
-  readonly source?: { readonly kind?: string; readonly rpcId?: string };
-}
-
-// 事件按 `type` 收窄之后 `data.inserted` 就是真类型（上游那条事件的载荷），不需要再断言形状。
-function insertedOf(events: readonly SessionEvent[]): readonly Inserted[] {
-  return events.flatMap((event) =>
-    event.type !== "agent/inbox/spliced" ? [] : (event.data.inserted ?? []),
-  );
-}
-
-const textOf = (message: Inserted | undefined): string =>
-  (message?.content ?? []).map((block) => block.text ?? "").join("");
-
-// live 写路径是异步批量：读库前先把所有 live 会话的缓冲排空。
+// 把 live 会话的缓冲排空，再从库里读（live 写路径是异步批量，读库前必须先 flush）。
 async function flushAll(host: Host): Promise<void> {
   for (const live of host.ctx.sessions.list()) await host.ctx.sessions.flush(live);
-}
-
-// 派生出来的那个会话（排除父会话）：id 由服务端铸，只能从库里找。
-async function childIdOf(host: Host, parentId: string): Promise<string> {
-  const listed = await waitFor(
-    async () => {
-      await flushAll(host);
-      return await host.persistence.list();
-    },
-    (current) => current.some((row) => String(row.header.id) !== parentId),
-    "撤回没有在库里落下子会话",
-  );
-  return String(listed.find((row) => String(row.header.id) !== parentId)?.header.id);
 }
 
 async function boot(
@@ -83,117 +42,70 @@ async function boot(
   return { host, client };
 }
 
-describe("撤回：点编辑 → 撤回并编辑", () => {
-  test("父会话一条不动、子会话是全新的空会话、重放的是草稿", { timeout: 90_000 }, async () => {
+describe("撤回：点编辑 → 撤回并编辑（就地截断，不再派生会话）", () => {
+  test("父会话被截断到该轮 turn/start、原文回到**同一个**会话的输入框、不重放", {
+    timeout: 90_000,
+  }, async () => {
     const parentId = "recall-target";
     const { host, client } = await boot(parentId);
     const before = await host.eventsOf(parentId);
-    // 三轮（seq 0..17）+ 上游补的一条 session/end-seed（seq 18）。
+    // 三轮（seq 0..17）+ 上游补的一条 `session/end-seed`（seq 18）。
     expect(seqsOf(before)).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
     ]);
-
-    // 基线：派生**之前**父会话的排队区是空的（冷会话没有 inbox，或 inbox 里没有 `next-turn` —— 两者都算空）。
+    // 基线：截断之前排队区是空的。
     expect(queueOf(host, parentId) ?? []).toEqual([]);
 
-    // 撤**第一条**消息：它的轮起点就是 seq 0，所以是空前缀（走 create，全新会话）。
+    // 撤**第一条**消息：该轮 `turn/start` 就是 seq 0 → `atSeq = 0`（rewind 的合法值，不是「走 create」）。
     renderUserMessage({ node: nodeOf(before, 2), face: client.store.faceOf(parentId) });
     fireEvent.click(screen.getByLabelText("编辑"));
     fireEvent.click(screen.getByText("撤回并编辑"));
 
-    // ① 子会话在库里。
-    const childId = await childIdOf(host, parentId);
-    expect(childId).not.toBe(parentId);
+    // 动作是异步的（点确认只发起）：等库里那段真的空了再断言，别读在半路。
+    await waitFor(
+      async () => {
+        await flushAll(host);
+        return seqsOf(await host.eventsOf(parentId));
+      },
+      (seqs) => seqs.length === 0,
+      "整段被软删（atSeq = 0）",
+    );
     await flushAll(host);
-    const child = await host.eventsOf(childId);
+    const after = await host.eventsOf(parentId);
 
-    // ② 父会话一条不动：撤回不再就地截断（旧实现会把日志截到第一个回合的 turn/end）。
-    expect(seqsOf(await host.eventsOf(parentId))).toEqual(seqsOf(before));
-
-    // ③ **不重放**：原文只回输入框。重放它会让子会话里变成「原文 + 改后」两条。
-    expect(insertedOf(child)).toEqual([]);
-    // 当前会话已经切到子会话（用户的战场在新会话里）。
-    expect(client.composer.opened.at(-1)).toBe(childId);
-    // **顺序**：先切到子会话、再归档源会话。反过来 `archiveSession` 会对当前主视图调 `clearMain()`，
-    // 用户看到的是「父会话消失 -> 空态 -> 子会话出现」。
-    expect(client.composer.trace).toEqual([`open:${childId}`, `archive:${parentId}`]);
-
-    // ④ **派生之后，两个会话的排队区都该空**：撤回的 `replay` 恒为 `[]`，一条 prompt 都不发；
-    // 父会话也不再接任何输入。这条判据一次抓住「排队区里有东西」，无论它从哪一路来。
-    expect(queueOf(host, parentId) ?? [], "父会话的排队区该空").toEqual([]);
-    expect(queueOf(host, childId), "子会话的排队区该空").toEqual([]);
-
-    // 全新会话：空前缀走 `create`，所以**继承 0 条**（父会话那些轮一条都不在）；插入也是 0 条（不重放）。
-    // 合成一条：库里 `user/message` 的总数为 0 —— 要撤的那条原文**只在草稿里**，一次都不出现。
-    // （这条是 retry 那边「双条判据」的反面：同一套「继承 + 插入」模型，这边两个分量都该是 0。）
-    expect(userTextsOf(child), "子会话里一条 user/message 都不该有").toEqual([]);
-
-    // 草稿回填到**子会话**的输入框（与重放的是同一份文本）；父会话那一格一条不动。
-    expect(client.composer.drafts).toEqual([{ sessionId: childId, text: "turn 1 input" }]);
-    expect(client.composer.drafts.filter((entry) => entry.sessionId === parentId)).toEqual([]);
-
-    // ③ 在子会话里改完发送：子会话里**只有**改后的那条（若 recall 重放了原文，这里会是两条）。
-    // 方法按名字从动态面上取（`remoteMethodOf`：缺了当场抛），入参是这条 remote 自己声明的形状。
-    const prompt = remoteMethodOf(client.app.get(RemoteClient), "session", "prompt");
-    await prompt({
-      requestId: "edited-send",
-      sessionId: SessionId(childId),
-      mode: "queue",
-      content: [{ type: "text", text: "改后的内容" }],
-    });
-    await flushAll(host);
-    const afterSend = await host.eventsOf(childId);
-    expect(insertedOf(afterSend).map(textOf)).toEqual(["改后的内容"]);
-
-    // 归档失败（装配里没挂 workspace 组）也不报失败：动作仍是生效的。
+    // ① 就地截断：整段都被撤掉（切点 0），日志里一条旧事件都不剩。
+    expect(client.store.faceOf(parentId).lastFailure(), "动作没报失败").toBeUndefined();
+    expect(seqsOf(after), "撤到第一轮之前 = 整段被撤").toEqual([]);
+    // ② 没有派生会话：目录里还是那一行。
+    const listed = await host.persistence.list();
+    expect(listed.map((row) => String(row.header.id)), "不再派生新会话").toEqual([parentId]);
+    // ③ **不重放**：原文只回输入框（重放会让同一份内容在日志与草稿里各有一份）。
+    expect(userTextsOf(after)).toEqual([]);
+    // ④ 草稿回填到**同一个**会话的输入框。
+    expect(client.composer.drafts).toEqual([{ sessionId: parentId, text: "turn 1 input" }]);
+    // ⑤ 队列里没有指向墓碑的项（截断之后没有任何待发残留）。
+    expect(queueOf(host, parentId) ?? [], "排队区该空").toEqual([]);
+    // ⑥ 这次是成功的，行上不该有 alert。
     expect(screen.queryByRole("alert")).toBeNull();
   });
-  test("撤回第二轮（走 fork）：子会话不继承源会话的待发输入", { timeout: 90_000 }, async () => {
-    const parentId = "recall-inbox";
-    const { host, client } = await boot(parentId, inboxShapedLog());
+});
+// 二分用：**绕开渲染面**直接调 face，把「按钮门槛 / 传参」与「数据面 atSeq = 0」分开。
+describe("撤回第一条（绕开 UI，直接调 face）", () => {
+  test("face.recall 直接把日志截到 0（atSeq = 0 的数据面路径）", {
+    timeout: 90_000,
+  }, async () => {
+    const parentId = "recall-direct";
+    const { host, client } = await boot(parentId);
     const before = await host.eventsOf(parentId);
-    // 两轮各 8 条（0..15）+ 上游补的一条 session/end-seed（16）。
-    expect(seqsOf(before)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-    // 基线：两条输入都被领取过，源会话的排队区是空的。
-    expect(pendingTextsOf(before)).toEqual([]);
+    expect(seqsOf(before)).toHaveLength(19);
 
-    // 撤**第二轮**的消息（seq 12）：它的轮起点是 seq 9，切点 = 8 —— 就是那条**入队**事件本身
-    // （`atSeq` 含切点），而**领取**在 `turn/start` 之后的 seq 10。
-    renderUserMessage({ node: nodeOf(before, 12), face: client.store.faceOf(parentId) });
-    fireEvent.click(screen.getByLabelText("编辑"));
-    fireEvent.click(screen.getByText("撤回并编辑"));
+    const face = client.store.faceOf(parentId);
+    const ok = await face.recall(["turn 1 input"], 0);
+    expect(ok, "动作报生效，失败码：" + JSON.stringify(face.lastFailure())).toBe(true);
 
-    const childId = await childIdOf(host, parentId);
     await flushAll(host);
-    const child = await host.eventsOf(childId);
-
-    // ① 判据（本包能判的那一半，且**不依赖活 agent**）：子会话的 inbox 折叠必须空。
-    //    入队 / 领取是一对；只继承入队的子会话会**凭空多出一条待发输入** —— 它既显示在
-    //    QueueDock 上（输入框上方那条），也会在下一次唤醒时真的发给模型。
-    expect(pendingTextsOf(child), "子会话的排队区该空（派生不该继承待发输入）").toEqual([]);
-    // 同一个事实的活会话面：fork 出来的子会话是活的，它的 inbox 就是这条折叠。
-    expect(queueOf(host, childId) ?? [], "子会话的 inbox.nextTurn 该空").toEqual([]);
-
-    // ② 继承的只有第一轮：要撤的那条**只在草稿里**（重放仍然恒为空）。
-    expect(userTextsOf(child)).toEqual(["turn 1 input"]);
-    // 不重放：子会话里只有继承来的那一轮，没有第二个 turn/start（重放会新起一轮）。
-    expect(
-      child.filter((event) => event.type === "turn/start"),
-      "撤回不重放",
-    ).toHaveLength(1);
-
-    // ③ 原文回到**子会话**的输入框。
-    expect(client.composer.drafts).toEqual([{ sessionId: childId, text: "turn 2 input" }]);
-
-    // ④ 父会话一条不动。
-    expect(seqsOf(await host.eventsOf(parentId))).toEqual(seqsOf(before));
-    expect(client.composer.opened.at(-1)).toBe(childId);
-    // ⑤ 入口与顺序：派生走**客户端面** `sessions.fork`（子会话当场入目录，切过去不跳），
-    //    归档落在切之后（否则 `archiveSession` 会清空主视图）。
-    expect(client.composer.trace).toEqual([
-      `fork:${parentId}@8`,
-      `open:${childId}`,
-      `archive:${parentId}`,
-    ]);
+    const after = await host.eventsOf(parentId);
+    expect(seqsOf(after), "整段被软删（读不到）").toEqual([]);
+    expect(face.lastFailure(), "没有失败").toBeUndefined();
   });
 });

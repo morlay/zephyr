@@ -57,7 +57,7 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
   sessionAdmin:
     "conversation-manager 控制器注入 `SessionAdminEndpoint` 契约（`conversation-manager.controller.ts`），转发走 `session-admin.endpoint.client.ts` 的 RemoteClient（`remote.sessionAdmin` 这一面）",
   sessionEdit:
-    "session-rdb 的 ui 行 `session-edit.endpoint.client.ts` 挂载并发布 `remote.sessionEdit`；消费方是 r6 的前端：session-editor 的 retract / retry 改调 `sessionEdit/rewind`（就地截断，不再走 fork）",
+    "session-rdb 的 ui 行 `session-edit.endpoint.client.ts` 挂载并发布 `remote.sessionEdit`；消费方是 `ui/session-editor/session-editor.store.ts`（编辑 / 重试改成就地截断：`retry` / `recall` 都调 `sessionEdit/rewind`，不再走 fork）",
   sessionMode:
     "session-mode 的 store 注入 `SessionModeEndpoint` 契约（`session-mode.store.ts`），转发走 `session-mode.endpoint.client.ts` 的 RemoteClient（`remote.sessionMode` 这一面）",
   workspaceFiles:

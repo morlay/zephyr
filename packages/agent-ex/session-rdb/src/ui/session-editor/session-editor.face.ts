@@ -10,14 +10,14 @@ import type { MessageContentBlock } from "./session-editor.derive.ts";
 // 属性式函数类型而非方法签名：这几个动作要被渲染面解构后直接调用，没有 `this` 可言。
 export interface SessionEditorFace {
   /**
-   * 重试该轮：从该轮的 `turn/start` **之前**派生一条子会话，再把这条用户输入重放进去。
+   * 重试该轮：**就地截断**到该轮 `turn/start` 之前，再把这条用户输入重放进去（不派生、不归档）。
    * @param turnStartSeq - 该轮 `turn/start` 的 seq（`node.location.turn.start.seq`）。
    * @param replay - 这条用户消息的内容（`node.data.content`）。
    * @returns 是否已生效。
    */
   retry: (turnStartSeq: number, replay: readonly MessageContentBlock[]) => Promise<boolean>;
   /**
-   * 撤回该轮：同形，重放的是草稿（`texts` 同时也回填到输入框）。
+   * 撤回该轮：同形（就地截断），重放的是草稿（`texts` 同时也回填到输入框）。
    * @param texts - 这条消息的全部文本块（按原顺序）。
    * @param turnStartSeq - 该轮 `turn/start` 的 seq。
    * @returns 是否已生效。
@@ -25,6 +25,13 @@ export interface SessionEditorFace {
   recall: (texts: readonly string[], turnStartSeq: number) => Promise<boolean>;
   /** 从某条消息分叉：复制它之前的对话成新会话，原会话不动。 */
   fork: (atSeq: number) => Promise<boolean>;
+  /**
+   * 最近一次动作失败的可读文案（成功时 `undefined`）。
+   *
+   * **不吞码**：`code` 是域码（`SESSION_REWIND_IN_PREFIX` 等），`message` 是按码本地化的文案；
+   * 渲染面只显示文案，诊断看码。
+   */
+  lastFailure: () => { readonly code: string; readonly message: string } | undefined;
   /** 动作行的文案：字典归本包（`locales.ts`），渲染面不写中文。 */
   editorT: SessionEditorTranslate;
 }

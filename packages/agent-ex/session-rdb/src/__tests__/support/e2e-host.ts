@@ -52,6 +52,7 @@ import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import {
   SessionAdminEndpointDefault,
   SessionAgentControlDefault,
+  SessionEditEndpointDefault,
 } from "@morlay/session-rdb/server";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
 import type { App } from "@morlay/zephyr";
@@ -312,6 +313,8 @@ const endpointRows: readonly RowEntry[] = [
   RemoteHandlersDefault,
   // 对话管理页的动作面也走真 wire：L3 的批量删除 / 过滤 / 搜索都经它到真库。
   SessionAdminEndpointDefault,
+  // 编辑 / 重试改成就地截断之后，`sessionEdit/rewind` 也得是可调的（否则客户端拿到 invocation-unavailable）。
+  SessionEditEndpointDefault,
   // 端点行的执行面由装载入口按 `@RemoteGroup` 的声明注册（`sessionAdmin/*` 就这么可调）。
   ...provideRemoteGroups(),
 ];
