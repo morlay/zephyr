@@ -65,7 +65,6 @@ export const SQL_ESCAPE_ALLOW: ReadonlyMap<string, number> = new Map([
   ["packages/agent-ex/session-rdb/src/data/store/legacy-tables.ts", 2],
   ["packages/agent-ex/session-rdb/src/data/store/parent-session-not-null.ts", 4],
   ["packages/agent-ex/session-rdb/src/data/store/redundant-indexes.ts", 1],
-  ["packages/agent-ex/session-rdb/src/data/store/rewind-schema.ts", 6],
   ["packages/agent-ex/session-rdb/src/data/store/session-turns.ts", 1],
   ["packages/agent-ex/session-rdb/src/data/store/table-rebuild.ts", 6],
 ]);

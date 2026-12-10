@@ -201,7 +201,10 @@ describe("继承行的切点事件 id 回填", () => {
         goodParentAnchor,
       );
       expect(inheritanceRow(path, "sad-child")["f_upto_event_id"], "有缺口的那条留空串").toBe("");
-      expect(warnings.some((line) => line.includes("跳过")), "跳过条数进了日志").toBe(true);
+      expect(
+        warnings.some((line) => line.includes("跳过")),
+        "跳过条数进日志",
+      ).toBe(true);
     } finally {
       await mounted.dispose().catch(() => {});
     }
