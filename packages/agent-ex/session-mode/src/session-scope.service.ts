@@ -141,12 +141,20 @@ interface Applied {
   readonly definition: SessionScopeDefinition;
   // 这个会话的 agent 作用域：放行一组时要在同一层重算收窄（不再二次做边界 cast）。
   readonly scope: AgentScope;
-  readonly known: readonly string[];
+  // 收窄的那一份。`known` 会随晚注册**只增不减**地并进来，所以这里存 face 本身，不另存一份快照。
+  readonly face: ToolFace;
   readonly dispose: () => void;
 }
 
 interface ToolFace {
-  readonly known: readonly string[];
+  // 注册项的快照，**只增不减**：晚注册只有「工具变多」这一种形态，所以晚到的名字并进来就行。
+  //
+  // 为什么不能用「最新的可见集替换它」：`registrations.getAll(agent)` 是 `visible(scope)` 的结果——
+  // **已经被 restrict 收窄过**。替换会让 known 单调变小（restrict 越装越紧），最后 `denyList.filter(known.has)`
+  // 与 allow 都被滤空、工具面塌掉（上一版的雪崩就是这么来的）。
+  known: readonly string[];
+  // 与 `known` 同一份事实的另一个投影（面板目录）：同一时刻一起并，`catalogOf` 直接交它。
+  catalog: readonly ScopedToolEntry[];
   readonly baseDeny: ReadonlySet<string>;
   readonly groups: ReadonlyMap<string, readonly string[]>;
   disposeRestriction?: (() => void) | undefined;
@@ -172,8 +180,6 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
   private readonly activatedGroups = new WeakMap<Agent, Set<string>>();
 
   private readonly faces = new WeakMap<Agent, ToolFace>();
-
-  private readonly catalogs = new WeakMap<Agent, readonly ScopedToolEntry[]>();
 
   private row: Context | undefined;
 
@@ -216,12 +222,15 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (!definition.runtimeContext) {
       account.add(scope.systemPrompt.suppressRuntimeContext());
     }
+    // 这一刻的注册项：上一份 restrict 已经在上面的 `previous.dispose()` 里撤掉了、新的还没装，
+    // 所以这里读到的是**全量**（`registrations.getAll` 是可见集，收窄会把它变小）。晚注册的工具由
+    // `refreshFace` 在 pre-step 上并入（只增不减）。
     const definitions = this.registrations.getAll(agent);
     const known = definitions.map((tool) => tool.name);
-    this.catalogs.set(
-      agent,
-      definitions.map((tool) => ({ name: tool.name, description: tool.description ?? "" })),
-    );
+    const catalog: readonly ScopedToolEntry[] = definitions.map((tool) => ({
+      name: tool.name,
+      description: tool.description ?? "",
+    }));
     // 按需组默认不可见：设了白名单的模式不做按需（那些模式的意图本来就是"只留这几件"）。
     const groups =
       gate === undefined || gate.allow === undefined
@@ -229,7 +238,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
         : new Map<string, string[]>();
     const activated = this.activatedGroups.get(agent) ?? new Set<string>();
     this.activatedGroups.set(agent, activated);
-    const face: ToolFace = { known, baseDeny: new Set(definition.denyTools), groups };
+    const face: ToolFace = { known, catalog, baseDeny: new Set(definition.denyTools), groups };
     this.faces.set(agent, face);
     // 收窄句柄也记在这条账上：换模式 / 行重挂时旧的那份必须被抬起来，否则第二次 `apply` 读到的是
     // **已被上一次收窄过的** `definitions(agent)`，白名单里的名字会凭空消失（上一份 deny 永远留着）。
@@ -277,6 +286,10 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
       scope.on(
         "agent/pre-step",
         async (_payload: unknown, next: () => Promise<PreStepDecision>) => {
+          // 注册项会变（团队工具在成员资格变化之后才注册）：把**晚到的名字并进来**。
+          // 上游 `Tools` 契约面没有「注册变化」事件（只有 register / restrict / get / getAll），
+          // 这里是每回合唯一的入口，一次 `getAll` 就够。
+          this.refreshFace(agent);
           const decision = await next();
           if (decision.kind !== "enter") return decision;
           const current = this.applied.get(agent);
@@ -295,7 +308,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
       skillGate,
       definition,
       scope,
-      known,
+      face,
       dispose: () => account.release(),
     });
   }
@@ -346,7 +359,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
   }
 
   catalogOf(agent: Agent): readonly ScopedToolEntry[] {
-    return this.catalogs.get(agent) ?? [];
+    return this.faces.get(agent)?.catalog ?? [];
   }
 
   async skillCatalog(agent: Agent): Promise<readonly ScopedToolEntry[]> {
@@ -385,7 +398,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     // MCP server 的指令是一条 `mcp:<server>` section：整组工具都不可见时它也不该留着。
     if (name.startsWith("mcp:")) {
       const server = name.slice("mcp:".length);
-      return applied.known.some(
+      return applied.face.known.some(
         (tool) => tool.startsWith(`mcp__${server}__`) && denialOf(gate, tool) === undefined,
       );
     }
@@ -404,6 +417,35 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (!face.groups.has(ref) || activated.has(ref)) return;
     activated.add(ref);
     applied.gate = this.gateWithOnDemand(applied.baseGate, face, activated);
+    this.restrict(applied.scope, applied.baseGate, face, activated);
+  }
+
+  /**
+   * 把晚注册的工具**并进**这个 agent 的 known / catalog，然后按新的重装收窄。
+   *
+   * 三条判据（都在实现里体现）：
+   * 1. **只做并集**：`present` 里少掉的名字（被 deny 的）不准从 known / catalog 删——删了就回不到
+   *    「面板能取消 deny」，而且会让 known 单调变小（雪崩）。
+   * 2. 没有新增就**直接返回**：判据是「`added.length === 0`」，不是「两个集合相等」。
+   * 3. known 与 catalog 一起并：它们是同一份事实的两个投影（收窄用前者、面板用后者）。
+   * @param agent - 这一步的会话。
+   */
+  private refreshFace(agent: Agent): void {
+    const applied = this.applied.get(agent);
+    const face = this.faces.get(agent);
+    const activated = this.activatedGroups.get(agent);
+    if (applied === undefined || face === undefined || activated === undefined) return;
+    // 可见集：只会「少」（被 deny）或「多」（晚注册）。这里只认「多」。
+    const seen = new Set(face.known);
+    const added = this.registrations
+      .getAll(agent)
+      .filter((tool) => !seen.has(tool.name));
+    if (added.length === 0) return;
+    face.known = [...face.known, ...added.map((tool) => tool.name)];
+    face.catalog = [
+      ...face.catalog,
+      ...added.map((tool) => ({ name: tool.name, description: tool.description ?? "" })),
+    ];
     this.restrict(applied.scope, applied.baseGate, face, activated);
   }
 
