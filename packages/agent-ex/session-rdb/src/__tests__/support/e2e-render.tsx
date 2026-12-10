@@ -133,6 +133,7 @@ export function renderUserMessage(options: {
       renderFactorySlot={() => <span data-testid="user-content" />}
       recall={options.face.recall}
       retry={options.face.retry}
+      lastFailure={options.face.lastFailure}
       editorT={options.face.editorT}
     />,
   );

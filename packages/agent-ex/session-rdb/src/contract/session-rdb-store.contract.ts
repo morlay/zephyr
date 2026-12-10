@@ -28,6 +28,36 @@ export interface RewindOutcome {
   readonly softDeletedEvents: number;
   /** 连带修剪的会话（含递归到的孙）。 */
   readonly softDeletedSessions: readonly string[];
+  /**
+   * 保留段里最后一个 `turn/start` 的 turn（没有活会话时省略）。
+   *
+   * 谁需要它：**活 agent 的 turn 游标**。rewind 之后必须把游标复位到这一格，重放那一轮才会复用被截掉
+   * 那一轮的号；不复位就是 turn 跳号——上游按 turn 折叠的投影找不到那一轮，界面上是「发出去了但一直排队」。
+   */
+  readonly lastTurn?: number;
+  /**
+   * 这次截断之后写回保留前缀的事件条数（重放范围 + 闭合）。
+   *
+   * 谁需要它：**客户端**。它要知道「被撤的那一轮里还有东西留下来了」，否则界面上看到的仍是原来那段。
+   */
+  readonly suffixLength?: number;
+}
+
+/**
+ * 一条要写回保留前缀之后的**重放范围事件**：带上原事件的内容，不带 `seq` / `time`。
+ *
+ * 为什么不带 `seq`：写回的起点是截断之后的保留长度（`keptLength`），只有写口知道它——
+ * 让调用方先算一遍 seq 就等于把「从保留长度起连续」这条不变量复制到第二处。
+ *
+ * 形状的**语义 owner** 是 `endpoint/cut.ts` 的 `SeedEvent`（切点算出来的后缀就是它）；
+ * 这里放一份是因为写口（数据面）要用同一个形状，而 `contract` 不能引 `endpoint`（面矩阵）——
+ * 与 {@link RewindOutcome} 同一条口径：端点与写口共用的形状住在契约面，端点面只转出。
+ */
+export interface ReplayRangeEvent {
+  readonly type: string;
+  readonly data: unknown;
+  readonly surfaceOp?: unknown;
+  readonly sourceEventSeqs?: readonly number[];
 }
 
 // 整理数据的计数。
@@ -58,10 +88,7 @@ export interface SessionOrganizeOptions {
   // 这一轮的身份（写进回执 `t_organize_runs`）。
   readonly jobId?: string;
   // 阶段内进度（每批一次）。
-  readonly onProgress?: (progress: {
-    readonly done: number;
-    readonly total: number;
-  }) => void;
+  readonly onProgress?: (progress: { readonly done: number; readonly total: number }) => void;
   readonly onStage?: (
     stage:
       | "migrations"
@@ -210,6 +237,14 @@ export interface SessionRdbStore {
     atSeq: number,
     options?: { readonly restore?: boolean },
   ): Promise<RewindOutcome>;
+
+  // 把「重放范围 + 闭合」写回保留前缀之后：`seq` 从 `keptLength` 起连续编号，`time` 取写回时刻。
+  // 活会话进内存 log（写句柄由 live 路由跟着走），冷会话直接落库——同一个口的两种形态由它收口。
+  appendSuffix(
+    id: string,
+    keptLength: number,
+    events: readonly ReplayRangeEvent[],
+  ): Promise<number>;
 
   // 事件定位：条件（文本 LIKE / 类型 / 角色 / 名字 / 时间 / seq 窗口）下推到 SQL，只回命中片段与窗口。
   locateEvents(sessionId: string, query?: SessionEventLocatorQuery): Promise<SessionLocateValue>;

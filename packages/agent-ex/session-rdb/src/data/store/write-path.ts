@@ -50,8 +50,13 @@ export interface WritePathDeps {
   readonly logger: { warn(message: string): void };
   /** 配平规则（`rewindKeepLength`）：悬空的 `step/start` 一并丢掉。 */
   keepLength: KeepLengthOf;
-  /** 截断之后把内存里的 log 与派生水位一起收口（活会话才需要）。 */
-  truncateLive(id: SessionId, newLength: number): void;
+  /**
+   * 截断之后把内存里的 log 与派生水位一起收口（活会话才需要）。
+   * @returns 保留段里最后一个 `turn/start` 的 turn（没有活会话时 `undefined`）。
+   */
+  truncateLive(id: SessionId, newLength: number): number | undefined;
+  /** 截断之后把**写句柄**的已写水位对齐到 `newLength`（活会话才需要；库的 head 已经先复位了）。 */
+  truncateWriter(id: SessionId, newLength: number): void;
 
   readLog(
     id: SessionId,
@@ -259,7 +264,11 @@ export function createWritePath(deps: WritePathDeps) {
             : await rewindSession(tx.database, String(id), atSeq, { keepLength: deps.keepLength });
       });
       deps.writeGuard.confirmHead(id, outcome.keptLength - 1);
-      deps.truncateLive(id, outcome.keptLength);
+      const lastTurn = deps.truncateLive(id, outcome.keptLength);
+      // 写句柄是**第二份水位**：不复位它，截断之后写进来的事件会因为 `seq < cursor` 被整批丢掉，
+      // 库里再也长不出那段（真机上就是「重发没反应 + 读历史 skipped seq」）。
+      deps.truncateWriter(id, outcome.keptLength);
+      outcome = { ...outcome, ...(lastTurn === undefined ? {} : { lastTurn }) };
       await this.rebuildSessionStats(id);
       return outcome;
     },

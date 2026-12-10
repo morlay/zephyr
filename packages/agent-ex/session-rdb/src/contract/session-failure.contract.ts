@@ -1,8 +1,8 @@
-// 会话域的**稳定失败码**：wire 上的 `error.code` 就是它，端点不翻译、客户端按码分派。
+// 会话域的**稳定失败码**及其**载体**：wire 上的 `error.code` 就是它，端点不翻译、客户端按码分派。
 //
-// 为什么在最底层：`data/errors.ts`（抛出方）与浏览器半的文案映射（消费方）都要它，
-// 而浏览器半只许从 `./endpoint` 取——所以形状在这里，`contract/index.ts` 聚合端口时不带它，
-// 由 `./endpoint` 转出一份（那里是「两端共用的值/类型」面）。
+// 为什么在最底层：抛出方既有数据面（`data/errors.ts`）也有端点面的纯函数（`endpoint/cut.ts`），
+// 消费方是浏览器半的文案映射——而浏览器半只许从 `./endpoint` 取，端点面只许引 `contract`（面矩阵）。
+// 所以码与它的错误类型都放在这里，`contract/index.ts` 聚合端口时不带它，由 `./endpoint` 转出一份。
 //
 // 按能力分组：读（QUERY_*）、导入（IMPORT_*）、编辑（EDITOR_*）、落盘（CONCURRENT_WRITER / EVENT_REJECTED）、
 // 管理面（NOT_FOUND / LIVE / NOT_ARCHIVED / 整理 / 修法 / 列表与用量的入参）、
@@ -39,7 +39,6 @@ export type SessionStoreFailure =
   // 管理面：删除的三条拒绝理由、整理、修法、列表与用量的入参。
   | "SESSION_LIVE"
   | "SESSION_NOT_ARCHIVED"
-
   | "SESSION_ORGANIZE_LIVE"
   | "SESSION_FLUSH_FAILED"
   | "SESSION_REPAIR_INVALID_ACTION"
@@ -57,4 +56,23 @@ export type SessionStoreFailure =
   // 库层：版本或身份对不上（这份库不是本构建认识的会话库）。
   | "SESSION_STORAGE_INCOMPATIBLE"
   // 编辑面：重放面不可用。
-  | "SESSION_EDITOR_REPLAY_UNAVAILABLE";
+  | "SESSION_EDITOR_REPLAY_UNAVAILABLE"
+  // 编辑面：撤回的目标不是一条人发的用户消息（切点算不出来）。
+  | "SESSION_EDIT_TARGET_NOT_FOUND";
+
+/**
+ * 一次失败的域语义：码是稳定面，message 只给人看，cause 是原因链（库层错误在里面）。
+ *
+ * home 在这里而不是 `data/errors.ts`：切点计算（`endpoint/cut.ts`，纯函数、浏览器半同构）也要抛域码，
+ * 而端点面只许引 `contract`——两个抛出方必须是同一份错误类型，否则「一条失败通道」就成了两条。
+ */
+export class SessionStoreError extends Error {
+  constructor(
+    readonly code: SessionStoreFailure,
+    message: string,
+    options?: { readonly cause?: unknown },
+  ) {
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+    this.name = "SessionStoreError";
+  }
+}

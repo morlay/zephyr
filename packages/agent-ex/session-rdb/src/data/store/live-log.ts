@@ -7,6 +7,7 @@
 // 所以编辑要**两处一起动**（`log` 与 `data.events` 是同一批对象的两个引用），再把两边的缓存清掉。
 import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
+import type { ReplayRangeEvent } from "@morlay/session-rdb/contract";
 import { recordView } from "../record.ts";
 
 interface SurfaceFoldStateLike {
@@ -28,6 +29,8 @@ interface LiveSessionDataLike {
   events: SessionEvent[];
   eventsSnapshot?: unknown;
   folds?: WeakMap<object, unknown>;
+  /** `readonlyView()` 造出来的那一份转发视图（`ReadonlyArraySessionData.view`）。 */
+  view?: unknown;
 }
 
 // 上游 `Session` 的**私有面**：内存 log、数据面与 surface 折叠器（契约没有覆盖它们，改版就失配）。
@@ -56,10 +59,17 @@ function livePrivateOf(session: Session): LiveSessionPrivate {
   return session;
 }
 
-// 数据面的两级缓存：快照与按投影定义记的折叠结果，截断/替换之后都失效。
+// 数据面的三级缓存：快照、按投影定义记的折叠结果、转发视图，截断/替换之后都失效。
+//
+// 第三级（`view`）不是多余的：投影的 cell 按 `session.readonlyView()` 这个**对象**缓存（`session-projection` 的
+// `registration.cells: WeakMap<ReadonlySessionData, UnitCell>`），而增量推进的判据是
+// `cell.observedSeq >= 本轮要折到的 seq` 就返回。截断让 seq 回退，`observedSeq` 仍然比新日志长，于是**截断之后
+// 新写的事件永远折不进投影**：消息发出去了、`session/prompt` 也回了 accepted，界面上一直排队、不到 LLM。
+// 清了这一格，下次 `readonlyView()` 给一张新视图，投影查不到 cell，按当前日志全量重折。
 function resetDataCaches(data: LiveSessionDataLike): void {
   data.eventsSnapshot = undefined;
   data.folds = new WeakMap();
+  data.view = undefined;
 }
 
 function resetSurfaceManager(surfaceManager: SurfaceManagerLike): void {
@@ -115,4 +125,51 @@ export function replaceLiveSessionLog(session: Session, events: readonly Session
   s.data.events.push(...events);
   resetDataCaches(s.data);
   resetSurfaceManager(s.surfaceManager);
+}
+
+// 上游 `Session.append` 的类型参数是 `SessionEventMap` 的判别联合，而写回的事件来自日志（`data` 只能是
+// `unknown`）。所以这里按**运行期形状**取它的单条形态（与 `livePrivateOf` 同一手法：取一次、判一次形状，
+// 判不过就 fail loud）；`data` 原样交回上游，JSON 校验与 surface 规则仍由它把关。
+interface LiveAppendFace {
+  append(type: string, data: unknown, opts?: unknown): unknown;
+}
+
+function liveAppendOf(session: Session): LiveAppendFace {
+  const append = recordView(session)?.["append"];
+  if (typeof append !== "function") {
+    throw new Error(
+      "session-rdb: upstream Session has no append (private face changed); cannot write the replay range back",
+    );
+  }
+  return {
+    append: (type, data, opts) =>
+      Reflect.apply(append, session, opts === undefined ? [type, data] : [type, data, opts]),
+  };
+}
+
+/**
+ * 把**重放范围 + 闭合**写回活会话的内存 log（`seq` / `time` 由上游铸：正是保留长度之后的连续位）。
+ *
+ * 只走内存 log、不碰写句柄：句柄的已写水位已由截断复位，`session/event` 会把这几条排进它的批量窗口，
+ * 随后重放写出的事件因此接在后缀之后（seq 不与后缀撞车）。
+ * @param session - 活会话。
+ * @param events - 要写回的事件（不带 seq / time）。
+ */
+export function appendLiveSessionLog(session: Session, events: readonly ReplayRangeEvent[]): void {
+  if (events.length === 0) return;
+  const live = liveAppendOf(session);
+  for (const event of events) {
+    live.append(
+      event.type,
+      event.data,
+      event.surfaceOp === undefined
+        ? undefined
+        : {
+            surfaceOp: event.surfaceOp,
+            ...(event.sourceEventSeqs === undefined
+              ? {}
+              : { sourceEventSeqs: event.sourceEventSeqs }),
+          },
+    );
+  }
 }

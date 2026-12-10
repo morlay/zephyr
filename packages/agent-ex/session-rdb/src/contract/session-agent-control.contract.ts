@@ -25,4 +25,15 @@ export abstract class SessionAgentControl {
   abstract get(id: string): SessionAgentLike | undefined;
 
   abstract list(): readonly SessionAgentLike[];
+
+  /**
+   * 把这个 agent 的 **turn 游标**复位到 `turn`（rewind 之后调用）。
+   *
+   * 不复位的话，重放那一轮会拿到 `lastTurn + 1`，而库里那一轮已经被截掉——turn 跳号，
+   * 上游按 turn 折叠的投影（检查点水位、消息归属）就找不到它，界面表现为「发出了但一直排队」。
+   * 旧实现（`ui-conversation-message-actions/src/index.ts` 的 `phase.lastTurn = lastSeedTurn`）就是这么做的。
+   * @param id - 会话。
+   * @param turn - 截断后日志里最后一个 `turn/start` 的 turn（没有就是 0）。
+   */
+  abstract resetTurnCursor(id: string, turn: number): void;
 }

@@ -2,27 +2,28 @@
 //
 // 它是**浏览器半的契约**（进程内、非 wire）：页面只见动作，wire 细节在 `session-editor.store.ts`。
 //
-// 三个动作的锚点全由**插槽给的 seq** 直接得出（`node.location.turn.start.seq`），不再需要消息坐标：
-// 派生 + 重放 + 归档都在 store 里调上游（`session/create` / `fork` / `prompt` / `workspace/archiveSession`）。
+// 编辑 / 重试的锚点是**这条消息自身**的 seq（`node.data.seq`）：切点、重放范围与闭合都由宿主从日志算，
+// 浏览器半没有「本轮第几条用户消息」这个事实，重算就会与库里漂（设计：编辑动作的切点与重放）。
+// 分叉仍报边界 seq（它的语义是「复制到某个闭合边界」），由 store 调上游 `fork`。
 import type { SessionEditorTranslate } from "./locales.ts";
-import type { MessageContentBlock } from "./session-editor.derive.ts";
+import type { MessageContentBlock } from "./session-editor.prompt-content.ts";
 
 // 属性式函数类型而非方法签名：这几个动作要被渲染面解构后直接调用，没有 `this` 可言。
 export interface SessionEditorFace {
   /**
-   * 重试该轮：**就地截断**到该轮 `turn/start` 之前，再把这条用户输入重放进去（不派生、不归档）。
-   * @param turnStartSeq - 该轮 `turn/start` 的 seq（`node.location.turn.start.seq`）。
+   * 重试这条消息：**就地截断**到宿主算出的切点，再把这条用户输入重放进去（不派生、不归档）。
+   * @param eventSeq - 这条消息**自身**的 seq（`node.data.seq`）。
    * @param replay - 这条用户消息的内容（`node.data.content`）。
    * @returns 是否已生效。
    */
-  retry: (turnStartSeq: number, replay: readonly MessageContentBlock[]) => Promise<boolean>;
+  retry: (eventSeq: number, replay: readonly MessageContentBlock[]) => Promise<boolean>;
   /**
-   * 撤回该轮：同形（就地截断），重放的是草稿（`texts` 同时也回填到输入框）。
+   * 撤回这条消息：与 {@link retry} **同一个请求形状**（同一份截断），区别只是原文回填输入框、不投递。
    * @param texts - 这条消息的全部文本块（按原顺序）。
-   * @param turnStartSeq - 该轮 `turn/start` 的 seq。
+   * @param eventSeq - 这条消息自身的 seq。
    * @returns 是否已生效。
    */
-  recall: (texts: readonly string[], turnStartSeq: number) => Promise<boolean>;
+  recall: (texts: readonly string[], eventSeq: number) => Promise<boolean>;
   /** 从某条消息分叉：复制它之前的对话成新会话，原会话不动。 */
   fork: (atSeq: number) => Promise<boolean>;
   /**

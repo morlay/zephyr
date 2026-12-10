@@ -1,7 +1,7 @@
 // **撤回的全链路**：happy-dom 里真点「编辑」→「撤回并编辑」→ store → `sessionEdit/rewind` → 真会话库。
 //
-// 判据全部**读库**：父会话**被就地截断**到该轮 `turn/start` 之前（不再派生新会话）、原文回到同一个会话的
-// 输入框、且**不重放**（原文只该在草稿里有一份）。
+// 判据全部**读库**：会话**被就地截断**到宿主从「这条消息自身的 seq」算出的切点（不再派生新会话）、
+// 原文回到同一个会话的输入框、且**不重放**（原文只该在草稿里有一份）。
 import { SessionData, SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { fireEvent, screen } from "@testing-library/react";
 import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
@@ -43,7 +43,7 @@ async function boot(
 }
 
 describe("撤回：点编辑 → 撤回并编辑（就地截断，不再派生会话）", () => {
-  test("父会话被截断到该轮 turn/start、原文回到**同一个**会话的输入框、不重放", {
+  test("会话被截断到首轮之前、原文回到**同一个**会话的输入框、不重放", {
     timeout: 90_000,
   }, async () => {
     const parentId = "recall-target";
@@ -56,7 +56,7 @@ describe("撤回：点编辑 → 撤回并编辑（就地截断，不再派生�
     // 基线：截断之前排队区是空的。
     expect(queueOf(host, parentId) ?? []).toEqual([]);
 
-    // 撤**第一条**消息：该轮 `turn/start` 就是 seq 0 → `atSeq = 0`（rewind 的合法值，不是「走 create」）。
+    // 撤**首轮第一条**消息（它自身的 seq 是 2）：首轮没有上一轮，宿主因此把切点退到 0（整段被撤）。
     renderUserMessage({ node: nodeOf(before, 2), face: client.store.faceOf(parentId) });
     fireEvent.click(screen.getByLabelText("编辑"));
     fireEvent.click(screen.getByText("撤回并编辑"));
@@ -68,7 +68,7 @@ describe("撤回：点编辑 → 撤回并编辑（就地截断，不再派生�
         return seqsOf(await host.eventsOf(parentId));
       },
       (seqs) => seqs.length === 0,
-      "整段被软删（atSeq = 0）",
+      "整段被软删（首轮 → 切点 0）",
     );
     await flushAll(host);
     const after = await host.eventsOf(parentId);
@@ -89,9 +89,9 @@ describe("撤回：点编辑 → 撤回并编辑（就地截断，不再派生�
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
-// 二分用：**绕开渲染面**直接调 face，把「按钮门槛 / 传参」与「数据面 atSeq = 0」分开。
-describe("撤回第一条（绕开 UI，直接调 face）", () => {
-  test("face.recall 直接把日志截到 0（atSeq = 0 的数据面路径）", {
+// 二分用：**绕开渲染面**直接调 face，把「按钮门槛 / 传参」与「首轮 → 切点 0」分开。
+describe("撤回首轮第一条（绕开 UI，直接调 face）", () => {
+  test("face.recall 交的是消息自身的 seq，日志整段被撤（切点退到 0）", {
     timeout: 90_000,
   }, async () => {
     const parentId = "recall-direct";
@@ -100,7 +100,8 @@ describe("撤回第一条（绕开 UI，直接调 face）", () => {
     expect(seqsOf(before)).toHaveLength(19);
 
     const face = client.store.faceOf(parentId);
-    const ok = await face.recall(["turn 1 input"], 0);
+    // 2 = 首轮那条用户消息自己的 seq（0 是 `turn/start`，不是可撤的消息）。
+    const ok = await face.recall(["turn 1 input"], 2);
     expect(ok, "动作报生效，失败码：" + JSON.stringify(face.lastFailure())).toBe(true);
 
     await flushAll(host);

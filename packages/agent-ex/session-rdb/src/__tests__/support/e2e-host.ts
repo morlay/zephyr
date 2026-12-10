@@ -16,7 +16,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { provideAgent } from "@morlay/dsh-agent";
+import { AgentDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
+import { without } from "@morlay/zephyr";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import {
   Agents,
@@ -64,6 +65,8 @@ import { mountOnto } from "./base.ts";
 export interface StubAgent {
   readonly id: SessionId;
   readonly session: Session;
+  /** 上游 `Agent` 的 phase（turn 游标 `lastTurn` 就住在这里，rewind 之后要跟着日志复位）。 */
+  readonly phase: { lastTurn: number };
   followup(message: UserMessage): void;
   cancel(cause: { readonly kind: "user" }, options?: { readonly keepInbox?: boolean }): void;
   whenIdle(): Promise<void>;
@@ -92,6 +95,7 @@ export class AgentDirectoryStub {
     const agent: StubAgent = {
       id: session.id,
       session,
+      phase: { lastTurn: 0 },
       followup: (message) => {
         this.followups.push(message);
         this.appendTurn(session, message);
@@ -104,6 +108,14 @@ export class AgentDirectoryStub {
     this.live.set(session.id, agent);
     return agent;
   }
+
+  /**
+   * 上游 `AgentLoop` 在 `onInit` 里登记自己（`ctx.agents.setFactory`）。
+   *
+   * 替身不需要工厂：回复由 `followup` 直接 append（那一轮的形状与真回路一致）。这一格在，
+   * 是为了让上游 agent-loop 行能装上——否则 `ctx.agents.setFactory is not a function`。
+   */
+  setFactory(): void {}
 
   get(id: SessionId): StubAgent | undefined {
     return this.live.get(id);
@@ -232,10 +244,18 @@ export function pendingTextsOf(events: readonly SessionEvent[]): string[] {
  * @param enabled - 是否装这一段。
  * @returns 行清单（不装时为空）。
  */
-export function apiSessionRowsOf(enabled: boolean): RowList {
+/**
+ * 上游会话端点那整块。
+ * @param enabled - 装不装。
+ * @param mockAgent - 用替身目录顶 `agents`（要它**真回一条 mock 回复**来闭环时给；此时不装真 `provideAgent()`，
+ *   否则两份 `agents` 撞名）。
+ * @returns 行清单。
+ */
+export function apiSessionRowsOf(enabled: boolean, mockAgent = false): RowList {
   if (!enabled) return [];
   return [
-    ...provideAgent(),
+    // 替身目录顶掉真 `AgentDirectoryDefault`（行还在，`systemPrompt` 这些提供者不能少）。
+    ...(mockAgent ? provideAgent(without(AgentDirectoryDefault)) : provideAgent()),
     ...provideWorkingDirectory(),
     // 存储枢纽与它的后端：附件 / 上传行要落自己的域（与会话持久化不是一个域）。
     ...provideStorage(),
@@ -305,6 +325,11 @@ export interface HostOptions {
    * `sessionEditor/fork` 走的是上游 `session/fork`，判它就得让那一行真在场。
    */
   readonly apiSession?: boolean;
+  /**
+   * 用替身 agent 目录顶 `agents`：`followup` 会往会话里 append 一整轮（含 `MOCK_REPLY_PREFIX` 的回复）。
+   * 要和 `apiSession: true` 一起给——端点才有 `session/prompt`，替身才有「真回一条」。
+   */
+  readonly mockAgent?: boolean;
 }
 
 // 端点与编辑编排的那几行：清单在这里，装配在 base（`mountRows`）。
@@ -347,14 +372,14 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   // 顺序 = 依赖：目录面 → agent 目录适配行 → 编辑编排（装配期注入适配行）→ wire 端点。
   // 目录面按**契约令牌**作为值条目发布：消费它的行在装配期注入的就是这一份（`inject.optional`）。
   const wired = await mountRows(
-    [...endpointRows, ...apiSessionRowsOf(options.apiSession === true)],
+    [...endpointRows, ...apiSessionRowsOf(options.apiSession === true, options.mockAgent === true)],
     {
       dataDir: root,
       ctx,
       // 装上上游那整块时目录面由它自己给（它带真 `AgentRegistry`）：再顶替身，`setFactory` 就不在，
       // 上游 agent 工厂挂不上。
       services:
-        options.withoutAgents === true || options.apiSession === true
+        options.withoutAgents === true || (options.apiSession === true && options.mockAgent !== true)
           ? []
           : [{ provide: Agents, useValue: agentDirectory }],
     },

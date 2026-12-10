@@ -178,6 +178,26 @@ export class RdbSessionHandle implements SessionHandle {
     return this.state.inheritedEventCount;
   }
 
+  /**
+   * 把**写水位**截到 `newLength`（rewind 之后调用）。
+   *
+   * 库里的 head 已经被截断复位，而句柄这份 `cursor` 是第二份水位：不复位的话，截断之后新写的事件
+   * （seq 从切点重新开始）会因为 `event.seq >= cursor` 不成立而被 `drainBuffered` 当成「已经写过」整批丢掉——
+   * 库再也长不出那一段，客户端窗口与库对不上，读事件流就是 `session event stream skipped seq N`（真机报过）。
+   * @param newLength - 保留的事件条数（= 新的 cursor）。
+   */
+  truncateTo(newLength: number): void {
+    this.assertOpen("truncate");
+    if (this.batchTimer !== undefined) {
+      clearTimeout(this.batchTimer);
+      this.batchTimer = undefined;
+    }
+    this.buffered = [];
+    this.drainPaused = false;
+    this.cursor = newLength;
+    this.persistence.tracker.updatePending(this.id, newLength, true);
+  }
+
   get cursorValue(): number {
     return this.cursor;
   }

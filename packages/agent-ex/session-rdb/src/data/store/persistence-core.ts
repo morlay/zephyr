@@ -23,12 +23,17 @@ import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Logger } from "@morlay/zephyr";
 import { isLogger, Logger as StructuredLogger } from "@morlay/zephyr-log";
 import { observedDatabase } from "./observed-database.ts";
-import { truncateLiveSession } from "./live-log.ts";
+import { appendLiveSessionLog, truncateLiveSession } from "./live-log.ts";
 import { rewindKeepLength } from "@morlay/session-rdb/endpoint";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionEvents } from "@morlay/dsh-session/contract";
 import type { Backend, EventRow, SessionRow } from "../backend.ts";
-import type { EventFilterColumns, SessionFilterColumns } from "@morlay/session-rdb/contract";
+import type {
+  EventFilterColumns,
+  ReplayRangeEvent,
+  SessionFilterColumns,
+} from "@morlay/session-rdb/contract";
+import { isStoredEvent } from "./log/rows.ts";
 import { RdbBackendTracker } from "./handles.ts";
 import type { RdbLogView, RdbStoreHost } from "./host.ts";
 import { LiveRouting } from "./live-routing.ts";
@@ -195,6 +200,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       keepLength: rewindKeepLength,
       // 活会话的 log 与派生水位一起收口（截断之后内存里的那段必须跟着短，否则读出来还是旧长度）。
       truncateLive: (id, newLength) => this.truncateLiveLogOf(id, newLength),
+      truncateWriter: (id, newLength) => this.truncateWriterOf(id, newLength),
       readLog: async (id) => {
         const log = await this.readLog(id, {});
         return log === undefined
@@ -207,12 +213,25 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
   // 派生水位复位挂在门面上（`admin/store.ts` 持有 `SessionDerivedStateRdb`）：数据面只回调，不认识它。
   protected onLiveTruncated: ((session: unknown) => void) | undefined;
 
+  // 活 agent 的 turn 游标复位同样挂在门面上（数据面不认识 agent）：截断之后必须让它跟着日志走，
+  // 否则重放那一轮的 turn 会接着**被截掉的那一轮**往下数，上游按 turn 折叠的投影找不到它。
+  protected onLiveTurnReset: ((id: SessionId, turn: number) => void) | undefined;
+
+  // 写句柄的已写水位跟着库的 head 一起复位（否则截断之后的写入会被当成「已经写过」整批丢掉）。
+  private truncateWriterOf(id: SessionId, newLength: number): void {
+    this.liveRouting?.truncate(id, newLength);
+  }
+
   // 截断活会话的内存 log（读出来也要跟着短），并复位派生水位（投影 cell / token-meter）。
-  private truncateLiveLogOf(id: SessionId, newLength: number): void {
+  private truncateLiveLogOf(id: SessionId, newLength: number): number | undefined {
     const live = this.sessions.get(id);
-    if (live === undefined) return;
-    truncateLiveSession(live, newLength);
+    if (live === undefined) return undefined;
+    // `truncateLiveSession` 顺手给出保留段里最后一个 `turn/start` 的 turn（没有就是 0）：
+    // 那是重放要复用的号，agent 的游标得跟着它复位（旧实现 `phase.lastTurn = lastSeedTurn`）。
+    const lastTurn = truncateLiveSession(live, newLength);
     this.onLiveTruncated?.(live);
+    this.onLiveTurnReset?.(id, lastTurn);
+    return lastTurn;
   }
 
   /** 接上 live 路由（四个生命周期事件 + 现场写句柄）。 */
@@ -351,6 +370,30 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     }
   }
 
+  // 重放范围 + 闭合的写回：`seq` 从保留长度起连续。活会话进内存 log（写句柄由 live 路由跟着走），
+  // 冷会话按 `keptLength` 编号直接落库——两条形态在这里收口，端点只管「写什么」。
+  async appendSuffix(
+    id: string,
+    keptLength: number,
+    events: readonly ReplayRangeEvent[],
+  ): Promise<number> {
+    await this.opened;
+    if (events.length === 0) return 0;
+    const live = this.sessions.get(toSessionId(id));
+    if (live !== undefined) {
+      appendLiveSessionLog(live, events);
+      // 落库之后再返回：读回来的形状与内存里那份一致（写不进去就原样抛，不留「截断成功、后缀没落库」）。
+      await this.sessions.flush(live);
+      return events.length;
+    }
+    const now = Date.now();
+    await this.append(
+      id,
+      events.map((event, index) => storedSuffixEvent(event, keptLength + index, now)),
+    );
+    return events.length;
+  }
+
   async createAndAppend(
     header: SessionHeader,
     events: readonly SessionEvent[],
@@ -487,4 +530,23 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       `${this.storeIdentity}:incarnation:${row.fIncarnation}:revision:${row.fRevision}`,
     );
   }
+}
+
+// 冷会话写回的一条：按 `keptLength + 序号` 编号、时间取写回时刻。形状走与读路径**同一个**守卫
+// （`isStoredEvent`）：写回到库里的必须是一条盘上事件，核不过就 fail loud。
+function storedSuffixEvent(event: ReplayRangeEvent, seq: number, time: number): SessionEvent {
+  const raw = {
+    type: event.type,
+    seq,
+    time,
+    data: event.data,
+    ...(event.surfaceOp === undefined ? {} : { surfaceOp: event.surfaceOp }),
+    ...(event.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: event.sourceEventSeqs }),
+  };
+  if (!isStoredEvent(raw)) {
+    throw new Error(
+      "session-rdb: replay range event " + event.type + " is not a storable session event",
+    );
+  }
+  return raw;
 }

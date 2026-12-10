@@ -96,7 +96,7 @@ function UserStyleBubble({
  */
 type Props = Pick<ChatNodeViewProps<"user" | "steering">, "node" | "t" | "loadImage" | "renderFactorySlot"> &
   // 注入面同样只取用到的那三个动作（`fork` 不在这一行：分叉的入口在回合末尾，见文件头）。
-  InjectFace<Pick<SessionEditorFace, "recall" | "retry" | "editorT">>;
+  InjectFace<Pick<SessionEditorFace, "recall" | "retry" | "lastFailure" | "editorT">>;
 
 export const UserMessageNodeView = memo(function UserMessageNodeView({
   node,
@@ -105,6 +105,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
   renderFactorySlot,
   recall,
   retry,
+  lastFailure,
   editorT,
 }: Props): ReactNode {
   const data = node.data;
@@ -113,30 +114,34 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
   const [confirmingRecall, setConfirmingRecall] = useState(false);
   const [confirmingRetry, setConfirmingRetry] = useState(false);
   // 动作失败要落在消息行上：只写 logger 的话，用户看到的与「点了没反应」完全一样。
-  const [actionFailed, setActionFailed] = useState(false);
-  // 在途：确认按钮不可重复触发（两个动作都会派生新会话，都不能发两次）。
+  // 失败原因**带码**：泛化文案让「没反应」与「失败了」长得一样（真机上就是这么被误判的）。
+  const [actionFailure, setActionFailure] = useState<string | undefined>(undefined);
+  // 在途：确认按钮不可重复触发（截断与重放是一对，发第二次会在已经截过的日志上再截一遍）。
   const [acting, setActing] = useState(false);
 
   const turnLocation =
     node.location.kind === "turn" || node.location.kind === "step" ? node.location.turn : undefined;
   const turn = turnLocation?.turn;
-  // 该轮的起点（`turn/start` 的 seq）：三个动作的锚点都由它一行减法得出，不再读 events。
-  const turnStartSeq = turnLocation?.start?.seq;
-  // 重试只对已闭合轮次开放（未闭合 / 无闭合边界的轮次无法派生）。
+  // 锚点 = **这条消息自身**的 seq（`user/message` / `steering` 记录的 `seq`）：切点、重放范围与闭合由宿主从日志算。
+  // 不再读 `turn/start`：轮内第几条用户消息只有库里有（浏览器半按轮首算就会把整轮连坐撤掉）。
+  const eventSeq = data.seq;
+  // 重试只对已闭合轮次开放：轮还在跑时它这一轮的回复尚未落定，界面上先不给入口
+  // （宿主侧另有 `SESSION_REWIND_LIVE` 挡「在跑的会话」这一层）。
   const retryable = turnLocation?.status === "closed";
   // 撤回要回填草稿：没有文本块就没有可回填的东西。
   const editable = recallTexts.length > 0;
-  // 编辑（撤回）与重试共用一个门槛：该轮有 `turn/start` 才有可派生的锚点。
-  // 轮外的消息两样都没有：没有 `turn/start` 的轮不该有动作行。
+  // 编辑（撤回）与重试共用「这条消息属某一轮」这个门槛：轮外消息的入口本次不开
+  // （切点算法认它，但界面不给入口，见设计「不做什么」）。
+  const inTurn = turnLocation !== undefined;
   const onEdit =
-    editable && turnStartSeq !== undefined
+    editable && inTurn
       ? (): void => {
           setConfirmingRecall(true);
         }
       : undefined;
   // 重试先弹确认（会抛弃该回合及其后的内容）。
   const onRetry =
-    retryable && turn !== undefined && turnStartSeq !== undefined
+    retryable && turn !== undefined
       ? (): void => {
           setConfirmingRetry(true);
         }
@@ -156,7 +161,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
   );
   return (
     <>
-      {!confirmingRecall || turnStartSeq === undefined ? null : (
+      {!confirmingRecall ? null : (
         <Modal
           open
           onClose={() => {
@@ -182,11 +187,14 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
                 disabled={acting}
                 aria-busy={acting}
                 onClick={() => {
-                  setActionFailed(false);
+                  setActionFailure(undefined);
                   setActing(true);
                   void (async () => {
                     try {
-                      if (!(await recall(recallTexts, turnStartSeq))) setActionFailed(true);
+                      if (!(await recall(recallTexts, eventSeq))) {
+                        // 拿不到码也要给一句（空串走泛化文案）：失败必须可见，不能退回「什么都没发生」。
+                        setActionFailure(lastFailure()?.code ?? "");
+                      }
                     } finally {
                       setActing(false);
                       setConfirmingRecall(false);
@@ -200,7 +208,7 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
           }
         />
       )}
-      {!confirmingRetry || turn === undefined || turnStartSeq === undefined ? null : (
+      {!confirmingRetry || turn === undefined ? null : (
         <Modal
           open
           onClose={() => {
@@ -226,11 +234,14 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
                 disabled={acting}
                 aria-busy={acting}
                 onClick={() => {
-                  setActionFailed(false);
+                  setActionFailure(undefined);
                   setActing(true);
                   void (async () => {
                     try {
-                      if (!(await retry(turnStartSeq, data.content))) setActionFailed(true);
+                      if (!(await retry(eventSeq, data.content))) {
+                        // 拿不到码也要给一句（空串走泛化文案）：失败必须可见，不能退回「什么都没发生」。
+                        setActionFailure(lastFailure()?.code ?? "");
+                      }
                     } finally {
                       setActing(false);
                       setConfirmingRetry(false);
@@ -244,9 +255,17 @@ export const UserMessageNodeView = memo(function UserMessageNodeView({
           }
         />
       )}
-      {actionFailed ? (
-        <Feedback tone="failure" source="action" text={editorT("action.failed")} />
-      ) : null}
+      {actionFailure === undefined ? null : (
+        <Feedback
+          tone="failure"
+          source="action"
+          text={
+            actionFailure === ''
+              ? editorT("action.failed")
+              : editorT("action.failedWith", { code: actionFailure })
+          }
+        />
+      )}
       <UserStyleBubble
         content={data.content}
         {...(data.referenceLabels === undefined ? {} : { referenceLabels: data.referenceLabels })}
