@@ -113,16 +113,16 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         if (changed) options.warn?.("会话表：f_parent_session 已改成 NOT NULL DEFAULT ''");
       },
     },
-    // rewind（就地截断）+ 软删的**一次** schema 变更：桥接表加 `f_deleted_at`（bigint）并把唯一约束改成三元
-    // （SQLite 只能重建表）、继承行加并回填 `f_upto_event_id`。
+    // rewind（就地截断）+ 软删：**结构**（桥接表的 `f_deleted_at` 与三元唯一约束、继承表的 `f_upto_event_id`
+    // 列）由 `ensureSchema` 从表定义算，它排在所有迁移之前；这条只把切点事件 id 回填进继承行。
     //
-    // **留在打开路径**（不登记 offline）：留到 organize 才重建的话，升级后「新代码 + 旧两列约束」的窗口里
-    // 用户第一次编辑就会撞 UNIQUE，而 organize 是用户手动点的。幂等判据是「唯一约束的列形状」（见实现）。
+    // **留在打开路径**（不登记 offline）：回填是逐条继承行的小事（真机 4 条），而读路径要靠这个 id 判
+    // 「父的前缀到底覆盖到哪」——留到 organize 太晚。幂等判据是「还有没有没盖章的继承行」（见实现）。
     {
       id: "20261214-rewind-soft-delete",
       up: async (tx) => {
         const changed = await applyRewindSchema(tx, options);
-        if (changed) options.warn?.("会话日志：桥接表已支持软删、继承行已带切点事件 id");
+        if (changed) options.warn?.("会话继承：切点事件 id 已回填");
       },
     },
     // 附件引用改按**事件**归属（老库是「会话 + seq」）：老形状整表重建 + 回填。

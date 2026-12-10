@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context, type OnInit, type OnDispose } from "@morlay/zephyr";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
+import { SessionStoreError } from "../data/errors.ts";
 import type {
   SessionBulkDeleteItem,
   SessionBulkDeleteResult,
@@ -48,7 +49,11 @@ import { listSessionRows } from "./stats/index.ts";
 import { libraryStatusOf } from "../data/store/migration-state.ts";
 import type { OrganizeProgress } from "./maintenance.ts";
 import { sessionMigrations } from "../data/store/migrations.ts";
-import type { SessionLibraryStatusValue, SessionVacuumResult } from "@morlay/session-rdb/contract";
+import type {
+  RewindOutcome,
+  SessionLibraryStatusValue,
+  SessionVacuumResult,
+} from "@morlay/session-rdb/contract";
 
 export type { RdbConfig };
 
@@ -225,6 +230,37 @@ export class SessionPersistenceRdb
     },
   ) {
     return this.ops.organize(signal, options);
+  }
+
+  // 就地截断：**先停这个会话的 agent，再截**（不是「有人在跑就拒」）。
+  //
+  // 停不干净（取消失败 / 迟迟不 idle）或停完还有在途写，才拒——那条错误码的语义因此是
+  // 「没能停干净、稍后再试」，不是「先去停」。
+  async rewindSession(
+    id: string,
+    atSeq: number,
+    options: { readonly restore?: boolean } = {},
+  ): Promise<RewindOutcome> {
+    const sessionId = SessionId(id);
+    try {
+      await this.stopAgent(sessionId);
+    } catch (error: unknown) {
+      throw new SessionStoreError(
+        "SESSION_REWIND_LIVE",
+        "session " +
+          id +
+          " could not be stopped cleanly; retry later (" +
+          (error instanceof Error ? error.message : String(error)) +
+          ")",
+      );
+    }
+    if (this.tracker.hasPending(sessionId)) {
+      throw new SessionStoreError(
+        "SESSION_REWIND_LIVE",
+        "session " + id + " still has in-flight writes after stopping; retry later",
+      );
+    }
+    return await this.writePath().rewind(sessionId, atSeq, options);
   }
 
   collectOrphanSessions(runId = "manual-" + String(Date.now())) {

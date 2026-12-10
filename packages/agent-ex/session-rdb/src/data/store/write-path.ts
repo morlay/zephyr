@@ -17,6 +17,13 @@ import { sealOwnEvents } from "./read-view/index.ts";
 
 import { applyTurns, copyTurnPrefix, deleteTurns, readTurnCut } from "./session-turns.ts";
 import { bridgeAtSeq, deleteInheritance, writeInheritance } from "./inheritance.ts";
+import {
+  restoreRewind,
+  rewindSession,
+  type KeepLengthOf,
+  type RewindOutcome,
+} from "./rewind.ts";
+import { SessionStoreError } from "../errors.ts";
 import { applyAttachmentRefs } from "./attachments.ts";
 
 function maxEventTime(events: readonly { readonly time?: number }[]): number | undefined {
@@ -41,6 +48,11 @@ export interface WritePathDeps {
   /** 维护门：整理期间挡住写（见 `maintenance-gate.ts`）。 */
   readonly maintenance: MaintenanceGate;
   readonly logger: { warn(message: string): void };
+  /** 配平规则（`rewindKeepLength`）：悬空的 `step/start` 一并丢掉。 */
+  keepLength: KeepLengthOf;
+  /** 截断之后把内存里的 log 与派生水位一起收口（活会话才需要）。 */
+  truncateLive(id: SessionId, newLength: number): void;
+
   readLog(
     id: SessionId,
   ): Promise<
@@ -214,6 +226,42 @@ export function createWritePath(deps: WritePathDeps) {
           `session-rdb: usage reference flags not refreshed (${describeError(error)})`,
         );
       }
+    },
+
+    // rewind（就地截断 / 恢复）：软删 `[atSeq, head]` 的桥接行，可恢复。
+    //
+    // 与覆盖导入的区别是语义：那边换掉整段日志（真删），这边只是标记，恢复窗口内内容必须留着
+    // （所以附件引用不删、事件行不删）。活会话的 log 与派生水位在同一收口点复位。
+    async rewind(
+      id: SessionId,
+      atSeq: number,
+      options: { readonly restore?: boolean } = {},
+    ): Promise<RewindOutcome> {
+      await deps.ready;
+      await deps.maintenance.wait();
+      // 在途写（还没落库的事件）先拒：截断期间有写会让 seq 与墓碑对不上。
+      if (deps.tracker.hasPending(id)) {
+        throw new SessionStoreError(
+          "SESSION_REWIND_LIVE",
+          "session " + String(id) + " has in-flight writes; rewind refused",
+        );
+      }
+      const backend = deps.backend();
+      let outcome: RewindOutcome = { keptLength: atSeq, softDeletedEvents: 0, softDeletedSessions: [] };
+      await backend.transaction(async (tx) => {
+        const head = await tx.getHead(id);
+        // 破坏性动作：另一位写者在本实例认领之后提交过就拒绝（与 append / 覆盖导入同一口径）。
+        if (!deps.writeGuard.has(id)) deps.writeGuard.confirmHead(id, head.fHeadSequence);
+        deps.writeGuard.assertNoConcurrentWriter(id, head.fHeadSequence);
+        outcome =
+          options.restore === true
+            ? await restoreRewind(tx.database, String(id), atSeq)
+            : await rewindSession(tx.database, String(id), atSeq, { keepLength: deps.keepLength });
+      });
+      deps.writeGuard.confirmHead(id, outcome.keptLength - 1);
+      deps.truncateLive(id, outcome.keptLength);
+      await this.rebuildSessionStats(id);
+      return outcome;
     },
 
     // 覆盖导入：截断、重写、head 复位与 seed 长度收缩在同一个事务里。
