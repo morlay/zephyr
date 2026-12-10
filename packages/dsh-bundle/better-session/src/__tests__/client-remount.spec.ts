@@ -79,6 +79,12 @@ function sessionsStubOf(uid: string) {
     refresh: async () => undefined,
     binding: () => undefined,
     scope: () => undefined,
+    // 目录快照：本包的「空会话回收」在 onInit 里订阅它（ids 空 = 没有主视图，什么都不做）。
+    // 替身要跟真面同形，否则重挂时会炸在 subscribe 上。
+    list: {
+      getSnapshot: () => ({ ids: [], byId: {}, phase: "ready", projectionsBySession: {} }),
+      subscribe: () => () => {},
+    },
   };
 }
 
