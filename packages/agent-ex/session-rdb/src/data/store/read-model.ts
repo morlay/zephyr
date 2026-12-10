@@ -227,9 +227,16 @@ export function createReadModel(database: Database): ReadModel {
       })) {
         rows.push({ id: row.id, parent: row.parent ?? null, origin: row.origin });
       }
-      // 全表 id 的集合：父引用直接拿原值在这上面查（写入侧已保证能 join）。
-      const known = new Set<string>();
-      for (const row of rows) known.add(row.id);
+      // **父还可读的判据是「父的桥接行还在」**，不是「父的会话行还在」。
+      // v4 的删除只删会话行、桥接行与事件行一条都不删——父会话被删之后，子代理会话的前缀仍然读得出来
+      // （它借的就是父的桥接行）。按会话行判会误清理：真机副本上 92 个「父会话行缺失」的 subagent 里，
+      // 59 个的父桥接行完好。
+      const linked = new Set<string>();
+      for await (const row of links
+        .select({ id: links.f_session_id })
+        .groupBy(links.f_session_id)) {
+        linked.add(row.id);
+      }
 
       const deletable = new Set<string>();
       let skippedUnknownParent = 0;
@@ -243,13 +250,13 @@ export function createReadModel(database: Database): ReadModel {
         }
         candidates.push({ id: row.id, parent });
       }
-      // 传递闭包：父不在库里、或者父自己也在待删集合里 → 这个也算这一批。
+      // 传递闭包：父的桥接行没了、或者父自己也在待删集合里 → 这个也算这一批。
       // 一轮固定点（最多 N 层，N = 候选数），不重查库、不重跑整理。
       for (let round = 0; round < candidates.length + 1; round += 1) {
         let changed = false;
         for (const candidate of candidates) {
           if (deletable.has(candidate.id)) continue;
-          if (known.has(candidate.parent) && !deletable.has(candidate.parent)) continue;
+          if (linked.has(candidate.parent) && !deletable.has(candidate.parent)) continue;
           deletable.add(candidate.id);
           changed = true;
         }

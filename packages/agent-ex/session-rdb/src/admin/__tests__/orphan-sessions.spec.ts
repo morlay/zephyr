@@ -145,16 +145,39 @@ describe("父判定：NULL 不算孤儿、id 跨形态要归一化", () => {
 });
 
 describe("级联：父在同一次整理里被删，子同批走", () => {
-  test("A(主) → B(subagent) → C(subagent)：删 A 后一次 organize 把 B 与 C 都删掉", async () => {
+  test("父的**会话行**删了、桥接行还在：B 与 C 都保留（前缀还读得出来，不是孤儿）", async () => {
+    const harness = await start();
+    await seedMain(harness, "keep-a");
+    await seedSubagent(harness, "keep-b", "keep-a");
+    await seedSubagent(harness, "keep-c", "keep-b");
+    const store = asRdbStore(harness.app.get(SessionPersistence));
+
+    // 删除只删会话行（v4 语义）：A 的桥接行一条不删，B 的前缀仍然读得出来。
+    const sqlite = await openSqlite(harness);
+    try {
+      sqlite.exec("DELETE FROM t_sessions WHERE f_session_id = 'keep-a'");
+    } finally {
+      sqlite.close();
+    }
+
+    await store.organize();
+
+    // 真机上就是这一条：92 个「父会话行缺失」的 subagent 里 59 个的父桥接行完好，删它们才是误清理。
+    expect(await sessionRows(harness, "keep-b"), "父的桥接行还在：不能删").toBe(1);
+    expect(await sessionRows(harness, "keep-c")).toBe(1);
+  });
+
+  test("父的**桥接行**也没了：B 与 C 一次整理同批删掉", async () => {
     const harness = await start();
     await seedMain(harness, "cascade-a");
     await seedSubagent(harness, "cascade-b", "cascade-a");
     await seedSubagent(harness, "cascade-c", "cascade-b");
     const store = asRdbStore(harness.app.get(SessionPersistence));
 
-    // 删父：删除只删会话行（桥接行留给整理），B 因此成孤儿、C 的父 B 也在这一批里。
+    // 父的会话行与桥接行一起没了 = 前缀真的读不出来了，这才是孤儿。
     const sqlite = await openSqlite(harness);
     try {
+      sqlite.exec("DELETE FROM t_session_events WHERE f_session_id = 'cascade-a'");
       sqlite.exec("DELETE FROM t_sessions WHERE f_session_id = 'cascade-a'");
     } finally {
       sqlite.close();
