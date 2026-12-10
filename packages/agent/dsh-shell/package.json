@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-shell",
-  "version": "0.2.0-alpha.0",
+  "version": "0.2.0-alpha.1",
   "private": false,
   "description": "shell 面：子进程运行时、shell 环境注册表与执行器契约——要起进程的能力都从这里走。",
   "files": [

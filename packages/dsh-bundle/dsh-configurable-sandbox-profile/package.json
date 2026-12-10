@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-configurable-sandbox-profile",
-  "version": "0.2.0-alpha.0",
+  "version": "0.2.0-alpha.1",
   "private": false,
   "description": "dsh 行入口（bundle 层）：把 @morlay/configurable-sandbox 装成 dsh 的 bundle 行。",
   "icon": "./icon.svg",
