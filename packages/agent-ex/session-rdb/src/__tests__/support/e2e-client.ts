@@ -15,6 +15,7 @@ import { clientWithTransport } from "@morlay/zephyr-app/testing";
 import { recordView } from "../../data/record.ts";
 import { SessionEditorStore } from "../../ui/session-editor/session-editor.store.ts";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
+import { SessionEditEndpointClient } from "../../ui/session-edit.endpoint.client.ts";
 import { NS, zh } from "../../ui/session-editor/locales.ts";
 import type { SessionEditorKey } from "../../ui/session-editor/locales.ts";
 import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
@@ -177,6 +178,8 @@ export async function startClient(host: App): Promise<Client> {
     { provide: Locale, useValue: localeStub },
     // 三个动作都直连上游：这一行负责 `$mount` 上游 `session` 那份 descriptor（`remote.session` 才有面）。
     SessionEndpointClient,
+    // `sessionEdit` 组的客户端行：编辑 / 重试改成就地截断之后，这一行负责发布 `remote.sessionEdit`。
+    SessionEditEndpointClient,
     SessionEditorStore,
   ] as readonly RowEntry[];
   const app = await mountRows(clientWithTransport(host, rows));
