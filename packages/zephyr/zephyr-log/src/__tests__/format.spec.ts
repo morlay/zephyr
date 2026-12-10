@@ -1,6 +1,12 @@
 // 格式判据：开发态人读、生产态 json；两种形态带同样的字段，作用域落成 semconv 的 `log.logger`。
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { jsonLineOf, logFormatOf, severityNumberOf, severityTextOf, textLineOf } from "../format.ts";
+import {
+  jsonLineOf,
+  logFormatOf,
+  severityNumberOf,
+  severityTextOf,
+  textLineOf,
+} from "../format.ts";
 
 describe("日志格式", () => {
   test("开发态默认 text（NODE_ENV 不是 production）", () => {
@@ -76,7 +82,14 @@ describe("日志格式", () => {
       },
       false,
     );
-    expect(line.startsWith("2023-11-15 "), "本地时间戳打头（不带上色）").toBe(true);
+    // 时间戳是**本地**时间（人读的先看本机这一刻），所以判「形状 + 就是这一刻」，不钉日期字面量：
+    // `1700000000000` 在 UTC+8 是 11-15 08:53、在 UTC-5 是 11-14 19:53 —— 钉死某一天只在特定时区绿。
+    const stamp = line.slice(0, 23);
+    expect(stamp, "时间戳定长打头：YYYY-MM-DD HH:mm:ss.mmm").toMatch(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/,
+    );
+    // 按本地时区读回这一刻：形状对了但取的是 `Date.now()` 的实现会在这里红。
+    expect(new Date(stamp).getTime(), "时间戳就是 record.time 那一刻").toBe(1_700_000_000_000);
     expect(line).toContain("INFO  http request");
     expect(line, "事件名与正文相同只显示一次").not.toContain("http request http request");
     expect(line).toContain("url.path=/api/session/list");
