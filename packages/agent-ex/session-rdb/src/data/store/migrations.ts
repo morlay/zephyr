@@ -17,6 +17,7 @@ import { reconcileWorkspaceRegistry } from "./workspace-documents.ts";
 import { backfillAttachmentRefs } from "./attachments.ts";
 import { dropForeignKeys } from "./drop-foreign-keys.ts";
 import { normalizeParentSessionColumn } from "./parent-session-not-null.ts";
+import { rebuildAttachmentRefsByEvent } from "./attachment-refs-by-event.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -109,6 +110,17 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
       up: async (tx) => {
         const changed = await normalizeParentSessionColumn(tx);
         if (changed) options.warn?.("会话表：f_parent_session 已改成 NOT NULL DEFAULT ''");
+      },
+    },
+    // 附件引用改按**事件**归属（老库是「会话 + seq」）：老形状整表重建 + 回填。
+    // 不改的后果是「删一个会话把别的会话还在用的图从磁盘删掉」——v4 的删除不删事件行与桥接行。
+    {
+      id: "20261214-attachment-refs-by-event",
+      up: async (tx) => {
+        const { rebuilt, written } = await rebuildAttachmentRefsByEvent(tx);
+        if (rebuilt) {
+          options.warn?.("附件引用：重建为按事件归属，回填 " + String(written) + " 条引用");
+        }
       },
     },
     // 压缩段：老库按已有 `compaction/summary` 事件补段（表本身由 catalog 建，这一步只补数据）。

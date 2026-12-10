@@ -299,6 +299,8 @@ async function appendEventTail(
     fSequence: number;
     fSurfaceOp: string | null;
   }> = [];
+  // 事件 id 与 `events` 一一对应：附件引用按事件归属（不按会话），写索引时要用它。
+  const eventIds: string[] = [];
   for (const event of events) {
     const eventId = randomUUID();
     const { kind, role, name, actionId } = eventDimensions(event);
@@ -318,6 +320,7 @@ async function appendEventTail(
       fCreatedAt: event.time,
     };
     eventRows.push(row);
+    eventIds.push(eventId);
     // 用量行在这里一次折好（读侧维度一起物化），后端只负责插入；会话级汇总由 `rebuild` 另算。
     const usageRow = usageRowOf(row, meta.origin === "subagent");
     if (usageRow !== undefined) usageRows.push(usageRow);
@@ -339,7 +342,7 @@ async function appendEventTail(
   // 回合：`turn/start` 开行、`turn/end` 收行。fork 的尾巴也走这里（前缀的回合行由 fork 另复制一份）。
   await applyTurns(tx.database, meta.id, events);
   // 附件引用：同一事务里落索引（回收靠它算差集，扫事件 JSON 做不到）。
-  await applyAttachmentRefs(tx.database, meta.id, events);
+  await applyAttachmentRefs(tx.database, eventIds, events);
 
   if (events.some((event) => (event.type as string) === "session/title")) {
     await tx.refreshTitle(meta.id);

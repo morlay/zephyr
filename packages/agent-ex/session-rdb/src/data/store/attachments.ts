@@ -55,41 +55,61 @@ export function attachmentRefsOf(event: SessionEvent): AttachmentRef[] {
 
 /**
  * 把一批事件的引用写进索引（写路径同一事务里调；同事件同 id 去重）。
+ *
+ * 归属是**事件**：同一个事件可以被多个会话的桥接行引用着（父的、被物化后的子的），所以索引行只记
+ * 「这个事件引用了谁」——删会话不会连带删掉别人还在用的引用。
  * @param rdb - 事务作用域的执行面。
- * @param sessionId - 会话 id。
+ * @param eventIds - 这批事件的 id（与 `batch` 一一对应，写路径铸的那批）。
  * @param batch - 这批事件（seq 升序）。
  */
 export async function applyAttachmentRefs(
   rdb: Database,
-  sessionId: string,
+  eventIds: readonly string[],
   batch: readonly SessionEvent[],
 ): Promise<void> {
   const rows: Array<{
-    f_session_id: string;
-    f_event_seq: number;
+    f_event_id: string;
     f_attachment_id: string;
     f_kind: string;
     f_created_at: number;
   }> = [];
-  for (const event of batch) {
+  batch.forEach((event, index) => {
+    const eventId = eventIds[index];
+    if (eventId === undefined) return;
     for (const ref of attachmentRefsOf(event)) {
       rows.push({
-        f_session_id: sessionId,
-        f_event_seq: event.seq,
+        f_event_id: eventId,
         f_attachment_id: ref.attachmentId,
         f_kind: ref.kind,
         f_created_at: typeof event.time === "number" ? event.time : Date.now(),
       });
     }
-  }
+  });
   if (rows.length === 0) return;
   await attachmentRefs
     .table(rdb)
-    .insertMany(rows, { conflict: ["f_session_id", "f_event_seq", "f_attachment_id"] });
+    .insertMany(rows, { conflict: ["f_event_id", "f_attachment_id"] });
 }
 
 /**
- * 删掉「这个会话从 `fromSeq` 起」的引用（截断 / 整段重写时跟着事件行走）。
+ * 删掉「这批事件」的引用（截断 / 整段重写时跟着被删的事件行走）。
+ *
+ * 按**事件 id** 删，不按会话：截断删掉的是事件行，别的会话若还桥接同一批事件（物化后的子会话），
+ * 那些桥接行也一并没了，所以引用确实该跟着走。
+ * @param rdb - 事务作用域的执行面。
+ * @param eventIds - 被删掉的事件 id。
+ */
+export async function deleteAttachmentRefsOfEvents(
+  rdb: Database,
+  eventIds: readonly string[],
+): Promise<void> {
+  if (eventIds.length === 0) return;
+  const table = attachmentRefs.table(rdb);
+  await table.delete(E.inList(table.f_event_id, [...eventIds]));
+}
+
+/**
+ * 删掉「这个会话从 `fromSeq` 起」的事件引用：先取出那批 event id，再按事件删。
  * @param rdb - 事务作用域的执行面。
  * @param sessionId - 会话 id。
  * @param fromSeq - 起点（含）。
@@ -99,30 +119,21 @@ export async function deleteAttachmentRefsFrom(
   sessionId: string,
   fromSeq: number,
 ): Promise<void> {
-  const table = attachmentRefs.table(rdb);
-  await table.delete(
-    E.and(E.eq(table.f_session_id, sessionId), E.gte(table.f_event_seq, fromSeq)),
-  );
+  const links = sessionEvents.table(rdb);
+  const eventIds: string[] = [];
+  for await (const row of links
+    .select({ id: links.f_event_id })
+    .where(E.and(E.eq(links.f_session_id, sessionId), E.gte(links.f_sequence, fromSeq)))) {
+    eventIds.push(row.id);
+  }
+  await deleteAttachmentRefsOfEvents(rdb, eventIds);
 }
 
 /**
- * 删掉这些会话的全部引用（会话删除时跟着走）。
- * @param rdb - 事务作用域的执行面。
- * @param ids - 会话 id。
- */
-export async function deleteAttachmentRefsOf(
-  rdb: Database,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const table = attachmentRefs.table(rdb);
-  await table.delete(E.inList(table.f_session_id, [...ids]));
-}
-
-/**
- * 清掉没有事件行支撑的引用（孤儿回收之后：那些事件已经不在任何会话的日志里）。
+ * 清掉**没有任何桥接行**支撑的引用（孤儿回收之后：那些事件已经不在任何会话的日志里）。
  *
- * 判据是「同一会话同一 seq 的桥接行还在不在」——继承前缀的行属于父会话，所以按 (会话, seq) 判就够。
+ * 判据是「这个 event id 还在 `t_session_events` 里有桥接行吗」——引用按事件归属，所以这就是唯一一种问法。
+ * 注意**不能**按「会话行还在吗」判：会话行删掉之后桥接行还留着（v4 的删除语义），它的引用必须一起留着。
  * @param rdb - 事务作用域的执行面。
  * @returns 删掉的行数。
  */
@@ -133,13 +144,8 @@ export async function pruneDanglingAttachmentRefs(rdb: Database): Promise<number
     E.not(
       E.exists(
         links
-        .select({ one: links.f_sequence })
-          .where(
-            E.and(
-              E.eq(links.f_session_id, table.f_session_id),
-              E.eq(links.f_sequence, table.f_event_seq),
-            ),
-          )
+          .select({ one: links.f_sequence })
+          .where(E.eq(links.f_event_id, table.f_event_id))
           .toFragment(),
       ),
     ),
@@ -147,7 +153,6 @@ export async function pruneDanglingAttachmentRefs(rdb: Database): Promise<number
   );
   return rows.length;
 }
-
 /**
  * 仍被引用（任何会话的任何事件）的附件 id 集合：回收拿它做差集。
  * @param rdb - 执行面。
@@ -194,23 +199,27 @@ export async function backfillAttachmentRefs(
   let scanned = 0;
   let cursor = 0;
   for (;;) {
-    const batch: Array<{ id: number; sessionId: string; seq: number; createdAt: number; data: string }> = [];
-    for await (const row of links
+    const batch: Array<{
+      id: number;
+      eventId: string;
+      createdAt: number;
+      data: string;
+    }> = [];
+    // 按 `t_events` 扫（引用按事件归属）：一个事件只有一行，桥接行可能有多行（父 + 物化后的子），
+    // 所以这里**不能** join 桥接行，否则同一个事件会被扫到多次（虽然写入幂等，但「已处理 X/Y」会虚高）。
+    for await (const row of eventsTable
       .select({
         id: eventsTable.f_id,
-        sessionId: links.f_session_id,
-        seq: links.f_sequence,
+        eventId: eventsTable.f_event_id,
         createdAt: eventsTable.f_created_at,
         data: eventsTable.f_data,
       })
-      .join(events, E.eq(eventsTable.f_event_id, links.f_event_id))
       .where(E.and(E.gt(eventsTable.f_id, cursor), E.like(eventsTable.f_data, '%"attachment"%')))
       .orderBy(eventsTable.f_id)
       .limit(batchSize)) {
       batch.push({
         id: row.id,
-        sessionId: row.sessionId,
-        seq: row.seq,
+        eventId: row.eventId,
         createdAt: Number(row.createdAt),
         data: row.data,
       });
@@ -220,8 +229,7 @@ export async function backfillAttachmentRefs(
     scanned += batch.length;
 
     const rows: Array<{
-      f_session_id: string;
-      f_event_seq: number;
+      f_event_id: string;
       f_attachment_id: string;
       f_kind: string;
       f_created_at: number;
@@ -230,8 +238,7 @@ export async function backfillAttachmentRefs(
       const parsed: unknown = JSON.parse(row.data);
       for (const ref of attachmentRefsOfPayload(parsed)) {
         rows.push({
-          f_session_id: row.sessionId,
-          f_event_seq: row.seq,
+          f_event_id: row.eventId,
           f_attachment_id: ref.attachmentId,
           f_kind: ref.kind,
           f_created_at: row.createdAt,
@@ -239,15 +246,13 @@ export async function backfillAttachmentRefs(
       }
     }
     if (rows.length > 0) {
-      await table.insertMany(rows, {
-        conflict: ["f_session_id", "f_event_seq", "f_attachment_id"],
-      });
+      await table.insertMany(rows, { conflict: ["f_event_id", "f_attachment_id"] });
       written += rows.length;
     }
   }
+  void links;
   return { scanned, written };
 }
-
 // 回填用：载荷是盘上的整条记录（`{...envelope, data}`）或旧代的「只有 data」，两种都认。
 function attachmentRefsOfPayload(payload: unknown): AttachmentRef[] {
   const record = recordView(payload);

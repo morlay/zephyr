@@ -3,7 +3,7 @@
 // fork 不再把前缀的事件行复制给子会话（`t_session_events` 只有切点之后的行），所以「一个会话的日志」
 // 由若干段拼成：父段 `[0, upto_seq]` + 自己的段 `[upto_seq + 1, …]`。多级 fork 沿继承链展开，
 // `visited` 防环。表的引用只在本文件与写路径里（`data/store/` 是表名的唯一 home）。
-import { E, type Condition, type Database, type Operand } from "@morlay/zephyr-rdb";
+import { countIf, E, type Condition, type Database, type Operand } from "@morlay/zephyr-rdb";
 import { sessionEvents, sessionInheritance, sessions } from "../entities/index.ts";
 
 /** 派生动作的种类：`fork`（分叉）/ `edit`（撤回并编辑）/ `retry`（重试）。 */
@@ -197,6 +197,34 @@ export async function bridgeAtSeq(
   }
   return undefined;
 }
+/**
+ * 一条继承的前缀现在有多少行：按**父的日志视图**数（父自己 + 它的祖先段），不是按父自己的桥接行数。
+ *
+ * 为什么按视图：fork 的 fork 里父的前缀在祖父名下；只数父自己的行会把「完整」误判成「缺」。
+ * @param rdb - 执行面。
+ * @param parent - 父会话 id。
+ * @param uptoSeq - 继承到的 seq（含）。
+ * @returns `[0, uptoSeq]` 里实际有多少行。
+ */
+export async function prefixLengthOf(
+  rdb: Database,
+  parent: string,
+  uptoSeq: number,
+): Promise<number> {
+  if (uptoSeq < 0) return 0;
+  const links = sessionEvents.table(rdb);
+  const scope = logScopeCondition(
+    await logSegmentsOf(rdb, parent),
+    { session: links.f_session_id, seq: links.f_sequence },
+    { toSeq: uptoSeq + 1 },
+  );
+  let total = 0;
+  for await (const row of links.select({ n: countIf(scope) }).where(scope)) {
+    total += row.n;
+  }
+  return total;
+}
+
 // 每批复制多少条桥接行：一条前缀可能几万行，分批既省内存也让日志能报进度。
 const COPY_BATCH = 1000;
 
@@ -219,6 +247,9 @@ export async function materializePrefix(rdb: Database, child: string): Promise<b
   if (inheritance === undefined) return false;
   const parent = inheritance.parentSessionId;
   const uptoSeq = inheritance.uptoSeq;
+  // **动手之前先判前缀完整**：不足时物化只会把缺口抄成子会话自己的行、再删掉继承行——那是把唯一能恢复的
+  // 证据吃掉（缺口永久固化）。判据与回收前那条断言同一个（父的日志视图覆盖 `[0, uptoSeq]`）。
+  if (uptoSeq >= 0 && (await prefixLengthOf(rdb, parent, uptoSeq)) < uptoSeq + 1) return false;
   const links = sessionEvents.table(rdb);
   if (uptoSeq >= 0) {
     // **按父的日志视图取行**，不是按父自己的桥接行：fork 的 fork 里父的前缀在祖父名下

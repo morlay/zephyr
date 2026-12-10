@@ -61,16 +61,17 @@ async function dropBridgeRows(mounted: MountedRow, id: string): Promise<void> {
 }
 
 describe("回收的防御性断言", () => {
-  test("父会话缺失（悬空继承）：拒绝回收，一个事件都不删", async () => {
+  test("父的桥接行全没了（前缀读不出来）：拒绝回收，一个事件都不删", async () => {
     const mounted = await mount();
     try {
       await seedParent(mounted, "p");
       await forkChild(mounted, "p", "c", 6);
       await dropBridgeRows(mounted, "p");
 
-      await expect(mounted.persistence.backend.collectOrphans()).rejects.toThrow(
-        /父桥接行已缺失/u,
-      );
+      // 前缀不完整 = 父的日志视图覆盖不了 `[0, upto_seq]`：继承行保留，事件一条不删。
+      await expect(mounted.persistence.backend.collectOrphans()).rejects.toMatchObject({
+        code: "SESSION_PREFIX_INCOMPLETE",
+      });
     } finally {
       await mounted.dispose();
     }
