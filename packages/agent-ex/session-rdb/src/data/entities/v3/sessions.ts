@@ -22,6 +22,12 @@ export const sessions = defineTable({
 
     f_archived_at: { type: "bigint" },
 
+    // 软删标记（`0` = 活着，非 `0` = 被就地截断连带修剪掉的会话）。与 `f_archived_at` 是两件事：
+    // 归档是用户「收起来」（取消归档就回来）；软删是「这条分支的日志已经被 rewind 砍掉」，
+    // 要恢复得连同被砍的行一起还回来。`0` 哨兵与 `t_session_events.f_deleted_at` 同源，
+    // 列表、读路径与巡检才能共用一处过滤条件；不用 NULL 是因为 UNIQUE 与比较里 NULL 的语义会漂。
+    f_deleted_at: { type: "bigint", notNull: true, default: 0 },
+
     f_pinned_seq: { type: "integer" },
 
     f_last_event_at: { type: "bigint" },
