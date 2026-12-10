@@ -16,6 +16,7 @@ import { dropLegacyTables } from "./legacy-tables.ts";
 import { reconcileWorkspaceRegistry } from "./workspace-documents.ts";
 import { backfillAttachmentRefs } from "./attachments.ts";
 import { dropForeignKeys } from "./drop-foreign-keys.ts";
+import { normalizeParentSessionColumn } from "./parent-session-not-null.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -99,6 +100,15 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         if (changed > 0) {
           options.warn?.("去外键：重建了 " + String(changed) + " 张表");
         }
+      },
+    },
+    // parent 列改 `NOT NULL DEFAULT ''`（空串 = 没有父）+ 它的索引：孤儿判据与「子会话」查询都直接按原值比，
+    // 不再靠 NULL 猜。SQLite 只能原地重建（几百行），PG 直接改列；已合规的库跳过。
+    {
+      id: "20261213-sessions-parent-not-null",
+      up: async (tx) => {
+        const changed = await normalizeParentSessionColumn(tx);
+        if (changed) options.warn?.("会话表：f_parent_session 已改成 NOT NULL DEFAULT ''");
       },
     },
     // 压缩段：老库按已有 `compaction/summary` 事件补段（表本身由 catalog 建，这一步只补数据）。

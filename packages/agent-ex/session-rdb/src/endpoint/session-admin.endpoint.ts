@@ -168,6 +168,8 @@ export type SessionOrganizeStage =
   | "sessions"
   | "materialize"
   | "prune"
+  | "events"
+  | "attachments"
   | "done"
   | "failed";
 

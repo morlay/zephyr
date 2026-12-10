@@ -61,7 +61,7 @@ export async function syncWorkspaceSessionFlags(
         f_version: SESSION_FORMAT_VERSION,
         f_created_at: stamp,
         f_cwd: null,
-        f_parent_session: null,
+        f_parent_session: "",
         f_seed_length: null,
         f_origin: null,
         f_delegation_depth: null,

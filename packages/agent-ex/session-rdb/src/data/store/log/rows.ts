@@ -57,7 +57,8 @@ export function rowToMeta(row: SessionRow): SessionHeader {
     id: SessionId(row.fSessionId),
     createdAt: row.fCreatedAt,
     ...(row.fCwd !== null ? { cwd: row.fCwd } : {}),
-    ...(row.fParentSession !== null ? { parentSession: SessionId(row.fParentSession) } : {}),
+    // 空串 = 没有父（列是 NOT NULL DEFAULT ''）：header 上不写这一格。
+    ...(row.fParentSession === "" ? {} : { parentSession: SessionId(row.fParentSession) }),
     isSeeded: row.fSeedLength !== null,
     ...(row.fOrigin !== null ? { origin: originOf(row.fOrigin) } : {}),
     ...(row.fDelegationDepth === null ? {} : { delegationDepth: row.fDelegationDepth }),
@@ -85,7 +86,7 @@ export function sessionHeaderColumns(storage: SessionStorageMetadata): {
   f_version: number;
   f_created_at: number;
   f_cwd: string | null;
-  f_parent_session: string | null;
+  f_parent_session: string;
   f_seed_length: number | null;
   f_origin: string | null;
   f_delegation_depth: number | null;
@@ -96,7 +97,7 @@ export function sessionHeaderColumns(storage: SessionStorageMetadata): {
     f_version: meta.version,
     f_created_at: meta.createdAt,
     f_cwd: meta.cwd ?? null,
-    f_parent_session: meta.parentSession ?? null,
+    f_parent_session: meta.parentSession ?? "",
     f_seed_length: meta.isSeeded ? storage.inheritedEventCount : null,
     f_origin: meta.origin ?? null,
     f_delegation_depth: meta.delegationDepth ?? null,

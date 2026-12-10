@@ -213,7 +213,8 @@ export class SessionPersistenceRdb
           | "sessions"
           | "materialize"
           | "prune"
-          | "orphans"
+          | "events"
+          | "attachments"
           | "stats"
           | "checkpoint"
           | "vacuum",

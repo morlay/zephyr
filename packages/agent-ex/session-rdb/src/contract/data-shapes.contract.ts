@@ -17,7 +17,8 @@ export interface SessionRow {
   fVersion: number;
   fCreatedAt: number;
   fCwd: string | null;
-  fParentSession: string | null;
+  // 空串 = 没有父（列是 `NOT NULL DEFAULT ''`）：有值时永远是一个能 join 的真 id。
+  fParentSession: string;
   fSeedLength: number | null;
   fOrigin: string | null;
   fDelegationDepth: number | null;

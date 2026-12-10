@@ -13,11 +13,6 @@ import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 
 export type { ReadModel };
 
-// 会话 id 的归一化形态：主会话带 `session-` 前缀、subagent 是裸 id，父引用两种都可能。
-// 只去掉**开头**那一个前缀（`session-` 出现在 id 中间是正常内容，不能一起删）。
-function normalizedSessionId(id: string): string {
-  return id.startsWith("session-") ? id.slice("session-".length) : id;
-}
 
 export function createReadModel(database: Database): ReadModel {
   const sessionsTable = sessions.table(database);
@@ -215,11 +210,11 @@ export function createReadModel(database: Database): ReadModel {
     // 要删的孤儿 subagent 会话：判据是「父已不存在」，**不是**「父不知道是谁」。
     //
     // 三条口径（真机上踩过 / 会踩）：
-    // 1. **`f_parent_session` 为 NULL 不算孤儿**：NULL 是「不知道父是谁」，不是「父不存在」。
-    //    上游 `subagent/src/child-agent.ts:139` 正常会填，但任何一条不填的路径都够让「下次整理删光这批」——
-    //    所以这类**跳过**（只计数，进报告）。
-    // 2. **id 先归一化再比**：`f_session_id` 有两种形态（主会话带 `session-` 前缀、subagent 是裸 id），
-    //    `f_parent_session` 也一样；跨形态直接比会把「有父」误判成「没父」。这里去掉 `session-` 前缀比。
+    // 1. **没有父（`f_parent_session` 为 `''`）不算孤儿**：空串是「没有父」，不是「父不存在」。
+    //    这类**跳过**并计数（`skippedUnknownParent` 进报告）——否则任何一条不填父的写入路径都够让
+    //    「下次整理删光这批」。
+    // 2. **直接用原值建图**（不做任何 id 归一化）：写入侧保证 `f_parent_session` 存的是**能 join 的 id**
+    //    （列是 `NOT NULL DEFAULT ''`），两边直接比就是对的；读取侧再「兼容形态」只会掩盖不一致。
     // 3. **级联同批**：A → B(subagent) → C(subagent) 时，父 B 被删后 C 也会成孤儿。若不把 C 并进这一批，
     //    用户看到的是「清了一次还剩一堆」（下一轮才轮到 C）。所以在**内存里的父图**上算传递闭包一次，
     //    不是靠循环重跑整理。
@@ -232,16 +227,16 @@ export function createReadModel(database: Database): ReadModel {
       })) {
         rows.push({ id: row.id, parent: row.parent ?? null, origin: row.origin });
       }
-      // 归一化后的 id → 真实 id：父引用要落到图上，得先跨形态对齐。
-      const ownerOf = new Map<string, string>();
-      for (const row of rows) ownerOf.set(normalizedSessionId(row.id), row.id);
+      // 全表 id 的集合：父引用直接拿原值在这上面查（写入侧已保证能 join）。
+      const known = new Set<string>();
+      for (const row of rows) known.add(row.id);
 
       const deletable = new Set<string>();
       let skippedUnknownParent = 0;
       const candidates: { id: string; parent: string }[] = [];
       for (const row of rows) {
         if (row.origin !== "subagent") continue;
-        const parent = row.parent === null ? "" : normalizedSessionId(row.parent);
+        const parent = row.parent === null ? "" : row.parent;
         if (parent === "") {
           skippedUnknownParent += 1;
           continue;
@@ -254,8 +249,7 @@ export function createReadModel(database: Database): ReadModel {
         let changed = false;
         for (const candidate of candidates) {
           if (deletable.has(candidate.id)) continue;
-          const owner = ownerOf.get(candidate.parent);
-          if (owner !== undefined && !deletable.has(owner)) continue;
+          if (known.has(candidate.parent) && !deletable.has(candidate.parent)) continue;
           deletable.add(candidate.id);
           changed = true;
         }
@@ -326,7 +320,8 @@ export function sessionRowOf(row: Record<string, unknown>): SessionRow {
     fVersion: Number(row["f_version"]),
     fCreatedAt: Number(row["f_created_at"]),
     fCwd: textOrNull(row["f_cwd"]),
-    fParentSession: textOrNull(row["f_parent_session"]),
+    // 空串 = 没有父：列是 `NOT NULL DEFAULT ''`，老库里的 NULL 由迁移折成空串。
+    fParentSession: typeof row["f_parent_session"] === "string" ? row["f_parent_session"] : "",
     fSeedLength: row["f_seed_length"] === null ? null : Number(row["f_seed_length"]),
     fOrigin: textOrNull(row["f_origin"]),
     fDelegationDepth: row["f_delegation_depth"] === null ? null : Number(row["f_delegation_depth"]),

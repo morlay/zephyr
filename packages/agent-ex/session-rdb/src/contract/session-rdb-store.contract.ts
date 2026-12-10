@@ -47,7 +47,8 @@ export interface SessionOrganizeOptions {
       | "sessions"
       | "materialize"
       | "prune"
-      | "orphans"
+      | "events"
+      | "attachments"
       | "stats"
       | "checkpoint"
       | "vacuum",

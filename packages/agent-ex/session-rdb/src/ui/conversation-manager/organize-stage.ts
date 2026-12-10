@@ -17,8 +17,10 @@ function stageLabelOf(t: ConversationManagerTranslate, stage: string): string {
       return t("organize.stage.materialize");
     case "prune":
       return t("organize.stage.prune");
-    case "orphans":
-      return t("organize.stage.orphans");
+    case "events":
+      return t("organize.stage.events");
+    case "attachments":
+      return t("organize.stage.attachments");
     case "stats":
       return t("organize.stage.stats");
     case "vacuum":

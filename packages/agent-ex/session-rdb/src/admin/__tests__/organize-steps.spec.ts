@@ -40,7 +40,8 @@ describe("整理的分步与阶段日志", () => {
         "孤儿会话",
         "物化继承",
         "收桥接行",
-        "孤儿回收",
+        "孤儿事件",
+        "孤儿附件",
         "统计重建",
         "WAL checkpoint",
         "VACUUM",
@@ -54,20 +55,25 @@ describe("整理的分步与阶段日志", () => {
       }
       // 完成行带数字与耗时。
       expect(lines.find((line) => line.startsWith("info: 整理：孤儿会话 完成"))).toMatch(/\d+ 个，用时 \d+ ms/u);
-      expect(lines.find((line) => line.startsWith("info: 整理：孤儿回收 完成"))).toMatch(/事件 \d+ 条、附件 \d+ 个，用时 \d+ ms/u);
+      expect(lines.find((line) => line.startsWith("info: 整理：孤儿事件 完成"))).toMatch(/\d+ 条，用时 \d+ ms/u);
+      expect(lines.find((line) => line.startsWith("info: 整理：孤儿附件 完成"))).toMatch(/\d+ 个，用时 \d+ ms/u);
 
       expect(report.durations).toBeDefined();
       expect(report.durations?.vacuum ?? 0, "VACUUM 有耗时").toBeGreaterThanOrEqual(0);
       expect(Object.keys(report.durations ?? {}).sort()).toEqual([
+        "attachments",
         "checkpoint",
+        "events",
         "materialize",
         "migrations",
-        "orphans",
         "prune",
         "sessions",
         "stats",
         "vacuum",
       ]);
+      // 事件与附件是**两个独立的数**（不是一格合计）。
+      expect(typeof report.durations?.["events"]).toBe("number");
+      expect(typeof report.durations?.["attachments"]).toBe("number");
     } finally {
       await mounted.dispose();
     }

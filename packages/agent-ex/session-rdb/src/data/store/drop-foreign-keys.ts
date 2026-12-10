@@ -6,15 +6,9 @@
 //
 // **在打开路径上跑**：表结构必须在任何读写之前定稿，半迁移的库会带着外键写下去。代价是一次性的：
 // `t_events` / `t_session_events` 是百万行级，重建是分钟级动作，升级后的第一次打开会慢。
-import {
-  createIndexSql,
-  createTableSql,
-  fragment,
-  shapeReader,
-  type Database,
-  type TableDef,
-} from "@morlay/zephyr-rdb";
+import { fragment, shapeReader, type Database, type TableDef } from "@morlay/zephyr-rdb";
 import { catalog } from "../entities/index.ts";
+import { rebuildTable } from "./table-rebuild.ts";
 
 /**
  * 摘掉历史库里的外键，返回动过的表数。
@@ -48,25 +42,8 @@ export async function dropForeignKeys(database: Database): Promise<number> {
   return changed;
 }
 
-// SQLite 摘外键只有一条路：建新表（不带 REFERENCES）→ 搬数据 → 换名 → 重建索引。
-// 外键检查已由连接关掉（`PRAGMA foreign_keys = OFF`），所以 `DROP TABLE` 不会级联删子表。
+// SQLite 摘外键只有一条路：建新表（不带 REFERENCES）→ 搬数据 → 换名 → 重建索引。共用 `rebuildTable`
+// （列清单按表定义生成，别手写）。外键检查已由连接关掉，所以 `DROP TABLE` 不会级联删子表。
 async function rebuildWithoutForeignKeys(database: Database, table: TableDef): Promise<void> {
-  const name = table.name;
-  const staged = `${name}__fk_free`;
-  const dialect = database.dialect;
-  // 建表语句按定义生成（已不带外键），只把表名换成暂存名。
-  const createSql = createTableSql(dialect, table).replace(`"${name}"`, `"${staged}"`);
-  await database.run(fragment(createSql));
-  const columns = Object.keys(table.columns)
-    .map((column) => `"${column}"`)
-    .join(", ");
-  await database.run(
-    fragment(`INSERT INTO "${staged}" (${columns}) SELECT ${columns} FROM "${name}"`),
-  );
-  await database.run(fragment(`DROP TABLE "${name}"`));
-  await database.run(fragment(`ALTER TABLE "${staged}" RENAME TO "${name}"`));
-  // 索引随旧表一起删掉了：按定义重建（唯一约束在表定义里，已经跟着新表建好）。
-  for (const [indexName, index] of Object.entries(table.indexes ?? {})) {
-    await database.run(fragment(createIndexSql(dialect, table, indexName, index, false)));
-  }
+  await rebuildTable(database, table, { suffix: "__fk_free" });
 }
