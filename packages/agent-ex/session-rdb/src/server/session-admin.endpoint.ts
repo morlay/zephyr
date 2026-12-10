@@ -308,6 +308,11 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
         onStage: (stage) => {
           this.organizeJobs.stage(jobId, stage);
         },
+        // 阶段内进度（每批一次）与回执身份：实时进度走内存作业表，回执表负责事后核对。
+        jobId,
+        onProgress: (progress: { done: number; total: number }) => {
+          this.organizeJobs.progressOf(jobId, { done: progress.done, total: progress.total });
+        },
       });
       this.organizeJobs.finish(jobId, {
         stoppedAgents,

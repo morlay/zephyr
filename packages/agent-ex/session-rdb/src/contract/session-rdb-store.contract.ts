@@ -23,6 +23,8 @@ import type { SessionLibraryStatusValue, SessionVacuumResult } from "./session-a
 // 整理数据的计数。
 export interface SessionOrganizeReport {
   readonly orphanSessions: number;
+  // 孤儿候选总数（`orphanSessions` 的分母）。
+  readonly orphanSessionCandidates?: number;
   // 其中「因父已删」删掉的 subagent 会话数（含级联）；老版本没有这两格。
   readonly orphanSubagentSessions?: number;
   // `f_parent_session` 为 NULL（不知道父是谁）而**跳过**的 subagent 会话数。
@@ -41,6 +43,13 @@ export interface SessionOrganizeReport {
 // 整理的可选项：`vacuum: false` 跳过最后那步（先看回收与统计结果时用）；`onStage` 是进度出口。
 export interface SessionOrganizeOptions {
   readonly vacuum?: boolean;
+  // 这一轮的身份（写进回执 `t_organize_runs`）。
+  readonly jobId?: string;
+  // 阶段内进度（每批一次）。
+  readonly onProgress?: (progress: {
+    readonly done: number;
+    readonly total: number;
+  }) => void;
   readonly onStage?: (
     stage:
       | "migrations"
