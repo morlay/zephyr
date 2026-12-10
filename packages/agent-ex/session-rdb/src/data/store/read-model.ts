@@ -3,10 +3,7 @@ import {
   and,
   E,
   eq,
-  isNull,
   like,
-  notInSubquery,
-  or,
   type Condition,
   type ExprOperand,
 } from "@morlay/zephyr-rdb";
@@ -15,6 +12,12 @@ import { events, sessionEvents, sessionSegments, sessions } from "../entities/in
 import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 
 export type { ReadModel };
+
+// 会话 id 的归一化形态：主会话带 `session-` 前缀、subagent 是裸 id，父引用两种都可能。
+// 只去掉**开头**那一个前缀（`session-` 出现在 id 中间是正常内容，不能一起删）。
+function normalizedSessionId(id: string): string {
+  return id.startsWith("session-") ? id.slice("session-".length) : id;
+}
 
 export function createReadModel(database: Database): ReadModel {
   const sessionsTable = sessions.table(database);
@@ -209,25 +212,56 @@ export function createReadModel(database: Database): ReadModel {
       return rows;
     },
 
+    // 要删的孤儿 subagent 会话：判据是「父已不存在」，**不是**「父不知道是谁」。
+    //
+    // 三条口径（真机上踩过 / 会踩）：
+    // 1. **`f_parent_session` 为 NULL 不算孤儿**：NULL 是「不知道父是谁」，不是「父不存在」。
+    //    上游 `subagent/src/child-agent.ts:139` 正常会填，但任何一条不填的路径都够让「下次整理删光这批」——
+    //    所以这类**跳过**（只计数，进报告）。
+    // 2. **id 先归一化再比**：`f_session_id` 有两种形态（主会话带 `session-` 前缀、subagent 是裸 id），
+    //    `f_parent_session` 也一样；跨形态直接比会把「有父」误判成「没父」。这里去掉 `session-` 前缀比。
+    // 3. **级联同批**：A → B(subagent) → C(subagent) 时，父 B 被删后 C 也会成孤儿。若不把 C 并进这一批，
+    //    用户看到的是「清了一次还剩一堆」（下一轮才轮到 C）。所以在**内存里的父图**上算传递闭包一次，
+    //    不是靠循环重跑整理。
     async listOrphanSubagentSessions() {
-      const ids: string[] = [];
-      for await (const row of sessionsTable
-        .select({ id: sessionsTable.f_session_id })
-        .where(
-          and(
-            eq(sessionsTable.f_origin, "subagent"),
-            or(
-              isNull(sessionsTable.f_parent_session),
-              notInSubquery(
-                sessionsTable.f_parent_session,
-                sessionsTable.select({ id: sessionsTable.f_session_id }).toFragment(),
-              ),
-            ),
-          ),
-        )) {
-        ids.push(row.id);
+      const rows: { id: string; parent: string | null; origin: string | null }[] = [];
+      for await (const row of sessionsTable.select({
+        id: sessionsTable.f_session_id,
+        parent: sessionsTable.f_parent_session,
+        origin: sessionsTable.f_origin,
+      })) {
+        rows.push({ id: row.id, parent: row.parent ?? null, origin: row.origin });
       }
-      return ids;
+      // 归一化后的 id → 真实 id：父引用要落到图上，得先跨形态对齐。
+      const ownerOf = new Map<string, string>();
+      for (const row of rows) ownerOf.set(normalizedSessionId(row.id), row.id);
+
+      const deletable = new Set<string>();
+      let skippedUnknownParent = 0;
+      const candidates: { id: string; parent: string }[] = [];
+      for (const row of rows) {
+        if (row.origin !== "subagent") continue;
+        const parent = row.parent === null ? "" : normalizedSessionId(row.parent);
+        if (parent === "") {
+          skippedUnknownParent += 1;
+          continue;
+        }
+        candidates.push({ id: row.id, parent });
+      }
+      // 传递闭包：父不在库里、或者父自己也在待删集合里 → 这个也算这一批。
+      // 一轮固定点（最多 N 层，N = 候选数），不重查库、不重跑整理。
+      for (let round = 0; round < candidates.length + 1; round += 1) {
+        let changed = false;
+        for (const candidate of candidates) {
+          if (deletable.has(candidate.id)) continue;
+          const owner = ownerOf.get(candidate.parent);
+          if (owner !== undefined && !deletable.has(owner)) continue;
+          deletable.add(candidate.id);
+          changed = true;
+        }
+        if (!changed) break;
+      }
+      return { ids: [...deletable], skippedUnknownParent };
     },
   };
 }

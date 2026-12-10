@@ -41,6 +41,36 @@ async function seedOrphan(harness: Harness, id: string, archived = false): Promi
   }
 }
 
+// 造一个 subagent 会话，`f_parent_session` 与归档状态都由用例给（NULL 表示「不知道父是谁」）。
+async function seedSubagent(
+  harness: Harness,
+  id: string,
+  parent: string | null,
+  archived = false,
+): Promise<void> {
+  const handle = await harness.app.get(SessionPersistence).create(meta(id, "/work"));
+  await handle.append(oneTurnLogStepFirst());
+  await handle.close();
+  const sqlite = await openSqlite(harness);
+  try {
+    sqlite.exec(
+      "UPDATE t_sessions SET f_origin = 'subagent', f_parent_session = " +
+        (parent === null ? "NULL" : "'" + parent + "'") +
+        (archived ? ", f_archived_at = 1" : "") +
+        " WHERE f_session_id = '" + id + "'",
+    );
+  } finally {
+    sqlite.close();
+  }
+}
+
+// 造一个普通（主）会话：只用来当父。
+async function seedMain(harness: Harness, id: string): Promise<void> {
+  const handle = await harness.app.get(SessionPersistence).create(meta(id, "/work"));
+  await handle.append(oneTurnLogStepFirst());
+  await handle.close();
+}
+
 function sessionRows(harness: Harness, id: string): Promise<number> {
   return (async () => {
     const sqlite = await openSqlite(harness);
@@ -78,5 +108,63 @@ describe("孤儿 subagent 会话的回收", () => {
 
     expect(report.orphanSessions).toBeGreaterThanOrEqual(1);
     expect(await sessionRows(harness, "orphan-archived")).toBe(0);
+  });
+});
+describe("父判定：NULL 不算孤儿、id 跨形态要归一化", () => {
+  test("parent 为 NULL（不知道父是谁）：跳过，不删；报告里有 skippedUnknownParent", async () => {
+    const harness = await start();
+    await seedSubagent(harness, "subagent-unknown-parent", null);
+
+    const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
+
+    expect(await sessionRows(harness, "subagent-unknown-parent"), "NULL 父不删").toBe(1);
+    expect(report.skippedUnknownParent, "跳过数进报告").toBeGreaterThanOrEqual(1);
+  });
+
+  test("父 id 与子的 f_parent_session 形态不同（一个带 session-、一个裸）：判成有父，不删", async () => {
+    const harness = await start();
+    // 主会话带前缀，子会话记的是**裸 id**（上游两种形态都出现过）。
+    await seedMain(harness, "session-parent-bare");
+    await seedSubagent(harness, "subagent-cross-shape", "parent-bare");
+
+    const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
+
+    expect(await sessionRows(harness, "subagent-cross-shape"), "有父就不删").toBe(1);
+    expect(report.orphanSessions).toBe(0);
+  });
+
+  test("父确实不在库里：照删（自动清理不能因为求稳而失效）", async () => {
+    const harness = await start();
+    await seedSubagent(harness, "subagent-real-orphan", "session-gone-parent");
+
+    const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
+
+    expect(await sessionRows(harness, "subagent-real-orphan")).toBe(0);
+    expect(report.orphanSubagentSessions).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("级联：父在同一次整理里被删，子同批走", () => {
+  test("A(主) → B(subagent) → C(subagent)：删 A 后一次 organize 把 B 与 C 都删掉", async () => {
+    const harness = await start();
+    await seedMain(harness, "cascade-a");
+    await seedSubagent(harness, "cascade-b", "cascade-a");
+    await seedSubagent(harness, "cascade-c", "cascade-b");
+    const store = asRdbStore(harness.app.get(SessionPersistence));
+
+    // 删父：删除只删会话行（桥接行留给整理），B 因此成孤儿、C 的父 B 也在这一批里。
+    const sqlite = await openSqlite(harness);
+    try {
+      sqlite.exec("DELETE FROM t_sessions WHERE f_session_id = 'cascade-a'");
+    } finally {
+      sqlite.close();
+    }
+
+    const report = await store.organize();
+
+    // 一次整理：两层都走（不是只删 B、下一轮再删 C）。
+    expect(await sessionRows(harness, "cascade-b")).toBe(0);
+    expect(await sessionRows(harness, "cascade-c"), "孙会话同批删掉").toBe(0);
+    expect(report.orphanSessions).toBeGreaterThanOrEqual(2);
   });
 });

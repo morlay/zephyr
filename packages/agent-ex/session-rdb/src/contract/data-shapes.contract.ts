@@ -219,8 +219,15 @@ export interface ReadModel {
 
   // 这个会话里有没有 replace 型的 surface 操作：有才需要折叠求 surface，没有就是"append 即 current"。
   hasSurfaceReplace(id: string): Promise<boolean>;
-  /** 父会话已不在表里的 subagent 会话。 */
-  listOrphanSubagentSessions(): Promise<string[]>;
+  /** 父会话已不在表里的 subagent 会话（含级联：父自己也在这一批里）。 */
+  listOrphanSubagentSessions(): Promise<OrphanSubagentSessions>;
+}
+
+// 孤儿 subagent 会话的两类数：`ids` 是这一批要删的（含级联），`skippedUnknownParent` 是「不知道父是谁」
+// （`f_parent_session` 为 NULL）、**跳过不删**的那些。两个数分开报，才看得出「为什么还剩一堆」。
+export interface OrphanSubagentSessions {
+  readonly ids: readonly string[];
+  readonly skippedUnknownParent: number;
 }
 
 // 会话行列表的过滤条件（与端点请求一一对应；列在 `admin`/`data` 侧拼）。

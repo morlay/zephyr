@@ -79,8 +79,12 @@ export class RdbBackend implements Backend {
     return await this.database.transaction(async (scoped) => fn(this.#txFor(scoped)));
   }
 
-  async listOrphanSubagentSessions(): Promise<SessionId[]> {
-    return (await this.reads.listOrphanSubagentSessions()).map((id) => SessionId(id));
+  async listOrphanSubagentSessions() {
+    const found = await this.reads.listOrphanSubagentSessions();
+    return {
+      ids: found.ids.map((id) => SessionId(id)),
+      skippedUnknownParent: found.skippedUnknownParent,
+    };
   }
 
   /** 当前 head 指针（分支 / 测试读路径用；写路径在 `BackendTx` 里）。 */
