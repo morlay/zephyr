@@ -222,6 +222,12 @@ export interface OrganizeStatus {
   readonly stage: string;
   readonly elapsedMs: number;
   readonly done: boolean;
+  /**
+   * 当前阶段的**阶段内进度**（已处理 / 总数）：每批更新一次。
+   *
+   * 没有它就是「这个阶段算不出分母」（例如迁移、checkpoint），页面退回不确定态。
+   */
+  readonly progress?: { readonly done: number; readonly total: number };
   readonly code?: string;
   readonly report?: OrganizeReport;
 }
@@ -289,6 +295,26 @@ function organizeDurationsOf(
  * @param value - 原值。
  * @returns 状态；缺关键格时 undefined。
  */
+/**
+ * 阶段内进度：两格都必须是**非负整数**且 `done ≤ total`（`total` 为 0 时 `done` 也必须是 0）。
+ *
+ * 判据从严：进度条画反了比没有进度条更糟——分母小于分子时宁可退回不确定态。
+ * @param value - `status.progress` 的原值。
+ * @returns 进度；形状不对时 undefined。
+ */
+export function organizeProgressOf(
+  value: unknown,
+): { readonly done: number; readonly total: number } | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const done = record["done"];
+  const total = record["total"];
+  if (typeof done !== "number" || typeof total !== "number") return undefined;
+  if (!Number.isInteger(done) || !Number.isInteger(total)) return undefined;
+  if (done < 0 || total < 0 || done > total) return undefined;
+  return { done, total };
+}
+
 export function organizeStatusOf(value: unknown): OrganizeStatus | undefined {
   const record = recordView(value);
   if (record === undefined) return undefined;
@@ -303,11 +329,13 @@ export function organizeStatusOf(value: unknown): OrganizeStatus | undefined {
   const error = recordView(record["error"]);
   const code = error?.["code"];
   const report = record["report"] === undefined ? undefined : organizeValueOf(record["report"]);
+  const progress = organizeProgressOf(record["progress"]);
   return {
     jobId,
     stage,
     elapsedMs,
     done,
+    ...(progress === undefined ? {} : { progress }),
     ...(isText(code) ? { code } : {}),
     ...(report === undefined ? {} : { report }),
   };

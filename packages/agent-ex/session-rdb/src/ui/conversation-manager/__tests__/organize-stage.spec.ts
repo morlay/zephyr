@@ -41,9 +41,19 @@ describe("整理阶段文案", () => {
     expect(organizeStageText(t, undefined)).toBe("整理中…");
   });
 
+  test("有阶段内进度时带上「已处理/总数」：只有阶段名分不清「在动」与「卡住」", () => {
+    const withProgress = { ...statusOf("sessions", 4200), progress: { done: 12, total: 33 } };
+    expect(organizeStageText(t, withProgress)).toBe("正在整理：孤儿会话 12/33 · 已用 4s");
+    // 没有分母（迁移 / checkpoint 这类）时退回不带计数的文案。
+    expect(organizeStageText(t, statusOf("migrations", 1200))).toBe("正在整理：迁移 · 已用 1s");
+  });
+
   test("英文文案同一份映射（不把中文写死在页面里）", () => {
     expect(organizeStageText(tEn, statusOf("vacuum", 3000))).toBe(
       "Organizing: VACUUM (minutes) · 3s elapsed",
     );
+    expect(
+      organizeStageText(tEn, { ...statusOf("sessions", 3000), progress: { done: 1, total: 4 } }),
+    ).toBe("Organizing: orphan sessions 1/4 · 3s elapsed");
   });
 });

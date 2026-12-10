@@ -46,5 +46,14 @@ export function organizeStageText(
 ): string {
   if (status === undefined) return t("organizing");
   const seconds = Math.max(0, Math.round(status.elapsedMs / 1000));
-  return t("organize.progress", { stage: stageLabelOf(t, status.stage), seconds });
+  const stage = stageLabelOf(t, status.stage);
+  // 有阶段内进度就带上「12/33」：整理可能跑几分钟，只有阶段名分不清「在动」还是「卡住」。
+  const progress = status.progress;
+  if (progress === undefined) return t("organize.progress", { stage, seconds });
+  return t("organize.progressWithCount", {
+    stage,
+    done: progress.done,
+    total: progress.total,
+    seconds,
+  });
 }

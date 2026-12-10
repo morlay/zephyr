@@ -128,6 +128,8 @@ export const zh = {
   "banner.goOrganize": "去数据整理",
   "organize.stage.failed": "失败",
   "organize.progress": "正在整理：{stage} · 已用 {seconds}s",
+  // 有阶段内进度时带「已处理/总数」：整理可能跑几分钟，只有阶段名分不清「在动」与「卡住」。
+  "organize.progressWithCount": "正在整理：{stage} {done}/{total} · 已用 {seconds}s",
   "organize.cancel": "取消整理",
   "organize.confirmTitle": "整理数据",
   "organize.confirmDescription":
@@ -287,6 +289,7 @@ export const en = {
   "banner.goOrganize": "Go to organize",
   "organize.stage.failed": "failed",
   "organize.progress": "Organizing: {stage} · {seconds}s elapsed",
+  "organize.progressWithCount": "Organizing: {stage} {done}/{total} · {seconds}s elapsed",
   "organize.cancel": "Cancel organize",
   "organize.confirmTitle": "Organize data",
   "organize.confirmDescription":
