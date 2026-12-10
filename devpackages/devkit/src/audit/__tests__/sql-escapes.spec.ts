@@ -7,7 +7,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { isSqlEscapeCheckedPath, scanSqlEscapes, sqlEscapesOfFile } from "../sql-escapes.ts";
+import {
+  isSqlEscapeCheckedPath,
+  scanSqlEscapes,
+  sqlEscapesOfFile,
+  SQL_ESCAPE_ALLOW,
+} from "../sql-escapes.ts";
 
 /**
  * 造一棵临时包树。
@@ -61,25 +66,32 @@ describe("业务包不写 SQL", () => {
   });
 
   test("基线是精确数：多一处是违规、少一处是没跟上", async () => {
-    const file = "packages/agent-ex/session-rdb/src/data/store/rewind-schema.ts";
+    // 夹具从**真基线**里取一条，不写死某个文件：基线会被搬空（`rewind-schema.ts` 就搬空了），
+    // 写死它会让这条用例变成「基线一动就红」，测的就不再是判据本身。
+    const first = [...SQL_ESCAPE_ALLOW][0];
+    if (first === undefined) return;
+    const [file, allowance] = first;
+    const max = allowance.max;
     const text = (count: number): string =>
-      Array.from({ length: count }, () => "export const q = () => fragment('SELECT 1');").join("\n");
-    expect(await sqlEscapesOfFile(file, text(6))).toHaveLength(6);
+      Array.from({ length: count }, () => "export const q = () => fragment('SELECT 1');").join(
+        "\n",
+      );
+    expect(await sqlEscapesOfFile(file, text(max))).toHaveLength(max);
 
     // 与基线同一个数：绿（真仓库里这一条就是靠它钉住的）。
-    // 只断 `violations`：其它 10 条基线指向的文件不在这棵临时树里，必然进 `staleBaselines`。
-    const same = await makeTree({ [file]: text(6) });
+    // 只断 `violations`：其它基线指向的文件不在这棵临时树里，必然进 `staleBaselines`。
+    const same = await makeTree({ [file]: text(max) });
     expect((await scanSqlEscapes(same)).violations).toEqual([]);
 
-    // 多一处：从第 7 行起报违规（前 6 行是基线）。
-    const more = await makeTree({ [file]: text(7) });
+    // 多一处：从第 `max + 1` 行起报违规（前面几行是基线）。
+    const more = await makeTree({ [file]: text(max + 1) });
     const over = await scanSqlEscapes(more);
-    expect(over.violations.map((violation) => violation.line)).toEqual([7]);
+    expect(over.violations.map((violation) => violation.line)).toEqual([max + 1]);
 
     // 少一处：基线没跟上，也要红（「只降不升」的另一半）。
-    const fewer = await makeTree({ [file]: text(5) });
+    const fewer = await makeTree({ [file]: text(max - 1) });
     const under = await scanSqlEscapes(fewer);
     expect(under.violations).toEqual([]);
-    expect(under.staleBaselines.some((entry) => entry.includes(file) && entry.includes("降到 5"))).toBe(true);
+    expect(under.staleBaselines.some((entry) => entry.includes(file) && entry.includes("降到 " + String(max - 1)))).toBe(true);
   });
 });

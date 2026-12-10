@@ -1,10 +1,4 @@
-import {
-  createTableSql,
-  defineTable,
-  fragment,
-  type Database,
-  type TableHandle,
-} from "@morlay/zephyr-rdb";
+import { defineTable, ensureSchema, type Database, type TableHandle } from "@morlay/zephyr-rdb";
 
 // 一个域的一张表在库里的落点：`u_<unit>_<table>`，`(key, value)` 一行，`value` 是整份 JSON 文档。
 // 这里只有一个**形状**，没有固定的表清单——哪个域有几张表，取决于装进来的域自己声明了什么
@@ -78,8 +72,9 @@ export async function ensureDomainTable(
   unit: string,
   table: string,
 ): Promise<void> {
-  const definition = domainRecordTable(unit, table);
-  await database.run(fragment(createTableSql(database.dialect, definition, database.schema)));
+  // 建表就是结构对齐：`ensureSchema` 按定义算（缺表建表、缺列补列、缺索引补索引），域表和核心表走同一条路——
+  // 以后域表加一列，不必再补一份「域表专用的 DDL」。
+  await ensureSchema(database, [domainRecordTable(unit, table)]);
 }
 
 /**

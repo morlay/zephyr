@@ -3,7 +3,7 @@
 // 引用只在**事件载荷**里认：`{ type: \'image\' | \'file\', attachment: { attachmentId: \'sha256:<hex>\' } }`。
 // 别处出现的路径不算引用（不猜）；索引是派生数据——可以清空重建（回填就是它的 rebuild）。
 // 设计见 `.agents/designs/20261209-附件引用索引与回收.md`。
-import { E, fragment, type Database } from "@morlay/zephyr-rdb";
+import { count, E, type Database } from "@morlay/zephyr-rdb";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { attachmentRefs, events, sessionEvents } from "../entities/index.ts";
 import { recordView } from "../record.ts";
@@ -173,10 +173,9 @@ export async function referencedAttachmentIds(rdb: Database): Promise<Set<string
  * @returns 行数。
  */
 export async function countAttachmentRefs(rdb: Database): Promise<number> {
-  const rows = await rdb.read<{ n: number | bigint }>(
-    fragment(`SELECT COUNT(*) AS n FROM ${rdb.dialect.quote(attachmentRefs.name)}`),
-  );
-  return Number(rows[0]?.n ?? 0);
+  const table = attachmentRefs.table(rdb);
+  for await (const row of table.select({ n: count() })) return Number(row.n);
+  return 0;
 }
 
 /**
