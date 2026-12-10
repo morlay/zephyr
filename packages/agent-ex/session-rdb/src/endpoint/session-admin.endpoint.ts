@@ -226,6 +226,8 @@ export interface SessionOrganizeReportValue {
   // 物化了几条继承 / 收掉了几行桥接（整理里「物化 → 收桥接行 → 回收」两步的结果）。
   readonly materializedSessions?: number;
   readonly prunedBridgeRows?: number;
+  // 还在等「会话行消失」的软删行数。
+  readonly softDeletedPending?: number;
   readonly vacuumed: boolean;
   // 各步毫秒（`migrations` / `orphans` / `stats` / `checkpoint` / `vacuum`）：页面据此显示「用时 X」。
   readonly durations?: Readonly<Record<string, number>>;

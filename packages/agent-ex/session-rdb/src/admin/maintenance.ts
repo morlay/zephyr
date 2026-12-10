@@ -257,6 +257,12 @@ export function createMaintenance(deps: MaintenanceDeps) {
       materializedSessions: number;
       /** 收掉的桥接行数（没有会话行、也没有继承行引用的那些）。 */
       prunedBridgeRows: number;
+      /**
+       * 还在等「会话行消失」的软删行（`f_deleted_at > 0`）：整理**不会**收它们。
+       *
+       * 口径：软删的本意是可恢复，只要会话行还在就一行都不收；同一会话反复编辑会攒着，所以这个数要可见。
+       */
+      softDeletedPending: number;
     }> {
       // 整理是**一个**运维动作：span 包住排水、回收、重建与 VACUUM，子步骤的查询落在同一条 trace 上。
       return deps.span("session.organize", async () => {
@@ -427,6 +433,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
             rebuiltSessions,
             materializedSessions: materialized.materialized,
             prunedBridgeRows,
+            softDeletedPending: await this.softDeletedPendingCount(),
             durations,
           };
         } finally {
@@ -481,6 +488,18 @@ export function createMaintenance(deps: MaintenanceDeps) {
      * 收桥接行：删「没有会话行、也没有继承行引用」的那些（物化之后的清理步）。
      * @returns 删掉的行数。
      */
+    // 有多少软删行在等「会话行消失」（整理不收它们，见 `softDeletedPending` 的注释）。
+    async softDeletedPendingCount(): Promise<number> {
+      const links = sessionEvents.table(deps.backend().database);
+      let total = 0;
+      for await (const row of links
+        .select({ n: E.countIf(E.gt(links.f_deleted_at, 0)) })
+        .where(E.gt(links.f_deleted_at, 0))) {
+        total = row.n;
+      }
+      return total;
+    },
+
     // 收桥接行：按会话 id 分批（每批一个事务），每批一条回执。
     async pruneBridgeRows(runId: string, onProgress?: ProgressSink): Promise<number> {
       await deps.ready();
