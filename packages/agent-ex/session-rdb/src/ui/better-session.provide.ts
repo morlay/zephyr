@@ -9,6 +9,7 @@ import {
 import { ChatNodeActionsContribution } from "./session-editor/chat-node-actions.contribution.ts";
 import { SessionEditorLocales } from "./session-editor/locales.ts";
 import { SessionEditorStore } from "./session-editor/session-editor.store.ts";
+import { EmptySessionReaper } from "./empty-session-reaper.ts";
 
 // better-session 的浏览器半：两个消息动作（撤回回填 / 重试）与对话管理页；分叉的入口在回合末尾（上游）。
 //
@@ -19,6 +20,7 @@ export const provideBetterSessionUi = provide([
   SessionEditorLocales,
   SessionAdminEndpointClient,
   SessionEditorStore,
+  EmptySessionReaper,
   ChatNodeActionsContribution,
   ConversationManagerController,
   ConversationManagerPageView,

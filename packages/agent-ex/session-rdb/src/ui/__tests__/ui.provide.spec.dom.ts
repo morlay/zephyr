@@ -22,6 +22,12 @@ const sessionsStub = {
   refresh: async () => undefined,
   binding: () => undefined,
   scope: () => undefined,
+  // 目录快照：空会话回收器在 `onInit` 里订阅它。这里给一份「没有主视图」的空目录，
+  // 于是它这一路什么也不做（本用例判的是槽位注册，不是回收）。
+  list: {
+    getSnapshot: () => ({ ids: [], byId: {}, phase: "ready", projectionsBySession: {} }),
+    subscribe: () => () => {},
+  },
 };
 
 const workspaceStub = {
