@@ -83,8 +83,12 @@ export interface Backend {
   // 删除已无桥接行引用的事件行（孤儿），返回删除行数。
   collectOrphans(): Promise<number>;
 
-  // 父会话已不存在（或没有父）的 subagent 会话：父被删后它们成了孤儿。
-  listOrphanSubagentSessions(): Promise<SessionId[]>;
+  // 父会话已不存在的 subagent 会话（含级联）：父被删后它们成了孤儿。
+  // `f_parent_session` 为 NULL 的**不算**孤儿（不知道父是谁 ≠ 父不存在），只计数（`skippedUnknownParent`）。
+  listOrphanSubagentSessions(): Promise<{
+    readonly ids: readonly SessionId[];
+    readonly skippedUnknownParent: number;
+  }>;
 
   // 用量统计的原始聚合：读三张派生统计表（`t_event_usage` + 两张会话汇总表），给出总量 / subagent 拆分、
   // 按天×模型的桶与按会话的行（事件行去重、排除孤儿）；`sinceMs` 起算（省略即全量），起点须对齐本地零点。

@@ -223,7 +223,7 @@ export class SessionPersistenceRdb
     return this.ops.organize(signal, options);
   }
 
-  collectOrphanSessions(): Promise<number> {
+  collectOrphanSessions() {
     return this.ops.collectOrphanSessions();
   }
 

@@ -181,6 +181,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
       } = {},
     ): Promise<{
       orphanSessions: number;
+      /** 其中「因父已删」删掉的 subagent 会话数（含级联，与 `orphanSessions` 相同口径）。 */
+      orphanSubagentSessions: number;
+      /** `f_parent_session` 为 NULL（不知道父是谁）而**跳过**的 subagent 会话数。 */
+      skippedUnknownParent: number;
       orphanEvents: number;
       /** 删掉的附件对象数（对象 + alias；回填完成前恒为 0）。 */
       orphanAttachments: number;
@@ -279,11 +283,16 @@ export function createMaintenance(deps: MaintenanceDeps) {
           // 孤儿会话回收**必须排在 `prune` 之前**：它只删会话行、桥接行留着，靠同一轮的 `prune` 收掉；
           // 排到 `prune` 之后的话，这批桥接行要等下一次整理才收（用户会看到「整理完库没变小」）。
           // 排在 `materialize` 之前还顺带保证：刚被删掉会话行、但桥接行还在的那些继承行，会在同一轮被物化。
-          const orphanSessions = await step(
+          const sessions = await step(
             "sessions",
             "孤儿会话",
             async () => await this.collectOrphanSessions(),
-            (value) => String(value) + " 个",
+            (value) =>
+              "删 " +
+              String(value.deleted) +
+              " 个、跳过（父未知）" +
+              String(value.skippedUnknownParent) +
+              " 个",
           );
           // 物化 → 收桥接行 → 回收（顺序不能换）：物化把父前缀补成子会话自己的行，收桥接行才安全；
           // 两步都排在事件孤儿回收之前，否则父的桥接行会先被当孤儿删掉（子会话的前缀就断了）。
@@ -335,7 +344,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
             log.info("整理：VACUUM 跳过（默认不压缩；需要时显式 vacuum: true）");
           }
           return {
-            orphanSessions,
+            orphanSessions: sessions.deleted,
+            // 拆开报两个数：因父已删而删的（含级联）与因「不知道父是谁」跳过的。
+            orphanSubagentSessions: sessions.deleted,
+            skippedUnknownParent: sessions.skippedUnknownParent,
             orphanEvents: orphans.events,
             orphanAttachments: orphans.attachments,
             rebuiltSessions,
@@ -484,11 +496,17 @@ export function createMaintenance(deps: MaintenanceDeps) {
     //
     // 为什么保留 pending：pending 是「内存里有还没落库的事件」，删会话行会连它一起丢——`organize` 在进门
     // 前已经拒绝过这种状态，这里再判一次是为了独立调用（`collectOrphanSessions` 也对外）。
-    async collectOrphanSessions(): Promise<number> {
+    // 返回值分两类数：这轮删掉多少（`deleted`，含级联）与因「不知道父是谁」跳过多少（`skippedUnknownParent`）。
+    async collectOrphanSessions(): Promise<{
+      readonly deleted: number;
+      readonly skippedUnknownParent: number;
+    }> {
       await deps.ready();
       const orphans = await deps.backend().listOrphanSubagentSessions();
-      const deletable = orphans.filter((id) => !deps.tracker.hasPending(id));
-      if (deletable.length === 0) return 0;
+      // pending 的跳过（内存里有还没落库的事件）：整理在进门前已经拒绝过这种状态，这里再判一次是为了独立调用。
+      const deletable = orphans.ids.filter((id) => !deps.tracker.hasPending(id));
+      const skippedUnknownParent = orphans.skippedUnknownParent;
+      if (deletable.length === 0) return { deleted: 0, skippedUnknownParent };
       const { deleted, eventIds } = await deps
         .backend()
         .transaction((tx) => tx.deleteSessions(deletable));
@@ -515,7 +533,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
               failure.message,
           );
       }
-      return deleted;
+      return { deleted, skippedUnknownParent };
     },
 
     async vacuum(): Promise<void> {

@@ -210,6 +210,9 @@ export interface SessionVacuumRequest {
 export interface SessionOrganizeReportValue {
   readonly stoppedAgents: number;
   readonly orphanSessions: number;
+  // 其中「因父已删」删掉的 subagent 会话数（含级联）与因「父未知」跳过的数目。
+  readonly orphanSubagentSessions?: number;
+  readonly skippedUnknownParent?: number;
   readonly orphanEvents: number;
   // 删掉的附件对象数（对象 + alias）；老版本没有这一项。
   readonly orphanAttachments?: number;

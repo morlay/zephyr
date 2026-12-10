@@ -23,6 +23,10 @@ import type { SessionLibraryStatusValue, SessionVacuumResult } from "./session-a
 // 整理数据的计数。
 export interface SessionOrganizeReport {
   readonly orphanSessions: number;
+  // 其中「因父已删」删掉的 subagent 会话数（含级联）；老版本没有这两格。
+  readonly orphanSubagentSessions?: number;
+  // `f_parent_session` 为 NULL（不知道父是谁）而**跳过**的 subagent 会话数。
+  readonly skippedUnknownParent?: number;
   readonly orphanEvents: number;
   // 删掉的附件对象数（对象 + alias）。可选：回填完成前这一步是空操作，老版本也没有这一项。
   readonly orphanAttachments?: number;
