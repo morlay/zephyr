@@ -46,6 +46,8 @@ export interface SessionOrganizeReport {
   // 物化了几条继承 / 收掉了几行桥接（整理里「物化 → 收桥接行」两步的结果）。
   readonly materializedSessions?: number;
   readonly prunedBridgeRows?: number;
+  // 还在等「会话行消失」的软删行数（整理不收它们：可恢复优先）。
+  readonly softDeletedPending?: number;
   // 各步毫秒（`migrations` / `materialize` / `prune` / `orphans` / `stats` / `checkpoint` / `vacuum`）。
   readonly durations?: Readonly<Record<string, number>>;
 }
