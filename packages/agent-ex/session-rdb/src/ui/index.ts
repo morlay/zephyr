@@ -31,7 +31,7 @@ export {
   type ConversationManagerKey,
 } from "./conversation-manager/locales.ts";
 export { formatCount, formatPercent, formatTokens } from "./conversation-manager/format.ts";
-export { ChatNodeActionsContribution } from "./session-editor/chat-node-actions.contribution.ts";
+export { UserActionsContribution } from "./session-editor/user-actions.contribution.ts";
 export {
   NS as SESSION_EDITOR_NS,
   SessionEditorLocales,
@@ -43,4 +43,4 @@ export {
 export { SessionEditorStore } from "./session-editor/session-editor.store.ts";
 export { SessionAdminEndpointClient } from "./conversation-manager/session-admin.endpoint.client.ts";
 export type { SessionEditorFace } from "./session-editor/session-editor.face.ts";
-export { UserMessageNodeView } from "./session-editor/user-message.view.tsx";
+export { UserActionsView } from "./session-editor/user-actions.view.tsx";

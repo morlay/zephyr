@@ -1135,9 +1135,6 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
-      '@deepseek-ai/dsh-client-ui-chat':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-chat
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-conversation

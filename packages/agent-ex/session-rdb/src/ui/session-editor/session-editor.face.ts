@@ -2,28 +2,38 @@
 //
 // 它是**浏览器半的契约**（进程内、非 wire）：页面只见动作，wire 细节在 `session-editor.store.ts`。
 //
-// 编辑 / 重试的锚点是**这条消息自身**的 seq（`node.data.seq`）：切点、重放范围与闭合都由宿主从日志算，
+// 编辑 / 重试的锚点是**消息身份**（`node.data.messageId`）：切点、重放范围与闭合都由宿主从日志算，
 // 浏览器半没有「本轮第几条用户消息」这个事实，重算就会与库里漂（设计：编辑动作的切点与重放）。
+// 消息身份也是上游 `RewindRequest.retractedUserMessageId` 的锚点——两套界面因此**用同一种说法**，
+// 事件 seq 只在拿不到身份时兜底（见 {@link MessageAnchor}）。
 // 分叉仍报边界 seq（它的语义是「复制到某个闭合边界」），由 store 调上游 `fork`。
 import type { SessionEditorTranslate } from "./locales.ts";
-import type { MessageContentBlock } from "./session-editor.prompt-content.ts";
+
+
+/**
+ * 编辑动作的锚点：消息身份（首选，与上游 `retractedUserMessageId` 同一个说法），或消息自身的 seq（兜底）。
+ *
+ * 为什么两者都要：消息身份是**语义**锚点（界面只知道这个），事件 seq 是**存储**锚点；后者在不带身份的行
+ * （`steering` 等）上仍然可用。宿主按身份找 seq，两种说法走同一条切点算法。
+ */
+export type MessageAnchor = { readonly messageId: string } | { readonly eventSeq: number };
 
 // 属性式函数类型而非方法签名：这几个动作要被渲染面解构后直接调用，没有 `this` 可言。
 export interface SessionEditorFace {
   /**
    * 重试这条消息：**就地截断**到宿主算出的切点，再把这条用户输入重放进去（不派生、不归档）。
-   * @param eventSeq - 这条消息**自身**的 seq（`node.data.seq`）。
+   * @param anchor - 这条消息的锚点（身份优先，seq 兜底）。
    * @param replay - 这条用户消息的内容（`node.data.content`）。
    * @returns 是否已生效。
    */
-  retry: (eventSeq: number, replay: readonly MessageContentBlock[]) => Promise<boolean>;
+  retry: (anchor: MessageAnchor) => Promise<boolean>;
   /**
    * 撤回这条消息：与 {@link retry} **同一个请求形状**（同一份截断），区别只是原文回填输入框、不投递。
    * @param texts - 这条消息的全部文本块（按原顺序）。
-   * @param eventSeq - 这条消息自身的 seq。
+   * @param anchor - 这条消息的锚点（身份优先，seq 兜底）。
    * @returns 是否已生效。
    */
-  recall: (texts: readonly string[], eventSeq: number) => Promise<boolean>;
+  recall: (anchor: MessageAnchor) => Promise<boolean>;
   /** 从某条消息分叉：复制它之前的对话成新会话，原会话不动。 */
   fork: (atSeq: number) => Promise<boolean>;
   /**

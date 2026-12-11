@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-session",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "private": false,
   "description": "会话核心：存储、投影、查询、token 计量与浏览器侧会话数据面；标题、检查点等子域在各自包里。",
   "files": [

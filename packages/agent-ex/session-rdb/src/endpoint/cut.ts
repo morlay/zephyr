@@ -67,21 +67,45 @@ type Unit =
  * 压缩事务写回时重算自身事务内的 seq 引用：编号按「后缀从 `atSeq` 起连续」算，与写口从 `keptLength` 起的编号同一口径。
  * 配置（`request/header`）另有一条兜底：保留前缀与重放区间都没有 header 时补写被撤那段里的第一份
  * ——重放区间止于目标消息，而 header 落在它之后，首轮撤回原本会把整段日志的唯一一份配置删掉。
+ * **目标有两种形态**：一条人发的 `user/message`（正常路径），或**本轮的 `turn/start`**——后者出现在
+ * 「本轮输入已提交（`agent/inbox/spliced`）但还没写出 `user/message`」的情况（turn 在 step 之前就结束了，
+ * 例如工作目录不存在这类准入失败）。上游界面把这种已提交的输入也投影成用户消息，锚点报的是 `turn/start` 的 seq。
+ * 它等价于「本轮第一条用户消息」：切点走轮首规则，那条 inbox 事件因此落在重放区间里被丢掉，
+ * 重试时不会被复活成第二条待发输入。
  * @param events - 整段日志（含继承前缀），按 seq 升序。
- * @param targetSeq - 目标消息自身的 `seq`（`MessageNode.seq`）。
+ * @param targetSeq - 目标消息自身的 `seq`（`MessageNode.seq`），或本轮 `turn/start` 的 seq。
  * @returns 保留到哪一条、目标是谁、要写回什么。
- * @throws `SESSION_EDIT_TARGET_NOT_FOUND`：目标不是一条人发的 `user/message`。
+ * @throws `SESSION_EDIT_TARGET_NOT_FOUND`：目标既不是人发的 `user/message`，也不是本轮的 `turn/start`。
  */
 export function cutOf(events: readonly SessionEvent[], targetSeq: number): EditCut {
   const target = events.find((event) => event.seq === targetSeq);
-  if (target === undefined || !isHumanUserMessage(target)) {
+  if (target === undefined || !isCutAnchor(target)) {
     throw new SessionStoreError(
       "SESSION_EDIT_TARGET_NOT_FOUND",
-      "event " + String(targetSeq) + " is not a user message this action can cut at",
+      "event " +
+        String(targetSeq) +
+        " is not a user message this action can cut at (" +
+        (target === undefined ? "no such event" : "type " + target.type) +
+        "; nearby " +
+        events
+          .filter((event) => Math.abs(event.seq - targetSeq) <= 2)
+          .map((event) => String(event.seq) + ":" + event.type)
+          .join(",") +
+        ")",
     );
   }
 
-  const atSeq = balancedAtSeqOf(events, rawAtSeqOf(events, targetSeq));
+  // 非 `user/message` 的锚点（`turn/start` / 入队输入）一律按**本轮轮首**算：退到该轮 `turn/start` 之前最近的
+  // `turn/end` 之后。于是本轮那条入队输入落在重放区间里、按排除法丢掉——保留它等于让重试把同一条输入再投一次。
+  const turnStart = target.type === "user/message" ? undefined : turnStartAtOrAfter(events, targetSeq);
+  const atSeq = balancedAtSeqOf(
+    events,
+    turnStart === undefined && target.type !== "user/message"
+      ? targetSeq
+      : turnStart === undefined
+        ? rawAtSeqOf(events, targetSeq)
+        : lastTurnEndBefore(events, turnStart),
+  );
   const replayed = replayRangeOf(events, atSeq, targetSeq);
   const suffix: readonly SeedEvent[] = [
     ...replayed,
@@ -387,6 +411,29 @@ function recordOf(value: unknown): Record<string, unknown> | undefined {
 // 人发的用户消息（`source.kind === "user"`）：轮正文，随轮一起丢。
 function isHumanUserMessage(event: SessionEvent): boolean {
   return event.type === "user/message" && event.data.source.kind === "user";
+}
+
+// 编辑锚点有三类事件：人发的 `user/message`（正常路径，按「本轮第几条」定切点）；本轮的 `turn/start`；
+// 以及本轮的入队输入（`agent/inbox/spliced`，`target: next-turn`）——后两类出现在「输入已提交但这一轮还没写出
+// `user/message`」的会话里（turn 在 step 之前就结束，例如准入失败）。上游界面把这类已提交的输入也投影成
+// 用户消息，锚点报的是它自己那条事件的 seq（入队事件的、或 `turn/start` 的，两种都见过）。
+function isCutAnchor(event: SessionEvent): boolean {
+  if (isHumanUserMessage(event)) return true;
+  if (event.type === "turn/start") return true;
+  if (!event.type.startsWith(INBOX_EVENT_PREFIX)) return false;
+  const target = recordOf(event.data)?.["target"];
+  return target === "next-turn";
+}
+
+// 锚点所在那一轮的 `turn/start`：从锚点往后找第一个 `turn/start`（锚点自身是 `turn/start` 就是它），
+// 遇到 `turn/end` 就说明锚点落在轮之外——那时返回 `undefined`，调用方按「退到它自身」处理。
+function turnStartAtOrAfter(events: readonly SessionEvent[], targetSeq: number): number | undefined {
+  for (const event of events) {
+    if (event.seq < targetSeq) continue;
+    if (event.type === "turn/start") return event.seq;
+    if (event.type === "turn/end") return undefined;
+  }
+  return undefined;
 }
 
 // 轮正文：人发的 `user/message`、`assistant/message`、上游的工具事件族（`tool/*` 各变体都是轮内正文）。

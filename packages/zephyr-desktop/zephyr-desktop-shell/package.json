@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-desktop-shell",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "description": "zephyr 桌面应用的 Electron 壳：窗口与状态、产品菜单、单实例、导航判据、preload 桥与生命周期都在一个进程里；由 @morlay/zephyr-desktop-bundle 打进应用目录。",
   "keywords": [
     "desktop",

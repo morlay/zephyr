@@ -101,7 +101,7 @@ describe("撤回首轮第一条（绕开 UI，直接调 face）", () => {
 
     const face = client.store.faceOf(parentId);
     // 2 = 首轮那条用户消息自己的 seq（0 是 `turn/start`，不是可撤的消息）。
-    const ok = await face.recall(["turn 1 input"], 2);
+    const ok = await face.recall({ eventSeq: 2 });
     expect(ok, "动作报生效，失败码：" + JSON.stringify(face.lastFailure())).toBe(true);
 
     await flushAll(host);

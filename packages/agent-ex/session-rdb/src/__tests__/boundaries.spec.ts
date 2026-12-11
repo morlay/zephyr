@@ -41,7 +41,7 @@ describe("面的边界", () => {
     expect(offenders, "浏览器半不许引宿主半：要用的纯函数/值放 ./endpoint").toEqual([]);
   });
 
-  test("上游 import 只有那两处具名例外（草稿交接与动作行），出现第三处即红线", async () => {
+  test("上游 import 只有那一处具名例外（草稿交接），出现第二处即红线", async () => {
     // 判据②的可执行形态：它同时覆盖 *.ts 与 *.tsx——旧的 rg 口径 `-g '*.ts'` 漏掉了动作行那一处。
     // 两处例外与它们的销账条件写在 AGENTS.md 判据②与 ADR（上游 import 的两处具名例外）。
     //
@@ -57,7 +57,6 @@ describe("面的边界", () => {
     }
     expect(offenders.sort(), "扩展层运行期不 import 上游：要上游的东西经能力层的出口取").toEqual([
       '/session-rdb/src/ui/session-editor/session-editor.store.ts: @deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts',
-      '/session-rdb/src/ui/session-editor/user-message-actions.tsx: @deepseek-ai/dsh-client-ui-chat/src/client/chat/MessageIconActions.tsx',
     ]);
   });
 

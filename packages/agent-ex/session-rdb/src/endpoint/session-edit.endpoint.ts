@@ -25,12 +25,37 @@ export interface SessionRewindRequest {
    * 与 `atSeq` **恰好给一个**。
    */
   readonly eventSeq?: number;
+  /**
+   * 撤回这条**消息**（消息身份，上游 `user/message` 的 `data.id`）。
+   *
+   * 与 `eventSeq` 同一个意思的另一种说法：上游的重试/撤回面（`client-ui-rewind` 的
+   * `RewindRequest.retractedUserMessageId`）只知道消息身份、不知道事件 seq，界面拿到的也是消息身份。
+   * 宿主按它在日志里找出那条消息自己的 seq，再走同一条切点算法——两套界面的锚点因此统一到「消息身份」。
+   * 与 `atSeq` / `eventSeq` 三者恰好给一个。
+   */
+  readonly retractedUserMessageId?: string;
   /** 恢复：把最近一批软删的行还回来（seq 已被新事件占用则拒绝）。 */
   readonly restore?: boolean;
 }
 
 // 一次截断的结果：与写口同一份形状（端点与能力面不各写一份）。
-export type SessionRewindValue = RewindOutcome;
+export type SessionRewindValue = RewindOutcome & {
+  /**
+   * 被撤回的那条消息本身（宿主从日志里取）。
+   *
+   * 为什么由宿主给：动作只带**消息身份**（`conversation.chat.user-actions` 的 owner props 就这一个字段），
+   * 界面手里没有内容——重放（重试）与回填（编辑）要的那份内容因此只能由读到日志的一侧交出来。
+   */
+  readonly retracted?: RetractedMessage;
+};
+
+/** 被撤回的那条消息：文本与原始内容块。 */
+export interface RetractedMessage {
+  /** 全部文本块按原顺序以空行拼接（编辑：回填输入框）。 */
+  readonly text: string;
+  /** 原始内容块（重试：原样重放；形状由消费方逐字段校验，不在这里断言）。 */
+  readonly content: readonly unknown[];
+}
 
 // `sessionEdit` 组：只一个方法 `rewind`。
 //

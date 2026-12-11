@@ -135,7 +135,7 @@ function declareUpstreamPositions(slots: Slots): void {
     {
       name: "root",
       children: {
-        "conversation.chat.node": { kind: "keyed", scope: "session" },
+        "conversation.chat.user-actions": { kind: "list", scope: "session" },
         main: { kind: "keyed", scope: "root" },
         "sidebar.panellist": { kind: "list", scope: "root" },
       },
@@ -154,7 +154,7 @@ function entriesByPosition(slots: Slots): Record<string, (string | undefined)[]>
   const of = (name: Parameters<Slots["entries"]>[0]): (string | undefined)[] =>
     slots.entries(name).map((entry) => entry.options.key ?? entry.options.id);
   return {
-    "conversation.chat.node": of("conversation.chat.node"),
+    "conversation.chat.user-actions": of("conversation.chat.user-actions"),
     main: of("main"),
     "sidebar.panellist": of("sidebar.panellist"),
   };
@@ -162,7 +162,7 @@ function entriesByPosition(slots: Slots): Record<string, (string | undefined)[]>
 
 /** 本 bundle 三次挂载期应当留下的条目（顺序 = `provideBetterSessionUi()` 的清单顺序）。 */
 const EXPECTED_ENTRIES = {
-  "conversation.chat.node": ["user", "steering"],
+  "conversation.chat.user-actions": ["session-editor-actions"],
   main: ["conversations"],
   "sidebar.panellist": ["conversations"],
 };
@@ -228,7 +228,7 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       await ours.dispose();
       expect(liveDictionaries()).toEqual({ conversationManager: [], sessionEditor: [] });
       expect(entriesByPosition(slots)).toEqual({
-        "conversation.chat.node": [],
+        "conversation.chat.user-actions": [],
         main: [],
         "sidebar.panellist": [],
       });

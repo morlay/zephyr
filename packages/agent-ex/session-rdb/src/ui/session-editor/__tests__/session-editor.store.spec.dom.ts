@@ -44,7 +44,16 @@ function fakeSessionEdit(options: { failWith?: string; gate?: Promise<void> } = 
       if (options.failWith !== undefined) {
         return { ok: false, error: { code: options.failWith, message: "截断被拒" } };
       }
-      return { ok: true, value: { keptLength: 0, softDeletedEvents: 1, softDeletedSessions: [] } };
+      // 宿主交回被撤回那条消息：编辑用它回填、重试用它重放（动作只带消息身份，内容由宿主给）。
+      return {
+        ok: true,
+        value: {
+          keptLength: 0,
+          softDeletedEvents: 1,
+          softDeletedSessions: [],
+          retracted: { text: "第一段\n\n第二段", content: RETRACTED_CONTENT },
+        },
+      };
     },
   };
   return { endpoint, calls, bodies };
@@ -72,21 +81,34 @@ function fakeSessions(options: { faceless?: boolean } = {}): {
   drafts: Array<{ sessionId: string; text: string }>;
   resynced: string[];
   reprojected: string[];
+  prompts: Array<{ content: unknown; mode: unknown }>;
+  bound: string[];
 } {
   const drafts: Array<{ sessionId: string; text: string }> = [];
   const resynced: string[] = [];
   const reprojected: string[] = [];
+  const prompts: Array<{ content: unknown; mode: unknown }> = [];
+  const bound: string[] = [];
   const sessions = {
     // 生产里真正的两个重读口（契约是 `@Remote` 面，这两个是客户端面，所以用例也按记录给）：
     // `binding(id).session` 是上游 `LiveSession`，`resync()` 清掉旧窗口重读日志；`refreshProjections` 重拉投影。
-    binding: (id: string) => ({
-      session: {
-        resync: async () => {
-          resynced.push(id);
-          trace.push("resync");
+    // 重放走**上游会话对象自己的投递口**（`ISession.prompt`）：dsh 原版里也只有这一份。
+    binding: (id: string) => {
+      bound.push(id);
+      return {
+        session: {
+          resync: async () => {
+            resynced.push(id);
+            trace.push("resync");
+          },
+          prompt: async (content: unknown, mode: unknown) => {
+            prompts.push({ content, mode });
+            trace.push("prompt");
+            return { ok: true, value: { accepted: true } };
+          },
         },
-      },
-    }),
+      };
+    },
     refreshProjections: async (id: string) => {
       reprojected.push(id);
       trace.push("projections");
@@ -111,7 +133,7 @@ function fakeSessions(options: { faceless?: boolean } = {}): {
                 : undefined,
           },
   };
-  return { sessions, drafts, resynced, reprojected };
+  return { sessions, drafts, resynced, reprojected, prompts, bound };
 }
 
 const PERSIST = "dsh.conversation.";
@@ -167,6 +189,8 @@ async function storeWith(parts: {
 }
 
 const REPLAY: readonly MessageContentBlock[] = [{ type: "text", text: "改一下" }];
+// 替身交回的「被撤回那条消息」的内容（重放走这一份）。
+const RETRACTED_CONTENT: readonly MessageContentBlock[] = REPLAY;
 
 describe("就地截断的入口与顺序", () => {
   test("retry：rewind 一次、交的是这条消息自身的 seq，再重放；不派生不归档不切会话", async () => {
@@ -179,16 +203,17 @@ describe("就地截断的入口与顺序", () => {
       sessionEdit: edit.endpoint,
     });
 
-    const ok = await store.faceOf("s1").retry(8, REPLAY);
+    const face = store.faceOf("s1");
+    const ok = await face.retry({ eventSeq: 8 });
 
-    expect(ok).toBe(true);
+    expect(ok, JSON.stringify(face.lastFailure())).toBe(true);
     expect(edit.calls, "截断一次").toEqual([{ sessionId: "s1", eventSeq: 8 }]);
     expect(edit.bodies[0], "请求体里没有 atSeq（切点归宿主算）").toEqual({
       sessionId: "s1",
       eventSeq: 8,
     });
-    expect(remote.prompts.length, "重放一条").toBe(1);
-    expect(String(remote.prompts[0]?.["sessionId"]), "重放落在**同一个**会话").toBe("s1");
+    expect(sessions.prompts.length, "重放一条").toBe(1);
+    expect([...new Set(sessions.bound)], "重放落在**同一个**会话（binding 只读那一个 id）").toEqual(["s1"]);
     expect(opened, "不再切会话").toEqual([]);
     expect(archived, "不再归档").toEqual([]);
     expect(sessions.resynced, "截断后让客户端重读这段日志（LiveSession.resync）").toEqual(["s1"]);
@@ -204,13 +229,13 @@ describe("就地截断的入口与顺序", () => {
       sessionEdit: edit.endpoint,
     });
 
-    const ok = await store.faceOf("s1").recall(["第一段", "第二段"], 6);
+    const ok = await store.faceOf("s1").recall({ eventSeq: 6 });
 
     expect(ok).toBe(true);
     expect(edit.calls).toEqual([{ sessionId: "s1", eventSeq: 6 }]);
     // 「编辑与重试的请求形状完全一样」：键集合逐字相等，没有按轮首 / 轮内分叉的第二份字段。
     expect(Object.keys(edit.bodies[0] ?? {}).sort()).toEqual(["eventSeq", "sessionId"]);
-    expect(remote.prompts, "撤回不重放").toEqual([]);
+    expect(sessions.prompts, "撤回不重放").toEqual([]);
     expect(sessions.drafts, "草稿落到同一个会话").toEqual([
       { sessionId: "s1", text: "第一段\n\n第二段" },
     ]);
@@ -227,7 +252,7 @@ describe("就地截断的入口与顺序", () => {
       sessionEdit: edit.endpoint,
     });
 
-    await store.faceOf("s1").retry(0, REPLAY);
+    await store.faceOf("s1").retry({ eventSeq: 0 });
 
     expect(edit.calls).toEqual([{ sessionId: "s1", eventSeq: 0 }]);
   });
@@ -243,30 +268,35 @@ describe("就地截断的入口与顺序", () => {
     });
     const face = store.faceOf("s1");
 
-    const ok = await face.recall(["原文"], 6);
+    const ok = await face.recall({ eventSeq: 6 });
 
     expect(ok).toBe(false);
     expect(face.lastFailure(), "不吞码").toMatchObject({ code: "SESSION_REWIND_IN_PREFIX" });
     expect(sessions.drafts, "失败就不回填").toEqual([]);
-    expect(remote.prompts).toEqual([]);
+    expect(sessions.prompts).toEqual([]);
     expect(sessions.resynced, "失败就不刷新").toEqual([]);
     expect(sessions.reprojected, "失败就不重拉投影").toEqual([]);
   });
 
-  test("目录没有 binding 面时只留痕：截断仍算生效（不静默、也不阻断）", async () => {
+  test("目录没有 binding 面时重放投不出去：失败的码要说清是「没绑定」，别只说「没生效」", async () => {
     const remote = fakeRemote();
     const edit = fakeSessionEdit();
     const { store } = await storeWith({
       remote: remote.remote,
-      // 只有 `scope`：重读口（`binding` / `refreshProjections`）这一版目录没给。
+      // 只有 `scope`：`binding`（重放与重读都靠它）这一版目录没给。
       sessions: { scope: () => undefined },
       sessionEdit: edit.endpoint,
     });
+    const face = store.faceOf("s1");
 
-    const ok = await store.faceOf("s1").retry(6, REPLAY);
+    const ok = await face.retry({ eventSeq: 6 });
 
-    expect(ok, "重读口缺失不该把已经生效的截断报成失败").toBe(true);
-    expect(remote.prompts.length, "重放照旧").toBe(1);
+    // 截断已经落定（写口被调用过），失败发生在「重放」这一步——码要指名道姓。
+    expect(ok).toBe(false);
+    expect(face.lastFailure(), "码指名道姓：没有会话面就没法投递").toMatchObject({
+      code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+    });
+    expect(edit.bodies).toHaveLength(1);
   });
 
   test("草稿位解析不到时交给它的持久草稿位（不静默跳过）", async () => {
@@ -278,7 +308,7 @@ describe("就地截断的入口与顺序", () => {
       sessionEdit: edit.endpoint,
     });
 
-    await store.faceOf("s1").recall(["原文"], 6);
+    await store.faceOf("s1").recall({ eventSeq: 6 });
 
     expect(persisted("s1") === null, "确实写了持久草稿位").toBe(false);
   });
@@ -294,8 +324,8 @@ describe("就地截断的入口与顺序", () => {
     });
     const face = store.faceOf("s1");
 
-    const firstRun = face.retry(8, REPLAY);
-    const secondOk = await face.recall(["原文"], 8);
+    const firstRun = face.retry({ eventSeq: 8 });
+    const secondOk = await face.recall({ eventSeq: 8 });
     gate.resolve();
 
     expect(secondOk, "在途时第二次直接不生效").toBe(false);

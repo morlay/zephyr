@@ -5,11 +5,8 @@
 import { render } from "@testing-library/react";
 import type { ChatNodeViewProps } from "@morlay/dsh-conversation/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
-import { UserMessageNodeView } from "../../ui/session-editor/user-message.view.tsx";
+import { UserActionsView } from "../../ui/session-editor/user-actions.view.tsx";
 import type { SessionEditorFace } from "../../ui/session-editor/session-editor.face.ts";
-
-/** 聊天行自己的文案座（上游 `chat` 字典）：本用例不断言它的内容。 */
-const t: ChatNodeViewProps["t"] = (key) => key;
 
 /** 一条消息节点：就是注册面给的那份 keyed 形状（`conversation.chat.node` 的 `user`）。 */
 export type MessageNode = ChatNodeViewProps<"user">["node"];
@@ -93,6 +90,9 @@ export function nodeOf(events: readonly SessionEvent[], seq: number): MessageNod
     // 所以把那两格从事件上补出来——每一格都有真出处，不是断言一个手写形状。
     data: {
       kind: "user",
+      // 消息身份：真实投影里就有它（`UserMessageNode.messageId`，来源是 `user/message` 的 `data.id`），
+      // 动作槽位交的也是它。夹具不填会让「按消息身份撤回」在用例里永远查不到那条消息。
+      messageId: event.data.id,
       seq: event.seq,
       time: event.time,
       content: event.data.content,
@@ -124,13 +124,10 @@ export function renderUserMessage(options: {
   readonly node: MessageNode;
   readonly face: SessionEditorFace;
 }): { unmount(): void } {
-  // 组件自己的 props 面就是它读的那几格（见 `user-message.view.tsx` 的 `Props`），直接渲染即可。
+  // 动作行只读「消息身份 + 编辑动作面」（见 `user-actions.view.tsx` 的 `Props`）：内容与渲染都归上游。
   const view = render(
-    <UserMessageNodeView
-      node={options.node}
-      t={t}
-      loadImage={async () => "blob:test"}
-      renderFactorySlot={() => <span data-testid="user-content" />}
+    <UserActionsView
+      messageId={String(options.node.data.messageId ?? "")}
       recall={options.face.recall}
       retry={options.face.retry}
       lastFailure={options.face.lastFailure}

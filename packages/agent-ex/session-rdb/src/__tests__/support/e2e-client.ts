@@ -33,6 +33,9 @@ export class ComposerStub {
   /** 每次 `resync`（窗口重建）的会话。 */
   readonly resyncs: string[] = [];
 
+  /** 每次重放（`binding(id).session.prompt`）的会话与内容。 */
+  readonly prompts: Array<{ sessionId: string; mode: string; content: readonly unknown[] }> = [];
+
   /** 每次退化成刷列表的会话。 */
   readonly refreshes: string[] = [];
 
@@ -98,6 +101,26 @@ export class ComposerStub {
       session: {
         resync: async () => {
           this.resyncs.push(sessionId);
+        },
+        /**
+         * 上游会话对象自己的投递口（`ISession.prompt(content, mode, signal, requestId)`）：
+         * 重放走的就是它——与上游 `ui-conversation` 的发送同一条。替身转发给 `session/prompt` 的真 wire。
+         */
+        prompt: async (content: readonly unknown[], mode: string): Promise<unknown> => {
+          this.prompts.push({ sessionId, mode, content });
+          const face = remoteNamespaceOf(this.remote(), "session");
+          const send = face?.["prompt"];
+          if (typeof send !== "function") throw new Error("remote.session.prompt 还没挂上");
+          return await Promise.resolve(
+            Reflect.apply(send, face, [
+              {
+                requestId: crypto.randomUUID(),
+                sessionId: SessionId(sessionId),
+                mode,
+                content,
+              },
+            ]),
+          );
         },
       },
     };
