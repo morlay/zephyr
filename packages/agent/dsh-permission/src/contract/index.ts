@@ -3,7 +3,9 @@
 export * from "./_internal/index.ts";
 export * from "./approval.contract.ts";
 export * from "./cua-access.contract.ts";
+export * from "./cua-companion-launcher.contract.ts";
 export * from "./cua-programs.contract.ts";
+export * as CuaEvents from "./cua.events.ts";
 export * from "./permission-presets.contract.ts";
 export * as PermissionPresetsEvents from "./permission-presets.events.ts";
 export * as UserApprovalEvents from "./user-approval.events.ts";

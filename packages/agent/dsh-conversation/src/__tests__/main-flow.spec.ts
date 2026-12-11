@@ -23,13 +23,14 @@ import { SessionData, SessionProjections, Sessions } from "@morlay/dsh-session/c
 import { SessionId } from "@morlay/dsh-session/endpoint";
 // 造会话的三步（上游 0.2.3 拆开了 `sessions.create`）：数据面 → `Session.fromData` → `enter` / `announce`。
 import { Session } from "@deepseek-ai/dsh-session-store";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideStorageJson } from "@morlay/dsh-storage";
 import { provideStorage } from "@morlay/dsh-storage";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
-import { configure, bootstrapApplication, type App } from "@morlay/zephyr";
+import { configure, bootstrapApplication, without, type App } from "@morlay/zephyr";
 import { AppEnv, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { describe } from "@morlay/dsh-conversation/testing";
 import { expect, test } from "./support/fixtures.ts";
@@ -114,6 +115,10 @@ async function boot(root: string): Promise<BootedApp> {
   const app = await bootstrapApplication({
     providers: [
       // 装配顺序 = 依赖顺序（适配行的契约面在它自己的 mount 之后才绑上）。
+      // 数据面（`sessionData`）排**第一条**：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来——
+      // 拓扑序会按 `sessionProjections` 把投影行提到别处去，只有清单最前能保证先发布。
+      SessionDataDefault,
       // 上游 gateway 分派前读 `remoteAccess.decide(...)`（真实实现默认 deny），这里全放行。
       { provide: RemoteAccess, useFactory: () => allowAllAccess() },
       { provide: Connection, useFactory: () => fakeConnection() },
@@ -129,8 +134,8 @@ async function boot(root: string): Promise<BootedApp> {
       ...provideStorage(),
       ...provideStorageJson(),
       ...provideSessionPersistence(),
-      // 会话三份 root（store / 投影 / 查询）。
-      ...provideSession(),
+      // 会话三份 root（store / 投影 / 查询）。数据面已在清单最前单列（见上），这里剔掉它。
+      ...provideSession(without(SessionDataDefault)),
       ...provideSessionProjection(),
       ...provideSessionQuerySqlite(),
       // 子进程 seam 先装：沙箱的 bash 执行器要它。
@@ -143,7 +148,7 @@ async function boot(root: string): Promise<BootedApp> {
 
       ToolExecutorNative,
 
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       ...provideWorkingDirectory(
         configure(WorkingDirectoryDefault, { defaultDirectory: tmpdirForWorkingDirectory() }),
       ),

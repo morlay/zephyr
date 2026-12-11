@@ -110,9 +110,12 @@ export const patch: Step[] = [
   // 而 `agent/disposed` 的监听器不止 subagent 一个（上面那条判空打完后报错仍在，说明另有其人）。
   // 这里只把栈附到原来那两行 warn 后面，不改控制流。销账条件：定位到具体监听器并修好后删掉。
   { type: "git", patch: "diagnostics/agent-disposed-stack.patch" },
-  // 认证移除：页面与资源都由自研 web 层（vite dev server）提供，这层 cookie 校验只剩阻碍——摘掉它
-  // 之后所有 `/api/*` 一律 401（见 `remove-browser-auth.patch` 的说明）。
-  { type: "git", patch: "web-host-seams/remove-browser-auth.patch" },
+  // **认证移除这一版已销账**（0.3.0-alpha.1）：上游把 `browser-auth.ts` 的 cookie 校验重写成
+  // `authenticateBrowser` / `verifiedBrowser` / `authenticateApi` 三面（并加了一条 ledger 准入线），
+  // 补丁唯一改到的 `isAuthenticated` 已不存在；而 `@deepseek-ai/dsh-host-authentication-token` 本就不在本部署的
+  // 装配面（`package-exports.json` 的 `exclude`：不做 DeepSeek 账号体系；`apps/zephyr-custom` 的装配行里也没有它），
+  // 所以没有「去掉这层校验」的对象了。补丁文件已删。
+  // 恢复条件：本部署要挂这条认证面时，按那时代码重做「去 cookie 校验」。
   // 渲染期写入：`ui-model-selection` 的目录由 inject 工厂构造，而 renderer 会在**渲染期间**跑那个工厂；
   // 构造里那次 `syncInputs()` 写 store 会触发 React 的
   // "Cannot update a component while rendering a different component"（`DocumentTitle` 订阅了 store）。
@@ -221,6 +224,14 @@ export const patch: Step[] = [
   //   直达存储的 WHERE，不再"读整段再 slice"；我们这侧 `open("read")` 也不再预读整段（cursor 取会话行的
   //   head），坏日志的报错时机因此从 open 挪到第一次整段 `read()` —— 这是**契约面行为变更**，理由：
   //   窗口读不该为整段校验付钱（实测 `session/page` 696 ms → 41–84 ms 档）。
+  // **0.3.0-alpha.1 重生成时的三处跟随**（判据是上游的 `session-state-map` 与
+  // `projection-cache-cached-snapshot-options` 升级指南）：
+  // ① 投影缓存读取门面并进了注册表——`sessionProjectionCache.cachedSnapshot(header)` 改成
+  //    `sessionProjections.getProjectionsFromCache(header)`；`preparedProjections` 上游已改成
+  //    `getProjections(entry.data)`（`cache.hydratePrepared` 被删），本补丁不再自带 fold 分支；
+  // ② 上游给 `observation.events` 加了 deprecated 抑制注释，`history()` 拆出 `historyPage()` 时先用局部
+  //    `events` 承接一次，再分派 `paginate` / `paginateRange`；
+  // ③ `HistoryPage.clipped` 的判据（窗口地板 + `windowFloorAuthoritative`）逐字保留。
   // 不改 `core/session`，`SessionObservation.events` 形状不变，只多一个可选 `windowFromSeq`；
   // `assistantOutput` 与事件订阅仍走整段（它们要的是整段语义，不是一页）。销账条件：上游自己给
   // observation/history 开窗口读口时删本补丁。

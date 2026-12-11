@@ -104,7 +104,7 @@ describe("服务重启后的幂等", () => {
     const sessionId = SessionId(`assembler-restart-${Date.now()}`);
 
     const first = await mountRuntime(root);
-    const created = await first.ctx.agentLoop.createAgent(first.ctx, {
+    const created = await first.ctx.agents.create({
       sessionId,
       agentOptions: { provider: "mock", model: "mock" },
     });

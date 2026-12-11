@@ -70,7 +70,7 @@ export async function mountConversationHost(
       ...provideAgent(),
       // 循环期：本装配要 `AgentLoop.create` 建会话（骨架只给契约）。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       ...provideCommand(),
       // `provideApiSession()` 的 `SessionController` 在 init 里自己 `new SessionSkillCatalog`，
       // 适配行再装一遍就是 `service "sessionSkillCatalog" has been registered`。

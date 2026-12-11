@@ -8,7 +8,12 @@
 //
 // 断言「视图换了对象」而不是「投影折对了」，是因为真的投影服务要整条 cordis 装配才起得来；
 // 而「换视图」正是让它重折的唯一手段（cell 查不到就按当前日志全量折）。
-import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
+import {
+  ArraySessionData,
+  Session,
+  checkSessionLog,
+  detachedSessionDataBinding,
+} from "@morlay/dsh-session";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { meta } from "@morlay/dsh-session/testing";
@@ -16,7 +21,8 @@ import { truncateLiveSession } from "../store/live-log.ts";
 
 function liveSession(): Session {
   const log = checkSessionLog(SessionId("s1"), meta("s1", "/a"), [], SessionLogOffset(0), "snapshot");
-  return Session.fromData(new ArraySessionData(log), { mode: "create" });
+  // 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起）：这份用例不读投影，绑不 serve 状态的那格。
+  return Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), { mode: "create" });
 }
 
 describe("截断之后的内存缓存", () => {

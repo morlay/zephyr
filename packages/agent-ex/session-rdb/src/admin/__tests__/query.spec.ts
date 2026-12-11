@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SessionId, SessionLogOffset, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
-import { SessionQuery } from "@morlay/dsh-session/contract";
+import { SessionData, SessionQuery } from "@morlay/dsh-session/contract";
 import { createSessionOf, describe, detachedSessionOf, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { rdbOf } from "../../__tests__/support/impl.ts";
@@ -88,10 +88,13 @@ describe("会话查询", () => {
 
     using observation = await query.observeSession(SessionId("query-observe"));
     expect(String(observation.header.id)).toBe("query-observe");
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observation.events.length).toBe(6);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observation.cursor).toBe(observation.events.at(-1)?.seq);
     // 再租借一份：两次 dispose 各自归还。
     using second = observation.retain();
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(second.events).toBe(observation.events);
   });
 
@@ -150,6 +153,7 @@ describe("观测缓存", () => {
     const second = await query.observeSession(SessionId("query-cache"));
 
     expect(counts.loads).toBe(1);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(second.events).toBe(first.events);
     expect(second.cursor).toBe(first.cursor);
     first[Symbol.dispose]();
@@ -171,6 +175,7 @@ describe("观测缓存", () => {
     const after = await query.observeSession(id);
 
     expect(counts.loads).toBe(2);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(after.events.length).toBeGreaterThan(before.events.length);
     before[Symbol.dispose]();
     after[Symbol.dispose]();
@@ -191,6 +196,7 @@ describe("观测缓存", () => {
     // 第二个会话再观测一次：命中缓存，不再读日志。
     const again = await query.observeSession(SessionId("query-pin-b"));
     expect(counts.loads).toBe(2);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(again.events).toBe(other.events);
 
     // 归还 a 的租约：它的条目这才有资格被淘汰，于是再观测要重读。
@@ -206,8 +212,8 @@ describe("观测缓存", () => {
 // 列表元数据（`getListMetadata`）：读的是投影的**完整**值，不是「别人先算过的那份缓存」。
 //
 // 这两条钉住的是同一条判据的两端：没有投影定义时给 init 值（不抛、不假装非空白），
-// 定义在场时给折到当前 seq 的真值——**即使这份 cell 是本次读才第一次折的**（换掉
-// `cachedSnapshot` 正是为了这一半：它只回别人算过的 cell，第一次读一律 undefined）。
+// 定义在场时给折到当前 seq 的真值——**即使这份 cell 是本次读才第一次折的**（换掉零 I/O 读
+// `getProjectionsFromCache` 正是为了这一半：它只回别人算过的行，第一次读一律 undefined）。
 describe("列表元数据", () => {
   test("没有投影定义时给 init 值：空白、无提示词时间", async () => {
     // 本包的行清单里没有 `SessionListMetadataProjection`（它在 `provideBetterSession` 里），
@@ -235,9 +241,16 @@ describe("列表元数据", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     // 会话**不进 store**：没有写路径的检查点、也没有 `session/event` 驱动替它折过投影，
-    // 所以缓存里必然没有它的 cell——`cachedSnapshot` 在这里恒为 `undefined`（旧实现会退回 init 值），
-    // 而 `snapshot` 会替它把整段日志折叠出来。这正是上游那句「never use it to decide behavior」的场景。
-    const session = detachedSessionOf(meta("meta-detached"), oneTurnLog(), SessionLogOffset(0));
+    // 所以缓存里必然没有它的行——`getProjectionsFromCache` 在这里恒为 `undefined`（旧实现会退回 init 值），
+    // 而 `getProjections` 会替它把整段日志折叠出来。这正是上游那句「never use it to decide behavior」的场景。
+    // 数据面必须绑已挂载的那份 `ctx.sessionData`：State Map 归它，绑一格不 serve 状态的读出来永远是空的。
+    const session = detachedSessionOf(
+      meta("meta-detached"),
+      oneTurnLog(),
+      SessionLogOffset(0),
+      undefined,
+      harness.app.get(SessionData),
+    );
 
     // `oneTurnLog()` 的 `turn/start` 在 seq 0（不再空白），`user/message` 在 seq 1、time 2、`source.kind === "user"`。
     expect(harness.app.get(SessionQuery).getListMetadata(session)).toEqual({

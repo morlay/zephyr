@@ -13,7 +13,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionLogOffset, Sessions } from "@morlay/dsh-session/contract";
+import { SessionData } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
 import { buildSessionHeader, checkSessionLog } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
@@ -76,7 +78,11 @@ describe("toolResults/watch 的宿主面", { timeout: 30_000 }, () => {
     // 真会话（`enter` + `announce` 才进注册表）：作用域解析要它在册。
     const header = buildSessionHeader(SessionId(SESSION));
     const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    // 工具结果按投影记账：数据绑装配里那一份 `sessionData`。
+    const session = Session.fromData(
+      new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+      { mode: "create" },
+    );
     sessions.enter(session);
     sessions.announce(session);
 

@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { Sessions, SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
+import { SessionData } from "@morlay/dsh-session/contract";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
 import { provideSession } from "@morlay/dsh-session/server";
 import { provideAttachment, AttachmentStoreDefault } from "@morlay/dsh-attachment";
 import { Attachments } from "@morlay/dsh-attachment/contract";
@@ -145,7 +147,11 @@ async function boot(): Promise<{ app: App; root: string }> {
   const sessions = app.get(Sessions);
   const header = buildSessionHeader(SessionId(SESSION));
   const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）。
+  const session = Session.fromData(
+    new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+    { mode: "create" },
+  );
   sessions.enter(session);
   sessions.announce(session);
   currentAgent = agentOf(session);

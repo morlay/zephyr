@@ -26,7 +26,10 @@ import {
   ReadonlyArraySessionData,
   buildForkCreation,
   checkSessionLog,
+  detachedSessionDataBinding,
+  sessionDataBindingOf,
 } from "@morlay/dsh-session";
+import type { SessionDataBinding } from "@morlay/dsh-session";
 import {
   SessionLogOffset,
   type ReadonlySessionData,
@@ -55,6 +58,19 @@ export interface ForkDeps {
 }
 
 /**
+ * 数据面要绑的那一格服务（0.3.0 起 State Map 归 `sessionData`）。
+ *
+ * 有已挂载的那份就绑活的：投影折叠读的正是它的 State Map，绑别的读出来永远是空的。
+ * 没有时（只做回放校验、不读投影）绑能力层那格不 serve 状态的。
+ * @param deps - 观测的数据面端口。
+ * @returns 数据面构造的第二参。
+ */
+function bindingOf(deps: ForkDeps): SessionDataBinding {
+  const service = deps.sessionData();
+  return service === undefined ? detachedSessionDataBinding() : sessionDataBindingOf(service);
+}
+
+/**
  * 把观测日志包成一份**只读数据面**，只补上 `fork`。
  * @param log - 观测已读好的会话日志（header / 继承切点 / 事件）。
  * @param deps - 数据面服务与持久化面。
@@ -69,7 +85,7 @@ class ObservedSessionData extends ReadonlyArraySessionData {
     log: ObservedLog,
     private readonly deps: ForkDeps,
   ) {
-    super(log);
+    super(log, bindingOf(deps));
   }
 
   // 上游的 `SessionForkError`（切点无效）与 `HarnessError`（数据面缺席）都原样抛出，不折成别的形状。
@@ -97,14 +113,14 @@ class ForkedSessionData extends ArraySessionData {
     private readonly handle: SessionHandle,
     private readonly deps: ForkDeps,
   ) {
-    super(log);
+    super(log, bindingOf(deps));
     // 建子会话时整段日志已经交给持久化面（前缀共享 + 切点之后新写），所以全部算「已存」。
     this.storedCount = log.events.length;
   }
 
   override flush(): Promise<void> {
     return this.serial(async () => {
-      const suffix = this.snapshotEvents(SessionLogOffset(this.storedCount));
+      const suffix = await this.readEvents(SessionLogOffset(this.storedCount));
       if (suffix.length > 0) await this.handle.append(suffix);
       this.storedCount += suffix.length;
     });

@@ -148,7 +148,7 @@ index 91cc3508da..30fda76453 100644
  
  /**
 diff --git a/packages/api/session-controller/src/history/controller.ts b/packages/api/session-controller/src/history/controller.ts
-index 1899aff823..c8bb3452eb 100644
+index 8f64c18a88..144705b005 100644
 --- a/packages/api/session-controller/src/history/controller.ts
 +++ b/packages/api/session-controller/src/history/controller.ts
 @@ -6,9 +6,10 @@ import type { SessionId, SessionEvent } from '@deepseek-ai/dsh-session'
@@ -279,7 +279,7 @@ index 1899aff823..c8bb3452eb 100644
    /**
     * Subscribe to Session events without reading or activating the Session.
     * @param request - Session address to subscribe.
-@@ -150,7 +232,7 @@ export class HistoryController {
+@@ -153,7 +235,7 @@ export class HistoryController {
     * @returns a lease the caller must dispose.
     */
    usingObservation(
@@ -288,7 +288,7 @@ index 1899aff823..c8bb3452eb 100644
    ): Promise<SessionObservation>
    /**
     * Keep the borrowed lease alive until the callback settles, then dispose it.
-@@ -160,16 +242,20 @@ export class HistoryController {
+@@ -163,16 +245,20 @@ export class HistoryController {
     * @returns the callback result; read and callback failures propagate.
     */
    usingObservation<T>(
@@ -312,7 +312,7 @@ index 1899aff823..c8bb3452eb 100644
      } catch (error: unknown) {
        const code = (error as { readonly code?: unknown } | null | undefined)?.code
        if (code === 'SESSION_QUERY_SESSION_NOT_FOUND') {
-@@ -204,26 +290,64 @@ export function validateObservationAddress(address: SessionAddress, observation:
+@@ -207,27 +293,66 @@ export function validateObservationAddress(address: SessionAddress, observation:
    validateAddress(address, observation.header, observation.inheritedEventCount, observation.projections)
  }
  
@@ -344,6 +344,7 @@ index 1899aff823..c8bb3452eb 100644
      throw new RemoteError('gateway/bad-request', `session history cut ${String(cursor)} exceeds ${String(observation.cursor)}`, {})
    }
 -  const page = paginate(
+-    // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
 -    observation.events,
 -    request.beforeSeq === undefined ? undefined : SessionLogOffset(request.beforeSeq),
 -    request.maxMessages,
@@ -353,13 +354,15 @@ index 1899aff823..c8bb3452eb 100644
 -  return { cursor, records: pageRecords(page.events), hasMore: page.hasMore }
 +  const beforeSeq = request.beforeSeq === undefined ? undefined : SessionLogOffset(request.beforeSeq)
 +  const fromSeq = observation.windowFromSeq
++  // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
++  const events = observation.events
 +  const page = fromSeq === undefined
-+    ? paginate(observation.events, beforeSeq, request.maxMessages, cursor, request.turnWindow)
++    ? paginate(events, beforeSeq, request.maxMessages, cursor, request.turnWindow)
 +    : paginateRange(
 +      {
 +        fromSeq,
-+        toSeq: SessionLogOffset(fromSeq + observation.events.length),
-+        eventAt: (seq) => observation.events[seq - fromSeq],
++        toSeq: SessionLogOffset(fromSeq + events.length),
++        eventAt: (seq) => events[seq - fromSeq],
 +      },
 +      beforeSeq,
 +      request.maxMessages,
@@ -580,18 +583,18 @@ index 5412ec4fe9..3bb8bf3930 100644
    }
  }
 diff --git a/packages/session-query/session-query/src/observation.ts b/packages/session-query/session-query/src/observation.ts
-index d3c801ab2e..47da1c6c2c 100644
+index 59d55198fb..642d0dee3c 100644
 --- a/packages/session-query/session-query/src/observation.ts
 +++ b/packages/session-query/session-query/src/observation.ts
-@@ -13,6 +13,7 @@ import type {
+@@ -12,6 +12,7 @@ import type {
+ } from '@deepseek-ai/dsh-session-persistence'
  import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
- import type {} from '@deepseek-ai/dsh-session-projection-cache'
  import { SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE, SessionQueryError } from './config.ts'
 +import { readColdSessionLog, type ColdSessionLog } from './cold-read.ts'
  
  /** One exact immutable Session cut retained for the caller's read lifetime. */
  export interface SessionObservation extends Disposable {
-@@ -42,6 +43,19 @@ export interface SessionObservation extends Disposable {
+@@ -44,6 +45,19 @@ export interface SessionObservation extends Disposable {
    readonly projections?: ProjectionSnapshot
    /** Read-only data under this observation: a live Session's view, or the data a cold read opened. */
    readonly data: ReadonlySessionData
@@ -611,7 +614,7 @@ index d3c801ab2e..47da1c6c2c 100644
    /**
     * Retain the same immutable cut for another Host owner.
     * @returns an independently disposable lease over this observation.
-@@ -53,8 +67,32 @@ export interface SessionObservation extends Disposable {
+@@ -55,8 +69,32 @@ export interface SessionObservation extends Disposable {
  export interface SessionObservationOptions {
    /** Optional cancellation while resolving a cold source. */
    readonly signal?: AbortSignal
@@ -622,7 +625,7 @@ index d3c801ab2e..47da1c6c2c 100644
 +   * (`none`), or — for a windowed read only — the stored checkpoint row (`cache`).
 +   *
 +   * A window has no prepared Session to fold, so `cache` serves
-+   * `sessionProjectionCache.cachedSnapshot(header)` instead: a zero-I/O view of the rows the last write
++   * `sessionProjections.getProjectionsFromCache(header)` instead: a zero-I/O view of the rows the last write
 +   * path checkpointed, as stale as its `asOfSeq` but never wrong and never from another lifecycle. A read
 +   * with neither `window` nor a usable row falls back to `all`: every other path has an exact baseline
 +   * for the price of no extra stored read, so `cache` only changes what a windowed read costs.
@@ -646,7 +649,7 @@ index d3c801ab2e..47da1c6c2c 100644
  }
  
  /**
-@@ -110,17 +148,31 @@ export class SessionObservationReader {
+@@ -112,17 +150,31 @@ export class SessionObservationReader {
      options: SessionObservationOptions = {},
    ): Promise<SessionObservation> {
      const { signal, projectionMode = 'all' } = options
@@ -680,16 +683,16 @@ index d3c801ab2e..47da1c6c2c 100644
        }
        let entry = this.cachedEntry(persistence.identity, sessionId, snapshot.revision)
        if (entry === undefined) {
-@@ -154,7 +206,7 @@ export class SessionObservationReader {
+@@ -157,7 +209,7 @@ export class SessionObservationReader {
  
        let projections: ProjectionSnapshot | undefined
        try {
 -        projections = projectionMode === 'none' ? undefined : this.preparedProjections(entry)
 +        projections = foldMode === 'none' ? undefined : this.preparedProjections(entry)
+         // A unit stopped by a failed transition fails the read as its own fold did.
+         if (projections !== undefined && 'error' in projections) throw projections.error
        } catch (error: unknown) {
-         throw new SessionQueryError(
-           `failed to project session "${sessionId}": ${errorMessage(error)}`,
-@@ -210,6 +262,79 @@ export class SessionObservationReader {
+@@ -215,6 +267,79 @@ export class SessionObservationReader {
      }
    }
  
@@ -769,7 +772,7 @@ index d3c801ab2e..47da1c6c2c 100644
    /** Return a still-valid cached entry and mark it most recently used. */
    private cachedEntry(
      persistenceIdentity: symbol,
-@@ -286,7 +411,7 @@ export class SessionObservationReader {
+@@ -292,7 +417,7 @@ export class SessionObservationReader {
  
    private live(
      session: Session,
@@ -778,7 +781,7 @@ index d3c801ab2e..47da1c6c2c 100644
    ): SessionObservation {
      // The cut is the log length now. The log only appends, so the prefix
      // below `seq` is the same array whenever a consumer first reads `events`.
-@@ -328,6 +453,15 @@ export class SessionObservationReader {
+@@ -337,6 +462,15 @@ export class SessionObservationReader {
      return lease()
    }
  
@@ -788,9 +791,9 @@ index d3c801ab2e..47da1c6c2c 100644
 +   * @returns the checkpointed block, or undefined when no row exists for this lifecycle.
 +   */
 +  private cachedProjection(header: SessionHeader): ProjectionSnapshot | undefined {
-+    return this.ctx.get('sessionProjectionCache')?.cachedSnapshot(header)
++    return this.ctx.sessionProjections.getProjectionsFromCache(header)
 +  }
 +
    private preparedProjections(entry: PreparedEntry): ProjectionSnapshot | undefined {
-     const registry = this.ctx.get('sessionProjections')
-     if (registry === undefined) return undefined
+     return this.ctx.get('sessionProjections')?.getProjections(entry.data)
+   }

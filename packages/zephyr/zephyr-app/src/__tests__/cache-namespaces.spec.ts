@@ -4,7 +4,7 @@
 import { Injectable } from "@morlay/zephyr";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { AppEnv } from "@morlay/zephyr-app/contract";
+import { AppEnvBase } from "../app-env.base.ts";
 
 /**
  * 只覆盖字段的最小测试实现。
@@ -13,7 +13,7 @@ import { AppEnv } from "@morlay/zephyr-app/contract";
  * `cacheDirOf`」，替身越完整，被测的那条前提越不明显。
  */
 @Injectable()
-class FieldsOnlyEnv extends AppEnv {
+class FieldsOnlyEnv extends AppEnvBase {
   readonly values = { dataDir: "/data", profileDir: "/profile", defaultWorkingDirectory: "/work" };
   readonly cacheDir = join("/data", "cache");
   readonly profileManifest = "/profile/package.json";

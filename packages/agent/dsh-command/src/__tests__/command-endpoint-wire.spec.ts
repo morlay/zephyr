@@ -60,7 +60,7 @@ async function commandApp(): Promise<App> {
       ...provideSessionProjection(),
       ...provideAgent(),
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       // handler 表：`CommandEndpointDefault` 在 `onInit` 里往它注册这一组的方法。
       RemoteHandlersDefault,
       CommandRegistryDefault,

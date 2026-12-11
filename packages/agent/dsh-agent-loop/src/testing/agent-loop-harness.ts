@@ -11,12 +11,9 @@ import { AgentLoopDefault, AgentSessionEvents, ToolExecutorNative } from "../ind
 /** 上游 `Agent` 的类型面（vendor 的模块增强，本仓 program 看不到整份形状）。 */
 export type Agent = import("@deepseek-ai/dsh-agent/types").Agent;
 
-/** 循环本体那一份（默认 `agents: []`）。 */
+/** 循环本体那一份（上游 0.3.0 起没有声明式 `agents` 配置：建 agent 走 `ctx.agents`）。 */
 // 与真装配同一份「补发会话事件」行：少了它，测试里的注入会每步重发（上游的判据靠它）。
-const loopRow = provide(
-  [AgentLoopDefault, AgentSessionEvents],
-  [configure(AgentLoopDefault, { agents: [] })],
-);
+const loopRow = provide([AgentLoopDefault, AgentSessionEvents]);
 
 /** 装配选项（与上游 testkit 的三个选项同义）。 */
 export interface LoopTestOptions {

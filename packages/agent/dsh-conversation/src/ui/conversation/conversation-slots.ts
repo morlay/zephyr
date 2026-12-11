@@ -18,6 +18,7 @@ import {
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
 import { UiConversation } from "./conversation.token.ts";
+import { conversationControllerOf } from "./conversation.controller.ts";
 import { FileUploadClient } from "./conversation.token.ts";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 
@@ -44,6 +45,14 @@ export class ConversationSlots extends fromCordis(
 
   private readonly uiResponsive = inject(UiResponsiveClient);
 
+  /**
+   * 装上游 `apply`，然后**当场验控制器**。
+   *
+   * 上游在 `apply` 里 `ctx.plugin(ConversationController, …)` 建出 `conversation` 服务；它失败时
+   * `mount` 里的 `Promise.all(...catch)` 会把异常吃掉（那是上游自己的子 fiber），症状漂到很远的地方：
+   * 谁按这个名字读 `fileUploads` 谁就拿到 `undefined`（渲染器把它当 WeakMap key）。所以在这里 fail loud。
+   * @param ctx - 行 ctx。
+   */
   override async onInit(ctx: Context): Promise<void> {
     // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`busyEnter` / `maxConcurrentFileUploads`）。
     await this.mount(ctx, fixedSyncedConfig(["busyEnter", "maxConcurrentFileUploads"]), {
@@ -56,6 +65,8 @@ export class ConversationSlots extends fromCordis(
       configForms: this.configForms,
       uiResponsive: this.uiResponsive,
     });
+    // 装配期判据：这个名字上必须是上游控制器（判据见 `conversationControllerOf`）。
+    conversationControllerOf(ctx);
   }
 }
 

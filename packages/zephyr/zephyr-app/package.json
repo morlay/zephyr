@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-app",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "files": [
     "dist",
@@ -111,7 +111,7 @@
     "vitest": "5.x"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

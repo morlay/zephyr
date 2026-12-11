@@ -35,11 +35,17 @@
 
 ```sh
 # 预演：只打印会生成什么，不落盘
-pnpm dlx @oxc-node/cli devpackages/contract-generator/src/cli.ts vendor/deepseek-harness
+pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness
 
-# 落盘
-pnpm dlx @oxc-node/cli devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --write
+# 落盘（幂等：连跑两次，第二次无 diff）
+pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --write
 ```
+
+不用 `pnpm dlx @oxc-node/cli`：TS loader 由根 `pnpm-workspace.yaml` 的 `nodeOptions`（`--import @oxc-node/core/register`）统一挂，
+`pnpm exec node` 直接跑得起来；而 `pnpm dlx` 在本机会先解析 `pnpm-workspace.yaml` 并失败（与 `pnx` 同一处解析器问题）。
+
+它不是 `just build` 的一步：同步上游后要**手动**跑一次，否则 `src/{contract,endpoint}` 会停在上游的上一版
+（症状是「上游有、我们没有」的契约差集红，或 new 的 `@Remote` 方法在前端 404）。
 
 ## 迁移策略
 

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { bootstrapApplication, Injectable, type App, without } from "@morlay/zephyr";
-import { AppEnv, type AppEnvValues, WebStartup } from "@morlay/zephyr-app";
+import { AppEnvBase, type AppEnvValues, WebStartup } from "@morlay/zephyr-app";
 import {
   provideApiGateway,
   provideTypert,
@@ -53,7 +53,7 @@ export async function mountDev(
   const repoRoot = DEV_FIXTURE;
   const cacheDir = join(dataDir, "cache", "vite");
   @Injectable()
-  class Env extends AppEnv {
+  class Env extends AppEnvBase {
     readonly values: AppEnvValues = {
       profileDir: repoRoot,
       dataDir,

@@ -9,7 +9,7 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class WorkingDirectory {
   abstract readonly defaultDirectory: string;
   abstract get(session: Session): string;
-  abstract environment(session: Session): {
+  abstract host(session: Session): {
         readonly id: string;
         readonly cwd: string;
     } | undefined;

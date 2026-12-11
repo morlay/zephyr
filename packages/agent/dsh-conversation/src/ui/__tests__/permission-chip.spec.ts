@@ -116,7 +116,7 @@ async function boot(appEnv: AppEnvFixture): Promise<{
         ...provideCommand(),
         // 循环期：要真 `AgentLoop` 建会话、真命令运行时派发这一行（与宿主侧同一份行清单）。
         ToolExecutorNative,
-        { provide: AgentLoopDefault, config: { agents: [] } },
+        AgentLoopDefault,
         ...provideRemoteGroups(),
       ],
       // client = sessions + 命令执行器；传输由 `clientWithTransport` 接到 host 的执行面上。

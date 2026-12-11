@@ -13,6 +13,7 @@ export * from "./model-directories.contract.client.ts";
 export * from "./session-reference-resolver.contract.ts";
 export * from "./session-status.contract.ts";
 export * from "./session-title.contract.ts";
+export * from "./sidechat.contract.ts";
 export * from "./ui-conversation.contract.client.ts";
 export * from "./ui-session.contract.client.ts";
 export * from "./ui-workspace.contract.client.ts";

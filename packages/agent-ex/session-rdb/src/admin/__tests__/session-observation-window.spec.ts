@@ -109,6 +109,7 @@ describe("分页观察的窗口读", () => {
     using full = await query.observeSession(id, { projectionMode: "none" });
     expect(counts.loads).toBe(1);
     expect(windowed.windowFromSeq).toBe(40);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events).toEqual(full.events.slice(40, 60));
     // 游标是**日志 head**（59），不是窗口末条（49）：窗口读与全量读报同一个切面末端。
     expect(windowed.cursor).toBe(59);
@@ -124,6 +125,7 @@ describe("分页观察的窗口读", () => {
     // 全量读的切法本身也要钉住（`paginate` 成了 `paginateRange` 的包装，切法不能漂）：
     // 第 4 条消息是 seq 50 的用户消息，所以这一页是 [50, 59] 这 10 条。
     expect(seqsOf(fullPage.records)).toEqual([50, 51, 52, 53, 54, 55, 56, 57, 58, 59]);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(fullPage.records.at(-1)).toEqual({ type: "event", event: full.events[59] });
 
     // 再往前翻一页：`beforeSeq` 指向上页的起点，页仍落在窗口之内（cut = 44 ≥ 40）。
@@ -169,6 +171,7 @@ describe("分页观察的窗口读", () => {
     using full = await query.observeSession(id, { projectionMode: "none" });
 
     expect(counts.rows).toEqual([20]);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events).toEqual(full.events.slice(40));
     expect(windowed.windowFromSeq).toBe(40);
     expect(windowed.cursor).toBe(59);
@@ -448,6 +451,7 @@ describe("session/page 的窗口", () => {
       projectionMode: "none",
       window: { fromSeq: 40, toSeq: 60 },
     });
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events).toHaveLength(20);
     // 窗口读的账：没有整段读，事件行只读窗口那 20 行。
     expect(counts.loads).toBe(0);

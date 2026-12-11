@@ -1,28 +1,24 @@
 // 投影检查点（`sessionProjectionCache`）的 RDB 实现：检查点归 **storage 域的 `session_projcache`**
-// （per-record：一个会话一条记录，value 是整份检查点），不再有会话库自己的表。
+// （per-record：一个会话一条记录，value 是整份检查点行表），不再有会话库自己的表。
 //
 // 从源包 `session-rdb/src/storage-takeover/projection-cache.ts` 搬来，只换装配写法（`@Injectable` +
 // `inject`）：库句柄从会话持久化那一行取（`storageRepository()`），KV 域与检查点行必须同一个库。
 //
+// 0.3.0 起检查点是 **State Map 的行**（上游 `CheckpointRows`：`键 → {ver, seq, val}`），不再是本包自己的
+// `ProjectionCheckpoint`：写路径按 `session.readonlyView().getStates()` 落行，读路径只交原始行
+// （`checkpointRowsFor` / `checkpointRowsForHeader`）——解码与视图归上游 `sessionData` +
+// `sessionProjections.getProjectionsFromCache`，本实现不再自己跑 `view` / 折日志。
+//
 // 没有攒批参数：检查点按「与已落库那行相比是否有变化」决定写不写，与事件条数 / 时间无关。
 import {
   SessionLogOffset,
-  SessionSeq,
-  type SessionEvent,
+  type CheckpointRows,
   type SessionHeader,
   type SessionId,
-  type SessionSeqCursor,
 } from "@morlay/dsh-session/contract";
-import type { Session } from "@morlay/dsh-session/contract";
-import type {
-  ProjectionCheckpoint,
-  ProjectionKeySelection,
-  ProjectionSnapshot,
-  SessionProjectionMap,
-} from "@morlay/dsh-session/contract";
-import { recordView } from "../data/record.ts";
+import type { ReadonlySessionData, Session } from "@morlay/dsh-session/contract";
 import { isProjectionCheckpoint } from "./checkpoint-shape.ts";
-import { SessionProjectionCache, SessionProjections, Sessions } from "@morlay/dsh-session/contract";
+import { SessionProjectionCache, Sessions } from "@morlay/dsh-session/contract";
 import { SessionEvents } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import {
@@ -34,15 +30,13 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { asRdbStore } from "@morlay/session-rdb/contract";
-import type {
-  CheckpointIdentity,
-  ProjectionCheckpointRow,
-  StorageRepository,
-  StoredProjcacheEntry,
-} from "@morlay/session-rdb/contract";
+import type { CheckpointIdentity, StorageRepository, StoredProjcacheEntry } from "@morlay/session-rdb/contract";
 
 /** 服务名（上游按驼峰读；`@Injectable({ name })` 的别名就是它）。 */
 export const SESSION_PROJECTION_CACHE_SERVICE = "sessionProjectionCache";
+
+// 一份检查点的键 → 行：行是上游 `CheckpointRows` 的元素（`{ver, seq, val}`），写入前还要 detach 一次。
+type RowTable = Record<string, CheckpointRows[string]>;
 
 type CurrentCheckpointIdentity = CheckpointIdentity & {
   formatVersion: number;
@@ -55,72 +49,15 @@ type LifecycleIdentity = CheckpointIdentity & {
   formatVersion: number;
   isSeeded: boolean;
 };
-
-const PREDECESSOR_TITLE_KEY = "title" as Extract<keyof SessionProjectionMap, string>;
-
-// 上游的 keys 选择面既接受数组也接受 `ReadonlySet`（`sessionProjections.summaryKeys()` 给的是 Set）。
-// 只看一个键时两种都要认——之前只按数组写了 `.includes`，Set 上直接抛 `keys.includes is not a function`，
-// 列表行于是整列投影都没有（会话标题显示"未命名"）。
-function selects(
-  keys: ProjectionKeySelection | undefined,
-  key: Extract<keyof SessionProjectionMap, string>,
-): boolean {
-  if (keys === undefined) return true;
-  if ("has" in keys) return keys.has(key);
-  return (keys as readonly string[]).includes(key);
-}
-
 /**
- * 检查点能接上的压缩起点：**覆盖得到才传**，否则退回整段（0）。
- *
- * 传 `baseSeq` 等于告诉上游"事件从压缩点开始，别从 0 回放"；而检查点行是**按整段**算出来的水位。
- * 只要有一行的 seq 落在压缩点之前，旧基线与新起点就对不上——上游会直接抛 "re-read from seq 0"，
- * 所以这里宁可退回整段重放（慢一点、但一定对）。没有检查点行时没有旧基线要核对，按压缩点回放即可。
- * @param rows - 已有的检查点行。
- * @param baseSeq - 压缩起点（无段为 undefined）。
- * @returns 能安全交给上游的起点。
- */
-/**
- * 这段事件自己的绝对起点（`events[0].seq`），0 起点返回 undefined。
- *
- * 有压缩段的会话是从压缩点构造的：`Session`、交给投影的事件、`baseSeq` 三者是同一段，所以
- * "事件从哪个 seq 开始"就是它的 `baseSeq`，不必再往上传一个参数。
- * @param events - 参与回放的事件（与 Session 同一段）。
- * @returns 起点（>0 才有意义），整段返回 undefined。
- */
-function eventsBaseSeq(events: readonly SessionEvent[]): SessionLogOffset | undefined {
-  const first = events[0];
-  return first === undefined || first.seq <= 0 ? undefined : SessionLogOffset(first.seq);
-}
-
-// 投影水位的两种取值：`-1` 是「还没落过任何行」的哨兵，其余必须是非负安全整数。
-function cursorOf(value: number): SessionSeqCursor {
-  return value === -1 ? -1 : SessionSeq(value);
-}
-
-function checkpointBaseSeq(
-  rows: Readonly<Record<string, unknown>>,
-  baseSeq: SessionLogOffset | undefined,
-): SessionLogOffset {
-  if (baseSeq === undefined) return SessionLogOffset(0);
-  const seqs = Object.values(rows)
-    .map((row) => recordView(row)?.["seq"])
-    .filter((seq): seq is number => typeof seq === "number");
-  if (seqs.length === 0) return baseSeq;
-  return Math.min(...seqs) >= baseSeq ? baseSeq : SessionLogOffset(0);
-}
-
-/**
- * 投影检查点服务：写路径按「检查点是否有变化」增量写回，读路径只读进程内镜像
+ * 投影检查点服务：写路径按「检查点是否有变化」增量写回，读路径交**进程内镜像**的行表
  * （与已落库状态同源），撤回按新水位截断。
  *
- * 构造期不碰库：`onInit` 才等持久化就绪、开库、清掉水位早于已落库日志的快照行。
+ * 构造期不碰库：`onInit` 才等持久化就绪、开库、清掉水位早于已落库日志的检查点行。
  */
 @Injectable({ name: SESSION_PROJECTION_CACHE_SERVICE })
 export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit, OnDispose {
   private readonly persistence = inject(SessionPersistence);
-
-  private readonly projections = inject(SessionProjections);
 
   private readonly sessions = inject(Sessions);
 
@@ -177,7 +114,7 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
       const pruned = await repository.pruneStaleProjcache();
       if (pruned > 0) {
         this.logger.info(
-          "session projection cache: pruned stale snapshot(s) for " +
+          "session projection cache: pruned stale checkpoint(s) for " +
             String(pruned) +
             " session(s)",
         );
@@ -209,115 +146,50 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
     return identityMatches(record.identity, expected) ? record : undefined;
   }
 
-  // header-only 读（会话列表这类）：只给 header 与 keys，要求的是**生命周期**身份，不需要调用方提供
-  // inherited cut（那个只有写路径与 hydration 用得上）。
-  cachedSnapshot(
-    meta: SessionHeader,
-    keys?: ProjectionKeySelection,
-  ): ProjectionSnapshot | undefined {
-    const record = this.recordForLifecycle(meta);
-    const snapshot = record === undefined ? undefined : this.viewRecord(record, keys);
-    return this.withDirectTitle(meta.id, keys, snapshot);
-  }
-
-  private recordForLifecycle(meta: SessionHeader): StoredProjcacheEntry | undefined {
-    const record = this.lookup(meta.id);
-    return record === undefined || !identityMatches(record.identity, lifecycleIdentityOf(meta))
-      ? undefined
-      : record;
-  }
-
-  private withDirectTitle(
-    id: SessionId,
-    keys: ProjectionKeySelection | undefined,
-    snapshot: ProjectionSnapshot | undefined,
-  ): ProjectionSnapshot | undefined {
-    if (!selects(keys, PREDECESSOR_TITLE_KEY)) return snapshot;
-    if (snapshot?.values[PREDECESSOR_TITLE_KEY] !== undefined) return snapshot;
-    const title = this.records.get(id)?.title;
-    if (title === undefined) return snapshot;
-    const values = { ...snapshot?.values, [PREDECESSOR_TITLE_KEY]: title.title };
-    // 两个都是水位（可能是 `-1` 哨兵），取更早的那个；不必经 `Math.min` 再转回 cursor 类型。
-    const asOfSeq: SessionSeqCursor =
-      snapshot === undefined || title.seq <= snapshot.asOfSeq
-        ? cursorOf(title.seq)
-        : snapshot.asOfSeq;
-    return { asOfSeq, values };
-  }
-
-  cachedPredecessorTitle(meta: SessionHeader): ProjectionSnapshot | undefined {
-    const record = this.lookup(meta.id);
-    if (
-      record === undefined ||
-      !predecessorIdentityMatches(record.identity, lifecycleIdentityOf(meta))
-    ) {
-      return undefined;
-    }
-    return this.viewRecord(record, [PREDECESSOR_TITLE_KEY]);
-  }
-
-  private viewRecord(
-    record: StoredProjcacheEntry,
-    keys?: ProjectionKeySelection,
-  ): ProjectionSnapshot | undefined {
-    const values = this.projections.viewCheckpoint(record.rows, keys);
-    const servedKeys = Object.keys(values);
-    if (servedKeys.length === 0) return undefined;
-
-    const firstKey = servedKeys[0];
-    if (firstKey === undefined) return undefined;
-    const firstRow = record.rows[firstKey];
-    if (firstRow === undefined) return undefined;
-    let asOfSeq: SessionSeqCursor = firstRow.seq;
-    for (const key of servedKeys.slice(1)) {
-      const row = record.rows[key];
-      if (row !== undefined && row.seq < asOfSeq) asOfSeq = row.seq;
-    }
-    return { asOfSeq, values };
+  /**
+   * 能接上这份数据的行：会话 id 的记录，身份必须带上它的生命周期与**精确的继承切点**。
+   *
+   * 上游读模式的 `ctx.sessionData.open` 会用它在折叠前种下各行；身份不符就是不相关的日志。
+   * @param data - 已打开的数据面（header 与继承切点就是它的身份见证）。
+   * @returns 行表；没有记录或身份不符时 `undefined`。
+   */
+  checkpointRowsFor(data: ReadonlySessionData): CheckpointRows | undefined {
+    return this.recordFor(data.header.id, identityOf(data.header, data.inheritedEventCount))?.rows;
   }
 
   /**
-   * 让投影注册表按（可选）压缩起点回放准备好的日志。
-   * @param session - 已按压缩点构造的 detached Session。
-   * @param events - 与它同一段的事件（`seed[0]` 的绝对 seq 就是 `baseSeq`）。
-   * @param baseSeq - 压缩起点；缺省按 0（整段）。
-   * @returns 精确的投影基线。
+   * 只凭 header 能认领的行（零 I/O 读）：记录的生命周期身份与 header 一致，格式版本取它自己的
+   * （`acceptLowerFormatVersion: true` 时也接受更低的），更高的一律不给。继承切点不比对——同一格式
+   * 世代内它在 fork 时就固定了，区分不了别的生命周期，而且这些行不会拿去种折叠。
+   * @param header - 会话 header（唯一的身份见证）。
+   * @param options - 是否接受更低格式版本写下的记录。
+   * @returns 行表；没有记录或身份不符时 `undefined`。
    */
-  hydratePrepared(
-    session: Session,
-    events: readonly SessionEvent[],
-    baseSeq?: SessionLogOffset,
-  ): ProjectionSnapshot {
-    // 调用方没点名起点时，按**这段事件自己的起点**认：有压缩段的会话是从压缩点构造的，
-    // `events[0].seq` 就是那个 `baseSeq`（上游把 Session 与事件一起交过来，两者同一段）。
-    // 注：这条推导对"窗口观察 + 投影"同样成立（基线从窗口起点算），今天不会命中——`windowLease`
-    // 不取 `projections`；将来若给窗口观察开投影，这就是**正确**语义，不要当 bug 修掉。
-    const from = baseSeq ?? eventsBaseSeq(events);
-    const record = this.recordFor(
-      session.id,
-      identityOf(session.header, session.inheritedEventCount),
-    );
-    if (record === undefined) {
-      // 没有检查点行：从压缩点回放正是要的结果（没有旧基线要核对）。
-      return this.projections.hydrate(session, {}, events, checkpointBaseSeq({}, from));
-    }
-    try {
-      return this.projections.hydrate(
-        session,
-        record.rows,
-        events,
-        checkpointBaseSeq(record.rows, from),
-      );
-    } catch {
-      // 旧基线读不动（覆盖不到压缩点 / 形状不合）：退回整段重放，让上游自己折。
-      return this.projections.hydrate(session, {}, events, SessionLogOffset(0));
-    }
+  checkpointRowsForHeader(
+    header: SessionHeader,
+    options?: { readonly acceptLowerFormatVersion?: boolean },
+  ): CheckpointRows | undefined {
+    const record = this.lookup(header.id);
+    if (record === undefined) return undefined;
+    const expected = lifecycleIdentityOf(header);
+    const accepted =
+      options?.acceptLowerFormatVersion === true
+        ? lowerOrCurrentLifecycleMatches(record.identity, expected)
+        : currentLifecycleMatches(record.identity, expected);
+    return accepted ? record.rows : undefined;
   }
 
   async write(session: Session): Promise<void> {
+    // 行就是 State Map 的当前状态：每个带 `stateVersion` 的键一行（`val` 是纯 JSON 的 state）。
+    const states = session.readonlyView().getStates();
+    const rows: RowTable = {};
+    for (const [key, meta] of Object.entries(states.meta)) {
+      // 没登记持久化形态的键没有行。
+      if (meta.stateVersion === undefined) continue;
+      rows[key] = { ver: meta.stateVersion, seq: meta.seq, val: states.states[key] };
+    }
     // 先比差异，**有变化才碰 SQLite**：没变化直接返回，既不写检查点、也不推上游 flush
     //（事件落库的主节奏是上游 handle 的批量窗口，逐条 flush 会把写放大到每秒数十次）。
-    const rows = this.projections.checkpoint(session);
     const previous = this.lookup(session.id)?.rows;
     if (previous !== undefined && sameCheckpoint(previous, rows)) return;
 
@@ -351,25 +223,19 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
   private async patch(
     id: SessionId,
     identity: CheckpointIdentity,
-    changed: Record<string, ProjectionCheckpointRow>,
+    changed: CheckpointRows,
     removedKeys: readonly string[],
   ): Promise<void> {
     const repository = this.requireRepository();
     const detachedChanged = detachJson(changed);
     await repository.patchProjcache(id, detachedChanged, removedKeys);
 
-    const merged: Record<string, ProjectionCheckpointRow> = {};
+    const merged: RowTable = {};
     const previous = this.records.get(id)?.rows;
     if (previous !== undefined) Object.assign(merged, previous);
     Object.assign(merged, detachedChanged);
     for (const key of removedKeys) delete merged[key];
-    const title = await repository.readSessionTitle(id);
-    this.records.set(id, {
-      sessionId: id,
-      identity,
-      rows: merged,
-      ...(title === undefined ? {} : { title }),
-    });
+    this.records.set(id, { sessionId: id, identity, rows: merged });
   }
 
   // rewind 后 head 回退：把水位超出新 head 的投影单元丢弃，保留仍在截断前缀内的行。
@@ -383,46 +249,9 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
     const record = this.recordFor(meta.id, identity);
     if (record === undefined) return;
     const rows = Object.fromEntries(
-      Object.entries(record.rows).filter(([, row]) => (row.seq as number) <= headSeq),
+      Object.entries(record.rows).filter(([, row]) => row.seq <= headSeq),
     );
     await this.put(meta.id, identity, rows);
-  }
-
-  /**
-   * 冷读的投影基线。
-   * @param meta - 会话 header。
-   * @param inheritedEventCount - 继承前缀长度。
-   * @param events - 读回来的事件（有压缩段时从压缩点开始）。
-   * @param baseSeq - 压缩起点；缺省按 0（整段）。
-   * @returns 投影基线。
-   */
-  coldSnapshot(
-    meta: SessionHeader,
-    inheritedEventCount: SessionLogOffset,
-    events: readonly SessionEvent[],
-    baseSeq?: SessionLogOffset,
-  ): ProjectionSnapshot {
-    const identity = identityOf(meta, inheritedEventCount);
-    const rows = this.recordFor(meta.id, identity)?.rows ?? {};
-    // 同上：调用方没点名起点时按这段事件自己的起点认。
-    const from = baseSeq ?? eventsBaseSeq(events);
-    const restored = this.projections.restore(
-      rows,
-      events,
-      checkpointBaseSeq(rows, from),
-      meta,
-      inheritedEventCount,
-    );
-
-    void this.put(meta.id, identity, restored.checkpoint).catch((error: unknown) => {
-      this.logger.warn(
-        'session projection cache: cold-read write-back for "' +
-          meta.id +
-          '" failed (cache stays stale): ' +
-          String(error),
-      );
-    });
-    return restored.snapshot;
   }
 
   private installWritePath(): void {
@@ -470,19 +299,13 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
   private async put(
     id: SessionId,
     identity: CheckpointIdentity,
-    rows: ProjectionCheckpoint,
+    rows: CheckpointRows,
   ): Promise<void> {
     const repository = this.requireRepository();
     const detached = detachJson(rows);
 
     await repository.putProjcache(id, detached);
-    const title = await repository.readSessionTitle(id);
-    this.records.set(id, {
-      sessionId: id,
-      identity,
-      rows: detached,
-      ...(title === undefined ? {} : { title }),
-    });
+    this.records.set(id, { sessionId: id, identity, rows: detached });
   }
 
   private requireRepository(): StorageRepository {
@@ -497,16 +320,13 @@ export class SessionProjectionCacheRdb implements SessionProjectionCache, OnInit
 // 上游投影对每个事件都会推进它（哪怕 apply 返回同一份 state），拿它当判据等于每个事件都写一次。
 // 值没变就跳过写回：读侧仍会从旧水位重放那几条事件，得到同样的值——缓存要的是「值对不对」，
 // 不是「水位最新」。`val` 是纯 JSON（写入前已 detach），逐键序列化比较即可。
-function sameRow(before: ProjectionCheckpointRow, after: ProjectionCheckpointRow): boolean {
+function sameRow(before: CheckpointRows[string], after: CheckpointRows[string]): boolean {
   return before.ver === after.ver && JSON.stringify(before.val) === JSON.stringify(after.val);
 }
 
 // 只挑出真的变了的行：写库只碰这些行，其余行原样留在库里（不删不重插）。
-function changedRows(
-  previous: Record<string, ProjectionCheckpointRow> | undefined,
-  next: Record<string, ProjectionCheckpointRow>,
-): Record<string, ProjectionCheckpointRow> {
-  const changed: Record<string, ProjectionCheckpointRow> = {};
+function changedRows(previous: CheckpointRows | undefined, next: RowTable): RowTable {
+  const changed: RowTable = {};
   for (const [key, row] of Object.entries(next)) {
     const before = previous?.[key];
     if (before === undefined || !sameRow(before, row)) changed[key] = row;
@@ -514,10 +334,7 @@ function changedRows(
   return changed;
 }
 
-function sameCheckpoint(
-  previous: Record<string, ProjectionCheckpointRow>,
-  next: Record<string, ProjectionCheckpointRow>,
-): boolean {
+function sameCheckpoint(previous: CheckpointRows, next: RowTable): boolean {
   const keys = Object.keys(next);
   if (keys.length !== Object.keys(previous).length) return false;
   for (const key of keys) {
@@ -529,7 +346,7 @@ function sameCheckpoint(
   return true;
 }
 
-function detachJson(rows: ProjectionCheckpoint): ProjectionCheckpoint {
+function detachJson(rows: CheckpointRows): CheckpointRows {
   let text: string | undefined;
   try {
     text = JSON.stringify(rows);
@@ -577,19 +394,32 @@ function identityOf(
   };
 }
 
-function identityMatches(stored: CheckpointIdentity, expected: LifecycleIdentity): boolean {
+// 能种下这次折叠的记录：同一格式世代、同一生命周期、同一继承切点。
+function identityMatches(stored: CheckpointIdentity, expected: CurrentCheckpointIdentity): boolean {
+  return (
+    currentLifecycleMatches(stored, expected) &&
+    (stored.inheritedEventCount ?? 0) === expected.inheritedEventCount
+  );
+}
+
+// 只凭 header 的匹配口径：格式世代必须一致（缺席的世代证不了折叠语义，一律不认）。
+function currentLifecycleMatches(
+  stored: CheckpointIdentity,
+  expected: LifecycleIdentity,
+): boolean {
   return (
     stored.formatVersion === expected.formatVersion && lifecycleIdentityMatches(stored, expected)
   );
 }
 
-function predecessorIdentityMatches(
+// 接受 header 的格式版本或更低的：缺席的世代算更低；更高的一律不认。
+function lowerOrCurrentLifecycleMatches(
   stored: CheckpointIdentity,
   expected: LifecycleIdentity,
 ): boolean {
-  const predecessor =
-    stored.formatVersion === undefined || stored.formatVersion < expected.formatVersion;
-  return predecessor && lifecycleIdentityMatches(stored, expected);
+  const lowerOrCurrent =
+    stored.formatVersion === undefined || stored.formatVersion <= expected.formatVersion;
+  return lowerOrCurrent && lifecycleIdentityMatches(stored, expected);
 }
 
 function lifecycleIdentityMatches(
@@ -597,7 +427,7 @@ function lifecycleIdentityMatches(
   expected: LifecycleIdentity,
 ): boolean {
   // header-only 读的匹配口径：只看 formatVersion 与生命周期字段，**不比对 inherited cut**（那个只有写路径与
-  // hydration 用得上）。
+  // 读模式的开库用得上）。
   return (
     stored.createdAt === expected.createdAt &&
     stored.cwd === expected.cwd &&

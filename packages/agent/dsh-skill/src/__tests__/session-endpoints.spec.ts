@@ -21,6 +21,8 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSessionRemote } from "@morlay/dsh-conversation/server";
+import { without } from "@morlay/zephyr";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideStorage } from "@morlay/dsh-storage";
@@ -78,6 +80,10 @@ async function boot(
     providers: [
       // 装配顺序 = 依赖顺序（适配行的契约面在它自己的 `onInit`/`mount` 之后才绑上，
       // 排在消费方后面就只能拿到壳）。分段注释写的是「为什么必须在前面」。
+      // 数据面（`sessionData`）排**第一条**：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来——
+      // 拓扑序会按 `sessionProjections` 把投影行提到别处去，只有清单最前能保证先发布。
+      SessionDataDefault,
       ...provideTypert(),
       // 准入：装**真**的上游行（`provideRemoteAccess()`）。本 spec 的 peer 是 `Connection.browserPeer`
       // （owner 身份），上游对 owner 不做策略判定——真行在这里就是「全放行」，不需要替身。
@@ -96,8 +102,9 @@ async function boot(
       ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
       // 会话持久化要排在 `provideWorkspace()` 之前：工作区注册表在 init 里 `listStoredHeaders()`（读它）。
       SessionPersistenceDefault,
-      // 三份 root（store / 投影 / 查询）：agent 域要它们的面。
-      ...provideSessionRemote(),
+      // 三份 root（store / 投影 / 查询）：agent 域要它们的面。数据面已在清单最前单列（见上），
+      // 这里把它从自带清单里剔掉，否则同名服务注册两次直接抛。
+      ...provideSessionRemote(without(SessionDataDefault)),
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provideSubprocess(),
       SandboxDefault,
@@ -108,7 +115,7 @@ async function boot(
       ...provideAgent(),
       // 循环期：`session/create` 要真 agent 工厂（上游报的是 "no agent factory registered"）。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       // `session-skill-catalog` 行要 `working-directory`：真实现 + 临时目录。
       ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
       // 工作区注册表（含 `SessionWorkspaceHost`；不另列同名条目）。

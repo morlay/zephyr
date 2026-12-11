@@ -13,6 +13,7 @@ export * from "./toml.ts";
 //
 // 装配单位是 **provider 清单**：每个域导出一个 `provideXxx(...features)`，装配面只写
 // `providers: [...provideXxx()]`（没有 `imports`、没有 Module 容器）。
+export { AppEnvBase } from "./app-env.base.ts";
 export { AppEnvDefault } from "./app-env.service.ts";
 export { provideAppEnv } from "./app-env.provide.ts";
 // 装配层自己的契约（DI 核心不认识它们）：部署参数、wire 路由表、凭证、契约覆盖判据。

@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-fs",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "文件系统契约（`FileSystem`）本身，让工具与沙箱共用一个读写面。",
   "files": [
@@ -44,7 +44,7 @@
     "@deepseek-ai/dsh-sandbox": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

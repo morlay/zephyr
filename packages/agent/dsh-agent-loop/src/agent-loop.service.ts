@@ -10,43 +10,48 @@ import { Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { SystemPrompt } from "@morlay/dsh-agent/contract";
-/** 上游 `AgentSetup`：`(agentCtx, agent) => commit | void`（从工厂签名派生，不另引一份上游类型）。 */
-type AgentSetup = NonNullable<Parameters<AgentLoopService["createAgent"]>[1]["setup"]>;
-/**
- * 包装位置：上游实例上这三个方法（`mount()` 的返回值按它们收窄）。
- *
- * 三个都要包：`session/fork` 不走 `createAgent`/`resume`，而是把已有的子会话数据交给
- * `createFromData`（上游 `commands.fork` 直接调它）——漏了它，fork 出来的会话就没有这一轮行。
- */
-type AgentFactories = Pick<AgentLoopService, "createAgent" | "createFromData" | "resume">;
+
+/** 注册表上那三条创建入口（包装面就是它们）。 */
+type AgentCreationEntries = Pick<Agents, "create" | "createFromData" | "resume">;
 
 /**
- * 判 `mount()` 的返回值上有 `createAgent` / `createFromData` / `resume` 三个方法位。
- * @param host - 按方法表判过的上游实例。
- * @returns 能不能当 {@link AgentFactories} 用。
+ * 注册表上那三条入口的**原始实现**（就地包装要能重装而不叠层）。
+ *
+ * 为什么挂在注册表上、而不是留在行实例里：HMR 重启会把这一行重新 `onInit` 一次，而注册表实例是别人的、
+ * 上一轮的包装还在它上面。叠第二层就是同一个 agent 装两遍行（同名注册重复）。记号随实例走：实例换了就重新取。
  */
-function hasAgentFactories(host: Record<string, unknown>): host is AgentFactories & Record<string, unknown> {
-  return (
-    isCallable(host["createAgent"]) && isCallable(host["createFromData"]) && isCallable(host["resume"])
+const kOriginalEntries = Symbol("dsh-agent-loop.originalCreationEntries");
+
+/**
+ * 取注册表上三条入口的原始实现：第一次就地记下，之后每次重装都从它重新组合。
+ * @param agents - 上游注册表（`ctx.agents`）。
+ * @returns 三条入口的原始实现（已绑好 `agents`）。
+ */
+function originalEntriesOf(agents: AgentCreationEntries): AgentCreationEntries {
+  const recorded: unknown = Reflect.get(agents, kOriginalEntries);
+  if (isAgentCreationEntries(recorded)) return recorded;
+  const originals: AgentCreationEntries = {
+    create: agents.create.bind(agents),
+    createFromData: agents.createFromData.bind(agents),
+    resume: agents.resume.bind(agents),
+  };
+  Reflect.set(agents, kOriginalEntries, originals);
+  return originals;
+}
+
+/**
+ * 判一个值是不是三条入口的原始实现（只判那三个方法位在不在）。
+ * @param value - 待判的值。
+ * @returns 能不能当 {@link AgentCreationEntries} 用。
+ */
+function isAgentCreationEntries(value: unknown): value is AgentCreationEntries {
+  if (typeof value !== "object" || value === null) return false;
+  return ["create", "createFromData", "resume"].every(
+    (name) => typeof Reflect.get(value, name) === "function",
   );
 }
-/**
- * 判一个值可调用（`typeof === "function"` 的收窄：`Function` 交不出调用签名）。
- * @param value - 待判的值。
- * @returns 是不是可调用。
- */
-function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
-  return typeof value === "function";
-}
-
-/**
- * 判 `mount()` 的返回值是不是「方法表」（上游实例：按名字读写成员）。
- * @param value - `mount()` 的返回值。
- * @returns 能不能按名字读写成员。
- */
-function isMethodHost(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+/** 上游 `AgentSetup`：`(agentCtx, agent) => commit | void`（从注册表的创建入口派生，不另引一份上游类型）。 */
+type AgentSetup = NonNullable<Parameters<Agents["create"]>[0]["setup"]>;
 
 /**
  * 上游 agent ctx → `ScopedRows.install` 收的那型 ctx。
@@ -87,23 +92,24 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
     // `agent.ctx.inject(['systemPrompt','tools'], …)` 注册 per-agent 段落，一旦这两个名字走了
     // deps 短路，回调里拿到的是**我们的契约实例**，调用方 ctx 变成行 ctx（没有 scope 标记），
     // 段落于是掉进 global 层，第二个 agent 再注册同名段落就撞。
-    const mounted = await this.mount(ctx, undefined, {
+    await this.mount(ctx, undefined, {
       agents: this.agents,
       sessions: this.sessions,
       llm: this.llm,
       sessionProjections: this.sessionProjections,
     });
-    this.installAgentRowsOnCreate(mounted);
+    this.installAgentRowsOnCreate(ctx, this.agents);
   }
   /**
-   * 把 per-agent 装配链到上游的**每条** agent 创建入口上。
+   * 把 per-agent 装配链到**每条** agent 创建入口上。
    *
-   * 为什么包 `kFace` 上的方法：上游 `agents.setFactory` 是独占的（重复注册直接抛
-   * `an agent factory is already registered`），`setup` 又由各调用方（`api/session-controller`、
-   * `session/fork`）传进来——我们唯一的缝就是这个 factory 实例本身。手法与
-   * `ApiSessionControllerHost.attachWorkspaceOnCreate` 相同：就地包装，不改 vendor。
+   * 为什么包注册表（`ctx.agents`）而不是循环：上游 0.2.3-alpha.4 起 `AgentLoop.createAgent` /
+   * `resume` / `createFromData` 收成 private，对外入口只剩注册表（`ctx.agents`）；
+   * `agents.setFactory` 又是独占的（重复注册直接抛 `an agent factory is already registered`），
+   * `setup` 由各调用方（`api/session-controller`、`session/fork`）传进来——我们唯一的缝就是注册表的
+   * 这三个方法本身。手法与 `ApiSessionControllerHost.attachWorkspaceOnCreate` 相同：就地包装，不改 vendor。
    *
-   * 为什么三个都包：新建走 `createAgent`，冷恢复走 `resume`，**fork 走 `createFromData`**
+   * 为什么三个都包：新建走 `create`，冷恢复走 `resume`，**fork 走 `createFromData`**
    * （上游 `commands.fork` 把源会话切出的子会话数据直接交给它）。只包前两个时，fork 出来的
    * 会话第一轮就以 `TOOL_REGISTRY_UNAVAILABLE` 结束——这一轮行（PTC 根、skill、job、ask-user…）
    * 一份都没装上，而 agent scope 沿链也找不到别的根。
@@ -111,20 +117,34 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
    * 位置：调用方的 `setup` 先跑（它组合的是这个 agent 的权威世界：模型选择、preset 行），我们的行
    * 随后装进**同一个 `agentCtx`**——两边的注册都在 `agent/created` 与第一次装配之前就位，且都落在
    * 这个 agent 的 scope 里。
+   * @param ctx - 本行的 ctx（注册表的面还没发布时，按名字等它）。
+   * @param agents - 注入到的注册表面（`ctx.agents`）：三条创建入口都在它上面。
    */
-  private installAgentRowsOnCreate(mounted: unknown): void {
-    // 上游实例按**方法位**判（`mount()` 的返回值是 `unknown`：判不过就什么都不包，不猜形状）。
-    if (!isMethodHost(mounted) || !hasAgentFactories(mounted)) return;
-    const createAgent = mounted.createAgent.bind(mounted);
-    const createFromData = mounted.createFromData.bind(mounted);
-    const resume = mounted.resume.bind(mounted);
-    mounted.createAgent = (ownerCtx, options) =>
-      createAgent(ownerCtx, { ...options, setup: this.withAgentRows(options.setup) });
+  private installAgentRowsOnCreate(ctx: Context, agents: Agents): void {
+    if (isAgentCreationEntries(agents)) {
+      this.wrapCreationEntries(agents);
+      return;
+    }
+    // 注册表的面是**它自己 mount 之后**才发布的（适配行的契约面那时才拿到）：HMR 重载时这一行的
+    // `onInit` 可能先跑，注入到的是还没有方法位的空壳。等它按名字发布再包装——就地抛的话，
+    // 重载一次就把整行装配打死（`session-editor.rewind-closed-loop` 就这么炸过）。
+    ctx.inject(["agents"], (scoped) => {
+      const published: unknown = Reflect.get(scoped, "agents");
+      if (isAgentCreationEntries(published)) this.wrapCreationEntries(published);
+    });
+  }
+  /**
+   * 把三条入口就地换成「先跑调用方 setup，再装 per-agent 行」。
+   * @param agents - 注册表的三条创建入口（`ctx.agents` 的那一份）。
+   */
+  private wrapCreationEntries(agents: AgentCreationEntries): void {
+    // 从**原始实现**重新组合：HMR 重启会再跑一次 `onInit`，而注册表上还挂着上一轮的包装。
+    const originals = originalEntriesOf(agents);
+    agents.create = (options) => originals.create({ ...options, setup: this.withAgentRows(options.setup) });
     // fork 的唯一入口：子会话的数据已由源会话切好，这里只补这一轮行（不碰数据的来历）。
-    mounted.createFromData = (ownerCtx, data, options) =>
-      createFromData(ownerCtx, data, { ...options, setup: this.withAgentRows(options.setup) });
-    mounted.resume = (ownerCtx, options) =>
-      resume(ownerCtx, { ...options, setup: this.withAgentRows(options.setup) });
+    agents.createFromData = (data, options) =>
+      originals.createFromData(data, { ...options, setup: this.withAgentRows(options.setup) });
+    agents.resume = (options) => originals.resume({ ...options, setup: this.withAgentRows(options.setup) });
   }
   /**
    * 把「装行」接到调用方的 `setup` 之后。

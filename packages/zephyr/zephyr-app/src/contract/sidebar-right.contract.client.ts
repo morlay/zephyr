@@ -34,6 +34,9 @@ export abstract class SidebarRightClient {
   abstract active(): TabRecord | undefined;
   abstract isExpanded(): boolean;
   abstract toggleExpanded(): void;
+  abstract isFullscreen(): boolean;
+  abstract enterFullscreen(): void;
+  abstract exitFullscreen(): void;
   abstract focus(tabId: TabId): void;
   abstract focusedTarget(element?: Element | null): SidebarRightTarget | undefined;
   abstract commandTarget(element?: Element | null): SidebarRightTarget | undefined;

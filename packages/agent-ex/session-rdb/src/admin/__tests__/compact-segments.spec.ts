@@ -222,6 +222,7 @@ describe("压缩段作为读边界", () => {
       window: { fromSeq: 2, toSeq: 5, floor: "segment" },
     });
     expect(inside.rows).toEqual([0]);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events).toEqual([]);
 
     // 2) 翻页窗口起点落在段里：行数 40 → 33（跳过段 0..6 那七行），页内容与全量读逐字段一致。
@@ -349,6 +350,7 @@ describe("压缩段作为读边界", () => {
     const query = queryOf(harness.app.get(SessionQuery));
 
     using observed = await query.observeSession(id);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observed.events).toHaveLength(events.length);
     const prepared = query.preparedSessionOf(id);
     expect(prepared).toBeDefined();
@@ -396,6 +398,7 @@ describe("压缩段作为读边界", () => {
     const query = queryOf(harness.app.get(SessionQuery));
 
     using observed = await query.observeSession(id);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observed.events).toHaveLength(60);
     const prepared = query.preparedSessionOf(id);
     const full = detachedSessionOf(meta("segments-none", "/work"), events, SessionLogOffset(0));

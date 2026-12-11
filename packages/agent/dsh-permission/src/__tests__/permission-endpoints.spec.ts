@@ -73,7 +73,7 @@ async function boot(appEnv: AppEnvFixture): Promise<{
       ...providePermissionFor("workspace-write"),
       // 循环期：本 spec 要真 `AgentLoop` 建会话（骨架只给契约，不给循环本体）。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       RemoteHandlersDefault,
       // 两组端点的执行面由装载入口按端点行的声明注册。
       ...provideRemoteGroups(),

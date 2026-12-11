@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-job",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "后台任务注册表：长跑动作在此登记、查询与取消，工具调用之外也有统一出口。",
   "files": [
@@ -69,7 +69,7 @@
     "@deepseek-ai/dsh-typert-protocol": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

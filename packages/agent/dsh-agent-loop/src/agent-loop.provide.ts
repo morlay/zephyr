@@ -1,4 +1,4 @@
-import { configure, provide } from "@morlay/zephyr";
+import { provide } from "@morlay/zephyr";
 import { AgentLoopDefault } from "./agent-loop.service.ts";
 import { AgentSessionEvents } from "./agent-session-events.service.ts";
 import { provideSessionCheckpointPolicy } from "./checkpoint-policy.provide.ts";
@@ -16,7 +16,8 @@ import { ToolExecutorNative } from "./tool-executor.service.ts";
  */
 export const provideAgentLoop = provide(
   [
-    // `AgentLoopDefault` 必须在清单里：`configure` 只替换**既有**条目，不新增。
+    // 上游 0.3.0 删掉了循环的声明式 `agents` 配置（`Config.agents?: never`）：这里只装循环本体，
+    // 建 agent 一律走 `ctx.agents`（见 `agent-creation-registry` / `declarative-agent-config` 两份升级指南）。
     AgentLoopDefault,
     // 会话事件补发到 agent scope：上游的「注入不重发」判据靠它（见该文件头）。
     AgentSessionEvents,
@@ -26,6 +27,4 @@ export const provideAgentLoop = provide(
     ...provideToolPolicy(),
     ...provideSubagent(),
   ],
-  // 默认配置走 `configure`（保证类型推导），不写成清单里的 `{ provide, config }`。
-  [configure(AgentLoopDefault, { agents: [] })],
 );

@@ -56,7 +56,7 @@ async function commandApp(): Promise<App> {
       ...provideAgent(),
       // 循环期：下面要 `AgentLoop.create` 建一个真 agent。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       CommandRegistryDefault,
       RegistryCatalog,
       RegistryRunner,

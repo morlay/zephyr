@@ -6,6 +6,7 @@
 import { Injectable, bootstrapApplication, configure } from "@morlay/zephyr";
 import { join } from "node:path";
 import { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
+import { AppEnvBase } from "../app-env.base.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { AppEnvDefault } from "../app-env.service.ts";
@@ -88,7 +89,7 @@ describe("AppEnvDefault：装配面的配置真的生效", () => {
  * 用完整替身会把被测前提（缺字段）糊掉。
  */
 @Injectable()
-class LegacyFieldsEnv extends AppEnv {
+class LegacyFieldsEnv extends AppEnvBase {
   readonly values: AppEnvValues = { dataDir: "/data", profileDir: "/profile" };
   readonly cacheDir = "/data/cache";
 

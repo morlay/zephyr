@@ -25,6 +25,7 @@ export abstract class AgentPresets {
   abstract mount(ctx: Context, id?: string): Promise<AgentPreset>;
   abstract composeFrom(ctx: Context, parent: Context): string | undefined;
   abstract composedPreset(ctx: Context): string | undefined;
+  abstract remoteComposedPreset(agent: Agent): Promise<string | null>;
   abstract serviceFor(...args: Parameters<AgentPresetRegistry["serviceFor"]>): ReturnType<AgentPresetRegistry["serviceFor"]>;
   abstract recompose(ctx: Context, id: string): Promise<AgentPreset>;
   abstract select(agent: Agent, agentPreset: string): Promise<string>;

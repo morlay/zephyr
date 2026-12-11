@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-configurable-sandbox-profile",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "dsh 行入口（bundle 层）：把 @morlay/configurable-sandbox 装成 dsh 的 bundle 行。",
   "icon": "./icon.svg",
@@ -35,7 +35,7 @@
     "@deepseek-ai/dsh-home-paths": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "dsh": {
     "bundle": {

@@ -57,7 +57,7 @@ async function boot(appEnv: AppEnvFixture): Promise<Booted> {
         ...provideCommand(),
         // 循环期：要真 `AgentLoop` 建会话。
         ToolExecutorNative,
-        { provide: AgentLoopDefault, config: { agents: [] } },
+        AgentLoopDefault,
         RemoteHandlersDefault,
         ...provideRemoteGroups(),
       ],

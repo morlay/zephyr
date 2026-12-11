@@ -13,6 +13,7 @@ import { LocalSandboxProvider } from "@deepseek-ai/dsh-sandbox-local";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { provideSandbox, SandboxPolicyDefault } from "../index.ts";
 import { Sandbox, SandboxPolicy } from "@morlay/dsh-sandbox/contract";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Shell } from "@morlay/dsh-shell/contract";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
@@ -26,6 +27,9 @@ async function boot(): Promise<{ app: App; root: string }> {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const app = await bootstrapApplication({
     providers: [
+      // 数据面（`sessionData`）排第一条：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架看不到。
+      SessionDataDefault,
       ...provideSessionProjection(),
       ...provideSubprocess(),
       ...provideShell(),

@@ -12,15 +12,17 @@
 import type {
   CuaApplicationId,
   CuaApplicationState,
+  CuaSessionApp,
   CuaSystemPermission,
   CuaSystemPermissionState,
 } from "@deepseek-ai/dsh-cua/types";
+import { SessionId } from "@morlay/dsh-session/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { CuaAccess } from "@morlay/dsh-permission/contract";
 import { CuaAccessEndpoint } from "@morlay/dsh-permission/endpoint";
 
-/** `cuaAccess` 组的宿主实现（十一个方法都在契约上，实现只是转发）。 */
+/** `cuaAccess` 组的宿主实现（十四个方法都在契约上，实现只是转发）。 */
 @RemoteGroup()
 @Injectable()
 export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
@@ -76,6 +78,14 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
   }
 
   /**
+   * 有没有哪一行负责显示窗口预览（没有就藏掉那份偏好）。
+   * @returns 能显示预览时为 `true`。
+   */
+  override async previewAvailable(): Promise<boolean> {
+    return this.face().previewAvailable();
+  }
+
+  /**
    * 持久 PTC 的当前配置。
    * @returns 开着没有、能不能改。
    */
@@ -110,6 +120,30 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
    */
   override async revoke(id: CuaApplicationId): Promise<void> {
     await this.face().revoke(id);
+  }
+
+  /**
+   * 一个会话（含归并上来的子 agent）对某个应用有过判定时，读那个应用的图标。
+   * @param sessionId - 会话 id（wire 上是裸字符串，这里铸成品牌身份）。
+   * @param id - 应用 id。
+   * @returns 原生 PNG 的 data URL；没有判定、判定里没记目标、或目标已不存在时是 `null`。
+   */
+  override async sessionAppIcon(sessionId: SessionId, id: CuaApplicationId): Promise<string | null> {
+    return await this.face().sessionAppIcon(SessionId(sessionId), id);
+  }
+
+  /**
+   * 一个活着的会话操作过的应用清单（每变一次推一份完整清单）。
+   * @param sessionId - 会话 id（wire 上是裸字符串，这里铸成品牌身份）。
+   * @param signal - 流生命周期。`cancellation.parameter` 让载具带上它；取不到时给一个不会 abort 的，
+   *   与 `WorkspaceEndpoint.follow` 同一处置——上游那个形参是必需的，而本仓的契约让它可选。
+   * @returns 每次变化时的完整清单。
+   */
+  override sessionApps(
+    sessionId: SessionId,
+    signal?: AbortSignal,
+  ): AsyncIterable<readonly CuaSessionApp[]> {
+    return this.face().sessionApps(SessionId(sessionId), signal ?? new AbortController().signal);
   }
 
   /**

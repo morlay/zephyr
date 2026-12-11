@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-desktop-bundle",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "zephyr 的桌面插件：给 CLI 追加 `desktop dev` 与 `desktop bundle`，把工作区打成静态、无签名的桌面应用。",
   "keywords": [
@@ -69,7 +69,7 @@
     }
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4",
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1",
     "node": ">=24.11.0"
   }
 }

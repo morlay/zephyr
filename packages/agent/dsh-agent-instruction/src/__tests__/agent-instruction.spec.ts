@@ -11,7 +11,7 @@ import { AgentDirectoryDefault, SystemPromptDefault } from "@morlay/dsh-agent";
 import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { SessionProjections } from "@morlay/dsh-session/contract";
-import { provideSessionProjection } from "@morlay/dsh-session/server";
+import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 // 契约（`WorkingDirectory`）走 `/contract`，装配函数（`provideWorkingDirectory`）在 `/server`，
 // 默认实现随包根——包根不再聚合契约面。
 import { WorkingDirectory } from "@morlay/dsh-agent/contract";
@@ -41,6 +41,9 @@ async function boot(): Promise<App> {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const app = await bootstrapApplication({
     providers: [
+      // 数据面（`sessionData`）排第一条：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来。
+      ...provideSession(),
       ...provideSessionProjection(),
 
       LocalFs,

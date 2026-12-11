@@ -82,6 +82,7 @@ describe("读入口收敛", () => {
       projectionMode: "none",
       window: { fromSeq: 0, toSeq: 6 },
     });
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events.map((event) => event.seq)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });

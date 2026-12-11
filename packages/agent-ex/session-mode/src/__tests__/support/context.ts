@@ -29,7 +29,7 @@ export type TestContext = CordisContext & {
   // `vendor/patches/web-host-seams/tools-registrations-read.patch`（上游原本是 `private`）：PTC 根不 include 注册项，
   // `getAll()` 在 PTC 下只有 `run_code`，要枚举注册项只能读它。
   readonly agents: Pick<Agents, "create" | "resume">;
-  readonly agentLoop: Pick<AgentLoop, "create" | "createAgent">;
+  readonly agentLoop: Pick<AgentLoop, "create">;
 };
 
 /** 这次装配装没装那两行（`false` = 剔除了，别名服务因此不在 ctx 上）。 */

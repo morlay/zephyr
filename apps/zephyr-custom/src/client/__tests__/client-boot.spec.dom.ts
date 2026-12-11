@@ -17,7 +17,7 @@ import {
   type App,
   type ProviderEntry,
 } from "@morlay/zephyr";
-import { ConfigForms, RemoteClient, SidebarRightTabs } from "@morlay/zephyr-app/ui";
+import { ConfigForms, RemoteClient, SidebarRightTabs, Slots } from "@morlay/zephyr-app/ui";
 import { appClientProviders } from "../client.provide.ts";
 
 /**
@@ -43,10 +43,45 @@ function probeHasMethod(face: unknown, method: string): boolean {
 }
 
 /**
+ * 判据：值是不是可读对象的记录面（只用来避断言，不做形状校验）。
+ * @param value - 候选值。
+ * @returns 是对象为 `true`。
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/**
+ * 一个位置条目的 `inject` 面（无会话分支：不带参数调一次）。
+ *
+ * 调的是**注册项自己的函数**，所以拿到的是渲染器会拿到的那一份面（`runInject` 的第一条分支）。
+ * @param entry - `slots.entries(...)` 的一项。
+ * @returns 面；条目没有 `inject` 时 `undefined`。
+ */
+function injectFaceOf(entry: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(entry)) return undefined;
+  const inject = Reflect.get(entry, "inject");
+  if (typeof inject !== "function") return undefined;
+  const face: unknown = Reflect.apply(inject, entry, [undefined]);
+  return isRecord(face) ? face : undefined;
+}
+
+/**
+ * 一条装配后的服务（按 cordis 名字读；根 ctx 上是不要求 inject 声明的读口）。
+ * @param app - 装配结果。
+ * @param name - 服务名。
+ * @returns 服务值，可能 `undefined`。
+ */
+function serviceOf(app: App, name: string): unknown {
+  return Reflect.get(app.ctx, name);
+}
+
+/**
  * 装一次真机清单，跑完所有 `onInit`，然后卸载。
  * @param label - 第几次（诊断用）。
- * @returns 装配后的行数、失败行、右栏页签 kind、cordis 服务名、`configForms` 的实现类名与
- * `remote.directoryPicker` 上挂到的方法（选文件夹那条路的面）。
+ * @returns 装配后的行数、失败行、右栏页签 kind、cordis 服务名、`configForms` 的实现类名、
+ * `remote.directoryPicker` 上挂到的方法（选文件夹那条路的面）、
+ * `conversation` 服务上在的控制器成员，以及 composer bar 注入面里**不是对象**的 hook 名。
  */
 async function bootOnce(
   label: string,
@@ -58,6 +93,9 @@ async function bootOnce(
   readonly names: readonly string[];
   readonly formsClass: string;
   readonly pickerMethods: readonly string[];
+  readonly controllerMembers: readonly string[];
+  readonly hasComposer: boolean;
+  readonly badComposerHooks: readonly string[];
 }> {
   const base = appClientProviders();
   let app: App | undefined;
@@ -95,6 +133,25 @@ async function bootOnce(
   const pickerMethods = ["pick", "list", "createDirectory"].filter((method) =>
     probeHasMethod(picker, method),
   );
+  // `conversation` 这个名字上必须是**上游控制器**：契约成员之外还读 `fileUploads`（composer 的 inject
+  // 把它当 observable 源）与 `createDrafts`（拖入文件那条路）。少一个，下游拿到的是 `undefined`。
+  const conversation: unknown = serviceOf(app, "conversation");
+  const controllerMembers = isRecord(conversation)
+    ? ["send", "cancel", "fileUploads", "createDrafts"].filter(
+        (member) => conversation[member] !== undefined,
+      )
+    : [];
+  // composer bar 的注入面：hook 里出现非对象值 = 渲染器把它当 WeakMap key（真机是
+  // `Invalid value used as weak map key`）。
+  const composer = app.get(Slots).entries("conversation.composer.bar")[0];
+  const composerFace = injectFaceOf(composer);
+  const composerHooks = composerFace === undefined ? undefined : composerFace["hooks"];
+  const badComposerHooks =
+    isRecord(composerHooks)
+      ? Object.entries(composerHooks)
+          .filter(([, source]) => !isRecord(source))
+          .map(([hook]) => hook)
+      : [];
   await app.dispose();
   return {
     rows: snapshot.rows.length,
@@ -103,6 +160,9 @@ async function bootOnce(
     names: snapshot.names,
     formsClass,
     pickerMethods,
+    controllerMembers,
+    hasComposer: composer !== undefined,
+    badComposerHooks,
   };
 }
 
@@ -144,6 +204,30 @@ describe("真机浏览器半清单（appClientProviders）", () => {
     expect(pluginManagerRows, "清单里不该有插件市场页的行").toEqual([]);
     const booted = await bootOnce("无插件市场");
     expect(booted.names.filter((name) => /plugin.?manager/i.test(name))).toEqual([]);
+  }, 180_000);
+
+  // 判据：`conversation` 上是**上游控制器**（`send` / `cancel` / `fileUploads` / `createDrafts` 都在）。
+  //
+  // 咬的是「按同名再立一条契约行」那一类装配缺陷：契约行的服务名与上游相同（`conversation`），装配器在
+  // **构造期**就 `provide` 它，于是上游控制器 `super(ctx, "conversation")` 抛
+  // `service "conversation" has been registered`、整行 fiber 失败，而这个名字上只剩一张窄面。
+  // 真机表现：composer 的 inject 读到 `fileUploads: undefined`，渲染器把它当 WeakMap key →
+  // `Invalid value used as weak map key`（报在 `scoped-slots.tsx`，离装配点很远）。
+  test("conversation 是上游控制器：composer 的注入面里没有非对象的 hook", async () => {
+    const booted = await bootOnce("conversation");
+    expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
+    expect(
+      booted.controllerMembers,
+      "conversation 服务缺控制器成员：名字被别的行占了，或 ui-conversation 那一行没装起来",
+    ).toEqual(["send", "cancel", "fileUploads", "createDrafts"]);
+    expect(
+      booted.hasComposer,
+      "conversation.composer.bar 没注册：ui-conversation 那一行的 apply 没跑",
+    ).toBe(true);
+    expect(
+      booted.badComposerHooks,
+      "composer bar 的注入面里有非对象 hook：渲染器会把它当 WeakMap key",
+    ).toEqual([]);
   }, 180_000);
 
   // 判据：`configForms` 必须是上游真实现，不是我们的占位实现 —— 占位的 `get()` 会抛。

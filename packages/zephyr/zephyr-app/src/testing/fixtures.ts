@@ -12,7 +12,8 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test as base } from "@morlay/zephyr/testing";
-import { AppEnv, type AppEnvValues } from "@morlay/zephyr-app/contract";
+import { type AppEnvValues } from "@morlay/zephyr-app/contract";
+import { AppEnvBase } from "../app-env.base.ts";
 
 /** `TestingAppEnv` 的可覆盖项。 */
 export interface TestingAppEnvOptions {
@@ -39,7 +40,7 @@ export interface TestingAppEnvOptions {
  * 为什么不用 `configure(AppEnvDefault, …)`：`AppEnvDefault` 的 `values` 是类字段初值，配置进不去，
  * 于是 `dataDir` 会落在进程 cwd 上，测试互相污染（同一 session id 的 header 在多次运行之间残留）。
  */
-export class TestingAppEnv extends AppEnv {
+export class TestingAppEnv extends AppEnvBase {
   /** 本用例的临时目录（`dataDir` 与起始目录都指向它）。 */
   readonly root: string;
 

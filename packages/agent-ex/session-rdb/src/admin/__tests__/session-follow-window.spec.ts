@@ -1,4 +1,5 @@
-// `session/follow` 的首帧**就是一页历史**：事件走窗口读、投影走检查点行（`cachedSnapshot`）。
+// `session/follow` 的首帧**就是一页历史**：事件走窗口读、投影走检查点行的零 I/O 读
+// （`sessionProjections.getProjectionsFromCache`）。
 // 前端首屏慢的真根因是 `follow` 走全量读——它不传 `window`，投影只能折整段日志。
 //
 // 判据：
@@ -60,13 +61,14 @@ interface Harness {
 // （implements，不是 extends），所以按形状认，不用 instanceof、也不写断言。
 function isProjectionCache(value: unknown): value is SessionProjectionCache {
   return typeof value === "object" && value !== null
-    && "cachedSnapshot" in value && "write" in value;
+    && "checkpointRowsForHeader" in value && "write" in value;
 }
 
 async function harness(): Promise<Harness> {
   const ctx = createCtx();
-  await ctx.plugin(SessionTurnOutline);
   const mounted = await mountOnto(ctx, { config: { type: "sqlite", path: ":memory:" } });
+  // 投影注册表注入 `sessionData`（0.3.0）：注册单位要在装配之后挂（数据面那一行在装配里）。
+  await ctx.plugin(SessionTurnOutline);
   onTestFinished(() => mounted.dispose());
   const cache = ctx.get("sessionProjectionCache");
   if (!isProjectionCache(cache)) throw new Error("session projection cache is not mounted");

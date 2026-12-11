@@ -12,6 +12,8 @@ import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { AgentDirectoryDefault } from "@morlay/dsh-agent";
 import { SessionId, SessionLogOffset, Sessions } from "@morlay/dsh-session/contract";
+import { SessionData } from "@morlay/dsh-session/contract";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
 import { buildSessionHeader, checkSessionLog } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
@@ -54,7 +56,11 @@ describe("session-title 域", () => {
     const id = SessionId(`session-title-${randomUUID()}`);
     const header = buildSessionHeader(id);
     const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    // 标题是**投影**折出来的：数据必须绑装配里那一份 `sessionData`（折叠读它的 State Map）。
+    const session = Session.fromData(
+      new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+      { mode: "create" },
+    );
     const sessions = app.get(Sessions);
     sessions.enter(session);
     sessions.announce(session);

@@ -4,3 +4,4 @@ export * from "./_internal/index.ts";
 export * from "./file-references.endpoint.ts";
 export * from "./session-reference-resolver.endpoint.ts";
 export * from "./session-status.endpoint.ts";
+export * from "./sidechat.endpoint.ts";

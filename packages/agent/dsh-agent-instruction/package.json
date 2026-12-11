@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-instruction",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "把仓库里的 agent 指令按字节上限注入系统提示词。",
   "files": [
@@ -42,7 +42,7 @@
     "@deepseek-ai/dsh-agent-instructions": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

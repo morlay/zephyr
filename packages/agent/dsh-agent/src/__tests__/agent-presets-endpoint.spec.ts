@@ -1,8 +1,8 @@
-// `agentPresets` 组的**宿主面**：`AgentPresetsEndpointRow` 继承 `endpoint/` 的契约类，把三个 wire 方法转发到
+// `agentPresets` 组的**宿主面**：`AgentPresetsEndpointRow` 继承 `endpoint/` 的契约类，把四个 wire 方法转发到
 // 本部署的 roster（`AgentPresetsStub`，它 `extends AgentPresets`，所以契约令牌上就是它）。
 //
 // 判据四条：
-// - **转发**：`list` / `read` / `select` 都落到 roster 上（返回值原样透传，不包 `RemoteResult`）；
+// - **转发**：`composed` / `list` / `read` / `select` 都落到 roster 上（返回值原样透传，不包 `RemoteResult`）；
 // - **令牌真的是同一个**：清单里只放 `AgentPresetsStub`，行的 `inject.optional(AgentPresets)` 就拿到了它
 //   （本行因此不需要按名字兜底就能工作）；
 // - **不再是 404**：`agentPresets/*` 在 `RemoteHandlers` 上有 handler；
@@ -53,6 +53,33 @@ describe("agentPresets 的宿主面", { timeout: 30_000 }, () => {
     expect(await row.list(), "返回值要原样透传（不包 RemoteResult）").toEqual({
       presets: [{ id: "ptc", name: "PTC", description: "本部署固定的一份行清单", isDefault: true }],
     });
+  });
+
+  // 上游 `remoteComposedPreset(agent)` 就是 `composedPreset(agent.ctx) ?? null`：本行把 wire 的 `agentId`
+  // 换成 agent 身份再落到 roster 上（`null` 与 `undefined` 的区别在 wire 上是有意义的）。
+  test("`composed` 转发到 roster：wire 的 `agentId` 换成 agent 身份，组成 id 原样回来", async () => {
+    const { row, handlers } = await boot();
+    expect(await row.composed(SessionId("session-1")), "row 直调").toBe("ptc");
+    expect(await handlers.invoke("agentPresets/composed", { agentId: "session-1" }), "wire 那一条不再是 404").toBe(
+      "ptc",
+    );
+  });
+
+  test("`composed` 遇到没有活着的 agent：本行先拦下来并说明要什么", async () => {
+    const app = await bootstrapApplication({
+      providers: [
+        ...provideTypert(),
+        ...provideApiGateway(),
+        AgentPresetsStub,
+        { provide: Agents, useValue: { get: () => undefined } },
+        AgentPresetsEndpointRow,
+        ...provideRemoteGroups(),
+      ],
+      timeoutMs: 20_000,
+    });
+    onTestFinished(() => app.dispose().catch(() => {}));
+    const row = app.get(AgentPresetsEndpointRow);
+    await expect(row.composed(SessionId("session-1"))).rejects.toThrow(/没有活着的 agent/u);
   });
 
   test("wire 上 `agentPresets/list` 有 handler：不再是 404，且落到 roster 上", async () => {

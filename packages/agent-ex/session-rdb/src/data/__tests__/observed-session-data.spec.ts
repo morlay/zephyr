@@ -2,7 +2,7 @@
 // （vendor/…/api/session-controller/src/commands.ts:300），所以观测交出去的那份数据面必须能 fork。
 //
 // 用例钉两件事：① 种子来自**观测已有的内存日志**（切点前缀 + 继承标记），子数据面走数据面写路径；
-// ② 数据面缺席时**原样**抛上游的错误（不吞成 undefined、不换形状）。
+// ② 数据面缺席时**原样**抛上游的错误（不吞成 undefined、不换形状）：0.3.0 起数组数据面的 `fork` 恒拒，
 import { SessionData, SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
@@ -70,8 +70,11 @@ describe("观测数据面的 fork", () => {
       },
     );
 
-    await expect(observed.fork(SessionId("child"), { at: SessionSeq(0) })).rejects.toThrow(
-      /is not backed by a session data service/u,
-    );
+    // 0.3.0 起数组数据面的 `fork` 恒拒（与绑不绑服务无关）：绑了不 serve 状态的那格也一样——`fork` 是
+    // 持久化写路径的事，数组实现不做。文案与域码都按上游真实报错钉（`SESSION_DATA_SERVICE_UNAVAILABLE`）。
+    const attempt = (): ReturnType<typeof observed.fork> =>
+      observed.fork(SessionId("child"), { at: SessionSeq(0) });
+    await expect(attempt()).rejects.toMatchObject({ code: "SESSION_DATA_SERVICE_UNAVAILABLE" });
+    await expect(attempt()).rejects.toThrow(/array data does not implement fork/u);
   });
 });

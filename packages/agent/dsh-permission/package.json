@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-permission",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "权限三面：权限预设、用户批准、用户提问——决定一次调用能不能放行、要不要问人。",
   "files": [
@@ -74,7 +74,7 @@
     "@deepseek-ai/dsh-user-questions": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

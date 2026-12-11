@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-loop",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "agent 的循环期：一轮里的执行器、检查点、工具输出与调用策略、子代理派生。契约在 dsh-agent，行为在这里。",
   "files": [
@@ -65,7 +65,6 @@
     "vitest": "5.x"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:^",
     "@deepseek-ai/dsh-agent": "workspace:^",
     "@deepseek-ai/dsh-agent-loop": "workspace:^",
     "@deepseek-ai/dsh-repeat-tool-reminder": "workspace:^",
@@ -84,7 +83,7 @@
     "@deepseek-ai/dsh-tool-subagent-control": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",
