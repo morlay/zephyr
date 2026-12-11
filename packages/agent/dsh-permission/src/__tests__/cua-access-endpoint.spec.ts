@@ -1,4 +1,4 @@
-// `cuaAccess` 组的**宿主面**：`CuaAccessEndpointRow` 继承 `endpoint/` 的契约类，把十一个 `cuaAccess/*` 方法
+// `cuaAccess` 组的**宿主面**：`CuaAccessEndpointRow` 继承 `endpoint/` 的契约类，把十四个 `cuaAccess/*` 方法
 // 转发到上游 `CuaAccess` 契约。
 //
 // 判据三条：
@@ -43,6 +43,26 @@ class CuaAccessStub {
   /** 打开「持久 PTC」（替身：只记调用）。 */
   async enablePersistentPtc(): Promise<void> {
     this.calls.push("enablePersistentPtc");
+  }
+
+  /**
+   * 有没有哪一行负责显示窗口预览。
+   * @returns 替身恒回 `true`（有）。
+   */
+  previewAvailable(): boolean {
+    this.calls.push("previewAvailable");
+    return true;
+  }
+
+  /**
+   * 某个会话对某个应用有过判定时的图标。
+   * @param sessionId - 会话 id。
+   * @param id - 应用 id。
+   * @returns 替身恒回 `null`（没有图标）。
+   */
+  async sessionAppIcon(sessionId: string, id: string): Promise<string | null> {
+    this.calls.push(`sessionAppIcon:${sessionId}:${id}`);
+    return null;
   }
 
   /**
@@ -145,7 +165,7 @@ async function boot(withCua = true): Promise<{
 describe("cuaAccess 的宿主面", { timeout: 30_000 }, () => {
   // `revoke` / `retryApproval` 的实参是**品牌化**的应用 id（`CuaApplicationId`），进程内造不出来：那两个
   // 走 wire 那一条（wire 上是裸字符串，由网关送进契约）——见下一条用例。
-  test("九个无品牌实参的方法都转发到上游 CuaAccess 契约，返回值与形参原样过去", async () => {
+  test("十个无品牌实参的方法都转发到上游 CuaAccess 契约，返回值与形参原样过去", async () => {
     const { row, stub } = await boot();
     expect(await row.applications()).toEqual({
       allowedApps: [],
@@ -160,6 +180,7 @@ describe("cuaAccess 的宿主面", { timeout: 30_000 }, () => {
     await row.setSystemInputBlocked(true);
     await row.requestPermission("screenRecording", "en");
     await row.systemStatus();
+    expect(await row.previewAvailable(), "布尔返回值原样透传").toBe(true);
     expect(stub.calls, "每一条都要真的落到契约上（形参也原样过去）").toEqual([
       "applications",
       "applicationIcons",
@@ -170,6 +191,7 @@ describe("cuaAccess 的宿主面", { timeout: 30_000 }, () => {
       "setSystemInputBlocked:true",
       "requestPermission:screenRecording:en",
       "systemStatus",
+      "previewAvailable",
     ]);
   });
 
@@ -185,11 +207,17 @@ describe("cuaAccess 的宿主面", { timeout: 30_000 }, () => {
     // 品牌实参的两个方法只能从这里进：wire 上是裸字符串，网关按 descriptor 铸成 `CuaApplicationId`。
     await handlers.invoke("cuaAccess/revoke", { id: "a2" });
     await handlers.invoke("cuaAccess/retryApproval", { id: "a3" });
+    // 品牌实参 + 会话 id 的那一条同理：`sessionId` 也要网关铸成 `SessionId`。
+    expect(
+      await handlers.invoke("cuaAccess/sessionAppIcon", { sessionId: "s1", id: "a4" }),
+      "没有判定时是 null（不是 undefined）",
+    ).toBe(null);
     expect(stub.calls, "wire 那几次也要真的落到契约上").toEqual([
       "applications",
       "setSystemInputBlocked:false",
       "revoke:a2",
       "retryApproval:a3",
+      "sessionAppIcon:s1:a4",
     ]);
   });
 

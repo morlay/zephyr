@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-rdb",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "description": "Schema-first RDB kit for DeepSeek Harness plugins: one table definition drives the DDL, the typed table handles and the startup migration for SQLite and PostgreSQL alike; business code only ever sees an injected Database.",
   "keywords": [
     "postgres",
@@ -53,7 +53,7 @@
     "vitest": "5.x"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4",
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1",
     "node": ">=24.11.0"
   }
 }

@@ -416,6 +416,17 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
     this.core.toggleExpanded();
   };
 
+  /** 全屏呈现（上游 0.3.0 新增的三面）：窄视口下也算在屏全屏，见上游 `ISidebarRight.isFullscreen`。 */
+  readonly isFullscreen: SidebarRight["isFullscreen"] = () => this.core.isFullscreen();
+
+  readonly enterFullscreen: SidebarRight["enterFullscreen"] = () => {
+    this.core.enterFullscreen();
+  };
+
+  readonly exitFullscreen: SidebarRight["exitFullscreen"] = () => {
+    this.core.exitFullscreen();
+  };
+
   readonly focus: SidebarRight["focus"] = (tabId) => {
     this.core.focus(tabId);
   };

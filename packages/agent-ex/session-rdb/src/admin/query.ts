@@ -58,7 +58,6 @@ import { rowCodec } from "../data/store/jsontext.ts";
 import { readLatestTitleEvent } from "../data/store/session-ops.ts";
 import { eventFilterCondition, sessionFilterCondition } from "./filters.ts";
 import {
-  SessionProjectionCache,
   SessionProjections,
   SessionQuery,
   Sessions,
@@ -95,9 +94,6 @@ export class SessionQueryRdb extends SessionQuery {
 
   private readonly projections = inject.optional(SessionProjections);
 
-  // 检查点缓存（窗口读的投影基线只能从这里取）：与上面同理按可选服务取，缺席时窗口读退回整段。
-  private readonly projectionCache = inject.optional(SessionProjectionCache);
-
   // 数据面那一格（`ctx.sessionData`）：观测交出去的只读数据面只在 `fork` 那一刻用它——
   // 上游 `session/fork` 就是拿 `observeSession(...).data.fork(...)` 造子会话的。可选，缺席时 `fork`
   // 退回数组实现的行为（原样抛上游的 `SESSION_DATA_SERVICE_UNAVAILABLE`）。
@@ -117,7 +113,6 @@ export class SessionQueryRdb extends SessionQuery {
     sessions: () => this.sessions,
     sessionData: () => this.sessionData,
     projections: () => this.projections,
-    projectionCache: () => this.projectionCache,
     cacheSize: () => this.preparedSessionCacheSize,
     flushLive: (id) => this.flushLive(id),
     loadLog: (id, signal) => this.loadLog(id, signal),
@@ -226,6 +221,7 @@ export class SessionQueryRdb extends SessionQuery {
       loaded.events,
       loaded.inheritedEventCount,
       this.sessions.messageProjections,
+      this.sessionData,
     );
     return {
       session: structuredClone(loaded.header),
@@ -633,7 +629,7 @@ export class SessionQueryRdb extends SessionQuery {
    * @returns 空白标记与最近人工提示词时间（无则 `null`）。
    */
   getListMetadata(session: Session): SessionListMetadata {
-    const values = this.projections?.snapshot(session, ["sessionListMetadata"]).values;
+    const values = this.projections?.getProjections(session, ["sessionListMetadata"]).values;
     return values?.sessionListMetadata ?? { blank: true, lastPromptAt: null };
   }
 

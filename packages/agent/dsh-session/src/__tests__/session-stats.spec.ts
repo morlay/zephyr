@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
-import { SessionProjections } from "@morlay/dsh-session/contract";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
+import { SessionData, SessionProjections } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -34,7 +35,11 @@ describe("`sessionStats` 投影", { timeout: 20_000 }, () => {
     // 造一条**不挂 store** 的会话（`fromData` 走的是 `prepare` 内部同一条路）：投影快照只需要一个 Session。
     const header = buildSessionHeader(SessionId("stats-demo"));
     const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    // 数据绑装配里那一份 `sessionData`：投影折叠读的正是它的 State Map。
+    const session = Session.fromData(
+      new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+      { mode: "create" },
+    );
 
     const values = (
       app.get(SessionProjections).snapshot(session) as {

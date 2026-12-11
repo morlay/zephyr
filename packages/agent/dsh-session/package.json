@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-session",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "会话核心：存储、投影、查询、token 计量与浏览器侧会话数据面；标题、检查点等子域在各自包里。",
   "files": [
@@ -86,7 +86,7 @@
     "@deepseek-ai/dsh-workspace": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

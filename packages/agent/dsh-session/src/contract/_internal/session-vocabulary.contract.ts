@@ -45,12 +45,15 @@ export type { ReadonlySessionData, SessionForkOptions } from "@deepseek-ai/dsh-s
 export type { SessionMessageProjection } from "@deepseek-ai/dsh-session";
 
 // 投影面（`SessionProjections` / `SessionProjectionCache` 的入参与快照）。
+// 检查点行是 `CheckpointRows`（`键 → {ver, seq, val}`）：上游 0.3.0 把「检查点」这个概念收进 State Map，
+// `ProjectionCheckpoint` / `ProjectionCheckpointRow` 已不存在。
 export type {
-  ProjectionCheckpoint,
-  ProjectionCheckpointRow,
   ProjectionHandle,
   ProjectionKeySelection,
   ProjectionSnapshot,
 } from "@deepseek-ai/dsh-session-projection";
 export type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
-export type { CheckpointIdentity } from "@deepseek-ai/dsh-session-projection-cache";
+export type {
+  CheckpointIdentity,
+  CheckpointRows,
+} from "@deepseek-ai/dsh-session-projection-cache";

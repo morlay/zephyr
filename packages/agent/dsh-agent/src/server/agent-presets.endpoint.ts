@@ -20,7 +20,7 @@ import { AgentPresetsEndpoint } from "@morlay/dsh-agent/endpoint";
 
 // 回**裸值**：`RemoteResult` 由桥与客户端面各包一层，宿主再包就是双包。失败是抛异常。
 
-/** `agentPresets` 组的宿主实现（三个方法都在契约上：`list` / `read` / `select`）。 */
+/** `agentPresets` 组的宿主实现（四个方法都在契约上：`composed` / `list` / `read` / `select`）。 */
 @RemoteGroup()
 @Injectable()
 export class AgentPresetsEndpointRow extends AgentPresetsEndpoint implements OnInit {
@@ -44,6 +44,29 @@ export class AgentPresetsEndpointRow extends AgentPresetsEndpoint implements OnI
    */
   onInit(ctx: Context): void {
     this.ctx = ctx;
+  }
+
+  /**
+   * 某个会话活着的 agent 最终跑在哪个 preset 下（`agentPresets/composed`）。
+   *
+   * 上游这个方法就是 `composedPreset(agent.ctx) ?? null`（`remoteComposedPreset`，见
+   * `vendor/deepseek-harness/packages/preset/agent-preset-registry/src/index.ts:367`）：本仓的
+   * `AgentPresets` 契约上还没有那个 wire 方法的同形成员（差六个成员的债
+   * `20261208-agentPresets与上游差六个成员.md`），所以这里落到已有的 `composedPreset` 上，语义逐字相同。
+   * @param agentId - 会话 id（wire 上是裸字符串，这里铸成品牌身份）。
+   * @returns 该 agent 的 preset id；没有 preset 组成它时是 `null`。
+   * @throws Error 这个会话没有活着的 agent（读组成要一个已注册的 agent，与 `select` 同一条判定）。
+   */
+  override async composed(agentId: SessionId): Promise<string | null> {
+    const agent = this.agents?.get(SessionId(agentId));
+    if (agent === undefined) {
+      throw new Error(
+        "agentPresets/composed：这个会话没有活着的 agent（`agents.get(" +
+          agentId +
+          ")` 是 undefined）——读组成要一个已注册的 agent。",
+      );
+    }
+    return this.face().composedPreset(agent.ctx) ?? null;
   }
 
   /**

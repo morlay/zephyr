@@ -46,11 +46,11 @@
 
 ## `web-host-seams/` —— 本仓替换上游 web 层与宿主面
 
-本仓的 web 层与宿主装配是自己的（`apps/zephyr-custom`，默认 PTC）：一处摘掉上游那层只剩阻碍的 browser 认证，一处把宿主读工具注册项的私有口放开。
+本仓的 web 层与宿主装配是自己的（`apps/zephyr-custom`，默认 PTC）：把宿主读工具注册项的私有口放开。原先「摘掉上游 browser 认证」那条已在 0.3.0-alpha.1 销账（见下表）。
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `web-host-seams/remove-browser-auth` | 上游 web 层的 cookie 校验：页面与资源都由本仓自研 web 层（vite dev server）提供，这层校验只剩阻碍，摘掉后所有 `/api/*` 一律 401 | 上游 web 层不再做 cookie 校验时删 | —（本仓自研替代，非债） |
+| ~~`web-host-seams/remove-browser-auth`~~（**0.3.0-alpha.1 起已销账，文件不在仓里**） | 原本让 `browser-auth.ts` 的 `isAuthenticated` 恒真（页面与资源都由本仓自研 web 层提供，这层 cookie 校验只剩阻碍）。**失效原因**：上游把认证面重写成 `authenticateBrowser` / `verifiedBrowser` / `authenticateApi`（带 ledger 准入线），`isAuthenticated` 已不存在；而 `@deepseek-ai/dsh-host-authentication-token` 本来就在本部署的 `exclude` 里（不做账号体系），装配面也没有它 | 本部署要挂这条认证面时按当时接口重做 | —（本仓自研替代，非债） |
 | `web-host-seams/tools-registrations-read` | 宿主面（`core/tools`）：`ToolsService.registrations` 去掉 `private`（形状本来就是 `Pick<ToolRegistry, 'get' \| 'getAll'>`），本仓另立 `tool-registrations.contract.ts` 桥接；不恢复任何已删 API、不改行为 | 上游自己开公开读口（`registrations` 不再是 `private`）时删 | [`20261203-等上游公开注册项读口`](../../packages/agent/.agents/debts/20261203-等上游公开注册项读口.md) |
 
 ## `module-exports/` —— 跨联邦 / 类型导出的形状

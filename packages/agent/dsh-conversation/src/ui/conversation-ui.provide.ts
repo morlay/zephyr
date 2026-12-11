@@ -51,6 +51,9 @@ export function provideConversationUi(): ProviderList {
     ...provideSessionShellSlots(),
     ...provideSessionSlots(),
     ...provideSessionInputSlots(),
+    // **这里没有 `conversation` 的一行**：那个名字归上游 `ConversationController`（会话主视图行在自己的
+    // `apply` 里注册它）。再立一条同名契约行会把名字占掉——上游控制器整行失败，composer 的 inject 拿到
+    // `fileUploads: undefined`。消费方按名字读它（见 `conversation/conversation.controller.ts`）。
     ...provideSidechatUi(),
     ...provideDeliverablesUi(),
     ...provideSettingHost(),

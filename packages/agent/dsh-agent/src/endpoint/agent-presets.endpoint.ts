@@ -7,6 +7,10 @@ import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
 @RemoteGroup({ name: "agentPresets", loadTypertRemote: () => import("@deepseek-ai/dsh-agent-preset-registry/remote") })
 export class AgentPresetsEndpoint {
+  @RemoteMethod({ parameters: ["agentId"] })
+  composed(_agentId: SessionId): Promise<string | null> {
+    throw new Error("契约类未实现");
+  }
   @RemoteMethod({ parameters: [] })
   list(): Promise<AgentPresetRoster> {
     throw new Error("契约类未实现");

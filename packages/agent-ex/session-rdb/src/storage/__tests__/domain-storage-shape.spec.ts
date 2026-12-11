@@ -61,11 +61,12 @@ async function mountHost(dbPath: string, options: { workspace?: boolean } = {}):
   dispose: () => Promise<void>;
 }> {
   const ctx = createCtx();
-  // 投影注册表里有一条投影，检查点才会有内容（没有投影 = 没有检查点行 = 不写库）。
-  await ctx.plugin(SessionTurnOutline);
   await ctx.plugin(Storage);
   await ctx.plugin(StorageDomain, { backend: "rdb" });
   const fiber = await mountOnto(ctx, { config: { type: "sqlite", path: dbPath } });
+  // 投影注册表里有一条投影，检查点才会有内容（没有投影 = 没有检查点行 = 不写库）。注册单位注入
+  // `sessionData`（0.3.0），那一行在装配里，所以只能装配之后再挂。
+  await ctx.plugin(SessionTurnOutline);
   if (options.workspace === true) await ctx.plugin(Workspace);
   return { ctx: fiber.ctx, root: fiber.root, dispose: () => fiber.dispose() };
 }

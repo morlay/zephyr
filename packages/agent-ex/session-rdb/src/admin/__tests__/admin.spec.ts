@@ -1,8 +1,13 @@
 // 管理面的非 wire 行为：整理（回收孤儿 + 重算统计 + VACUUM）、归档标记、删除的三条拒绝理由，
 // 以及整理 / 删除 / flush 三个动作的可观测结果（停写不变量、重算报告、真屏障）。
 import { join } from "node:path";
-import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
-import { SessionId, SessionLogOffset, type SessionEvent } from "@morlay/dsh-session/contract";
+import {
+  ArraySessionData,
+  Session,
+  checkSessionLog,
+  sessionDataBindingOf,
+} from "@morlay/dsh-session";
+import { SessionData, SessionId, SessionLogOffset, type SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
@@ -251,7 +256,11 @@ describe("管理面", () => {
       SessionLogOffset(0),
       "snapshot",
     );
-    const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+    // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）。
+    const session = Session.fromData(
+      new ArraySessionData(log, sessionDataBindingOf(harness.app.get(SessionData))),
+      { mode: "create" },
+    );
     harness.sessionStore.enter(session);
     harness.sessionStore.announce(session);
     // 这一条会等句柄创建失败（失败态在这里定下来）。

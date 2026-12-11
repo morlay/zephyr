@@ -15,6 +15,8 @@ import type { SessionEvent, SessionHeaderMeta } from "@deepseek-ai/dsh-session";
 // （`@deepseek-ai/dsh-session` 只是定义包，`Session` 在那里只有类型身份）。
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
+// 数据要绑的数据面服务（上游 0.2.3-alpha.4 起构造的第二参）：套件不读投影，绑能力层那格不 serve 状态的。
+import { detachedSessionDataBinding } from "@morlay/dsh-session";
 import type { Context as ZephyrContext } from "@morlay/zephyr";
 /** 套件要的那份**落盘句柄**：只声明用到的方法（不 import 落盘实现包的类型，会话域不依赖持久化）。 */
 export interface CoordinatorHandle {
@@ -75,7 +77,7 @@ function createSession(
 ): Session {
   const header = buildSessionHeader(id, options.meta);
   const log = checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, "detached");
-  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  const session = Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), { mode: "create" });
   sessions.enter(session);
   sessions.announce(session);
   return session;

@@ -272,7 +272,7 @@ export function apiSessionRowsOf(enabled: boolean, mockAgent = false): RowList {
     SubprocessDefault,
     // 循环期：`session/fork` 走到 `ctx.agents.create` 时要工厂，缺了就是 `no agent factory registered`。
     ToolExecutorNative,
-    { provide: AgentLoopDefault, config: { agents: [] } },
+    AgentLoopDefault,
     ...provideApiSession(),
   ];
 }

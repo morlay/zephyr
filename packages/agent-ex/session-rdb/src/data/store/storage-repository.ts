@@ -6,9 +6,8 @@ import {
 import type { SessionSeqCursor } from "@morlay/dsh-session/contract";
 import type {
   CheckpointIdentity,
+  CheckpointRows,
   DomainRecord,
-  ProjectionCheckpoint,
-  ProjectionCheckpointRow,
   StorageRepository,
   StorageRepositoryHost,
   StoredProjcacheEntry,
@@ -66,8 +65,8 @@ function seqCursor(seq: number): SessionSeqCursor {
 
 // 一条检查点记录（`u_session_projcache_sessions` 的 value）解回「键 → 行」：
 // `seq` 在库里是普通整数，读回来还原成水位类型（`-1` 仍是「还没落过行」的哨兵）。
-function checkpointOf(text: string): ProjectionCheckpoint {
-  const rows: Record<string, ProjectionCheckpointRow> = {};
+function checkpointOf(text: string): CheckpointRows {
+  const rows: Record<string, CheckpointRows[string]> = {};
   for (const [key, raw] of Object.entries(recordView(JSON.parse(text)) ?? {})) {
     const row = recordView(raw);
     const ver = row?.["ver"];
@@ -273,8 +272,6 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
         createdAt: sessionRows.f_created_at,
         cwd: sessionRows.f_cwd,
         seedLength: sessionRows.f_seed_length,
-        title: sessionRows.f_title,
-        titleSeq: sessionRows.f_title_seq,
       })) {
         entries.set(row.sessionId, {
           sessionId: SessionId(row.sessionId),
@@ -286,9 +283,6 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
             fSeedLength: row.seedLength,
           }),
           rows: {},
-          ...(typeof row.title === "string" && typeof row.titleSeq === "number"
-            ? { title: { title: row.title, seq: row.titleSeq } }
-            : {}),
         });
       }
       // 空库没有可读的检查点：一次读都不发（共用同一个库文件的并发实例不该在装配期抢写锁）。
@@ -306,18 +300,7 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
       return [...entries.values()].filter((entry) => Object.keys(entry.rows).length > 0);
     },
 
-    async readSessionTitle(sessionId: string): Promise<{ title: string; seq: number } | undefined> {
-      for await (const row of sessionRows
-        .select({ title: sessionRows.f_title, seq: sessionRows.f_title_seq })
-        .where(E.eq(sessionRows.f_session_id, sessionId))) {
-        return row.title === null || row.seq === null
-          ? undefined
-          : { title: row.title, seq: row.seq };
-      }
-      return undefined;
-    },
-
-    async putProjcache(sessionId: string, rows: ProjectionCheckpoint): Promise<void> {
+    async putProjcache(sessionId: string, rows: CheckpointRows): Promise<void> {
       const text = JSON.stringify(rows);
       await writeTo(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
         await handle.upsert({ key: sessionId, value: text }, ["key"], ["value"]);
@@ -326,14 +309,14 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
 
     async patchProjcache(
       sessionId: string,
-      changed: ProjectionCheckpoint,
+      changed: CheckpointRows,
       removedKeys: readonly string[],
     ): Promise<void> {
       const touched = [...Object.keys(changed), ...removedKeys];
       if (touched.length === 0) return;
       await writeTo(PROJCACHE_DOMAIN, PROJCACHE_TABLE, async (handle) => {
         // 一条记录就是整份检查点：读回介质里那份（调用方的镜像可能是旧的），合并后整条写回。
-        const merged: Record<string, ProjectionCheckpointRow> = {};
+        const merged: Record<string, CheckpointRows[string]> = {};
         for await (const row of handle
           .select({ value: handle.column("value") })
           .where(E.eq(handle.column("key"), sessionId))) {

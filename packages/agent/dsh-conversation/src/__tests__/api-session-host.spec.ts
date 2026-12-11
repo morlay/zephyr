@@ -25,6 +25,7 @@ import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import {
   AppEnv,
+  AppEnvBase,
   ClientConnection,
   Connection,
   type AppEnvValues,
@@ -155,7 +156,7 @@ async function boot(): Promise<App> {
 
 /** 指向临时目录的运行环境。 */
 @Injectable()
-class FakeEnv extends AppEnv {
+class FakeEnv extends AppEnvBase {
   readonly values: AppEnvValues;
 
   readonly cacheDir: string;

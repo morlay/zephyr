@@ -6,7 +6,7 @@
 import { FsSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { Subagents } from "@morlay/dsh-agent/contract";
 import { WorkingDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
-import { SessionStoreDefault } from "@morlay/dsh-session";
+import { SessionDataDefault, SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
@@ -24,6 +24,9 @@ async function boot(
 ): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplication>> }> {
   const app = await bootstrapApplication({
     providers: [
+      // 数据面必须先于投影注册表发布：上游 `SessionProjectionRegistry.inject` 里有 `sessionData`
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来——只能靠清单最前。
+      SessionDataDefault,
       ...provideSessionProjection(),
 
       SessionStoreDefault,

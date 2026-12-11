@@ -29,6 +29,10 @@ autoInstallPeers: true
 #   agent 本来就能直接读 vendor/deepseek-harness/{docs,packages}。
 # 拒了不改任何运行期行为（包内容照装，只是不往技能目录链），只是不再每次 install 打三行待批。
 permissions:
+  # 0.3.0-alpha.1 新增：上游的 inspector 试验包自带 skills，被装进装配面后申请把技能链进 agent 技能目录。
+  # 与下面三个同理——本研究仓技能的唯一 home 是 `.agents/skills/`，要就显式拷进去过评审。
+  "@deepseek-ai/dsh-experimental-inspector":
+    skills: false
   "@deepseek-ai/dsh-agent-preset":
     skills: false
   chrome-devtools-mcp:
@@ -75,7 +79,7 @@ minimumReleaseAge: 0
 # 上游对第三方依赖的补丁（文件在 vendor 内，随 DEEPSEEK_HARNESS_VERSION 一起换版）：
 # 同一个依赖我们与上游只应有一份实现，所以照抄上游的补丁清单，而不是各自绕行。
 patchedDependencies:
-  "@earendil-works/pi-ai@1.8.0": vendor/deepseek-harness/patches/@earendil-works__pi-ai@1.8.0.patch
+  "@earendil-works/pi-ai@1.9.0": vendor/deepseek-harness/patches/@earendil-works__pi-ai@1.9.0.patch
   "@fortune-sheet/core@1.0.4": vendor/deepseek-harness/patches/@fortune-sheet__core@1.0.4.patch
   "@fortune-sheet/react@1.0.4": vendor/deepseek-harness/patches/@fortune-sheet__react@1.0.4.patch
   exceljs@4.4.0: vendor/deepseek-harness/patches/exceljs@4.4.0.patch
@@ -137,4 +141,4 @@ overrides:
   # `tsrs` 报 `vendor/…/mcp-client/src/oauth-credentials.ts` 的 TS2883（inferred type 指不到哪一份 zod）。
   zod: "4.6.6"
   # `patchedDependencies` 里那份补丁只钉在一个版本：不收窄范围就会并存另一份（未打补丁的第二份实现）。
-  "@earendil-works/pi-ai": "1.8.0"
+  "@earendil-works/pi-ai": "1.9.0"

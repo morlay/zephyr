@@ -72,8 +72,9 @@ interface Harness {
   ctx: Context;
 
   dbPath?: string;
-  // 用例读的是**实现**（`write` / `cachedSnapshot` / `coldSnapshot` 都在类上）：直接按类声明，
-  // 不另抄一份窄形状（抄一份就得多一次断言，而且两者会各自漂）。
+  // 用例写检查点时读的是**实现**（`write` 与 rewind 用的 `truncateTo` 是本包扩展的方法）：直接按类声明，
+  // 不另抄一份窄形状（抄一份就得多一次断言，而且两者会各自漂）。读投影一律走上游面
+  // `ctx.sessionProjections.getProjectionsFromCache`：本包的缓存只交行，解码与视图归上游。
   cache: SessionProjectionCacheRdb;
   dispose: () => Promise<void>;
 }
@@ -93,7 +94,6 @@ async function harness(root?: string): Promise<Harness> {
   const dir = root ?? (await mkdtemp(join(tmpdir(), "projection-cache-")));
   if (root === undefined) onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const ctx = createCtx();
-  await ctx.plugin(SessionTurnOutline);
   const dbPath = join(dir, "sessions.sqlite");
   const fiber = await mountOnto(ctx, {
     config: {
@@ -101,6 +101,9 @@ async function harness(root?: string): Promise<Harness> {
       path: dbPath,
     },
   });
+  // 投影注册表注入 `sessionData`（0.3.0）：数据面那一行在装配里，所以注册单位只能**装配之后**再挂
+  // （上游升级指南第 1 条：`sessionData` 要在投影注册表之前就位）。
+  await ctx.plugin(SessionTurnOutline);
 
   const cache = await waitFor(() => {
     const service = ctx.get("sessionProjectionCache");
@@ -155,7 +158,9 @@ function writeCheckpointDoc(
 function cachedTurns(assembled: Harness, id: string): number[] | undefined {
   const live = assembled.ctx.sessions.get(SessionId(id));
   const header = live?.header ?? meta(id);
-  const outline = assembled.cache.cachedSnapshot(header)?.values["turnOutline"];
+  const outline = assembled.ctx.sessionProjections.getProjectionsFromCache(header)?.values[
+    "turnOutline"
+  ];
   return Array.isArray(outline)
     ? outline.map((entry) => numberOf(entry, "turn"))
     : undefined;
@@ -237,42 +242,35 @@ describe("session-rdb projection cache 写回时机", () => {
 
 describe("session-rdb projection cache replacement", () => {
   test("header-only 读接受 ReadonlySet 形态的 keys（会话列表用它取标题）", async () => {
-    // 上游 `session/list` 传给缓存的是 `sessionProjections.summaryKeys()`——一个 `ReadonlySet`。这里之前只按
-    // 数组写了 `keys.includes()`，Set 上直接抛 TypeError；list 把那一行整列投影吞掉，侧边栏标题全变"未命名"。
+    // 上游 `session/list` 传给读取面的是 `sessionProjections.summaryKeys()`——一个 `ReadonlySet`。选择面早先
+    // 只按数组写了 `.includes()`，Set 上直接抛 TypeError；list 把那一行整列投影吞掉，侧边栏标题全变"未命名"。
     const { ctx, cache, dispose } = await harness();
     try {
       const id = SessionId("set-keys");
-      await createSessionOf(ctx, id, { meta: meta("set-keys") });
+      await createSessionOf(ctx, id, { meta: meta("set-keys"), seed: oneTurnLog() });
       const live = ctx.sessions.get(id)!;
-      // 显式改名：没有引用任何 `user/message`（`messageSeqs` 空表，类型就是契约上的 `SessionSeq[]`）。
-      const titleMessageSeqs: SessionSeq[] = [];
-      const titleEvent = {
-        title: "有标题的会话",
-        messageSeqs: titleMessageSeqs,
-        source: { kind: "fallback" as const },
-      };
-      live.append(
-        "session/title",
-        titleEvent,
-      );
       await ctx.sessions.flush(live);
-      // 标题随写路径一起刷新进镜像（不再有同步直读）。
       await cache.write(live);
 
-      // 不带 title 的选择：不抛，也不补标题。
-      const withoutTitle = cache.cachedSnapshot(live.header, new Set(["todos"] as const));
-      expect(withoutTitle?.values["title"]).toBeUndefined();
+      // 选中的键按 Set 走：值在场，且没选中的键不出现。
+      const selected = ctx.sessionProjections.getProjectionsFromCache(
+        live.header,
+        new Set(["turnOutline"] as const),
+      );
+      expect(selected?.values).toHaveProperty("turnOutline");
+      expect(selected?.values).not.toHaveProperty("title");
 
-      // 带 title 的选择：从 `t_sessions.f_title` 兜底读出标题。
-      const withTitle = cache.cachedSnapshot(live.header, new Set(["title"] as const));
-      expect(withTitle?.values["title"]).toBe("有标题的会话");
+      // 一个键都解不出来时整份读是 `undefined`（不是空对象）。
+      expect(
+        ctx.sessionProjections.getProjectionsFromCache(live.header, new Set(["todos"] as const)),
+      ).toBeUndefined();
     } finally {
       await dispose();
     }
   });
 
   test("checkpoints a newly created session without an explicit write", async () => {
-    const { ctx, cache, dispose } = await harness();
+    const { ctx, dispose } = await harness();
     try {
       await new Promise((resolve) => setTimeout(resolve, 20));
       const id = SessionId("created");
@@ -289,7 +287,9 @@ describe("session-rdb projection cache replacement", () => {
         ],
       });
       const live = ctx.sessions.get(id)!;
-      const snapshot = await waitFor(() => cache.cachedSnapshot(live.header));
+      const snapshot = await waitFor(() =>
+        ctx.sessionProjections.getProjectionsFromCache(live.header),
+      );
       expect(snapshot.values).toHaveProperty("turnOutline");
     } finally {
       await dispose();
@@ -314,7 +314,7 @@ describe("session-rdb projection cache replacement", () => {
   });
 
   test("keeps the host list blank flag correct for a newly created session", async () => {
-    const { ctx, cache, dispose } = await harness();
+    const { ctx, dispose } = await harness();
     try {
       // 注册的是**本包那份真定义**（`server/list-metadata.projection.ts` 的同一个对象），
       // 不是在这里另抄一份 stand-in：抄一份就得多一次断言，而且两边会各自漂。
@@ -335,49 +335,22 @@ describe("session-rdb projection cache replacement", () => {
       });
 
       const blankOf = (): boolean => {
-        const snapshot = cache.cachedSnapshot(live.header);
+        const snapshot = ctx.sessionProjections.getProjectionsFromCache(live.header);
         const metadata = recordView(snapshot?.values["sessionListMetadata"]);
         return metadata?.["blank"] === true;
       };
-      await waitFor(() => cache.cachedSnapshot(live.header)?.values["sessionListMetadata"]);
+      await waitFor(
+        () =>
+          ctx.sessionProjections.getProjectionsFromCache(live.header)?.values[
+            "sessionListMetadata"
+          ],
+      );
       expect(blankOf()).toBe(true);
 
       live.append("turn/start", { turn: 1 });
       live.append("turn/end", { turn: 1, reason: { kind: "completed" } });
       await waitFor(() => (blankOf() ? undefined : true));
       expect(blankOf()).toBe(false);
-    } finally {
-      await dispose();
-    }
-  });
-
-  test("serves the title column when the checkpoint rows carry no title", async () => {
-    const { ctx, cache, dispose } = await harness();
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      const id = SessionId("titled");
-
-      await createSessionOf(ctx, id, {
-        meta: meta("titled"),
-        seed: [
-          ...threeTurnLog(),
-          storedEventOf({
-            type: "session/title",
-            seq: SessionSeq(18),
-            time: 19,
-            data: { title: "直取标题", messageSeqs: [], source: "auto" },
-          }),
-        ],
-      });
-      const live = ctx.sessions.get(id)!;
-      await ctx.sessions.flush(live);
-      await waitFor(() => cache.cachedSnapshot(live.header));
-
-      const withTitle = cache.cachedSnapshot(live.header, ["title"]);
-      expect(withTitle?.values["title"]).toBe("直取标题");
-
-      const withoutTitle = cache.cachedSnapshot(live.header, ["turnOutline"]);
-      expect(withoutTitle?.values["title"]).toBeUndefined();
     } finally {
       await dispose();
     }
@@ -405,7 +378,7 @@ describe("session-rdb projection cache replacement", () => {
       await createSessionOf(first.ctx, id, { meta: meta("stale"), seed: threeTurnLog() });
       const live = first.ctx.sessions.get(id)!;
       await first.ctx.sessions.flush(live);
-      await waitFor(() => first.cache.cachedSnapshot(live.header));
+      await waitFor(() => first.ctx.sessionProjections.getProjectionsFromCache(live.header));
       expect(staleCount(first.dbPath!)).toBeGreaterThan(0);
 
       // 造陈旧快照：把这份检查点里每一条的水位都压到 -1（「一行都没落过」的哨兵），会话日志却已经在库里。
@@ -423,7 +396,7 @@ describe("session-rdb projection cache replacement", () => {
     const second = await harness(root);
     try {
       await waitFor(() => (staleCount(second.dbPath!) === 0 ? true : undefined));
-      expect(second.cache.cachedSnapshot(meta("stale"))).toBeUndefined();
+      expect(second.ctx.sessionProjections.getProjectionsFromCache(meta("stale"))).toBeUndefined();
     } finally {
       await second.dispose();
     }

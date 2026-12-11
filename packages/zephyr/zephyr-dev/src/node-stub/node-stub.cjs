@@ -36,5 +36,25 @@ module.exports = {
     const done = args.at(-1);
     if (typeof done === "function") done();
   },
+  // `node:path`：清单同上（ESM 那份要具名导出，CJS 只要求键存在）。见 `index.ts` 的说明。
+  sep: "/",
+  join: (...parts) => parts.filter((part) => part !== "").join("/"),
+  resolve: (...parts) => parts.filter((part) => part !== "").join("/"),
+  normalize: (value) => value,
+  dirname: (value) => {
+    const index = value.lastIndexOf("/");
+    return index <= 0 ? "." : value.slice(0, index);
+  },
+  basename: (value) => {
+    const index = value.lastIndexOf("/");
+    return index === -1 ? value : value.slice(index + 1);
+  },
+  extname: (value) => {
+    const base = value.lastIndexOf("/") === -1 ? value : value.slice(value.lastIndexOf("/") + 1);
+    const index = base.lastIndexOf(".");
+    return index <= 0 ? "" : base.slice(index);
+  },
+  relative: (_from, to) => to,
+  isAbsolute: (value) => value.startsWith("/"),
   promises: {},
 };

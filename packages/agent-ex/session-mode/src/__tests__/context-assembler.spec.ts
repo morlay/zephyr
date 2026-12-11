@@ -29,7 +29,7 @@ async function boot(config?: ContextChannelConfig): Promise<Booted> {
       ...provideAgent(),
       // 循环期：本 spec 要真 `AgentLoop` 与执行器。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       ...(config === undefined
         ? provideContextAssembler()
         : provideContextAssembler(configure(ContextChannel, config))),

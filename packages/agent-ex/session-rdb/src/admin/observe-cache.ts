@@ -12,7 +12,6 @@ import {
   type SessionId,
   type SessionObservation,
   type SessionObservationOptions,
-  type SessionProjectionCache,
 } from "@morlay/dsh-session/contract";
 import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionQueryError } from "@morlay/dsh-session";
@@ -44,12 +43,12 @@ export interface ObserveCacheDeps {
   sessions(): Sessions;
   /** 数据面服务（`ctx.sessionData` 那一行）：观测交出去的只读数据面只在 `fork` 那一刻用它。 */
   sessionData: SessionDataSource;
-  projections(): SessionProjections | undefined;
   /**
-   * 投影检查点缓存（`sessionProjectionCache` 那一行）。窗口读没有可折叠的 Session，投影只能从它这里取
-   * 检查点行；没装或没有该会话的行时，窗口给不出投影，读退回整段（慢但正确）。
+   * 投影注册表（`sessionProjections` 那一行）：窗口读没有可折叠的 Session，投影只能走它的零 I/O 读
+   * （`getProjectionsFromCache`：状态由 `sessionData` 从检查点行解码，本行不碰行表）；没装或不给行时，
+   * 窗口给不出投影，读退回整段（慢但正确）。
    */
-  projectionCache(): SessionProjectionCache | undefined;
+  projections(): SessionProjections | undefined;
   cacheSize(): number;
   flushLive(id: SessionId): Promise<void>;
   loadLog(
@@ -125,11 +124,11 @@ export function createObserveCache(deps: ObserveCacheDeps) {
     // 前提是后端能便宜地给出存储末端（`eventCount`）：给不出就退回整段读——窗口读的游标要靠它，
     // 而"窗口读与全量读报同一个切面末端"这条比"省几行"重要。
     if (window !== undefined && snapshot.eventCount !== undefined) {
-      // 窗口读没有可折叠的 Session：`cache` 直接回检查点行（零 I/O，`asOfSeq` 可能旧、值不会错）。
+      // 窗口读没有可折叠的 Session：`cache` 直接回检查点行解出的视图（零 I/O，`asOfSeq` 可能旧、值不会错）。
       // 没有行时窗口给不出投影，落下去走整段读——那里会照常折叠。
       const cached =
         projectionMode === "cache"
-          ? deps.projectionCache()?.cachedSnapshot(snapshot.header)
+          ? deps.projections()?.getProjectionsFromCache(snapshot.header)
           : undefined;
       if (projectionMode !== "cache" || cached !== undefined) {
         return await windowLease(
@@ -160,7 +159,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
     const projections =
       projectionMode === "none" || projectionStore === undefined
         ? undefined
-        : projectionStore.snapshot(sessionOf(entry));
+        : projectionStore.getProjections(sessionOf(entry));
     return leaseOn(sessionId, entry, live, projections);
   }
 
@@ -197,6 +196,9 @@ export function createObserveCache(deps: ObserveCacheDeps) {
       header: structuredClone(loaded.header),
       inheritedEventCount: loaded.inheritedEventCount,
       persistedEventCount: loaded.persistedEventCount,
+      // 窗口租约没有可折的 Session，`events` 就是这一页历史本身（载荷的一部分）：形态在会话查询契约上，
+      // 上游新面是 `readEvents()`，迁移待它落地。
+      // oxlint-disable-next-line typescript/no-deprecated -- 观测载荷必须是这段事件;迁移待上游新面。
       events,
       // 只读数据面：契约要求每个观测带一份（消费方可能拿它去算投影状态，上游 `session/fork` 也在这里取源）。
       data: observedSessionDataOf(
@@ -226,11 +228,13 @@ export function createObserveCache(deps: ObserveCacheDeps) {
     // `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`。段边界仍在窗口读那条路上生效
     // （`loadLogWindow` 的 `floor: "segment"`），构造这条读路径只保证正确。
     // 投影解释器按 store 登记的那一份传：日志里若有必须折消息的事件（如 `image/offload`），缺了直接抛。
+    // 数据面绑 `ctx.sessionData`（0.3.0 起 State Map 归它）：不绑已挂载的那份，投影读出来就是空的。
     entry.session ??= detachedSessionOf(
       entry.header,
       entry.events,
       entry.inheritedEventCount,
       deps.sessions().messageProjections,
+      deps.sessionData(),
     );
     return entry.session;
   }
@@ -286,6 +290,9 @@ export function createObserveCache(deps: ObserveCacheDeps) {
         source: live ? "live" : "prepared",
         header: structuredClone(entry.header),
         inheritedEventCount: entry.inheritedEventCount,
+        // 载荷字段就是这一段事件，且同一数组要在多次 retain 之间复用（切面身份是判据）；换 `readEvents()`
+        // 每次都是新数组，租约的可比性就没了。
+        // oxlint-disable-next-line typescript/no-deprecated -- 观测载荷复用同一份事件数组;迁移待上游新面。
         events: entry.events,
         data: observedSessionDataOf(
           {

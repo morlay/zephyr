@@ -5,7 +5,11 @@
 //
 // 这里只放**两种形态都成立**的事实：数据根、装配根、起始目录、缓存根。
 // 开发态专属的路径（页面骨架在哪、按包的产物缓存落在哪一层）不在这里——它们住开发运行时那个包。
-import { join } from "node:path";
+//
+// **契约面只有声明，没有实现**：这个文件被 `@morlay/zephyr-app/contract` 转出，而契约面会进浏览器图
+// （client 半按 `contract` 取服务面）。任何实现都会把它的依赖（`node:path` 这类）带进前端，症状是
+// 页面白屏 + `does not provide an export named …`——替身补不完这一片。共用默认实现住
+// `../app-env.base.ts`（宿主侧），`AppEnvDefault` 与各包的 `FakeAppEnv` 继承它。
 import { Injectable } from "@morlay/zephyr";
 // 契约归属：本仓自造 —— 上游没有这个服务面（是另立的能力，不是投影）；出处见 ./index.ts 的对应那一条。
 
@@ -39,27 +43,20 @@ export abstract class AppEnv {
   /**
    * 新会话 / agent 的起始目录：消费方**只走这一条**（{@link AppEnvValues.defaultWorkingDirectory} 的读口）。
    *
-   * getter 而不是抽象成员：它与 `values.defaultWorkingDirectory` 是**同一个部署值**，不是派生计算，
-   * 各包的 `FakeAppEnv` 只覆盖 `values` 一处就够，不必为这一行再各抄一遍（与 {@link AppEnv.cacheDirOf}
-   * 同一个理由）；也正因为它落在基类上，「旧替身没给新字段」才不会变成编译错误。
+   * 默认实现（落在 `values.defaultWorkingDirectory`，缺省回落 `profileDir`）住 `AppEnvBase`；
+   * 契约面只声明形状，见文件头的「契约面只有声明」。
    */
-  get defaultWorkingDirectory(): string {
-    return this.values.defaultWorkingDirectory ?? this.values.profileDir;
-  }
+  abstract readonly defaultWorkingDirectory: string;
 
   /**
    * 某个用途的缓存目录（`<cacheDir>/<namespace>`）。
    *
    * 只放**路径规则**，不放用途清单：用途名由使用者自己声明（谁用谁定义常量），
-   * 这里认识具体名字就等于把某个形态的知识塞进运行时契约。
-   *
-   * 具体方法而不是抽象成员：各包的 `FakeAppEnv` 只覆盖字段，不该为一条路径规则各写一遍实现。
+   * 这里认识具体名字就等于把某个形态的知识塞进运行时契约。默认实现住 `AppEnvBase`。
    * @param namespace - 用途（调用方自己定义，如前端产物链的 `client-modules`）。
    * @returns 该用途的缓存根。
    */
-  cacheDirOf(namespace: string): string {
-    return join(this.cacheDir, namespace);
-  }
+  abstract cacheDirOf(namespace: string): string;
 
   /** 装配根的清单：`<profileDir>/package.json`（依赖解析的基准）。 */
   abstract readonly profileManifest: string;

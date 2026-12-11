@@ -28,13 +28,25 @@ import { provideTypert } from "@morlay/zephyr-app";
 import { provideApiGateway } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import type { App } from "@morlay/zephyr";
+import { InjectionToken, type App } from "@morlay/zephyr";
 import { createElement } from "react";
 import { JobControllerRow, JobRegistryDefault } from "../../index.ts";
 import { JobEndpointDefault } from "../../server/index.ts";
 import { JobEndpointClient } from "../job.endpoint.client.ts";
 import { JobsClient } from "../jobs-client.service.ts";
 import { provideJobUi } from "../job.provide.ts";
+
+// 上游 0.3.0 起 `ui-jobs` 不再直接往 `conversation.session.panel.section` 注册条目，而是把「后台任务」
+// 当作一条**活动源**注册到 `sessionPanelActivities`（由 `ui-session-panel` 提供）：面板按活动渲染分节。
+// 本 spec 判的是「这一节被注册、id 是 background-jobs」，所以给这格替身记录注册项。
+const SessionPanelActivities = InjectionToken<{
+  register(activity: { readonly id: string }): () => void;
+}>("sessionPanelActivities");
+
+// 上游 `ui-jobs` 在活动的 `observe` 里调 `uiSession.whenAccess(sessionId, 'job/kill', …)`；本 spec 不断权限。
+const UiSession = InjectionToken<{
+  whenAccess(sessionId: unknown, capability: string, callback: () => () => void): () => void;
+}>("uiSession");
 
 /** 等条件成立（槽位注册与上游 `ctx.inject` 都是异步的）。 */
 async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
@@ -52,7 +64,8 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
  */
 async function boot(
   providers: readonly Parameters<typeof clientWithTransport>[1][number][] = [...provideJobUi()],
-): Promise<App> {
+): Promise<{ app: App; activities: readonly { readonly id: string }[] }> {
+  const activities: { readonly id: string }[] = [];
   const two = await bootTwoSided({
     createHost: () => [
       ...provideTypert(),
@@ -67,16 +80,21 @@ async function boot(
         ...provideRenderer(),
         ConfigFormsInMemory,
         ...provideLocale(),
+        {
+          provide: SessionPanelActivities,
+          useValue: {
+            register(activity: { readonly id: string }) {
+              activities.push(activity);
+              return () => {};
+            },
+          },
+        },
+        { provide: UiSession, useValue: { whenAccess: () => () => {} } },
         ...providers,
       ]),
   });
   if (two.client === undefined) throw new Error("client 没装上");
-  return two.client;
-}
-
-/** 某一位置上的注册项（只取判据要的 `id`）。 */
-function idsAt(slots: Slots, name: Parameters<Slots["entries"]>[0]): readonly (string | undefined)[] {
-  return slots.entries(name).map((entry) => entry.options.id);
+  return { app: two.client, activities };
 }
 
 /** 键式位置上的注册项（只取判据要的 `key`：`activity.icon` 是按 source id 分格的键式位置）。 */
@@ -116,7 +134,7 @@ function declarePositions(slots: Slots): void {
 
 describe("用户故事：后台任务在界面上可见、可 kill", () => {
   test("模型起了后台任务之后：面板里有任务一节，且它的数据面已挂上", async () => {
-    const app = await boot();
+    const { app, activities } = await boot();
     const remote = app.get(RemoteClient);
     // `$mount` 的职责是**发布名字**：`remote.job` 这一面必须存在——上游 `jobs-client` 的 `inject` 里就写着它，
     // 删掉立刻报「既没交 deps、也不在 store 里的依赖：remote.job」（实测）。`whenNamespace` 在实现行上
@@ -128,9 +146,9 @@ describe("用户故事：后台任务在界面上可见、可 kill", () => {
     ).toBeDefined();
     const slots = app.get(Slots);
     declarePositions(slots);
-    await until(() => idsAt(slots, "conversation.session.panel.section").length > 0);
+    await until(() => activities.length > 0);
     expect(
-      idsAt(slots, "conversation.session.panel.section"),
+      activities.map((activity) => activity.id),
       "会话面板里必须有 background-jobs 一节（没有 = 后台任务在界面上看不见）",
     ).toEqual(["background-jobs"]);
     expect(
@@ -140,12 +158,12 @@ describe("用户故事：后台任务在界面上可见、可 kill", () => {
   });
 
   test("反向：只装数据面不装列表时，用户看不到任何入口", async () => {
-    const app = await boot([JobEndpointClient, JobsClient]);
+    const { app, activities } = await boot([JobEndpointClient, JobsClient]);
     const slots = app.get(Slots);
     declarePositions(slots);
     // 等一轮异步装配，确认不是"还没跑到"。
     await until(() => false, 200);
-    expect(idsAt(slots, "conversation.session.panel.section")).toEqual([]);
+    expect(activities).toEqual([]);
     expect(keysAt(slots, "conversation.session.panel.activity.icon")).toEqual([]);
     // 上游 `SlotRegistry` 没有 `keys`：位置「被碰过」的唯一公共出口是 `spec`（声明查得到吗，`registry.ts:476`）。
     // 这里问的正是「`declarePositions` 那段 register 跑了没」——有 spec 即证明它跑了，只是没人注册条目。

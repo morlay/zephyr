@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-auth",
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-alpha.3",
   "private": false,
   "description": "只有 API Key 的凭证与授权两行：给 LLM 与工具调用一个可判定的凭据来源，不接平台账号。",
   "files": [
@@ -58,7 +58,7 @@
     "@deepseek-ai/dsh-deepseek-auth": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.2.3-alpha.4 < 0.2.4"
+    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

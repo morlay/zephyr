@@ -1,13 +1,12 @@
 import type { SessionId } from "@morlay/dsh-session/contract";
 import type { CheckpointIdentity } from "@morlay/dsh-session/contract";
-import type { ProjectionCheckpoint, ProjectionCheckpointRow } from "@morlay/dsh-session/contract";
+import type { CheckpointRows } from "@morlay/dsh-session/contract";
 import type { WorkspaceDomainState, Workspace } from "@morlay/dsh-workspace/contract";
 import type { Database } from "@morlay/zephyr-rdb";
 
 export type {
   CheckpointIdentity,
-  ProjectionCheckpoint,
-  ProjectionCheckpointRow,
+  CheckpointRows,
   WorkspaceDomainState,
   Workspace,
 };
@@ -35,9 +34,7 @@ export interface StorageRepositoryHost {
 export interface StoredProjcacheEntry {
   sessionId: SessionId;
   identity: CheckpointIdentity;
-  rows: ProjectionCheckpoint;
-  /** 会话标题（随快照一起加载 / 写路径刷新；`cachedSnapshot` 缺标题时用它补，不回库直读）。 */
-  title?: { title: string; seq: number };
+  rows: CheckpointRows;
 }
 
 export interface StorageRepository {
@@ -71,15 +68,12 @@ export interface StorageRepository {
 
   loadProjcache(): Promise<StoredProjcacheEntry[]>;
 
-  /** 会话标题（投影缓存的镜像刷新与 `cachedSnapshot` 补标题用）。 */
-  readSessionTitle(sessionId: string): Promise<{ title: string; seq: number } | undefined>;
-
-  putProjcache(sessionId: string, rows: ProjectionCheckpoint): Promise<void>;
+  putProjcache(sessionId: string, rows: CheckpointRows): Promise<void>;
 
   /** 增量写回：只 upsert `changed` 里的行、删掉 `removedKeys`，其余行原样不动。 */
   patchProjcache(
     sessionId: string,
-    changed: ProjectionCheckpoint,
+    changed: CheckpointRows,
     removedKeys: readonly string[],
   ): Promise<void>;
 

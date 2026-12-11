@@ -108,6 +108,7 @@ describe("惰性 open", () => {
       window: { fromSeq: 40, toSeq: 60 },
     });
 
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(windowed.events).toHaveLength(20);
     // open 0 行 + 窗口 20 行（旧行为是 open 60 + 窗口 20）。
     expect(rows.reduce((sum, count) => sum + count, 0)).toBe(20);

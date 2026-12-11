@@ -6,7 +6,7 @@
 // `sidebar.right.pane.tab` / `sidebar.right.pane.tab.title` 两个座位 —— 正文里的子会话由
 // `sidechat.conversation` 子槽渲染（宿主是上游 `ui-conversation` 的 `conversation.content`）。
 //
-// 七个上游服务名按名字交进 `mount` 的 deps（与本目录 `shell/sidebar-document-preview-slots.ts` 同一写法）：
+// 上游服务名按名字交进 `mount` 的 deps（与本目录 `shell/sidebar-document-preview-slots.ts` 同一写法）：
 // 依赖边由 deps 给，不靠清单位置。但仍有**一条行序约束**，两边都是「注册表由别人建」：
 // `sidebarRightTabs` 由 `provideSessionShellSlots()` 的右栏行发布，`commandUi` 由
 // `provideSessionInputSlots()` 的 `CommandUiSlot` 发布 —— 所以本行排在两者之后。
@@ -21,8 +21,11 @@ import {
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
-import { SessionController } from "@morlay/dsh-conversation/contract";
+import type { ConversationClient } from "@morlay/dsh-conversation/contract";
+import { SessionController, UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
+import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiConversation } from "./conversation/conversation.token.ts";
+import { conversationControllerOf } from "./conversation/conversation.controller.ts";
 
 /** sidechat 的浏览器半行。 */
 @Injectable()
@@ -47,7 +50,22 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
    */
   private readonly uiConversation = inject(UiConversation);
 
+  /** 工作区列表面（旁支会话要判子会话是否已归档，归档/未归档也走它）：上游按 ctx.workspaces 读。 */
+  private readonly workspaces = inject(WorkspacesClient);
+
+  /** 工作区界面面（打开父会话、未归档子会话）：上游按 ctx.uiWorkspace 读。 */
+  private readonly uiWorkspace = inject(UiWorkspaceClient);
+
+  /**
+   * 装上游 `apply`。
+   *
+   * `conversation`（输入区面：搬草稿、取消、翻旧）**按名字取，不是令牌依赖**：那个名字归上游
+   * `ConversationController`（会话主视图行自行注册），本仓再立一条同名契约行会把名字占掉、把控制器挤掉
+   * （见 `conversation/conversation.controller.ts`）。顺序由 `inject(UiConversation)` 保证——那是发布它的那一行。
+   * @param ctx - 行 ctx。
+   */
   override async onInit(ctx: Context): Promise<void> {
+    const conversation: ConversationClient = conversationControllerOf(ctx);
     await this.mount(ctx, undefined, {
       slots: this.slots,
       locale: this.locale,
@@ -58,6 +76,9 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
       commandUi: this.commandUi,
       // 字面键：上游按 `ctx.uiConversation` 读它。
       uiConversation: this.uiConversation,
+      workspaces: this.workspaces,
+      uiWorkspace: this.uiWorkspace,
+      conversation,
     });
   }
 }

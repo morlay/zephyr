@@ -11,7 +11,12 @@ import { assembleContextFor } from "@morlay/dsh-agent";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { LlmAdapter } from "@morlay/dsh-agent/server";
 import { bindScopeParent, createScope, scopeOf } from "@morlay/dsh-agent";
-import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
+import {
+  ArraySessionData,
+  Session,
+  checkSessionLog,
+  detachedSessionDataBinding,
+} from "@morlay/dsh-session";
 import { meta } from "@morlay/dsh-session/testing";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
@@ -357,6 +362,8 @@ function overflowHistorySeed(): readonly SessionEvent[] {
   const session = Session.fromData(
     new ArraySessionData(
       checkSessionLog(SessionId("reminder-overflow-seed"), meta("reminder-overflow-seed"), [], SessionLogOffset(0), "detached"),
+      // 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起）：这份用例只造事件，绑不 serve 状态的那格。
+      detachedSessionDataBinding(),
     ),
     { mode: "create" },
   );
@@ -431,7 +438,7 @@ describe("压缩后的首次请求", () => {
       order: 1000,
       text: "Check the [exit code: N] marker.",
     });
-    const { agent } = await ctx.agentLoop.createAgent(ctx, {
+    const { agent } = await ctx.agents.create({
       sessionId: SessionId(`reminder-overflow-${Date.now()}-${Math.random()}`),
       seed: overflowHistorySeed(),
       agentOptions: { provider: "mock", model: "mock" },

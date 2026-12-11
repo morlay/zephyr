@@ -8,23 +8,28 @@ import { SystemPromptDefault, ToolRegistryDefault } from "@morlay/dsh-agent";
 import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
-import { Sessions } from "@morlay/dsh-session/contract";
-import { SessionStoreDefault } from "@morlay/dsh-session";
-import { provideSessionProjection, provideTokenMeter } from "@morlay/dsh-session/server";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
+import { SessionData, Sessions } from "@morlay/dsh-session/contract";
+import { provideSession, provideSessionProjection, provideTokenMeter } from "@morlay/dsh-session/server";
 import { provideToolOutput } from "../tool-output.provide.ts";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 
 /**
  * 造一条已入账的会话（上游 0.2.3 把「造 + 进账」拆成数据面三步之后的等价写法）。
- * @param sessions - 会话目录面。
+ * @param app - 装配面（目录面与数据面都从它取）。
  * @param id - 会话 id。
  * @returns 已入账的会话。
  */
-function createSession(sessions: Sessions, id: SessionId): Session {
+function createSession(app: App, id: SessionId): Session {
   const header = buildSessionHeader(id);
   const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）：投影折叠读它的 State Map。
+  const session = Session.fromData(
+    new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+    { mode: "create" },
+  );
+  const sessions = app.get(Sessions);
   sessions.enter(session);
   sessions.announce(session);
   return session;
@@ -33,12 +38,14 @@ function createSession(sessions: Sessions, id: SessionId): Session {
 async function boot(): Promise<App> {
   const app = await bootstrapApplication({
     providers: [
+      // 数据面与会话存储同一份清单（`SessionDataDefault`），且必须排在投影注册表之前：
+      // 上游 `SessionProjectionRegistry` 的 `inject` 里就有 `sessionData`（`fromCordis` 按装配期的 store 判）。
+      ...provideSession(),
       ...provideSessionProjection(),
       ...provideTokenMeter(),
 
       SystemPromptDefault,
       ToolRegistryDefault,
-      SessionStoreDefault,
       ...provideToolOutput(),
     ],
     timeoutMs: 20_000,
@@ -55,7 +62,7 @@ describe("tool-output 域", () => {
 
       // 会话身份由真存储铸出来（本包不依赖 `@deepseek-ai/dsh-session` 的品牌工厂）。
       // 上游 0.2.3 把「造会话」拆成数据面三步：`SessionData` → `Session.fromData` → `enter` / `announce`。
-      const session = createSession(app.get(Sessions), SessionId("tool-output-demo"));
+      const session = createSession(app, SessionId("tool-output-demo"));
       const ref = await spill.saveText({
         owner: { sessionId: session.id },
         source: { kind: "session-reference", sessionId: session.id, label: "result" },

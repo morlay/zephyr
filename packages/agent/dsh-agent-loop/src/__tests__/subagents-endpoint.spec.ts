@@ -45,19 +45,21 @@ const ROOT = "/dsh-subagents-endpoint";
 async function boot(): Promise<App> {
   const app = await bootstrapApplication({
     providers: [
+      // 数据面必须先于投影注册表发布：上游 `SessionProjectionRegistry.inject` 里有 `sessionData`
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来——只能靠清单最前。
+      SessionDataDefault,
       ...provideSessionProjection(),
       ...provideTypert(),
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       ...provideApiGateway(),
 
       // 上游 0.2.3 起造会话要经 `ctx.sessionData`（`AgentLoopDefault` 的 `static inject` 里有它）。
-      SessionDataDefault,
       SessionStoreDefault,
       { provide: AppEnv, useValue: createTestingAppEnv({ root: ROOT }) },
       ...provideAgent(),
       // 循环期：要真 agent 工厂。
       ToolExecutorNative,
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: ROOT } },
       FsSandbox,
       WorkingDirectoryDefault,

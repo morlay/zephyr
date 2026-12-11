@@ -9,19 +9,24 @@ import { join } from "node:path";
 
 /**
  * 造一条已入账的会话（上游把「造 + 进账」拆成三步之后的等价写法）。
- * @param sessions - 会话目录面。
+ * @param app - 装配面（目录面与数据面都从它取）。
  * @param id - 会话 id。
  * @param meta - 头信息（本 spec 只用 `cwd`）。
  * @returns 已入账的会话。
  */
 function createSession(
-  sessions: Sessions,
+  app: App,
   id: SessionId,
   meta?: { readonly cwd?: string },
 ): Session {
   const header = buildSessionHeader(id, meta);
   const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）：投影折叠读它的 State Map。
+  const session = Session.fromData(
+    new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+    { mode: "create" },
+  );
+  const sessions = app.get(Sessions);
   sessions.enter(session);
   sessions.announce(session);
   return session;
@@ -29,15 +34,15 @@ function createSession(
 import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
 import { WorkingDirectoryService } from "@deepseek-ai/dsh-working-directory";
 import { SystemPromptDefault } from "../index.ts";
-import { SessionStoreDefault } from "@morlay/dsh-session";
-import { provideSessionProjection } from "@morlay/dsh-session/server";
+import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { Fs } from "@morlay/dsh-fs/contract";
 // 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`），
 // `sessions.create()` 那个便捷入口没了。
 import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
-import { Sessions } from "@morlay/dsh-session/contract";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
+import { SessionData, Sessions } from "@morlay/dsh-session/contract";
 import { WorkingDirectory } from "../contract/index.ts";
 import { WorkingDirectoryDefault } from "../index.ts";
 import { provideWorkingDirectory } from "../server/index.ts";
@@ -65,11 +70,13 @@ async function boot(): Promise<{ app: App; root: string }> {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const app = await bootstrapApplication({
     providers: [
+      // 数据面与会话存储同一份清单（`SessionDataDefault`），且必须排在投影注册表之前：
+      // 上游 `SessionProjectionRegistry` 的 `inject` 里就有 `sessionData`（`fromCordis` 按装配期的 store 判）。
+      ...provideSession(),
       ...provideSessionProjection(),
 
       LocalFs,
       SystemPromptDefault,
-      SessionStoreDefault,
       ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
     ],
     timeoutMs: 10_000,
@@ -89,17 +96,18 @@ describe("working-directory 域", () => {
     const { app, root } = await boot();
     const workingDirectory = app.get(WorkingDirectory);
 
-    const store = app.get(Sessions);
     const project = join(root, "project");
     // 会话身份由存储铸出（不需要造 `Session` 形状）：`meta.cwd` 就是「已提交的目录」。
-    expect(workingDirectory.get(createSession(store, SessionId("project"), { cwd: project }))).toBe(project);
-    expect(workingDirectory.get(createSession(store, SessionId("default")))).toBe(root);
+    expect(workingDirectory.get(createSession(app, SessionId("project"), { cwd: project }))).toBe(project);
+    expect(workingDirectory.get(createSession(app, SessionId("default")))).toBe(root);
   });
 
   test("部署默认必须是绝对路径：相对路径在装配期就失败", async () => {
     await expect(
       bootstrapApplication({
         providers: [
+          // 装配必须先满足投影注册表对 `sessionData` 的 inject（见上一条用例），否则失败原因会变成它。
+          ...provideSession(),
           ...provideSessionProjection(),
 
           LocalFs,

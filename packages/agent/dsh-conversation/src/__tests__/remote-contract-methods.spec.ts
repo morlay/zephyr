@@ -1,5 +1,6 @@
 // **本包契约 vs 本包上游**：本包每个 `@RemoteGroup({ name })` 契约的方法集，必须与上游同名组的 `@Remote`
-// 方法集**逐字相等**（本包：`fileReferences` / `sessionReferenceResolver` / `sessionStatus` / `toolResults`）。
+// 方法集**逐字相等**（本包：`fileReferences` / `sessionReferenceResolver` / `sessionStatus` / `sidechat` /
+// `toolResults`）。
 //
 // 基准是**上游 codegen 产物**（`<上游包>/lib/typert.remote-client.ts` 的 `TYPERT_REMOTE.descriptors`），不是类型：
 // `@Remote` 是运行期标记（`mark()` 往原型上写 `remote-methods`，见
@@ -13,9 +14,10 @@
 // **本包只判本包**：只读本包 `src/**` 与下面列出的那几份上游产物，**不扫 `packages/**`**——别的包的契约
 // 与上游对不上，由那个包自己红（`devpackages/devkit/.agents/adrs/20261202-跨包判据归audit不归包内用例.md`）。
 //
-// 四份产物逐一对应本包四个端点契约的真源（`src/endpoint/*.ts` 的 `@generated … from` 那一行）：
+// 五份产物逐一对应本包五个端点契约的真源（`src/endpoint/*.ts` 的 `@generated … from` 那一行）：
 // `toolResults` ← `client/ui-trajectory`、`sessionStatus` ← `client/ui-session-status`、
-// `sessionReferenceResolver` ← `context/session-reference`、`fileReferences` ← `context/file-reference`
+// `sessionReferenceResolver` ← `context/session-reference`、`sidechat` ← `experimental/client-ui-sidechat`、
+// `fileReferences` ← `context/file-reference`
 // （上游 0.2.3 把 `fileReferences` 从 `api/session-controller` 挪到了 file-reference 包）。
 // 漏列一份，那一组就会两边都空、双向比对假绿。
 import { dirname, join } from "node:path";
@@ -53,6 +55,7 @@ const UPSTREAM_PRODUCTS = [
   productOf("client/ui-session-status"), // `sessionStatus` 组（`@deepseek-ai/dsh-client-ui-session-status`）
   productOf("context/session-reference"), // `sessionReferenceResolver` 组（`@deepseek-ai/dsh-session-reference`）
   productOf("context/file-reference"), // `fileReferences` 组（`@deepseek-ai/dsh-file-reference`）
+  productOf("experimental/client-ui-sidechat"), // `sidechat` 组（`@deepseek-ai/dsh-client-ui-sidechat` 的宿主半）
 ];
 
 /** 本包的一次扫描（同一个文件里的用例共用：`test` 在同一个文件里串行跑，只求值一次）。 */

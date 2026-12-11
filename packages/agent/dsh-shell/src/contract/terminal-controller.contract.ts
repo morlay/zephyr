@@ -3,7 +3,7 @@
 
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { AgentTerminal, AgentTerminalRequest } from "@deepseek-ai/dsh-api-terminal-controller/src/agent.ts";
-import type { TerminalCreateRequest, TerminalEnvironment, TerminalFrame, TerminalInput, TerminalRetentionFrame, TerminalScreenPage, TerminalScreenRequest, TerminalShell, WebTerminalId, WebTerminalInfo } from "@deepseek-ai/dsh-api-terminal-controller/types";
+import type { TerminalCreateRequest, TerminalEnvironment, TerminalFrame, TerminalHandBackOutcome, TerminalInput, TerminalRetentionFrame, TerminalScreenPage, TerminalScreenRequest, TerminalShell, WebTerminalId, WebTerminalInfo } from "@deepseek-ai/dsh-api-terminal-controller/types";
 import type { RemoteStream } from "@deepseek-ai/dsh-typert-protocol/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
@@ -21,6 +21,7 @@ export abstract class TerminalController {
   abstract retain(sessionId: SessionId, id: WebTerminalId, signal: AbortSignal): AsyncIterable<TerminalRetentionFrame>;
   abstract attach(agent: Agent, id: WebTerminalId, signal: AbortSignal): RemoteStream<TerminalFrame, TerminalInput>;
   abstract rename(agent: Agent, id: WebTerminalId, title: string): void;
+  abstract handBack(agent: Agent, id: WebTerminalId, confirmed: boolean): Promise<TerminalHandBackOutcome>;
   abstract close(agent: Agent, id: WebTerminalId): Promise<void>;
 }
 

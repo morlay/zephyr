@@ -18,6 +18,7 @@ import {
 import { Fs } from "@morlay/dsh-fs/contract";
 import { providePtc } from "@morlay/dsh-ptc";
 import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Subprocess } from "@morlay/dsh-subprocess/contract";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
@@ -31,6 +32,9 @@ async function boot(): Promise<App> {
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const app = await bootstrapApplication({
     providers: [
+      // 数据面（`sessionData`）排第一条：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架看不到。
+      SessionDataDefault,
       ...provideSessionProjection(),
 
       ...provideSubprocess(),

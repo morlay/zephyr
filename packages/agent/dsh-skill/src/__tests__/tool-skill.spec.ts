@@ -18,7 +18,7 @@ import { AgentDirectoryDefault } from "@morlay/dsh-agent";
 import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { Fs } from "@morlay/dsh-fs/contract";
-import { provideSessionProjection } from "@morlay/dsh-session/server";
+import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { SkillDefault } from "@morlay/dsh-skill";
 import { ToolSkill } from "@morlay/dsh-skill/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
@@ -51,6 +51,9 @@ async function boot(): Promise<App> {
       // `session-skill-catalog.spec.ts`（装真 `provideSkill()`）。
       // 顺序即装配顺序：适配行（`Skills` / `Tools` / `SystemPrompt` / `Agents`）
       // 的契约面在它们自己的 onInit 之后才就位，工具行要排在它们后面。
+      // 数据面（`sessionData`）必须在投影注册表之前发布：上游 `SessionProjectionRegistry` 的 `inject`
+      // 里就有它（`fromCordis` 按装配期 store 判），而适配行这条边框架排不出来——只能靠清单最前。
+      ...provideSession(),
       ...provideSessionProjection(),
       LocalFs,
       SkillDefault,

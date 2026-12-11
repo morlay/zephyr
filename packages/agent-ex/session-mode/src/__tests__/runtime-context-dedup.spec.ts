@@ -102,7 +102,7 @@ async function mountRuntime(): Promise<Runtime> {
     order: 10,
     text: () => policy,
   });
-  const created = await ctx.agentLoop.createAgent(ctx, {
+  const created = await ctx.agents.create({
     sessionId: SessionId(`runtime-context-dedup-${String(Date.now())}`),
     agentOptions: { provider: "mock", model: "mock" },
   });

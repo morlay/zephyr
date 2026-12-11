@@ -8,7 +8,7 @@
 import { readFile, readdir, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/contract";
-import type { ProjectionCheckpoint, StorageRepository } from "@morlay/session-rdb/contract";
+import type { CheckpointRows, StorageRepository } from "@morlay/session-rdb/contract";
 import { isRecord, recordView } from "../data/record.ts";
 import {
   PROJCACHE_COMPATIBLE_VERSIONS,
@@ -20,7 +20,7 @@ import { isProjectionCheckpoint } from "./checkpoint-shape.ts";
 
 interface ImportedProjcache {
   sessionId: SessionId;
-  rows: ProjectionCheckpoint;
+  rows: CheckpointRows;
 }
 
 export interface StoragesImportResult {
@@ -55,7 +55,7 @@ export const PROJCACHE_UNIT_VERSIONS: ReadonlySet<number> = new Set([
 /** 导入件的归档后缀（整棵 `storages/` 改名成 `<dshHome>/storages.imported`）。 */
 const ARCHIVE_SUFFIX = ".imported";
 
-function checkpointOf(record: Record<string, unknown>, what: string): ProjectionCheckpoint {
+function checkpointOf(record: Record<string, unknown>, what: string): CheckpointRows {
   const rows = record["rows"] ?? {};
   if (!isProjectionCheckpoint(rows)) {
     throw new Error(`session-rdb: ${what} 的投影检查点不是「键 → 行对象」`);

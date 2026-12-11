@@ -196,7 +196,7 @@ export const DOMAINS: readonly DomainEntry[] = [
   // 所以这里不产 brand 文件。
   { upstream: "@deepseek-ai/dsh-compaction", owner: "@morlay/dsh-compaction", noBrand: true },
   { upstream: "@deepseek-ai/dsh-compaction-tool-result-pruner", owner: "@morlay/dsh-compaction" },
-  // @morlay/dsh-conversation —— 15 个上游包
+  // @morlay/dsh-conversation —— 16 个上游包
   //
   // **一条都不裁剪**：`contextServices` 有什么产什么。
   { upstream: "@deepseek-ai/dsh-client-ui-chat", owner: "@morlay/dsh-conversation" },
@@ -207,6 +207,10 @@ export const DOMAINS: readonly DomainEntry[] = [
   { upstream: "@deepseek-ai/dsh-client-ui-session", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session-status", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview", owner: "@morlay/dsh-conversation" },
+  // 实验包：**两半都归这个域**。client 半是浏览器行的来源（`src/ui/sidechat.provide.ts`），
+  // 宿主半是 `sidechat` 这个 Remote 命名空间的实现（`src/server/sidechat.endpoint.ts`）。
+  // 上游一个包同时给两面（`sidechat` 这一个 host 服务 + `./remote` 面），所以只写一条、不写 `faces`。
+  { upstream: "@deepseek-ai/dsh-client-ui-sidechat", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-tool", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-trajectory", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-workspace", owner: "@morlay/dsh-conversation" },

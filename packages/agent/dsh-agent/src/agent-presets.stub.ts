@@ -153,6 +153,17 @@ export class AgentPresetsStub extends AgentPresets {
   }
 
   /**
+   * 浏览器 roster 面读的「这个 agent 组成哪份 preset」（remote 方法 `agentPresets/composed`）。
+   *
+   * 与上游同一口径：取链上下文的 `composedPreset`，空则答 `null`（wire 的「没有」是 `null`，不是 `undefined`）。
+   * @param agent - 目标 agent。
+   * @returns preset id。
+   */
+  async remoteComposedPreset(agent: Parameters<AgentPresets["remoteComposedPreset"]>[0]) {
+    return this.composedPreset(agent.ctx) ?? null;
+  }
+
+  /**
    * 子链继承哪份 preset（上游 `applyChildComposition` 用）。
    * @param _ctx - 子链 ctx。
    * @param _parent - 父链 ctx。

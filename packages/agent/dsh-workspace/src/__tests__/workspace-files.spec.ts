@@ -6,14 +6,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FsSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
-import { SessionStoreDefault } from "@morlay/dsh-session";
-import { Sessions, SessionId } from "@morlay/dsh-session/contract";
+import { sessionDataBindingOf } from "@morlay/dsh-session";
+import { SessionData, Sessions, SessionId } from "@morlay/dsh-session/contract";
 // 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`）：
 // `sessions.create()` / `prepare()` 那个便捷入口没了。
 import { buildSessionHeader, checkSessionLog, SessionLogOffset } from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
-import { provideSessionProjection } from "@morlay/dsh-session/server";
+import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
@@ -52,17 +52,20 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
   await writeFile(join(root, "b.md"), "# b\n", "utf8");
   const app = await bootstrapApplication({
     providers: [
+      // 数据面与会话存储同一份清单（`SessionDataDefault`），**第一条**：上游 `SessionProjectionRegistry` 的
+      // `inject` 里就有 `sessionData`（`fromCordis` 按装配期 store 判），而它的行可能被别的行按
+      // `sessionProjections` 依赖提到前面——排在清单最前才保证 `sessionData` 先发布。
+      ...provideSession(),
       ...provideTypert(),
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       ...provideApiGateway(),
-      ...provideSessionProjection(),
 
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       SessionPersistenceDefault,
       { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: root } },
       FsSandbox,
       // 真会话存储：会话的 header.cwd 指向这次用例的目录，作用域解析把它当 workspace 根。
-      SessionStoreDefault,
+      ...provideSessionProjection(),
       // 两行：适配行装上游 `WorkspaceFiles`，端点行继承契约把它注册到 wire 上。
       WorkspaceFilesDefault,
       WorkspaceFilesEndpointRow,
@@ -75,7 +78,11 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
   const sessions = app.get(Sessions);
   const header = buildSessionHeader(SessionId(SESSION), { cwd: root });
   const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
-  const session = Session.fromData(new ArraySessionData(log), { mode: "create" });
+  // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）：投影折叠读它的 State Map。
+  const session = Session.fromData(
+    new ArraySessionData(log, sessionDataBindingOf(app.get(SessionData))),
+    { mode: "create" },
+  );
   sessions.enter(session);
   sessions.announce(session);
   return { handlers: app.get(RemoteHandlers), root };

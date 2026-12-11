@@ -6,8 +6,23 @@
 //
 // 压缩段的起点（`baseSeq`）不再能交给 Session：窗口构造随那个参数一起下线，重做记在
 // `packages/agent/.agents/debts/` 的 `foldSurface`/baseSeq 那条债里；调用方传**压缩点之后**的日志。
-import { ArraySessionData, Session, checkSessionLog } from "@morlay/dsh-session";
-import type { Sessions, SessionEvent, SessionHeader, SessionLogOffset } from "@morlay/dsh-session/contract";
+//
+// 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起：投影折叠读的是绑定服务的 State Map）。有已挂载的那份
+// 就交进来（`sessionData`），没有就绑能力层那格不 serve 状态的（回放校验用不到投影）。
+import {
+  ArraySessionData,
+  Session,
+  checkSessionLog,
+  detachedSessionDataBinding,
+  sessionDataBindingOf,
+} from "@morlay/dsh-session";
+import type {
+  SessionData,
+  Sessions,
+  SessionEvent,
+  SessionHeader,
+  SessionLogOffset,
+} from "@morlay/dsh-session/contract";
 
 /**
  * 造一个 detached 会话。
@@ -16,6 +31,7 @@ import type { Sessions, SessionEvent, SessionHeader, SessionLogOffset } from "@m
  * @param inheritedEventCount - 继承切点（继承自父会话的事件数）。
  * @param projections - 消息投影解释器（store 登记的那一份，`ctx.sessions.messageProjections`）；
  *   省略时不要投影——日志里有需要投影的事件（如 `image/offload`）会在构造时被拒。
+ * @param sessionData - 数据要绑的数据面服务（`ctx.sessionData`）；省略时绑一格不 serve 状态的。
  * @returns 只读会话（未进 `sessions` 目录）。
  */
 export function detachedSessionOf(
@@ -23,9 +39,13 @@ export function detachedSessionOf(
   events: readonly SessionEvent[],
   inheritedEventCount: SessionLogOffset,
   projections?: Sessions["messageProjections"],
+  sessionData?: SessionData,
 ): Session {
   const log = checkSessionLog(header.id, header, events, inheritedEventCount, "detached");
-  return Session.fromData(new ArraySessionData(log), {
+  const binding = sessionData === undefined
+    ? detachedSessionDataBinding()
+    : sessionDataBindingOf(sessionData);
+  return Session.fromData(new ArraySessionData(log, binding), {
     mode: "create",
     ...(projections === undefined ? {} : { projections }),
   });

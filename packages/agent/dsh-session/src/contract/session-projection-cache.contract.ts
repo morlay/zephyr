@@ -2,18 +2,16 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SessionProjectionCache as SessionProjectionCacheService } from "@deepseek-ai/dsh-session-projection-cache";
-import type { ProjectionKeySelection, ProjectionSnapshot } from "@deepseek-ai/dsh-session-projection";
 import type { Config } from "@deepseek-ai/dsh-session-projection-cache";
-import type { SessionEvent, SessionHeader, SessionLogOffset } from "@deepseek-ai/dsh-session/types";
+import type { CachedSnapshotOptions, CheckpointRows } from "@deepseek-ai/dsh-session-projection-cache/src/index.ts";
+import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionProjectionCache" })
 export abstract class SessionProjectionCache {
   abstract readonly config: Config;
-  abstract cachedSnapshot(meta: SessionHeader, keys?: ProjectionKeySelection): ProjectionSnapshot | undefined;
-  abstract cachedPredecessorTitle(meta: SessionHeader): ProjectionSnapshot | undefined;
-  abstract hydratePrepared(...args: Parameters<SessionProjectionCacheService["hydratePrepared"]>): ReturnType<SessionProjectionCacheService["hydratePrepared"]>;
+  abstract checkpointRowsFor(...args: Parameters<SessionProjectionCacheService["checkpointRowsFor"]>): ReturnType<SessionProjectionCacheService["checkpointRowsFor"]>;
+  abstract checkpointRowsForHeader(header: SessionHeader, options?: CachedSnapshotOptions): CheckpointRows | undefined;
   abstract write(...args: Parameters<SessionProjectionCacheService["write"]>): ReturnType<SessionProjectionCacheService["write"]>;
-  abstract coldSnapshot(meta: SessionHeader, inheritedEventCount: SessionLogOffset, events: readonly SessionEvent[]): ProjectionSnapshot;
 }
 

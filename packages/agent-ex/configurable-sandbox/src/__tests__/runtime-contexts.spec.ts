@@ -12,10 +12,11 @@ import {
   SandboxRulesDefault,
   SandboxRuntimeContexts,
 } from "@morlay/configurable-sandbox";
-import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { bootstrapApplication, without, type App } from "@morlay/zephyr";
 import { SessionData } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { Session } from "@morlay/dsh-session";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSession } from "@morlay/dsh-session/server";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -79,7 +80,8 @@ async function boot(): Promise<App> {
   const rules = `access = ["rw /tmp/extra"]`;
   const app = await bootstrapApplication({
     providers: [
-      ...provideSession(),
+      // `policyOf()` 自带数据面（投影注册表要它）：这里剔掉重复的那一条，否则同名服务注册两次会抛。
+      ...provideSession(without(SessionDataDefault)),
       { provide: AppEnv, useValue: createTestingAppEnv({ root: workspaceRoot }) },
       fakeSandboxFileOf(rules),
       SandboxRulesDefault,

@@ -46,8 +46,10 @@ export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlu
   private readonly fileDrag = inject(FileDragClient);
 
   override async onInit(ctx: Context): Promise<void> {
-    // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`office` / `excel` 两档上限）：没通道时给"未配置"。
-    await this.mount(ctx, fixedSyncedConfig(["office", "excel"]), {
+    // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步：`office` / `excel` 两档上限，加上 0.3.0 新增的
+    // `newFilePreview`（右栏「新文件预览」开关，默认关；上游 `registerSource` 直接对它 `subscribe`，
+    // 不给通道就是拿 `undefined` 订阅、装配期崩）。没通道时三格都给「未配置」。
+    await this.mount(ctx, fixedSyncedConfig(["office", "excel", "newFilePreview"]), {
       slots: this.slots,
       locale: this.locale,
       remote: this.remote,

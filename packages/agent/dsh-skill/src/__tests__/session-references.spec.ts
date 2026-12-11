@@ -19,6 +19,7 @@ import { provideCommand } from "@morlay/dsh-command/server";
 import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSkill } from "@morlay/dsh-skill/server";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideStorage } from "@morlay/dsh-storage";
@@ -27,7 +28,7 @@ import { provideUpload } from "@morlay/dsh-upload/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
-import { bootstrapApplication, Injectable, type App, configure } from "@morlay/zephyr";
+import { bootstrapApplication, Injectable, type App, configure, without } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
 import {
   provideApiGateway,
@@ -71,6 +72,10 @@ async function boot(
   const app = await bootstrapApplication({
     providers: [
       // 装配顺序 = 依赖顺序（适配行的契约面在它自己的 mount 之后才绑上）。
+      // 数据面（`sessionData`）排**第一条**：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架排不出来——
+      // 拓扑序会按 `sessionProjections` 把投影行提到别处去，只有清单最前能保证先发布。
+      SessionDataDefault,
       ...provideTypert(),
       // 准入：装**真**的上游行。本 spec 的 peer 是 `Connection.browserPeer`（owner 身份），
       // 上游对 owner 不做策略判定——真行在这里就是「全放行」，不需要替身。
@@ -89,8 +94,8 @@ async function boot(
       ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
       SessionPersistenceDefault,
       // 三份 root（store / 投影 / 查询）由 `provideSessionRemote()` 自带（含 `provideSessionQuerySqlite()`），
-      // 不能再并列一份——同名服务注册两次会直接抛。
-      ...provideSessionRemote(),
+      // 不能再并列一份——同名服务注册两次会直接抛。数据面已在清单最前单列（见上），这里把它剔掉。
+      ...provideSessionRemote(without(SessionDataDefault)),
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provideSubprocess(),
       SandboxDefault,
@@ -102,7 +107,7 @@ async function boot(
 
       ToolExecutorNative,
 
-      { provide: AgentLoopDefault, config: { agents: [] } },
+      AgentLoopDefault,
       ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
       ...provideWorkspace(),
       ...provideSkill(),

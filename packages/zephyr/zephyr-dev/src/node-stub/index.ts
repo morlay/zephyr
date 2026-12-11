@@ -57,3 +57,87 @@ export const pipeline = (...args: unknown[]): void => {
   if (typeof done === "function") Reflect.apply(done, undefined, []);
 };
 export const promises = {};
+// `node:path` 的替身：`NODE_BUILTIN` 把**全部** node 内置都指到这一份，所以 client 图里只要有人写了
+// `import { join } from "node:path"`（本仓的 `AppEnv` 契约就写了），缺成员就是页面白屏 +
+// `does not provide an export named 'join'`。给最小合理实现而不是 `undefined`：真被调用时拼出的路径
+// 形状对得上（不做规范化），比返回 `undefined` 拼出 "undefined" 好定位。
+
+/** 路径分隔符（替身：浏览器里只有 POSIX 形态）。 */
+export const sep = "/";
+
+/**
+ * 拼路径（替身：不过滤 `.` / `..`，也不规范化）。
+ * @param parts - 路径片段。
+ * @returns 以 `/` 连接的字符串。
+ */
+export function join(...parts: readonly string[]): string {
+  return parts.filter((part) => part !== "").join("/");
+}
+
+/**
+ * 解析成绝对路径（替身：与 {@link join} 同义）。
+ * @param parts - 路径片段。
+ * @returns 以 `/` 连接的字符串。
+ */
+export function resolve(...parts: readonly string[]): string {
+  return join(...parts);
+}
+
+/**
+ * 规范化（替身：原样返回，不做 `.` / `..` 折叠）。
+ * @param value - 路径。
+ * @returns 同一条路径。
+ */
+export function normalize(value: string): string {
+  return value;
+}
+
+/**
+ * 目录部分（替身：只认最后一个 `/`）。
+ * @param value - 路径。
+ * @returns 目录部分，没有则 `.`。
+ */
+export function dirname(value: string): string {
+  const index = value.lastIndexOf("/");
+  return index <= 0 ? "." : value.slice(0, index);
+}
+
+/**
+ * 最后一段（替身：只认 `/`）。
+ * @param value - 路径。
+ * @returns 最后一段。
+ */
+export function basename(value: string): string {
+  const index = value.lastIndexOf("/");
+  return index === -1 ? value : value.slice(index + 1);
+}
+
+/**
+ * 扩展名（替身：只认最后一段的第一个 `.`）。
+ * @param value - 路径。
+ * @returns 扩展名（含点），没有则空串。
+ */
+export function extname(value: string): string {
+  const base = basename(value);
+  const index = base.lastIndexOf(".");
+  return index <= 0 ? "" : base.slice(index);
+}
+
+/**
+ * 相对路径（替身：直接给目标）。
+ * @param _from - 起点（替身不用）。
+ * @param to - 目标。
+ * @returns 目标路径。
+ */
+export function relative(_from: string, to: string): string {
+  return to;
+}
+
+/**
+ * 是不是绝对路径（替身：只看首字符）。
+ * @param value - 路径。
+ * @returns 是否以 `/` 开头。
+ */
+export function isAbsolute(value: string): boolean {
+  return value.startsWith("/");
+}

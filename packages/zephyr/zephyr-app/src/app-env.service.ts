@@ -11,10 +11,10 @@
 import { Injectable } from "@morlay/zephyr";
 import { join } from "node:path";
 import { type AppEnvValues } from "@morlay/zephyr-app/contract";
-import { AppEnv } from "@morlay/zephyr-app/contract";
+import { AppEnvBase } from "./app-env.base.ts";
 
 @Injectable()
-export class AppEnvDefault extends AppEnv {
+export class AppEnvDefault extends AppEnvBase {
   /**
    * 比契约更窄：**本类的 `values` 一定带 `defaultWorkingDirectory`**（构造里必然填，缺省 cwd）。
    *

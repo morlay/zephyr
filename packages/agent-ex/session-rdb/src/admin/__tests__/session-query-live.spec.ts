@@ -62,6 +62,7 @@ describe("live 会话的读面", () => {
 
     using observation = await query.observeSession(id);
     expect(observation.source).toBe("live");
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observation.events.filter(isInterruptedCloser)).toEqual([]);
     // cursor 是最后一条**库里**事件的 seq：合成 closer 不进切面，也不抬 cursor。
     expect(observation.cursor).toBe(stored.at(-1)?.seq ?? -1);
@@ -85,7 +86,9 @@ describe("live 会话的读面", () => {
 
     using observation = await query.observeSession(SessionId("cold-open-turn"));
     expect(observation.source).toBe("prepared");
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(isInterruptedCloser(observation.events.at(-1)!)).toBe(true);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observation.cursor).toBe(observation.events.at(-1)?.seq);
     expect(observation.cursor).toBeGreaterThan(stored.at(-1)?.seq ?? -1);
   });
@@ -110,6 +113,7 @@ describe("含消息投影事件的会话", () => {
     const query = harness.app.get(SessionQuery);
     // 观测切面要折投影：没有解释器时 `Session.create` 在这里抛「requires a message projection」。
     using observation = await query.observeSession(id);
+    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
     expect(observation.events).toHaveLength(7);
     expect(observation.projections).toBeDefined();
   });

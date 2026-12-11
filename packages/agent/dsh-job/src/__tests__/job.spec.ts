@@ -13,6 +13,7 @@ import {
 } from "@morlay/dsh-agent";
 import { Jobs } from "@morlay/dsh-job/contract";
 import { provideJob } from "@morlay/dsh-job/server";
+import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App, type Context } from "@morlay/zephyr";
 import { provideTypert, provideApiGateway } from "@morlay/zephyr-app";
@@ -48,6 +49,9 @@ async function boot(): Promise<App> {
       ...provideTypert(),
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       ...provideApiGateway(),
+      // 数据面（`sessionData`）排第一条：上游 `SessionProjectionRegistry.inject` 里就有它
+      // （`fromCordis` 按装配期 store 判），而适配行这条依赖边框架看不到。
+      SessionDataDefault,
       // 上游 `system-prompt` 的 `[Service.init]` 里要 `sessionProjections.register(...)`（0.2.3 起）：
       // 投影注册表是它的显式依赖。
       ...provideSessionProjection(),

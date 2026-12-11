@@ -2,7 +2,7 @@ diff --git a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts b/packages/ptc-
 index d350e27a0a..eb7214619e 100644
 --- a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
 +++ b/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
-@@ -20,6 +20,25 @@ import { readProgramResult, PROGRAM_PROTOCOL_VERSION, type ProgramBootData, type
+@@ -20,7 +20,26 @@ import { readProgramResult, PROGRAM_PROTOCOL_VERSION, type ProgramBootData, type
  
  const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
  
@@ -27,6 +27,7 @@ index d350e27a0a..eb7214619e 100644
 +
  interface Evaluation {
    settled: boolean
+   controller: AbortController
    completion: Promise<ReturnType<typeof readProgramResult>> | undefined
 @@ -281,7 +300,9 @@ export class ProgramWorker {
      if (this.closed) return

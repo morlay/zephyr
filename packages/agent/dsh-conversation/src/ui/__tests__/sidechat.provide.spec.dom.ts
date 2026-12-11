@@ -21,7 +21,8 @@ import {
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
-import { SessionController } from "@morlay/dsh-conversation/contract";
+import { ConversationClient, SessionController, UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
+import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiConversation } from "../conversation/conversation.token.ts";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
@@ -58,6 +59,33 @@ async function mount() {
       {
         provide: SessionController,
         useValue: { list: { getSnapshot: () => ({ byId: {} }) }, fork: async () => ({}) },
+      },
+      // 0.3.0 起上游这一行还要工作区列表面、工作区界面面与输入区面（归档判断、打开父会话、搬草稿）：
+      // 本 spec 判的是注册面，三处都只给装配期够用的替身，回调本身不在这里跑。
+      {
+        provide: WorkspacesClient,
+        useValue: {
+          list: { getSnapshot: () => ({ archivedSessionIds: [] }), subscribe: () => () => {} },
+        },
+      },
+      {
+        provide: UiWorkspaceClient,
+        useValue: { openSession: () => {}, unarchiveSession: async () => {} },
+      },
+      // 控制器的形状要**真**：本行装配时按名字取它，判据见 `conversationControllerOf`（契约成员之外还读
+      // `fileUploads` 与 `createDrafts`——缺了它们下游拿到的是 `undefined` 当 observable 源用）。
+      {
+        provide: ConversationClient,
+        useValue: {
+          input: { for: () => ({}) },
+          blocks: {},
+          send: async () => {},
+          updateQueue: async () => {},
+          cancel: async () => {},
+          loadOlder: async () => {},
+          fileUploads: { getSnapshot: () => ({}), subscribe: () => () => {} },
+          createDrafts: () => [],
+        },
       },
       // 子会话资源打开时才用（本 spec 不解地址）：只要 `binding()` 给得出折叠开关就够。
       {
