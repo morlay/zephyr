@@ -1,6 +1,6 @@
 {
   "name": "@morlay/session-rdb",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "private": false,
   "description": "会话的 RDB 持久化、分支数据面与就地编辑编排（宿主半）：替换官方 jsonl 落盘，提供 rewind / retry / fork 与编辑 / 撤回的编排面。",
   "files": [
@@ -65,7 +65,6 @@
     "fflate": "^0.8.2"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-client-ui-chat": "workspace:^",
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
     "@deepseek-ai/dsh-llm": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
@@ -90,7 +89,6 @@
     "vitest": "5.x"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-chat": "workspace:^",
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
     "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",

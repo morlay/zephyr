@@ -37,8 +37,16 @@ export interface ReplayableContentBlock {
  * @returns prompt 的内容数组。
  * @throws 带附件（重放不了）或出现非用户块（上游违约）。
  */
-export function toPromptParts(content: readonly ReplayableContentBlock[]): PromptContentPart[] {
-  return content.map((block) => {
+export function toPromptParts(content: readonly unknown[]): PromptContentPart[] {
+  return content.map((raw) => {
+    // 入参来自 wire（宿主交回的日志内容）：逐字段判形状，不在这里断言成某个契约块。
+    if (typeof raw !== "object" || raw === null) {
+      throw new Error("用户消息里有不是对象的内容块");
+    }
+    const block: ReplayableContentBlock = {
+      type: typeof Reflect.get(raw, "type") === "string" ? String(Reflect.get(raw, "type")) : "",
+      text: typeof Reflect.get(raw, "text") === "string" ? String(Reflect.get(raw, "text")) : undefined,
+    };
     if (block.type === "text" && block.text !== undefined) return { type: "text", text: block.text };
     if (block.type === "image" || block.type === "file") {
       throw new Error(

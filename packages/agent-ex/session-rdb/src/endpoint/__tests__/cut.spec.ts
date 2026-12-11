@@ -78,6 +78,53 @@ function turn(base: number, number: number): SessionEvent[] {
   ];
 }
 
+describe("cutOf：锚点是本轮的 turn/start（输入已提交、还没有 user/message）", () => {
+  // 真机形态：输入进了 inbox（`agent/inbox/spliced`）、`turn/start` 也写了，但 turn 在 step 之前就结束
+  // （准入失败），所以日志里**没有** `user/message`。上游界面把这条已提交的输入投影成用户消息，
+  // 锚点报的是 `turn/start` 的 seq。
+  function pendingInputLog(): SessionEvent[] {
+    return [
+      ...turn(0, 1), // seq 0..5
+      storedEventOf({
+        type: "agent/inbox/spliced",
+        seq: 6,
+        time: 6,
+        data: { target: "next-turn", start: 0, inserted: [{ content: [{ type: "text", text: "hi" }] }] },
+      }),
+      eventOf("turn/start", 7, { turn: 2 }),
+      storedEventOf({ type: "agent/inbox/spliced", seq: 8, time: 8, data: { target: "next-turn", start: 0, removedCount: 1, inserted: [] } }),
+      eventOf("turn/end", 9, { turn: 2, reason: { kind: "completed" } }),
+    ];
+  }
+
+  test("切点退到前一轮 turn/end 之后，那条已提交的输入随被撤的一段一起丢（不会被重试复活）", () => {
+    const cut = cutOf(pendingInputLog(), 7);
+
+    // 轮首规则：本轮（turn 2）没有更早的用户消息，所以退到 turn 1 的 `turn/end`（seq 5）之后。
+    expect(cut.atSeq).toBe(6);
+    expect(cut.targetSeq).toBe(7);
+    // 重放区间 [6, 7) 里只有那条 inbox 事件：轮结构之外它就属于轮正文之外的那一类，按排除法丢掉。
+    expect(cut.suffix).toEqual([]);
+  });
+
+  test("锚点是本轮那条入队输入（inbox spliced）时同样退到轮首，切点与用 turn/start 当锚点一致", () => {
+    // 上游界面把已提交的输入投影成用户消息，锚点可能是**入队事件自己**的 seq（真机见过 seq 7 这种形态）。
+    const cut = cutOf(pendingInputLog(), 6);
+
+    expect(cut.atSeq).toBe(6);
+    expect(cut.targetSeq).toBe(6);
+    // 入队事件在重放区间 [6, 7) 里，按排除法丢掉：重试时不会再投一次。
+    expect(cut.suffix).toEqual([]);
+  });
+
+  test("锚点既不是用户消息、也不是 turn/start / 入队输入时仍然拒绝", () => {
+    for (const seq of [3, 9]) {
+      expect(() => cutOf(pendingInputLog(), seq)).toThrow(
+        expect.objectContaining({ code: "SESSION_EDIT_TARGET_NOT_FOUND" }),
+      );
+    }
+  });
+});
 describe("cutOf：切点三种形态", () => {
   test("轮内第二条：保留到该消息自身，并补一条 interrupted 闭合（turn 是保留段最后一个 turn/start 的 turn）", () => {
     const cut = cutOf(sessionLog(), 19);

@@ -21,7 +21,7 @@ export const zh = {
   "retry.confirm": "确认重试",
   cancel: "取消",
   "action.failed": "操作失败：会话编辑没有生效，请重试。",
-  "action.failedWith": "操作失败（{code}）：会话编辑没有生效，原因见服务端日志。",
+  "action.failedWith": "操作失败：会话编辑没有生效 —— {reason}",
   // 派生已经成功、只是源会话没归档：不能报成「整个失败」，否则用户会重做一遍、派生出孤儿会话。
   "action.parentArchiveFailed": "新会话已经派生好了，但旧会话没能归档：列表里它还在。",
 } satisfies Record<string, string>;
@@ -51,7 +51,7 @@ export const en = {
   "retry.confirm": "Retry",
   cancel: "Cancel",
   "action.failed": "The edit was not applied. Please try again.",
-  "action.failedWith": "The edit was not applied ({code}). See the server log for the reason.",
+  "action.failedWith": "The edit was not applied: {reason}",
   "action.parentArchiveFailed":
     "The new session was forked, but the old one could not be archived; it is still listed.",
 } satisfies Record<SessionEditorKey, string>;

@@ -81,6 +81,8 @@ const localeStub = {
 // 三个子槽的声明表与 root 宿主的注入面：形状照生产（`ui-chat` / `ui-layout` 给的就是这几格）。
 // chat-node 那一格带 `inject`（上游 `ChatNodeInjected`：三个 hook 工厂）——声明里不写它，宿主就编不过。
 const ROOT_CHILDREN = {
+  // 动作行挂在**上游给独立插件的那一格**（`UserActionOwnerProps` 只交消息身份）。
+  "conversation.chat.user-actions": { kind: "list", scope: "session" },
   "conversation.chat.node": {
     kind: "keyed",
     scope: "session",
@@ -133,7 +135,7 @@ describe("浏览器半的装配面", () => {
     const again = await remoteStub.$mount({ package: "probeGroup" });
     await again();
   });
-  test("装出两条 chat-node 注册与一对 main / sidebar.panellist 注册", async () => {
+  test("装出 user-actions 的一条动作注册与一对 main / sidebar.panellist 注册", async () => {
     const app = await bootstrapApplication({
       providers: [
         ...provideClientRemoteGroups(),
@@ -154,16 +156,16 @@ describe("浏览器半的装配面", () => {
       // 表是按 `SlotMap` 逐格校验的（`kind` / `scope` / 该位置共用的 `inject` 面都在内），
       // 所以这份替身要真的把那三格写对——`as never` 只是把「哪里不对」这件事藏到运行期。
       slots.register({ name: "root", inject: rootInjected, children: ROOT_CHILDREN }, RootHost);
-      await Promise.resolve();
+      // 槽位声明之后再等一拍：`slots.inject` 的贡献在声明出现后才注册（微任务）。
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
 
-      // 覆盖官方那两条：priority -1（lowest renders，我们这份生效）、locale 与行一致、inject 面在场。
-      const nodes = slots.entries("conversation.chat.node");
-      expect(nodes.map((entry) => entry.options.key)).toEqual(["user", "steering"]);
-      for (const entry of nodes) {
-        expect(entry.options.priority).toBe(-1);
-        expect(entry.locale).toBe("chat");
-        expect(typeof entry.inject).toBe("function");
-      }
+      // 动作行只占上游那一格（不再替换 chat-node 渲染）：一条注册、locale 与行一致、inject 面在场。
+      const actions = slots.entries("conversation.chat.user-actions");
+      expect(actions).toHaveLength(1);
+      expect(actions[0]?.locale).toBe("chat");
+      expect(typeof actions[0]?.inject).toBe("function");
+      // 反向：chat-node 的 `user` / `steering` 不再被我们覆盖（渲染归上游）。
+      expect(slots.entries("conversation.chat.node")).toEqual([]);
 
       // nav 行与主面板同一个 id：layout 点 nav 行时要能在 main 里找到这个 key。
       expect(slots.entries("main").map((entry) => entry.options.key)).toEqual(["conversations"]);

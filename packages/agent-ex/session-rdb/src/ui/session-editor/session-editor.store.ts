@@ -22,9 +22,9 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
-import { toPromptParts, type MessageContentBlock } from "./session-editor.prompt-content.ts";
+import { toPromptParts } from "./session-editor.prompt-content.ts";
 import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
-import type { SessionEditorFace } from "./session-editor.face.ts";
+import type { MessageAnchor, SessionEditorFace } from "./session-editor.face.ts";
 import {
   createConversationStore,
   readConversationDraft,
@@ -187,14 +187,9 @@ class SessionEditorController {
   ) {
     this.face = {
       // 重试 = **就地截断到切点** + 重放这条输入（截断与重放是一对，都在 `rewindApplied` 里落定）。
-      retry: (eventSeq, replay) => this.rewindApplied({ eventSeq, replay: [replay] }),
+      retry: (anchor) => this.rewindApplied({ anchor, mode: "retry" }),
       // 撤回 = 截断 + 把原文放回输入框（**不重放**：重放了就等于「改了没生效 + 多一条」）。
-      recall: (texts, eventSeq) =>
-        this.rewindApplied({
-          eventSeq,
-          replay: [],
-          draft: texts.join("\n\n"),
-        }),
+      recall: (anchor) => this.rewindApplied({ anchor, mode: "recall" }),
       // 分叉：单跳（分叉不重放、不归档），走客户端面 `sessions.fork` —— 子会话当场入目录，切过去不跳。
       fork: (atSeq) =>
         this.applied(async () => {
@@ -254,20 +249,32 @@ class SessionEditorController {
    * 调的是**这一组自己的契约实例**（`SessionEditEndpoint` 的客户端行发布 `remote.sessionEdit`），不按名字拼 wire：
    * 名字拼错只会在运行期变成「面不存在」，而注入的令牌错会在装配期就炸。
    *
-   * 交的是 `eventSeq`（消息自身的 seq）**而不是** `atSeq`（切点）：客户端拿不到「本轮第几条用户消息」，
-   * 在浏览器半算切点就会与库里漂（设计：编辑动作的切点与重放）。
-   * @param eventSeq - 这条消息自身的 seq（`node.data.seq`）。
+   * 交的是**消息锚点**（身份优先；没有身份时用消息自身的 seq）**而不是** `atSeq`（切点）：客户端拿不到
+   * 「本轮第几条用户消息」，在浏览器半算切点就会与库里漂（设计：编辑动作的切点与重放）。
+   * @param anchor - 这条消息的锚点（`node.data.messageId`，或 `node.data.seq`）。
    * @throws 失败时抛带码的错误（`SESSION_REWIND_*`），由 {@link rewindApplied} 翻成文案。
    */
-  private async rewindTo(eventSeq: number): Promise<void> {
+  private async rewindTo(
+    anchor: MessageAnchor,
+  ): Promise<{ readonly text?: string; readonly content?: readonly unknown[] }> {
     const result = await this.sessionEdit.rewind({
       sessionId: String(this.sessionId),
-      eventSeq,
+      ...("messageId" in anchor
+        ? { retractedUserMessageId: anchor.messageId }
+        : { eventSeq: anchor.eventSeq }),
     });
     const outcome = recordView(result);
     if (outcome?.["ok"] === false) {
       throw new RewindError(rewindFailureOf(outcome["error"]));
     }
+    // 宿主交回来的那条消息：编辑用它回填、重试用它重放（动作自己也带不了内容）。
+    const retracted = recordView(recordView(outcome?.["value"])?.["retracted"]);
+    const text = retracted?.["text"];
+    const content = retracted?.["content"];
+    return {
+      ...(typeof text === "string" ? { text } : {}),
+      ...(Array.isArray(content) ? { content } : {}),
+    };
   }
 
   /**
@@ -321,14 +328,14 @@ class SessionEditorController {
    * @returns 是否已生效（失败时把可读文案留在 `lastFailure` 上，不吞码）。
    */
   private async rewindApplied(plan: {
-    readonly eventSeq: number;
-    readonly replay: readonly (readonly MessageContentBlock[])[];
-    readonly draft?: string;
+    readonly anchor: MessageAnchor;
+    readonly mode: "retry" | "recall";
   }): Promise<boolean> {
     // 失败**不吞码**：文案进 `lastFailure`（渲染面读它显示），码原样保留给日志与测试。
     return await this.applied(async () => {
+      let retracted: { readonly text?: string; readonly content?: readonly unknown[] } = {};
       try {
-        await this.rewindTo(plan.eventSeq);
+        retracted = await this.rewindTo(plan.anchor);
       } catch (error: unknown) {
         const failure = error instanceof RewindError ? error.failure : rewindFailureOf(error);
         this.failure = failure;
@@ -336,16 +343,63 @@ class SessionEditorController {
         throw error;
       }
       this.failure = undefined;
-      if (plan.draft !== undefined) this.setComposerDraft(String(this.sessionId), plan.draft);
-      for (const content of plan.replay) {
-        await this.sessionFace().prompt({
-          requestId: crypto.randomUUID(),
-          sessionId: this.sessionId,
-          mode: "queue",
-          content: [...toPromptParts(content)],
-        });
+      // 截断已经落定：从这里往后失败**不是**「编辑没生效」，而是「撤回之后的收尾失败」——
+      // 文案必须把这两件事分开说，否则用户会以为日志没动（真机上正是这么误判的：截断其实生效了、
+      // 32 条事件已经软删，界面只说「没有生效」）。
+      try {
+        // 内容由宿主给（动作只带消息身份）：编辑回填它的文本，重试重放它的内容块。
+        if (plan.mode === "recall") {
+          if (retracted.text !== undefined && retracted.text !== "") {
+            this.setComposerDraft(String(this.sessionId), retracted.text);
+          }
+        } else if (retracted.content !== undefined) {
+          // 重放走**上游会话对象自己的投递口**（`sessions.binding(id).session.prompt`）：
+          // 上游 `ui-conversation` 的发送也是这一条（`ISession.prompt(content, mode, signal, requestId)`）。
+          // 不用 `remote.session` 命名空间 —— 那一面只有装了会话域客户端行（`SessionEndpointClient` 的
+          // `$mount`）才存在，dsh 原版没有那一行：真机上就是「截断成功、重放报面没接上」。
+          // 目录畸形（连 binding 都没有）也要落到下面那条**指名**的码上，不能变成通用的 SESSION_REWIND_FAILED。
+          let live;
+          try {
+            live = this.sessions.binding(this.sessionId)?.session;
+          } catch (error: unknown) {
+            throw new RewindError({
+              code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+              message:
+                "会话目录没有 binding 面（装配畸形）：" +
+                (error instanceof Error ? error.message : String(error)),
+            });
+          }
+          if (live === undefined) {
+            throw new RewindError({
+              code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+              message: "会话还没绑定（sessions.binding 没有 session 面），这一条输入没能重新投递",
+            });
+          }
+          const outcome = recordView(
+            await live.prompt(
+              [...toPromptParts(retracted.content)],
+              "queue",
+              new AbortController().signal,
+            ),
+          );
+          // 上游这个口自己带结果封装（`RemoteResult`）：失败体在 `error` 上，原样透出它的码。
+          if (outcome?.["ok"] === false) {
+            throw new RewindError(rewindFailureOf(outcome["error"]));
+          }
+        }
+        await this.refreshAfterRewind();
+      } catch (error: unknown) {
+        const failure = error instanceof RewindError ? error.failure : rewindFailureOf(error);
+        const reason =
+          failure.message !== ""
+            ? failure.message
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        this.failure = { code: failure.code, message: "会话已撤回，但撤回之后的收尾失败：" + reason };
+        this.logger.warn("撤回之后的收尾失败（%s）：%s", failure.code, reason);
+        throw error;
       }
-      await this.refreshAfterRewind();
     });
   }
 

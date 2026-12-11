@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-workspace",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "private": false,
   "description": "工作区与会话的绑定：注册表、目录选择、变更广播，外加浏览器侧的工作区面。",
   "files": [

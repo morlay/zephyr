@@ -7,7 +7,7 @@ import {
   ConversationManagerPageView,
   ConversationManagerPanellistContribution,
 } from "./conversation-manager/conversation-manager.view.tsx";
-import { ChatNodeActionsContribution } from "./session-editor/chat-node-actions.contribution.ts";
+import { UserActionsContribution } from "./session-editor/user-actions.contribution.ts";
 import { SessionEditorLocales } from "./session-editor/locales.ts";
 import { SessionEditorStore } from "./session-editor/session-editor.store.ts";
 import { EmptySessionReaper } from "./empty-session-reaper.ts";
@@ -23,7 +23,7 @@ export const provideBetterSessionUi = provide([
   SessionEditEndpointClient,
   SessionEditorStore,
   EmptySessionReaper,
-  ChatNodeActionsContribution,
+  UserActionsContribution,
   ConversationManagerController,
   ConversationManagerPageView,
   ConversationManagerPanellistContribution,

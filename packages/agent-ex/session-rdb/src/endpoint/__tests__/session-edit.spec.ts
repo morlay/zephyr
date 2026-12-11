@@ -14,7 +14,14 @@ import {
 } from "@morlay/dsh-session/testing";
 import { liveEventsOf } from "@morlay/session-rdb";
 import { RemoteHandlers } from "@morlay/zephyr-app";
-import { errorCodeOfWire, expect, describe, test, valueOfWire } from "@morlay/session-rdb/testing";
+import {
+  errorCodeOfWire,
+  expect,
+  describe,
+  storedEventOf,
+  test,
+  valueOfWire,
+} from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness } from "../../__tests__/support/host.ts";
 
@@ -49,6 +56,83 @@ describe("sessionEdit/rewind", () => {
     expect(events.map((event) => event.seq)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  test("按**消息身份**撤回：上游 rewind 面只给 retractedUserMessageId，宿主自己找出那条消息的 seq", async () => {
+    const { harness, handlers } = await start();
+    await seedTwoTurns(harness, "edit-by-message");
+
+    // 第 2 轮的用户消息（`turnLog(6, 2)` 里那条，id `t2-u1`）。上游 `RewindRequest` 的形状就是这个。
+    const value = valueOfWire<{ keptLength: number }>(
+      await handlers.invoke("sessionEdit/rewind", {
+        request: { sessionId: "edit-by-message", retractedUserMessageId: "t2-u1" },
+      }),
+    );
+
+    // 轮首撤回：退到第 1 轮 `turn/end` 之后（turnLog 第 1 轮是 0..5，所以保留 6 条）。
+    expect(value.keptLength).toBe(6);
+    const events = (
+      await asRdbStore(harness.app.get(SessionPersistence)).load(SessionId("edit-by-message"))
+    ).events;
+    expect(events.map((event) => event.seq)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  test("消息身份不在日志里：SESSION_EDIT_TARGET_NOT_FOUND，一行没动", async () => {
+    const { harness, handlers } = await start();
+    await seedTwoTurns(harness, "edit-by-missing");
+
+    expect(
+      errorCodeOfWire(
+        await handlers.invoke("sessionEdit/rewind", {
+          request: { sessionId: "edit-by-missing", retractedUserMessageId: "nope" },
+        }),
+      ),
+    ).toBe("SESSION_EDIT_TARGET_NOT_FOUND");
+    const events = (
+      await asRdbStore(harness.app.get(SessionPersistence)).load(SessionId("edit-by-missing"))
+    ).events;
+    expect(events).toHaveLength(12);
+  });
+
+  test("消息还没落盘（本轮在 step 之前就结束）：按身份撤回退化为轮首，内容从入队输入里取", async () => {
+    const { harness, handlers } = await start();
+    // 真机形态：第 1 轮正常闭合；第 2 轮只有「输入入队 + turn/start + turn/end(error)」，没有 user/message。
+    const handle = await harness.app.get(SessionPersistence).create(meta("edit-pending"));
+    try {
+      await handle.append([
+        ...turnLog(0, 1),
+        storedEventOf({
+          type: "agent/inbox/spliced",
+          seq: 6,
+          time: 6,
+          data: { target: "next-turn", start: 0, inserted: [{ content: [{ type: "text", text: "还没跑起来的输入" }] }] },
+        }),
+        eventOf("turn/start", 7, { turn: 2 }),
+        eventOf("turn/end", 8, { turn: 2, reason: { kind: "error", error: { message: "boom", code: "UNKNOWN" } } }),
+      ]);
+    } finally {
+      await handle.close();
+    }
+
+    const value = valueOfWire<{ keptLength: number; retracted?: { text: string } }>(
+      await handlers.invoke("sessionEdit/rewind", {
+        request: { sessionId: "edit-pending", retractedUserMessageId: "never-persisted" },
+      }),
+    );
+
+    // 退到第 1 轮 `turn/end` 之后（turnLog 第 1 轮是 0..5）。
+    expect(value.keptLength).toBe(6);
+    // 回填 / 重放要的内容来自那条入队输入（日志里只有这一份）。
+    expect(value.retracted?.text).toBe("还没跑起来的输入");
+  });
+  test("三个锚点同时给或都不给：拒绝（一行不动）", async () => {
+    const { handlers } = await start();
+    expect(
+      errorCodeOfWire(
+        await handlers.invoke("sessionEdit/rewind", {
+          request: { sessionId: "edit-both", atSeq: 1, retractedUserMessageId: "t1-u1" },
+        }),
+      ),
+    ).toBeDefined();
+  });
   test("错误码透传：越界给 SESSION_REWIND_OUT_OF_RANGE，前缀内给 SESSION_REWIND_IN_PREFIX", async () => {
     const { harness, handlers } = await start();
     await seedTwoTurns(harness, "edit-2");

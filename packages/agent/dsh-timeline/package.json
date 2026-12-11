@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-timeline",
-  "version": "0.2.0-alpha.3",
+  "version": "0.2.0-alpha.4",
   "private": false,
   "description": "上游实验包 timeline 的装配行：任务树 / 进度条 / 定时报告（宿主半 + 浏览器半）。",
   "files": [
