@@ -42,7 +42,7 @@
     "@deepseek-ai/dsh-agent-instructions": "workspace:^"
   },
   "engines": {
-    "dsh": ">= 0.3.0-alpha.1 < 0.3.1"
+    "dsh": ">= 0.3.0-rc.1 < 0.3.1"
   },
   "repository": {
     "type": "git",

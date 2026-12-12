@@ -8,6 +8,10 @@ import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 @RemoteGroup({ name: "cuaAccess", loadTypertRemote: () => import("@deepseek-ai/dsh-cua/remote") })
 export class CuaAccessEndpoint {
   @RemoteMethod({ parameters: [] })
+  animationsAvailable(): Promise<boolean> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: [] })
   applicationIcons(): Promise<Record<string, string>> {
     throw new Error("契约类未实现");
   }

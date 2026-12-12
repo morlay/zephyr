@@ -86,6 +86,14 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
   }
 
   /**
+   * 有没有哪一行负责显示操作动画（没有就藏掉那份偏好）。
+   * @returns 能显示动画时为 `true`。
+   */
+  override async animationsAvailable(): Promise<boolean> {
+    return this.face().animationsAvailable();
+  }
+
+  /**
    * 持久 PTC 的当前配置。
    * @returns 开着没有、能不能改。
    */
