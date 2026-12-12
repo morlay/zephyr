@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-dev",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "zephyr 的开发运行时与构建器：前端动态构建 / HMR、后端换树、联邦预编译与产物落盘；在 @morlay/zephyr-app 的运行时之上扩展。",
   "keywords": [

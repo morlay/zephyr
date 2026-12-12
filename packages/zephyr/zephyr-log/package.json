@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-log",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "日志出口的框架层语汇：自己的 LogRecord / LogExporter / LogSink 一行不缺，OTLP 序列化与 sdk-logs 的装配留在实现里。",
   "keywords": [
     "log",

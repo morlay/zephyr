@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-session-persistence",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "会话落盘：自己实现持久化（不转发上游插件），让会话在进程之外可恢复。",
   "files": [

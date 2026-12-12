@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-permission",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "权限三面：权限预设、用户批准、用户提问——决定一次调用能不能放行、要不要问人。",
   "files": [

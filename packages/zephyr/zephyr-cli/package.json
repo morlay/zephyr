@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "zephyr 的命令行：按 zephyr 装配清单注册命令，`dev` 起开发形态、`build` 产出静态面与运行时闭包、`preview` 跑产物；桌面命令由插件包追加。",
   "keywords": [
