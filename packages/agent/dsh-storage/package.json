@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-storage",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "存储 hub 与 domain 契约：后端可换，消费方只认这一个面。",
   "files": [

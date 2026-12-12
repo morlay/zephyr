@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-setting",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "LLM provider 的配置行（pi-ai、DeepSeek API key、API 扩展注册表）与设置面板的浏览器半：装起来就生效。",
   "files": [

@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-sandbox",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "沙箱面：提供者与策略，加上 bash、文件两套受限执行与文件观察策略，给 shell 与 fs 一条共同边界。",
   "files": [

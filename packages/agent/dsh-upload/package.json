@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-upload",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "附件上传面：先给宿主一个只登记解析器的最小实现，真正的上传与解析另排期。",
   "files": [

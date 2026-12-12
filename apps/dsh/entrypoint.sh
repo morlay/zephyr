@@ -5,7 +5,7 @@
 set -eu
 
 REGISTRY="${NPM_REGISTRY:-http://host.docker.internal:7677/}"
-VERSION="${ZEPHYR_VERSION:-0.2.0-alpha.2}"
+VERSION="${ZEPHYR_VERSION:-0.2.0}"
 PROFILE=/dsh/profiles/web
 DSH=/app/node_modules/@deepseek-ai/dsh/lib/bin.js
 # 四个 bundle 一起判：只判一个的话，另一个停在旧版本照样跑旧快照。

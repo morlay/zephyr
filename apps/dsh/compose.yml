@@ -11,10 +11,10 @@ services:
     build:
       context: .
       args:
-        # 与 agent-ex 四个 bundle 的 `engines.dsh`（`>= 0.3.0-alpha.1 < 0.3.1`）对齐：
-        # 落后一个 alpha 时 `dsh plugin add` 直接拒绝安装。
-        DEEPSEEK_HARNESS_VERSION: ${DEEPSEEK_HARNESS_VERSION:-0.3.0-alpha.1}
-        ZEPHYR_VERSION: ${ZEPHYR_VERSION:-0.2.0-alpha.4}
+        # 与 agent-ex 四个 bundle 的 `engines.dsh`（`>= 0.3.0-rc.1 < 0.3.1`）对齐：
+        # 落后一版时 `dsh plugin add` 直接拒绝安装。
+        DEEPSEEK_HARNESS_VERSION: ${DEEPSEEK_HARNESS_VERSION:-0.3.0-rc.1}
+        ZEPHYR_VERSION: ${ZEPHYR_VERSION:-0.2.0}
         NPM_REGISTRY: ${NPM_REGISTRY:-http://host.docker.internal:7677/}
     image: dsh-web
     ports:
@@ -22,7 +22,7 @@ services:
     environment:
       DSH_WEB_PORT: "3000"
       NPM_REGISTRY: "${NPM_REGISTRY:-http://host.docker.internal:7677/}"
-      ZEPHYR_VERSION: "${ZEPHYR_VERSION:-0.2.0-alpha.4}"
+      ZEPHYR_VERSION: "${ZEPHYR_VERSION:-0.2.0}"
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-test}"
     volumes:
       # DSH_HOME 落到宿主机：storages。

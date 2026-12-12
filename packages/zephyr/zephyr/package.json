@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "description": "Typed-safe cordis adapter: class-based DI (@Injectable / inject / EventEmitter) with Context kept internal, plus toCordis() for dsh rows.",
   "keywords": [
     "cordis",
