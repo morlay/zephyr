@@ -711,7 +711,14 @@ export function fromCordis(
       await Promise.all(childFibers.map((fiber) => Promise.resolve(fiber).catch(() => undefined)));
       if (typeof applied === "function") {
         const dispose = (...args: readonly unknown[]): unknown => Reflect.apply(applied, ctx, args);
-        methodOf(ctx, "effect")(dispose);
+        // **必须包一层**：`effect(execute)` 的契约是「立即执行 execute，把它的**返回值**当作撤销登记」
+        // （cordis `fiber.effect`；本层另外两处上游清理也写成 `() => () => …`）。直接把 `dispose`
+        // 交进去等于**当场撤销**这次 mount —— 上游 `apply` 建的注册还在同一 tick 里，撤不撤看不出来，
+        // 但「apply 返回的 disposer 里做的那件事」会立刻发生。真机症状：`client-ui-sidechat` 的
+        // `apply` 返回 `() => { ui.dispose(); disposeRemote() }`，于是 `ctx.remote.$mount` 刚登记的两个
+        // 方法被立刻撤回，`/side` 一敲就是 `this.ctx.remote.sidechat.fork is not a function`
+        // （`remote.sidechat` 这个名字还在：`$mount` 的 namespace 登记不回滚，面上方法却空了）。
+        methodOf(ctx, "effect")(() => dispose);
       }
       const contractName = tokenMetaOf(token).name;
       // 契约面只按**已注册的服务**取：`faceFromStore`（全局 store）与精确同名（`pickFace`）。

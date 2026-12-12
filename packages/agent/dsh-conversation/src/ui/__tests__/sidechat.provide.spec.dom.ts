@@ -7,6 +7,7 @@
 // 右栏行与 tab 注册表用真的：`sidebar.right.pane.tab` 这一族槽位由右栏行**声明**，seat 走 `slots.inject`，
 // 槽位没声明就不会触发 —— 替身右栏会让座位判据永远为 0（那不是本行的错，是夹具的错）。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
+import { propertyOf, RemoteClient } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import {
@@ -135,6 +136,23 @@ describe("旁支会话（/side）的浏览器半", { timeout: 60_000 }, () => {
         slots.entries("sidebar.right.pane.tab.title").length,
         "页签标题座位没注册",
       ).toBeGreaterThan(0);
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  // 真机上那条报错（`this.ctx.remote.sidechat.fork is not a function`）的接缝就在这里：
+  // `/side` 调到的是 `remote.sidechat` 上的方法面，而它由这一行的 `$mount` 登记 —— 注册面全绿也说明不了它存在。
+  test("remote.sidechat 的方法面两个都在", async () => {
+    const { app } = await mount();
+    try {
+      const remote: unknown = app.get(RemoteClient);
+      const face: unknown = propertyOf(remote, "sidechat");
+      expect(face, "remote.sidechat 整个名字都没登记（$mount 没挂上）").toBeDefined();
+      expect(typeof propertyOf(face, "fork"), "remote.sidechat.fork 不是函数：/side 敲下去就是 TypeError").toBe(
+        "function",
+      );
+      expect(typeof propertyOf(face, "archiveUnused"), "remote.sidechat.archiveUnused 不是函数").toBe("function");
     } finally {
       await app.dispose();
     }
