@@ -45,11 +45,11 @@ just dsh up                                    # 构建 + 起（构建由 compos
 永远跳过，容器一直跑旧内容，表现是「修了但真机没变」，而源码、产物、发布线都对。
 
 **版本号答不了「同版本重发」**：本地 registry 允许同版本覆盖发布（`--force-republish`），新旧内容都叫
-`0.2.0-alpha.0`。那时清单与模块的版本都对得上，entrypoint 不会重装；而 `pnpm add` 见 lockfile 命中会
+`0.2.0`。那时清单与模块的版本都对得上，entrypoint 不会重装；而 `pnpm add` 见 lockfile 命中会
 跳过解析、从 store 复用旧 tarball —— **只清 `.pnpm` 不够**。要比内容：
 
 ```sh
-PKG=session-mode; VER=0.2.0-alpha.0
+PKG=session-mode; VER=0.2.0
 curl -s -o /tmp/p.tgz "http://127.0.0.1:7677/@morlay/$PKG/-/$PKG-$VER.tgz"
 tar xzf /tmp/p.tgz -C /tmp && shasum -a 256 /tmp/package/dist/ui.mjs
 docker exec dsh-dsh-web-1 shasum -a 256 "/dsh/profiles/web/node_modules/@morlay/$PKG/dist/ui.mjs"

@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-instruction",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "把仓库里的 agent 指令按字节上限注入系统提示词。",
   "files": [

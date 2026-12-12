@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-use-profile",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "dsh 行入口（bundle 层）：把 @morlay/agent-use 装成 dsh 的 bundle 行。",
   "icon": "./icon.svg",

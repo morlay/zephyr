@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-command",
-  "version": "0.2.0-alpha.4",
+  "version": "0.2.0",
   "private": false,
   "description": "命令注册表与斜杠命令的两半：谁能登记一条命令、模型与用户怎么触发它，各有各的面。",
   "files": [
