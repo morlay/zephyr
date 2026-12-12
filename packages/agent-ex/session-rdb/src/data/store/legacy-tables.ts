@@ -99,15 +99,13 @@ async function countOf(rdb: Database, name: string): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-// 表名转引用：`rdb.dialect.quote` 只认「字母开头的普通标识符」，历史上那几张 `__drizzle_migrations`
-// 这类以 `_` 开头的名字会被它当非法标识符拒掉（真机副本上就栽在这里）。这几张是**写死的历史表名**
-// （没有注入面），所以退回手写双引号 + 转义；其余名字照旧走方言（PG 上带 schema 前缀）。
 function tableRef(rdb: Database, name: string): string {
-  try {
-    return rdb.dialect.quote(name);
-  } catch {
-    return '"' + name.replaceAll('"', '""') + '"';
-  }
+  const { dialect, schema } = rdb;
+  if (/^[a-z][a-z0-9_]*$/u.test(name)) return dialect.tableName(name, schema);
+
+  // __drizzle_migrations 和从库里枚举到的非标准 u_* 名不符合方言命名规则，只对表名另做转义。
+  const quoted = '"' + name.replaceAll('"', '""') + '"';
+  return schema === undefined ? quoted : `${dialect.quote(schema)}.${quoted}`;
 }
 
 // 域记录数（新形状）：**每个域一张表各一项**（`unit_globals` 按 unit 分项 + 每张 `u_<unit>_<table>`），
