@@ -5,7 +5,7 @@
 // 为什么从源码读而不是从 typert 产物：产物的 `typeSymbol` 对内联类型只有
 // `#terminal/attach:result` 这种字符串（拿不到形状），源码的 `returnType` 是真类型，
 // `AbortSignal` 与泛型自然就对。
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import {
   fieldNodes,
@@ -504,6 +504,36 @@ async function sourceFiles(dir: string): Promise<string[]> {
   return found.sort();
 }
 
+/** 一棵目录树里最新源文件的 mtime（毫秒）；空目录或读不到时 0。 */
+async function latestMtimeOf(dir: string): Promise<number> {
+  let latest = 0;
+  for (const file of await sourceFiles(dir)) {
+    const info = await stat(file).catch(() => undefined);
+    if (info !== undefined && info.mtimeMs > latest) latest = info.mtimeMs;
+  }
+  return latest;
+}
+
+/**
+ * 声明树镜像比上游源码旧吗——判据只看 mtime：镜像 `src/**` 里最新的文件**早于**上游该包 `src/**`
+ * 里最新的源文件，就是旧的。
+ *
+ * 为什么这条必须有：`git reset --hard` 只写变化的文件，「同步到新版本」因此一定表现为「源码比镜像新」。
+ * 少了它，同步后忘了重建声明树时，契约面会**静默**按上一版声明投影，而 endpoint 面走 typert 产物、
+ * 反而是新的——症状是上游新增的 `@Remote` 方法只有端点有、契约没有（实测 0.3.0-rc.1 的
+ * `cuaAccess/animationsAvailable`：endpoint 多了一行，contract 没动，契约差集红）。
+ * @param packageDir - 上游包目录（与 `dtsRoot` 同一套路径基准）。
+ * @param dtsRoot - 该包的声明树镜像目录。
+ * @returns 镜像旧了则为 `true`。
+ */
+async function staleDtsMirrorOf(packageDir: string, dtsRoot: string): Promise<boolean> {
+  const [mirror, source] = [
+    await latestMtimeOf(join(dtsRoot, "src")),
+    await latestMtimeOf(join(packageDir, "src")),
+  ];
+  return source > mirror;
+}
+
 /**
  * 解析一个上游包 `src/**` 下的全部源码。
  * @param packageDir - 包目录绝对路径。
@@ -514,8 +544,18 @@ export async function parsePackage(packageDir: string): Promise<ParsedFile[]> {
   // 可选性、推导出来的返回类型、泛型默认值都已经落下来了，而源码里那些还要推。
   // 上游随源码发的 `src/*.d.ts` 只有一部分包有，而且与源码并存时容易读到两份不一致的声明。
   // 声明树不存在（没跑 `just dts`）时退回上游源码。
-  const dtsRoot = packageDir.replace(/\/vendor\/deepseek-harness\//u, "/target/dts/vendor/deepseek-harness/");
+  //
+  // 镜像根的推导**不认前导斜杠**：包目录用相对路径给进来时（`cli.ts` 里 resolve 之前的那一路），
+  // 原来那条带 `/` 前缀的正则不匹配，于是同一份上游在同一台机器上「相对路径读源码、绝对路径读镜像」，
+  // 产物随调用形态漂。判据只有一条：路径里出现 `vendor/deepseek-harness/` 就换根。
+  const dtsRoot = packageDir.replace(/vendor\/deepseek-harness\//u, "target/dts/vendor/deepseek-harness/");
   const hasDts = (await readdir(join(dtsRoot, "src")).catch(() => undefined)) !== undefined;
+  if (hasDts && (await staleDtsMirrorOf(packageDir, dtsRoot))) {
+    throw new Error(
+      `声明树比上游源码旧：${dtsRoot} —— 先跑 \`just dts\` 再生成契约（否则契约面按上一版声明静默投影，` +
+        "而 endpoint 面走 typert 产物反而是新的，症状是上游新增的 @Remote 方法只有端点有、契约没有）。",
+    );
+  }
   const files = (await sourceFiles(join(hasDts ? dtsRoot : packageDir, "src"))).sort();
   const parsed: ParsedFile[] = [];
   for (const file of files) {

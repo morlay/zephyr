@@ -34,12 +34,19 @@
 ## 用法
 
 ```sh
+# 0. 先重建声明树（同步上游之后必须先跑：生成器优先读 target/dts 镜像）
+just dts
+
 # 预演：只打印会生成什么，不落盘
 pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness
 
 # 落盘（幂等：连跑两次，第二次无 diff）
 pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --write
 ```
+
+镜像过期时生成器**直接报错**（「声明树比上游源码旧」），不会按旧声明静默投影：判据只比 mtime，而 `sync` 的
+`git reset --hard` 只写变化的文件，所以「同步到新版本」一定表现为源码比镜像新。漏了第 0 步的症状是**契约面与
+端点面不同版**——端点走 typert 产物（新的），契约走镜像（旧的），表现为「上游新增的 `@Remote` 方法只有端点有」。
 
 不用 `pnpm dlx @oxc-node/cli`：TS loader 由根 `pnpm-workspace.yaml` 的 `nodeOptions`（`--import @oxc-node/core/register`）统一挂，
 `pnpm exec node` 直接跑得起来；而 `pnpm dlx` 在本机会先解析 `pnpm-workspace.yaml` 并失败（与 `pnx` 同一处解析器问题）。

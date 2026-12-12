@@ -13,6 +13,7 @@ export abstract class CuaAccess {
     };
   abstract setSystemInputBlocked(blocked: boolean): Promise<void>;
   abstract previewAvailable(): boolean;
+  abstract animationsAvailable(): boolean;
   abstract ptcConfiguration(): {
         persistent: boolean;
         writable: boolean;
