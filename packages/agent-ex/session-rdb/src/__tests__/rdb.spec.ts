@@ -429,6 +429,55 @@ describe("rowToMeta", () => {
       } satisfies SessionRow),
     ).toThrow("stored session createdAt must be a non-negative safe integer");
   });
+
+  // 上游 `SessionOrigin` 是 `'subagent' | 'side' | 'rewind'`：只认第一个时，sidechat 的旁支会话
+  // （`origin: 'side'`）一打开就是真机上那条「历史加载失败：stored session origin must be 'subagent', got 'side'」。
+  test("side / rewind 与 subagent 一样是合法 origin", () => {
+    for (const origin of ["subagent", "side", "rewind"] as const) {
+      const header = rowToMeta({
+        fSessionId: "origin-" + origin,
+        fHeadEventId: "",
+        fHeadSequence: -1,
+        fVersion: 0,
+        fCreatedAt: 1,
+        fCwd: null,
+        fParentSession: "parent-1",
+        fSeedLength: null,
+        fOrigin: origin,
+        fDelegationDepth: null,
+        fAgentPreset: null,
+        fIncarnation: "origin-" + origin,
+        fRevision: 1,
+        fArchivedAt: null,
+        fPinnedSeq: null,
+        fLastEventAt: null,
+      } satisfies SessionRow);
+      expect(header.origin).toBe(origin);
+    }
+  });
+
+  test("上游没给过的 origin 仍然报错（不是白名单就整个放开）", () => {
+    expect(() =>
+      rowToMeta({
+        fSessionId: "origin-bogus",
+        fHeadEventId: "",
+        fHeadSequence: -1,
+        fVersion: 0,
+        fCreatedAt: 1,
+        fCwd: null,
+        fParentSession: "",
+        fSeedLength: null,
+        fOrigin: "sidechat",
+        fDelegationDepth: null,
+        fAgentPreset: null,
+        fIncarnation: "origin-bogus",
+        fRevision: 1,
+        fArchivedAt: null,
+        fPinnedSeq: null,
+        fLastEventAt: null,
+      } satisfies SessionRow),
+    ).toThrow("stored session origin must be one of subagent / side / rewind");
+  });
 });
 
 describe("rowToEvent", () => {

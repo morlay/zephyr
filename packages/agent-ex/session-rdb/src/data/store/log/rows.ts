@@ -22,12 +22,47 @@ function surfaceOpOf(value: unknown): SurfaceOp {
   throw new Error(`session-rdb: 无法识别的 surfaceOp（${JSON.stringify(value)}）`);
 }
 
-// 会话行的 `f_origin` 只有一种取值（列上没有 CHECK，靠这里守）：别的字符串是脏数据，报出来。
-function originOf(origin: string): "subagent" {
-  if (origin !== "subagent") {
-    throw new Error(`session-rdb: stored session origin must be 'subagent', got '${origin}'`);
+// 会话行的 `f_origin`（列上没有 CHECK，靠这里守）：取值就是上游 `SessionOrigin` 的那几个。
+//
+// **不许只认 `'subagent'`**：上游 0.3.0 起 `SessionOrigin = 'subagent' | 'side' | 'rewind'`，
+// `'side'` 是 sidechat 的旁支会话（`client-ui-sidechat` 的 `fork`）、`'rewind'` 是撤回后的新会话。
+// 少认一个的症状是真机上一条「历史加载失败」：`session-rdb: stored session origin must be 'subagent',
+// got 'side'`——写入侧如实写、读侧却按白名单拒，等于把上游合法的会话判成脏数据。
+//
+// 清单与上游类型绑在一起：`satisfies` 挡住拼错的值，下面那次调用挡住「上游加了取值而这里没跟上」。
+const SESSION_ORIGINS = ["subagent", "side", "rewind"] as const satisfies readonly NonNullable<
+  SessionHeader["origin"]
+>[];
+
+/** 本文件认得的 origin（= 上游 `SessionOrigin` 的子集，由上面那次类型检查兜住）。 */
+type StoredSessionOrigin = (typeof SESSION_ORIGINS)[number];
+
+/** 上游有、这里没列的 origin（正常是 `never`）。 */
+type UnlistedOrigin = Exclude<NonNullable<SessionHeader["origin"]>, StoredSessionOrigin>;
+
+/**
+ * 穷尽性判据（运行期不做事）：`UnlistedOrigin` 一旦不是 `never`，这里的实参类型就对不上、类型门直接红
+ * ——上游给 `SessionOrigin` 加取值时，必须回来把 {@link SESSION_ORIGINS} 补上。
+ * @param _everyListed - 只在类型层成立的那个 `true`。
+ */
+function assertEveryOriginListed(_everyListed: UnlistedOrigin extends never ? true : false): void {}
+
+assertEveryOriginListed(true);
+
+/**
+ * 读一个存下来的 origin。
+ * @param origin - 列上的字符串。
+ * @returns 认得出来的 origin。
+ * @throws 不在上游 `SessionOrigin` 的取值里（那不是本代的写入方，报出来）。
+ */
+function originOf(origin: string): StoredSessionOrigin {
+  const known = SESSION_ORIGINS.find((each) => each === origin);
+  if (known === undefined) {
+    throw new Error(
+      `session-rdb: stored session origin must be one of ${SESSION_ORIGINS.join(" / ")}, got '${origin}'`,
+    );
   }
-  return origin;
+  return known;
 }
 
 // `f_data` 是盘上的 JSON（durable 边界）：能核的是「这一条像一条事件」——`type` 是非空字符串、
