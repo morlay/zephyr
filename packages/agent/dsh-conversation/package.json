@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-conversation",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "对话域（BFF）：会话界面（ui 面）+ 端点聚合（会话端点 / 会话引用 / 文件引用 / 日程）。只依赖 dsh-* 能力包与 zephyr*。",
   "files": [

@@ -1,6 +1,6 @@
 # dsh web 容器：装发布线上的 dsh 与 agent-ex 四个 bundle，起 Web UI。
 #
-#   docker build -t dsh-web --build-arg DEEPSEEK_HARNESS_VERSION=0.3.0-rc.1 --build-arg ZEPHYR_VERSION=0.2.0 apps/dsh
+#   docker build -t dsh-web --build-arg DEEPSEEK_HARNESS_VERSION=0.3.0-rc.1 --build-arg ZEPHYR_VERSION=0.2.1 apps/dsh
 #
 # 运行时版本要与 agent-ex 四个 bundle 的 `engines.dsh` 对齐（现在是 `>= 0.3.0-rc.1 < 0.3.1`）：
 # 落后一版时 `dsh plugin add` 直接拒绝安装（installation rejected: incompatible with dsh 0.2.3-alpha.2）。
@@ -9,7 +9,7 @@
 FROM node:26-slim
 
 ARG DEEPSEEK_HARNESS_VERSION=0.3.0-rc.1
-ARG ZEPHYR_VERSION=0.2.0
+ARG ZEPHYR_VERSION=0.2.1
 ARG NPM_REGISTRY=http://host.docker.internal:7677/
 
 ENV DSH_HOME=/dsh

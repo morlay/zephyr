@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-auth",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "只有 API Key 的凭证与授权两行：给 LLM 与工具调用一个可判定的凭据来源，不接平台账号。",
   "files": [

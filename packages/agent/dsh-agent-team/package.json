@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-agent-team",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "Agent Teams：接管上游 TeamService（服务名 agentTeams）与它那套团队工具（send_message / list_agents / wait_agent / interrupt_agent / team_task_*），让 Lead 能派发队友、共享任务板并等待结果。派生用上游的 subagent / subagent_fork（spawn_teammate 已在 v0.2.1-rc.2 移除）。",
   "files": [

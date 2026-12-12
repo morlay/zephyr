@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-web-access",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "联网访问：搜索与抓取两个后端、一个 `Web` 契约，以及给模型的 web 工具行。",
   "files": [
