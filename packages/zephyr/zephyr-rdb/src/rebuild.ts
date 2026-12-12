@@ -6,8 +6,9 @@
 // `ADD CONSTRAINT` 就够），但同一份判定要覆盖它的等价路径，所以两条路都在这里。
 //
 // 这里只**生成**语句（纯函数，`planSchema` 与用例都能不连库地看）：执行顺序与事务边界归 `ensureSchema`。
-import type { TableDef } from "./defs.ts";
+import type { ColumnDef, TableDef } from "./defs.ts";
 import {
+  addColumnSql,
   addUniqueConstraintSql,
   createIndexSql,
   createTableSql,
@@ -92,7 +93,23 @@ function sqliteRebuildStatements(
   ];
 }
 
-// PostgreSQL：不重写表，走约束手术——删掉「按定义不该存在 / 形状不对」的约束与索引，再按定义补回来。
+// 普通补列和 PostgreSQL 原地重建都可能遇到已有数据，NOT NULL 列必须有默认值。
+export function addColumnStatement(
+  dialect: Dialect,
+  table: string,
+  name: string,
+  column: ColumnDef,
+  schema?: string,
+): string {
+  if (column.notNull === true && column.default === undefined) {
+    throw new Error(
+      `zephyr-rdb: cannot add NOT NULL column '${table}.${name}' without a default to an existing table`,
+    );
+  }
+  return addColumnSql(dialect, table, name, column, schema);
+}
+
+// PostgreSQL 不重写表：重建会跳过普通补列，必须在索引和唯一约束引用新列之前补齐。
 function postgresRebuildStatements(
   dialect: Dialect,
   table: TableDef,
@@ -100,6 +117,10 @@ function postgresRebuildStatements(
   options: RebuildOptions,
 ): readonly string[] {
   const statements: string[] = [];
+  for (const [name, column] of Object.entries(table.columns)) {
+    if (shape.columns.has(name)) continue;
+    statements.push(addColumnStatement(dialect, table.name, name, column, options.schema));
+  }
   const indexShapes = [...(shape.indexShapes ?? new Map<string, IndexShape>())];
   const uniques = Object.entries(table.uniques ?? {});
   const dropped = new Set<string>();
