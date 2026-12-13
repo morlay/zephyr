@@ -25,12 +25,13 @@ const legacyRecords = defineTable({
     f_key: { type: "text" },
     f_value: { type: "text" },
   },
+  uniques: { uq_storage_records_domain_table_key: { columns: ["f_domain", "f_table", "f_key"] } },
 });
 
 const legacyUnits = defineTable({
   name: "t_storage_units",
   columns: {
-    f_name: { type: "text" },
+    f_name: { type: "text", primaryKey: true },
     f_version: { type: "integer" },
   },
 });
@@ -38,15 +39,17 @@ const legacyUnits = defineTable({
 const legacyProjcache = defineTable({
   name: "t_session_projcache_row",
   columns: {
+    f_id: { type: "serial", primaryKey: true },
     f_session_id: { type: "text" },
     f_key: { type: "text" },
     f_ver: { type: "integer" },
     f_seq: { type: "integer" },
     f_val: { type: "text" },
   },
+  uniques: { uq_session_projcache_row_session_key: { columns: ["f_session_id", "f_key"] } },
 });
 
-const LEGACY_TABLES = [legacyRecords.name, legacyUnits.name, legacyProjcache.name] as const;
+export const legacyDomainTables = [legacyRecords, legacyUnits, legacyProjcache] as const;
 
 /**
  * 把旧形状的域存储搬进新形状（幂等，可重跑）。
@@ -58,7 +61,7 @@ const LEGACY_TABLES = [legacyRecords.name, legacyUnits.name, legacyProjcache.nam
  */
 export async function moveDomainStorage(database: Database): Promise<boolean> {
   const objects = new Set(await database.objectNames());
-  if (!LEGACY_TABLES.some((name) => objects.has(name))) return false;
+  if (!legacyDomainTables.some((table) => objects.has(table.name))) return false;
   if (objects.has(legacyUnits.name)) await moveUnits(database);
   if (objects.has(legacyRecords.name)) await moveRecords(database);
   if (objects.has(legacyProjcache.name)) await moveProjcache(database);
