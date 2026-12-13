@@ -1,4 +1,12 @@
-import { count, E, sum, type Database, type ExprOperand, type Fragment } from "@morlay/zephyr-rdb";
+import {
+  count,
+  E,
+  sum,
+  type ColumnRef,
+  type Database,
+  type ExprOperand,
+  type Fragment,
+} from "@morlay/zephyr-rdb";
 import type { SessionRow } from "../backend.ts";
 import { localDayKey } from "../usage.ts";
 import {
@@ -23,7 +31,6 @@ import {
  * 会话读的小操作：经 `Database` 句柄调用——或为打开后的 base 实例，或为事务内的 scoped 实例，
  * 执行面由调用方决定，这里不持有连接（与 Go 的 `session.T` 一致）。
  */
-
 
 /** 会话行的 head 指针（不存在时 fail loud）。 */
 export async function readHead(
@@ -111,12 +118,33 @@ export async function readLatestTitleEvent(
 /** 分批删的大小（与 `refreshEventUsageFlags` 的默认值同一口径：远低于 SQLite 的绑定变量上限）。 */
 const ORPHAN_CHUNK_SIZE = 400;
 
-/**
- * 回收没有任何桥接行的事件行（以及跟着走的用量行），返回回收的事件行数。
- * @param rdb - 库。
- * @param chunkSize - 每次删除的批大小（判据可以给小值验证分批）。
- * @returns 回收的事件行数。
- */
+// LIMIT 只限制外层结果。按事件 id 反查，避免大表 NOT IN 反复扫描内表；软删桥接行也仍是引用。
+function withoutBridge(rdb: Database, eventId: ColumnRef): Fragment {
+  const links = sessionEvents.table(rdb);
+  return E.not(
+    E.exists(
+      links.select({ id: links.f_event_id }).where(E.eq(links.f_event_id, eventId)).toFragment(),
+    ),
+  );
+}
+
+// 仅在删过事件后调用：除了本批，还要清掉原本就没有对应事件的用量。
+async function deleteOrphanUsage(rdb: Database): Promise<void> {
+  const usage = eventUsage.table(rdb);
+  const table = events.table(rdb);
+  const ids = { id: table.f_event_id };
+  // SQLite 的 TEXT PRIMARY KEY 允许 NULL。按原 NOT IN 语义，只有事件表为空时才删 NULL。
+  const empty = E.not(E.exists(table.select(ids).toFragment()));
+  await usage.delete(
+    E.and(
+      E.not(
+        E.exists(table.select(ids).where(E.eq(table.f_event_id, usage.f_event_id)).toFragment()),
+      ),
+      E.or(E.isNotNull(usage.f_event_id), empty),
+    ),
+  );
+}
+
 /**
  * 回收孤儿事件行的一**批**：按 `t_events.f_id` 升序取前 `batchSize` 条「没有任何桥接行」的事件删掉
  * （用量行跟着走）。
@@ -132,12 +160,11 @@ export async function collectOrphansBatch(
   options: { readonly after?: number; readonly batchSize: number },
 ): Promise<{ readonly removed: number; readonly cursor: number | undefined }> {
   const eventsTable = events.table(rdb);
-  const links = sessionEvents.table(rdb);
   const orphans = eventsTable
     .select({ id: eventsTable.f_event_id, at: eventsTable.f_id })
     .where(
       E.and(
-        E.notInSubquery(eventsTable.f_event_id, links.select({ id: links.f_event_id }).toFragment()),
+        withoutBridge(rdb, eventsTable.f_event_id),
         options.after === undefined ? E.always() : E.gt(eventsTable.f_id, options.after),
       ),
     )
@@ -149,30 +176,31 @@ export async function collectOrphansBatch(
     rows.push({ id: row.id, at: Number(row.at) });
   }
   if (rows.length === 0) return { removed: 0, cursor: undefined };
-  await eventsTable.delete(E.inList(eventsTable.f_event_id, rows.map((row) => row.id)));
-  // 用量行跟着事件行走：没有事件行的用量不再计入统计（判据与整段回收同一句）。
-  const usageTable = eventUsage.table(rdb);
-  await usageTable.delete(
-    E.notInSubquery(
-      usageTable.f_event_id,
-      eventsTable.select({ id: eventsTable.f_event_id }).toFragment(),
+  await eventsTable.delete(
+    E.inList(
+      eventsTable.f_event_id,
+      rows.map((row) => row.id),
     ),
   );
+  await deleteOrphanUsage(rdb);
   return { removed: rows.length, cursor: rows[rows.length - 1]!.at };
 }
 
+/**
+ * 回收没有任何桥接行的事件行（以及跟着走的用量行），返回回收的事件行数。
+ * @param rdb - 库。
+ * @param chunkSize - 每次删除的批大小（判据可以给小值验证分批）。
+ * @returns 回收的事件行数。
+ */
 export async function collectOrphans(
   rdb: Database,
   chunkSize = ORPHAN_CHUNK_SIZE,
 ): Promise<number> {
-  const links = sessionEvents.table(rdb);
   const eventsTable = events.table(rdb);
   const orphans: string[] = [];
   for await (const row of eventsTable
     .select({ id: eventsTable.f_event_id })
-    .where(
-      E.notInSubquery(eventsTable.f_event_id, links.select({ id: links.f_event_id }).toFragment()),
-    )) {
+    .where(withoutBridge(rdb, eventsTable.f_event_id))) {
     orphans.push(row.id);
   }
   if (orphans.length === 0) return 0;
@@ -181,14 +209,7 @@ export async function collectOrphans(
   for (let at = 0; at < orphans.length; at += chunkSize) {
     await eventsTable.delete(E.inList(eventsTable.f_event_id, orphans.slice(at, at + chunkSize)));
   }
-  // 用量行跟着事件行走：没有事件行的用量不再计入统计。
-  const usageTable = eventUsage.table(rdb);
-  await usageTable.delete(
-    E.notInSubquery(
-      usageTable.f_event_id,
-      eventsTable.select({ id: eventsTable.f_event_id }).toFragment(),
-    ),
-  );
+  await deleteOrphanUsage(rdb);
   return orphans.length;
 }
 
