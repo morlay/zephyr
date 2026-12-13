@@ -16,6 +16,24 @@ import type {
 import { isRecord } from "@morlay/zephyr-app/contract";
 
 /**
+ * 铸一条单次 unary RPC 的 `rpcId`（RFC 9562 v4 UUID）。
+ *
+ * 浏览器经明文 HTTP 访问局域网地址时不在安全上下文内，`crypto.randomUUID` 不存在；
+ * 与上游 `@deepseek-ai/dsh-util-crypto` 同口径，直接用任意上下文都提供的
+ * `crypto.getRandomValues` 铸出同形 v4 UUID。
+ * @returns 五段式 v4 UUID 字符串。
+ */
+function randomUuid(): string {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes, (byte, index) =>
+    (index === 6 ? (byte & 0x0f) | 0x40 : index === 8 ? (byte & 0x3f) | 0x80 : byte)
+      .toString(16)
+      .padStart(2, "0"),
+  ).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
  * 一条 mux 帧（`/api/remote.mux` 上的 JSON 文本）。
  *
  * 只列这里真正读的三项：形状校验见 {@link muxFrameOf}，读不到就当这帧不存在（不猜、不断言）。
@@ -494,7 +512,7 @@ export function muxTransport(
     // `Failed to parse URL`，症状是「测试里所有 unary 调用都挂」）。
     const base = typeof location === "undefined" ? "http://127.0.0.1" : location.origin;
     const doFetch: RemoteFetch = fetchOf ?? ((input, init) => globalThis.fetch(input, init));
-    const rpcId = crypto.randomUUID();
+    const rpcId = randomUuid();
     const response = await doFetch(`${base}/api/${endpoint}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
