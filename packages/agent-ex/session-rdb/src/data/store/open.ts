@@ -16,6 +16,7 @@ import { isDomainTableName } from "../entities/v3/storage-records.ts";
 import { dropLegacyAttachmentRefs } from "./attachment-refs-by-event.ts";
 import { applicationIdOfFingerprint, classifyStoredApplicationId } from "./identity.ts";
 import { sessionMigrations } from "./migrations.ts";
+import { readPostgresSessionIdentity, unmarkedPostgresSchema } from "./postgres-v3.ts";
 import { createReadModel } from "./read-model.ts";
 import { createStorageRepository } from "./storage-repository.ts";
 import {
@@ -242,10 +243,7 @@ async function fileIdentity(path: string, storeId: string): Promise<string> {
   return `file:${identity.dev}:${identity.ino}:${identity.birthtimeNs}:store:${storeId}`;
 }
 
-// 库身份：本构建只认「dsh-session @ SCHEMA_VERSION」。未认领的库只有在**空库**时才被认领，
-// 有表却没身份就是旧库或别人的库（拒绝并要求显式迁移，破坏性动作由人决定）。
-// 唯一例外是本仓更早版本写的旧身份（0x44534850 "DSHP"）：那是**自己的旧库**，就地升级，
-// 不要求用户删库；其它不认识的 id 照样拒绝。
+// 库身份：空库直接认领；旧 SQLite 认 DSHP，未标记的 PostgreSQL 只认完整的 v3 会话库。
 //
 // **认领不改写结构版本**：`3`（旧结构，可读、迁移待跑）与 `4`（已迁移）都由打开路径上的迁移推进
 // （收尾那一步写 4），这里只判「读不读得动」，读得动就照常开。
@@ -273,10 +271,20 @@ async function claimLibrary(database: Database, config: BackendConfig): Promise<
       );
     }
   }
-  const stored = await database.readIdentity();
+  const stored =
+    config.type === "postgres"
+      ? await readPostgresSessionIdentity(database)
+      : await database.readIdentity();
   if (stored === undefined) {
-    const objects = await database.objectNames();
-    if (objects.length > 0) {
+    const kind =
+      config.type === "postgres"
+        ? await unmarkedPostgresSchema(database)
+        : (await database.objectNames()).length === 0
+          ? "empty"
+          : "unknown";
+    // 和带 v3 身份的库一样，只放行迁移；版本与身份由收尾一起写。
+    if (kind === "v3" && isReadableSchemaVersion(3)) return 3;
+    if (kind !== "empty") {
       throw new SessionStoreError(
         "SESSION_STORAGE_INCOMPATIBLE",
         "session database at " + where + " has an unversioned schema or application identity",
