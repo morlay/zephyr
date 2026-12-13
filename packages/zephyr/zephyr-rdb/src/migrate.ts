@@ -1,5 +1,4 @@
 import {
-  addColumnSql,
   createIndexSql,
   createTableSql,
   dropColumnSql,
@@ -14,7 +13,7 @@ import { tableNames } from "./database/capabilities.ts";
 import type { Database } from "./database/types.ts";
 import { shapeReader } from "./database/wrap.ts";
 import { fragment } from "./fragment.ts";
-import { rebuildStatements, type RebuildOptions } from "./rebuild.ts";
+import { addColumnStatement, rebuildStatements, type RebuildOptions } from "./rebuild.ts";
 
 // 迁移账本的表名（定义在 `migration.ts`，由 `runMigrations` 自管）：它不出现在业务 catalog 里，
 // 但也不算 orphan——账本的增删不归结构对齐管。
@@ -34,7 +33,7 @@ export interface SchemaChange {
   // 第一条 DDL（`rebuild-table` 是多条，全量在 `statements`）。
   readonly statement: string;
   // 一条 change 需要多条语句才完成时给全量：`rebuild-table` 在 SQLite 上是「建暂存表 → 搬数据 →
-  // 删旧表 → 换名 → 重建索引」，在 PostgreSQL 上是「删约束 / 删索引 → 补约束 / 补索引」。
+  // 删旧表 → 换名 → 重建索引」，在 PostgreSQL 上是「补列 → 删约束 / 删索引 → 补约束 / 补索引」。
   readonly statements?: readonly string[];
 }
 
@@ -285,13 +284,7 @@ export function planSchema(
           add({
             table: table.name,
             kind: "add-column",
-            statement: addColumnSql(
-              dialect,
-              table.name,
-              name,
-              assertAddable(table.name, name, column),
-              options.schema,
-            ),
+            statement: addColumnStatement(dialect, table.name, name, column, options.schema),
           });
           continue;
         }
@@ -395,16 +388,6 @@ function rebuildChange(table: string, statements: readonly string[]): SchemaChan
   const first = statements[0];
   if (first === undefined) return undefined;
   return { table, kind: "rebuild-table", statement: first, statements };
-}
-
-function assertAddable(table: string, name: string, column: ColumnDef): ColumnDef {
-  // 已有数据的表加 NOT NULL 列必须带默认值，否则方言会拒绝（或写入空值）。
-  if (column.notNull === true && column.default === undefined) {
-    throw new Error(
-      `zephyr-rdb: cannot add NOT NULL column '${table}.${name}' without a default to an existing table`,
-    );
-  }
-  return column;
 }
 
 // 重建那一轮把 SQLite 的锁等待抬到有界值：整表复制期间另一个实例（第二实例 / 桌面端）的写会撞

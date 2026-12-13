@@ -249,6 +249,20 @@ describe("重建的判定（planSchema 纯函数）", () => {
     );
   });
 
+  test("PostgreSQL 原地重建与普通补列一样拒绝没有默认值的 NOT NULL 新列", () => {
+    const shape: TableShape = {
+      columns: new Set(["f_id", "f_a", "f_b"]),
+      indexes: new Set(["uq_pairs"]),
+      indexShapes: new Map([
+        ["uq_pairs", { columns: ["f_a", "f_b"], unique: true, origin: "constraint" }],
+      ]),
+    };
+    const shapes = new Map([[pairs.name, shape]]);
+    expect(() => planSchema(createDialect("postgres"), [pairs], shapes)).toThrow(
+      "cannot add NOT NULL column 't_pairs.f_c' without a default",
+    );
+  });
+
   test("库里的唯一索引是独立 CREATE UNIQUE INDEX（能 drop）：保持重建索引，不整表重写", () => {
     const shape: TableShape = {
       columns: new Set(["f_id", "f_a", "f_b", "f_c"]),
@@ -335,6 +349,55 @@ describe("重建的判定（planSchema 纯函数）", () => {
 // PostgreSQL 不用重写表（`ALTER TABLE … DROP/ADD CONSTRAINT` 就够），但同一份判定要覆盖它的等价路径：
 // 这里用脚本化的执行面（不连库）把那条路径的语句钉住——`pg.spec.ts` 的真库用例另在 `TEST_PG_URL` 门后面。
 describe("表定义改了 → 等价路径（PostgreSQL）", () => {
+  test("表内 UNIQUE 改列且缺列：先补列，再建索引和约束，对齐后不再变更", () => {
+    const dialect = createDialect("postgres");
+    const table = defineTable({
+      ...wideBefore,
+      columns: {
+        ...wideBefore.columns,
+        f_segment_id: { type: "integer" },
+        f_deleted_at: { type: "bigint", notNull: true, default: 0 },
+      },
+      indexes: { idx_wide_segment: { columns: ["f_owner", "f_segment_id"] } },
+      uniques: { uq_wide: { columns: ["f_owner", "f_key", "f_deleted_at"] } },
+    });
+    const before: TableShape = {
+      columns: new Set(["f_id", "f_owner", "f_key", "f_note"]),
+      indexes: new Set(["uq_wide"]),
+      indexShapes: new Map([
+        ["uq_wide", { columns: ["f_owner", "f_key"], unique: true, origin: "constraint" }],
+      ]),
+    };
+    const plan = (shape: TableShape) =>
+      planSchema(dialect, [table], new Map([[table.name, shape]]), { schema: "dsh_test" });
+    const result = plan(before);
+    expect(result.drift).toEqual([]);
+    expect(result.changes.map((change) => change.kind)).toEqual(["rebuild-table"]);
+    expect(result.changes[0]?.statements).toEqual([
+      'ALTER TABLE "dsh_test"."t_wide" ADD COLUMN "f_segment_id" INTEGER',
+      'ALTER TABLE "dsh_test"."t_wide" ADD COLUMN "f_deleted_at" BIGINT NOT NULL DEFAULT 0',
+      'ALTER TABLE "dsh_test"."t_wide" DROP CONSTRAINT IF EXISTS "uq_wide"',
+      'CREATE INDEX IF NOT EXISTS "idx_wide_segment" ON "dsh_test"."t_wide" ("f_owner", "f_segment_id")',
+      'ALTER TABLE "dsh_test"."t_wide" ADD CONSTRAINT "uq_wide" UNIQUE ("f_owner", "f_key", "f_deleted_at")',
+    ]);
+
+    const after: TableShape = {
+      columns: new Set([...before.columns, "f_segment_id", "f_deleted_at"]),
+      indexes: new Set(["uq_wide", "idx_wide_segment"]),
+      indexShapes: new Map([
+        [
+          "uq_wide",
+          { columns: ["f_owner", "f_key", "f_deleted_at"], unique: true, origin: "constraint" },
+        ],
+        [
+          "idx_wide_segment",
+          { columns: ["f_owner", "f_segment_id"], unique: false, origin: "index" },
+        ],
+      ]),
+    };
+    expect(plan(after)).toEqual({ changes: [], drift: [] });
+  });
+
   test("表内 UNIQUE 的列变了：删约束 + 补约束，不建暂存表", async () => {
     const applied: string[] = [];
     const script = {
