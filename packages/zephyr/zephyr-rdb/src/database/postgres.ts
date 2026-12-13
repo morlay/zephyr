@@ -65,16 +65,62 @@ function readPid(row: unknown): number {
   return pid;
 }
 
+// pg-pool 只监听空闲连接；借出期间同一次断连可能连续发出多个 error。
+// 只标记，不在事件里归还：在飞的查询、事务回调或游标仍持有这条连接。
+function trackClient(client: PoolClient) {
+  let failure: Error | undefined;
+  let released = false;
+  const onError = (error: Error): void => {
+    failure ??= error;
+  };
+  client.on("error", onError);
+  return {
+    client,
+    check(): void {
+      if (failure !== undefined) throw failure;
+    },
+    async rollback(...statements: string[]): Promise<void> {
+      if (failure !== undefined) return;
+      try {
+        for (const statement of statements) await client.query(statement);
+      } catch (error) {
+        // 回滚本身失败时，保留引发回滚的原错；这条连接也不能再提交或复用。
+        onError(error instanceof Error ? error : new Error(String(error)));
+      }
+    },
+    release: (): void => {
+      if (released) return;
+      released = true;
+      client.off("error", onError);
+      client.release(failure);
+    },
+  };
+}
+
+type Lease = ReturnType<typeof trackClient>;
+
+// pg-pool 已经移除了空闲监听。在回调内同步接手，不能等 await 恢复后才监听。
+function checkout(pool: Pool): Promise<Lease> {
+  return new Promise((resolve, reject) => {
+    pool.connect((error, client) => {
+      if (error || client === undefined) {
+        reject(error ?? new Error("pg-pool: missing client"));
+        return;
+      }
+      resolve(trackClient(client));
+    });
+  });
+}
+
 // PostgreSQL 连接池：返回池上的执行面（游标 + int8 → BigInt）。
 export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }>): Executor {
   const pool = new Pool({ connectionString: config.connectionString, types: bigintTypes() });
-  // 空闲连接上的错误（服务端被重启、库被强制断开）不能变成未捕获异常：下一次查询会拿到
-  // `connection` 分类的 `DbError`，那才是调用方能处理的面。
+  // 空闲连接出错时 pg-pool 已经把它移出池；后续借用不受影响。
   pool.on("error", () => undefined);
   // 写队列按库身份共享：同进程里指向同一个库（连接串 + schema）的实例共用一条队列。
   const enqueue = serialQueueFor(postgresLibraryKey(config.connectionString, config.schema));
   // 当前异步上下文所在的事务连接（嵌套时共享同一条连接，用保存点）。
-  const current = new AsyncLocalStorage<PoolClient>();
+  const current = new AsyncLocalStorage<Lease>();
   const lifecycle = createLifecycle();
   // backend pid 每连接查一次：取消要按 pid 让服务端停下这条语句。
   const backendPids = new WeakMap<PoolClient, number>();
@@ -112,13 +158,16 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
 
   // 一条语句：注册取消 → 执行 → 解绑。
   const execute = async (
-    client: PoolClient,
+    lease: Lease,
     text: string,
     params: readonly unknown[],
     options: ExecutorOptions | undefined,
   ): Promise<QueryResultRows> => {
+    lease.check();
+    const { client } = lease;
     const detach = await armCancel(client, options?.signal);
     try {
+      lease.check();
       // 驱动收的是可变数组：这里展开一份，别把调用方的只读视图交出去。
       const result = await client.query(text, [...params]);
       return { rows: result.rows };
@@ -130,7 +179,7 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
   // 真游标：按 200 行一批从连接读，调用方提前 break 时释放。
   // `onRelease` 只在池路径上传（事务连接由事务自己归还）；登记进生命周期，`close()` 时先关游标。
   const cursorRows = async function* (
-    client: PoolClient,
+    lease: Lease,
     text: string,
     params: readonly unknown[],
     signal: AbortSignal | undefined,
@@ -138,11 +187,41 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
   ): AsyncIterable<unknown> {
     // 先取 backend pid（`armCancel`）：游标一旦提交，这条连接上的查询要等游标读完才轮到，
     // pid 查询排在游标后面就永远等不到。
-    let detach: () => void = () => undefined;
-    detach = await armCancel(client, signal);
-    const cursor = client.query(new Cursor(text, [...params]));
+    lease.check();
+    const { client } = lease;
+    const detach = await armCancel(client, signal);
+    let cursor: Cursor;
+    try {
+      lease.check();
+      lifecycle.assertOpen("iterate");
+      cursor = client.query(new Cursor(text, [...params]));
+    } catch (error) {
+      detach();
+      throw error;
+    }
+    // 断连后不会再有 ReadyForQuery，最后一批 read 或 close 可能一直等。
+    // 一个游标同时只等一步；关闭时先唤醒在飞的读，归还连接前撤掉监听。
+    let interrupt: ((error: Error) => void) | undefined;
+    const onError = (error: Error): void => interrupt?.(error);
+    client.on("error", onError);
+    const waitForCursor = <T>(operation: () => Promise<T>): Promise<T> =>
+      new Promise((resolve, reject) => {
+        lease.check();
+        interrupt = reject;
+        void operation().then(resolve, reject);
+      });
+    let closing: Promise<void> | undefined;
+    const close = (): Promise<void> => {
+      if (closing !== undefined) return closing;
+      if (lifecycle.closed) interrupt?.(closedError("iterate"));
+      detach();
+      closing = waitForCursor(() => cursor.close())
+        .catch(() => undefined)
+        .finally(() => client.off("error", onError));
+      return closing;
+    };
     const unregister = lifecycle.register({
-      close: () => cursor.close().catch(() => undefined),
+      close,
       release: () => onRelease?.(),
     });
     try {
@@ -151,7 +230,8 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
         if (signal?.aborted === true) throw canceledError(signal.reason);
         let rows: readonly unknown[];
         try {
-          rows = await cursor.read(200);
+          lifecycle.assertOpen("iterate");
+          rows = await waitForCursor(() => cursor.read(200));
         } catch (error) {
           // close() 关掉游标后 read 会拒绝：调用方拿到「库已关闭」，不是驱动裸错。
           if (lifecycle.closed) throw closedError("iterate");
@@ -161,9 +241,8 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
         for (const row of rows) yield row;
       }
     } finally {
-      detach();
       unregister();
-      await cursor.close().catch(() => undefined);
+      await close();
     }
   };
 
@@ -173,44 +252,41 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
     signal: AbortSignal | undefined,
   ): AsyncIterable<unknown> {
     lifecycle.assertOpen("iterate");
-    const client = await pool.connect();
-    let released = false;
-    const release = (): void => {
-      if (released) return;
-      released = true;
-      client.release();
-    };
+    const lease = await checkout(pool);
     try {
       lifecycle.assertOpen("iterate");
-      yield* cursorRows(client, text, params, signal, release);
+      yield* cursorRows(lease, text, params, signal, lease.release);
     } finally {
-      release();
+      lease.release();
     }
   };
 
   // 一条连接上的执行面（顶层事务与嵌套事务共用）。
-  const scopeOf = (client: PoolClient): Executor => ({
-    iterate: (text, params, options) => cursorRows(client, text, params, options?.signal),
+  const scopeOf = (lease: Lease): Executor => ({
+    iterate: (text, params, options) => cursorRows(lease, text, params, options?.signal),
     async write(text, params, options) {
       lifecycle.assertOpen("write");
-      const result = await execute(client, text, params, options);
+      const result = await execute(lease, text, params, options);
       return result.rows;
     },
     async run(text, params, options) {
       lifecycle.assertOpen("run");
-      await execute(client, text, params, options);
+      await execute(lease, text, params, options);
     },
     transaction(fn) {
       const name = savepointName();
       return (async () => {
+        lease.check();
+        const { client } = lease;
         await client.query(`SAVEPOINT ${name}`);
         try {
-          const result = await current.run(client, () => fn(scopeOf(client)));
+          lease.check();
+          const result = await current.run(lease, () => fn(scopeOf(lease)));
+          lease.check();
           await client.query(`RELEASE SAVEPOINT ${name}`);
           return result;
         } catch (error) {
-          await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
-          await client.query(`RELEASE SAVEPOINT ${name}`);
+          await lease.rollback(`ROLLBACK TO SAVEPOINT ${name}`, `RELEASE SAVEPOINT ${name}`);
           throw error;
         }
       })();
@@ -225,19 +301,19 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
     // 症状是「事务里刚 update 完再 select 回来还是旧值」（写路径用它做位点校验时就是误报）。
     iterate(text, params, options) {
       lifecycle.assertOpen("iterate");
-      const client = current.getStore();
-      return client === undefined
+      const lease = current.getStore();
+      return lease === undefined
         ? pooledIterate(text, params, options?.signal)
-        : cursorRows(client, text, params, options?.signal);
+        : cursorRows(lease, text, params, options?.signal);
     },
     // 写通道与 `run` 共用队列：事务外带 `RETURNING` 的写不会和别的事务交错。
     write(text, params, options) {
       lifecycle.assertOpen("write");
-      const client = current.getStore();
-      if (client !== undefined) return scopeOf(client).write(text, params, options);
+      const lease = current.getStore();
+      if (lease !== undefined) return scopeOf(lease).write(text, params, options);
       return enqueue(async () => {
         lifecycle.assertOpen("write");
-        const held = await pool.connect();
+        const held = await checkout(pool);
         try {
           return (await execute(held, text, params, options)).rows;
         } finally {
@@ -247,11 +323,11 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
     },
     run(text, params, options) {
       lifecycle.assertOpen("run");
-      const client = current.getStore();
-      if (client !== undefined) return scopeOf(client).run(text, params, options);
+      const lease = current.getStore();
+      if (lease !== undefined) return scopeOf(lease).run(text, params, options);
       return enqueue(async () => {
         lifecycle.assertOpen("run");
-        const held = await pool.connect();
+        const held = await checkout(pool);
         try {
           await execute(held, text, params, options);
         } finally {
@@ -265,21 +341,25 @@ export function openPostgres(config: Extract<OpenConfig, { dialect: "postgres" }
       if (held !== undefined) return scopeOf(held).transaction(fn);
       return enqueue(async () => {
         lifecycle.assertOpen("transaction");
-        const client = await pool.connect();
+        const lease = await checkout(pool);
+        const { client } = lease;
         try {
+          lease.check();
           await client.query(
             config.isolationLevel === undefined
               ? "BEGIN"
               : `BEGIN ISOLATION LEVEL ${config.isolationLevel.toUpperCase()}`,
           );
-          const result = await current.run(client, () => fn(scopeOf(client)));
+          lease.check();
+          const result = await current.run(lease, () => fn(scopeOf(lease)));
+          lease.check();
           await client.query("COMMIT");
           return result;
         } catch (error) {
-          await client.query("ROLLBACK");
+          await lease.rollback("ROLLBACK");
           throw error;
         } finally {
-          client.release();
+          lease.release();
         }
       });
     },
