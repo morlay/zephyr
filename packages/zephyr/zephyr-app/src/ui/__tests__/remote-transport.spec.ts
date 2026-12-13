@@ -103,6 +103,24 @@ describe("muxTransport", { timeout: 5_000 }, () => {
     expect(typeof calls[0]?.body.rpcId, "rpcId 由发起方铸、宿主原样回").toBe("string");
   });
 
+  test("非安全上下文缺少 `crypto.randomUUID` 时，unary 仍可借 `getRandomValues` 铸出 v4 UUID", async () => {
+    const realCrypto = globalThis.crypto;
+    vi.stubGlobal("crypto", {
+      getRandomValues: realCrypto.getRandomValues.bind(realCrypto),
+    });
+    try {
+      const { fetchOf, calls } = fakeFetch(() => ({ ok: true, value: { ok: true } }));
+      const transport = transportOf(new FakeSocket(), fetchOf);
+
+      await expect(transport.invoke("session/list", { args: {} })).resolves.toEqual({ ok: true });
+      expect(calls[0]?.body.rpcId, "缺 crypto.randomUUID 时应回退铸出 RFC 9562 v4 UUID").toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+      );
+    } finally {
+      vi.stubGlobal("crypto", realCrypto);
+    }
+  });
+
   test("HTTP 失败信封（`result.ok === false`）抛带 code 的错误", async () => {
     const { fetchOf } = fakeFetch(() => ({ ok: false }));
     const transport = transportOf(new FakeSocket(), fetchOf);
