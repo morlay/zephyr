@@ -102,6 +102,9 @@ await database.close();
 `dev:ino`，PostgreSQL 认连接串 + schema）。跨进程不承诺：SQLite 靠文件写锁、PostgreSQL 靠隔离级别与
 `advisory lock`（迁移用）。
 
+PostgreSQL 连接借出期间断开，或回滚失败时，驱动丢弃该连接，保留本次操作的原始错误。下一次操作
+另取可用连接，不自动重放语句或事务。若在等待 `COMMIT` 结果时断连，不能据此断定事务已回滚。
+
 ## 库身份
 
 域层只声明「我是谁、版本多少」，库负责记住与校验：
