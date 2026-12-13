@@ -70,7 +70,7 @@
 
 ## 未覆盖（有明确原因）
 
-- **PostgreSQL 方言（其余部分）**：日常回归只跑 SQLite；真 PG 用例用 `TEST_PG_URL` 门控 + `createPostgresTestDatabase` 隔离。`identity-compat.pg.spec.ts` 覆盖未标记的 v3 库迁移、拒绝与回滚；`search-filter.pg.spec.ts` 覆盖搜索和删除（前缀段不命中索引 + `Index Cond` 对照、两段式搜索与结构化过滤的结果、`bulkDelete` 逐条结算），未配置时整组 skip。其余方言差异——连接与库身份、聚合的 int8、JSON 提取、本地日、事务串行、自定义 schema——由 `packages/zephyr/zephyr-rdb` 自己的用例覆盖。
+- **PostgreSQL 方言（其余部分）**：日常回归只跑 SQLite；真 PG 用例用 `TEST_PG_URL` 门控 + `createPostgresTestDatabase` 隔离。`identity-compat.pg.spec.ts` 覆盖未标记 v3 库迁移、异名唯一键替换、子表先删、可空关联键 / 行策略 / 非法 singleton 拒绝及回滚重试；`search-filter.pg.spec.ts` 覆盖搜索和删除（前缀段不命中索引 + `Index Cond` 对照、两段式搜索与结构化过滤的结果、`bulkDelete` 逐条结算），未配置时整组 skip。其余方言差异——连接与库身份、聚合的 int8、JSON 提取、本地日、事务串行、自定义 schema——由 `packages/zephyr/zephyr-rdb` 自己的用例覆盖。
 - **真实模型用量的数值**：`endpoint.spec.ts` 覆盖 `usage` 的形状、子代理拆分与范围语义，但测试日志里没有模型 usage 行——活动计数按「会话有用量行」的口径过滤，所以那些断言是全零。真实数值要在有模型事件的数据上才能验。
 - **旧世代格式的迁移链**：`legacy-shape.spec.ts` 覆盖旧代消息形状的读取与 ignorable 跳过，但没有「跨世代逐版迁移」的用例——本包没有可造的旧世代数据。
 - **内核级隔离**：本包不碰沙箱；Seatbelt / bwrap 的真机行为归 `packages/agent-ex/configurable-sandbox` 的规范。

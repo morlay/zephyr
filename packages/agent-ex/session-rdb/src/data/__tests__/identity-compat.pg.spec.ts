@@ -1,6 +1,6 @@
 import { openRdbBackend, rowToEvent } from "@morlay/session-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
-import { fingerprintHex, fragment, openDatabase } from "@morlay/zephyr-rdb";
+import { fingerprintHex, fragment, openDatabase, render, type Database } from "@morlay/zephyr-rdb";
 import { createPostgresTestDatabase } from "@morlay/zephyr-rdb/testing";
 import { onTestFinished } from "vitest";
 import { sessionV3 } from "../../__tests__/support/session-v3.ts";
@@ -12,6 +12,18 @@ const fingerprint = fingerprintHex("dsh-session");
 const scheduleTable = `CREATE TABLE t_schedule_tasks (
   f_id text PRIMARY KEY, f_session_id text NOT NULL, f_status text NOT NULL,
   f_record text NOT NULL, f_last_delivery text, f_delivery_history text)`;
+const workspaces = [
+  `CREATE TABLE t_workspaces (
+        f_id serial PRIMARY KEY, f_workspace_id text NOT NULL UNIQUE, f_path text NOT NULL,
+        f_title text NOT NULL, f_created_at text NOT NULL, f_updated_at text NOT NULL,
+        f_position integer NOT NULL DEFAULT -1)`,
+  `CREATE TABLE t_workspace_sessions (
+        f_id serial PRIMARY KEY, f_workspace_id text NOT NULL,
+        f_session_id text NOT NULL, f_position integer NOT NULL, UNIQUE (f_workspace_id, f_session_id))`,
+  `CREATE TABLE t_workspace_state (
+        f_singleton integer PRIMARY KEY, f_initialized integer NOT NULL,
+        f_pending_operation text, f_pending_workspace_id text)`,
+] as const;
 const incompatible = { code: "SESSION_STORAGE_INCOMPATIBLE" };
 const dropUnique =
   "ALTER TABLE t_session_events DROP CONSTRAINT uq_session_events_session_sequence";
@@ -31,14 +43,24 @@ async function fixture(schema = "legacy") {
       for (const statement of statements) await tx.run(fragment(statement));
     });
   };
-  const open = () => openRdbBackend({ type: "postgres", connectionString, schema });
+  const drops: string[] = [];
+  const decorate = (source: Database): Database => ({
+    ...source,
+    transaction: (fn, options) => source.transaction((tx) => fn(decorate(tx)), options),
+    async run(query, options) {
+      await source.run(query, options);
+      const sql = render(query, source.dialect.name).text;
+      if (sql.startsWith("DROP TABLE")) drops.push(sql);
+    },
+  });
+  const open = () => openRdbBackend({ type: "postgres", connectionString, schema, decorate });
   const tryOpen = async () => (await open()).close();
-  return { db, seed, open, tryOpen };
+  return { db, seed, open, tryOpen, drops };
 }
 
 describe.skipIf(!pgConfigured)("PostgreSQL：未标记的历史会话库", () => {
   test("0.1.13：public 出厂注释、独立唯一索引与旧工作区表也能迁移", async () => {
-    const { db, seed, open } = await fixture("public");
+    const { db, seed, open, drops } = await fixture("public");
     await seed([
       "COMMENT ON SCHEMA public IS 'standard public schema'",
       ...sessionV3,
@@ -47,21 +69,18 @@ describe.skipIf(!pgConfigured)("PostgreSQL：未标记的历史会话库", () =>
       // 更早的版本在 t_schema_meta 写过 v2；0.1.13 没有更新这对值。
       "INSERT INTO t_schema_meta VALUES ('schema_version', '2'), ('application_id', '1146308688')",
       "INSERT INTO t_schema_migrations VALUES ('20261028-legacy-domain-storage', 1)",
-      `CREATE TABLE t_workspaces (
-        f_id serial PRIMARY KEY, f_workspace_id text NOT NULL UNIQUE, f_path text NOT NULL,
-        f_title text NOT NULL, f_created_at text NOT NULL, f_updated_at text NOT NULL,
-        f_position integer NOT NULL DEFAULT -1)`,
-      `CREATE TABLE t_workspace_sessions (
-        f_id serial PRIMARY KEY, f_workspace_id text NOT NULL,
-        f_session_id text NOT NULL, f_position integer NOT NULL, UNIQUE (f_workspace_id, f_session_id))`,
-      `CREATE TABLE t_workspace_state (
-        f_singleton integer PRIMARY KEY CHECK (f_singleton = 1), f_initialized integer NOT NULL,
-        f_pending_operation text, f_pending_workspace_id text)`,
+      ...workspaces,
+      "ALTER TABLE t_workspace_state ADD CHECK (f_singleton = 1)",
       scheduleTable,
     ]);
     const backend = await open();
     try {
       expect(await db.readIdentity()).toEqual({ fingerprint, version: 4 });
+      // 真实执行且顺序固定：历史关联依赖要求先删子表，不在夹具里建外键。
+      expect(drops.filter((sql) => /"t_workspace_sessions"|"t_workspaces"/u.test(sql))).toEqual([
+        'DROP TABLE IF EXISTS "public"."t_workspace_sessions"',
+        'DROP TABLE IF EXISTS "public"."t_workspaces"',
+      ]);
       // 旧的二元唯一索引不能残留：v4 同一位置允许软删行和当前行共存。
       await seed([
         "INSERT INTO t_session_events (f_session_id, f_event_id, f_sequence, f_deleted_at) VALUES ('s1', 'e1', 0, 1)",
@@ -129,7 +148,59 @@ describe.skipIf(!pgConfigured)("PostgreSQL：未标记的历史会话库", () =>
 
   const partialUnique =
     sequenceIndex("uq_session_events_session_sequence") + " WHERE f_sequence > 0";
-  const renamedUnique = sequenceIndex("other_sequence");
+  test("异名二元唯一键迁移后软删与当前行可共存，当前行仍唯一", async () => {
+    const { seed, tryOpen } = await fixture();
+    await seed([...sessionV3, dropUnique, sequenceIndex("other_sequence")]);
+    await tryOpen();
+    const insert =
+      "INSERT INTO t_session_events (f_session_id, f_event_id, f_sequence, f_deleted_at) VALUES ";
+    await seed([insert + "('s1', 'e1', 0, 1)"]);
+    await expect(seed([insert + "('s1', 'e1', 0, 0)"])).rejects.toMatchObject({
+      sqlState: "23505",
+    });
+  });
+
+  test.each([
+    [
+      "可空工作区键",
+      "ALTER TABLE t_workspace_sessions ALTER COLUMN f_workspace_id DROP NOT NULL",
+      "INSERT INTO t_workspace_sessions (f_workspace_id,f_session_id,f_position) VALUES (NULL,'s1',1)",
+      "SELECT f_session_id AS id FROM legacy.t_workspace_sessions WHERE f_workspace_id IS NULL",
+    ],
+    [
+      "非法 singleton 待办",
+      "INSERT INTO t_workspace_state VALUES (1,1,NULL,NULL)",
+      "INSERT INTO t_workspace_state VALUES (2,1,'create','s1')",
+      "SELECT f_pending_workspace_id AS id FROM legacy.t_workspace_state WHERE f_singleton=2 AND f_pending_operation='create'",
+    ],
+  ])("拒绝%s，即使已有工作区也保留原行", async (_, change, insert, query) => {
+    const { db, seed, tryOpen } = await fixture();
+    await seed([
+      ...sessionV3,
+      ...workspaces,
+      "INSERT INTO t_workspaces VALUES (1,'w','/w','w','2026','2026',0)",
+      change,
+      insert,
+    ]);
+    await expect(tryOpen()).rejects.toMatchObject(incompatible);
+    expect(await db.readIdentity()).toBeUndefined();
+    expect(await db.read(fragment(query))).toEqual([{ id: "s1" }]);
+  });
+
+  test("旧域记录启用行策略时不认领或删表", async () => {
+    const { db, seed, tryOpen } = await fixture();
+    await seed([
+      ...sessionV3,
+      "ALTER TABLE t_storage_records ENABLE ROW LEVEL SECURITY",
+      "ALTER TABLE t_storage_records FORCE ROW LEVEL SECURITY",
+    ]);
+    await expect(tryOpen()).rejects.toMatchObject(incompatible);
+    expect(await db.readIdentity()).toBeUndefined();
+    await seed(["ALTER TABLE t_storage_records DISABLE ROW LEVEL SECURITY"]);
+    expect(await db.read(fragment("SELECT f_key FROM legacy.t_storage_records"))).toEqual([
+      { f_key: "t1" },
+    ]);
+  });
   const scheduledCleanup = "INSERT INTO t_schema_migrations VALUES ('20261210-v4-cleanup', 1)";
   const otherOwner =
     "INSERT INTO t_schema_meta VALUES ('schema_version', '2'), ('application_id', '12345')";
@@ -143,8 +214,26 @@ describe.skipIf(!pgConfigured)("PostgreSQL：未标记的历史会话库", () =>
     ["混用库", "legacy", [...sessionV3, foreignTable]],
     ["缺少旧表", "legacy", [...sessionV3, "DROP TABLE t_session_counts"]],
     ["同名表列类型不符", "legacy", [...sessionV3, wrongType]],
+    [
+      "桥表自生成列失效",
+      "legacy",
+      [...sessionV3, "ALTER TABLE t_session_events ALTER COLUMN f_id DROP DEFAULT"],
+    ],
+    [
+      "工作区状态缺少主键",
+      "legacy",
+      [
+        ...sessionV3,
+        ...workspaces,
+        "ALTER TABLE t_workspace_state DROP CONSTRAINT t_workspace_state_pkey",
+      ],
+    ],
     ["桥表只有部分唯一索引", "legacy", [...sessionV3, dropUnique, partialUnique]],
-    ["桥表独立唯一索引已改名", "legacy", [...sessionV3, dropUnique, renamedUnique]],
+    [
+      "桥表存在额外唯一键",
+      "legacy",
+      [...sessionV3, "CREATE UNIQUE INDEX extra ON t_session_events(f_sequence)"],
+    ],
     ["已有清理账本", "legacy", [...sessionV3, scheduledCleanup]],
     ["历史身份冲突", "legacy", [...sessionV3, otherOwner]],
     [
