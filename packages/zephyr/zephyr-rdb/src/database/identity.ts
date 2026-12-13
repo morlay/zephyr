@@ -58,20 +58,47 @@ async function writeSqliteIdentity(database: Database, identity: LibraryIdentity
 // PostgreSQL：身份写在 schema 的注释上（`zephyr-rdb:<指纹>:<版本>`），不额外建表。
 const IDENTITY_COMMENT_PREFIX = "zephyr-rdb:";
 
-async function readPostgresIdentity(database: Database): Promise<StoredIdentity | undefined> {
+async function schemaComment(database: Database): Promise<string | null | undefined> {
   const rows = await database.read<{ comment: string | null }>(
     fragment(
-      "SELECT obj_description(n.oid, 'pg_namespace') AS comment FROM pg_namespace n WHERE n.nspname = ?",
+      "SELECT pg_catalog.obj_description(n.oid, 'pg_namespace') AS comment FROM pg_catalog.pg_namespace n WHERE n.nspname = ?",
       [database.schema ?? "public"],
     ),
   );
-  const comment = rows[0]?.comment;
+  return rows[0]?.comment;
+}
+
+function parseIdentity(comment: string | null | undefined): StoredIdentity | undefined {
   if (typeof comment !== "string" || !comment.startsWith(IDENTITY_COMMENT_PREFIX)) {
     return undefined;
   }
   const [fingerprint, version] = comment.slice(IDENTITY_COMMENT_PREFIX.length).split(":");
   if (fingerprint === undefined || version === undefined) return undefined;
   return { fingerprint, version: Number(version) };
+}
+
+// 认领前必须区分「没有身份」与「另有用途或损坏的标记」，不能用新身份覆盖后者。
+export async function inspectIdentity(
+  database: Database,
+): Promise<StoredIdentity | "conflict" | undefined> {
+  if (database.dialect.name === "sqlite") return database.readIdentity();
+  const comment = await schemaComment(database);
+  if (
+    comment === null ||
+    ((database.schema ?? "public") === "public" && comment === "standard public schema")
+  )
+    return undefined;
+  const stored = parseIdentity(comment);
+  if (
+    !stored ||
+    !/^(?:0|[1-9a-f][0-9a-f]{0,7})$/u.test(stored.fingerprint) ||
+    !Number.isInteger(stored.version) ||
+    stored.version < 0 ||
+    stored.version > 2_147_483_647 ||
+    comment !== IDENTITY_COMMENT_PREFIX + stored.fingerprint + ":" + String(stored.version)
+  )
+    return "conflict";
+  return stored;
 }
 
 async function writePostgresIdentity(database: Database, identity: LibraryIdentity): Promise<void> {
@@ -84,10 +111,10 @@ async function writePostgresIdentity(database: Database, identity: LibraryIdenti
 }
 
 // 读库身份；没写过（或空库）时是 undefined。
-export function readIdentity(database: Database): Promise<StoredIdentity | undefined> {
+export async function readIdentity(database: Database): Promise<StoredIdentity | undefined> {
   return database.dialect.name === "sqlite"
     ? readSqliteIdentity(database)
-    : readPostgresIdentity(database);
+    : parseIdentity(await schemaComment(database));
 }
 
 // 写库身份（覆盖）：域层只在「认领这个库」时调一次，之后由打开时校验。
