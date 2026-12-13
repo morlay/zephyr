@@ -3,6 +3,8 @@ import { chmod, mkdir, open as openFile, stat } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import {
   fingerprintHex,
+  inspectIdentity,
+  rebuildTable,
   openDatabase as openRdbkitDatabase,
   runMigrations,
   type Database,
@@ -11,12 +13,12 @@ import {
 } from "@morlay/zephyr-rdb";
 import type { Backend } from "../backend.ts";
 import { recordView } from "../record.ts";
-import { catalog, persistenceState, storageUnits } from "../entities/index.ts";
+import { catalog, persistenceState, sessionEvents, storageUnits } from "../entities/index.ts";
 import { isDomainTableName } from "../entities/v3/storage-records.ts";
 import { dropLegacyAttachmentRefs } from "./attachment-refs-by-event.ts";
 import { applicationIdOfFingerprint, classifyStoredApplicationId } from "./identity.ts";
 import { sessionMigrations } from "./migrations.ts";
-import { readPostgresSessionIdentity, unmarkedPostgresSchema } from "./postgres-v3.ts";
+import { unmarkedSchema } from "./legacy-schema.ts";
 import { createReadModel } from "./read-model.ts";
 import { createStorageRepository } from "./storage-repository.ts";
 import {
@@ -252,7 +254,7 @@ async function fileIdentity(path: string, storeId: string): Promise<string> {
 // `zephyr-rdb` 的 `database/identity.ts`），提前升就等于提前宣布「已迁移」。
 async function claimLibrary(database: Database, config: BackendConfig): Promise<number> {
   const identity: LibraryIdentity = { name: SESSION_LIBRARY_NAME, version: SCHEMA_VERSION };
-  const where = config.type === "sqlite" ? config.path : config.connectionString;
+  const where = config.type === "sqlite" ? config.path : (config.schema ?? "public");
   // 打开时读到的结构版本（新库 / 未认领的库是 0）：只用于兼容性判定与认领时还原。
   let structureVersion = 0;
   if (config.type === "sqlite") {
@@ -271,19 +273,26 @@ async function claimLibrary(database: Database, config: BackendConfig): Promise<
       );
     }
   }
-  const stored =
-    config.type === "postgres"
-      ? await readPostgresSessionIdentity(database)
-      : await database.readIdentity();
+  const stored = await inspectIdentity(database);
+  if (stored === "conflict") {
+    throw new SessionStoreError(
+      "SESSION_STORAGE_INCOMPATIBLE",
+      "session database has a conflicting library marker",
+    );
+  }
   if (stored === undefined) {
     const kind =
       config.type === "postgres"
-        ? await unmarkedPostgresSchema(database)
+        ? await unmarkedSchema(database)
         : (await database.objectNames()).length === 0
           ? "empty"
           : "unknown";
     // 和带 v3 身份的库一样，只放行迁移；版本与身份由收尾一起写。
-    if (kind === "v3" && isReadableSchemaVersion(3)) return 3;
+    if (kind === "v3" && isReadableSchemaVersion(3)) {
+      // 二元键升级为包含软删位的三元键。按定义替换，旧键的物理名称不参与判断。
+      await rebuildTable(database, sessionEvents);
+      return 3;
+    }
     if (kind !== "empty") {
       throw new SessionStoreError(
         "SESSION_STORAGE_INCOMPATIBLE",

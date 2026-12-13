@@ -119,6 +119,10 @@ await database.readIdentity(); // { fingerprint, version } | undefined
 并且自己关掉句柄。SQLite 用 `PRAGMA application_id`（身份指纹）+ `PRAGMA user_version`（版本）；PostgreSQL 写在
 schema 注释里（`zephyr-rdb:<指纹>:<版本>`）。
 
+自行迁移旧库时，不传打开参数 `identity`。先用 `inspectIdentity(database)` 只读区分已标记、未标记（`undefined`）和不可覆盖的标记（`"conflict"`）。
+对于未标记的 schema，`readMigrationSource(database, required, optional)` 按两组表定义读取现有表名：空集是空库，不能完整读取则返回 `undefined`。
+它需要 `schema` 能力；按列和键匹配，不要求相同索引名，不接纳混入的表、视图或启用行级安全的表。两步都不写身份。
+
 ## 库级操作与观测
 
 业务侧不该写 `PRAGMA` / `VACUUM` / `sqlite_master` / `EXPLAIN`，这些都收在 `Database` 上：

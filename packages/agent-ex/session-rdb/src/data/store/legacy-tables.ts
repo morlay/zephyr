@@ -89,7 +89,7 @@ async function auditCounts(rdb: Database): Promise<Record<string, number>> {
     bridges: await countOf(rdb, sessionEvents.name),
     turns: await countOf(rdb, sessionTurns.name),
     inheritance: await countOf(rdb, sessionInheritance.name),
-    ...await domainRowCounts(rdb),
+    ...(await domainRowCounts(rdb)),
   };
 }
 
@@ -157,7 +157,7 @@ async function assertLegacyMigrated(rdb: Database): Promise<void> {
     // `t_storage_records` 的目标是「每行的 (domain, table) 各自的表」，用新形状的行总数代替。
     const migrated =
       target === ""
-        ? (await domainRowCounts(rdb))["domainRows"] ?? 0
+        ? ((await domainRowCounts(rdb))["domainRows"] ?? 0)
         : await countOf(rdb, target);
     if (migrated > 0) continue;
     throw new Error(

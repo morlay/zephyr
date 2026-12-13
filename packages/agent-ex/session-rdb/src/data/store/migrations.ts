@@ -25,7 +25,7 @@ const legacyWorkspaces = defineTable({
   name: "t_workspaces",
   columns: {
     f_id: { type: "serial", primaryKey: true },
-    f_workspace_id: { type: "text", unique: true },
+    f_workspace_id: { type: "text", notNull: true, unique: true },
     f_path: { type: "text" },
     f_title: { type: "text" },
     f_created_at: { type: "text" },
@@ -38,16 +38,16 @@ const legacyLinks = defineTable({
   name: "t_workspace_sessions",
   columns: {
     f_id: { type: "serial", primaryKey: true },
-    f_workspace_id: { type: "text" },
-    f_session_id: { type: "text" },
+    f_workspace_id: { type: "text", notNull: true },
+    f_session_id: { type: "text", notNull: true },
     f_position: { type: "integer" },
   },
   uniques: {
-    uq_workspace_sessions_workspace_session: { columns: ["f_workspace_id", "f_session_id"] },
+    membership: { columns: ["f_workspace_id", "f_session_id"] },
   },
 });
 
-const legacyWorkspaceState = defineTable({
+export const legacyWorkspaceState = defineTable({
   name: "t_workspace_state",
   columns: {
     f_singleton: { type: "integer", primaryKey: true },
@@ -164,7 +164,11 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         const { filled, total } = await backfillSessionTurns(tx);
         if (total > 0) {
           options.warn?.(
-            "回合回填：已处理 " + String(filled) + "/" + String(total) + " 个会话（重跑只做剩下的那些）",
+            "回合回填：已处理 " +
+              String(filled) +
+              "/" +
+              String(total) +
+              " 个会话（重跑只做剩下的那些）",
           );
         }
         // 扫完就记账：空会话（只有 config 事件）本来就没有回合行，它们不是「没搬完」。
@@ -221,7 +225,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             position: table.f_position,
           })) {
             workspaces.push({
-              id: String(row.id),
+              id: row.id,
               path: row.path ?? "",
               title: row.title ?? "",
               createdAt: row.createdAt ?? "",
@@ -240,8 +244,8 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             position: table.f_position,
           })) {
             links.push({
-              workspaceId: String(row.workspaceId),
-              sessionId: String(row.sessionId),
+              workspaceId: row.workspaceId,
+              sessionId: row.sessionId,
               position: row.position ?? 0,
             });
           }
@@ -364,9 +368,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
       up: async (tx) => {
         const { added, merged, reconciled } = await reconcileWorkspaceRegistry(tx);
         if (merged.length > 0) {
-          options.warn?.(
-            "workspace 域：合并了 " + String(merged.length) + " 条重复目录的文档",
-          );
+          options.warn?.("workspace 域：合并了 " + String(merged.length) + " 条重复目录的文档");
         }
         if (added.length > 0) {
           options.warn?.(
