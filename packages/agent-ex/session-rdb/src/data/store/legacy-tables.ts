@@ -19,8 +19,9 @@ import { SCHEMA_VERSION, SESSION_LIBRARY_NAME } from "../version.ts";
 // v3 留下的旧表（会话库自己的语义表 + 旧域存储 + 旧检查点 + 更早的账本残留）。只用于删：这一版不再定义它们。
 const LEGACY_TABLES = [
   // 会话库自己的 5 张语义表（workspace / schedule / cua 授权域搬走之后就没用了）。
-  "t_workspaces",
+  // 旧 PG 库里的关联表可能仍引用工作区表，先删关联表。
   "t_workspace_sessions",
+  "t_workspaces",
   "t_workspace_state",
   "t_schedule_tasks",
   "t_storage_globals",
@@ -88,7 +89,7 @@ async function auditCounts(rdb: Database): Promise<Record<string, number>> {
     bridges: await countOf(rdb, sessionEvents.name),
     turns: await countOf(rdb, sessionTurns.name),
     inheritance: await countOf(rdb, sessionInheritance.name),
-    ...await domainRowCounts(rdb),
+    ...(await domainRowCounts(rdb)),
   };
 }
 
@@ -156,7 +157,7 @@ async function assertLegacyMigrated(rdb: Database): Promise<void> {
     // `t_storage_records` 的目标是「每行的 (domain, table) 各自的表」，用新形状的行总数代替。
     const migrated =
       target === ""
-        ? (await domainRowCounts(rdb))["domainRows"] ?? 0
+        ? ((await domainRowCounts(rdb))["domainRows"] ?? 0)
         : await countOf(rdb, target);
     if (migrated > 0) continue;
     throw new Error(

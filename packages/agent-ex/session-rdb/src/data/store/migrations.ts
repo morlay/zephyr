@@ -24,7 +24,8 @@ import { applyRewindSchema } from "./rewind-schema.ts";
 const legacyWorkspaces = defineTable({
   name: "t_workspaces",
   columns: {
-    f_workspace_id: { type: "text", primaryKey: true },
+    f_id: { type: "serial", primaryKey: true },
+    f_workspace_id: { type: "text", notNull: true, unique: true },
     f_path: { type: "text" },
     f_title: { type: "text" },
     f_created_at: { type: "text" },
@@ -36,13 +37,17 @@ const legacyWorkspaces = defineTable({
 const legacyLinks = defineTable({
   name: "t_workspace_sessions",
   columns: {
-    f_workspace_id: { type: "text" },
-    f_session_id: { type: "text" },
+    f_id: { type: "serial", primaryKey: true },
+    f_workspace_id: { type: "text", notNull: true },
+    f_session_id: { type: "text", notNull: true },
     f_position: { type: "integer" },
+  },
+  uniques: {
+    membership: { columns: ["f_workspace_id", "f_session_id"] },
   },
 });
 
-const legacyWorkspaceState = defineTable({
+export const legacyWorkspaceState = defineTable({
   name: "t_workspace_state",
   columns: {
     f_singleton: { type: "integer", primaryKey: true },
@@ -71,6 +76,11 @@ const legacyGlobals = defineTable({
     f_value: { type: "text" },
   },
 });
+
+export const legacyWorkspaceTables = [legacyWorkspaces, legacyLinks, legacyWorkspaceState] as const;
+export const legacyOptionalTables = [legacyScheduleTasks, legacyGlobals] as const;
+
+export const LEGACY_DOMAIN_MIGRATION = "20261028-legacy-domain-storage";
 
 /** 迁移的告警出口（`warn` 缺省不报；降级清单由迁移自己交回，用例可以断言）。 */
 export interface SessionMigrationOptions {
@@ -154,7 +164,11 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         const { filled, total } = await backfillSessionTurns(tx);
         if (total > 0) {
           options.warn?.(
-            "回合回填：已处理 " + String(filled) + "/" + String(total) + " 个会话（重跑只做剩下的那些）",
+            "回合回填：已处理 " +
+              String(filled) +
+              "/" +
+              String(total) +
+              " 个会话（重跑只做剩下的那些）",
           );
         }
         // 扫完就记账：空会话（只有 config 事件）本来就没有回合行，它们不是「没搬完」。
@@ -193,7 +207,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
     // 读到文档与 global，而这里的两步（旧语义表 + 上一条的 `t_storage_records`）各写一份，顺序
     // 又由 id 决定——所以对账必须排在它们之后（见下面 `20261211-v4-workspace-registry`）。
     {
-      id: "20261028-legacy-domain-storage",
+      id: LEGACY_DOMAIN_MIGRATION,
       up: async (tx) => {
         // 旧表不存在（新库 / 还没升到这一版）：这次不搬、也不记账，以后真出现旧表还会再试。
         const objects = new Set(await tx.objectNames());
@@ -211,7 +225,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             position: table.f_position,
           })) {
             workspaces.push({
-              id: String(row.id),
+              id: row.id,
               path: row.path ?? "",
               title: row.title ?? "",
               createdAt: row.createdAt ?? "",
@@ -230,8 +244,8 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
             position: table.f_position,
           })) {
             links.push({
-              workspaceId: String(row.workspaceId),
-              sessionId: String(row.sessionId),
+              workspaceId: row.workspaceId,
+              sessionId: row.sessionId,
               position: row.position ?? 0,
             });
           }
@@ -354,9 +368,7 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
       up: async (tx) => {
         const { added, merged, reconciled } = await reconcileWorkspaceRegistry(tx);
         if (merged.length > 0) {
-          options.warn?.(
-            "workspace 域：合并了 " + String(merged.length) + " 条重复目录的文档",
-          );
+          options.warn?.("workspace 域：合并了 " + String(merged.length) + " 条重复目录的文档");
         }
         if (added.length > 0) {
           options.warn?.(

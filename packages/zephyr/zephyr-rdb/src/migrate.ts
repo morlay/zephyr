@@ -9,7 +9,7 @@ import {
   type TableShape,
 } from "./dialect.ts";
 import type { Catalog, ColumnDef, ColumnTypeName, TableDef } from "./defs.ts";
-import { tableNames } from "./database/capabilities.ts";
+import { migrationTables, tableNames } from "./database/capabilities.ts";
 import type { Database } from "./database/types.ts";
 import { shapeReader } from "./database/wrap.ts";
 import { fragment } from "./fragment.ts";
@@ -91,6 +91,51 @@ function typeKey(raw: string): string {
   if (text === "blob" || text === "bytea") return "blob";
   if (["integer", "int", "int4", "serial", "serial4"].includes(text)) return "integer";
   return text;
+}
+
+/** 只读识别既有迁移源。空集表示空库，无法按声明完整读取则返回 undefined。 */
+export async function readMigrationSource(
+  database: Database,
+  required: Catalog,
+  optional: Catalog = [],
+): Promise<ReadonlySet<string> | undefined> {
+  const names = await migrationTables(database);
+  if (names === undefined || names.size === 0) return names;
+  const tables = [...required, ...optional.filter((table) => names.has(table.name))];
+  if (names.size !== tables.length) return undefined;
+  const reader = shapeReader(database);
+  const { dialect, schema } = database;
+  for (const table of tables) {
+    if (!names.has(table.name)) return undefined;
+    const shape = await dialect.readShape(reader, table.name, schema);
+    const columns = shape?.columnShapes;
+    if (!columns || columns.size !== Object.keys(table.columns).length) return undefined;
+    // 不比普通默认值、普通索引和命名。键按列认，避免重建时误删无关的唯一约束。
+    const indexes = [...(shape.indexShapes?.values() ?? [])];
+    const primary =
+      table.primaryKey ??
+      Object.keys(table.columns).filter((name) => table.columns[name]?.primaryKey === true);
+    if (
+      !sameColumns(indexes.find((index) => index.origin === "primary-key")?.columns ?? [], primary)
+    )
+      return undefined;
+    const keys = Object.values(table.uniques ?? {}).map((key) => key.columns);
+    for (const [name, column] of Object.entries(table.columns)) {
+      const actual = columns.get(name);
+      if (!actual || typeKey(actual.type) !== typeKey(dialect.columnType(column))) return undefined;
+      if (column.notNull === true && !actual.notNull) return undefined;
+      if (column.type === "serial" && actual.defaultValue?.startsWith("nextval(") !== true)
+        return undefined;
+      if (column.unique === true) keys.push([name]);
+    }
+    const unique = indexes.filter((index) => index.unique && index.origin !== "primary-key");
+    if (
+      keys.some((key) => !unique.some((index) => sameColumns(index.columns, key))) ||
+      unique.some((index) => !keys.some((key) => sameColumns(index.columns, key)))
+    )
+      return undefined;
+  }
+  return names;
 }
 
 // 库里的默认值文本 → 可比较的规范值（PostgreSQL 的 `'x'::text` 与 SQLite 的 `'x'` 归一）。

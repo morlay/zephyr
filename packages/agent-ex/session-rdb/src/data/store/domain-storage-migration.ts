@@ -20,33 +20,36 @@ import { domainRecordTable, ensureDomainTable } from "../entities/v3/storage-rec
 const legacyRecords = defineTable({
   name: "t_storage_records",
   columns: {
-    f_domain: { type: "text" },
-    f_table: { type: "text" },
-    f_key: { type: "text" },
-    f_value: { type: "text" },
+    f_domain: { type: "text", notNull: true },
+    f_table: { type: "text", notNull: true },
+    f_key: { type: "text", notNull: true },
+    f_value: { type: "text", notNull: true },
   },
+  uniques: { record: { columns: ["f_domain", "f_table", "f_key"] } },
 });
 
 const legacyUnits = defineTable({
   name: "t_storage_units",
   columns: {
-    f_name: { type: "text" },
-    f_version: { type: "integer" },
+    f_name: { type: "text", primaryKey: true },
+    f_version: { type: "integer", notNull: true },
   },
 });
 
 const legacyProjcache = defineTable({
   name: "t_session_projcache_row",
   columns: {
-    f_session_id: { type: "text" },
-    f_key: { type: "text" },
-    f_ver: { type: "integer" },
-    f_seq: { type: "integer" },
-    f_val: { type: "text" },
+    f_id: { type: "serial", primaryKey: true },
+    f_session_id: { type: "text", notNull: true },
+    f_key: { type: "text", notNull: true },
+    f_ver: { type: "integer", notNull: true },
+    f_seq: { type: "integer", notNull: true },
+    f_val: { type: "text", notNull: true },
   },
+  uniques: { projection: { columns: ["f_session_id", "f_key"] } },
 });
 
-const LEGACY_TABLES = [legacyRecords.name, legacyUnits.name, legacyProjcache.name] as const;
+export const legacyDomainTables = [legacyRecords, legacyUnits, legacyProjcache] as const;
 
 /**
  * 把旧形状的域存储搬进新形状（幂等，可重跑）。
@@ -58,7 +61,7 @@ const LEGACY_TABLES = [legacyRecords.name, legacyUnits.name, legacyProjcache.nam
  */
 export async function moveDomainStorage(database: Database): Promise<boolean> {
   const objects = new Set(await database.objectNames());
-  if (!LEGACY_TABLES.some((name) => objects.has(name))) return false;
+  if (!legacyDomainTables.some((table) => objects.has(table.name))) return false;
   if (objects.has(legacyUnits.name)) await moveUnits(database);
   if (objects.has(legacyRecords.name)) await moveRecords(database);
   if (objects.has(legacyProjcache.name)) await moveProjcache(database);
@@ -90,7 +93,8 @@ async function moveRecords(database: Database): Promise<void> {
     key: source.f_key,
     value: source.f_value,
   })) {
-    if (row.domain === null || row.table === null || row.key === null || row.value === null) continue;
+    if (row.domain === null || row.table === null || row.key === null || row.value === null)
+      continue;
     const domain = row.domain;
     const table = row.table;
     if (table === "") globals.push({ unit: domain, value: row.value });

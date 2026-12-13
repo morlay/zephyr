@@ -1,3 +1,4 @@
+import { assertSupported } from "../dialect.ts";
 import { concat, fragment, text, type Fragment } from "../fragment.ts";
 import type { Database, SqlitePragmaName } from "./types.ts";
 
@@ -55,6 +56,26 @@ export async function objectNames(database: Database): Promise<string[]> {
         );
   const rows = await database.read<{ name: string }>(query);
   return rows.map((row) => row.name);
+}
+
+// 认领未标记的库时，不能把权限过滤后的对象清单或行集当成完整数据。
+// readShape 按列比较唯一键，故部分、表达式或失效的唯一索引不能充当来源约束。
+export async function migrationTables(
+  database: Database,
+): Promise<ReadonlySet<string> | undefined> {
+  assertSupported(database.dialect, "schema", "readMigrationSource");
+  const rows = await database.read<{ name: string; readable: boolean }>(
+    fragment(
+      `SELECT c.relname AS name, c.relkind = 'r' AND NOT c.relrowsecurity AND NOT EXISTS (
+           SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid = c.oid AND i.indisunique
+             AND (NOT i.indisvalid OR i.indpred IS NOT NULL OR i.indexprs IS NOT NULL OR i.indnatts <> i.indnkeyatts)
+         ) AS readable FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = ? AND c.relkind NOT IN ('i', 'I', 'S')`,
+      [database.schema ?? "public"],
+    ),
+  );
+  if (rows.some((row) => !row.readable)) return undefined;
+  return new Set(rows.map((row) => row.name));
 }
 
 // 现有的表名（不含视图，也不含 SQLite 的 `sqlite_*` 内部表）：结构漂移的 orphan 判定用它，

@@ -15,6 +15,7 @@ import { identityFingerprint } from "@morlay/zephyr-rdb";
 import { openSqliteHandle } from "@morlay/zephyr-rdb/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
+import { sessionV3 } from "../../__tests__/support/session-v3.ts";
 import { classifyStoredApplicationId } from "../store/identity.ts";
 
 // 本库更早版本用的身份魔数（ASCII "DSHP"）：用户库上读到的就是这个值。
@@ -119,6 +120,27 @@ describe("库身份兼容（旧身份 / 32 位表示）", () => {
     );
     expect(classifyStoredApplicationId(LEGACY_APPLICATION_ID)).toBe("legacy");
     expect(classifyStoredApplicationId(12345)).toBe("foreign");
+  });
+
+  test("未写 application_id 的 SQLite 即使有完整的 v3 会话表也不认领", async () => {
+    const path = await tempDatabasePath();
+    const legacy = openSqliteHandle(path);
+    try {
+      for (const sql of sessionV3)
+        legacy.exec(sql.replace("SERIAL PRIMARY KEY", "INTEGER PRIMARY KEY"));
+      legacy.exec("PRAGMA user_version = 3");
+    } finally {
+      legacy.close();
+    }
+
+    await expect(openBackend(path)).rejects.toMatchObject({ code: "SESSION_STORAGE_INCOMPATIBLE" });
+    const unchanged = openSqliteHandle(path);
+    try {
+      expect(unchanged.prepare("PRAGMA application_id").get()).toEqual({ application_id: 0 });
+      expect(unchanged.prepare("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    } finally {
+      unchanged.close();
+    }
   });
 
   test("不认识的 application_id 仍拒绝（库原样不动）", async () => {

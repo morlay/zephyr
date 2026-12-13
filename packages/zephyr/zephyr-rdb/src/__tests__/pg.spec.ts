@@ -7,6 +7,7 @@ import {
   ensureSchema,
   fragment,
   openDatabase,
+  readMigrationSource,
   runMigrations,
   sum,
   type Database,
@@ -37,6 +38,27 @@ const parts = defineTable({
 });
 
 describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套构建", () => {
+  test("迁移源只接受完整可读的表，不能把策略过滤的行或视图当空表", async () => {
+    const temporary = await createPostgresTestDatabase();
+    const db = await openDatabase({
+      dialect: "postgres",
+      connectionString: temporary.connectionString,
+    });
+    try {
+      expect(await readMigrationSource(db, [items])).toEqual(new Set());
+      await ensureSchema(db, [items]);
+      expect(await readMigrationSource(db, [items])).toEqual(new Set(["t_items"]));
+      await db.run(fragment("ALTER TABLE t_items ENABLE ROW LEVEL SECURITY"));
+      expect(await readMigrationSource(db, [items])).toBeUndefined();
+      await db.run(fragment("ALTER TABLE t_items DISABLE ROW LEVEL SECURITY"));
+      await db.run(fragment("CREATE VIEW t_extra AS SELECT * FROM t_items"));
+      expect(await readMigrationSource(db, [items])).toBeUndefined();
+    } finally {
+      await db.close();
+      await temporary.drop();
+    }
+  });
+
   test("建表 / 投影聚合 / join / 批量插入 / 事务回滚 / 迁移差异", async () => {
     const testDatabase: PostgresTestDatabase = await createPostgresTestDatabase();
     const database = await openDatabase({

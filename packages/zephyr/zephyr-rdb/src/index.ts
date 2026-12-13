@@ -86,6 +86,7 @@ export {
   type SelectQuery,
   type TableHandle,
 } from "./table/index.ts";
+export { inspectIdentity } from "./database/identity.ts";
 export {
   fingerprintHex,
   identityFingerprint,
@@ -104,6 +105,7 @@ export {
 export {
   ensureSchema,
   planSchema,
+  readMigrationSource,
   rebuildTable,
   type EnsureSchemaOptions,
   type RebuildTableOptions,
