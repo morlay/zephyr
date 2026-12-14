@@ -4,11 +4,7 @@
 // 命令弹层在 `dsh-command/ui`…），这里只决定**装哪些**。每个包一个入口：包内的行与它们的先后由
 // 那个 `provideXxx()` 自己组合，装配面不按顺序手拼一包内的多个 provide。
 import { type ProviderEntry, type ProviderFeature } from "@morlay/zephyr";
-import {
-  provideClientChain,
-  provideLayout,
-  provideTheme,
-} from "@morlay/zephyr-app/ui";
+import { provideClientChain, provideLayout, provideTheme } from "@morlay/zephyr-app/ui";
 import { provideConversationUi } from "@morlay/dsh-conversation/ui";
 import { provideCommandUi } from "@morlay/dsh-command/ui";
 import { provideSkillUi } from "@morlay/dsh-skill/ui";

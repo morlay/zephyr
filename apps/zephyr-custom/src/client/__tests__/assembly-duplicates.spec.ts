@@ -19,7 +19,8 @@ import { appClientProviders } from "../client.provide.ts";
  * @returns 实现类，或 `undefined`。
  */
 function implOfEntry(entry: ProviderEntry): Function | undefined {
-  const impl: unknown = typeof entry === "function" ? entry : "provide" in entry ? entry.provide : undefined;
+  const impl: unknown =
+    typeof entry === "function" ? entry : "provide" in entry ? entry.provide : undefined;
   return typeof impl === "function" ? impl : undefined;
 }
 

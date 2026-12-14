@@ -1,50 +1,44 @@
 # zephyr-custom
 
-本仓的 MVP 部署面：`just custom dev` 起的就是它。
+本仓的示例工作区：一份宿主清单 + 一份浏览器清单 + 一份工作区配置，`just custom dev` 起的就是它。
 
-- 装配清单：[宿主清单](./src/zephyr.provide.ts)（`customProvidersOf(options)`，顺序即装配顺序）
-- 客户端清单：[浏览器半清单](./src/client/client.provide.ts)
-- 入口：[入口](./src/server.ts)（只交出清单；装配、HMR 护栏与退出码归 `zephyr` CLI）
+## 安装
 
-## 依赖只留「应用自己用到的东西」
+在仓库根跑：`mise install` 装工具链，`just dep` 装依赖。
 
-判据是**两条**，不是只有 import：
+## 快速上手
 
-1. **源码 import 的包**（`@morlay/*` 的业务包与框架包）；
-2. **以字符串引用的包**：`remoteDescriptor("dsh-api-account-controller")` 这种运行时按包名解析的，
-   必须由应用声明（没有 import 可查，删了会在装配期解析不到）；
-3. **打包链按应用依赖取的包**：桌面闭包由 `pnpm deploy` 应用的依赖得来，壳里的 TS loader
-   （`@morlay/dsh-oxc-node`）就按这条解析——源码里没有 import 也必须留着。
-
-其余上游包一律由**提供方**声明：`@morlay/dsh-permission` 依赖 `@deepseek-ai/dsh-permission-presets`，
-应用不需要再写一遍；pnpm 会把它链接到提供方自己的 `node_modules`，解析从 importer 走。
-
-> 这条曾经反着写过（"上游依赖是前端解析锚点，不要按未 import 删"）：那时 `ClientRows` 按
-> `createRequire(<app>/package.json)` 解析 client 半，锚点确实必需。那套机制已删除（见
-> [`zephyr-cli` 的设计记录](../../packages/zephyr/zephyr-cli/.agents/designs/20261110-命令内核与四阶段.md)），
-> 锚点随之失效。
-
-## 文件职责
-
-| 文件                                | 只做什么                                                                                                                        |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `src/index.ts`                      | **barrel**（re-export），不放实现。本应用现在**没有**这个文件：应用的入口只有下面两个，宿主侧不需要额外的包根。                 |
-| `src/client/client.provide.ts`      | 客户端清单（`appClientProviders()`）。没有 barrel：`app-boot.ts` 直接从这里取。                                                 |
-| `src/zephyr.provide.ts`             | **装配清单的唯一 home**：`customProvidersOf({ profileDir, dataDir, defaultWorkingDirectory })`，数组顺序就是装配顺序。          |
-| `src/server.ts`                     | **服务端入口**：导出 `(mode) => 清单`。生命周期（装配 / 重载 / 端口 / 退出码）归 `zephyr` CLI，这里不放。                       |
-| `zephyr.config.ts`                  | 工作区配置：`server.entry`（清单）/ `client.entry`（**页面 `index.html`**，+ `vite` 片段）/ `desktop` / `dataDir`。唯一配置面。 |
-| `zephyr.config.ts` 的 `client.vite` | 构建用的解析规则片段：`zephyrClientViteConfig()`（`@morlay/zephyr-dev/build`）（alias / define / 装饰器），产物位置由 CLI 给。  |
-
-规则：**`index.ts` 里出现实现或定义就是放错了位置**——挪到邻居文件，index 只 re-export。
-
-## 组装验证
-
-**本层不设测试门禁**（判据与理由见[设计](./.agents/designs/20261113-整装测试的分层与生命周期.md)）：
-
-```
-just custom build   # 组装能构建：静态面 + 运行时闭包 + 入口产物
+```sh
+just custom dev      # 开发形态：装配、HMR、端口与退出码都归 zephyr CLI
 ```
 
-另外看清单评审：对着 [宿主清单](./src/zephyr.provide.ts) 与
-[浏览器半清单](./src/client/client.provide.ts) 逐段读——依赖方在前、替换与剔除成对。
-装配、渲染、wire 的行为判据归能力层与扩展包的 `__tests__`，不在本层重复。
+其余命令：`just custom build`（打一份可分发应用）、`just custom preview`（只吃已有产物）、
+`just custom desktop`（桌面开发）、`just custom bundle`（桌面打包）。
+
+## 配置
+
+唯一配置面是 `zephyr.config.ts`：
+
+- **`server.entry`** _string_：宿主入口，导出 `providers`。
+- **`client.entry`** _string_：页面入口 HTML；**`client.vite`** 是构建用的解析规则片段（alias / define / 装饰器）。
+- **`desktop`**：桌面壳的 id / 名称 / 图标 / 窗口尺寸。
+- **`dataDir`** _string_：数据根；`"workspace"` 落在工作区的 `.dsh-store`。
+- **`dev.hmr`**：客户端 vite 热更与服务端换树两半；临时切换用 `ZEPHYR_HMR_CLIENT` / `ZEPHYR_HMR_SERVER`。
+- **`plugins`**：往 CLI 追加命令的插件；桌面命令来自 `provideDesktopBundle()`。
+
+## 入口
+
+- **`src/server.ts`**：宿主入口，导出 `providers(mode)`，只交清单。
+- **`src/zephyr.provide.ts`**：`customProvidersOf({ profileDir, dataDir, defaultWorkingDirectory })`，数组顺序即装配顺序。
+- **`src/client/client.provide.ts`**：浏览器半清单 `appClientProviders(...features)`。
+- **`src/client/app-boot.ts`**：浏览器侧入口，`bootstrapClient` 只在这里调一次。
+
+## 兼容性与要求
+
+1. 需要仓库锁定的 Node 与 pnpm（[版本与工具链](../../mise.toml)）。
+2. 桌面闭包由 `pnpm deploy` 按应用依赖取，壳里的 TS loader（`@morlay/dsh-oxc-node`）也按这条解析。
+
+## 链接
+
+- 维护者看[装配层规则](../AGENTS.md)：目录与分层、清单与部署值、怎么验证。
+- 许可：[MIT](../../LICENSE)。

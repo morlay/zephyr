@@ -17,11 +17,7 @@ import { mkdtemp, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import {
-  bootstrapApplication,
-  Debugger as DebuggerToken,
-  type App,
-} from "@morlay/zephyr";
+import { bootstrapApplication, Debugger as DebuggerToken, type App } from "@morlay/zephyr";
 import { configureWebStartup, WebServer } from "@morlay/zephyr-app/testing";
 import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import { customProvidersOf } from "../zephyr.provide.ts";
