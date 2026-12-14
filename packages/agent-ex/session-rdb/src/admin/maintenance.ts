@@ -10,14 +10,8 @@ import { SessionStoreError, throwIfCancelled } from "../data/errors.ts";
 import { referencedAttachmentIds } from "../data/store/attachments.ts";
 import { materializePrefix, pruneBridgeRowsBatch } from "../data/store/inheritance.ts";
 import { collectOrphansBatch } from "../data/store/session-ops.ts";
-import {
-  rebuildStatsBatch,
-  dropOrphanStats,
-} from "../data/store/stats-rebuild.ts";
-import {
-  recordOrganizeBatch,
-  recordOrganizeStop,
-} from "../data/store/organize-runs.ts";
+import { rebuildStatsBatch, dropOrphanStats } from "../data/store/stats-rebuild.ts";
+import { recordOrganizeBatch, recordOrganizeStop } from "../data/store/organize-runs.ts";
 import { events, sessionEvents, sessionInheritance } from "../data/entities/index.ts";
 import { assertPrefixComplete } from "../data/store/prefix-completeness.ts";
 import { collectOrphanAttachments as collectOrphanAttachmentsOnDisk } from "../data/store/attachments-gc.ts";
@@ -332,7 +326,15 @@ export function createMaintenance(deps: MaintenanceDeps) {
           const started = Date.now();
           const value = await run();
           durations[name] = Date.now() - started;
-          log.info("整理：" + label + " 完成（" + detail(value) + "，用时 " + String(durations[name]) + " ms）");
+          log.info(
+            "整理：" +
+              label +
+              " 完成（" +
+              detail(value) +
+              "，用时 " +
+              String(durations[name]) +
+              " ms）",
+          );
           return value;
         };
         try {
@@ -347,7 +349,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
                 // 降级 / 跳过的会话在这里报出来（迁移自己不写日志：它只交回结果）。
                 sessionMigrations({ warn: (message) => log.warn("session-rdb: " + message) }),
               ),
-            (ids) => (ids.length === 0 ? "没有待执行的迁移" : "执行 " + String(ids.length) + " 条：" + ids.join(", ")),
+            (ids) =>
+              ids.length === 0
+                ? "没有待执行的迁移"
+                : "执行 " + String(ids.length) + " 条：" + ids.join(", "),
           );
           if (applied.length > 0) {
             log.warn("session-rdb: offline migrations applied: " + applied.join(", "));
@@ -450,9 +455,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
      * @param batchSize - 每批物化几条继承行。
      * @returns 物化条数与总条数（日志里的「物化 i/N」）。
      */
-    async materializeInheritance(
-      batchSize = 20,
-    ): Promise<{ materialized: number; total: number }> {
+    async materializeInheritance(batchSize = 20): Promise<{ materialized: number; total: number }> {
       await deps.ready();
       const backend = deps.backend();
       const log = deps.logger();
@@ -478,7 +481,11 @@ export function createMaintenance(deps: MaintenanceDeps) {
         });
         materialized += done;
         log.info(
-          "整理：物化继承 " + String(materialized) + "/" + String(total) + " 条（前缀已补成子会话自己的桥接行）",
+          "整理：物化继承 " +
+            String(materialized) +
+            "/" +
+            String(total) +
+            " 条（前缀已补成子会话自己的桥接行）",
         );
       }
       return { materialized, total };
@@ -614,9 +621,11 @@ export function createMaintenance(deps: MaintenanceDeps) {
       await dropOrphanStats(database);
       return rebuilt;
     },
-    async vacuumDatabase(options: {
-      readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
-    } = {}): Promise<{ reclaimedBytes: number; durations: Record<string, number> }> {
+    async vacuumDatabase(
+      options: {
+        readonly onStage?: (stage: "checkpoint" | "vacuum") => void;
+      } = {},
+    ): Promise<{ reclaimedBytes: number; durations: Record<string, number> }> {
       await deps.ready();
       const backend = deps.backend();
       const log = deps.logger();
@@ -698,7 +707,10 @@ export function createMaintenance(deps: MaintenanceDeps) {
     // 为什么可以分批（而不是原子）：孤儿判据**完全基于库状态**，不依赖「上一轮删了什么」——断了之后没删的
     // 仍是孤儿，下次整理接着删，收敛且幂等。「删了一半」不是错误状态，只是进度停在一半。
     // 游标只用于**回执与进度**（`f_session_id` 排序稳定）：重跑时候选会重新算，已删的自然不在。
-    async collectOrphanSessions(runId: string, onProgress?: ProgressSink): Promise<{
+    async collectOrphanSessions(
+      runId: string,
+      onProgress?: ProgressSink,
+    ): Promise<{
       readonly deleted: number;
       readonly candidates: number;
       readonly skippedUnknownParent: number;

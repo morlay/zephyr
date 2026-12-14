@@ -57,7 +57,6 @@ export type ConversationArchivedFilter = "all" | "only" | "unarchived";
 // 搜索输入停多久再下推给宿主。
 const SEARCH_DEBOUNCE_MS = 250;
 
-
 // 页面用的行形状：标题已兜底、工作区已摊平。
 export interface ConversationRow {
   readonly id: string;

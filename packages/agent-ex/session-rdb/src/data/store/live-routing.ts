@@ -240,7 +240,10 @@ export class LiveRouting {
           `session "${id}" already has a persisted log on disk that does not match this live session (id collision)`,
         );
       }
-      handle = requiresLiveHandle(await this.deps.openWrite(id), `opened writer of session "${id}"`);
+      handle = requiresLiveHandle(
+        await this.deps.openWrite(id),
+        `opened writer of session "${id}"`,
+      );
       const suffix = seed.slice(stored.events.length);
       if (suffix.length > 0) await handle.append(suffix);
     }

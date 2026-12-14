@@ -84,8 +84,14 @@ export class EmptySessionReaper implements OnInit {
    * @param ctx - 本行 ctx：订阅的撤销挂在它上面。
    */
   onInit(ctx: Context): void {
-    ctx.effect(() => this.sessions.list.subscribe(() => { this.reconcile(); }));
-    ctx.effect(() => () => { this.lifetime.abort(); });
+    ctx.effect(() =>
+      this.sessions.list.subscribe(() => {
+        this.reconcile();
+      }),
+    );
+    ctx.effect(() => () => {
+      this.lifetime.abort();
+    });
     this.reconcile();
   }
 

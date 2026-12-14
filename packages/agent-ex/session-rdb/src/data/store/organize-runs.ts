@@ -128,7 +128,10 @@ export const ORGANIZE_RUNS_KEPT = 20;
  * @param keepRuns - 留几轮（默认 {@link ORGANIZE_RUNS_KEPT}）。
  * @returns 删掉的行数。
  */
-export async function trimOrganizeRuns(rdb: Database, keepRuns = ORGANIZE_RUNS_KEPT): Promise<number> {
+export async function trimOrganizeRuns(
+  rdb: Database,
+  keepRuns = ORGANIZE_RUNS_KEPT,
+): Promise<number> {
   const table = organizeRuns.table(rdb);
   // 每轮的开始时间取它最早那一批（同一轮的行按写入顺序，`f_started_at` 也单调）。
   const starts = new Map<string, number>();

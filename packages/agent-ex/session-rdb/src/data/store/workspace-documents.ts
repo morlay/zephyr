@@ -15,12 +15,16 @@ function isDropped(sessionId: unknown, drop: ReadonlySet<string>): boolean {
 }
 
 function idTexts(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 // workspace 域记录表在库里的样子（`u_workspace_workspaces`）：它在域被声明并写过之后才存在。
 async function workspaceTable(database: Database) {
-  const existed = (await database.objectNames()).includes(domainTableName(WORKSPACE_DOMAIN, WORKSPACE_TABLE));
+  const existed = (await database.objectNames()).includes(
+    domainTableName(WORKSPACE_DOMAIN, WORKSPACE_TABLE),
+  );
   if (existed) return database.table(domainRecordTable(WORKSPACE_DOMAIN, WORKSPACE_TABLE));
   return undefined;
 }
@@ -33,10 +37,7 @@ async function workspaceTable(database: Database) {
  * @param database - 执行面（调用方保证在写事务内）。
  * @param value - 刚写进 `unit_globals` 的那份 workspace 文档。
  */
-export async function syncWorkspaceSessionFlags(
-  database: Database,
-  value: unknown,
-): Promise<void> {
+export async function syncWorkspaceSessionFlags(database: Database, value: unknown): Promise<void> {
   const state = recordView(value);
   if (state === undefined) return;
   const table = sessions.table(database);
@@ -94,9 +95,7 @@ export async function syncWorkspaceSessionFlags(
  * @returns 补进 order 的 id、被合并掉的重复文档 id，以及「真的对过账」（`false` = 这个库还没有
  * workspace 域，这次不记账，下次打开再试）。
  */
-export async function reconcileWorkspaceRegistry(
-  database: Database,
-): Promise<{
+export async function reconcileWorkspaceRegistry(database: Database): Promise<{
   readonly added: readonly string[];
   readonly merged: readonly string[];
   readonly reconciled: boolean;

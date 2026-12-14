@@ -26,7 +26,9 @@ export function recordView(value: unknown): Record<string, unknown> | undefined 
  */
 export function recordOf(value: unknown, what: string): Record<string, unknown> {
   if (!isRecord(value)) {
-    throw new Error(`session-rdb: ${what} 不是对象（读到 ${value === null ? "null" : typeof value}）`);
+    throw new Error(
+      `session-rdb: ${what} 不是对象（读到 ${value === null ? "null" : typeof value}）`,
+    );
   }
   return value;
 }

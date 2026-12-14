@@ -58,7 +58,10 @@ function messageWithParts(seq: number, id: string, parts: readonly Part[]): Sess
   // 附件 part 的类型在上游 `@deepseek-ai/dsh-attachment/types`（会话事件那个闭包里没有它），
   // 用例只关心「写进库里的载荷长这样」，所以在这里把形状钉成事件：类型面不参与这条判据。
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上：跨包的 part 联合不在会话事件类型里
-  return { ...base, data: { ...base.data, content: [...base.data.content, ...extra] } } as SessionEvent;
+  return {
+    ...base,
+    data: { ...base.data, content: [...base.data.content, ...extra] },
+  } as SessionEvent;
 }
 
 // 一个完整回合，用户消息带附件（其余事件按 `turnLog` 的形状补齐闭合）。
@@ -79,7 +82,11 @@ function turnWithParts(
   return events;
 }
 
-async function appendEvents(mounted: MountedRow, id: string, events: readonly SessionEvent[]): Promise<void> {
+async function appendEvents(
+  mounted: MountedRow,
+  id: string,
+  events: readonly SessionEvent[],
+): Promise<void> {
   const handle = await mounted.persistence.create(meta(id));
   try {
     await handle.append(events);
@@ -112,9 +119,7 @@ async function refsOf(mounted: MountedRow, id: string): Promise<string[]> {
 }
 
 // 造一棵假的附件树：对象 / 文件对象 / alias / tmp，每个文件可以「旧」或「新」。
-async function seedDisk(
-  root: string,
-): Promise<{ old: number; fresh: number }> {
+async function seedDisk(root: string): Promise<{ old: number; fresh: number }> {
   const old = Date.now() - 30 * 24 * 60 * 60 * 1000;
   const fresh = Date.now();
   const put = async (path: string, at: number): Promise<void> => {
@@ -165,13 +170,17 @@ describe("附件引用索引", () => {
       ]);
       expect(await refsOf(mounted, "att-drop")).toEqual([IMAGE.id]);
 
-      await mounted.persistence.backend.transaction((tx) => tx.deleteSession(SessionId("att-drop")));
+      await mounted.persistence.backend.transaction((tx) =>
+        tx.deleteSession(SessionId("att-drop")),
+      );
 
       // 会话行没了，但事件行与桥接行还在（v4 的删除语义），引用当然也还在。
       expect(await countAttachmentRefs(mounted.persistence.backend.database), "引用行保留").toBe(1);
       // 悬空引用清理也不该动它：那个 event id 还有桥接行。
       await mounted.persistence.backend.collectOrphans();
-      expect(await countAttachmentRefs(mounted.persistence.backend.database), "不是悬空引用").toBe(1);
+      expect(await countAttachmentRefs(mounted.persistence.backend.database), "不是悬空引用").toBe(
+        1,
+      );
     } finally {
       await mounted.dispose();
     }
@@ -204,7 +213,11 @@ describe("附件回填（打开路径迁移）与整理", () => {
       const disk = join(root, "attachments", "v1");
       const aged = Date.now() - 30 * 24 * 60 * 60 * 1000;
       await seedDisk(disk);
-      await utimes(join(disk, "objects", ORPHAN.sha.slice(0, 2), ORPHAN.sha), aged / 1000, aged / 1000);
+      await utimes(
+        join(disk, "objects", ORPHAN.sha.slice(0, 2), ORPHAN.sha),
+        aged / 1000,
+        aged / 1000,
+      );
 
       // 回填完成前：回收是空操作（门槛是迁移账本里那条回填）。见下一条用例的门槛判据。
       const store = asRdbStore(mounted.persistence);
@@ -245,7 +258,10 @@ describe("附件回填（打开路径迁移）与整理", () => {
 describe("附件回收的门槛", () => {
   test("账本里没有回填记录：回收是空操作；记上之后才开始删", async () => {
     const root = await mkdtemp(join(tmpdir(), "attachments-gate-"));
-    const mounted = await mount({ root, config: { type: "sqlite", path: join(root, "sessions.sqlite") } });
+    const mounted = await mount({
+      root,
+      config: { type: "sqlite", path: join(root, "sessions.sqlite") },
+    });
     try {
       // 打开时回填会记账；这里先抹掉，模拟「老库的账本里没有回填记录」。
       await schemaMigrations.table(mounted.persistence.backend.database).delete();
@@ -261,13 +277,18 @@ describe("附件回收的门槛", () => {
         },
         forgetLive: () => undefined,
         drainLiveWrites: async () => [],
-        maintenance: { enter: () => undefined, leave: () => undefined, wait: async () => undefined },
+        maintenance: {
+          enter: () => undefined,
+          leave: () => undefined,
+          wait: async () => undefined,
+        },
         stopAgent: async () => undefined,
         logger: () => ({ warn: () => undefined, info: () => undefined }),
         attachmentsRoot: () => disk,
         // 保留期 0：磁盘上的一切都「够老」，只看门槛。
         attachmentRetentionMs: () => 0,
-        span: async (_name, run) => run({ recording: false, setAttribute: () => undefined, setError: () => undefined }),
+        span: async (_name, run) =>
+          run({ recording: false, setAttribute: () => undefined, setError: () => undefined }),
       });
 
       expect(await ops.collectOrphanAttachments(), "没有回填记录 → 不删").toBe(0);

@@ -116,7 +116,9 @@ async function renderPage(options: {
 }): Promise<Bench> {
   const rows = options.sessions ?? [A, B, C];
   const faces: Bench["faces"] = {
-    listRows: vi.fn<ConversationManagerFace["listRows"]>(options.listRows ?? backendRows(rows, options.archived)),
+    listRows: vi.fn<ConversationManagerFace["listRows"]>(
+      options.listRows ?? backendRows(rows, options.archived),
+    ),
     archive: vi.fn(async () => undefined),
     unarchive: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
@@ -568,9 +570,7 @@ describe("对话管理页：动作", () => {
     // 取消入口在途才出现（不是常态的空按钮）：它是长任务唯一的中断面。
     expect(screen.getByRole("button", { name: zh["import.cancel"] })).toBeTruthy();
     // 在途时导入入口不可重复触发。
-    expect(buttonOf(screen.getByRole("button", { name: zh.importing })).disabled).toBe(
-      true,
-    );
+    expect(buttonOf(screen.getByRole("button", { name: zh.importing })).disabled).toBe(true);
 
     gate.resolve("session-new");
     await waitFor(() => {

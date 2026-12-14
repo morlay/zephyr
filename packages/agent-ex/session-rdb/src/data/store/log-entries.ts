@@ -6,7 +6,10 @@ import {
   type SessionEvent,
   type SessionHeader,
 } from "@morlay/dsh-session/contract";
-import { SessionPersistenceNotFoundError, validateStoredEvents } from "@morlay/dsh-session-persistence";
+import {
+  SessionPersistenceNotFoundError,
+  validateStoredEvents,
+} from "@morlay/dsh-session-persistence";
 import { SessionStoreError } from "../errors.ts";
 import { repairReadView } from "./read-view/index.ts";
 import type { StorePorts } from "./store-ports.ts";

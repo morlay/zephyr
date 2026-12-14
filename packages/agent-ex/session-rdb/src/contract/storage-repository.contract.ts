@@ -4,12 +4,7 @@ import type { CheckpointRows } from "@morlay/dsh-session/contract";
 import type { WorkspaceDomainState, Workspace } from "@morlay/dsh-workspace/contract";
 import type { Database } from "@morlay/zephyr-rdb";
 
-export type {
-  CheckpointIdentity,
-  CheckpointRows,
-  WorkspaceDomainState,
-  Workspace,
-};
+export type { CheckpointIdentity, CheckpointRows, WorkspaceDomainState, Workspace };
 
 export interface DomainRecord {
   table: string;

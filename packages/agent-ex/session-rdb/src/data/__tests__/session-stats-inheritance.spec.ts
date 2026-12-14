@@ -92,7 +92,9 @@ describe("派生统计：会话级汇总含继承前缀", () => {
 
       const after = await store.usageReport();
       // 全局总量来自 `t_event_usage`（一条事件一行，父子共享同一条）：fork 不产生第二份消耗。
-      expect(after.totals["totalTokens"], "全局总量不因 fork 翻倍").toBe(before.totals["totalTokens"]);
+      expect(after.totals["totalTokens"], "全局总量不因 fork 翻倍").toBe(
+        before.totals["totalTokens"],
+      );
 
       const parent = await sessionRow(mounted, "p");
       const child = await sessionRow(mounted, "c");

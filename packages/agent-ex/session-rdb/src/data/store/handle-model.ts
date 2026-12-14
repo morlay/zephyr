@@ -66,12 +66,14 @@ export function createHandleModel(deps: StorePorts) {
       const inherited = source?.events;
       if (source !== undefined && inherited !== undefined && inherited.length > 0) {
         const length = Math.min(Number(source.endSeq), inherited.length);
-        await deps.writePath().createFork(
-          snapshot,
-          inheritedEventCount,
-          { sessionId: source.sessionId, length },
-          inherited.slice(length),
-        );
+        await deps
+          .writePath()
+          .createFork(
+            snapshot,
+            inheritedEventCount,
+            { sessionId: source.sessionId, length },
+            inherited.slice(length),
+          );
         deps.tracker.registerCreated(snapshot, inheritedEventCount);
         deps.tracker.materialized(snapshot.id);
         return deps.tracker.adopt(

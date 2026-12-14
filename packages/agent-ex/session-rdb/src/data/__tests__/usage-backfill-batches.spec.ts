@@ -76,7 +76,10 @@ describe("usage 回填分批", () => {
       });
 
       expect(batches.length, "至少三批").toBeGreaterThanOrEqual(3);
-      expect(batches.every((rows) => rows <= 2), "每批不超过批大小").toBe(true);
+      expect(
+        batches.every((rows) => rows <= 2),
+        "每批不超过批大小",
+      ).toBe(true);
     } finally {
       await mounted.dispose();
     }
@@ -93,7 +96,9 @@ describe("usage 回填分批", () => {
       const readAll = async (): Promise<Record<string, unknown>[]> => {
         const rows: Record<string, unknown>[] = [];
         for await (const row of eventUsage.table(db).select()) rows.push({ ...row });
-        return rows.sort((left, right) => String(left["f_event_id"]).localeCompare(String(right["f_event_id"])));
+        return rows.sort((left, right) =>
+          String(left["f_event_id"]).localeCompare(String(right["f_event_id"])),
+        );
       };
       // 一次跑完（默认批大小远大于这 5 行）。
       await eventUsage.table(db).delete();

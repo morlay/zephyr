@@ -91,7 +91,9 @@ describe("打开库时的结构漂移", () => {
     try {
       // 域表的落法（生产顺序：先盖版本戳，再由域声明建表，见 `RdbStorageBackend.openUnit`）。
       writer.prepare("INSERT INTO units (name, version) VALUES (?, ?)").run("workspace", 2);
-      writer.exec('CREATE TABLE "u_workspace_workspaces" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
+      writer.exec(
+        'CREATE TABLE "u_workspace_workspaces" ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)',
+      );
       // 名字带同一个前缀、但 units 里没有对应 unit 的表：别人手工建的，照旧要报给人看。
       writer.exec('CREATE TABLE "u_manual_probe" ("f_id" TEXT NOT NULL)');
     } finally {

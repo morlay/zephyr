@@ -35,7 +35,9 @@ async function seedOrphan(harness: Harness, id: string, archived = false): Promi
     sqlite.exec(
       "UPDATE t_sessions SET f_origin = 'subagent', f_parent_session = 'missing-parent'" +
         (archived ? ", f_archived_at = 1" : "") +
-        " WHERE f_session_id = '" + id + "'",
+        " WHERE f_session_id = '" +
+        id +
+        "'",
     );
   } finally {
     sqlite.close();
@@ -56,9 +58,13 @@ async function seedSubagent(
   try {
     sqlite.exec(
       "UPDATE t_sessions SET f_origin = 'subagent', f_parent_session = " +
-        "'" + (parent ?? "") + "'" +
+        "'" +
+        (parent ?? "") +
+        "'" +
         (archived ? ", f_archived_at = 1" : "") +
-        " WHERE f_session_id = '" + id + "'",
+        " WHERE f_session_id = '" +
+        id +
+        "'",
     );
   } finally {
     sqlite.close();
@@ -91,7 +97,9 @@ describe("孤儿 subagent 会话的回收", () => {
     const harness = await start();
     await seedOrphan(harness, "orphan-live");
     // 「之前点开过」：写句柄开着、没有未落库的事件（pending 为空）。
-    const writer = await harness.app.get(SessionPersistence).open(SessionId("orphan-live"), "write");
+    const writer = await harness.app
+      .get(SessionPersistence)
+      .open(SessionId("orphan-live"), "write");
     expect(await sessionRows(harness, "orphan-live")).toBe(1);
 
     const report = await asRdbStore(harness.app.get(SessionPersistence)).organize();
@@ -207,7 +215,7 @@ describe("未归档的空会话可以删（前端「切走时清掉空会话」�
         } satisfies SessionEvent,
       ]);
     } finally {
-    await handle.close();
+      await handle.close();
     }
 
     await asRdbStore(harness.app.get(SessionPersistence)).deleteSession("empty-session");

@@ -36,9 +36,9 @@ async function tempRoot(prefix: string): Promise<string> {
 function tableNames(dbPath: string): string[] {
   const db = new DatabaseSync(dbPath);
   try {
-    return rowsOf(
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all(),
-    ).map((row) => textOf(row, "name"));
+    return rowsOf(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()).map(
+      (row) => textOf(row, "name"),
+    );
   } finally {
     db.close();
   }
@@ -55,7 +55,10 @@ async function waitFor<T>(read: () => T | undefined, timeoutMs = 3000): Promise<
 }
 
 // 一份「像生产那样装」的宿主：storage hub + 域设施 + 本包的行（会话落盘与 storage 接管）。
-async function mountHost(dbPath: string, options: { workspace?: boolean } = {}): Promise<{
+async function mountHost(
+  dbPath: string,
+  options: { workspace?: boolean } = {},
+): Promise<{
   ctx: Context;
   root: string;
   dispose: () => Promise<void>;
@@ -133,7 +136,12 @@ describe("域版本戳", () => {
     const host = await mountHost(dbPath);
     try {
       const kv = host.ctx.storage.backend.get("rdb").kv!;
-      const first = await kv.open({ name: "version_probe", version: 1, tables: ["rows"], hasGlobal: false });
+      const first = await kv.open({
+        name: "version_probe",
+        version: 1,
+        tables: ["rows"],
+        hasGlobal: false,
+      });
       await first.putRecord("rows", "r1", { value: 1 });
       await first.close();
 

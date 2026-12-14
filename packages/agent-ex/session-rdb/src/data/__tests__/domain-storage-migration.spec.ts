@@ -16,7 +16,12 @@ async function freshDatabase(): Promise<string> {
   const root = await makeRoot();
   onTestFinished(async () => await removeRoot(root));
   const path = join(root, "sessions.sqlite");
-  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  const backend = await openRdbBackend({
+    type: "sqlite",
+    path,
+    journalMode: "wal",
+    busyTimeout: 5000,
+  });
   await backend.open();
   await backend.close();
   return path;
@@ -39,7 +44,13 @@ function seedLegacyShape(path: string): void {
       "workspace",
       "workspaces",
       "w1",
-      JSON.stringify({ path: "/p", title: "P", sessionIds: ["s1"], createdAt: "1", updatedAt: "2" }),
+      JSON.stringify({
+        path: "/p",
+        title: "P",
+        sessionIds: ["s1"],
+        createdAt: "1",
+        updatedAt: "2",
+      }),
     );
     record.run("schedule", "tasks", "t1", JSON.stringify({ status: "active" }));
     record.run("cua_permissions_abc", "", "", JSON.stringify({ migrated: true }));
@@ -59,7 +70,10 @@ function seedLegacyShape(path: string): void {
 function tableExists(path: string, name: string): boolean {
   const db = new DatabaseSync(path);
   try {
-    return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+    return (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !==
+      undefined
+    );
   } finally {
     db.close();
   }
@@ -122,7 +136,9 @@ describe("域存储换形状的搬移", () => {
       expect(tableExists(path, "unit_globals")).toBe(true);
       expect(tableExists(path, "u_workspace_workspaces")).toBe(true);
       expect(await backend.storage.listDomainRecords("workspace", ["workspaces"])).toHaveLength(1);
-      expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({ migrated: true });
+      expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({
+        migrated: true,
+      });
       expect(await backend.storage.readUnitVersion("workspace")).toBe(2);
       // 旧表在同一次打开里删掉，结构版本写成 4：打开即最终态。
       expect(tableExists(path, "t_storage_records"), "旧表删掉了").toBe(false);
@@ -154,7 +170,9 @@ describe("域存储换形状的搬移", () => {
         { table: "tasks", key: "t1", value: { status: "active" } },
       ]);
       // global（没有表的域）：进 `unit_globals`。
-      expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({ migrated: true });
+      expect(await backend.storage.readDomainGlobal("cua_permissions_abc")).toEqual({
+        migrated: true,
+      });
       // 检查点：一个会话一条记录，行原样。
       const entries = await backend.storage.loadProjcache();
       expect(entries.map((entry) => String(entry.sessionId))).toEqual(["s1"]);

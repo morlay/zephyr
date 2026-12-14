@@ -3,10 +3,7 @@
 // 判据落在库这一面：导出的正文是上游 format 的 JSONL（header 行 + 整段事件行），导入按 zip 里的 artifact 名认包，
 // 一条失败只影响它自己（不整批回滚）。
 import { sessionFormatLogFilename } from "@morlay/dsh-session";
-import {
-  SESSION_FORMAT_VERSION,
-  SessionId,
-} from "@morlay/dsh-session/contract";
+import { SESSION_FORMAT_VERSION, SessionId } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst, twoTurnLog } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";

@@ -30,7 +30,9 @@ async function openSqlite(harness: Harness) {
 async function seedOrphans(harness: Harness, count: number): Promise<void> {
   const persistence = harness.app.get(SessionPersistence);
   for (let index = 0; index < count; index += 1) {
-    const handle = await persistence.create(meta("orphan-" + String(index).padStart(3, "0"), "/work"));
+    const handle = await persistence.create(
+      meta("orphan-" + String(index).padStart(3, "0"), "/work"),
+    );
     try {
       await handle.append(oneTurnLogStepFirst());
     } finally {

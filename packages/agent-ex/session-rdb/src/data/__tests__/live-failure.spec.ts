@@ -53,9 +53,17 @@ async function failingLiveSession(ctx: Context) {
   const handle = await ctx.sessionPersistence.create(meta("s1", "/a"));
   await handle.append(oneTurnLog());
   await handle.close();
-  const log = checkSessionLog(SessionId("s1"), meta("s1", "/b"), [], SessionLogOffset(0), "snapshot");
+  const log = checkSessionLog(
+    SessionId("s1"),
+    meta("s1", "/b"),
+    [],
+    SessionLogOffset(0),
+    "snapshot",
+  );
   // 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起）：这份用例不读投影，绑不 serve 状态的那格。
-  const live = Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), { mode: "create" });
+  const live = Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), {
+    mode: "create",
+  });
   ctx.sessions.enter(live);
   ctx.sessions.announce(live);
   return live;

@@ -77,7 +77,9 @@ export function rowsItemsOf(value: unknown): readonly SessionRowsItem[] | undefi
 function isBatchItem(value: unknown): value is SessionBulkDeleteItem {
   const item = recordView(value);
   if (item === undefined) return false;
-  return isText(item["sessionId"]) && typeof item["ok"] === "boolean" && isTextOrUndefined(item["code"]);
+  return (
+    isText(item["sessionId"]) && typeof item["ok"] === "boolean" && isTextOrUndefined(item["code"])
+  );
 }
 
 /** 批量删除的结果。 */
@@ -100,7 +102,9 @@ export function exportValueOf(value: unknown): SessionExportValue | undefined {
 function isExportManyItem(value: unknown): value is SessionExportManyItem {
   if (!isBatchItem(value)) return false;
   const item = recordView(value);
-  return item !== undefined && isTextOrUndefined(item["filename"]) && isTextOrUndefined(item["zip"]);
+  return (
+    item !== undefined && isTextOrUndefined(item["filename"]) && isTextOrUndefined(item["zip"])
+  );
 }
 
 /** 批量导出的结果。 */
@@ -322,7 +326,12 @@ export function organizeStatusOf(value: unknown): OrganizeStatus | undefined {
   const stage = record["stage"];
   const elapsedMs = record["elapsedMs"];
   const done = record["done"];
-  if (!isText(jobId) || !isText(stage) || typeof elapsedMs !== "number" || typeof done !== "boolean") {
+  if (
+    !isText(jobId) ||
+    !isText(stage) ||
+    typeof elapsedMs !== "number" ||
+    typeof done !== "boolean"
+  ) {
     return undefined;
   }
   if (!ORGANIZE_STAGES.has(stage)) return undefined;

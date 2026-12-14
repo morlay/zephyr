@@ -157,7 +157,9 @@ export function createCtx(options: { readonly sessions?: boolean } = {}): Sessio
  */
 export function sessionTestContextOf(value: unknown): SessionTestContext {
   if (!isSessionTestContextFace(value)) {
-    throw new TypeError("[session-rdb test] 交回来的 ctx 不是会话测试 ctx（缺 sessions 或 cordis 的四个口）");
+    throw new TypeError(
+      "[session-rdb test] 交回来的 ctx 不是会话测试 ctx（缺 sessions 或 cordis 的四个口）",
+    );
   }
   return value;
 }
@@ -183,7 +185,10 @@ function isSessionTestContextFace(value: unknown): value is SessionTestContext {
  */
 function sessionAssemblyOf(ctx: SessionTestContext): SessionTestContext {
   const fiber: unknown = Reflect.get(ctx, "fiber");
-  if (Reflect.get(ctx, "sessions") === undefined || typeof recordView(fiber)?.["dispose"] !== "function") {
+  if (
+    Reflect.get(ctx, "sessions") === undefined ||
+    typeof recordView(fiber)?.["dispose"] !== "function"
+  ) {
     throw new Error("[session-rdb test] 装配没跑完：ctx 上缺 sessions 或 fiber");
   }
   return ctx;
@@ -232,7 +237,6 @@ function isMountedContext(value: SessionTestContext): value is MountedContext {
   );
 }
 
-
 /**
  * 取到的值原样交回（装配这一步只确认「它在」，不改写它）。
  * @param value - 取到的服务。
@@ -241,7 +245,6 @@ function isMountedContext(value: SessionTestContext): value is MountedContext {
 function identity<T>(value: T): T {
   return value;
 }
-
 
 /**
  * 按令牌取一个服务，并按实现面判一次。
@@ -263,7 +266,6 @@ function serviceOf<T>(app: App, token: TokenClass<T>, face: (value: T) => T, ser
     throw new Error(`[session-rdb test] 装配出来的 ${service} 不是本包那份实现`, { cause });
   }
 }
-
 
 /**
  * 起一份装配：按清单顺序逐行「实例化 → 回填注入 → 绑事件字段 → 发布 → onInit」。
@@ -397,7 +399,8 @@ export async function mountOnto(
   // 判据是 `instanceof` **上游那个类**（`createCtx` 装的就是它）：本包的契约是另一份抽象类，
   // 上游实例不继承它——按契约判会永远为假，于是每挂一次就重复注册一次 `sessions`。
   const existing: unknown = Reflect.get(ctx, "sessions");
-  const sessionStore = existing instanceof SessionStorePlugin ? existing : new SessionStorePlugin(ctx);
+  const sessionStore =
+    existing instanceof SessionStorePlugin ? existing : new SessionStorePlugin(ctx);
 
   // 投影注册表：调用方已经装过就只补我们的令牌派生名——我们的行注入的是令牌，不是上游驼峰名。
   const projections =
@@ -407,9 +410,7 @@ export async function mountOnto(
 
   const rows: RowEntry[] = [
     { provide: Sessions, useValue: sessionStore },
-    ...(projections === undefined
-      ? []
-      : [{ provide: SessionProjections, useValue: projections }]),
+    ...(projections === undefined ? [] : [{ provide: SessionProjections, useValue: projections }]),
     // 顺序 = 依赖：持久化最前（其余行都读它）；storage 接管紧随（它拿同一个库的句柄），
     // 检查点排在接管之后（检查点行与 KV 域落同一个库）。
     SessionPersistenceRdb,

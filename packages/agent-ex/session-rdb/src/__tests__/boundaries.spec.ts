@@ -43,7 +43,7 @@ describe("面的边界", () => {
 
   test("上游 import 只有那一处具名例外（草稿交接），出现第二处即红线", async () => {
     // 判据②的可执行形态：它同时覆盖 *.ts 与 *.tsx——旧的 rg 口径 `-g '*.ts'` 漏掉了动作行那一处。
-    // 两处例外与它们的销账条件写在 AGENTS.md 判据②与 ADR（上游 import 的两处具名例外）。
+    // 这一处例外与它的销账条件写在 AGENTS.md 判据②与 ADR（上游 import 的唯一具名例外）。
     //
     // 判据认的是**模块边**（哪个文件引了哪个上游模块），不是 import 那行的排版：
     // 多行 import 的分支写法会把模块说明符挪到续行上去，按行比对就会把「加了具名导入」误判成「多了第三处例外」。
@@ -56,7 +56,7 @@ describe("面的边界", () => {
       }
     }
     expect(offenders.sort(), "扩展层运行期不 import 上游：要上游的东西经能力层的出口取").toEqual([
-      '/session-rdb/src/ui/session-editor/session-editor.store.ts: @deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts',
+      "/session-rdb/src/ui/session-editor/session-editor.store.ts: @deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts",
     ]);
   });
 

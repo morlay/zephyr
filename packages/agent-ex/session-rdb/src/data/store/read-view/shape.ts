@@ -23,7 +23,8 @@ export function repairRequestHeaders(events: SessionEvent[]): void {
     delete header["system"];
     if (Array.isArray(header["tools"]) && header["tools"].length === 0) delete header["tools"];
     const defaults = recordView(header["adapterDefaults"]);
-    if (defaults !== undefined && Object.keys(defaults).length === 0) delete header["adapterDefaults"];
+    if (defaults !== undefined && Object.keys(defaults).length === 0)
+      delete header["adapterDefaults"];
   }
 }
 

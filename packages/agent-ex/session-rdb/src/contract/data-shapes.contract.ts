@@ -129,7 +129,6 @@ export interface BackendTx {
     }>,
   ): Promise<void>;
 
-
   updateHead(id: SessionId, headEventId: string, headSequence: number): Promise<void>;
 
   /** 推进 head 并 bump revision：同一行一次 UPDATE（分两次写是纯写放大）。 */
@@ -144,7 +143,10 @@ export interface BackendTx {
   bumpRevision(id: SessionId, lastEventAt?: number): Promise<void>;
 
   // 登记一段压缩并把它区间内的桥接行盖上段号（同一事务；段号会话内单调）。
-  appendSegment(id: SessionId, segment: { fStartSeq: number; fEndSeq: number; fCreatedAt: number }): Promise<SegmentRow>;
+  appendSegment(
+    id: SessionId,
+    segment: { fStartSeq: number; fEndSeq: number; fCreatedAt: number },
+  ): Promise<SegmentRow>;
 
   // 本会话最后一段（决定新段的 `f_start_seq` 与 `f_parent_segment`）。
   getLastSegment(id: SessionId): Promise<SegmentRow | undefined>;

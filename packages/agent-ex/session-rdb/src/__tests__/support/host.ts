@@ -59,7 +59,11 @@ export async function startHarness(): Promise<Harness> {
     root: app.dataDir ?? "",
     sessionStore: app.get(Sessions),
     createSession: (id, options) =>
-      createSessionOf({ sessionData: app.get(SessionData), sessions: app.get(Sessions) }, id, options),
+      createSessionOf(
+        { sessionData: app.get(SessionData), sessions: app.get(Sessions) },
+        id,
+        options,
+      ),
     dispose: () => app.dispose(),
   };
 }

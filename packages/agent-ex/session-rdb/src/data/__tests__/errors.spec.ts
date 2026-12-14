@@ -79,7 +79,12 @@ describe("域错误", () => {
       await writer.append(oneTurnLogStepFirst());
       const failure = await writer
         .append([
-          storedEventOf({ type: "mystery/event", seq: SessionSeq(6), time: 7, data: { payload: true } }),
+          storedEventOf({
+            type: "mystery/event",
+            seq: SessionSeq(6),
+            time: 7,
+            data: { payload: true },
+          }),
         ])
         .catch((error: unknown) => error);
 

@@ -51,9 +51,10 @@ describe("观测数据面的 fork", () => {
     const handle = await harness.app.get(SessionPersistence).open(SessionId("child"), "read");
     const stored = await handle.read();
     await handle.close();
-    expect(stored.events.map((event) => event.seq), "子会话的日志已落库且从 0 连续").toEqual(
-      Array.from({ length: stored.events.length }, (_value, index) => index),
-    );
+    expect(
+      stored.events.map((event) => event.seq),
+      "子会话的日志已落库且从 0 连续",
+    ).toEqual(Array.from({ length: stored.events.length }, (_value, index) => index));
   });
 
   test("数据面缺席时原样抛上游的错误", async () => {

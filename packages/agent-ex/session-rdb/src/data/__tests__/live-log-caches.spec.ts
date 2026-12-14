@@ -20,9 +20,17 @@ import { meta } from "@morlay/dsh-session/testing";
 import { truncateLiveSession } from "../store/live-log.ts";
 
 function liveSession(): Session {
-  const log = checkSessionLog(SessionId("s1"), meta("s1", "/a"), [], SessionLogOffset(0), "snapshot");
+  const log = checkSessionLog(
+    SessionId("s1"),
+    meta("s1", "/a"),
+    [],
+    SessionLogOffset(0),
+    "snapshot",
+  );
   // 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起）：这份用例不读投影，绑不 serve 状态的那格。
-  return Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), { mode: "create" });
+  return Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), {
+    mode: "create",
+  });
 }
 
 describe("截断之后的内存缓存", () => {
@@ -45,9 +53,11 @@ describe("截断之后的内存缓存", () => {
     truncateLiveSession(live, 1);
     live.append("turn/end", { turn: 1, reason: { kind: "interrupted" } });
 
-    expect(live.readonlyView().snapshotEvents().map((event) => event.type)).toEqual([
-      "turn/start",
-      "turn/end",
-    ]);
+    expect(
+      live
+        .readonlyView()
+        .snapshotEvents()
+        .map((event) => event.type),
+    ).toEqual(["turn/start", "turn/end"]);
   });
 });

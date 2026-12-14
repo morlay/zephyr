@@ -123,8 +123,7 @@ export const zh = {
     "会在后台重写整个库文件，可能耗时数分钟，期间不能发消息，可以取消。完成后空闲空间会被归还。",
   "vacuum.confirmAccept": "开始压缩",
   "vacuum.done": "压缩完成：回收 {reclaimed}。",
-  "banner.unmigrated":
-    "本库有 {sessions} 个历史会话尚未建立索引，分支/重试与统计暂不完整。",
+  "banner.unmigrated": "本库有 {sessions} 个历史会话尚未建立索引，分支/重试与统计暂不完整。",
   "banner.goOrganize": "去数据整理",
   "organize.stage.failed": "失败",
   "organize.progress": "正在整理：{stage} · 已用 {seconds}s",
@@ -145,7 +144,8 @@ export const zh = {
   "failure.notArchived": "只有已归档的会话可以删除。",
   "failure.live": "会话正在使用中，无法删除。",
   "failure.prefixInUse": "有子会话正在借用这段历史，无法截断或重写；先把它物化或删掉那些子会话。",
-  "failure.prefixIncomplete": "整理中止：有子会话的前缀不完整（父的历史缺了一段），继承行已保留，先补齐父的历史。",
+  "failure.prefixIncomplete":
+    "整理中止：有子会话的前缀不完整（父的历史缺了一段），继承行已保留，先补齐父的历史。",
   "failure.concurrent": "该会话正在别处运行；请先停掉那个实例，再重试这次操作。",
   "failure.missing": "会话不存在或已被删除。",
   "failure.importInvalidPackage": "所选文件不是会话导出包。",
@@ -304,8 +304,10 @@ export const en = {
   close: "Close",
   "failure.notArchived": "Only archived sessions can be deleted.",
   "failure.live": "The session is in use and cannot be deleted.",
-  "failure.prefixInUse": "Derived sessions still borrow this history; materialize or delete them before truncating.",
-  "failure.prefixIncomplete": "Organize stopped: an inherited prefix is incomplete (the parent history has a gap). The inheritance row was kept; repair the parent history first.",
+  "failure.prefixInUse":
+    "Derived sessions still borrow this history; materialize or delete them before truncating.",
+  "failure.prefixIncomplete":
+    "Organize stopped: an inherited prefix is incomplete (the parent history has a gap). The inheritance row was kept; repair the parent history first.",
   "failure.concurrent": "This session is running elsewhere; stop that instance before retrying.",
   "failure.missing": "The session does not exist or was already deleted.",
   "failure.importInvalidPackage": "The selected file is not a session archive.",

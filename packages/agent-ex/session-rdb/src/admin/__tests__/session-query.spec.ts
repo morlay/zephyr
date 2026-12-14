@@ -1,16 +1,12 @@
 // 从源包搬来的 `session-query.spec.ts`：用例、断言、参数表一律不动，只换 preamble 与 import。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { describe, expect, test, createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionQuery } from "@morlay/dsh-session/contract";
 import { SessionQueryError } from "@morlay/dsh-session";
 import { currentSurfaceEvents, traceEvent } from "@morlay/dsh-session";
-import {
-  SessionId,
-  SessionSeq,
-  type SessionEvent,
-} from "@morlay/dsh-session/contract";
+import { SessionId, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionPersistenceRdb, SessionQueryRdb, type RdbConfig } from "@morlay/session-rdb";
 import {

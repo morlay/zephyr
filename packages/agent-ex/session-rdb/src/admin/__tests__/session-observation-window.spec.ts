@@ -8,13 +8,16 @@
 //
 // 翻页本身在上游 `api/session-controller`：这里按仓库既有做法（`session-mode` 的 spec）直接引 vendor 源码，
 // 因为窗口语义的判据就在那个 `history()` 上，换一份实现来测等于测自己。
-import { asImpl } from './support/as-impl.ts';
+import { asImpl } from "./support/as-impl.ts";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { HistoryController, history } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
+import {
+  HistoryController,
+  history,
+} from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
 import {
   mount as mountHarness,
   type MountedContext as Context,
@@ -96,7 +99,9 @@ describe("分页观察的窗口读", () => {
     const query = ctx.sessionQuery;
 
     // 窗口 = 最后两轮的 20 条（seq 40..59）；第一页落在 [50, 60)，整页都在窗口之内。
-    const counts = countReads(asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"));
+    const counts = countReads(
+      asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"),
+    );
     using windowed = await query.observeSession(id, {
       projectionMode: "none",
       window: { fromSeq: 40, toSeq: 60 },
@@ -151,8 +156,12 @@ describe("分页观察的窗口读", () => {
     const request = { maxMessages: 4, beforeSeq: 50 };
     const fullPage = history(full, request);
     const windowedPage = history(windowed, request);
-    expect(fullPage.records.map((record) => "event" in record ? record.event.seq : -1)).toContain(38);
-    expect(windowedPage.records.map((record) => "event" in record ? record.event.seq : -1)[0]).toBe(40);
+    expect(fullPage.records.map((record) => ("event" in record ? record.event.seq : -1))).toContain(
+      38,
+    );
+    expect(
+      windowedPage.records.map((record) => ("event" in record ? record.event.seq : -1))[0],
+    ).toBe(40);
     // `hasMore` 只回答"窗口里还有更早的吗"：窗口起点之下属于选窗口那个人负责的历史。
     expect(windowedPage.hasMore).toBe(false);
     // 游标是这次读的切面末端（窗口末条 59），不是页尾：页尾由 `records` 自己表达。
@@ -166,8 +175,13 @@ describe("分页观察的窗口读", () => {
     const id = SessionId("window-tail");
     const query = ctx.sessionQuery;
 
-    const counts = countReads(asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"));
-    using windowed = await query.observeSession(id, { projectionMode: "none", window: { fromSeq: 40 } });
+    const counts = countReads(
+      asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"),
+    );
+    using windowed = await query.observeSession(id, {
+      projectionMode: "none",
+      window: { fromSeq: 40 },
+    });
     using full = await query.observeSession(id, { projectionMode: "none" });
 
     expect(counts.rows).toEqual([20]);
@@ -204,7 +218,7 @@ function controllerOver(
   const host: unknown = {
     sessionQuery: {
       observeSession: async (sessionId: SessionId, options?: Record<string, unknown>) => {
-        seen.push((options ?? {}));
+        seen.push(options ?? {});
         return await query.observeSession(sessionId, options);
       },
     },
@@ -227,9 +241,13 @@ describe("session/page 的窗口", () => {
     onTestFinished(() => dispose());
     await seed(ctx, "page-window");
     const id = SessionId("page-window");
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const controller = controllerOver(ctx, seen);
-    const counts = countReads(asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"));
+    const counts = countReads(
+      asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"),
+    );
 
     const page = await controller.events(
       { address: { kind: "session", sessionId: id }, maxMessages: 4, beforeSeq: 50 },
@@ -254,7 +272,9 @@ describe("session/page 的窗口", () => {
     const persistence = asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence");
     await persistence.createAndAppend(meta("page-clipped", "/work"), sparseLog(4));
     const id = SessionId("page-clipped");
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const controller = controllerOver(ctx, seen);
 
     const page = await controller.events(
@@ -300,11 +320,13 @@ describe("session/page 的窗口", () => {
       retain: () => observation,
       [Symbol.dispose]: () => undefined,
     };
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const host: unknown = {
       sessionQuery: {
         observeSession: async (_sessionId: SessionId, options?: Record<string, unknown>) => {
-          seen.push((options ?? {}));
+          seen.push(options ?? {});
           return observation;
         },
       },
@@ -318,7 +340,12 @@ describe("session/page 的窗口", () => {
 
     const page = await controller.events(
       {
-        address: { kind: "subagent", parentSessionId: parentId, childSessionId: childId, mode: "unknown" },
+        address: {
+          kind: "subagent",
+          parentSessionId: parentId,
+          childSessionId: childId,
+          mode: "unknown",
+        },
         maxMessages: 4,
         beforeSeq: 4,
       },
@@ -335,9 +362,13 @@ describe("session/page 的窗口", () => {
     onTestFinished(() => dispose());
     await seed(ctx, "page-first");
     const id = SessionId("page-first");
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const controller = controllerOver(ctx, seen);
-    const counts = countReads(asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"));
+    const counts = countReads(
+      asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"),
+    );
 
     // 首屏：既没有 `beforeSeq` 也没有 `throughSeq`，锚点来自 `stat().eventCount`（= head 59 → end 60）。
     const page = await controller.events(
@@ -368,13 +399,17 @@ describe("session/page 的窗口", () => {
     const originalStat = persistence.stat.bind(persistence);
     persistence.stat = async (sessionId, options) => {
       const snapshot = await originalStat(sessionId, options);
-      return snapshot === undefined ? undefined : { header: snapshot["header"], revision: snapshot["revision"] };
+      return snapshot === undefined
+        ? undefined
+        : { header: snapshot["header"], revision: snapshot["revision"] };
     };
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const host: unknown = {
       sessionQuery: {
         observeSession: async (sessionId: SessionId, options?: Record<string, unknown>) => {
-          seen.push((options ?? {}));
+          seen.push(options ?? {});
           return await ctx.sessionQuery.observeSession(sessionId, options);
         },
       },
@@ -445,7 +480,9 @@ describe("session/page 的窗口", () => {
     onTestFinished(() => dispose());
     await seed(ctx, "lazy-window");
     const id = SessionId("lazy-window");
-    const counts = countReads(asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"));
+    const counts = countReads(
+      asImpl(SessionPersistenceRdb, ctx.sessionPersistence, "sessionPersistence"),
+    );
 
     using windowed = await ctx.sessionQuery.observeSession(id, {
       projectionMode: "none",

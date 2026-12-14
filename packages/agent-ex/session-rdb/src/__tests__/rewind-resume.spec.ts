@@ -27,49 +27,53 @@ function expectContiguous(seqs: readonly number[]): void {
 }
 
 describe("rewind 之后继续写", () => {
-  test("截断到该轮之前，再发一条并跑完：库里 seq 仍从 0 连续（没有洞）", { timeout: 120_000 }, async () => {
-    const id = "rewind-resume";
-    const host = await startHost({ apiSession: true, mockAgent: true });
-    onTestFinished(() => host.dispose());
-    const live = await createSessionOf(
-      { sessionData: host.app.get(SessionData), sessions: host.ctx.sessions },
-      SessionId(id),
-      { meta: meta(id, "/work"), seed: [...turnLog(0, 1), ...turnLog(6, 2)] },
-    );
-    // 登记一个替身 agent：rewind 之后要断言它的 turn 游标跟着日志复位。
-    const stub = host.agentDirectory.attach(live);
-    stub.phase.lastTurn = 2;
-    await host.ctx.sessions.flush(live);
-    expectContiguous(seqsOf(await host.eventsOf(id)));
+  test(
+    "截断到该轮之前，再发一条并跑完：库里 seq 仍从 0 连续（没有洞）",
+    { timeout: 120_000 },
+    async () => {
+      const id = "rewind-resume";
+      const host = await startHost({ apiSession: true, mockAgent: true });
+      onTestFinished(() => host.dispose());
+      const live = await createSessionOf(
+        { sessionData: host.app.get(SessionData), sessions: host.ctx.sessions },
+        SessionId(id),
+        { meta: meta(id, "/work"), seed: [...turnLog(0, 1), ...turnLog(6, 2)] },
+      );
+      // 登记一个替身 agent：rewind 之后要断言它的 turn 游标跟着日志复位。
+      const stub = host.agentDirectory.attach(live);
+      stub.phase.lastTurn = 2;
+      await host.ctx.sessions.flush(live);
+      expectContiguous(seqsOf(await host.eventsOf(id)));
 
-    // ① 就地截断到第二轮之前（该轮 `turn/start` 在 seq 6；rewind 的 atSeq **不含**切点）。
-    await host.handlers.invoke("sessionEdit/rewind", { request: { sessionId: id, atSeq: 6 } });
-    await flushAll(host);
-    expectContiguous(seqsOf(await host.eventsOf(id)));
-    // 保留段里最后一个 `turn/start` 是 turn 1：重放那一轮要用回 2，不能接着被截掉的 2 往下数成 3。
-    expect(stub.phase.lastTurn, "活 agent 的 turn 游标跟着日志复位").toBe(1);
+      // ① 就地截断到第二轮之前（该轮 `turn/start` 在 seq 6；rewind 的 atSeq **不含**切点）。
+      await host.handlers.invoke("sessionEdit/rewind", { request: { sessionId: id, atSeq: 6 } });
+      await flushAll(host);
+      expectContiguous(seqsOf(await host.eventsOf(id)));
+      // 保留段里最后一个 `turn/start` 是 turn 1：重放那一轮要用回 2，不能接着被截掉的 2 往下数成 3。
+      expect(stub.phase.lastTurn, "活 agent 的 turn 游标跟着日志复位").toBe(1);
 
-    // ② 截断之后继续写（等价于重放的那条被领取、或用户又发了一条）：
-    // 直接在**这一条活会话**上追加，走到的是同一条 `appendBatch`。
-    live.append("turn/start", { turn: 2 });
-    await host.ctx.sessions.flush(live);
-    const written = seqsOf(await host.eventsOf(id));
-    expect(written, "截断之后继续写，库里的 seq 必须接着切点来（不是旧 head+1）").toEqual([
-      0, 1, 2, 3, 4, 5, 6,
-    ]);
+      // ② 截断之后继续写（等价于重放的那条被领取、或用户又发了一条）：
+      // 直接在**这一条活会话**上追加，走到的是同一条 `appendBatch`。
+      live.append("turn/start", { turn: 2 });
+      await host.ctx.sessions.flush(live);
+      const written = seqsOf(await host.eventsOf(id));
+      expect(written, "截断之后继续写，库里的 seq 必须接着切点来（不是旧 head+1）").toEqual([
+        0, 1, 2, 3, 4, 5, 6,
+      ]);
 
-    // ③ 等 agent 真的跑完（它会追加 turn/start … assistant … turn/end）。
-    await waitFor(
-      async () => {
-        await flushAll(host);
-        return seqsOf(await host.eventsOf(id));
-      },
-      (seqs) => seqs.length > 6,
-      "重放 / 再发的那一轮落库",
-    );
-    await flushAll(host);
-    const after = seqsOf(await host.eventsOf(id));
-    // 这一条就是用户报的那个洞：只要这里不等比 0..N，事件流就读不动。
-    expectContiguous(after);
-  });
+      // ③ 等 agent 真的跑完（它会追加 turn/start … assistant … turn/end）。
+      await waitFor(
+        async () => {
+          await flushAll(host);
+          return seqsOf(await host.eventsOf(id));
+        },
+        (seqs) => seqs.length > 6,
+        "重放 / 再发的那一轮落库",
+      );
+      await flushAll(host);
+      const after = seqsOf(await host.eventsOf(id));
+      // 这一条就是用户报的那个洞：只要这里不等比 0..N，事件流就读不动。
+      expectContiguous(after);
+    },
+  );
 });

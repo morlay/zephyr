@@ -61,7 +61,9 @@ function indexNamesOf(sqlite: DatabaseSync): string[] {
 function degradeToNullable(path: string): void {
   const sqlite = new DatabaseSync(path);
   try {
-    const created = String(rowOf(sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = 't_sessions'").get())["sql"]);
+    const created = String(
+      rowOf(sqlite.prepare("SELECT sql FROM sqlite_master WHERE name = 't_sessions'").get())["sql"],
+    );
     const oldSql = created.replace(
       /"f_parent_session"\s+text\s+NOT NULL\s+DEFAULT\s+''/iu,
       '"f_parent_session" text',
@@ -139,7 +141,9 @@ describe("f_parent_session 的列形状", () => {
       expect(indexNamesOf(sqlite), "四条索引重建齐全").toContain(PARENT_INDEX);
       const legacy = rowOf(
         sqlite
-          .prepare("SELECT f_parent_session FROM t_sessions WHERE f_session_id = 'legacy-null-parent'")
+          .prepare(
+            "SELECT f_parent_session FROM t_sessions WHERE f_session_id = 'legacy-null-parent'",
+          )
           .get(),
       );
       expect(legacy["f_parent_session"], "NULL 折成空串").toBe("");
@@ -157,7 +161,10 @@ describe("f_parent_session 的列形状", () => {
     const again = new DatabaseSync(path);
     try {
       expect(columnOf(again, "f_parent_session")?.notnull).toBe(1);
-      expect(Number(rowOf(again.prepare("SELECT COUNT(*) AS n FROM t_sessions").get())["n"]), "数据没丢").toBeGreaterThanOrEqual(1);
+      expect(
+        Number(rowOf(again.prepare("SELECT COUNT(*) AS n FROM t_sessions").get())["n"]),
+        "数据没丢",
+      ).toBeGreaterThanOrEqual(1);
     } finally {
       again.close();
     }
@@ -174,7 +181,9 @@ describe("f_parent_session 的列形状", () => {
     const sqlite = new DatabaseSync(path);
     try {
       const plan = sqlite
-        .prepare("EXPLAIN QUERY PLAN SELECT f_session_id FROM t_sessions WHERE f_parent_session = 'x'")
+        .prepare(
+          "EXPLAIN QUERY PLAN SELECT f_session_id FROM t_sessions WHERE f_parent_session = 'x'",
+        )
         .all()
         .map((value) => String(rowOf(value)["detail"]))
         .join(" | ");

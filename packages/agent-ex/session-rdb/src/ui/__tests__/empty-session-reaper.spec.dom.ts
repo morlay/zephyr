@@ -43,7 +43,9 @@ function fakeCatalog(initial: CatalogState): {
       getSnapshot: () => state,
       subscribe: (listener: () => void) => {
         listeners.add(listener);
-        return () => { listeners.delete(listener); };
+        return () => {
+          listeners.delete(listener);
+        };
       },
     },
     publish: (next: CatalogState): void => {
@@ -145,7 +147,9 @@ async function reapWith(
 
 // 让「起手 -> 换人 -> 收掉」这条异步链跑完：收尾是 fire-and-forget，判据要等它落。
 const settle = async (): Promise<void> => {
-  await new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
 };
 
 describe("空会话的回收", () => {
@@ -221,7 +225,12 @@ describe("空会话的回收", () => {
     );
     try {
       catalog.publish({ ids: ["s2", "s1"], byId: { s1: left(true), s2: held(true) } });
-      await vi.waitFor(() => { expect(calls).toHaveLength(2); }, { timeout: 3_000 });
+      await vi.waitFor(
+        () => {
+          expect(calls).toHaveLength(2);
+        },
+        { timeout: 3_000 },
+      );
       expect(calls.every((call) => call.sessionId === "s1")).toBe(true);
     } finally {
       await dispose();

@@ -156,7 +156,7 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     revisionOf: (row) => this.rowRevision(row),
   };
 
-  /** 日志行的唯一读入口：读路径与查询面都从它取行（`.agents/standards/rdb-读路径.md`）。 */
+  /** 日志行的唯一读入口：读路径与查询面都从它取行（`.agents/standards/READ_PATH.md`）。 */
   protected readonly logRead = createLogRead({
     ready: this.opened,
     backend: () => this.backendOf(),

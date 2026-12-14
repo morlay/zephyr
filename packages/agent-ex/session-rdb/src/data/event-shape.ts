@@ -46,7 +46,8 @@ function eventKind(event: { type: string; data?: unknown }): EventKind | "" {
     case "assistant/message": {
       const content = recordView(recordView(event.data)?.["message"])?.["content"];
       const reasoning =
-        Array.isArray(content) && content.some((block) => recordView(block)?.["type"] === "reasoning");
+        Array.isArray(content) &&
+        content.some((block) => recordView(block)?.["type"] === "reasoning");
       return reasoning ? "thinking" : "message";
     }
     case "turn/start":

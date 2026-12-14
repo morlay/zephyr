@@ -109,4 +109,5 @@ describe("回收的防御性断言", () => {
     } finally {
       await mounted.dispose();
     }
-  });});
+  });
+});

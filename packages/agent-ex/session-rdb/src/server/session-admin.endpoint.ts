@@ -234,9 +234,10 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
   }
 
   override async libraryStatus() {
-    return await asRemoteResult(async (): Promise<SessionLibraryStatusValue> =>
-      // 计数与阈值都在能力面上算（端点只转发）——面边界不允许 server 直穿 data。
-      await asRdbStore(this.persistence).libraryStatus(),
+    return await asRemoteResult(
+      async (): Promise<SessionLibraryStatusValue> =>
+        // 计数与阈值都在能力面上算（端点只转发）——面边界不允许 server 直穿 data。
+        await asRdbStore(this.persistence).libraryStatus(),
     );
   }
 
@@ -287,7 +288,8 @@ export class SessionAdminEndpointDefault extends SessionAdminEndpoint {
   override async organizeStatus(request: SessionOrganizeStatusRequest) {
     return await asRemoteResult(async (): Promise<SessionOrganizeStatusValue> => {
       const status = this.organizeJobs.status(request.jobId);
-      if (status === undefined) throw new Error("sessionAdmin/organizeStatus: unknown job " + request.jobId);
+      if (status === undefined)
+        throw new Error("sessionAdmin/organizeStatus: unknown job " + request.jobId);
       return status;
     });
   }

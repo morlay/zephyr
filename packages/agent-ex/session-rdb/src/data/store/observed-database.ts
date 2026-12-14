@@ -48,7 +48,8 @@ function literalOf(value: unknown): string {
   if (typeof value === "boolean") return value ? "1" : "0";
   if (value instanceof Date) return quoteOf(value.toISOString());
   if (typeof value === "string") return clippedText(value);
-  if (value instanceof Uint8Array) return "X" + quoteOf("…(" + String(value.byteLength) + " bytes)");
+  if (value instanceof Uint8Array)
+    return "X" + quoteOf("…(" + String(value.byteLength) + " bytes)");
   return clippedText(JSON.stringify(value) ?? "");
 }
 
@@ -178,8 +179,18 @@ export function observedDatabase(database: Database, logger: Logger): Database {
 
   const observed: Database = {
     ...database,
-    read: (query, options) => timed(query, () => database.read(query, options), (rows) => rows.length),
-    write: (query, options) => timed(query, () => database.write(query, options), (rows) => rows.length),
+    read: (query, options) =>
+      timed(
+        query,
+        () => database.read(query, options),
+        (rows) => rows.length,
+      ),
+    write: (query, options) =>
+      timed(
+        query,
+        () => database.write(query, options),
+        (rows) => rows.length,
+      ),
     run: (query, options) => timed(query, () => database.run(query, options)),
     iterate: <T>(query: Fragment, options?: QueryOptions): AsyncIterable<T> => {
       const rendered = render(query, database.dialect.name);

@@ -65,7 +65,7 @@ export interface ObserveCacheDeps {
     window: {
       readonly fromSeq?: number;
       readonly toSeq?: number;
-      readonly floor?: 'estimate' | 'segment';
+      readonly floor?: "estimate" | "segment";
     },
     signal?: AbortSignal,
   ): Promise<{
@@ -163,7 +163,6 @@ export function createObserveCache(deps: ObserveCacheDeps) {
     return leaseOn(sessionId, entry, live, projections);
   }
 
-
   /**
    * 窗口观察：只读 `window` 那一段（`fromSeq` 含、`toSeq` 不含），**不进缓存、不建 detached Session、
    * 不折投影**。消费方要的是"一页日志"，给它一份完整切面等于把整段日志读回来——而窗口的切面本来就
@@ -214,7 +213,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
       ...(projections === undefined ? {} : { projections }),
       windowFromSeq: from,
       // 地板是压缩段抬的 → 权威边界：段之前没有可读的行，翻页停在这里就是"没有更早的了"。
-      ...loaded.floorRaisedBySegment ? { windowFloorAuthoritative: true } : {},
+      ...(loaded.floorRaisedBySegment ? { windowFloorAuthoritative: true } : {}),
       retain: lease,
       [Symbol.dispose]: () => undefined,
     });

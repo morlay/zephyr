@@ -5,7 +5,6 @@ import { recordView } from "../../record.ts";
 import { isFormatEvent, isFormatHeader } from "./format-shapes.ts";
 import { rowToEvent } from "./rows.ts";
 
-
 export function scanRows(
   rows: readonly EventRow[],
   base = 0,

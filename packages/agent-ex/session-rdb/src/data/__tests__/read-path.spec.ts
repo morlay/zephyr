@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { CompactionId } from "@morlay/dsh-compaction";
 import { SessionId, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
-import { describe, expect, test, developerRemoval, surfaceEvent } from "@morlay/session-rdb/testing";
+import {
+  describe,
+  expect,
+  test,
+  developerRemoval,
+  surfaceEvent,
+} from "@morlay/session-rdb/testing";
 import { SessionPersistenceRdb, repairReadView, type Backend } from "@morlay/session-rdb";
 import {
   mount as mountHarness,

@@ -25,7 +25,11 @@ function configEvent(): SessionEvent {
   return event;
 }
 
-async function seed(mounted: MountedRow, id: string, events: readonly SessionEvent[]): Promise<void> {
+async function seed(
+  mounted: MountedRow,
+  id: string,
+  events: readonly SessionEvent[],
+): Promise<void> {
   const handle = await mounted.persistence.create(meta(id));
   try {
     await handle.append(events);

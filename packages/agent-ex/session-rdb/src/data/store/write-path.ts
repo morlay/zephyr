@@ -17,12 +17,7 @@ import { sealOwnEvents } from "./read-view/index.ts";
 
 import { applyTurns, copyTurnPrefix, deleteTurns, readTurnCut } from "./session-turns.ts";
 import { bridgeAtSeq, deleteInheritance, writeInheritance } from "./inheritance.ts";
-import {
-  restoreRewind,
-  rewindSession,
-  type KeepLengthOf,
-  type RewindOutcome,
-} from "./rewind.ts";
+import { restoreRewind, rewindSession, type KeepLengthOf, type RewindOutcome } from "./rewind.ts";
 import { SessionStoreError } from "../errors.ts";
 import { applyAttachmentRefs } from "./attachments.ts";
 
@@ -252,7 +247,11 @@ export function createWritePath(deps: WritePathDeps) {
         );
       }
       const backend = deps.backend();
-      let outcome: RewindOutcome = { keptLength: atSeq, softDeletedEvents: 0, softDeletedSessions: [] };
+      let outcome: RewindOutcome = {
+        keptLength: atSeq,
+        softDeletedEvents: 0,
+        softDeletedSessions: [],
+      };
       await backend.transaction(async (tx) => {
         const head = await tx.getHead(id);
         // 破坏性动作：另一位写者在本实例认领之后提交过就拒绝（与 append / 覆盖导入同一口径）。

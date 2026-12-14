@@ -47,7 +47,10 @@ export function captureDownloads(): CapturedDownloads {
  * @returns 命中的元素。
  * @throws 没有命中，或命中的不是元素。
  */
-export function elementOf(scope: { querySelector(selector: string): Element | null }, selector: string): HTMLElement {
+export function elementOf(
+  scope: { querySelector(selector: string): Element | null },
+  selector: string,
+): HTMLElement {
   const found = scope.querySelector(selector);
   if (!(found instanceof HTMLElement)) {
     throw new TypeError(`[spec] "${selector}" 没有命中元素`);

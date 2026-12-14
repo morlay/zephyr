@@ -1,4 +1,4 @@
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { describe, expect, test, createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -61,7 +61,8 @@ function workspaceFaceOf(value: unknown): WorkspaceFace | undefined {
     // 建成数组快照的话，之后归档的会话永远读不到。
     get archivedSessionIds(): readonly SessionId[] {
       const ids = recordView(face)?.["archivedSessionIds"];
-      if (!Array.isArray(ids)) throw new TypeError("[workspace spec] 注册表没有 archivedSessionIds");
+      if (!Array.isArray(ids))
+        throw new TypeError("[workspace spec] 注册表没有 archivedSessionIds");
       return ids.map((id) => SessionId(String(id)));
     },
   };
@@ -97,9 +98,7 @@ async function seedSession(ctx: Context, id: string, cwd: string): Promise<Sessi
 function membershipIds(dbPath: string): string[] {
   const db = new DatabaseSync(dbPath);
   try {
-    const rows = db
-      .prepare("SELECT key, value FROM u_workspace_workspaces")
-      .all();
+    const rows = db.prepare("SELECT key, value FROM u_workspace_workspaces").all();
     // 逐格按列名读；文档里的 `sessionIds` 也按记录读。
     return rows.flatMap((row) => {
       const sessionIds = recordView(JSON.parse(textOf(row, "value")))?.["sessionIds"];
@@ -200,7 +199,9 @@ describe("official workspace registry over the rdb storage backend", () => {
     try {
       await first.registry.create(project);
       const phantom = SessionId("late");
-      const live = await createSessionOf(first.ctx, phantom, { meta: meta("late", first.canonical) });
+      const live = await createSessionOf(first.ctx, phantom, {
+        meta: meta("late", first.canonical),
+      });
       await first.registry.archiveSession(phantom);
 
       await first.ctx.sessions.flush(live);

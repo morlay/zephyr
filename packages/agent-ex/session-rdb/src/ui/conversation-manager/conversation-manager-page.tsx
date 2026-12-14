@@ -288,7 +288,6 @@ export function ConversationManagerPage({
     })();
   }, [libraryStatus]);
 
-
   // 压缩数据库：确认之后提交独立作业（不停 agent，但期间不能发消息）。完成显示回收量。
   const runVacuum = (): void => {
     const controller = new AbortController();
@@ -298,9 +297,7 @@ export function ConversationManagerPage({
       signal: controller.signal,
       onStage: (status) => setOrganizeStatus(status),
     }).then((value) => {
-      feedback.notify(
-        t("vacuum.done", { reclaimed: humanBytesOf(value.reclaimedBytes ?? 0) }),
-      );
+      feedback.notify(t("vacuum.done", { reclaimed: humanBytesOf(value.reclaimedBytes ?? 0) }));
       return value;
     });
     feedback.run(action, {

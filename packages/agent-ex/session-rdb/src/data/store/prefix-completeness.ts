@@ -105,12 +105,9 @@ export async function inheritedChildrenOf(
 ): Promise<string[]> {
   const table = sessionInheritance.table(rdb);
   const children: string[] = [];
-  for await (const row of table.select({ child: table.f_session_id }).where(
-    E.and(
-      E.eq(table.f_parent_session_id, parent),
-      E.gte(table.f_upto_seq, fromSequence),
-    ),
-  )) {
+  for await (const row of table
+    .select({ child: table.f_session_id })
+    .where(E.and(E.eq(table.f_parent_session_id, parent), E.gte(table.f_upto_seq, fromSequence)))) {
     children.push(row.child);
   }
   return children;

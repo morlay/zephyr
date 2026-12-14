@@ -67,7 +67,10 @@ export function turnEdgesOf(events: readonly SessionEvent[]): TurnEdge[] {
  * @returns 回合行，按回合首次出现的顺序。
  */
 export function turnRowsOf(edges: readonly TurnEdge[]): TurnRow[] {
-  const rows = new Map<number, { turnNo: number; firstSeq: number; lastSeq: number; status: TurnStatus }>();
+  const rows = new Map<
+    number,
+    { turnNo: number; firstSeq: number; lastSeq: number; status: TurnStatus }
+  >();
   for (const edge of edges) {
     const row = rows.get(edge.turnNo);
     if (row === undefined) {

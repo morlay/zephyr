@@ -3,7 +3,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { describe, expect, test, createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 
 import { SessionId } from "@morlay/dsh-session/contract";
