@@ -505,7 +505,8 @@ export async function findEndpointFileViolations(
       // ./_internal/」）——它同样是「这一组的契约面」。不认它，`toolResults` 会被判成缺契约（实测）。
       const contract = [...contracts].some(
         (file) =>
-          file.endsWith("/src/endpoint/" + stem) || file.endsWith("/src/endpoint/_internal/" + stem),
+          file.endsWith("/src/endpoint/" + stem) ||
+          file.endsWith("/src/endpoint/_internal/" + stem),
       );
       if (contract) continue;
       const file = fileOfGroupFace.get(group + "|" + face) ?? "";
@@ -523,7 +524,9 @@ export async function findEndpointFileViolations(
   const unique = new Map<string, EndpointFileViolation>();
   for (const violation of violations) {
     unique.set(
-      [violation.file, violation.face, violation.group, violation.expected, violation.problem].join("|"),
+      [violation.file, violation.face, violation.group, violation.expected, violation.problem].join(
+        "|",
+      ),
       violation,
     );
   }
@@ -547,7 +550,9 @@ function lowerFirst(value: string): string {
  * @param source - 源码。
  * @returns 组名（导出名去掉 `provide` / `Endpoint` 的那一段）与导出名。
  */
-function provideNamesOf(source: string): readonly { readonly name: string; readonly group: string }[] {
+function provideNamesOf(
+  source: string,
+): readonly { readonly name: string; readonly group: string }[] {
   return [...source.matchAll(/export const (provide(\w+?)Endpoint)\b/gu)]
     .map((match) => ({ name: match[1] ?? "", group: match[2] ?? "" }))
     .filter((entry) => entry.group !== "");

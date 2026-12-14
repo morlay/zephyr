@@ -166,7 +166,7 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
         file: "packages/agent/dsh-probe/src/ui/not-a-mount.ts",
         source: [
           "export const empty = () => this.remote.$mount({});",
-          'export const other = () =>',
+          "export const other = () =>",
           '  this.remote.$mount({ package: "@morlay/dsh-probe", ...descriptorsOf(FooEndpoint) });',
         ].join("\n"),
       },
@@ -179,7 +179,7 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
     const decoratorForm: RemoteMountSource = {
       file: "packages/agent/dsh-probe/src/ui/DecoratedClient.endpoint.client.ts",
       source: [
-        '@RemoteClientDecorator()',
+        "@RemoteClientDecorator()",
         "export class DecoratedClient extends ProbedEndpoint {}",
       ].join("\n"),
     };

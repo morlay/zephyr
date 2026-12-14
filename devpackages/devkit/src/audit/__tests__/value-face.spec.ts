@@ -19,7 +19,9 @@ async function judge(source: string, file = "packages/agent/dsh-probe/src/ui/pro
 
 describe("规则 1：dsh-client-ui-* 只许出现在 ui/", () => {
   test("ui 面 → 绿", async () => {
-    expect(await judge('import type { X } from "@deepseek-ai/dsh-client-ui-commands/client";')).toEqual([]);
+    expect(
+      await judge('import type { X } from "@deepseek-ai/dsh-client-ui-commands/client";'),
+    ).toEqual([]);
   });
 
   test("server 面 → 红，并指出它只能住 ui/", async () => {
@@ -44,12 +46,18 @@ describe("规则 1：dsh-client-ui-* 只许出现在 ui/", () => {
         'import type { UiSessionService } from "@deepseek-ai/dsh-client-ui-session/client";',
         file,
       );
-      expect(imported.map((v) => v.rule), file + "（import type）").toEqual([]);
+      expect(
+        imported.map((v) => v.rule),
+        file + "（import type）",
+      ).toEqual([]);
       const exported = await judge(
         'export type { UserTextFacts } from "@deepseek-ai/dsh-client-ui-conversation/client";',
         file,
       );
-      expect(exported.map((v) => v.rule), file + "（export type）").toEqual([]);
+      expect(
+        exported.map((v) => v.rule),
+        file + "（export type）",
+      ).toEqual([]);
     }
   });
 
@@ -69,15 +77,23 @@ describe("规则 1：dsh-client-ui-* 只许出现在 ui/", () => {
       "packages/agent/dsh-probe/src/contract/probe.contract.ts",
       "packages/agent/dsh-probe/src/endpoint/probe.endpoint.ts",
     ]) {
-      const violations = await judge('import { X } from "@deepseek-ai/dsh-client-ui-commands/client";', file);
-      expect(violations.map((v) => v.rule), file).toEqual(["client-ui-face"]);
+      const violations = await judge(
+        'import { X } from "@deepseek-ai/dsh-client-ui-commands/client";',
+        file,
+      );
+      expect(
+        violations.map((v) => v.rule),
+        file,
+      ).toEqual(["client-ui-face"]);
     }
   });
 });
 
 describe("规则 2：ui 面不得值引上游包根", () => {
   test("值引包根 → 红，并指出子面替代", async () => {
-    const violations = await judge('import { CommandDefinitionId } from "@deepseek-ai/dsh-commands";');
+    const violations = await judge(
+      'import { CommandDefinitionId } from "@deepseek-ai/dsh-commands";',
+    );
     expect(violations.map((v) => [v.rule, v.specifier, v.line])).toEqual([
       ["package-root", "@deepseek-ai/dsh-commands", 1],
     ]);
@@ -86,7 +102,9 @@ describe("规则 2：ui 面不得值引上游包根", () => {
   });
 
   test("`import type` → 绿（擦除，不进产物）", async () => {
-    expect(await judge('import type { CommandResult } from "@deepseek-ai/dsh-commands";')).toEqual([]);
+    expect(await judge('import type { CommandResult } from "@deepseek-ai/dsh-commands";')).toEqual(
+      [],
+    );
   });
 
   test("子面说明符 → 绿（`/types` / `/client` / `/remote` / `/src/x.ts`）", async () => {
@@ -155,14 +173,22 @@ describe("规则 3：src/brand.ts 只许出现在 contract/", () => {
       "packages/agent/dsh-probe/src/server/probe.ts",
       "packages/agent/dsh-probe/src/endpoint/probe.endpoint.ts",
     ]) {
-      const violations = await judge('import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";', file);
-      expect(violations.map((v) => v.rule), file).toEqual(["brand"]);
+      const violations = await judge(
+        'import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";',
+        file,
+      );
+      expect(
+        violations.map((v) => v.rule),
+        file,
+      ).toEqual(["brand"]);
       expect(violations[0]?.suggestion, file).toContain("@morlay/<pkg>/contract");
     }
   });
 
   test("**同一条说明符在规则 2 下是绿的**（子面），只在规则 3 下红——两条规则的边界", async () => {
-    const violations = await judge('import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";');
+    const violations = await judge(
+      'import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";',
+    );
     expect(violations.map((v) => v.rule)).toEqual(["brand"]);
   });
 });

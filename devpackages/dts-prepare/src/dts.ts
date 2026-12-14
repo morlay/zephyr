@@ -118,7 +118,7 @@ const DTS_EXCLUDE = ["**/__tests__/**"] as const;
  */
 async function workspaceSrcPatterns(root: string, configDir: string): Promise<string[]> {
   const packages = await listWorkspacePackages(root);
-  const uncovered = packages.filter((dir) => ! DTS_INCLUDE.some((glob) => matchesGlob(dir, glob)));
+  const uncovered = packages.filter((dir) => !DTS_INCLUDE.some((glob) => matchesGlob(dir, glob)));
   if (uncovered.length > 0) {
     const names = uncovered.join(", ");
     throw new Error(`DTS_INCLUDE 漏了 ${String(uncovered.length)} 个 workspace 包：${names}`);
@@ -137,7 +137,7 @@ async function listWorkspacePackages(root: string): Promise<string[]> {
   const listed: { path: string }[] = JSON.parse(raw);
   const dirs = listed
     .map((entry) => relative(root, entry.path).split(sep).join("/"))
-    .filter((dir) => dir !== "" && ! dir.startsWith(".."));
+    .filter((dir) => dir !== "" && !dir.startsWith(".."));
   // 只留有源码面的包：`native/*` 预编译包、纯配置包没有 `src/`，本来就没有声明可出。
   const withSrc = await Promise.all(
     dirs.map(async (dir) => ((await pathExists(join(root, dir, "src"))) ? dir : "")),
@@ -225,7 +225,8 @@ function runCapture(command: string, args: readonly string[], cwd: string): Prom
     child.on("error", rejectCapture);
     child.on("close", (code) => {
       if (code === 0) resolveCapture(stdout);
-      else rejectCapture(new Error(`命令失败: ${command} ${args.join(" ")}（exit ${String(code)}）`));
+      else
+        rejectCapture(new Error(`命令失败: ${command} ${args.join(" ")}（exit ${String(code)}）`));
     });
   });
 }

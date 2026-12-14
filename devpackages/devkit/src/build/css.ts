@@ -3,7 +3,7 @@
 // 本包是**构建期**这一份的 home：rolldown 插件（`build/cordis-client.ts`）给各 cordis 客户端包打产物时用它。
 // **运行期**那条链（`zephyr-dev` 的联邦构建与 dev 直访）另有一份实现，两处必须同形——class 名与注入方式
 // 漂移就是一个包在两条链上表现不同。两份并存的取舍见根
-// [债](../../../../.agents/debts/20261113-构建期样式与资产实现两份.md)；构建链为什么是 rolldown 而不是 tsdown 见
+// [债](../../../.agents/debts/20261113-构建期样式与资产实现两份.md)；构建链为什么是 rolldown 而不是 tsdown 见
 // [构建与审计](../../.agents/designs/20261118-构建与审计.md)。
 
 import { readFile } from "node:fs/promises";

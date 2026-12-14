@@ -56,7 +56,9 @@ describe("面目录下「不算面」的子目录（`NON_FACE_DIRS`）", () => {
   });
 
   test("面里的 `_internal/` 命中（任意深度、两个面、Windows 分隔符）", () => {
-    expect(isNonFaceFile("packages/zephyr/zephyr-app/src/contract/_internal/app-env.ts")).toBe(true);
+    expect(isNonFaceFile("packages/zephyr/zephyr-app/src/contract/_internal/app-env.ts")).toBe(
+      true,
+    );
     expect(isNonFaceFile("packages/agent/dsh-x/src/endpoint/_internal/nested/deep.ts")).toBe(true);
     expect(isNonFaceFile("packages\\agent\\dsh-x\\src\\contract\\_internal\\a.ts")).toBe(true);
   });

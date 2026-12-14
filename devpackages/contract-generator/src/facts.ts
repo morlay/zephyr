@@ -198,12 +198,17 @@ export async function findDuplicateKeyConflicts(
    * @param key - `Context` 的键。
    * @returns `provider` / `consumer` / `both` / `neither`。
    */
-  const identityOf = (sources: readonly string[], key: string): "provider" | "consumer" | "both" | "neither" => {
+  const identityOf = (
+    sources: readonly string[],
+    key: string,
+  ): "provider" | "consumer" | "both" | "neither" => {
     let provides = false;
     let consumes = false;
     for (const text of sources) {
       // `super(ctx, "remote")` / `ctx.provide("remote", …)` → 提供者。
-      for (const match of text.matchAll(/super\(\s*(?:ctx|this\.ctx)?\s*,?\s*["\x27]([^"\x27]+)["\x27]/gu)) {
+      for (const match of text.matchAll(
+        /super\(\s*(?:ctx|this\.ctx)?\s*,?\s*["\x27]([^"\x27]+)["\x27]/gu,
+      )) {
         if (match[1] === key) provides = true;
       }
       for (const match of text.matchAll(/\.provide\(\s*["\x27]([^"\x27]+)["\x27]/gu)) {
@@ -341,7 +346,6 @@ async function hasEvents(upstreamRoot: string, entry: ManifestEntry): Promise<bo
   return walk(join(upstreamRoot, entry.dir, "src"));
 }
 
-
 export async function validateDomains(
   manifest: Readonly<Record<string, ManifestEntry>>,
   upstreamRoot: string,
@@ -378,7 +382,10 @@ export async function validateDomains(
     }
     const facts = factsOf(manifest, name);
     if (facts === undefined) {
-      problems.push({ upstream: name, reason: "不在 package-exports.json 里（拼错了或上游改名了）" });
+      problems.push({
+        upstream: name,
+        reason: "不在 package-exports.json 里（拼错了或上游改名了）",
+      });
       continue;
     }
     // **`wrap` 必须配 `wrappedFields`**：字段名是人的命名决定，缺省推出来的（类型名 camelCase）
@@ -401,8 +408,7 @@ export async function validateDomains(
     ) {
       problems.push({
         upstream: name,
-        reason:
-          "三个面都空（contextServices / hasRemoteFace / interface Events 都没有，映射多余）",
+        reason: "三个面都空（contextServices / hasRemoteFace / interface Events 都没有，映射多余）",
       });
     }
   }
@@ -424,7 +430,8 @@ export async function validateDomains(
   if (missing.length > 0) {
     problems.push({
       upstream: missing.sort().join(", "),
-      reason: "有契约面（shape ∈ {contract, mixed} 且 contextServices 非空）但**没有 owner**——补 DOMAINS",
+      reason:
+        "有契约面（shape ∈ {contract, mixed} 且 contextServices 非空）但**没有 owner**——补 DOMAINS",
     });
   }
   return problems;

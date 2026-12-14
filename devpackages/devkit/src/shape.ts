@@ -134,7 +134,9 @@ export function jsonRecordOf(text: string, what: string): Record<string, unknown
  * @returns 是不是带 `type` 的对象。
  */
 export function isAstNode(value: unknown): value is { readonly type: string } {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string"
+  );
 }
 
 /**

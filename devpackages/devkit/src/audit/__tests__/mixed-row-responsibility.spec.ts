@@ -51,7 +51,9 @@ describe("混合职责：装插件 + 登记端点不许在同一个 onInit", () 
     const report = await findMixedRowViolations([
       {
         file: "packages/agent/dsh-probe/src/server/capability.service.ts",
-        source: classWith("CapabilityRow", ["await this.mount(ctx, undefined, { tools: this.tools });"]),
+        source: classWith("CapabilityRow", [
+          "await this.mount(ctx, undefined, { tools: this.tools });",
+        ]),
       },
     ]);
     expect(report.violations).toEqual([]);
@@ -72,7 +74,7 @@ describe("混合职责：装插件 + 登记端点不许在同一个 onInit", () 
     const report = await findMixedRowViolations([
       {
         file: "packages/agent/dsh-probe/src/contract/x.contract.ts",
-        source: "export class PlainContract { list(): string { return \"\"; } }",
+        source: 'export class PlainContract { list(): string { return ""; } }',
       },
     ]);
     expect(report).toEqual({ classes: 0, violations: [] });

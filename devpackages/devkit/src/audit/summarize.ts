@@ -229,7 +229,9 @@ function reexportsOf(value: unknown): readonly {
  * @param value - 读到的值。
  * @returns 表（形状不对的项丢掉）。
  */
-function exportEntriesOf(value: unknown): readonly { pkg: string; subpath: string; file: string }[] {
+function exportEntriesOf(
+  value: unknown,
+): readonly { pkg: string; subpath: string; file: string }[] {
   if (!Array.isArray(value)) return [];
   const out: { pkg: string; subpath: string; file: string }[] = [];
   for (const item of value) {
@@ -237,7 +239,8 @@ function exportEntriesOf(value: unknown): readonly { pkg: string; subpath: strin
     const pkg = stringOf(item, "pkg");
     const subpath = stringOf(item, "subpath");
     const file = stringOf(item, "file");
-    if (pkg !== undefined && subpath !== undefined && file !== undefined) out.push({ pkg, subpath, file });
+    if (pkg !== undefined && subpath !== undefined && file !== undefined)
+      out.push({ pkg, subpath, file });
   }
   return out;
 }
@@ -425,7 +428,9 @@ const workspace = process.cwd();
 // **判据只在真实仓库上跑**：`summarize.ts` 也被判据自己的用例调用（那是在临时目录里造夹具世界，
 // 目录里没有 `pnpm-workspace.yaml`）。没有这份文件 = 不是真实仓库的根，跳过而不是报「判据没跑起来」——
 // 否则夹具世界里这条判据会把整个汇总器 exit 掉，连带其它判据一行都不输出。
-const catalogSource = await readFile(join(workspace, "pnpm-workspace.yaml"), "utf8").catch(() => undefined);
+const catalogSource = await readFile(join(workspace, "pnpm-workspace.yaml"), "utf8").catch(
+  () => undefined,
+);
 const catalog = catalogSource === undefined ? undefined : catalogOf(catalogSource);
 // **workspace 的包名 → 目录**：按 `pnpm-workspace.yaml` 的 `packages` glob 自己扫，不依赖 `reports`。
 // `reports` 只覆盖 `devkit audit` 逐包扫描的那批（`packages/*/*` 等），vendor 里的上游包不在里面——
@@ -458,7 +463,9 @@ if (catalogViolations.length > 0) {
   }
 } else if (catalog !== undefined) {
   console.log(
-    "✓ catalog 归属（判 " + String(Object.keys(catalog).length) + " 条：不含任何 workspace 内的包）",
+    "✓ catalog 归属（判 " +
+      String(Object.keys(catalog).length) +
+      " 条：不含任何 workspace 内的包）",
   );
 }
 
@@ -801,7 +808,8 @@ for (const report of reports) {
     if (faceKey === undefined) continue;
     const carrier = carrierOfFace.get(faceKey);
     if (carrier === undefined || carrier === report.pkg) continue;
-    if (!faceOfSource.has(use.spec)) faceOfSource.set(use.spec, String(await isSourceOnlyUpstream(use.spec)));
+    if (!faceOfSource.has(use.spec))
+      faceOfSource.set(use.spec, String(await isSourceOnlyUpstream(use.spec)));
     if (faceOfSource.get(use.spec) === "true") continue;
     // 生成物的直连**不算绕过**：契约 / 端点面是上游声明的如实投影（上游签名里出现谁就写谁）。
     // 手写物照旧红——这条判据防的正是「手写绕过承载者」。它的引用不丢，见下面 `·` 那行。

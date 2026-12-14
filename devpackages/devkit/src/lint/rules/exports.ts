@@ -29,7 +29,7 @@ const exportsRules: OxlintConfig = {
         "zephyr-faces/face-needs-export": "error",
         // 契约面不许手写 wire 方法名清单（`export type XxxRemoteMethods = "a" | "b"`）：
         // 上游给这一组加一个 `@Remote` 时它不会红，写了等于白写。改用 `keyof <契约>`。
-        // 面方向按 `how-to-write.md` 的「面边界」表判。**自引的包名说明符与相对路径同权**：
+        // 面方向按 `HOW_TO_WRITE.md` 的「面边界」表判。**自引的包名说明符与相对路径同权**：
         // `ui/a.ts` 引 `@morlay/<本包>/server` 与引 `../server/b.ts` 是同一道边界，只是换了写法。
         // 这条必须与「跨面走包名」成对上线——否则改造成包名之后，方向违规会从红变成看不见。
         "zephyr-faces/cross-face-direction": "error",

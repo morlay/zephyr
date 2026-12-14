@@ -4,7 +4,7 @@
 // 为什么是 lint 插件而不是 `just audit`：这些规则咬的是**写代码那一刻**的形态（`inject` 的目标、
 // 文件住哪个面），写的时候红比事后扫一遍更有用；audit 保留跨包 / 需要全仓索引的那几条。
 //
-// 判据的 home 是 `.agents/standards/how-to-write.md` 的「域包的三层」与「面边界」。
+// 判据的 home 是 `.agents/standards/HOW_TO_WRITE.md` 的「域包的三层」与「面边界」。
 //
 // 本文件是 `.ts`：oxlint 的 JS 插件在 Node >= 22.18 上用原生类型剥离加载（本仓 `mise.toml` 固定
 // node 26），所以插件本身可以写 TypeScript。

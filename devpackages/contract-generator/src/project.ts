@@ -210,7 +210,8 @@ function typeRefsOf(node: Node | undefined): string[] {
       // **`TSQualifiedName` 是嵌套的**：`z.core.JSONSchema.BaseSchema` 是三层 QualifiedName，
       // 只取一层 `left` 得到的是下一个 QualifiedName，不是那个标识符。递归取最左。
       let head = typeName;
-      while (head !== undefined && kindOf(head) === "TSQualifiedName") head = fieldNode(head, "left");
+      while (head !== undefined && kindOf(head) === "TSQualifiedName")
+        head = fieldNode(head, "left");
       if (head !== undefined && kindOf(head) === "Identifier") {
         const name = nameOf(head);
         if (name !== undefined) found.push(name);
@@ -358,7 +359,11 @@ export function moduleAugmentationFiles(
 ): ParsedFile[] {
   const escape = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const pattern = new RegExp(
-    "declare module [\"']" + escape(targetPackage) + "[\"'][\\s\\S]*?interface\\s+" + escape(typeName) + "\\b",
+    "declare module [\"']" +
+      escape(targetPackage) +
+      "[\"'][\\s\\S]*?interface\\s+" +
+      escape(typeName) +
+      "\\b",
     "u",
   );
   return files.filter((file) => pattern.test(file.source));
@@ -375,7 +380,10 @@ export function moduleAugmentationFiles(
 export function membersOf(
   files: readonly ParsedFile[],
   className: string,
-  externals?: ReadonlyMap<string, { readonly packageName: string; readonly files: readonly ParsedFile[] }>,
+  externals?: ReadonlyMap<
+    string,
+    { readonly packageName: string; readonly files: readonly ParsedFile[] }
+  >,
 ): ContractMember[] {
   const pool =
     externals === undefined || externals.size === 0
@@ -424,15 +432,15 @@ export function membersOf(
   const members: ContractMember[] = [];
   for (const member of fieldNodes(declaration, "body", "body")) {
     if (!MEMBER_KINDS.has(kindOf(member) ?? "")) continue;
-  // 声明来自哪个文件（切片要用对 source）——`classOf` 只返回节点，这里反查一次。
-  const declarationFile: ParsedFile | undefined =
-    pool.find((item) => {
-      let hit = false;
-      walkAll(item.program, (candidate) => {
-        if (candidate === declaration) hit = true;
-      });
-      return hit;
-    }) ?? pool[0];
+    // 声明来自哪个文件（切片要用对 source）——`classOf` 只返回节点，这里反查一次。
+    const declarationFile: ParsedFile | undefined =
+      pool.find((item) => {
+        let hit = false;
+        walkAll(item.program, (candidate) => {
+          if (candidate === declaration) hit = true;
+        });
+        return hit;
+      }) ?? pool[0];
     const accessibility = fieldText(member, "accessibility");
     if (accessibility === "private" || accessibility === "protected") continue;
     if (fieldValue(member, "static") === true) continue;
@@ -476,7 +484,11 @@ export function membersOf(
       ...(declarationFile === undefined
         ? {}
         : (() => {
-            const detail = signatureOfMember(declarationFile, member, isMethod && !isAccessorGetter);
+            const detail = signatureOfMember(
+              declarationFile,
+              member,
+              isMethod && !isAccessorGetter,
+            );
             return detail === undefined
               ? {}
               : { signature: detail.signature, typeRefs: detail.typeRefs };
@@ -548,7 +560,10 @@ export async function parsePackage(packageDir: string): Promise<ParsedFile[]> {
   // 镜像根的推导**不认前导斜杠**：包目录用相对路径给进来时（`cli.ts` 里 resolve 之前的那一路），
   // 原来那条带 `/` 前缀的正则不匹配，于是同一份上游在同一台机器上「相对路径读源码、绝对路径读镜像」，
   // 产物随调用形态漂。判据只有一条：路径里出现 `vendor/deepseek-harness/` 就换根。
-  const dtsRoot = packageDir.replace(/vendor\/deepseek-harness\//u, "target/dts/vendor/deepseek-harness/");
+  const dtsRoot = packageDir.replace(
+    /vendor\/deepseek-harness\//u,
+    "target/dts/vendor/deepseek-harness/",
+  );
   const hasDts = (await readdir(join(dtsRoot, "src")).catch(() => undefined)) !== undefined;
   if (hasDts && (await staleDtsMirrorOf(packageDir, dtsRoot))) {
     throw new Error(
@@ -641,11 +656,18 @@ export function tokenShapeOf(files: readonly ParsedFile[], typeName: string): To
   for (const file of files) {
     const text = file.source;
     // **class** 一律是面（哪怕零成员：`UiResponsiveService extends Service` 就是）。
-    if (new RegExp("(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?(?:abstract\\s+)?class\\s+" + name + "\\b", "u").test(text)) {
+    if (
+      new RegExp(
+        "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?(?:abstract\\s+)?class\\s+" + name + "\\b",
+        "u",
+      ).test(text)
+    ) {
       return "face";
     }
     const interfaceMatch = new RegExp(
-      "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?interface\\s+" + name + "\\b([^{]*)\\{([\\s\\S]*?)\\n\\}",
+      "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?interface\\s+" +
+        name +
+        "\\b([^{]*)\\{([\\s\\S]*?)\\n\\}",
       "u",
     ).exec(text);
     if (interfaceMatch !== null) {
@@ -660,13 +682,16 @@ export function tokenShapeOf(files: readonly ParsedFile[], typeName: string): To
       return "face";
     }
     const aliasMatch = new RegExp(
-      "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?type\\s+" + name + "\\s*(?:<[^=]*>)?\\s*=\\s*([\\s\\S]*?)(?:\\n|;)",
+      "(?:^|\\n)\\s*(?:export\\s+)?(?:declare\\s+)?type\\s+" +
+        name +
+        "\\s*(?:<[^=]*>)?\\s*=\\s*([\\s\\S]*?)(?:\\n|;)",
       "u",
     ).exec(text);
     if (aliasMatch !== null) {
       const body = aliasMatch[1] ?? "";
       // ① `Record<…>` / 映射类型 `{ [K in …]: … }` → 纯数据。
-      if (/^\s*Readonly\s*<\s*Record\s*</u.test(body) || /^\s*Record\s*</u.test(body)) return "plain-object";
+      if (/^\s*Readonly\s*<\s*Record\s*</u.test(body) || /^\s*Record\s*</u.test(body))
+        return "plain-object";
       if (/^\s*\{[\s\S]*\b\[\s*[A-Za-z_$][\w$]*\s+in\s/u.test(body)) return "plain-object";
       return "face";
     }

@@ -24,7 +24,9 @@ interface AstNode {
 
 /** 判据：值是不是 AST 节点。 */
 function isNodeLike(value: unknown): value is AstNode {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string"
+  );
 }
 
 /** 取一串 AST 节点。 */
@@ -210,7 +212,12 @@ export async function sqlEscapesOfFile(path: string, text: string): Promise<SqlE
 export interface SqlEscapeScan {
   /** 判了多少个文件（扫空 = 绿是假绿）。 */
   readonly files: number;
-  readonly violations: readonly { readonly file: string; readonly line: number; readonly what: string; readonly why: string }[];
+  readonly violations: readonly {
+    readonly file: string;
+    readonly line: number;
+    readonly what: string;
+    readonly why: string;
+  }[];
   /** 基线没跟上的条目（搬走过就降下来，删光了就删掉这一项）。 */
   readonly staleBaselines: readonly string[];
 }
@@ -233,7 +240,13 @@ export async function sqlEscapeFilesOf(root: string): Promise<string[]> {
   for (const scope of SQL_ESCAPE_SCOPES) {
     const relativeScope = scope.replace(/\/$/u, "");
     const dir = join(root, relativeScope);
-    if (!(await stat(dir).then((info) => info.isDirectory(), () => false))) continue;
+    if (
+      !(await stat(dir).then(
+        (info) => info.isDirectory(),
+        () => false,
+      ))
+    )
+      continue;
     await walk(dir, relativeScope);
   }
   return out.sort();
@@ -258,14 +271,24 @@ export async function scanSqlEscapes(root: string): Promise<SqlEscapeScan> {
         const why =
           baseline?.why === undefined
             ? ADVICE
-            : ADVICE + "（这个文件另有 " + String(max) + " 处是判定不该搬的，理由见 `SQL_ESCAPE_ALLOW` 的 `why`）";
+            : ADVICE +
+              "（这个文件另有 " +
+              String(max) +
+              " 处是判定不该搬的，理由见 `SQL_ESCAPE_ALLOW` 的 `why`）";
         violations.push({ file, line: hit.line, what: hit.what, why });
       }
       continue;
     }
     if (hits.length < max) {
       staleBaselines.push(
-        file + "  基线是 " + String(max) + " 处、实际 " + String(hits.length) + " 处：把 max 降到 " + String(hits.length) + "（或删掉这一项）",
+        file +
+          "  基线是 " +
+          String(max) +
+          " 处、实际 " +
+          String(hits.length) +
+          " 处：把 max 降到 " +
+          String(hits.length) +
+          "（或删掉这一项）",
       );
     }
   }

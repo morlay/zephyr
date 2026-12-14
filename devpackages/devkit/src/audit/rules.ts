@@ -104,7 +104,7 @@ export function keepReason(input: {
 // 扫描与报告都按这里的规则走，别在别处再写一份。
 //
 // 判据 7（双断言 `as unknown as`）**不在这里**：由 lint 规则 `typescript/no-unsafe-type-assertion` 守，
-// `just lint` 是唯一入口，`just audit` 不再重复计数（记录见 `.agents/standards/how-to-verify.md`）。
+// `just lint` 是唯一入口，`just audit` 不再重复计数（记录见 `.agents/standards/HOW_TO_VERIFY.md`）。
 
 /**
  * 契约 / 端点面：`src/{contract,endpoint}/**`——两端共用，值边会把宿主行拖进浏览器。
@@ -154,7 +154,8 @@ export function isNonFaceFile(file: string): boolean {
   const segments = file.split(/[\\/]/u);
   const faceAt = segments.findIndex(
     (segment, index) =>
-      segment === "src" && (segments[index + 1] === "contract" || segments[index + 1] === "endpoint"),
+      segment === "src" &&
+      (segments[index + 1] === "contract" || segments[index + 1] === "endpoint"),
   );
   if (faceAt === -1) return false;
   return segments.slice(faceAt + 2, -1).some((segment) => NON_FACE_DIRS.has(segment));
@@ -384,7 +385,14 @@ export function isSourceReuseAllowed(input: {
  * `P#client` 那个面，与 `@deepseek-ai/P/client` 是同一件事的两种写法。判「非承载者直连」时两种写法要
  * 算到同一个面上，否则源码子路径就是唯一化的盲区（`dsh-conversation` 就这么绕过 `dsh-session`）。
  */
-export const UPSTREAM_SOURCE_FACES: readonly string[] = ["client", "server", "types", "remote", "contract", "endpoint"];
+export const UPSTREAM_SOURCE_FACES: readonly string[] = [
+  "client",
+  "server",
+  "types",
+  "remote",
+  "contract",
+  "endpoint",
+];
 
 /**
  * 源码子路径归到哪个面：`src/<面>/**` → 那个面；其余（`src/index.ts` / `src/brand.ts` / `src/commands.ts`）
@@ -487,9 +495,9 @@ export function contractOnlyFaceOf(file: string): (typeof CONTRACT_ONLY_FACES)[n
 // ── 面矩阵（判据 `面边界` 的唯一 truth）：哪一面可以相对引哪一面。
 //
 // 出处（规则不自己编）：
-// - `packages/zephyr/zephyr/.agents/standards/how-to-write.md:11-17`（目录布局：`contract` / `server` /
+// - `packages/zephyr/zephyr/.agents/standards/HOW_TO_WRITE.md:11-17`（目录布局：`contract` / `server` /
 //   `endpoint` / 包根各放什么）；
-// - `.agents/standards/ui-module.md:12`（「`ui→host` 与 `server→ui` 为零」）、`:31`（`ui` 不引包根：
+// - `.agents/standards/UI_MODULE.md:12`（「`ui→host` 与 `server→ui` 为零」）、`:31`（`ui` 不引包根：
 //   包根聚合了宿主实现）、`:52-57`（`endpoint` 是**两端共用的契约**，无实现）——所以 `ui` 引 `endpoint` 合法；
 // - 用户裁决：`server` 可以够包根（`*.provide.ts` 装配 root 的服务实现）；`ui` 可以用 `contract` 与 `endpoint`。
 //

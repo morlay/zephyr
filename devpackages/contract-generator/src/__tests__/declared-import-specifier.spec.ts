@@ -13,7 +13,9 @@ import { specifierOfDeclaredImport, unresolvableUpstreamSpecifiersOf } from "../
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -24,7 +26,7 @@ const repoRoot = await (async (): Promise<string> => {
 })();
 const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
 
-describe("`import(\"./x.ts\")` 型成员：源码路径 → 具名出口（最长前缀匹配）", () => {
+describe('`import("./x.ts")` 型成员：源码路径 → 具名出口（最长前缀匹配）', () => {
   test("`src/client/contract/sessions.ts` → 命中最长前缀 `./client`（不是直接拼成 `/contract/sessions.ts`）", async () => {
     const packageDir = join(upstreamRoot, "packages/api/session-controller");
     const specifier = await specifierOfDeclaredImport(

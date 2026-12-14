@@ -1,11 +1,12 @@
 # @local/typert-generator
 
-Typert 产物生成器：把上游包的源码与声明树合成 `lib/typert.*.ts`。输入、产物与取舍见
-[设计 用 AST 合成 typert 产物](./.agents/designs/20261016-AST合成typert产物.md)；某条规则住在哪个文件见
-[规范 how-to-write](./.agents/standards/how-to-write.md)，判据与用例见
-[如何验证](./.agents/standards/how-to-verify.md)。
+Typert 产物生成器：把上游包的源码与声明树合成 `lib/typert.*.ts`，供远端客户端的类型与 wire 描述用。
 
-## 用法
+## 安装
+
+仓库内的 workspace 包（`private: true`），不安装、不发布：在仓库里跑命令或 import。
+
+## 快速上手
 
 ```ts
 import { generateTypert } from "@local/typert-generator";
@@ -16,13 +17,34 @@ await generateTypert({
 });
 ```
 
-声明树（`target/dts`）由本包**直接依赖** `@local/dts-prepare` 自己确保：缺省从 `cwd` 找
-仓库根、`ensureWorkspaceDts()` 等声明树就绪、再取 `<root>/target/dts`——与 `devkit build` 的构建期
-声明（`repoRootOf(cwd) → ensureWorkspaceDts → dtsRootOf`）同一条流程。调用方不需要先跑单独的 dts 子命令，
-也不自己判断声明树在不在；`dtsRoot` 只在对照某一份已生成的声明树或测试里显式传入。
+预演（不写盘，打印产物）：
+
+```sh
+pnpm exec node devpackages/typert-generator/src/cli.ts vendor/deepseek-harness [--dts-root=target/dts] [包名…]
+```
+
+## 配置
+
+- **`upstreamRoot`** _string_：上游 clone 的根目录；产物的 `sourceLocation.file` 相对它。
+- **`dtsRoot`** _string_：显式给一份已生成的声明树；缺省自己确保（从 `cwd` 找仓库根 → 等声明树就绪 → 取 `target/dts`）。
+- **`packages`** _string[]_：只处理这些包名；缺省全量。
+- **`write`** _boolean_：缺省 `false`（只返回文本）；`true` 才写盘。
 
 产物三件：`lib/typert.host.ts`（宿主面 TYPERT）、`lib/typert.client.ts`（client 面，双面包才有）、
 `lib/typert.remote-client.ts`（远端客户端的 wire 描述 + `declare module` 类型增强）。
 
-预演（不写盘，打印产物）：
-`pnpm dlx @oxc-node/cli devpackages/typert-generator/src/cli.ts vendor/deepseek-harness [--dts-root=target/dts] [包名…]`
+## 出口
+
+- **`.`** _包根_：`generateTypert` 与产物类型。
+- **`./cli`**：命令行入口 `src/cli.ts`。
+
+## 兼容性与要求
+
+1. 声明树 `target/dts` 由本包直接依赖的 `@local/dts-prepare` 自己确保，调用方不用先跑 dts 子命令。
+2. TS loader 由根 `pnpm-workspace.yaml` 的 `nodeOptions` 统一挂，命令里不用 `pnpm dlx`。
+3. 版本：仓库根 `pnpm` 与 Node 由 `mise` 锁定（[版本与工具链](../../mise.toml)）。
+
+## 链接
+
+- 维护者看[工具链层规则](../AGENTS.md)；产物与规则的取舍在[本包记录树](./.agents/)。
+- 许可：[MIT](../../LICENSE)。

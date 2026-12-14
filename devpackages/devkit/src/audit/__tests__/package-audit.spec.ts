@@ -793,7 +793,7 @@ describe("⑤ 前后端友好：契约 / 端点面不许贴宿主（node: / 后�
     expect(line).toContain("`Ours`");
   }, 30_000);
 
-    test("生成物 / 两种归属声明即绿；空类令牌与纯类型文件不触发", async () => {
+  test("生成物 / 两种归属声明即绿；空类令牌与纯类型文件不触发", async () => {
     const root = await makeRoot();
     const dir = await makePackage(
       {
@@ -824,7 +824,7 @@ describe("⑤ 前后端友好：契约 / 端点面不许贴宿主（node: / 后�
     const dir = await makePackage(
       {
         "src/contract/_internal/fake-guard.ts":
-          '// 契约归属：本仓自造 —— 上游没有这个服务面。\n' +
+          "// 契约归属：本仓自造 —— 上游没有这个服务面。\n" +
           'import type { Upstream } from "@deepseek-ai/dsh-x";\nexport abstract class Fake {\n  abstract m: Upstream["m"];\n}\n' +
           "export type FakeCovered = AssertCoveredStrict<Upstream, Fake>;\n",
       },

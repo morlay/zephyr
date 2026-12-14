@@ -18,7 +18,9 @@ import { membersOf, parsePackage } from "../project.ts";
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );

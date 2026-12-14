@@ -98,9 +98,11 @@ describe("client bundle minify", () => {
     // 装饰器拿到的类 = 令牌表按名字建索引的那一格（`byName.set(meta.name, meta.token)`）。
     const decorated: unknown[] = [];
     entry.factory(() => ({
-      Injectable: () => (target: unknown): void => {
-        decorated.push(target);
-      },
+      Injectable:
+        () =>
+        (target: unknown): void => {
+          decorated.push(target);
+        },
     }));
     expect(decorated).toHaveLength(1);
     const service = decorated[0];

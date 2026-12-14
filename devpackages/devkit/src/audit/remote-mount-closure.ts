@@ -237,7 +237,8 @@ async function contractGroupsIn(
 function clientFaceOf(node: unknown): string | undefined {
   const sup = propertyOf(node, "superClass");
   const direct = stringOf(sup, "name");
-  if (direct !== undefined && hasRemoteClientDecorator(propertyOf(node, "decorators"))) return direct;
+  if (direct !== undefined && hasRemoteClientDecorator(propertyOf(node, "decorators")))
+    return direct;
   if (stringOf(propertyOf(sup, "callee"), "name") !== "remoteClientOf") return undefined;
   const args = propertyOf(sup, "arguments");
   if (!Array.isArray(args)) return undefined;

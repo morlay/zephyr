@@ -72,14 +72,20 @@ describe("writeRepositoryField", () => {
       repository: { type: "git", url: "https://github.com/morlay/dsh-plugin.git" },
     });
     await writeRepositoryField(cwd, { type: "git", url: URL, directory: "packages/a/b" });
-    const manifest = jsonRecordOf(await readFile(join(cwd, "package.json"), "utf8"), "package.json");
+    const manifest = jsonRecordOf(
+      await readFile(join(cwd, "package.json"), "utf8"),
+      "package.json",
+    );
     expect(manifest["repository"]).toEqual({ type: "git", url: URL, directory: "packages/a/b" });
   });
 
   test("private 包不写", async () => {
     const cwd = await makeRepo({ name: "@local/x", private: true });
     await writeRepositoryField(cwd, { type: "git", url: URL, directory: "packages/a/b" });
-    const manifest = jsonRecordOf(await readFile(join(cwd, "package.json"), "utf8"), "package.json");
+    const manifest = jsonRecordOf(
+      await readFile(join(cwd, "package.json"), "utf8"),
+      "package.json",
+    );
     expect(manifest["repository"]).toBeUndefined();
   });
 });

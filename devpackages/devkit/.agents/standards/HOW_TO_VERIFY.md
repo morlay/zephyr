@@ -1,0 +1,55 @@
+# 如何验证（devkit）
+
+devkit 是构建期与审计工具的合体：没有运行期产物，判据都不需要起服务。通用证据矩阵见[仓库根的如何验证](../../../../.agents/standards/HOW_TO_VERIFY.md)，
+这里只写本包的接缝与命令；逐条判据扫什么见[审计判据](./AUDIT_RULES.md)，类型门与检查器的覆盖差见[类型门](./TYPE_GATE.md)。
+
+## 判据
+
+1. 构建侧、审计侧与发布侧的 spec 全绿：`pnpm exec vitest run devpackages/devkit`。
+2. 逐包判据 + 根上汇总（与 `just audit` 同一条命令）：`pnpm exec devkit audit`。
+3. 单包构建与清单写回（与 `just build` 同一条命令）：`pnpm exec devkit build --filter <包>`。
+4. 规则与类型（`src/lint/rules/base.ts` 的 `typeAware` + `typeCheck`）：`pnpm exec oxlint devpackages/devkit`。
+5. 格式：`pnpm exec oxfmt --check devpackages/devkit`。
+6. 改过 `package.json` 时 lock 认识新依赖：`pnpm install --lockfile-only` 后看 `pnpm-lock.yaml` 的 importer。
+
+从仓库根跑（测试里有 `process.chdir` 的用例，cwd 由 vitest 的 fork 隔离）。
+
+## 范围（`just audit` 到底扫了什么）
+
+```
+just audit [--filter <包>]
+  → devkit audit
+    → node audit/package-audit.ts                    # 逐包判据（每包一行 JSON，包清单由 CLI 自己的发现给出）
+    → node audit/summarize.ts [--assembly]           # 根上汇总（跨包判据、退出码）
+    → node audit/*-scan.ts                           # 全仓扫描（文档引用 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点文件名 / remote 读挂）
+```
+
+**包范围**：`pnpm -r --filter ./packages/*/*`，即 `packages/<层>/<包>` 的全部工作区包。**不含** `vendor/**`（上游只读副本）、
+`devpackages/**`（工具链自己）、`apps/**`（装配清单）——它们的清单与源码不参与逐包判据；`apps/**` 只透过端点认领差集与上游装配差集被读到。
+
+**`--filter` 不缩小 audit 的扫描范围**（它只在 `devkit build` 生效，audit 只把它透传给汇总器）。要单包跑判据，进包目录直接跑脚本：
+`cd packages/agent/dsh-xxx && node ../../../devpackages/devkit/src/audit/package-audit.ts`。
+
+**空输入即失败**：没有包报告、或全部包被跳过，汇总器都按「判据没跑起来」退出 1——「全绿」不许由「什么都没扫」得到。
+
+## 接缝
+
+- **清单写回**（`package-exports.ts`）：`writeBuildManifest` 直接吃「入口 → 产物文件」的表（`entries` / `artifacts` / `clientEntry` / `bin` / `bundle.rows`），
+  用例在临时目录里造一份最小 `package.json` 喂给它，不跑真构建（`package-exports.spec.ts`）；产物齐没齐与 `private` 分档是它的分支。
+- **入口推导**（`compile.ts` 的 `planOf`）：用例在临时目录里造包（写 `exports`、`src/dsh-bundle.ts` 与 `bin`），断言推导出的 `entries` / `client` / `bundleSource`，不跑 rolldown（`plan.spec.ts`）。
+- **patch 的表达式节点**（`patch-expr.ts`）：`jsExpr` 只剥函数源码外壳、不求值；`renderPatch` 认 `{ __jsExpr }` 并写 `!!js <表达式>`（嵌在对象 / 数组里也照写），
+  静态值仍是一行 JSON。判据到「产物里出现 `!!js`、且不出现 `!js`」为止——求值是上游 Loader 的事，本层不 import 上游（见[工具链层的红线](../../../AGENTS.md)）。
+- **client 打包**（`cordis-client.ts`）：真跑 rolldown，产物在 js 运行时里执行一遍再看注入的 `<style>` 与 class 映射；这一层用 happy-dom，靠**文件名**选环境
+  （`css.spec.dom.ts`），不写 `// @vitest-environment` 文件头——环境由 `vitest.config.ts` 的 projects 按后缀分。
+- **样式与资产**（`css.ts` / `assets.ts`）：`url()` 的处理用 `@supports` 内层 + `mask` 简写的样式文本钉住（正则最容易漏的形状）；资产两条策略各一条用例。
+- **转译器注入的 helper**（`compile.ts` 的 `INJECTED_RUNTIME` / `hostBuildOptions`）：真跑一次 rolldown 打一份带 legacy 装饰器的 fixture，再用**干净环境的 node 子进程**加载产物。
+  两处坑：fixture 得自带 `tsconfig.json`（legacy 开关只在 tsconfig 里，`target/**` 被根 tsconfig 排除）；子进程不能继承 vitest 的 `NODE_PATH` 与 `NODE_OPTIONS`。
+  对照组（同一注入被外置）必须报 `Cannot find package`——它是上面那条的分母，删了等于没判。
+- **与上游名单对齐**（`client-inline-safe.spec.ts`）：直接读上游 `tsdown.client.ts` 的 `INLINE_SAFE` 逐项比对。路径按文件位置解析，不依赖 cwd；上游换形状时这条会红，那是信号。
+- **双断言（`as unknown as`）不在 audit 里**：由 lint 规则 `typescript/no-unsafe-type-assertion` 守，`just lint` 是唯一入口；别把它做成 audit 的一条判据。
+
+## 不许
+
+- 不为过验收放宽断言（跳过用例、缩覆盖、改断言迁就实现）。`package-exports` 那条「产物没齐就不写」的用例删掉，等于把「清单写一半」放回来。
+- 不在用例里手写一份「期望的清单」再喂回生成器：断言对着**行为**（产物齐了写什么、不齐写不写），不对着实现。
+- 不给判据加豁免表或数字基线：一处命中就说明代码该改，见[审计判据](./AUDIT_RULES.md)的「零容忍」。

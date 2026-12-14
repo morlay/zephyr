@@ -39,13 +39,18 @@ async function withProbePackage(
   try {
     const sources: Readonly<Record<string, string>> = {
       // **两层深路径**：单层 `readdir(src)` 扫不到它。
-      "src/client/service.ts": ["export interface ILayout {", "  measure(): number;", "}"].join("\n"),
+      "src/client/service.ts": ["export interface ILayout {", "  measure(): number;", "}"].join(
+        "\n",
+      ),
       // **深路径里的值**：真值令牌住的正是这种位置（实测 `src/tool-registration.ts`）。
       "src/tool-registration.ts": "export const CuaPrograms = { register(): void {} };",
       // `__tests__` 跳过：名字只在这里出现 → 判不出。
       "src/__tests__/probe.spec.ts": "export const TestOnlyValue = 1;",
       // **同名值 + 同名类型**：类型身份优先（有它就是类型，永不令牌）。
-      "src/mixed.ts": ["export const MixedThing = { a: 1 };", "export type MixedThing = { a: number };"].join("\n"),
+      "src/mixed.ts": [
+        "export const MixedThing = { a: 1 };",
+        "export type MixedThing = { a: number };",
+      ].join("\n"),
     };
     for (const [relative, text] of Object.entries({ ...sources, ...extra })) {
       const path = join(root, relative);
@@ -103,10 +108,14 @@ describe("判据：上游那个名字的**声明身份**（不看怎么发布它
 
 describe("渲染：纯值契约 → `InjectionToken<typeof X>`", () => {
   test("**值形态**（上游只有值身份）用 `typeof`，且**经别名**引用（同名 const 会 TS7022 自引）", () => {
-    const text = renderValueToken(facts, "dshHomePath", "dshHomePath", "DshHomePath", { asValue: true });
+    const text = renderValueToken(facts, "dshHomePath", "dshHomePath", "DshHomePath", {
+      asValue: true,
+    });
     // **值形态的 import 不带 `type`**：`import type` 只能取类型位置，`typeof` 取的是值。
     expect(text).toContain("import { dshHomePath as dshHomePathType }");
-    expect(text).toContain('export const DshHomePath = InjectionToken<typeof dshHomePathType>("dshHomePath");');
+    expect(text).toContain(
+      'export const DshHomePath = InjectionToken<typeof dshHomePathType>("dshHomePath");',
+    );
   });
 
   test("**类型形态**（plain-object 值槽，有类型身份）用 `import type` + `InjectionToken<X>`，不写 `typeof`", () => {

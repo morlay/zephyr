@@ -1,6 +1,6 @@
 // 文档引用的三条判据：死链 / label 重写文件名 / 裸路径。
 //
-// **为什么是工具而不是一段规范**：这三条都能机械判定。写在 `.agents/standards/record-format.md`
+// **为什么是工具而不是一段规范**：这三条都能机械判定。写在 `.agents/standards/RECORD_FORMAT.md`
 // 就只能靠人记；根 `AGENTS.md` 的红线是「能机械检查的规则必须做成工具」。
 // 入口是 `just audit` 的**根汇总**那一步（`docs-scan.ts`）——文档跨包，逐包扫描看不到别的包的 md。
 //
@@ -13,7 +13,7 @@
 //
 // **为什么 ② 一个判据两个名字**：文档目标报 `label-rewrite`、代码 / 配置目标报 `label-rewrite-file`，
 // 分名字只为了报告能一眼看出「命中的目标是什么」，判据完全相同：**label 要说清点进去得到什么，而不是重复
-// 目标的文件名或路径**（`[怎么验证](./how-to-verify.md)`、[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)）。
+// 目标的文件名或路径**（`[怎么验证](./HOW_TO_VERIFY.md)`、[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)）。
 // 两档都是 error，存量已清零——改代码/配置目标的 label 也要一并改，别把它当「代码链接可以写文件名」。
 //
 // **不做的事**（边界写清，免得下一轮顺手加一条没用例的死代码）：图片 `![](…)`、引用式链接 `[a][b]`、
@@ -187,10 +187,10 @@ export function isCheckableTarget(target: string): boolean {
 /**
  * label 是不是在重写目标的名字。
  *
- * 四种命中（都是「把文件名 / 路径当成了描述」）：等于 basename（`how-to-verify.md`）、等于去掉扩展名的
- * basename（`how-to-verify`）、等于目录名（`adrs`）、**等于或后缀重复目标路径**（`src/schema.ts`、
+ * 四种命中（都是「把文件名 / 路径当成了描述」）：等于 basename（`HOW_TO_VERIFY.md`）、等于去掉扩展名的
+ * basename（`HOW_TO_VERIFY`）、等于目录名（`adrs`）、**等于或后缀重复目标路径**（`src/schema.ts`、
  * `devpackages/AGENTS.md`）。**说清「点进去得到什么」的 label 不会被命中**：
- * `[怎么验证](./how-to-verify.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)` / `[装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)`。
+ * `[怎么验证](./HOW_TO_VERIFY.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)` / `[装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)`。
  *
  * label 里的反引号先去掉（`` [`AGENTS.md`](../AGENTS.md) `` 与 `[AGENTS.md](../AGENTS.md)` 是同一件事）。
  * 这条只管「命中了没有」；命中之后落在文档/目录上还是代码文件上，由调用方分档（见 `DOC_RULES`）。
@@ -340,7 +340,7 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
           "label `" +
           rewritten +
           "` 就是目标的名字：label 要说清「点进去能得到什么」" +
-          "（例：`[怎么验证](./how-to-verify.md)`、`[仓库根规则](../AGENTS.md)`）",
+          "（例：`[怎么验证](./HOW_TO_VERIFY.md)`、`[仓库根规则](../AGENTS.md)`）",
       });
     }
     for (const bare of barePathsOfLine(raw, facts)) {

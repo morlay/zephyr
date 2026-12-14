@@ -6,11 +6,15 @@
 //
 // 反证在这里造：`foo-endpoint.service.ts` 里放一个合格的宿主实现，**只**因为文件名不合规就红。
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { endpointFileNameOf, fileStemOf, findEndpointFileViolations } from "../endpoint-file-names.ts";
+import {
+  endpointFileNameOf,
+  fileStemOf,
+  findEndpointFileViolations,
+} from "../endpoint-file-names.ts";
 
 /** 一份契约（组名声明在它上面）。 */
 const CONTRACT = [
-  '/** 契约。 */',
+  "/** 契约。 */",
   '@RemoteGroup({ name: "commands" })',
   "export class CommandEndpoint {",
   "  @RemoteMethod() list(): string {",
@@ -21,7 +25,7 @@ const CONTRACT = [
 
 /** 宿主实现（`@RemoteGroup()` 无名，组名从契约继承）。 */
 const HOST = [
-  '/** 宿主实现。 */',
+  "/** 宿主实现。 */",
   "@RemoteGroup()",
   "export class CommandEndpointDefault extends CommandEndpoint {",
   "  override list(): string {",
@@ -32,7 +36,7 @@ const HOST = [
 
 /** 浏览器半（`@RemoteClient()`）。 */
 const CLIENT = [
-  '/** 浏览器半。 */',
+  "/** 浏览器半。 */",
   "@RemoteClient()",
   "export class CommandEndpointClient extends CommandEndpoint {}",
 ].join("\n");
@@ -44,7 +48,10 @@ const CONTRACT_FILE = {
 };
 
 /** 浏览器半那一面。 */
-const CLIENT_FILE = { file: "packages/agent/dsh-probe/src/ui/commands.endpoint.client.ts", source: CLIENT };
+const CLIENT_FILE = {
+  file: "packages/agent/dsh-probe/src/ui/commands.endpoint.client.ts",
+  source: CLIENT,
+};
 
 /** 一组合规的三面。 */
 const CORRECT = [
@@ -98,7 +105,7 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
 
   test("没继承契约的实现类：组名解析不出来也是红（注册时会抛的那一种）", async () => {
     const orphan = [
-      '/** 没继承契约的实现。 */',
+      "/** 没继承契约的实现。 */",
       "@RemoteGroup()",
       "export class OrphanEndpointDefault {",
       "  list(): string {",
@@ -136,7 +143,7 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
       "];",
     ].join("\n");
     const contract = [
-      '/** API 契约。 */',
+      "/** API 契约。 */",
       '@RemoteGroup({ name: "fileUploads" })',
       "export class FileUploadsEndpoint {}",
     ].join("\n");
@@ -149,13 +156,15 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
 
     const bad = await findEndpointFileViolations([
       { file: "packages/agent/dsh-upload/src/endpoint/file-uploads.endpoint.ts", source: contract },
-      { file: "packages/agent/dsh-upload/src/server/file-uploads-remote.provide.ts", source: wiring },
+      {
+        file: "packages/agent/dsh-upload/src/server/file-uploads-remote.provide.ts",
+        source: wiring,
+      },
     ]);
     expect(bad.violations.map((violation) => [violation.face, violation.expected])).toEqual([
       ["server", "file-uploads.endpoint.ts"],
     ]);
   });
-
 
   // **r2①：端点宿主行必须住 src/server/**。过去 endpointFaceOf 只认三个目录，住在 src/ 顶层的宿主行
   // （dsh-shell/src/terminal.service.ts）一直是绿的——用户指出的正是这一条。
@@ -182,7 +191,10 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
       "packages/agent/dsh-probe/src/ui/commands.service.ts",
       "packages/agent/dsh-probe/src/flows/commands.service.ts",
     ]) {
-      const { violations } = await findEndpointFileViolations([CONTRACT_FILE, { file, source: HOST }]);
+      const { violations } = await findEndpointFileViolations([
+        CONTRACT_FILE,
+        { file, source: HOST },
+      ]);
       expect(violations.map((violation) => [violation.file, violation.problem])).toEqual([
         [file, "misplaced"],
       ]);
@@ -215,7 +227,10 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
       "export class TerminalEndpoint {}",
     ].join("\n");
     const { violations } = await findEndpointFileViolations([
-      { file: "packages/agent/dsh-probe/src/endpoint/terminal.endpoint.ts", source: terminalContract },
+      {
+        file: "packages/agent/dsh-probe/src/endpoint/terminal.endpoint.ts",
+        source: terminalContract,
+      },
       { file: "packages/agent/dsh-probe/src/terminal.service.ts", source: adapted },
     ]);
     expect(violations.map((violation) => [violation.className, violation.problem])).toEqual([
@@ -240,7 +255,10 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
     const report = await findEndpointFileViolations([
       CONTRACT_FILE,
       { file: "packages/agent/dsh-probe/src/server/commands.endpoint.ts", source: HOST },
-      { file: "packages/agent/dsh-probe/src/ui/commands.endpoint.client.ts", source: decoratorClient },
+      {
+        file: "packages/agent/dsh-probe/src/ui/commands.endpoint.client.ts",
+        source: decoratorClient,
+      },
     ]);
     expect(report.violations).toEqual([]);
     expect(report.files, "三面都真的被判了").toBe(3);
@@ -281,9 +299,9 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
         ].join("\n"),
       },
     ]);
-    expect(rename.violations.map((violation) => [violation.problem, violation.face, violation.expected])).toEqual([
-      ["name", "client", "commands.endpoint.client.ts"],
-    ]);
+    expect(
+      rename.violations.map((violation) => [violation.problem, violation.face, violation.expected]),
+    ).toEqual([["name", "client", "commands.endpoint.client.ts"]]);
   });
 
   // 反例 2：客户端行住对了目录，但文件名漏了 `.client` 那一段。
@@ -292,9 +310,9 @@ describe("端点三面的文件名 = 组名 + 面后缀", () => {
       CONTRACT_FILE,
       { file: "packages/agent/dsh-probe/src/ui/commands.endpoint.ts", source: CLIENT },
     ]);
-    expect(violations.map((violation) => [violation.problem, violation.face, violation.expected])).toEqual([
-      ["name", "client", "commands.endpoint.client.ts"],
-    ]);
+    expect(
+      violations.map((violation) => [violation.problem, violation.face, violation.expected]),
+    ).toEqual([["name", "client", "commands.endpoint.client.ts"]]);
   });
 
   // 手写契约住同面的 `_internal/`：那也是「这一组的契约面」，不算缺契约（`toolResults` 就是这个形状）。

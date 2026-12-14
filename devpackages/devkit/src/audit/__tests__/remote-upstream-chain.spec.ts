@@ -154,25 +154,18 @@ describe("跨包转出链：认领实参追到上游产物", () => {
     const index = buildUpstreamIndex({
       entries: ENTRIES,
       reexports: [
-        reexportOf(
-          "@morlay/dsh-conversation",
-          "src/server/a.ts",
-          "X",
-          "X",
-          "./b.ts",
-        ),
-        reexportOf(
-          "@morlay/dsh-conversation",
-          "src/server/b.ts",
-          "X",
-          "X",
-          "./a.ts",
-        ),
+        reexportOf("@morlay/dsh-conversation", "src/server/a.ts", "X", "X", "./b.ts"),
+        reexportOf("@morlay/dsh-conversation", "src/server/b.ts", "X", "X", "./a.ts"),
       ],
     });
     expect(
       resolveUpstreamSpecifier(
-        { pkg: "@morlay/dsh-conversation", file: "src/server/a.ts", local: "X", specifier: "./b.ts" },
+        {
+          pkg: "@morlay/dsh-conversation",
+          file: "src/server/a.ts",
+          local: "X",
+          specifier: "./b.ts",
+        },
         index,
       ),
     ).toBeUndefined();
