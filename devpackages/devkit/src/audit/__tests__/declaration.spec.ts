@@ -4,7 +4,13 @@
 // 四条反证分别对应「测试随手 import」「生产用 devDep」「声明齐全」「`import type` 也算」——
 // 缺任意一条，这条判据就会在某一类真实改动上闭嘴。
 import { describe, expect, test } from "vitest";
-import { isExternalSpecifier, isTestSource, undeclaredUsesOf, type UseOf } from "../rules.ts";
+import {
+  dependencyDeclarationViolationsOf,
+  isExternalSpecifier,
+  isTestSource,
+  undeclaredUsesOf,
+  type UseOf,
+} from "../rules.ts";
 
 /** 一份依赖清单的三个区段。 */
 const SECTIONS = {
@@ -119,5 +125,54 @@ describe("isExternalSpecifier", () => {
   test("上游包与工作区包都判", () => {
     expect(isExternalSpecifier("@deepseek-ai/dsh-llm", "@morlay/dsh-shell")).toBe(true);
     expect(isExternalSpecifier("@morlay/dsh-session/server", "@morlay/dsh-shell")).toBe(true);
+  });
+});
+
+describe("dependencyDeclarationViolationsOf", () => {
+  const rootDevDependencies = new Set(["vitest", "react"]);
+
+  test("版本写死范围 → 红（dependencies 与 peerDependencies 各一处）", () => {
+    const hits = dependencyDeclarationViolationsOf(
+      {
+        dependencies: { fflate: "^0.8.4" },
+        peerDependencies: { zod: "^4.6.6" },
+        devDependencies: { oxlint: "catalog:" },
+      },
+      { rootDevDependencies },
+    );
+    expect(hits.map((hit) => [hit.section, hit.name])).toEqual([
+      ["dependencies", "fflate"],
+      ["peerDependencies", "zod"],
+    ]);
+  });
+
+  test("devDependencies 重复根 devDependencies → 红", () => {
+    const hits = dependencyDeclarationViolationsOf(
+      { devDependencies: { vitest: "catalog:", oxlint: "catalog:" } },
+      { rootDevDependencies },
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.name).toBe("vitest");
+  });
+
+  test("devDependencies 重复本包 peerDependencies → 红（peer 由 autoInstallPeers 装）", () => {
+    const hits = dependencyDeclarationViolationsOf(
+      { peerDependencies: { react: "catalog:" }, devDependencies: { react: "catalog:" } },
+      { rootDevDependencies: new Set<string>() },
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.problem).toContain("peerDependencies");
+  });
+
+  test("只写 workspace: / catalog: → 绿", () => {
+    const hits = dependencyDeclarationViolationsOf(
+      {
+        dependencies: { "@morlay/dsh-session": "workspace:^" },
+        devDependencies: { "@morlay/zephyr": "workspace:^" },
+        peerDependencies: { zod: "catalog:" },
+      },
+      { rootDevDependencies },
+    );
+    expect(hits).toEqual([]);
   });
 });
