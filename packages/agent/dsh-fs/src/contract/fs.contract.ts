@@ -3,43 +3,99 @@
 
 import type { FileSystem } from "@deepseek-ai/dsh-fs";
 import type { FsVersion } from "@deepseek-ai/dsh-fs/src/index.ts";
-import type { FsDeleteOutcome, FsDirEntry, FsEditOutcome, FsEditRequest, FsInfo, FsPathInfo, FsTarget, FsWriteBytesOutcome, FsWriteIntent, FsWriteOutcome } from "@deepseek-ai/dsh-fs/src/types.ts";
+import type {
+  FsDeleteOutcome,
+  FsDirEntry,
+  FsEditOutcome,
+  FsEditRequest,
+  FsInfo,
+  FsPathInfo,
+  FsTarget,
+  FsWriteBytesOutcome,
+  FsWriteIntent,
+  FsWriteOutcome,
+} from "@deepseek-ai/dsh-fs/src/types.ts";
 import type { SandboxExecutionPolicy, SandboxMode } from "@deepseek-ai/dsh-sandbox";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "fs" })
 export abstract class Fs {
-  abstract watch(target: FsTarget, changed: (error?: Error) => void, signal: AbortSignal): Promise<() => Promise<void>>;
+  abstract watch(
+    target: FsTarget,
+    changed: (error?: Error) => void,
+    signal: AbortSignal,
+  ): Promise<() => Promise<void>>;
   abstract readonly sandboxMode: SandboxMode | undefined;
-  abstract resolve(path: string, opts?: {
-        cwd?: string;
-        signal?: AbortSignal;
-    }): Promise<FsTarget>;
+  abstract resolve(
+    path: string,
+    opts?: {
+      cwd?: string;
+      signal?: AbortSignal;
+    },
+  ): Promise<FsTarget>;
   abstract processPath(target: FsTarget): string;
   abstract processPathFromHostPath(hostPath: string): string | undefined;
   abstract fileUrl(target: FsTarget): string;
   abstract contains(parent: FsTarget, child: FsTarget): boolean;
   abstract stat(target: FsTarget, signal?: AbortSignal): Promise<FsInfo | undefined>;
-  abstract lstat(path: string, opts?: {
-        cwd?: string;
-    }, signal?: AbortSignal): Promise<FsPathInfo | undefined>;
+  abstract lstat(
+    path: string,
+    opts?: {
+      cwd?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<FsPathInfo | undefined>;
   abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>;
   abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>;
-  abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>;
-  abstract readByteRange(target: FsTarget, range: {
-        offset: number;
-        length: number;
-    }, signal?: AbortSignal): Promise<Uint8Array>;
+  abstract readBytes(
+    target: FsTarget,
+    signal: AbortSignal | undefined,
+    maxBytes: number,
+  ): Promise<Uint8Array>;
+  abstract readByteRange(
+    target: FsTarget,
+    range: {
+      offset: number;
+      length: number;
+    },
+    signal?: AbortSignal,
+  ): Promise<Uint8Array>;
   abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>;
-  abstract writeText(target: FsTarget, content: string, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsWriteOutcome>;
-  abstract writeBytes(target: FsTarget, data: Uint8Array, expected?: FsWriteIntent, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsWriteBytesOutcome>;
-  abstract editText(target: FsTarget, edit: FsEditRequest, expected?: {
-        version: FsVersion;
-    }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsEditOutcome>;
-  abstract patchText(...args: Parameters<FileSystem["patchText"]>): ReturnType<FileSystem["patchText"]>;
-  abstract deleteFile(target: FsTarget, expected?: {
-        version: FsVersion;
-    }, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsDeleteOutcome>;
-  abstract moveFile(...args: Parameters<FileSystem["moveFile"]>): ReturnType<FileSystem["moveFile"]>;
+  abstract writeText(
+    target: FsTarget,
+    content: string,
+    expected?: FsWriteIntent,
+    signal?: AbortSignal,
+    sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsWriteOutcome>;
+  abstract writeBytes(
+    target: FsTarget,
+    data: Uint8Array,
+    expected?: FsWriteIntent,
+    signal?: AbortSignal,
+    sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsWriteBytesOutcome>;
+  abstract editText(
+    target: FsTarget,
+    edit: FsEditRequest,
+    expected?: {
+      version: FsVersion;
+    },
+    signal?: AbortSignal,
+    sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsEditOutcome>;
+  abstract patchText(
+    ...args: Parameters<FileSystem["patchText"]>
+  ): ReturnType<FileSystem["patchText"]>;
+  abstract deleteFile(
+    target: FsTarget,
+    expected?: {
+      version: FsVersion;
+    },
+    signal?: AbortSignal,
+    sandboxPolicy?: SandboxExecutionPolicy,
+  ): Promise<FsDeleteOutcome>;
+  abstract moveFile(
+    ...args: Parameters<FileSystem["moveFile"]>
+  ): ReturnType<FileSystem["moveFile"]>;
 }
-

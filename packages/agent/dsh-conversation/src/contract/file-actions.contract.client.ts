@@ -7,4 +7,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class FileActionsClient {
   // **上游 FileActions 没有公开成员**：契约是个空令牌。
 }
-

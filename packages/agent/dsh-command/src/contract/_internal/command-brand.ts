@@ -35,7 +35,8 @@ function isCommandDefinitionId(value: unknown): value is CommandDefinitionId {
  * @throws TypeError 不是字符串时抛。
  */
 export function commandIdOf(value: unknown): CommandId {
-  if (!isCommandId(value)) throw new TypeError(`[command] 命令 id 必须是字符串，拿到 ${typeof value}`);
+  if (!isCommandId(value))
+    throw new TypeError(`[command] 命令 id 必须是字符串，拿到 ${typeof value}`);
   return value;
 }
 

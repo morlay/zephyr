@@ -11,4 +11,3 @@ export abstract class StorageDomain {
   abstract get(name: string): DomainImpl | undefined;
   abstract closeAll(): Promise<void>;
 }
-

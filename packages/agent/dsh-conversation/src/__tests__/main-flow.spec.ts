@@ -180,7 +180,8 @@ function commandClientOf(app: BootedApp): CommandEndpointClient {
   const { remote } = app;
   // 传输面：`LocalRemote` 的 `invoke(endpoint, args)` 与 `RemoteTransport.invoke(endpoint, { args })` 差一层包裹。
   const transport = {
-    invoke: async (endpoint: string, payload: object) => await remote.invoke(endpoint, argsOf(payload)),
+    invoke: async (endpoint: string, payload: object) =>
+      await remote.invoke(endpoint, argsOf(payload)),
   };
   return Object.assign(new CommandEndpointClient(), { transport });
 }
@@ -224,7 +225,7 @@ function followFrames(app: App): { frames: FollowFrame[]; stop: () => void } {
   const lifetime = new AbortController();
   const frames: FollowFrame[] = [];
   const stream = app.get(RemoteHandlers).stream("workspace/follow", {}, lifetime.signal);
-  const iterator = (stream)?.[Symbol.asyncIterator]();
+  const iterator = stream?.[Symbol.asyncIterator]();
   void (async () => {
     if (iterator === undefined) return;
     for (;;) {
@@ -379,11 +380,9 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
         // 造会话：数据面（`SessionDataDefault`）建一份落盘支撑的数据 → 实例 → 进账。
         // **必须走数据面**：`session/fork` 要求源会话的数据由 session data service 支撑
         // （内存里的 `ArraySessionData` 会让 fork 报 "not backed by a session data service"）。
-        const data = await app
-          .get(SessionData)
-          .create(sourceId, meta(sourceId, tmpdir), {
-            seed: [...turnLog(0, 1), ...turnLog(6, 2)],
-          });
+        const data = await app.get(SessionData).create(sourceId, meta(sourceId, tmpdir), {
+          seed: [...turnLog(0, 1), ...turnLog(6, 2)],
+        });
         const live = Session.fromData(data, { mode: "create" });
         store.enter(live);
         store.announce(live);

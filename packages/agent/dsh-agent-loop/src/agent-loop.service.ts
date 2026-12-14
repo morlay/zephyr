@@ -63,7 +63,8 @@ type AgentSetup = NonNullable<Parameters<Agents["create"]>[0]["setup"]>;
  * @throws 它答不出 cordis 的读面时。
  */
 function installContextOf(ctx: object): Context {
-  if (!isInstallContext(ctx)) throw new TypeError("[agent-loop] agentCtx 不是 cordis ctx：装 per-agent 行失败");
+  if (!isInstallContext(ctx))
+    throw new TypeError("[agent-loop] agentCtx 不是 cordis ctx：装 per-agent 行失败");
   return ctx;
 }
 
@@ -73,7 +74,10 @@ function installContextOf(ctx: object): Context {
  * @returns 是不是 install 收的 ctx。
  */
 function isInstallContext(value: object): value is Context {
-  return typeof Reflect.get(value, "effect") === "function" && typeof Reflect.get(value, "get") === "function";
+  return (
+    typeof Reflect.get(value, "effect") === "function" &&
+    typeof Reflect.get(value, "get") === "function"
+  );
 }
 
 @Injectable()
@@ -140,11 +144,13 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
   private wrapCreationEntries(agents: AgentCreationEntries): void {
     // 从**原始实现**重新组合：HMR 重启会再跑一次 `onInit`，而注册表上还挂着上一轮的包装。
     const originals = originalEntriesOf(agents);
-    agents.create = (options) => originals.create({ ...options, setup: this.withAgentRows(options.setup) });
+    agents.create = (options) =>
+      originals.create({ ...options, setup: this.withAgentRows(options.setup) });
     // fork 的唯一入口：子会话的数据已由源会话切好，这里只补这一轮行（不碰数据的来历）。
     agents.createFromData = (data, options) =>
       originals.createFromData(data, { ...options, setup: this.withAgentRows(options.setup) });
-    agents.resume = (options) => originals.resume({ ...options, setup: this.withAgentRows(options.setup) });
+    agents.resume = (options) =>
+      originals.resume({ ...options, setup: this.withAgentRows(options.setup) });
   }
   /**
    * 把「装行」接到调用方的 `setup` 之后。

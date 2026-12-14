@@ -54,7 +54,9 @@ function cordisContextOf(value: unknown): Context {
  */
 function isSessionTestContext(value: unknown): value is SessionTestContext {
   if (!isCordisContextLike(value)) return false;
-  return typeof Reflect.get(value, "sessions") === "object" && Reflect.get(value, "sessions") !== null;
+  return (
+    typeof Reflect.get(value, "sessions") === "object" && Reflect.get(value, "sessions") !== null
+  );
 }
 
 /**

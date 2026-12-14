@@ -25,7 +25,10 @@ export function at(value: unknown, ...path: readonly string[]): unknown {
  * @param key - 条目里要读的字段名。
  * @returns 取值列表；不是数组时给 `undefined`。
  */
-export function stringsAt(value: unknown, key: string): readonly (string | undefined)[] | undefined {
+export function stringsAt(
+  value: unknown,
+  key: string,
+): readonly (string | undefined)[] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.map((entry) => {
     const field = at(entry, key);

@@ -2,7 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Context as ClientContext } from "@deepseek-ai/cordis";
-import type { InputTriggerController, InputTriggerSource } from "@deepseek-ai/dsh-client-ui-input-trigger/client";
+import type {
+  InputTriggerController,
+  InputTriggerSource,
+} from "@deepseek-ai/dsh-client-ui-input-trigger/client";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "inputTriggers" })
@@ -10,4 +13,3 @@ export abstract class InputTriggersClient {
   abstract registerSource(src: InputTriggerSource): () => void;
   abstract sessionOf(actx: ClientContext): InputTriggerController;
 }
-

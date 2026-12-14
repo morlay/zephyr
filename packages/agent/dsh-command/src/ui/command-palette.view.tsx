@@ -17,7 +17,8 @@ import { ConversationInputOverlaySlot } from "./conversation-input-overlay.slot.
  * @returns 会话 id；不是表或没有这个字段时 `undefined`。
  */
 function sessionIdOf(props: unknown): string | undefined {
-  if (typeof props !== "object" || props === null || !Object.hasOwn(props, "sessionId")) return undefined;
+  if (typeof props !== "object" || props === null || !Object.hasOwn(props, "sessionId"))
+    return undefined;
   const sessionId: unknown = Reflect.get(props, "sessionId");
   return typeof sessionId === "string" ? sessionId : undefined;
 }

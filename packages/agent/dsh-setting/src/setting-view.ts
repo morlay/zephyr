@@ -31,10 +31,7 @@ export function effectiveValueOf(
   rowConfig: Readonly<Record<string, unknown>>,
   user: SettingDocument | undefined,
 ): SettingDocument {
-  const layers = mergeTree(
-    cloneTree(defaults),
-    cloneTree(rowConfig),
-  );
+  const layers = mergeTree(cloneTree(defaults), cloneTree(rowConfig));
   return user === undefined ? layers : mergeTree(layers, user);
 }
 
@@ -55,7 +52,9 @@ export function redactSettingValue(
   // 注册表存的是**活的 schemastery 节点**，只是本仓类型面只声明了 `toJSON()`（理由见文件头）。
   // 判不过**不许静默放行**：那会把密钥字段原样交出去，所以这里当场抛。
   if (!isLiveSchema(schema)) {
-    throw new TypeError("[setting] 注册的 schema 不是可用的 schemastery 节点：无法脱敏（拒绝原样返回）");
+    throw new TypeError(
+      "[setting] 注册的 schema 不是可用的 schemastery 节点：无法脱敏（拒绝原样返回）",
+    );
   }
   const redacted = redactSecrets(schema, value);
   // 密钥位是上游的可变数组：按本包的 `readonly` 面拷一份，别把可变引用漏出去。

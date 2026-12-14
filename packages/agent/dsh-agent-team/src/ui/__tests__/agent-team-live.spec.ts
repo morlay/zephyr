@@ -65,7 +65,11 @@ interface AgentTeamsFace {
  * @returns `setEnabled` 可调用时为 `true`。
  */
 function isAgentTeamsFace(value: unknown): value is AgentTeamsFace {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "setEnabled") === "function";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "setEnabled") === "function"
+  );
 }
 
 describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 120_000 }, () => {
@@ -132,11 +136,10 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
     onTestFinished(() => client.dispose().catch(() => {}));
     client.get(RemoteDefault).useTransport(
       muxTransport(
-        () =>
-          ({
-            openWebSocket: (path: string) =>
-              new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-          }),
+        () => ({
+          openWebSocket: (path: string) =>
+            new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
+        }),
         (input, init) => fetch(`${origin}${new URL(String(input), origin).pathname}`, init),
       ),
     );

@@ -65,7 +65,8 @@ export function booleanFieldOf(value: unknown, key: string): boolean | undefined
  */
 export function argsOf(payload: object): Readonly<Record<string, unknown>> {
   const args = recordOf(Reflect.get(payload, "args"));
-  if (args === undefined) throw new Error("传输载荷缺 `args`：上游 RemoteTransport 的形状是 `{ args }`");
+  if (args === undefined)
+    throw new Error("传输载荷缺 `args`：上游 RemoteTransport 的形状是 `{ args }`");
   return args;
 }
 
@@ -79,4 +80,3 @@ export function recordFieldOf(value: unknown, key: string): Record<string, unkno
   if (!isRecord(value) || !Object.hasOwn(value, key)) return undefined;
   return recordOf(Reflect.get(value, key));
 }
-

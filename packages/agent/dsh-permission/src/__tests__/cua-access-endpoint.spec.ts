@@ -7,7 +7,12 @@
 // - **没有承载者时不许静默**：本仓没装 `@deepseek-ai/dsh-cua`，`cuaAccess` 这个名字上没有人——那时第一次
 //   调用必须抛一条点名「该由谁提供」的错误，而不是 `Cannot read properties of undefined`。
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideApiGateway, provideRemoteGroups, provideTypert, RemoteHandlers } from "@morlay/zephyr-app";
+import {
+  provideApiGateway,
+  provideRemoteGroups,
+  provideTypert,
+  RemoteHandlers,
+} from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { CuaAccess } from "../contract/index.ts";
@@ -19,18 +24,18 @@ class CuaAccessStub {
   readonly calls: string[] = [];
 
   /**
-  * 各应用登记的图标。
-  * @returns 应用 id → data URL。
-  */
+   * 各应用登记的图标。
+   * @returns 应用 id → data URL。
+   */
   async applicationIcons(): Promise<Record<string, string>> {
     this.calls.push("applicationIcons");
     return { a1: "data:image/png;base64,AA==" };
   }
 
   /**
-  * 已登记的应用与授权状态。
-  * @returns 应用级授权视图。
-  */
+   * 已登记的应用与授权状态。
+   * @returns 应用级授权视图。
+   */
   async applications(): Promise<{
     allowedApps: readonly unknown[];
     blockedApps: readonly unknown[];
@@ -66,74 +71,86 @@ class CuaAccessStub {
   }
 
   /**
-  * 打开系统的授权设置页。
-  * @param permission - 系统权限。
-  * @param locale - UI 语种。
-  */
+   * 打开系统的授权设置页。
+   * @param permission - 系统权限。
+   * @param locale - UI 语种。
+   */
   async openSettings(permission: string, locale: string): Promise<void> {
     this.calls.push(`openSettings:${permission}:${locale}`);
   }
 
   /**
-  * 持久 PTC 的当前配置。
-  * @returns 状态与可写性。
-  */
+   * 持久 PTC 的当前配置。
+   * @returns 状态与可写性。
+   */
   async ptcConfiguration(): Promise<{ persistent: boolean; writable: boolean }> {
     this.calls.push("ptcConfiguration");
     return { persistent: false, writable: true };
   }
 
   /**
-  * 申请一个系统权限。
-  * @param permission - 系统权限。
-  * @param locale - UI 语种。
-  * @returns 申请之后的权限状态。
-  */
+   * 申请一个系统权限。
+   * @param permission - 系统权限。
+   * @param locale - UI 语种。
+   * @returns 申请之后的权限状态。
+   */
   async requestPermission(permission: string, locale: string): Promise<unknown> {
     this.calls.push(`requestPermission:${permission}:${locale}`);
-    return { platform: "windows", sessionLocked: false, captureAvailable: true, elevated: false, helper: {} };
+    return {
+      platform: "windows",
+      sessionLocked: false,
+      captureAvailable: true,
+      elevated: false,
+      helper: {},
+    };
   }
 
   /**
-  * 重试一个应用的授权。
-  * @param id - 应用 id。
-  */
+   * 重试一个应用的授权。
+   * @param id - 应用 id。
+   */
   async retryApproval(id: string): Promise<void> {
     this.calls.push(`retryApproval:${id}`);
   }
 
   /**
-  * 撤销一个应用的授权。
-  * @param id - 应用 id。
-  */
+   * 撤销一个应用的授权。
+   * @param id - 应用 id。
+   */
   async revoke(id: string): Promise<void> {
     this.calls.push(`revoke:${id}`);
   }
 
   /**
-  * 拦截 / 放开系统输入。
-  * @param blocked - 是否拦截。
-  */
+   * 拦截 / 放开系统输入。
+   * @param blocked - 是否拦截。
+   */
   async setSystemInputBlocked(blocked: boolean): Promise<void> {
     this.calls.push(`setSystemInputBlocked:${String(blocked)}`);
   }
 
   /**
-  * 系统输入拦截的当前配置。
-  * @returns 状态与可写性。
-  */
+   * 系统输入拦截的当前配置。
+   * @returns 状态与可写性。
+   */
   async systemInputConfiguration(): Promise<{ blocked: boolean | null; writable: boolean }> {
     this.calls.push("systemInputConfiguration");
     return { blocked: null, writable: false };
   }
 
   /**
-  * 宿主系统层面的授权状态。
-  * @returns 权限状态。
-  */
+   * 宿主系统层面的授权状态。
+   * @returns 权限状态。
+   */
   async systemStatus(): Promise<unknown> {
     this.calls.push("systemStatus");
-    return { platform: "windows", sessionLocked: false, captureAvailable: true, elevated: false, helper: {} };
+    return {
+      platform: "windows",
+      sessionLocked: false,
+      captureAvailable: true,
+      elevated: false,
+      helper: {},
+    };
   }
 }
 

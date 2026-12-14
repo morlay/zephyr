@@ -33,7 +33,6 @@ import { RightbarSeats } from "../shell/rightbar-seats.ts";
 import { isRecord, recordFieldOf } from "../../__tests__/support/wire.ts";
 import { faceOf, methodOf } from "./support/private-face.ts";
 
-
 /** 会话 surface 里本 spec 用到的两面（`actions` 与它上面两个方法）。 */
 interface SurfaceFace {
   readonly actions: {
@@ -72,7 +71,9 @@ function surfaceFaceOf(
  * @param value - `surfaceOf(...)` 的返回值。
  * @returns 是不是 surface 面。
  */
-function isSurfaceFace(value: Record<string, unknown>): value is SurfaceFace & Record<string, unknown> {
+function isSurfaceFace(
+  value: Record<string, unknown>,
+): value is SurfaceFace & Record<string, unknown> {
   const actions = recordFieldOf(value, "actions");
   return (
     actions !== undefined &&

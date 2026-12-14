@@ -2,14 +2,23 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { DeepSeekLlmApiExtensionRegistry } from "@deepseek-ai/dsh-deepseek-llm-api-extensions";
-import type { DeepSeekLlmApiExtensionRequest, DeepSeekLlmApiHeaderRequest, PreparedDeepSeekLlmApiExtensions } from "@deepseek-ai/dsh-deepseek-llm-api-extensions/types";
+import type {
+  DeepSeekLlmApiExtensionRequest,
+  DeepSeekLlmApiHeaderRequest,
+  PreparedDeepSeekLlmApiExtensions,
+} from "@deepseek-ai/dsh-deepseek-llm-api-extensions/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "deepseekLlmApiExtensions" })
 export abstract class DeepseekLlmApiExtensions {
-  abstract register(...args: Parameters<DeepSeekLlmApiExtensionRegistry["register"]>): ReturnType<DeepSeekLlmApiExtensionRegistry["register"]>;
-  abstract prepare(request: DeepSeekLlmApiExtensionRequest): Promise<PreparedDeepSeekLlmApiExtensions>;
-  abstract registerHeader(...args: Parameters<DeepSeekLlmApiExtensionRegistry["registerHeader"]>): ReturnType<DeepSeekLlmApiExtensionRegistry["registerHeader"]>;
+  abstract register(
+    ...args: Parameters<DeepSeekLlmApiExtensionRegistry["register"]>
+  ): ReturnType<DeepSeekLlmApiExtensionRegistry["register"]>;
+  abstract prepare(
+    request: DeepSeekLlmApiExtensionRequest,
+  ): Promise<PreparedDeepSeekLlmApiExtensions>;
+  abstract registerHeader(
+    ...args: Parameters<DeepSeekLlmApiExtensionRegistry["registerHeader"]>
+  ): ReturnType<DeepSeekLlmApiExtensionRegistry["registerHeader"]>;
   abstract headers(request: DeepSeekLlmApiHeaderRequest): Readonly<Record<string, string>>;
 }
-

@@ -9,4 +9,3 @@ export abstract class ModelController {
   abstract initializeDefaultModel(): Promise<void>;
   abstract catalog(): Promise<ModelCatalog>;
 }
-

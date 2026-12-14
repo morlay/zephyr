@@ -4,13 +4,16 @@
 import type { CredentialInfo } from "@deepseek-ai/dsh-credentials/types";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "credentials", loadTypertRemote: () => import("@deepseek-ai/dsh-api-settings-controller/remote") })
+@RemoteGroup({
+  name: "credentials",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-api-settings-controller/remote"),
+})
 export class CredentialsEndpoint {
   @RemoteMethod({ parameters: ["refs"] })
   describe(_refs: string[]): Promise<Record<string, CredentialInfo>> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["ref","value"] })
+  @RemoteMethod({ parameters: ["ref", "value"] })
   set(_ref: string, _value: string): Promise<void> {
     throw new Error("契约类未实现");
   }

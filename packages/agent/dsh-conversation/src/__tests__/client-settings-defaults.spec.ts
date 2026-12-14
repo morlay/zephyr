@@ -23,7 +23,12 @@ import {
   WELCOME_NOTICE_VERSION as UPSTREAM_WELCOME_NOTICE_VERSION,
 } from "@deepseek-ai/dsh-client-ui-settings-models/src/onboarding-copy.ts";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import {
+  AppEnv,
+  RemoteHandlers,
+  RemoteHandlersDefault,
+  provideRemoteGroups,
+} from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { describe, expect, test } from "@morlay/zephyr/testing";

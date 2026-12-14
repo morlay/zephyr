@@ -240,7 +240,9 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
     // 所以这里断言两件事：形状是上游的 `{ items }`；以及"索引里有没有"这个事实——
     // 新建会话要等持久化侧写索引，这条时序是本装配尚未对齐的部分（见债）。
     const listed = unwrapValue(await handlers.invoke("session/list", {}));
-    expect(Array.isArray(arrayFieldOf(listed, "items")), "上游协议是 `{ items: [...] }`").toBe(true);
+    expect(Array.isArray(arrayFieldOf(listed, "items")), "上游协议是 `{ items: [...] }`").toBe(
+      true,
+    );
   });
 
   test("`session/list` 的 wire 参数名是 `_request`（整组里唯一带下划线的那条）：发 `request` 会被 gateway 拒", async () => {

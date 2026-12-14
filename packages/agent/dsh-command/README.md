@@ -10,6 +10,6 @@
   `@deepseek-ai/dsh-commands` 的包根与 `/types`。
 - 装配函数：宿主半 `provideCommand()`（`./server`）、浏览器半 `provideCommandUi()`（`./ui`）。本包不拥有装配清单。
 
-## 设计
+## 维护
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。

@@ -6,14 +6,25 @@ import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/type
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "userQuestions", loadTypertRemote: () => import("@deepseek-ai/dsh-user-questions/remote") })
+@RemoteGroup({
+  name: "userQuestions",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-user-questions/remote"),
+})
 export class UserQuestionsEndpoint {
-  @RemoteMethod({ parameters: ["agentId","callId","answer"] })
-  answer(_agentId: SessionId, _callId: ToolCallId, _answer: AskUserQuestionAnswer): Promise<boolean> {
+  @RemoteMethod({ parameters: ["agentId", "callId", "answer"] })
+  answer(
+    _agentId: SessionId,
+    _callId: ToolCallId,
+    _answer: AskUserQuestionAnswer,
+  ): Promise<boolean> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ mode: "stream", parameters: ["agentId","callId"] })
-  attachWait(_agentId: SessionId, _callId: ToolCallId, _signal?: AbortSignal): AsyncIterable<{ remainingMs: number }> {
+  @RemoteMethod({ mode: "stream", parameters: ["agentId", "callId"] })
+  attachWait(
+    _agentId: SessionId,
+    _callId: ToolCallId,
+    _signal?: AbortSignal,
+  ): AsyncIterable<{ remainingMs: number }> {
     throw new Error("契约类未实现");
   }
 }

@@ -31,7 +31,7 @@ export class StorageJsonDefault extends fromCordis(StorageJsonPlugin) {
   /** 行配置（清单条目给的 root；基类接住构造参数）。 */
   private get rowOptions(): StorageJsonConfig {
     // `rowConfig` 是适配基类接住的装配值（`mount` 的缺省值），这里只做类型收窄。
-    return (this.rowConfig ?? {});
+    return this.rowConfig ?? {};
   }
 
   override async onInit(ctx: Context): Promise<void> {

@@ -6,7 +6,12 @@
 //   `@RemoteGroup()` 的宿主行，上游 `WebRuntime` 没有这份标记——少了这一行，`remote.web` 那一面照样挂得出来，
 //   浏览器一调就是 404（装配期完全看不出来）。
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideApiGateway, provideRemoteGroups, provideTypert, RemoteHandlers } from "@morlay/zephyr-app";
+import {
+  provideApiGateway,
+  provideRemoteGroups,
+  provideTypert,
+  RemoteHandlers,
+} from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { Web } from "../contract/index.ts";
@@ -18,9 +23,9 @@ class WebStub {
   calls = 0;
 
   /**
-  * 可用的搜索 / 抓取后端目录（替身：各一条）。
-  * @returns 目录。
-  */
+   * 可用的搜索 / 抓取后端目录（替身：各一条）。
+   * @returns 目录。
+   */
   async listProviders(): Promise<{
     search: readonly { id: string; name: string }[];
     fetch: readonly { id: string; name: string }[];

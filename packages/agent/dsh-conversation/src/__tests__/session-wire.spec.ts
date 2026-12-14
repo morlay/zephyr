@@ -17,7 +17,6 @@ import {
 import { mountConversationHost } from "./support/host.ts";
 import { booleanFieldOf, recordFieldOf } from "./support/wire.ts";
 
-
 /** 一次 wire 读数：状态与**原文**（404 时上游回的是 `not found` 文本，不是 JSON）。 */
 interface WireReading {
   readonly status: number;

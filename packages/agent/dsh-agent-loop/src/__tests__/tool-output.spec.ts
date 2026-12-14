@@ -5,12 +5,21 @@
 // 其余两行（落盘策略、结果裁剪）没有自己的契约面，装得上、依赖满足即为它们的判据。
 import { SpillLocal } from "@morlay/dsh-agent-loop";
 import { SystemPromptDefault, ToolRegistryDefault } from "@morlay/dsh-agent";
-import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import {
+  buildSessionHeader,
+  checkSessionLog,
+  SessionId,
+  SessionLogOffset,
+} from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
 import { sessionDataBindingOf } from "@morlay/dsh-session";
 import { SessionData, Sessions } from "@morlay/dsh-session/contract";
-import { provideSession, provideSessionProjection, provideTokenMeter } from "@morlay/dsh-session/server";
+import {
+  provideSession,
+  provideSessionProjection,
+  provideTokenMeter,
+} from "@morlay/dsh-session/server";
 import { provideToolOutput } from "../tool-output.provide.ts";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";

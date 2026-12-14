@@ -8,7 +8,10 @@
 // 构造里 `ctx.plugin(DesktopFiles, config)` 发布）已经做了路径校验、原生握手与错误码，这里只做身份对齐：
 // 三个方法的 wire 面与上游签名一对一（`open` / `applications` 要 `AbortSignal`，unary 的 wire 由
 // `registerRemoteGroup` 按最后一个形参名 `signal` 补一个真的）。
-import type { DesktopFileOpenRequest, DesktopFileOpenValue } from "@deepseek-ai/dsh-api-workspace-files/types";
+import type {
+  DesktopFileOpenRequest,
+  DesktopFileOpenValue,
+} from "@deepseek-ai/dsh-api-workspace-files/types";
 import type { NativeFileApplication } from "@deepseek-ai/dsh-native-command/types";
 import { inject, Injectable } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";

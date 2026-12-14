@@ -86,11 +86,10 @@ describe("提问的全链路（真宿主 + 真客户端 transport）", () => {
 
       // 客户端：真 WebSocket（流式 + 事件流）+ 真 HTTP（unary 与 `$events/result`）。
       const transport = muxTransport(
-        () =>
-          ({
-            openWebSocket: (path: string) =>
-              new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-          }),
+        () => ({
+          openWebSocket: (path: string) =>
+            new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
+        }),
         (input, init) => fetch(`${origin}${new URL(String(input), origin).pathname}`, init),
       );
 

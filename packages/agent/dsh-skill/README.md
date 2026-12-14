@@ -8,6 +8,6 @@
 - 装配：`provideSkill`（注册表 + `skill` 工具行）与 `provideSkillFilesystem`（文件系统来源），都在 `./server`；`provideSkillUi` 在 `./ui`。
 - 浏览器半：`@morlay/dsh-skill/ui` 的 `SkillSlots`（输入区 `/` 的技能源、会话里的技能行、右侧技能面板）。
 
-## 设计
+## 维护
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。

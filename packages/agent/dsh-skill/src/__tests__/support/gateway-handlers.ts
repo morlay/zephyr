@@ -88,10 +88,7 @@ class GatewayHandlers extends RemoteHandlers {
     return this.local.registerStream(endpoint, handler);
   }
 
-  subscribe(
-    channel: string,
-    listener: Parameters<RemoteHandlers["subscribe"]>[1],
-  ): () => void {
+  subscribe(channel: string, listener: Parameters<RemoteHandlers["subscribe"]>[1]): () => void {
     return this.local.subscribe(channel, listener);
   }
 

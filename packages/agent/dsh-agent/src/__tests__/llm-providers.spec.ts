@@ -6,7 +6,12 @@
 //
 // 不起浏览器、不走 wire：`settings/describe` 的 handler 打进真装配（`SettingSchema` + provider 行）。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import {
+  AppEnv,
+  RemoteHandlers,
+  RemoteHandlersDefault,
+  provideRemoteGroups,
+} from "@morlay/zephyr-app";
 import { expect, test } from "@morlay/zephyr-app/testing";
 import { provideAuth } from "@morlay/dsh-auth/server";
 import { provideSetting } from "@morlay/dsh-setting/server";
@@ -36,7 +41,9 @@ function describeViewsOf(described: unknown): readonly DescribeView[] {
  * @returns 是不是视图。
  */
 function isDescribeView(value: unknown): value is DescribeView {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "ns") === "string";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "ns") === "string"
+  );
 }
 /** `settings/describe` 的一个命名空间视图（只取用例读的字段）。 */
 interface DescribeView {

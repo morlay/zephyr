@@ -23,7 +23,10 @@ export interface PermissionConfig {
 }
 
 @Injectable()
-export class PermissionDefault extends fromCordis(PermissionPresets, PermissionPresetServiceUpstream) {
+export class PermissionDefault extends fromCordis(
+  PermissionPresets,
+  PermissionPresetServiceUpstream,
+) {
   shell = inject(Shell);
 
   approval = inject(Approval);
@@ -51,7 +54,7 @@ export class PermissionDefault extends fromCordis(PermissionPresets, PermissionP
   /** 行配置（清单条目给的预设表与默认档位；基类接住构造参数，默认值由上游 schema 补）。 */
   private get rowOptions(): PermissionConfig {
     // `rowConfig` 是适配基类接住的装配值（`mount` 的缺省值），这里只做类型收窄。
-    return (this.rowConfig ?? {});
+    return this.rowConfig ?? {};
   }
 
   override async onInit(ctx: Context): Promise<void> {

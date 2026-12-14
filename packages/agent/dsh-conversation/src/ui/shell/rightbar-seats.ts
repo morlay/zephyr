@@ -120,7 +120,6 @@ export class RightbarSeats implements OnInit, OnDispose {
   /** 布局面（上游 `ILayout` 的投影）：右栏的两个呈现动作 `openRightbar` / `closeRightbar` 在契约上。 */
   private readonly layout = inject(LayoutClient);
 
-
   private readonly contextMenus = inject(ContextMenusClient);
 
   /** 每个会话一个独立视图（reference 的 retain/release 由它管）。 */

@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "对话域（BFF）：会话界面（ui 面）+ 端点聚合（会话端点 / 会话引用 / 文件引用 / 日程）。只依赖 dsh-* 能力包与 zephyr*。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-conversation"
+  },
   "files": [
     "dist",
     "src",
@@ -165,10 +170,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-conversation"
   }
 }

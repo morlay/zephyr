@@ -15,4 +15,3 @@ export abstract class SandboxPolicy {
   abstract registerWritableRoot(session: Session, directory: string): () => void;
   abstract overrideOf(session: Session): SandboxMode | undefined;
 }
-

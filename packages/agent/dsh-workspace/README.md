@@ -1,23 +1,53 @@
 # @morlay/dsh-workspace
 
-工作区与会话的绑定：注册表、目录选择、变更广播，外加浏览器侧的工作区面。
+工作区与会话的绑定：注册表、目录选择、变更广播，外加浏览器侧的工作区面（侧栏文件、上下文菜单、目录选择器）。
 
-## 用法
+## 安装
 
-- 导出：包根只出宿主侧的行（`Workspace` 注册表、`WorkspaceControllerRow` / `DirectoryPickerControllerRow` /
-  `WorkspaceRemoteHost` / `SessionWorkspaceHost` 等）；契约一律走 `./contract`（`WorkspaceRegistry` /
-  `WorkspaceFiles` / `DirectoryPicker` / `DirectoryPickerController` / `WorkspaceId` 品牌铸造），远程面走 `./endpoint`。
-- 浏览器侧的数据面契约 `WorkspaceController`（服务名 `workspaces`，成员同上游 `IWorkspaces`）在 `./endpoint`，
-  实现是 `./ui` 的 `WorkspaceControllerDefault`。
-- 装配函数：宿主 `provideWorkspace()` / `provideWorkspaceFiles()`（`./server`）、浏览器半 `provideWorkspaceUi()`（`./ui`，数据面 + 上下文菜单 + 目录选择器）；本包不拥有装配清单。
-- 装上游 `ui-workspace` 的那一行（注册工作区槽位）**不在这里**：它要 `uiSession` / `uiSession.sessionStatus`，而本域在对话域下面——那一行住在 `@morlay/dsh-conversation/ui`（会话域整装入口的侧栏骨架段），依赖反转掉这条环。
-- 「起始目录」只从 `AppEnv.defaultWorkingDirectory` 读：`DefaultWorkspace` 把它登记成默认工作区，
-  `SessionWorkspaceHost` 在请求没带 cwd 时用它——两处都不读进程 cwd。
-- 会话↔工作区两个动作都在 `SessionWorkspaceHost`：`resolve` + `attach`（建会话按 `workspaceId` / cwd 归组）、
-  `attachDerived`（派生出的子会话跟着源会话进同一组）。两者 attach 之后都广播 `upsert`——侧栏的分组
-  只认 `workspace/follow` 的帧，不推帧会话就显示成「未分组」。
+```sh
+pnpm add @morlay/dsh-workspace
+```
 
-## 设计
+## 快速上手
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)；
-远程面与流式帧见[workspace 远程面与流式 wire](./.agents/designs/20261027-workspace远程面与流式wire.md)。
+```ts
+// 宿主半：注册表 + 目录选择 backend + workspace / workspaceFiles 两组端点
+import { bootstrapApplication } from "@morlay/zephyr";
+import { provideWorkspace, provideWorkspaceFiles } from "@morlay/dsh-workspace/server";
+
+await bootstrapApplication({ providers: [...provideWorkspace(), ...provideWorkspaceFiles()] });
+```
+
+```ts
+// 浏览器半：四组端点客户端 + workspaces 数据面 + 侧栏「文件夹」标签
+import { bootstrapClient } from "@morlay/zephyr-app/ui";
+import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
+
+await bootstrapClient({ providers: [...provideWorkspaceUi()] });
+```
+
+## 配置
+
+- **起始目录** _`AppEnv.defaultWorkingDirectory`_：「新会话的目录」只从这里读——`DefaultWorkspace` 把它登记成默认工作区，`SessionWorkspaceHost` 在请求没带 cwd 时用它；本包不读进程 cwd。
+- **会话归组** _自动_：建会话时按 `workspaceId` / cwd 归组，派生出的子会话跟着源会话进同一组；两者挂上之后都广播 `upsert`，不推帧侧栏就把会话显示成「未分组」。
+
+## 对外入口
+
+1. `.`（包根）：宿主侧的行与实现类（`Workspace` / `DefaultWorkspace` / `WorkspaceBroadcaster` / `WorkspaceRemoteHost` / `SessionWorkspaceHost` / `DirectoryPickerNative`）。
+2. `./server`：`provideWorkspace()` / `provideWorkspaceFiles()`。
+3. `./ui`：`provideWorkspaceUi()`。
+4. `./endpoint`：四组远端——`workspace` / `workspaceFiles` / `desktopFiles` / `directoryPicker`，外加契约 `WorkspaceController`（服务名 `workspaces`）。
+5. `./contract`：契约面（`WorkspaceRegistry` / `WorkspaceFiles` / `DirectoryPicker` / `DirectoryPickerController` / `WorkspaceId`）。
+6. `./testing`：测试夹具。
+
+要会话界面上下文的那两行（侧栏工作区骨架）住在 `@morlay/dsh-conversation/ui`，不在本包。
+
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+- 宿主半要 `AppEnv` 与沙箱域的 `sandboxPolicy`；`provideWorkspace()` 要排在会话控制器的宿主行之前。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

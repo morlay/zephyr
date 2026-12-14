@@ -38,7 +38,8 @@ export class FileUploadEndpointRow extends FileUploadsEndpoint {
     request: EncodedFileUploadRequest,
   ): Promise<FileUploadValue> {
     const found = this.agents.get(agentId);
-    if (found === undefined) throw new Error(`fileUploads/upload: 会话 "${String(agentId)}" 没有 agent`);
+    if (found === undefined)
+      throw new Error(`fileUploads/upload: 会话 "${String(agentId)}" 没有 agent`);
     // 裸值协议（与上游 `@Remote` 一致）：失败是异常，不再包 `{ ok, value }`。
     return await this.uploads.upload(found, request, new AbortController().signal);
   }

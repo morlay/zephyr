@@ -11,7 +11,10 @@
 //
 // **取面在第一次调用时做**，不在 `onInit`：这一行装在真机装配里，roster 缺失时装配期抛会让整个应用起不来
 // （一个组的 404 不值得白屏），第一次请求时抛才是「替换掉那个 404」的位置。
-import type { AgentPresetDocument, AgentPresetRoster } from "@deepseek-ai/dsh-agent-preset-registry/types";
+import type {
+  AgentPresetDocument,
+  AgentPresetRoster,
+} from "@deepseek-ai/dsh-agent-preset-registry/types";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";

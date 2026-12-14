@@ -9,7 +9,9 @@ import { Injectable } from "@morlay/zephyr";
 @Injectable({ name: "workspaceRegistry" })
 export abstract class WorkspaceRegistry {
   abstract create(path: string, title?: string): Promise<Workspace>;
-  abstract initializeDefault(resolveDirectory: () => Promise<string>): Promise<Workspace | undefined>;
+  abstract initializeDefault(
+    resolveDirectory: () => Promise<string>,
+  ): Promise<Workspace | undefined>;
   abstract get(id: WorkspaceId): Workspace | undefined;
   abstract list(): Workspace[];
   abstract delete(id: WorkspaceId): Promise<boolean>;
@@ -23,4 +25,3 @@ export abstract class WorkspaceRegistry {
   abstract unpinSession(sessionId: SessionId): Promise<void>;
   abstract resolveByPath(path: string): Promise<Workspace | undefined>;
 }
-

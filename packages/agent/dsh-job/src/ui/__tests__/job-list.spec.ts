@@ -98,7 +98,10 @@ async function boot(
 }
 
 /** 键式位置上的注册项（只取判据要的 `key`：`activity.icon` 是按 source id 分格的键式位置）。 */
-function keysAt(slots: Slots, name: Parameters<Slots["entries"]>[0]): readonly (string | undefined)[] {
+function keysAt(
+  slots: Slots,
+  name: Parameters<Slots["entries"]>[0],
+): readonly (string | undefined)[] {
   return slots.entries(name).map((entry) => entry.options.key);
 }
 
@@ -167,6 +170,9 @@ describe("用户故事：后台任务在界面上可见、可 kill", () => {
     expect(keysAt(slots, "conversation.session.panel.activity.icon")).toEqual([]);
     // 上游 `SlotRegistry` 没有 `keys`：位置「被碰过」的唯一公共出口是 `spec`（声明查得到吗，`registry.ts:476`）。
     // 这里问的正是「`declarePositions` 那段 register 跑了没」——有 spec 即证明它跑了，只是没人注册条目。
-    expect(slots.spec("conversation.session.panel.section"), "位置被碰过、但没人注册").toBeDefined();
+    expect(
+      slots.spec("conversation.session.panel.section"),
+      "位置被碰过、但没人注册",
+    ).toBeDefined();
   });
 });

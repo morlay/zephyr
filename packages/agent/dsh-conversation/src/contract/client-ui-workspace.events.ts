@@ -20,7 +20,10 @@ export class WorkspaceArchiveFollowupSettled extends EventEmitter {
 }
 
 /** 上游 `workspace/archive-notice`（@mode waterfall）。 */
-export class WorkspaceArchiveNotice extends EventEmitter<[SessionId], Promise<ArchiveNotice | undefined>> {
+export class WorkspaceArchiveNotice extends EventEmitter<
+  [SessionId],
+  Promise<ArchiveNotice | undefined>
+> {
   constructor() {
     super("workspace/archive-notice");
   }

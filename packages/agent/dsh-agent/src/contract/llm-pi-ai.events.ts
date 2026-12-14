@@ -5,7 +5,10 @@ import type { PiAiRequestHeaderContext } from "@deepseek-ai/dsh-llm-pi-ai";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `llm-pi-ai/request-headers`（@mode waterfall）。 */
-export class LlmPiAiRequestHeaders extends EventEmitter<[PiAiRequestHeaderContext, Headers], Headers> {
+export class LlmPiAiRequestHeaders extends EventEmitter<
+  [PiAiRequestHeaderContext, Headers],
+  Headers
+> {
   constructor() {
     super("llm-pi-ai/request-headers");
   }

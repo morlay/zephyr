@@ -2,7 +2,42 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ApiSessionAgentResult } from "@deepseek-ai/dsh-api-session-controller/src/agent.ts";
-import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionControlFrame, SessionCreateRequest, SessionCreateValue, SessionEventFrame, SessionEventsPage, SessionFollowFrame, SessionFollowRequest, SessionForkRequest, SessionForkValue, SessionListRequest, SessionListValue, SessionObserveEventRequest, SessionPageRequest, SessionProjectionFrame, SessionProjectionsRequest, SessionProjectionsValue, SessionPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSelectModelValue, SessionState, SessionStateRequest, SessionUpdateQueueRequest, SessionUpdateQueueValue, SessionWaitRequest, SessionWaitValue } from "@deepseek-ai/dsh-api-session-controller/types";
+import type {
+  SessionAttachmentRequest,
+  SessionAttachmentValue,
+  SessionCancelRequest,
+  SessionCancelValue,
+  SessionControlFrame,
+  SessionCreateRequest,
+  SessionCreateValue,
+  SessionEventFrame,
+  SessionEventsPage,
+  SessionFollowFrame,
+  SessionFollowRequest,
+  SessionForkRequest,
+  SessionForkValue,
+  SessionListRequest,
+  SessionListValue,
+  SessionObserveEventRequest,
+  SessionPageRequest,
+  SessionProjectionFrame,
+  SessionProjectionsRequest,
+  SessionProjectionsValue,
+  SessionPromptRequest,
+  SessionPromptValue,
+  SessionRenameRequest,
+  SessionRenameValue,
+  SessionSearchRequest,
+  SessionSearchValue,
+  SessionSelectModelRequest,
+  SessionSelectModelValue,
+  SessionState,
+  SessionStateRequest,
+  SessionUpdateQueueRequest,
+  SessionUpdateQueueValue,
+  SessionWaitRequest,
+  SessionWaitValue,
+} from "@deepseek-ai/dsh-api-session-controller/types";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
@@ -21,13 +56,27 @@ export abstract class SessionController {
   abstract cancel(request: SessionCancelRequest): SessionCancelValue;
   abstract page(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage>;
   abstract events(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage>;
-  abstract observeEvent(request: SessionObserveEventRequest, signal: AbortSignal): AsyncIterable<SessionEventFrame>;
-  abstract observeProjections(request: SessionProjectionsRequest, signal: AbortSignal): AsyncIterable<SessionProjectionFrame>;
+  abstract observeEvent(
+    request: SessionObserveEventRequest,
+    signal: AbortSignal,
+  ): AsyncIterable<SessionEventFrame>;
+  abstract observeProjections(
+    request: SessionProjectionsRequest,
+    signal: AbortSignal,
+  ): AsyncIterable<SessionProjectionFrame>;
   abstract state(request: SessionStateRequest, signal: AbortSignal): Promise<SessionState>;
-  abstract observeState(request: SessionStateRequest, signal: AbortSignal): AsyncIterable<SessionState>;
+  abstract observeState(
+    request: SessionStateRequest,
+    signal: AbortSignal,
+  ): AsyncIterable<SessionState>;
   abstract wait(request: SessionWaitRequest, signal: AbortSignal): Promise<SessionWaitValue>;
-  abstract follow(request: SessionFollowRequest, signal: AbortSignal): AsyncIterable<SessionFollowFrame>;
-  abstract projections(request: SessionProjectionsRequest, signal: AbortSignal): Promise<SessionProjectionsValue>;
+  abstract follow(
+    request: SessionFollowRequest,
+    signal: AbortSignal,
+  ): AsyncIterable<SessionFollowFrame>;
+  abstract projections(
+    request: SessionProjectionsRequest,
+    signal: AbortSignal,
+  ): Promise<SessionProjectionsValue>;
   abstract control(signal: AbortSignal): AsyncIterable<SessionControlFrame>;
 }
-

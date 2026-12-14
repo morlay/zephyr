@@ -19,7 +19,12 @@ import {
   ShortcutsClient,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
-import { Connection, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import {
+  Connection,
+  RemoteHandlers,
+  RemoteHandlersDefault,
+  provideRemoteGroups,
+} from "@morlay/zephyr-app";
 import {
   bootTwoSided,
   clientWithTransport,
@@ -34,7 +39,12 @@ import { PermissionPresets } from "@morlay/dsh-permission/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { providePermissionUi } from "../permission-ui.provide.ts";
 import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
-import { arrayFieldOf, booleanFieldOf, recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
+import {
+  arrayFieldOf,
+  booleanFieldOf,
+  recordFieldOf,
+  stringFieldOf,
+} from "../../__tests__/support/wire.ts";
 
 /** `permissionPresets` namespace 面里本 spec 用到的方法。 */
 interface PermissionPresetsFace {
@@ -48,7 +58,7 @@ import { PERMISSION_PRESETS_REMOTE } from "@morlay/dsh-permission/endpoint";
  *
  * 走的是**真 wire**（`clientWithTransport` 的 `LocalRemote` 接到这张路由表上），不是替身；
  * 之前这里是一份 `FakeSessions extends SessionController`（106 行、伪造整个本域契约），
- * 于是 `SessionControllerDefault` 的语义一次都没跑过——见 `.agents/standards/how-to-verify.md`。
+ * 于是 `SessionControllerDefault` 的语义一次都没跑过——见 `.agents/standards/HOW_TO_VERIFY.md`。
  */
 @Injectable()
 class HostSessionEndpoints {
@@ -248,11 +258,7 @@ describe("UiPermission 的装配", () => {
         (arrayFieldOf(recordFieldOf(result, "value"), "options") ?? []).map((option) =>
           stringFieldOf(option, "value"),
         ),
-      ).toEqual([
-        "read-only",
-        "workspace-write",
-        "danger-full-access",
-      ]);
+      ).toEqual(["read-only", "workspace-write", "danger-full-access"]);
     },
   );
 

@@ -19,25 +19,25 @@ class FakeAgentDefaultModel {}
 /** `llm` 的替身面：一个 provider、一条模型、一条推理档位。 */
 const LLM_FACE = {
   /**
-  * 各 provider（上游按 `provider.id` 再查模型）。
-  * @returns provider 列表。
-  */
+   * 各 provider（上游按 `provider.id` 再查模型）。
+   * @returns provider 列表。
+   */
   listProviders(): readonly { id: string; name: string }[] {
     return [{ id: "ollama", name: "Ollama Cloud" }];
   },
 
   /**
-  * 一个 provider 的可用模型。
-  * @returns 模型列表。
-  */
+   * 一个 provider 的可用模型。
+   * @returns 模型列表。
+   */
   async listModels(): Promise<readonly { id: string; name: string; description?: string }[]> {
     return [{ id: "m1", name: "M1", description: "第一个模型" }];
   },
 
   /**
-  * 一条模型的推理档位（上游把它摊平进目录）。
-  * @returns 解析结果。
-  */
+   * 一条模型的推理档位（上游把它摊平进目录）。
+   * @returns 解析结果。
+   */
   async resolveModelInfo(): Promise<{
     reasoning?: { efforts: { id: string; name: string }[]; defaultEffort?: string };
   }> {
@@ -48,9 +48,9 @@ const LLM_FACE = {
 /** `agentDefaultModel` 的替身面：目录里的 `default` 就是它给的。 */
 const DEFAULT_MODEL_FACE = {
   /**
-  * 当前默认模型（上游原样拷进目录）。
-  * @returns 选中的 provider 与模型。
-  */
+   * 当前默认模型（上游原样拷进目录）。
+   * @returns 选中的 provider 与模型。
+   */
   currentSelection(): { provider: string; model: string } {
     return { provider: "ollama", model: "m1" };
   },
@@ -64,9 +64,9 @@ class PublishModelFaces implements OnInit {
   private readonly agentDefaultModel = inject(FakeAgentDefaultModel);
 
   /**
-  * 发布两份面。
-  * @param ctx - 行 ctx（根 ctx 才是跨行可见的注册落点）。
-  */
+   * 发布两份面。
+   * @param ctx - 行 ctx（根 ctx 才是跨行可见的注册落点）。
+   */
   onInit(ctx: Context): void {
     ctx[rootContextKey].provide("llm", this.llm);
     ctx[rootContextKey].provide("agentDefaultModel", this.agentDefaultModel);

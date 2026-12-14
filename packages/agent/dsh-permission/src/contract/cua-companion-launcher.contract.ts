@@ -5,6 +5,5 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "cuaCompanionLauncher" })
 export abstract class CuaCompanionLauncher {
-  abstract startCompanion(kind: 'app-cast', socket: string, signal: AbortSignal): Promise<void>;
+  abstract startCompanion(kind: "app-cast", socket: string, signal: AbortSignal): Promise<void>;
 }
-

@@ -320,4 +320,3 @@ function isBaselineBlock(value: unknown): value is NonNullable<ControlFrame["val
     return values === undefined || (typeof values === "object" && values !== null);
   });
 }
-

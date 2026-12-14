@@ -69,7 +69,9 @@ type DataOfCreate = Parameters<Agents["createFromData"]>[0];
  * @returns 有 `append` / `flush` / `close` 为 `true`。
  */
 function isWritableSessionData(value: object): value is DataOfCreate {
-  return ["append", "flush", "close"].every((name) => typeof Reflect.get(value, name) === "function");
+  return ["append", "flush", "close"].every(
+    (name) => typeof Reflect.get(value, name) === "function",
+  );
 }
 
 describe("per-agent 装配的触发点", () => {
@@ -112,7 +114,8 @@ describe("per-agent 装配的触发点", () => {
         const created = await app
           .get(SessionData)
           .create(SessionId("per-agent-forked"), { cwd: appEnv.values.dataDir });
-        if (!isWritableSessionData(created)) throw new Error("sessionData.create() 没交回可写数据面");
+        if (!isWritableSessionData(created))
+          throw new Error("sessionData.create() 没交回可写数据面");
         await app.get(Agents).createFromData(created, { mode: "create" });
         expect(installed, "fork 出来的 agent 同样一份").toEqual(["probe"]);
       } finally {

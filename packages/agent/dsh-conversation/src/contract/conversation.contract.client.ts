@@ -2,7 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { QueueAction } from "@deepseek-ai/dsh-api-session-controller/types";
-import type { ComposerBlocks, SessionInputResolver } from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type {
+  ComposerBlocks,
+  SessionInputResolver,
+} from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { MessageId } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -15,4 +18,3 @@ export abstract class ConversationClient {
   abstract cancel(): Promise<void>;
   abstract loadOlder(): Promise<void>;
 }
-

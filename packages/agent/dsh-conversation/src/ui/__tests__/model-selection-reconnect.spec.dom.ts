@@ -43,7 +43,12 @@ import { closeMux, serveMux } from "./support/mux-serve.ts";
 import { request as httpRequest } from "node:http";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { ReactNode } from "react";
-import { booleanFieldOf, isRecord, recordFieldOf, stringFieldOf } from "../../__tests__/support/wire.ts";
+import {
+  booleanFieldOf,
+  isRecord,
+  recordFieldOf,
+  stringFieldOf,
+} from "../../__tests__/support/wire.ts";
 
 /**
  * unary 的 HTTP 载体：**直接用 `node:http`**。

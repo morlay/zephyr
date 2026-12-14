@@ -46,7 +46,11 @@ export {
   materializeSessionResultFilters,
 } from "@deepseek-ai/dsh-session-query";
 export { SessionQueryEngine } from "@deepseek-ai/dsh-session-query";
-export { currentSurfaceEvents, traceEvent, traceSession } from "@deepseek-ai/dsh-session-query/src/tracing.ts";
+export {
+  currentSurfaceEvents,
+  traceEvent,
+  traceSession,
+} from "@deepseek-ai/dsh-session-query/src/tracing.ts";
 
 // 会话域：核心（生命周期 / 投影 / 查询 / token 计量）的契约与默认实现都在根上——它们拆不开。
 // **装配函数不在根上**：宿主面在 `./server`、浏览器面在 `./ui`（装配面只从这两个面取 `provideXxx`）。

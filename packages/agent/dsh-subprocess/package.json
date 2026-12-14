@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "子进程运行时：把上游 `LocalSubprocessRuntime` 装进本装配，发布 `subprocess` 服务（起进程的能力都从这里走）。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-subprocess"
+  },
   "files": [
     "dist",
     "src",
@@ -49,10 +54,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-subprocess"
   }
 }

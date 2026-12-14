@@ -1,24 +1,47 @@
+# @morlay/dsh-job
+
 后台任务注册表：长跑动作在此登记、查询与取消，工具调用之外也有统一出口。
 
-## 用法
+## 安装
 
-- 契约（`./contract`）：`Jobs`（上游服务名 `jobs`，只活在 **Node 树**里）与浏览器侧的 `JobsClient`
-  （同样叫 `jobs`，但只存在于浏览器树；两者不会出现在同一个 ctx 上）。包根**不聚合**契约面。
-- 宿主半（`./server`）：`provideJob()`——注册表行 + `job_list` / `job_output` / `job_kill` 三条工具行 +
-  `remote.job` 的宿主面（`JobEndpointDefault` 是 `./endpoint` 那份契约的实现）。
-- 浏览器半（`./ui`）：`provideJobUi()`——三行。
-  - `JobEndpointClient`：`./endpoint` 契约的客户端形态，自己 `$mount` `job` 那组 remote；
-  - `JobsClient`：`ctx.jobs` 数据面（本会话可见的 roster、按 job 的观察流、人工 kill；上游
-    `@deepseek-ai/dsh-api-job-controller/client`），`onInit` 里判上一行挂上的 `remote.job` 面（装配清单顺序即依赖序）；
-  - `JobListSlots`：会话面板里的后台任务一节（`conversation.session.panel.section` 的 `background-jobs`：状态、耗时、
-    进度、展开后的实时输出面板、两次点击的 kill；活动指示位是 `conversation.session.panel.activity.icon` 的 `background-jobs`；
-    上游 `@deepseek-ai/dsh-client-ui-jobs/client`）。
+```sh
+pnpm add @morlay/dsh-job
+```
 
-  **两半都要装**：只装宿主半时模型照样能起后台任务，界面上却没有入口、也没法 kill（跑着的东西看不见）。
+## 快速上手
 
-- `provideJobIdleGuard()`：job 域忙不忙（开发态换树按它按住；开着的任务会让换树等）。
+两半都要装：只装宿主半时模型照样能起后台任务，界面上却没有入口、也没法 kill。
 
-## 设计
+```ts
+// 宿主半：注册表 + job_list / job_output / job_kill 三条工具行 + remote.job 的宿主面
+import { provideJob } from "@morlay/dsh-job/server";
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)；
-上游 client 半的装配口径见[上游基础装配](../.agents/designs/20261113-上游基础装配.md)。
+// 浏览器半：端点客户端 + jobs 数据面 + 会话面板的「后台任务」一节
+import { provideJobUi } from "@morlay/dsh-job/ui";
+```
+
+开发态换树还要按住「job 域忙不忙」：`provideJobIdleGuard()`（包根，装不装都不影响任务本身）。
+
+## 配置
+
+- **无用户向配置**：注册表行不带 `Config`，任务的登记与取消由 `job_*` 三条工具驱动。
+- **装配位置**：注册表在应用根装配；浏览器半排在 `provideConversationUi()` 之后（三行按 `inject` 排成端点客户端 → `jobs` 数据面 → 面板一节）。
+
+## 对外入口
+
+1. `./server`：`provideJob()`。
+2. `./ui`：`provideJobUi()`。
+3. `.`（包根）：`provideJobIdleGuard()` 与宿主侧的行。
+4. `./contract`：`Jobs`（Node 树）与 `JobsClient`（浏览器树）两份契约，两者不会出现在同一个 ctx 上。
+5. `./endpoint`：`job` 组的端点形状。
+
+模型面的工具名固定为 `job_list` / `job_output` / `job_kill`。
+
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

@@ -2,28 +2,52 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
-import type { ProjectionChangeListener, ProjectionDefinition, ProjectionEventChangeListener, ProjectionHandle, ProjectionKeySelection, ProjectionSnapshot } from "@deepseek-ai/dsh-session-projection/src/index.ts";
+import type {
+  ProjectionChangeListener,
+  ProjectionDefinition,
+  ProjectionEventChangeListener,
+  ProjectionHandle,
+  ProjectionKeySelection,
+  ProjectionSnapshot,
+} from "@deepseek-ai/dsh-session-projection/src/index.ts";
 import type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
 import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionProjections" })
 export abstract class SessionProjections {
-  abstract register<K extends keyof SessionProjectionMap, S>(definition: Omit<ProjectionDefinition<K, S>, 'wire'> & {
-        wire: NonNullable<ProjectionDefinition<K, S>['wire']>;
-    }): Promise<ProjectionHandle<S>>;
-  abstract register<K extends string, S>(definition: ProjectionDefinition<K, S> & {
-        key: Exclude<K, keyof SessionProjectionMap>;
-    }): Promise<ProjectionHandle<S>>;
-  abstract stateOf(...args: Parameters<SessionProjectionRegistry["stateOf"]>): ReturnType<SessionProjectionRegistry["stateOf"]>;
+  abstract register<K extends keyof SessionProjectionMap, S>(
+    definition: Omit<ProjectionDefinition<K, S>, "wire"> & {
+      wire: NonNullable<ProjectionDefinition<K, S>["wire"]>;
+    },
+  ): Promise<ProjectionHandle<S>>;
+  abstract register<K extends string, S>(
+    definition: ProjectionDefinition<K, S> & {
+      key: Exclude<K, keyof SessionProjectionMap>;
+    },
+  ): Promise<ProjectionHandle<S>>;
+  abstract stateOf(
+    ...args: Parameters<SessionProjectionRegistry["stateOf"]>
+  ): ReturnType<SessionProjectionRegistry["stateOf"]>;
   abstract onChanged(listener: ProjectionChangeListener): () => void;
   abstract onEventChanged(listener: ProjectionEventChangeListener): () => void;
-  abstract getProjections(...args: Parameters<SessionProjectionRegistry["getProjections"]>): ReturnType<SessionProjectionRegistry["getProjections"]>;
-  abstract snapshot(...args: Parameters<SessionProjectionRegistry["snapshot"]>): ReturnType<SessionProjectionRegistry["snapshot"]>;
-  abstract snapshotData(...args: Parameters<SessionProjectionRegistry["snapshotData"]>): ReturnType<SessionProjectionRegistry["snapshotData"]>;
-  abstract summaryKeys(...args: Parameters<SessionProjectionRegistry["summaryKeys"]>): ReturnType<SessionProjectionRegistry["summaryKeys"]>;
-  abstract getProjectionsFromCache(header: SessionHeader, keys?: ProjectionKeySelection, options?: {
-        readonly acceptLowerFormatVersion?: boolean;
-    }): ProjectionSnapshot | undefined;
+  abstract getProjections(
+    ...args: Parameters<SessionProjectionRegistry["getProjections"]>
+  ): ReturnType<SessionProjectionRegistry["getProjections"]>;
+  abstract snapshot(
+    ...args: Parameters<SessionProjectionRegistry["snapshot"]>
+  ): ReturnType<SessionProjectionRegistry["snapshot"]>;
+  abstract snapshotData(
+    ...args: Parameters<SessionProjectionRegistry["snapshotData"]>
+  ): ReturnType<SessionProjectionRegistry["snapshotData"]>;
+  abstract summaryKeys(
+    ...args: Parameters<SessionProjectionRegistry["summaryKeys"]>
+  ): ReturnType<SessionProjectionRegistry["summaryKeys"]>;
+  abstract getProjectionsFromCache(
+    header: SessionHeader,
+    keys?: ProjectionKeySelection,
+    options?: {
+      readonly acceptLowerFormatVersion?: boolean;
+    },
+  ): ProjectionSnapshot | undefined;
 }
-

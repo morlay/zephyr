@@ -53,7 +53,4 @@ export type {
   ProjectionSnapshot,
 } from "@deepseek-ai/dsh-session-projection";
 export type { SessionProjectionMap } from "@deepseek-ai/dsh-session-projection/types";
-export type {
-  CheckpointIdentity,
-  CheckpointRows,
-} from "@deepseek-ai/dsh-session-projection-cache";
+export type { CheckpointIdentity, CheckpointRows } from "@deepseek-ai/dsh-session-projection-cache";

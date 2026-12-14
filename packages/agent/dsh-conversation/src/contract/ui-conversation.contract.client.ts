@@ -3,7 +3,18 @@
 
 import type { UiConversation } from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { SessionBinding } from "@deepseek-ai/dsh-api-session-controller/client";
-import type { ConversationBinding, ConversationEventRegistry, ConversationGroupRegistry, ConversationInteractionRegistry, ConversationPromptSnapshot, ConversationViewRegistry, RequestPromptInspection, SystemPromptNode, SystemPromptState, UserTextRegistry } from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type {
+  ConversationBinding,
+  ConversationEventRegistry,
+  ConversationGroupRegistry,
+  ConversationInteractionRegistry,
+  ConversationPromptSnapshot,
+  ConversationViewRegistry,
+  RequestPromptInspection,
+  SystemPromptNode,
+  SystemPromptState,
+  UserTextRegistry,
+} from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { SessionEvent, SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -15,10 +26,22 @@ export abstract class UiConversationClient {
   abstract readonly userText: UserTextRegistry;
   abstract readonly interactions: ConversationInteractionRegistry;
   abstract binding(source: SessionBinding | SessionId): ConversationBinding;
-  abstract imageUrl(...args: Parameters<UiConversation["imageUrl"]>): ReturnType<UiConversation["imageUrl"]>;
-  abstract peekImageUrl(...args: Parameters<UiConversation["peekImageUrl"]>): ReturnType<UiConversation["peekImageUrl"]>;
-  abstract seedImageUrl(...args: Parameters<UiConversation["seedImageUrl"]>): ReturnType<UiConversation["seedImageUrl"]>;
-  abstract inspectSystemPrompt(previous: SystemPromptState | undefined, event: SessionEvent): SystemPromptState;
-  abstract inspectRequestPrompt(previous: ConversationPromptSnapshot | undefined, event: SessionEvent<'request/header'>, system: SystemPromptNode | undefined): RequestPromptInspection;
+  abstract imageUrl(
+    ...args: Parameters<UiConversation["imageUrl"]>
+  ): ReturnType<UiConversation["imageUrl"]>;
+  abstract peekImageUrl(
+    ...args: Parameters<UiConversation["peekImageUrl"]>
+  ): ReturnType<UiConversation["peekImageUrl"]>;
+  abstract seedImageUrl(
+    ...args: Parameters<UiConversation["seedImageUrl"]>
+  ): ReturnType<UiConversation["seedImageUrl"]>;
+  abstract inspectSystemPrompt(
+    previous: SystemPromptState | undefined,
+    event: SessionEvent,
+  ): SystemPromptState;
+  abstract inspectRequestPrompt(
+    previous: ConversationPromptSnapshot | undefined,
+    event: SessionEvent<"request/header">,
+    system: SystemPromptNode | undefined,
+  ): RequestPromptInspection;
 }
-

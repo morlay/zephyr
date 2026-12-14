@@ -22,7 +22,6 @@ bootstrapApplication({ providers: [...provideSession(), ...provideSessionProject
 
 - **`./ui` 面只有端点的客户端形态**（`session.endpoint.client.ts`）：数据面不持有会话界面的实现。
 
-## 设计
+## 维护
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)；
-接口口径见 [`@morlay/zephyr` 的装配规范](../../zephyr/zephyr/.agents/standards/how-to-write.md)。
+维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。

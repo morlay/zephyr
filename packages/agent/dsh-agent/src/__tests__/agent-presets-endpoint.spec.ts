@@ -8,7 +8,12 @@
 // - **不再是 404**：`agentPresets/*` 在 `RemoteHandlers` 上有 handler；
 // - **没有 roster 时不许静默**：清单里没有那一行时，第一次调用必须抛一条点名该由谁提供的错误。
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideApiGateway, provideRemoteGroups, provideTypert, RemoteHandlers } from "@morlay/zephyr-app";
+import {
+  provideApiGateway,
+  provideRemoteGroups,
+  provideTypert,
+  RemoteHandlers,
+} from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -19,9 +24,9 @@ import { AgentPresetsEndpointRow } from "../server/agent-presets.endpoint.ts";
 /** 会话注册表的替身：`select` 只按会话 id 取一个 agent 身份。 */
 class AgentsStub {
   /**
-  * 按会话 id 取活着的 agent（替身：任何 id 都给同一个身份）。
-  * @returns agent 身份。
-  */
+   * 按会话 id 取活着的 agent（替身：任何 id 都给同一个身份）。
+   * @returns agent 身份。
+   */
   get(): { readonly id: string } {
     return { id: "agent-1" };
   }
@@ -32,7 +37,9 @@ class AgentsStub {
  * @param withRoster - 清单里放不放 roster（`AgentPresetsStub`）；`false` 是「roster 没装」的形态。
  * @returns 装配好的 app 面。
  */
-async function boot(withRoster = true): Promise<{ handlers: RemoteHandlers; row: AgentPresetsEndpointRow }> {
+async function boot(
+  withRoster = true,
+): Promise<{ handlers: RemoteHandlers; row: AgentPresetsEndpointRow }> {
   const app = await bootstrapApplication({
     providers: [
       ...provideTypert(),
@@ -60,9 +67,10 @@ describe("agentPresets 的宿主面", { timeout: 30_000 }, () => {
   test("`composed` 转发到 roster：wire 的 `agentId` 换成 agent 身份，组成 id 原样回来", async () => {
     const { row, handlers } = await boot();
     expect(await row.composed(SessionId("session-1")), "row 直调").toBe("ptc");
-    expect(await handlers.invoke("agentPresets/composed", { agentId: "session-1" }), "wire 那一条不再是 404").toBe(
-      "ptc",
-    );
+    expect(
+      await handlers.invoke("agentPresets/composed", { agentId: "session-1" }),
+      "wire 那一条不再是 404",
+    ).toBe("ptc");
   });
 
   test("`composed` 遇到没有活着的 agent：本行先拦下来并说明要什么", async () => {
@@ -120,7 +128,9 @@ describe("agentPresets 的宿主面", { timeout: 30_000 }, () => {
     });
     onTestFinished(() => app.dispose().catch(() => {}));
     const row = app.get(AgentPresetsEndpointRow);
-    await expect(row.select(SessionId("session-1"), "standard")).rejects.toThrow(/没有活着的 agent/u);
+    await expect(row.select(SessionId("session-1"), "standard")).rejects.toThrow(
+      /没有活着的 agent/u,
+    );
   });
 
   // roster 那一行不在清单里：装配期不报（一个组的 404 不该让整个应用起不来），第一次调用报。

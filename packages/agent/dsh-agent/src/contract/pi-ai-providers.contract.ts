@@ -9,4 +9,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class PiAiProviders {
   abstract register(provider: string, profile: PiAiProviderProfile): PiAiProviderRegistration;
 }
-

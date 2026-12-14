@@ -190,9 +190,7 @@ describe("@ 引用的候选端点", { timeout: 30_000 }, () => {
     expect(
       stringFieldOf(restored, "sessionId"),
       `恢复分支必须认回盘上的身份：${JSON.stringify(restored)}`,
-    ).toBe(
-      sessionId,
-    );
+    ).toBe(sessionId);
 
     // 1) live header 必须就是盘上那一份：手工 prepare 新 header 是 `SESSION_QUERY_SOURCE_CONFLICT` 的来源。
     const live = second.app.get(Sessions).get(SessionId(sessionId));
@@ -219,7 +217,9 @@ describe("@ 引用的候选端点", { timeout: 30_000 }, () => {
       },
     });
     expect(errorCodeOf(prompt), "恢复后的会话必须能 prompt").toBeUndefined();
-    expect(booleanFieldOf(unwrapValue(prompt), "accepted"), "恢复后的 prompt 必须被接受").toBe(true);
+    expect(booleanFieldOf(unwrapValue(prompt), "accepted"), "恢复后的 prompt 必须被接受").toBe(
+      true,
+    );
 
     // 4) `@` 的文件候选同样依赖 `agents.get`：恢复会话也要回非空。
     const files = await second.handlers.invoke("fileReferences/list", {

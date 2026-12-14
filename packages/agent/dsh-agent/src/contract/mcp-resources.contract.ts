@@ -8,4 +8,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class McpResources {
   abstract register(server: string, provider: McpResourceProvider): () => void;
 }
-

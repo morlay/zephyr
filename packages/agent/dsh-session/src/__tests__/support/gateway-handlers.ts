@@ -68,7 +68,12 @@ class GatewayHandlersShim extends RemoteHandlers {
 function invocationOf(
   endpoint: string,
   args: Readonly<Record<string, unknown>>,
-  peer: { readonly id: string; readonly signal: AbortSignal; readonly interactions: string; readonly principal: { readonly kind: string; readonly id: string } },
+  peer: {
+    readonly id: string;
+    readonly signal: AbortSignal;
+    readonly interactions: string;
+    readonly principal: { readonly kind: string; readonly id: string };
+  },
 ): Parameters<TypertGateway["invoke"]>[0] {
   const at = endpoint.indexOf("/");
   if (at <= 0) throw new TypeError(`[spec] 端点名没有命名空间：${endpoint}`);
@@ -89,7 +94,9 @@ function invocationOf(
  */
 function isInvocation(value: unknown): value is Parameters<TypertGateway["invoke"]>[0] {
   if (typeof value !== "object" || value === null) return false;
-  return ["namespace", "method", "args", "peer"].every((key) => Reflect.get(value, key) !== undefined);
+  return ["namespace", "method", "args", "peer"].every(
+    (key) => Reflect.get(value, key) !== undefined,
+  );
 }
 
 /**
@@ -99,7 +106,8 @@ function isInvocation(value: unknown): value is Parameters<TypertGateway["invoke
  * @returns 字符串，或 `undefined`。
  */
 function stringOf(holder: unknown, key: PropertyKey): string | undefined {
-  const value = typeof holder === "object" && holder !== null ? Reflect.get(holder, key) : undefined;
+  const value =
+    typeof holder === "object" && holder !== null ? Reflect.get(holder, key) : undefined;
   return typeof value === "string" ? value : undefined;
 }
 /**

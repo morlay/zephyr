@@ -84,7 +84,8 @@ export function mapOllamaResponse(response: unknown): WebSearchResult {
  * @throws TypeError `results` 存在但不是数组。
  */
 function resultsOf(response: unknown): readonly OllamaSearchResult[] | undefined {
-  if (typeof response !== "object" || response === null || !("results" in response)) return undefined;
+  if (typeof response !== "object" || response === null || !("results" in response))
+    return undefined;
   const results: unknown = response.results;
   if (results === undefined) return undefined;
   if (!Array.isArray(results)) {

@@ -2,7 +2,12 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SandboxMode } from "@deepseek-ai/dsh-sandbox";
-import type { ShellExecRequest, ShellExecSpec, ShellExecution, ShellProgram } from "@deepseek-ai/dsh-shell/src/types.ts";
+import type {
+  ShellExecRequest,
+  ShellExecSpec,
+  ShellExecution,
+  ShellProgram,
+} from "@deepseek-ai/dsh-shell/src/types.ts";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "shell" })
@@ -12,4 +17,3 @@ export abstract class Shell {
   abstract resolve(request: ShellExecRequest): ShellExecSpec;
   abstract execute(spec: ShellExecSpec): Promise<ShellExecution>;
 }
-

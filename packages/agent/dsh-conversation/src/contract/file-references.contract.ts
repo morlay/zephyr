@@ -7,7 +7,14 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "fileReferences" })
 export abstract class FileReferences {
-  abstract list(agent: Agent, query: string, signal: AbortSignal): Promise<FileReferenceCandidate[]>;
-  abstract remoteList(agent: Agent, query: string, signal: AbortSignal): Promise<FileReferenceCandidate[]>;
+  abstract list(
+    agent: Agent,
+    query: string,
+    signal: AbortSignal,
+  ): Promise<FileReferenceCandidate[]>;
+  abstract remoteList(
+    agent: Agent,
+    query: string,
+    signal: AbortSignal,
+  ): Promise<FileReferenceCandidate[]>;
 }
-

@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "附件上传面：先给宿主一个只登记解析器的最小实现，真正的上传与解析另排期。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-upload"
+  },
   "files": [
     "dist",
     "src",
@@ -73,10 +78,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-upload"
   }
 }

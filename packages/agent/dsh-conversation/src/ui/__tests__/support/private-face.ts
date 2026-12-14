@@ -50,11 +50,7 @@ function isCallable(value: unknown): value is (...args: unknown[]) => unknown {
  * @returns 那张表。
  * @throws 成员不在或不是对象时。
  */
-export function faceOf(
-  target: object,
-  name: string,
-  where: string,
-): Record<string, unknown> {
+export function faceOf(target: object, name: string, where: string): Record<string, unknown> {
   const value: unknown = Reflect.get(target, name);
   if (!isRecord(value)) throw new Error(`${where} 上没有 ${name} 这张表：装配面变了？`);
   return value;

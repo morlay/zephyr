@@ -3,7 +3,16 @@
 
 import type { ISessions } from "@deepseek-ai/dsh-api-session-controller/client";
 import type { Context } from "@deepseek-ai/cordis";
-import type { AgentContext, SessionBinding, SessionFace, SessionListState, SessionReference, SessionRetainInfo, SessionRetainOptions, SessionTarget } from "@deepseek-ai/dsh-api-session-controller/client";
+import type {
+  AgentContext,
+  SessionBinding,
+  SessionFace,
+  SessionListState,
+  SessionReference,
+  SessionRetainInfo,
+  SessionRetainOptions,
+  SessionTarget,
+} from "@deepseek-ai/dsh-api-session-controller/client";
 import type { ObservableSnapshot } from "@deepseek-ai/dsh-client-store/src/client/contract.ts";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import type { SubagentAddress } from "@deepseek-ai/dsh-subagent/client";
@@ -14,32 +23,35 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class SessionsClient {
   abstract readonly list: ObservableSnapshot<SessionListState>;
   abstract retain(target: SessionTarget, options: SessionRetainOptions): SessionReference;
-  abstract using<T>(target: SessionTarget, options: SessionRetainOptions, operation: (reference: SessionReference) => T | Promise<T>): Promise<T>;
+  abstract using<T>(
+    target: SessionTarget,
+    options: SessionRetainOptions,
+    operation: (reference: SessionReference) => T | Promise<T>,
+  ): Promise<T>;
   abstract retainInfo(id: SessionId): ObservableSnapshot<SessionRetainInfo>;
   abstract readonly searchResultLimit: number;
   abstract create(opts?: {
-        workspaceId?: WorkspaceId;
-        cwd?: string;
-        sessionId?: SessionId;
-        agentPreset?: string;
-    }): Promise<SessionId>;
+    workspaceId?: WorkspaceId;
+    cwd?: string;
+    sessionId?: SessionId;
+    agentPreset?: string;
+  }): Promise<SessionId>;
   abstract subagentAddress(id: SessionId): SubagentAddress | undefined;
   abstract refreshProjections(sessionId: SessionId): Promise<void>;
   abstract refresh(): Promise<void>;
   abstract search(...args: Parameters<ISessions["search"]>): ReturnType<ISessions["search"]>;
   abstract fork(opts: {
-        sessionId: SessionId;
-        atSeq?: number;
-        increaseTitle?: boolean;
-        onCreated?: (childId: SessionId) => void;
-        /** False refuses source migration; omission preserves the Host default. */
-        allowMigration?: boolean;
-        /** `side` records the child as a side conversation; omission creates an ordinary Session. */
-        origin?: 'side';
-    }): Promise<SessionId>;
+    sessionId: SessionId;
+    atSeq?: number;
+    increaseTitle?: boolean;
+    onCreated?: (childId: SessionId) => void;
+    /** False refuses source migration; omission preserves the Host default. */
+    allowMigration?: boolean;
+    /** `side` records the child as a side conversation; omission creates an ordinary Session. */
+    origin?: "side";
+  }): Promise<SessionId>;
   abstract scope(id: SessionId): AgentContext | undefined;
   abstract scopeOf(ctx: Context): SessionId | undefined;
   abstract sessionOf(ctx: Context): SessionFace | undefined;
   abstract binding(id: SessionId): SessionBinding | undefined;
 }
-

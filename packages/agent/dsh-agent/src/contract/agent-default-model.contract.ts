@@ -9,4 +9,3 @@ export abstract class AgentDefaultModel {
   abstract currentSelection(): ModelSelection;
   abstract saveSelection(next: ModelSelection): Promise<void>;
 }
-

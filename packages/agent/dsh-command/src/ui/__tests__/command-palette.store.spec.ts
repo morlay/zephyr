@@ -21,7 +21,7 @@ const ENTRIES: readonly CommandDescriptor[] = [
  * 假执行器：记录被执行的命令。
  *
  * 留在替身里是有理由的：`CommandRunner` 的执行端是**外部进程**（真做要在宿主里跑那条命令），
- * 属白名单（见 `.agents/standards/how-to-verify.md`）。**目录**不在这里替——它走真 wire，见下。
+ * 属白名单（见 `.agents/standards/HOW_TO_VERIFY.md`）。**目录**不在这里替——它走真 wire，见下。
  */
 @Injectable()
 class FakeRunner extends CommandRunner {

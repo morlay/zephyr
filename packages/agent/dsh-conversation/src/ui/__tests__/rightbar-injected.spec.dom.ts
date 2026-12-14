@@ -40,7 +40,6 @@ import { RightbarSeats } from "../shell/rightbar-seats.ts";
  */
 const SESSION = "rightbar-injected";
 
-
 /**
  * 起装配并拿出「座位行 + 注入面」两样东西。
  * @returns 装配结果、座位行与注入面。
@@ -138,7 +137,9 @@ function seatFaceOf(face: Record<string, unknown>): SeatFace {
     typeof reportAutoFullscreen !== "function" ||
     typeof measureRoom !== "function"
   ) {
-    throw new Error("座位注入面不完整：`splitPane` / `toggleFullscreen` / `reportAutoFullscreen` / `measureRoom` 都得在");
+    throw new Error(
+      "座位注入面不完整：`splitPane` / `toggleFullscreen` / `reportAutoFullscreen` / `measureRoom` 都得在",
+    );
   }
   return {
     splitPane: (paneId) => {

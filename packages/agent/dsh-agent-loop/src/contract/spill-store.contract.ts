@@ -8,4 +8,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class SpillStore {
   abstract saveText(input: SaveTextSpill): Promise<SpillRef>;
 }
-

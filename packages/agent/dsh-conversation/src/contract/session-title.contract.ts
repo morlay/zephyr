@@ -10,7 +10,9 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class SessionTitle {
   abstract get(session: Session): SessionTitleSnapshot | undefined;
   abstract rename(session: Session, title: string): SessionTitleSnapshot;
-  abstract refresh(session: Session, signal?: AbortSignal): Promise<SessionTitleSnapshot | undefined>;
+  abstract refresh(
+    session: Session,
+    signal?: AbortSignal,
+  ): Promise<SessionTitleSnapshot | undefined>;
   abstract register(provider: SessionTitleProvider): () => Promise<void>;
 }
-

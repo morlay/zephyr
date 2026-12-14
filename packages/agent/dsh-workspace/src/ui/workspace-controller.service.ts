@@ -147,9 +147,7 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
     return result.value.workspace;
   }
 
-  async initializeDefault(
-    signal?: AbortSignal,
-  ): ReturnType<WorkspacesClient["initializeDefault"]> {
+  async initializeDefault(signal?: AbortSignal): ReturnType<WorkspacesClient["initializeDefault"]> {
     const result = await this.modelOf().initializeDefault(signal);
     if (!result.ok) throw new WorkspaceCreateError(result.error);
     return result.value?.workspace;

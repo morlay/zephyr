@@ -8,7 +8,12 @@ import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import {
+  buildSessionHeader,
+  checkSessionLog,
+  SessionId,
+  SessionLogOffset,
+} from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
 import { sessionDataBindingOf } from "@morlay/dsh-session";

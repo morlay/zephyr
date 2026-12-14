@@ -3,10 +3,16 @@
 
 import type { AgentPresetRegistry } from "@deepseek-ai/dsh-agent-preset-registry";
 import type { Context } from "@deepseek-ai/cordis";
-import type { AgentPresetComposition, AgentPresetInspection } from "@deepseek-ai/dsh-agent-preset-registry/src/composition-inventory.ts";
+import type {
+  AgentPresetComposition,
+  AgentPresetInspection,
+} from "@deepseek-ai/dsh-agent-preset-registry/src/composition-inventory.ts";
 import type { PresetDefinition } from "@deepseek-ai/dsh-agent-preset-registry/src/definition.ts";
 import type { AgentPreset, Config } from "@deepseek-ai/dsh-agent-preset-registry/src/preset.ts";
-import type { AgentPresetDocument, AgentPresetRoster } from "@deepseek-ai/dsh-agent-preset-registry/types";
+import type {
+  AgentPresetDocument,
+  AgentPresetRoster,
+} from "@deepseek-ai/dsh-agent-preset-registry/types";
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { Session } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
@@ -26,10 +32,13 @@ export abstract class AgentPresets {
   abstract composeFrom(ctx: Context, parent: Context): string | undefined;
   abstract composedPreset(ctx: Context): string | undefined;
   abstract remoteComposedPreset(agent: Agent): Promise<string | null>;
-  abstract serviceFor(...args: Parameters<AgentPresetRegistry["serviceFor"]>): ReturnType<AgentPresetRegistry["serviceFor"]>;
+  abstract serviceFor(
+    ...args: Parameters<AgentPresetRegistry["serviceFor"]>
+  ): ReturnType<AgentPresetRegistry["serviceFor"]>;
   abstract recompose(ctx: Context, id: string): Promise<AgentPreset>;
   abstract select(agent: Agent, agentPreset: string): Promise<string>;
-  abstract acquireScope(...args: Parameters<AgentPresetRegistry["acquireScope"]>): ReturnType<AgentPresetRegistry["acquireScope"]>;
+  abstract acquireScope(
+    ...args: Parameters<AgentPresetRegistry["acquireScope"]>
+  ): ReturnType<AgentPresetRegistry["acquireScope"]>;
   abstract compositionInventory(): Promise<AgentPresetComposition[]>;
 }
-

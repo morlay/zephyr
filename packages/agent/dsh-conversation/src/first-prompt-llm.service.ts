@@ -34,7 +34,9 @@ export class SessionTitleLlm extends fromCordis(SessionTitleLlmPlugin) {
    * 不能靠断言补——校验不过就是配置错，抛在装配期，别让上游构造读到 `undefined`。
    */
   private get rowOptions(): SessionTitleLlmConfig {
-    return SessionTitleLlmConfigSchema(Object.assign({}, DEFAULT_CONFIG, plainRecordOf(this.rowConfig)));
+    return SessionTitleLlmConfigSchema(
+      Object.assign({}, DEFAULT_CONFIG, plainRecordOf(this.rowConfig)),
+    );
   }
 
   override async onInit(ctx: Context): Promise<void> {

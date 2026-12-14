@@ -5,7 +5,10 @@ import type { CuaOperationPrepareEvent, CuaOperationSubmitEvent } from "@deepsee
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `cua/operation-prepare`（@mode emit）。 */
-export class CuaOperationPrepare extends EventEmitter<[CuaOperationPrepareEvent], Promise<void> | void> {
+export class CuaOperationPrepare extends EventEmitter<
+  [CuaOperationPrepareEvent],
+  Promise<void> | void
+> {
   constructor() {
     super("cua/operation-prepare");
   }

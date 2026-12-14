@@ -12,13 +12,7 @@
  */
 import { bootstrapApplication, inject, Injectable } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import {
-  provideRenderer,
-  Slot,
-  SlotContribution,
-  SlotScopes,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { provideRenderer, Slot, SlotContribution, SlotScopes, Slots } from "@morlay/zephyr-app/ui";
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { StandardSourceBinding } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { UiSession } from "../../contract/index.ts";
@@ -26,7 +20,12 @@ import { methodOf } from "./support/private-face.ts";
 import { SessionScopeContribution } from "../session-scope.contribution.ts";
 
 /** 一份空的标准源绑定：scope 里没有选中时上游读到的就是它（本 spec 不渲染，只要形状成立）。 */
-const ABSENT_BINDING: StandardSourceBinding = { key: undefined, hooks: {}, keyedHooks: {}, props: {} };
+const ABSENT_BINDING: StandardSourceBinding = {
+  key: undefined,
+  hooks: {},
+  keyedHooks: {},
+  props: {},
+};
 
 /**
  * 一份「真实的」session adapter：按上游 `SlotScopeAdapter` 给两个成员（本 spec 只验身份：装进去的是不是它）。

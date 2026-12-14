@@ -128,6 +128,8 @@ describe("配置文档落在 settings.toml", () => {
     await app.dispose();
     // 覆盖之后文件重新可读（坏内容不残留）。
     const third = await boot(root);
-    expect(third.get(SettingDefault).snapshot()).toEqual({ "llm-deepseek": { model: "recovered" } });
+    expect(third.get(SettingDefault).snapshot()).toEqual({
+      "llm-deepseek": { model: "recovered" },
+    });
   });
 });

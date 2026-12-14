@@ -9,4 +9,3 @@ export abstract class SubagentModelSelection {
   abstract allowedRoutes(): AllowedModelRoute[] | undefined;
   abstract defaultRoute(): AllowedModelRoute | undefined;
 }
-

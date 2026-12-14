@@ -69,7 +69,11 @@ interface TeamToggle {
  * @returns `setEnabled` 可调用时为 `true`。
  */
 function isTeamToggle(value: unknown): value is TeamToggle {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "setEnabled") === "function";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "setEnabled") === "function"
+  );
 }
 
 /** 运行环境替身：数据根就是本文件的临时目录。 */

@@ -143,8 +143,7 @@ export function settingRow<T extends new (...args: any[]) => object>(Base: T): T
       const rowConfig = rowConfigOf(this);
       // **深合并而不是浅合并**：用户层只剩差异，浅合并会把 `providers` 这类整段换掉——装配层配好、
       // 用户没碰过的 provider 会从**运行期**消失（设置页里还在，模型实际不可用）。
-      const config =
-        isSettingDocument(persisted) ? mergeTree(rowConfig, persisted) : rowConfig;
+      const config = isSettingDocument(persisted) ? mergeTree(rowConfig, persisted) : rowConfig;
       await mountOf(this).call(this, ctx, config, this.settingDeps());
       if (options?.config !== undefined) {
         // 注册**活 schema** + **行 config**（装配层）：设置页的视图按「schema 默认 → base → 用户层」

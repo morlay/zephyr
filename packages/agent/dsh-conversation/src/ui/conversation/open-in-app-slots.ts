@@ -9,7 +9,14 @@
 import * as UiOpenInAppPlugin from "@deepseek-ai/dsh-client-ui-open-in-app/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { ContextMenusClient, LayoutClient, Locale, RemoteClient, ShortcutsClient, Slots } from "@morlay/zephyr-app/ui";
+import {
+  ContextMenusClient,
+  LayoutClient,
+  Locale,
+  RemoteClient,
+  ShortcutsClient,
+  Slots,
+} from "@morlay/zephyr-app/ui";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { desktopFilesGroupName, workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/contract";

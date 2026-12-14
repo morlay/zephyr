@@ -29,7 +29,6 @@ function singleGeneration(): Pick<ClientConnection["generation"], "getSnapshot" 
   };
 }
 
-
 /**
  * 把一次调用结果转发出去：逐帧面（异步迭代器）原样给，一元结果包成上游要的 `RemoteResult`。
  * @param outcome - 成员调用返回的 Promise 或值。
@@ -73,11 +72,11 @@ export class LiveSessionRemotes implements SessionRemotes {
    * 于是 `session/follow` 永远停在 `loading`——事件窗口与投影都收不到帧。
    */
   get $stream(): SessionRemotes["$stream"] {
-    return (<Item>(options: RemoteStreamOptions<Item>) =>
+    return <Item>(options: RemoteStreamOptions<Item>) =>
       new RemoteStream<Item>(
         { generation: this.connectionOf()?.generation ?? singleGeneration() },
         options,
-      ));
+      );
   }
 
   /**
@@ -95,20 +94,21 @@ export class LiveSessionRemotes implements SessionRemotes {
       );
     }
     // target 是空对象：`get` / `has` 全被下面两个陷阱接住，不会被读。
-    const proxy: object = new Proxy({}, {
-      get: (_target, property) => {
-        const value: unknown = Reflect.get(face, property);
-        // 流式方法与一元方法都原样转发：封装在 face 上（`RemoteResult`），再包一层就是两层。
-        if (typeof value !== "function") return value;
-        return (...args: never[]): unknown => value.apply(face, args);
+    const proxy: object = new Proxy(
+      {},
+      {
+        get: (_target, property) => {
+          const value: unknown = Reflect.get(face, property);
+          // 流式方法与一元方法都原样转发：封装在 face 上（`RemoteResult`），再包一层就是两层。
+          if (typeof value !== "function") return value;
+          return (...args: never[]): unknown => value.apply(face, args);
+        },
+        has: (_target, property) => Reflect.has(face, property),
       },
-      has: (_target, property) => Reflect.has(face, property),
-    });
+    );
     // 锚是这一组的一元方法（`ClientSessions` 构造后就拉目录用的那个）：它答得出，说明面接上了。
     if (!isForwardedFace<SessionRemotes["session"]>(proxy, "list")) {
-      throw new Error(
-        "remote.session 面没接上：缺 `list`——装配顺序或端点契约变了？",
-      );
+      throw new Error("remote.session 面没接上：缺 `list`——装配顺序或端点契约变了？");
     }
     return proxy;
   }
@@ -144,25 +144,26 @@ export class LiveSessionRemotes implements SessionRemotes {
   /** `subagents` namespace（走 `RemoteClient`）：每次读成员才解析（`$mount` 之前不读）。 */
   get subagents(): SessionRemotes["subagents"] {
     // 同上：外层是代理（`proxy`），内层读到的上游面是 `face`。
-    const proxy: object = new Proxy({}, {
-      get: (_target, property) => {
-        const face = this.rawOf("subagents");
-        if (face === undefined) {
-          throw new Error(
-            'remote.subagents is not mounted yet; await whenNamespace("subagents") first',
-          );
-        }
-        const value: unknown = Reflect.get(face, property);
-        if (typeof value !== "function") return value;
-        return (...args: never[]): unknown => forwarded(value.apply(face, args));
+    const proxy: object = new Proxy(
+      {},
+      {
+        get: (_target, property) => {
+          const face = this.rawOf("subagents");
+          if (face === undefined) {
+            throw new Error(
+              'remote.subagents is not mounted yet; await whenNamespace("subagents") first',
+            );
+          }
+          const value: unknown = Reflect.get(face, property);
+          if (typeof value !== "function") return value;
+          return (...args: never[]): unknown => forwarded(value.apply(face, args));
+        },
+        has: (_target, property) => Reflect.has(this.rawOf("subagents") ?? {}, property),
       },
-      has: (_target, property) => Reflect.has(this.rawOf("subagents") ?? {}, property),
-    });
+    );
     // 锚是这一组的上行方法：`has` 陷阱只看真实 namespace 面认不认得这个名字（未挂载时是 false，不抛）。
     if (!isForwardedFace<SessionRemotes["subagents"]>(proxy, "prompt")) {
-      throw new Error(
-        "remote.subagents 面没接上：`$mount` 还没跑？先把这一组挂上再读它",
-      );
+      throw new Error("remote.subagents 面没接上：`$mount` 还没跑？先把这一组挂上再读它");
     }
     return proxy;
   }

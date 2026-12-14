@@ -10,4 +10,3 @@ export abstract class DirectoryPickerController {
   abstract list(path: string | undefined, signal: AbortSignal): Promise<DirectoryListing>;
   abstract createDirectory(path: string, name: string): Promise<string>;
 }
-

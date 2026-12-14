@@ -9,4 +9,3 @@ export abstract class WebTerminalsClient {
   /** 上游 ClientTerminals 的实例（要有人 `new` 出来）。 */
   abstract readonly terminals: ClientTerminals;
 }
-

@@ -173,8 +173,7 @@ interface UploadValueWire {
 function uploadValueOf(value: unknown): UploadValueWire | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   if (!("receiptId" in value) || typeof value.receiptId !== "string") return undefined;
-  if (!("file" in value) || typeof value.file !== "object" || value.file === null)
-    return undefined;
+  if (!("file" in value) || typeof value.file !== "object" || value.file === null) return undefined;
   const file = value.file;
   if (!("attachmentId" in file) || typeof file.attachmentId !== "string") return undefined;
   return { receiptId: value.receiptId, file: { attachmentId: file.attachmentId } };

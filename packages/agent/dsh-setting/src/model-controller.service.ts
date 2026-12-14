@@ -57,12 +57,15 @@ function faceNamed(ctx: Context, name: string): unknown {
  * @returns 读任何成员都会抛的占位面。
  */
 function absentFace(name: string): object {
-  return new Proxy({}, {
-    get() {
-      throw new Error(
-        `models：装配面没有 \`${name}\`——上游 ModelController 按名字读它（static inject 声明了 ` +
-          "`llm` / `agentDefaultModel`）。要让模型选择器列出模型，把提供它的装配段排在 `provideSetting()` 之前。",
-      );
+  return new Proxy(
+    {},
+    {
+      get() {
+        throw new Error(
+          `models：装配面没有 \`${name}\`——上游 ModelController 按名字读它（static inject 声明了 ` +
+            "`llm` / `agentDefaultModel`）。要让模型选择器列出模型，把提供它的装配段排在 `provideSetting()` 之前。",
+        );
+      },
     },
-  });
+  );
 }

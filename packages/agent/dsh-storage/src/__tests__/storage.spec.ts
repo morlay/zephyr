@@ -15,7 +15,11 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // 上游那个类是 `instanceof` 的对照物：它挂在 hub 的 `domain` 面上，契约面（那一行）转发给它。
-import { defineDomain, domainTable, DomainFacility as DomainFacilityImpl } from "@deepseek-ai/dsh-storage-domain";
+import {
+  defineDomain,
+  domainTable,
+  DomainFacility as DomainFacilityImpl,
+} from "@deepseek-ai/dsh-storage-domain";
 import * as StorageJsonPlugin from "@deepseek-ai/dsh-storage-json";
 import { bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";

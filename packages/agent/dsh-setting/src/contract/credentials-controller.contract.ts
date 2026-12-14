@@ -10,4 +10,3 @@ export abstract class CredentialsController {
   abstract set(ref: string, value: string): Promise<void>;
   abstract unset(ref: string): Promise<void>;
 }
-

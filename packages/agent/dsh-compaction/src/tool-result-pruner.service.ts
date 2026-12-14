@@ -7,7 +7,10 @@ import { TokenMeter } from "@morlay/dsh-session/contract";
 
 @Injectable()
 // 行类名带 `Default`：契约类占着 `ToolResultPruner` 这个名字（同名两处转出＝TS2308）。
-export class ToolResultPrunerDefault extends fromCordis(ToolResultPruner, UpstreamToolResultPruner) {
+export class ToolResultPrunerDefault extends fromCordis(
+  ToolResultPruner,
+  UpstreamToolResultPruner,
+) {
   tokenMeter = inject(TokenMeter);
 
   override async onInit(ctx: Context): Promise<void> {
