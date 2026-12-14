@@ -83,9 +83,7 @@ export function SessionModeSeat({
   const [error, setError] = useState<string | null>(null);
 
   // 两个会话事实都读投影（与服务端拒绝切换读同一份事实）：现在选的是哪个模式、还能不能换。
-  const selected = readSessions((snapshot) =>
-    projectionTextOf(snapshot, sessionId, "sessionMode"),
-  );
+  const selected = readSessions((snapshot) => projectionTextOf(snapshot, sessionId, "sessionMode"));
   const editable = readSessions((snapshot) =>
     projectionFlagOf(snapshot, sessionId, "sessionModeEditable"),
   );

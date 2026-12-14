@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "agent 的浏览器/桌面使用能力（MCP 客户端行）：把 agent-browser 与 agent-desktop 接进工具面。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent-ex/agent-use"
+  },
   "files": [
     "dist",
     "src",
@@ -29,17 +34,12 @@
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/zephyr": "workspace:^"
   },
-  "engines": {
-    "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent-ex/agent-use"
-  },
-  "peerDependencies": {},
   "devDependencies": {
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/zephyr": "workspace:^"
+  },
+  "peerDependencies": {},
+  "engines": {
+    "dsh": ">= 0.3.0-rc.1 < 0.3.1"
   }
 }

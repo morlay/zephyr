@@ -26,7 +26,8 @@ export const sessionModeProjection: UnitDefinition<string | null> = {
   key: "sessionMode",
   stateSchema: z.union([z.string(), z.null()]),
   init: (): string | null => null,
-  apply: (state: string | null, event: LoggedEvent): string | null => selectedModeOf(event) ?? state,
+  apply: (state: string | null, event: LoggedEvent): string | null =>
+    selectedModeOf(event) ?? state,
   wire: {
     viewSchema: z.union([z.string(), z.null()]),
     view: (state: string | null) => state,

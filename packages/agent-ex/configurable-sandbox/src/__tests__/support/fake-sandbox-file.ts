@@ -27,7 +27,8 @@ function recordingLoggerOf(app: App): RecordingLogger {
  * @returns 能不能当替身用。
  */
 function isRecordingLogger(value: unknown): value is RecordingLogger {
-  const warns = typeof value === "object" && value !== null ? Reflect.get(value, "warns") : undefined;
+  const warns =
+    typeof value === "object" && value !== null ? Reflect.get(value, "warns") : undefined;
   return Array.isArray(warns);
 }
 /**

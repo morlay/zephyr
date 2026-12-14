@@ -8,7 +8,7 @@
 import type { Context as CordisContext } from "@morlay/zephyr";
 import type { Agents, SystemPrompt } from "@morlay/dsh-agent/contract";
 // `createScope` 是包根上的**值**：这里只要它的类型，用 `typeof import(…)` 的纯类型写法取（不建运行期绑定）。
-type CreateScope = typeof import("@morlay/dsh-agent")["createScope"];
+type CreateScope = (typeof import("@morlay/dsh-agent"))["createScope"];
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import type { ContextAssembler } from "../../contract/context-assembler.contract.ts";
 import type { SessionMode } from "../../contract/session-mode.contract.ts";

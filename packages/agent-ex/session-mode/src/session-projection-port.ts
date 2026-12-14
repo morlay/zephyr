@@ -11,7 +11,11 @@
 // （`key` / `stateSchema` / `init` / `apply` / `wire.view` / `wire.viewSchema` / `stateVersion`），
 // 与类型表无关；键冲突与版本号仍由上游自己校验并抛。
 import type { SessionProjections } from "@morlay/dsh-session/contract";
-import type { ProjectionHandle, SessionHeader, SessionLogOffset } from "@morlay/dsh-session/contract";
+import type {
+  ProjectionHandle,
+  SessionHeader,
+  SessionLogOffset,
+} from "@morlay/dsh-session/contract";
 
 /** 一条会话事件在本包里的读面：类型 + 数据（数据由读的一方自己收窄）。 */
 export interface LoggedEvent {

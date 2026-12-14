@@ -3,59 +3,26 @@
 > 判断一个东西属不属于这一层，只问一句：**它是「同一个令牌的第二个实现」，还是「往既有装配面追加的一行」？**
 > 都不是 → 不属于这里：域语义归能力层（`packages/agent/`），装不装归装配层（`apps/`）。
 
-本层只做两件事：用同一令牌换掉默认实现，或往既有槽位与工具注册表追加行。**契约、默认实现、装配顺序、装不装的开关都不归这里。**
-**改动先在评审里说清「改哪个包 / 换掉谁 / 谁受影响」再动代码** —— 换错令牌不报错，只是装配面装了两份，或消费方拿到空壳。
+## 去哪读
 
-## 三条红线
+1. 本层的红线与判据：本文，唯一权威；别处不重复。
+2. 记录树里各放什么：[本层的记录](./.agents/)。
+3. 边界原文（四个扩展各拥有 / 不拥有什么、依赖箭头朝哪边）：[扩展层设计](./.agents/designs/20261113-扩展层.md)。
+4. 包级事实：`session-rdb`（[词表](./session-rdb/.agents/GLOSSARY.md)、[门面](./session-rdb/README.md)）· [session-mode](./session-mode/.agents/) · [可配置沙箱](./configurable-sandbox/.agents/)；`agent-use`（[门面](./agent-use/README.md)，只有实现，不立记录树）。
+5. 格式（命名、篇幅、语气、编号与表格、引用）：根 [文档格式](../../.agents/standards/RECORD_FORMAT.md)。
 
-**① 不新增契约。** 只实现能力层已有的令牌，或往既有槽位追加行。要加方法 / 字段 / 服务名时先问：
-**能力层有没有这个令牌？** 没有就不在这一层造。
+## 谁负责
 
-**② 运行期零上游 import。** 上游基类与上游行一律经能力层的出口取（`@morlay/dsh-*/contract` 这类面）。
-现状两处**具名例外**（判据 ② 与 ADR），只降不升。
+1. `packages/agent-ex/**` 是一个域，本份 `AGENTS.md` 是它唯一的 owner 面：跨包的红线与判据只写在这里。
+2. 包内怎么做归各包 `.agents/`，门面与用法归各包 `README.md`。
+3. 不归这里的四件事：契约与默认实现归能力层（`packages/agent/`），装配顺序与装不装归装配层（`apps/`），bundle 声明归 bundle 层（`packages/dsh-bundle/`），机制归框架层（`packages/zephyr/`）。跨域只报不改。
 
-**③ 装不装由装配层的清单决定。** 扩展里不写「我该不该被装」的开关（`enabled`、环境变量、工作区配置读点）；
-装、剔、换哪个实现只出现在 `apps/**` 的清单里，且替换与剔除成对。
+## 红线与判据
 
-## 判据（可执行的那部分）
-
-**① 入口纪律 + 扩展之间零依赖**（只许 `contract` / `testing` / `endpoint`，浏览器半多一个 `ui`）：
-
-```sh
-just audit     # 看「扩展边界」这一项，必须 ✓
-```
-
-**② 上游 import 只降不升**（当前基线 2 处**具名例外**，理由与销账条件见
-[ADR](./session-rdb/.agents/adrs/20261127-上游import的两处具名例外.md)）：
-
-```sh
-pnpm exec vitest run packages/agent-ex/session-rdb/src/__tests__/boundaries.spec.ts
-# 命中的必须恰好这两行，出现第三处即红线：
-#   ① session-rdb/src/ui/session-editor/session-editor.store.ts   草稿交接沿用上游草稿位
-#   ② session-rdb/src/ui/session-editor/user-message-actions.tsx  复用上游动作行的 extraActions 口
-# 旧的 rg 口径 -g '*.ts' 漏掉 .tsx（第 ② 处就是这么漏的）；这条用例同时覆盖 *.ts 与 *.tsx。
-```
-
-**③ 不认识上层**（装配层与 bundle 层依赖本层，反向即错）：
-
-```sh
-rg -n 'from "@morlay/(dsh-bundle|better-session|dsh-session-mode-profile|dsh-configurable-sandbox-profile|dsh-agent-use-profile)' packages/agent-ex -g '*.{ts,tsx}'
-# 必须零命中
-```
-
-**④ 替换与剔除成对**（同一令牌注册两次直接抛，或消费方拿到空壳）：
-
-```sh
-rg -n 'without\(' apps/zephyr-custom/src -g '*.ts'
-# 逐行核：每个 without(X) 都能说出替的是哪个扩展；每个替换实现也能指出它的 without。
-```
-
-**⑤ 层回归**：`pnpm exec vitest run packages/agent-ex` + `just lint`。
-
-## 记录
-
-本层记录在[本层的记录树](./.agents/)；边界原文是[扩展层设计](./.agents/designs/20261113-扩展层.md)
-（四个扩展各拥有 / 不拥有什么、依赖箭头朝哪边）。包级记录：[session-rdb 的记录](./session-rdb/.agents/)
-（`GLOSSARY.md` 定义编辑语义）· [session-mode 的记录](./session-mode/.agents/) ·
-[可配置沙箱的记录](./configurable-sandbox/.agents/)；`agent-use` 只有实现，不立记录树。
-记录格式与 home 规则见[仓库根规则](../../AGENTS.md)，这里不重复。
+1. **必须** 不新增契约：只实现能力层已有的令牌，或往既有槽位追加行。挂不上判据（要读代码判「能力层有没有这个令牌」），评审人工 —— 评审里先说清「改哪个包 / 换掉谁 / 谁受影响」。
+2. **必须** 运行期零上游 import：上游基类与上游行经能力层的出口取（`@morlay/dsh-*/contract` 这类面）。判据：`pnpm exec vitest run packages/agent-ex/session-rdb/src/__tests__/boundaries.spec.ts`，命中必须恰好一行（[具名例外](./session-rdb/.agents/adrs/20261214-上游import的唯一具名例外.md)，只降不升），出现第二处即红。
+3. **必须** 扩展之间零依赖，子路径入口只许 `contract` / `testing` / `endpoint`（浏览器半多一个 `ui`；包根不受这条限制）：`just audit` 的「扩展边界」必须 ✓。
+4. **必须** 不认识上层（装配层与 bundle 层依赖本层，反向即错）：`rg -n 'from "@morlay/(dsh-bundle|better-session|dsh-session-mode-profile|dsh-configurable-sandbox-profile|dsh-agent-use-profile)' packages/agent-ex -g '*.{ts,tsx}'` 必须零命中。
+5. **必须** 替换与剔除成对（同一令牌注册两次直接抛，或消费方拿到空壳）：`rg -n 'without\(' apps/zephyr-custom/src -g '*.ts'`，逐行核每个 `without(X)` 都说得替的是哪一行（扩展，或它顶掉的能力层默认实现）。
+6. **必须** 层回归：`pnpm exec vitest run packages/agent-ex` + `just lint`；两个包再各跑一遍**入口 spec**（都经包根出口装配）：
+   `pnpm exec vitest run packages/agent-ex/agent-use/src/__tests__/agent-use.spec.ts`、`pnpm exec vitest run packages/agent-ex/session-mode/src/__tests__/assembly.spec.ts`。
