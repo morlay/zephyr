@@ -140,8 +140,7 @@ export async function runOfflineMigrations(
   database: Database,
   migrations: readonly Migration[] | MigrationRegistry,
 ): Promise<readonly string[]> {
-  const list =
-    migrations instanceof MigrationRegistry ? migrations.list() : [...migrations];
+  const list = migrations instanceof MigrationRegistry ? migrations.list() : [...migrations];
   const executed: string[] = [];
   for (const migration of list) {
     if (migration.offline !== true) continue;

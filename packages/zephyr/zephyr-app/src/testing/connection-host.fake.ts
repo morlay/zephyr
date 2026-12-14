@@ -2,7 +2,10 @@
 //
 // 装配里装真 `provideConnection()` 要 `webServer` / `credentials` 一整套；只验"某行把路由登记进宿主"
 // 的 spec 用它就够了（这也是上游 `fileUploads` 构造期唯一用到的宿主面）。
-import type { ConnectionFetchRoute, ConnectionTrustRequest } from "@deepseek-ai/dsh-client-connection";
+import type {
+  ConnectionFetchRoute,
+  ConnectionTrustRequest,
+} from "@deepseek-ai/dsh-client-connection";
 import { Injectable } from "@morlay/zephyr";
 import { Connection } from "@morlay/zephyr-app/contract";
 

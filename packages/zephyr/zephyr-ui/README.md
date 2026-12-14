@@ -1,89 +1,50 @@
 # @morlay/zephyr-ui
 
-对话 UI 与设置页共用的**基础面**：上游官方组件的统一出口（`Button` / `Menu` / `Input` / `Modal` / `Switch` /
-`SettingsForm` / 图标 …）、布局原语（`Stack` / `Row` / `Text`）、这套界面自有的控件（字段行 / 可搜索选择器 /
-标签输入 / 图标按钮 …）、按 schema 生成配置页的模型与组件，以及引用解析与渲染（host 与 client 共用同一份源码）。
+对话 UI 与设置页共用的**基础面**：上游官方组件的统一出口（`Button` / `Menu` / `Input` / `Modal` / `Switch` / `SettingsForm` / 图标 …）、
+布局原语（`Stack` / `Row` / `Text`）、自有控件（字段行 / 可搜索选择器 / 标签输入 / 图标按钮 …），以及按 schema 生成配置页的模型与组件。
 
-它是**普通库，不是装配行**：没有装配清单，装载幂等（见
-[ADR 基础面暂时内联而不是装配行](./.agents/adrs/20261001-暂时内联而不是装配行.md)）。样式与控件的写法约束见
-[规范 how-to-write](./.agents/standards/how-to-write.md)；schema 表单与字段槽的机制见
-[设计 按 schema 自动生成行配置表单与字段槽注入](./.agents/designs/20260924-schema自动生成行配置表单与字段槽注入.md)。
+## 安装
 
-## 出口
-
-| 出口          | 是什么                                                                                 |
-| ------------- | -------------------------------------------------------------------------------------- |
-| `.`           | 浏览器组件库：官方组件转出 + 布局原语 + 控件 + 设置表单原语 + schema 表单面 + 引用渲染 |
-| `./client`    | 同一份浏览器面（`src/client/index.ts`）：面出口，与 `.` 同源                            |
-| `./testing`   | 测试入口：`@morlay/zephyr-ui/testing`                                                  |
-
-引用解析的纯函数（`findReferences` / `parseReferenceToken`）与渲染件都住在这一面，**没有单独的 `./reference` 出口**：
-包根不许跨面转出（`zephyr-faces/cross-face-reexport`）。host 侧真要用那几个纯函数时，正确做法是把它们挪进共享面再按面开口（取舍见 [ADR](./.agents/adrs/20261208-开client出口与收起reference面.md)）。
-
-## 用法
-
-```ts
-import { IconButton, SearchSelect, SettingsFieldRow, TagInput } from "@morlay/zephyr-ui";
+```sh
+pnpm add @morlay/zephyr-ui react react-dom
 ```
 
-业务页面组设置面时，控件与字段摆位都从这里取：
+## 快速上手
 
 ```tsx
+import { SettingsFieldRow, TagInput } from "@morlay/zephyr-ui";
+
 <SettingsFieldRow label="允许的工具" hint="留空 = 不限制" divider layout="inline">
-  <TagInput
-    value={tools}
-    onChange={setTools}
-    placeholder="加一个后回车，或粘贴一串"
-    label="允许的工具"
-  />
-</SettingsFieldRow>
+  <TagInput value={tools} onChange={setTools} label="允许的工具" />
+</SettingsFieldRow>;
 ```
 
-按 schema 生成的配置页：插件侧只标 `.volatile()`，页面由本包的 `SchemaFormController` + `SchemaForm` 画出来。
+按 schema 生成的配置页：插件侧只标 `.volatile()`，页面由 `SchemaFormController`（一行 schema → 页面读数与动作）+ `SchemaForm` 画出来。
 
 ```ts
-export const Config = z.object({
-  maxDepth: z.number().step(1).min(0).default(1).volatile(),
-});
+export const Config = z.object({ maxDepth: z.number().step(1).min(0).default(1).volatile() });
 ```
 
-装载（`apply`）：装上提示面、字典与字段槽 Factory，幂等。
+## 配置
 
-```ts
-import { apply } from "@morlay/zephyr-ui";
+1. **`.volatile()`**：标成可编辑字段，页面才会渲染它；`.default(...)` 给缺省值。
+2. **`schemaFormHintsOf(ctx)`**：按名读提示面，补候选键 / 候选值 / 字段文案。
+3. **`apply(ctx)`**：装上提示面、字典与字段槽 Factory，幂等，由消费方调用一次。
 
-apply(ctx);
-```
+## 对外入口
 
-页面本身由 `SchemaFormController`（一行 schema → 页面读数与动作）与 Factory `settings.schema-form.form`
-（渲染体，经 `renderFactorySlot` 取）组合出来。
+1. **`.`**：浏览器组件库：官方组件转出 + 布局原语 + 控件 + 设置表单原语 + schema 表单面 + 引用渲染。
+2. **`./client`**：与包根同源的浏览器面出口。
+3. **`./testing`**：测试入口（渲染 fixture 等）。
+4. **`./brand-font.css`**：品牌字体样式。
 
-想给某个字段换控件或只改文案：注册 chain 槽 `settings.schema-form.field`，在 `select` 里认领字段。
+## 兼容性与要求
 
-```tsx
-import { SchemaFieldDefault, type SchemaFieldComponentProps } from "@morlay/zephyr-ui";
+1. `react` / `react-dom` 与上游 `@deepseek-ai/dsh-client-*` 是 peer，在产物里都是裸说明符。
+2. 普通库，不是装配行：`apply` 由内联它的那一行在 `onInit` 里调。
 
-ctx.slots.inject("settings.schema-form.field", () =>
-  ctx.slots.register(
-    {
-      name: "settings.schema-form.field",
-      select: (field) => (claim(field) ? { label: "服务商" } : null),
-    },
-    function ProviderField(field: SchemaFieldComponentProps<{ label: string }>) {
-      return <SchemaFieldDefault owner={{ ...field, ...field.matched }} />;
-    },
-  ),
-);
-```
+## 深入
 
-业务要往页面补候选键 / 候选值 / 字段文案：按名读 `schemaFormHintsOf(ctx)`（面见 `SchemaFormHintsFace`）。
-**不能用 `inject(SchemaFormHints)`**：这份服务是 `apply` 在运行期挂的，装配清单里没有它的条目，装配期的覆盖检查
-会直接拒绝——判据见 `src/client/__tests__/hints-injection.spec.ts`。
+- schema 表单与字段槽的机制：[按 schema 自动生成行配置表单与字段槽注入](./.agents/designs/20260924-schema自动生成行配置表单与字段槽注入.md)
 
-## 装配
-
-**不是装配行**：没有 `provide([...])` 清单、没有 `cordis.patch.yml`、不写 `dsh.bundle`。`apply(ctx)` 由消费方调用一次；
-多份副本各自带一份代码，靠根 store 上的提示面服务判重。
-
-行配置入口（哪个 bundle 的哪一行在哪儿打开配置页）**不属于本包**：那需要读 `plugin-manager` 的 bundle 行清单，
-本仓库不接这一面。
+维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

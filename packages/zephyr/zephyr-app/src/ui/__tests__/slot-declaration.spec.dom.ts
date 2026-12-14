@@ -82,8 +82,6 @@ describe("位置声明与 inject 注册", () => {
     if (!(logged instanceof RecordingLogger)) throw new Error("[spec] 日志替身没装上");
     const mounted = await mountRow(ctxOfApp(app), Waiting);
     await mounted.dispose();
-    expect(logged.warns).toEqual([
-      expect.stringContaining('位置 "sidebar.workspaces" 从未被声明'),
-    ]);
+    expect(logged.warns).toEqual([expect.stringContaining('位置 "sidebar.workspaces" 从未被声明')]);
   });
 });

@@ -14,7 +14,13 @@
 //    而**一旦**两边都有（把上游实例硬塞进表），表的优先级会让上游那一份永远轮不到（`MuxServer.open` 先查表）。
 //
 // 结论见 `.agents/designs/20261206-remote组的一个声明面与一个消费入口.md` 的「结论 2」。
-import { bootstrapApplication, configure, Injectable, type Context, type ProviderEntry } from "@morlay/zephyr";
+import {
+  bootstrapApplication,
+  configure,
+  Injectable,
+  type Context,
+  type ProviderEntry,
+} from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -87,13 +93,17 @@ const FAKE_UPSTREAM_PLUGIN = {
       }),
       configurable: true,
     });
-    Object.defineProperty(Object.getPrototypeOf(UPSTREAM_INSTANCE), "@deepseek-ai/dsh-typert-protocol/remote-methods", {
-      value: Object.freeze({
-        version: 1,
-        methods: Object.freeze([{ method: "close", invocation: { kind: "direct" } }]),
-      }),
-      configurable: true,
-    });
+    Object.defineProperty(
+      Object.getPrototypeOf(UPSTREAM_INSTANCE),
+      "@deepseek-ai/dsh-typert-protocol/remote-methods",
+      {
+        value: Object.freeze({
+          version: 1,
+          methods: Object.freeze([{ method: "close", invocation: { kind: "direct" } }]),
+        }),
+        configurable: true,
+      },
+    );
     ctx.provide("terminalController", UPSTREAM_INSTANCE);
   },
 };
@@ -212,9 +222,9 @@ describe("上游组成的适配行与入口服务", { timeout: 20_000 }, () => {
     await expect(handlers.invoke("probePlain/ping", {})).resolves.toBe("pong");
     // 适配行：不在表里，调用是「没有实现」，上游一次都没被调。
     expect(handlers.has("probeAdapted/close"), "适配行的端点不该进我们的表").toBe(false);
-    await expect(handlers.invoke("probeAdapted/close", { agentId: "a1", id: "t1" })).rejects.toThrow(
-      "没有实现",
-    );
+    await expect(
+      handlers.invoke("probeAdapted/close", { agentId: "a1", id: "t1" }),
+    ).rejects.toThrow("没有实现");
     expect(UPSTREAM_CALLS, "上游一次都不该被调到").toEqual([]);
     // 机制两层，都是装配器既有语义、不是这一行的选择：
     // 1. **适配行实例自己不进 store**：`bootstrap.ts` 第一阶段对适配行（`kAdapted`）跳过 reflect.provide
@@ -230,9 +240,7 @@ describe("上游组成的适配行与入口服务", { timeout: 20_000 }, () => {
     const upstreamCtor = propertyOf(upstream?.[1], "constructor");
     expect(isRemoteGroupHost(upstreamCtor), "上游实例的构造面不带宿主标记").toBe(false);
     // 反过来：把上游实例硬塞给 `registerRemoteGroup` 也不会成立——它连组名都取不到。
-    expect(() => registerRemoteGroup(handlers, UPSTREAM_INSTANCE)).toThrow(
-      "没有 @RemoteGroup",
-    );
+    expect(() => registerRemoteGroup(handlers, UPSTREAM_INSTANCE)).toThrow("没有 @RemoteGroup");
   });
 
   test("② 硬当宿主用，wire 形状不对：上游要 `Agent` 面，wire 上只有字符串 `agentId`", async () => {
@@ -241,9 +249,9 @@ describe("上游组成的适配行与入口服务", { timeout: 20_000 }, () => {
     UPSTREAM_CALLS.length = 0;
     const app = await boot({ adapted: false });
     const handlers = app.get(RemoteHandlers);
-    await expect(handlers.invoke("probeAdapted/close", { agentId: "a1", id: "t1" })).rejects.toThrow(
-      "Terminal attachment requires an Agent",
-    );
+    await expect(
+      handlers.invoke("probeAdapted/close", { agentId: "a1", id: "t1" }),
+    ).rejects.toThrow("Terminal attachment requires an Agent");
     expect(UPSTREAM_CALLS, "上游收到的是 wire 原文（字符串）").toEqual([["a1", "t1"]]);
   });
 

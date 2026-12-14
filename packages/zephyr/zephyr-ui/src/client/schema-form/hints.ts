@@ -103,7 +103,7 @@ function isSchemaFormHints(value: unknown): value is SchemaFormHints {
 }
 
 export function schemaFormHintsOf(ctx: Context): SchemaFormHints | undefined {
-  // 按名字读（例外见 `.agents/standards/how-to-write.md`「禁止按名字读服务」第 6 条：运行期自注册服务的探测）。
+  // 按名字读（例外见 `.agents/standards/HOW_TO_WRITE.md`「禁止按名字读服务」第 6 条：运行期自注册服务的探测）。
   const found = ctx[rootContextKey].reflect.get(SERVICE_NAME, false);
   return isSchemaFormHints(found) ? found : undefined;
 }

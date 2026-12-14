@@ -10,8 +10,7 @@ import { kProvider, providerOfPlugin, tokenMetaOf } from "./token.ts";
  * @returns 同一份清单（按 `L` 看）。
  */
 function appliedListOf<const L extends ProviderList>(value: ProviderList | L): L {
-  if (!isProviderListOf(value))
-    throw new TypeError("[zephyr] 应用 feature 之后清单不再是数组");
+  if (!isProviderListOf(value)) throw new TypeError("[zephyr] 应用 feature 之后清单不再是数组");
   return value;
 }
 

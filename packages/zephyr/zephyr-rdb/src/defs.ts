@@ -8,7 +8,6 @@ import type { Database } from "./database/types.ts";
 // 它的用途是**把大块字节放到堆外**（例如会话的 `f_data`），不是给业务当文本用。
 export type ColumnTypeName = "serial" | "integer" | "bigint" | "text" | "boolean" | "json" | "blob";
 
-
 // 一列的定义。
 export interface ColumnDef {
   type: ColumnTypeName;

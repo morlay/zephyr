@@ -44,7 +44,9 @@ function upstreamRemoteOf(value: unknown): {
 } {
   if (!isObjectLike(value) || typeof Reflect.get(value, "$mount") !== "function")
     throw new TypeError("[spec] 上游没有挂出 remote.$mount");
-  return { $mount: (contribution) => Reflect.apply(Reflect.get(value, "$mount"), value, [contribution]) };
+  return {
+    $mount: (contribution) => Reflect.apply(Reflect.get(value, "$mount"), value, [contribution]),
+  };
 }
 
 /** 起好的上游 `remote`。 */

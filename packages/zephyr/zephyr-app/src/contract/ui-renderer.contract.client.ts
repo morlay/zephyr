@@ -7,4 +7,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class UiRendererClient {
   abstract readonly mount: (container: HTMLElement) => () => void;
 }
-

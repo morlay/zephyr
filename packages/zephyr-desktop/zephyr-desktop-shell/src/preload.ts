@@ -17,7 +17,8 @@ function pickedPathOf(value: unknown): string | null {
   throw new TypeError(`[shell] directoryPick 回的不是路径（拿到 ${typeof value}）`);
 }
 contextBridge.exposeInMainWorld("__DSH_DIRECTORY_PICKER__", {
-  pick: async (): Promise<string | null> => pickedPathOf(await ipcRenderer.invoke(DESKTOP_IPC.directoryPick)),
+  pick: async (): Promise<string | null> =>
+    pickedPathOf(await ipcRenderer.invoke(DESKTOP_IPC.directoryPick)),
 });
 
 // `__DSH_STORAGE__`：storage 代理的落盘后端（同步面在页面侧，见 `@morlay/zephyr-app/ui` 的

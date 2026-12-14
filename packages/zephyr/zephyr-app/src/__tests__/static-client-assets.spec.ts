@@ -9,10 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import type {
-  ClientAssetsRequest,
-  ClientAssetsResponse,
-} from "@morlay/zephyr-app/contract";
+import type { ClientAssetsRequest, ClientAssetsResponse } from "@morlay/zephyr-app/contract";
 import { StaticClientAssets } from "../static-client-assets.service.ts";
 import { isRecord } from "@morlay/zephyr-app/contract";
 

@@ -17,7 +17,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { inject, Injectable } from "@morlay/zephyr";
-import { isLogger, isTracer, Logger, Tracer, type LogSeverity, type TaskSpan } from "@morlay/zephyr-log";
+import {
+  isLogger,
+  isTracer,
+  Logger,
+  Tracer,
+  type LogSeverity,
+  type TaskSpan,
+} from "@morlay/zephyr-log";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
 
 /** 响应体的一块（handler 直接写 res 时能给的那几种）。 */

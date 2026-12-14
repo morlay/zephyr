@@ -10,6 +10,10 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class RemoteAccessClient {
   abstract source(kind: TypertResourceKind, id: string, action: string): HostObservable<boolean>;
   abstract whenAccess(action: RemoteEndpoint, callback: () => AccessEffect): () => void;
-  abstract whenResourceAccess(kind: TypertResourceKind, id: string, action: RemoteEndpoint, callback: () => AccessEffect): () => void;
+  abstract whenResourceAccess(
+    kind: TypertResourceKind,
+    id: string,
+    action: RemoteEndpoint,
+    callback: () => AccessEffect,
+  ): () => void;
 }
-

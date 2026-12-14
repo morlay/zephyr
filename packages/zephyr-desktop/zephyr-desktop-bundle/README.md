@@ -1,9 +1,16 @@
 # @morlay/zephyr-desktop-bundle
 
-[`@morlay/zephyr-cli`](../../zephyr/zephyr-cli/README.md) 的桌面插件：往命令树里追加 `desktop dev` 与 `desktop bundle`，
-把工作区打成静态、无签名的桌面应用目录。壳是另一个包 [`@morlay/zephyr-desktop-shell`](../zephyr-desktop-shell/README.md)。
+[`@morlay/zephyr-cli`](../../zephyr/zephyr-cli/README.md) 的桌面插件：给 `zephyr` 加上 `desktop dev` 与 `desktop bundle` 两个子命令，把一个工作区打成静态、无签名的桌面应用目录。壳是另一个包 [`@morlay/zephyr-desktop-shell`](../zephyr-desktop-shell/README.md)。
 
-## 用法
+## 安装
+
+```sh
+pnpm add -D @morlay/zephyr-desktop-bundle
+```
+
+`electron` 与 `electron-builder` 是**可选 peer**：不装也能把插件装进工作区，真到跑桌面子命令时才提示缺哪一个。
+
+## 快速上手
 
 在工作区配置里内联展开（这就是「插件」的全部接线）：
 
@@ -22,62 +29,32 @@ export default {
 } satisfies ZephyrConfig;
 ```
 
-| 命令                    | 作用                                                             |
-| ----------------------- | ---------------------------------------------------------------- |
-| `zephyr desktop dev`    | 在 Electron 壳里跑工作区（开发形态）                             |
-| `zephyr desktop bundle` | 先构建（每次），再打一个应用目录；`--install` 再装进系统应用目录 |
+```sh
+zephyr desktop dev       # 在 Electron 壳里跑工作区
+zephyr desktop bundle    # 先构建，再打一个应用目录
+zephyr desktop bundle --install   # 打完装进系统应用目录
+```
 
-产物在 `<outputDir>/app/`（缺省 `target/<应用名>/app/`）：`asar` 打开、`*.node` 拆到 `app.asar.unpacked`，
-宿主的那一份（`bootstrap.mjs` + `client_modules/` + 闭包 + `src/`）整份复制进 `Resources/runtime`，
-桌面身份写一份 `Resources/desktop.json`。
-打包时还会写一个 `bootstrap.mjs`（`main` 的第一跳）：Finder 启动没有环境变量，而 `userData` 只能在 ready
-之前设——启动器在那一刻算出部署值交给壳。
+## 配置
 
-宿主的那一份**不在 electron-builder 的清单里**：打包之后由 `PackagerDefault` 装进 `Contents/Resources/runtime`——`client_modules/` 与 `src/`
-（`cp` 带 `verbatimSymlinks`：pnpm 的相对链原样保留，不会被解析成指向构建机的绝对路径）、`bootstrap.mjs` 与 `package.json`，闭包 `deploy` 到暂存目录再 `rename` 进来。
-它本来就是自包含的一份应用（`bootstrap.mjs` / `client_modules/` / 闭包 / `src/server.ts` / 清单），再 deploy 一次只会让两处产物分叉。
+- **`desktop.id`** _string_（必填）：反向域名，同时是应用根目录名（`<appData>/<desktop.id>`）。
+- **`desktop.name`** _string_（必填）：显示名，也是产品的 `productName`。
+- **`desktop.icon`** _string_：svg 或 png；给了就生成三平台图标，不给用 Electron 默认图标。
+- **`desktop.window`** _{ width, height, minWidth, minHeight }_：第一次启动的尺寸，之后由用户拖动决定。
 
-打完会跑一次**打包期冒烟**（`src/runtime-smoke.ts`）：`node_modules/@morlay/*` 的 symlink 允许（pnpm 的
-顶层本来就是相对链指进闭包内 `.pnpm`），但 realpath 必须落在 `Resources/runtime` 内——**逃逸的链接**才红；
-清单依赖（加壳与 loader 两项）必须能从闭包解析（只给子路径导出的包按清单存在性算「装好了」）；
-`bootstrap.mjs` 必须在闭包自己的 loader 下加载得起来。任一不成立直接抛 `CliError`（写进 `bundle.log`，含
-「链接 N 个、逃逸 M 个」）——不自包含的包装出来只会是「双击没反应」；这里不补装、不逐个实体化依赖。
+命令行参数：`desktop dev --user-data-dir <目录>` 分开多个工作区的浏览器 profile；`desktop bundle --install` 装进系统应用目录。
 
-## 桌面用户数据（`userDataDir`）
+## 对外入口
 
-Electron 的 `userData` 是浏览器 profile：页面存储、窗口状态、快捷键配置，以及粘住的页面端口
-`page-port`。它由**本包一处算出**，壳只 `app.setPath`：
+- **`.`**：`provideDesktopBundle()`（装配面）、`electronBuilderConfigOf()`（配置推导）、`Packager` / `PackagerDefault` / `PackResult`、三个命令类。
+- **`./testing`**：`FakePackager`——编排用例的替身。
 
-| 形态             | 默认值                                |
-| ---------------- | ------------------------------------- |
-| `desktop dev`    | `<appData>/<desktop.id>/dev/electron` |
-| bundle / preview | `<appData>/<desktop.id>/electron`     |
-| test             | 临时目录（用例自己给）                |
+## 兼容性与要求
 
-显式值优先：`--user-data-dir <目录>`（flag）> `ZEPHYR_DESKTOP_USER_DATA`（环境变量）> 上面的缺省值；
-不做按工作区哈希的自动隔离（多工作区并行就传 `--user-data-dir`）。它与**数据根**（宿主侧的会话、设置、
-凭证）是两份数据，删一边不该动另一边。
+- Node ≥ 24.11.0；`@morlay/zephyr-cli` 与 `@morlay/zephyr-desktop-shell` 跟随本仓发布线。
+- 产物是**不签名的应用目录**（`mac.identity: null`）：不产安装包、不带自动更新；宿主闭包里的 `.ts` 由 [`@morlay/dsh-oxc-node`](../../boot/dsh-oxc-node/README.md) 现场转译。
+- 桌面侧的浏览器数据（页面存储、窗口状态、快捷键）在 `<appData>/<desktop.id>/electron`，与宿主的数据根分开放；删一边不影响另一边。
 
-**dev 不与已安装应用共用 userData**：两边共用同一个目录就是一把单实例锁——`desktop dev` 刚起壳就会被判成
-「第二个实例」、聚焦已装应用的窗口后退出（表现是「启动就退出」，只有 `shell-log` 里一句「已有实例」）。
-所以显式值一旦指到 `<appData>/<desktop.id>/electron`，dev 会**忽略它、退回缺省**并打一行警告说明来源。
+## 深入
 
-## 页面端口（origin 就是页面存储的身份）
-
-`desktop dev` 把端口记在 `<userData>/page-port`，下次优先用它——origin 不变，页面存储才留得住：
-
-- 记住的端口空着 → 沿用；
-- 被**外部进程**占着 → **报错不换**，提示三条出口（关掉占用进程 / `--port <新端口>` / `--user-data-dir <目录>`）；自动换端口等于把页面存储另起一份；
-- 只有**第一次**与**记录损坏**才重新选并写回；
-- `--port` 显式值优先并写回（日志会说明「origin 已变，页面存储将另起」）。
-
-**不签名**：`mac.identity: null` 是配置事实（不是环境变量开关）——产物给自己/内测用，签名只会引入
-钥匙串与证书依赖。图标：配了 `desktop.icon`（svg / png）就由 `prepareIcons` 生成三平台图标（macOS 出 `.icns`，win / linux 用 512 png），没配就用 Electron 默认的。
-
-依赖：`electron` 与 `electron-builder` 都是**可选 peer**——不装也能装配，只是真到打包那一步会明确报缺。
-
-## 设计
-
-- [桌面两包：插件与壳](./.agents/designs/20261110-桌面两包与单进程壳.md)
-- [桌面功能面](./.agents/designs/20261114-desktop功能面.md)（能力矩阵、`userData` 目录契约、批次与判据）
-- [桌面术语表](./.agents/GLOSSARY.md)
+能力边界、`userData` 目录契约与验收口径见[设计 桌面功能面](./.agents/designs/20261114-desktop功能面.md)。

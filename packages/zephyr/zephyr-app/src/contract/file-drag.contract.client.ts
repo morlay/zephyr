@@ -10,4 +10,3 @@ export abstract class FileDragClient {
   abstract readonly actions: FileDragActions;
   abstract readonly read: FileDragService["read"];
 }
-

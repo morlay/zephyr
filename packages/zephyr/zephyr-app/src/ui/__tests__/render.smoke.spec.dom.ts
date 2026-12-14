@@ -44,7 +44,7 @@ describe("渲染冒烟（happy-dom）", () => {
     });
     let unmount: (() => void) | undefined;
     try {
-    expect(app.tryGet(LayoutClient), "LayoutClient 契约应由 layout 行提供").toBeDefined();
+      expect(app.tryGet(LayoutClient), "LayoutClient 契约应由 layout 行提供").toBeDefined();
       const slots = app.get(Slots);
       // `session` scope 与 root 标准源由业务行（`ui-session`）或兜底行提供：
       // 框架链只装渲染面，所以这条测试把兜底行一起装上（等价于「没有业务 UI 的最小装配」）。

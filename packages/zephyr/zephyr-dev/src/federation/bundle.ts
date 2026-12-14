@@ -30,13 +30,7 @@ import {
   fileInPackage,
   packageNameOf,
 } from "../internal/resolve.ts";
-import {
-  isRecord,
-  jsonFileOf,
-  propertyOf,
-  recordOf,
-  stringOf,
-} from "../shape.ts";
+import { isRecord, jsonFileOf, propertyOf, recordOf, stringOf } from "../shape.ts";
 
 /**
  * 缓存清单里的 `resolved`：三项字符串的元组数组（不是就给空数组）。
@@ -465,7 +459,9 @@ export async function resolvableVersionsOf(
   const names = new Set([
     ...Object.keys(stringRecordOf(propertyOf(manifest, "dependencies"))),
     ...Object.keys(stringRecordOf(propertyOf(manifest, "peerDependencies"))).filter(
-      (name) => propertyOf(peerMeta, name) === undefined || propertyOf(propertyOf(peerMeta, name), "optional") !== true,
+      (name) =>
+        propertyOf(peerMeta, name) === undefined ||
+        propertyOf(propertyOf(peerMeta, name), "optional") !== true,
     ),
   ]);
   for (const name of names) {

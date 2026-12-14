@@ -64,7 +64,11 @@ function responseOf(value: ResponseStub): ServerResponse {
  * @returns 同一个对象（按请求看）。
  * @throws 它不像请求。
  */
-function requestOf(value: { method: string; url: string; headers: Record<string, string> }): IncomingMessage {
+function requestOf(value: {
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+}): IncomingMessage {
   if (!isRequestStub(value)) throw new TypeError("[spec] 请求桩缺 method / url");
   return value;
 }

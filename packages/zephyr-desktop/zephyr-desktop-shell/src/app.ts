@@ -33,14 +33,7 @@ import {
 
 import { DESKTOP_IPC } from "./ipc.ts";
 import { senderIdOf } from "./ipc-owner.ts";
-import {
-  callableOf,
-  messageOf,
-  propertyOf,
-  recordOf,
-  stringArgOf,
-  stringOf,
-} from "./shape.ts";
+import { callableOf, messageOf, propertyOf, recordOf, stringArgOf, stringOf } from "./shape.ts";
 import { menuTemplateOf } from "./menu.ts";
 import { navigationPlanOf } from "./navigation.ts";
 import { inheritShellEnv, loginShellEnv } from "./shell-env.ts";
@@ -96,7 +89,7 @@ function isElectronLike(value: unknown): value is ElectronLike {
  * @throws 它不是 electron 模块。
  */
 function electronOf(value: unknown): ElectronLike {
-  if (!isElectronLike(value)) throw new TypeError("[shell] require(\"electron\") 不是主进程模块");
+  if (!isElectronLike(value)) throw new TypeError('[shell] require("electron") 不是主进程模块');
   return value;
 }
 
@@ -116,7 +109,8 @@ function isNavigationEvent(value: unknown): value is NavigationEvent {
  * @throws 它没有 `preventDefault`。
  */
 function navigationEventOf(value: unknown): NavigationEvent {
-  if (!isNavigationEvent(value)) throw new TypeError("[shell] will-navigate 事件没有 preventDefault");
+  if (!isNavigationEvent(value))
+    throw new TypeError("[shell] will-navigate 事件没有 preventDefault");
   return value;
 }
 
@@ -726,7 +720,9 @@ async function readDesktop(): Promise<ZephyrDesktopConfig | undefined> {
   const fromEnv = process.env.ZEPHYR_DESKTOP_DESKTOP;
   if (fromEnv !== undefined) return desktopConfigOf(JSON.parse(fromEnv));
   try {
-    return desktopConfigOf(JSON.parse(await readFile(join(resourcesPath(), "desktop.json"), "utf8")));
+    return desktopConfigOf(
+      JSON.parse(await readFile(join(resourcesPath(), "desktop.json"), "utf8")),
+    );
   } catch {
     return undefined;
   }

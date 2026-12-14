@@ -94,10 +94,7 @@ function timeOf(record: LogRecord): number {
  * @param resource - 这一批共同的 resource。
  * @returns 可 `JSON.stringify` 的对象。
  */
-export function jsonLineOf(
-  record: LogRecord,
-  resource: LogResource,
-): Record<string, unknown> {
+export function jsonLineOf(record: LogRecord, resource: LogResource): Record<string, unknown> {
   return {
     // 64 位整数在 JSON 里只能是字符串（OTLP 的约定）。
     timeUnixNano: (BigInt(timeOf(record)) * 1_000_000n).toString(),
@@ -165,7 +162,9 @@ export function textLineOf(record: LogRecord, tty: boolean): string {
   const head = tty ? `\u001b[${LEVEL_COLORS[record.severity]}m${label}\u001b[0m` : label;
   // 事件名与正文相同（`event()` 就是这么写的）时只显示一次，免得一行里出现两遍。
   const event =
-    record.eventName === undefined || record.eventName === record.body ? "" : `${record.eventName} `;
+    record.eventName === undefined || record.eventName === record.body
+      ? ""
+      : `${record.eventName} `;
   const attributes = Object.entries(attributesOf(record))
     .map(([key, value]) => `${key}=${textValueOf(value)}`)
     .join(" ");

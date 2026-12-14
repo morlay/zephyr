@@ -61,10 +61,9 @@ function clientOf(port: number) {
   const fetchOf: RemoteFetch = (input, init) =>
     fetch(`${origin}${new URL(String(input), origin).pathname}`, init);
   return muxTransport(
-    () =>
-      ({
-        openWebSocket: (path: string) => new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-      }),
+    () => ({
+      openWebSocket: (path: string) => new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
+    }),
     fetchOf,
   );
 }

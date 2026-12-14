@@ -150,7 +150,8 @@ function envelopeOf(value: unknown): RpcEnvelope {
  * @returns 结果。
  */
 function rpcResultOf(value: Record<string, unknown>): RpcResult {
-  if (value["ok"] === true) return { ok: true, ...("value" in value ? { value: value["value"] } : {}) };
+  if (value["ok"] === true)
+    return { ok: true, ...("value" in value ? { value: value["value"] } : {}) };
   const error = value["error"];
   const face = isRecord(error) ? error : {};
   return {
@@ -368,7 +369,11 @@ export function muxTransport(
             return;
           }
           if (value.type !== "waterfall") return;
-          if (value.event === undefined || value.eventId === undefined || value.agentId === undefined)
+          if (
+            value.event === undefined ||
+            value.eventId === undefined ||
+            value.agentId === undefined
+          )
             return;
           const handler = answerHandler;
           if (handler === undefined) return;

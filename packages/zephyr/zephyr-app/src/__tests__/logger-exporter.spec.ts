@@ -35,7 +35,9 @@ function messageOf(
 
 describe("日志出口：上游 printf 语义", () => {
   test("%s / %d 按上游 formatter 展开", () => {
-    expect(logTextOf(messageOf(["装配完成 %s，端口 %d", "ok", 3080]))).toBe("装配完成 ok，端口 3080");
+    expect(logTextOf(messageOf(["装配完成 %s，端口 %d", "ok", 3080]))).toBe(
+      "装配完成 ok，端口 3080",
+    );
   });
 
   test("%o 按上游口径 JSON 化（不是 util.inspect）", () => {
@@ -88,7 +90,10 @@ describe("日志出口：级别门槛与映射", () => {
     expect(logEntryOf(messageOf(["warn"], "warn")).severity).toBe("warn");
     expect(logEntryOf(messageOf(["info"], "info")).severity).toBe("info");
     expect(logEntryOf(messageOf(["debug"], "debug")).severity).toBe("debug");
-    expect(logEntryOf(messageOf(["x"], "info", "")).scope, "没有作用域就不写这一格").toBeUndefined();
+    expect(
+      logEntryOf(messageOf(["x"], "info", "")).scope,
+      "没有作用域就不写这一格",
+    ).toBeUndefined();
   });
 });
 
@@ -112,9 +117,10 @@ describe("日志出口：装配", () => {
       expect(parsed["severityText"]).toBe("INFO");
       const attributes = parsed["attributes"];
       const resource = parsed["resource"];
-      expect(isRecord(attributes) ? attributes["log.logger"] : undefined, "作用域落成 log.logger").toBeTypeOf(
-        "string",
-      );
+      expect(
+        isRecord(attributes) ? attributes["log.logger"] : undefined,
+        "作用域落成 log.logger",
+      ).toBeTypeOf("string");
       expect(isRecord(resource) ? resource["service.name"] : undefined).toBe("zephyr");
       const written = lines.length;
       await app.dispose();

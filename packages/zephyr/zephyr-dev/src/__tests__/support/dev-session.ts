@@ -44,9 +44,7 @@ interface DevSwitches {
  * @param mode - `devProviders` 的开关（形态与两半 HMR；缺省非打包、HMR 全开）。
  * @returns 行树与四个部署事实。
  */
-export async function mountDev(
-  mode: DevSwitches = {},
-): Promise<DevFixture> {
+export async function mountDev(mode: DevSwitches = {}): Promise<DevFixture> {
   const dataDir = await mkdtemp(join(tmpdir(), "zephyr-dev-start-"));
   // 紧跟着就登记清理：用例中途失败也不留（测试根目录在项目的 `.tmp/` 下）。
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));

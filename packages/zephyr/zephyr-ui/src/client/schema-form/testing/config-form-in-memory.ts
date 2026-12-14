@@ -48,7 +48,6 @@ function jsonValueOf(value: unknown): JsonValue {
   return value;
 }
 
-
 export class ConfigFormInMemory implements ConfigForm<Section> {
   // 每次保存发出的 path op（按保存顺序）。
   readonly writes: (readonly SettingsPathOpView[])[] = [];
@@ -99,10 +98,7 @@ export class ConfigFormInMemory implements ConfigForm<Section> {
     for (const op of ops) {
       const parent = op.path
         .slice(0, -1)
-        .reduce<unknown>(
-          (node, key) => (isRecord(node) ? node[key] : undefined),
-          value,
-        );
+        .reduce<unknown>((node, key) => (isRecord(node) ? node[key] : undefined), value);
       const leaf = op.path[op.path.length - 1] ?? "";
       if (Array.isArray(parent)) {
         if (op.op === "set") parent[Number(leaf)] = op.value;

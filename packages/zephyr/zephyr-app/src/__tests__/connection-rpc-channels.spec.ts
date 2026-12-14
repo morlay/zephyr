@@ -120,7 +120,11 @@ describe("shareRpcChannels", () => {
   test("通道已被别人占着（dsh 里上游 api gateway 先装了 `/api`）：不抛，只登记不认领", async () => {
     const { instance, physical } = connectionOf();
     // 先把通道占掉，模拟 dsh 的 web profile：上游 gateway 在自己的构造里 `intercept('/api')`。
-    instance.rpc.intercept("/api", () => true, async () => ({ ok: true, value: "上游" }));
+    instance.rpc.intercept(
+      "/api",
+      () => true,
+      async () => ({ ok: true, value: "上游" }),
+    );
     expect(physical, "上游那条是唯一的物理拦截器").toHaveLength(1);
 
     shareRpcChannels(instance, SILENT);
@@ -132,10 +136,14 @@ describe("shareRpcChannels", () => {
     // 抛出去就是「整个 bundle 起不来」；这里只登记，端点交给上游 gateway 按 SRC 标记认领。
     expect(physical, "不再装第二个物理拦截器").toHaveLength(1);
     // 再登记一次也不重试（否则每个端点各抛一次）。
-    const second = instance.rpc.intercept("/api", (endpoint) => endpoint === "ours/y", async () => ({
-      ok: true,
-      value: 2,
-    }));
+    const second = instance.rpc.intercept(
+      "/api",
+      (endpoint) => endpoint === "ours/y",
+      async () => ({
+        ok: true,
+        value: 2,
+      }),
+    );
     expect(physical).toHaveLength(1);
     await dispose();
     await second();

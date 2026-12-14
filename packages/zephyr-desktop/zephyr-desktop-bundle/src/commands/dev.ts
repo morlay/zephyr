@@ -268,7 +268,9 @@ function resolveElectron(): string {
     const executable = require("electron");
     // 二进制没下载完时，electron 的 index.js 会给出 `undefined`（或 `.js` 自身）——那会以 Node 身份跑。
     if (typeof executable !== "string") {
-      throw new CliError("electron 的可执行文件没解析出来：二进制可能没下载完（先 pnpm install）。");
+      throw new CliError(
+        "electron 的可执行文件没解析出来：二进制可能没下载完（先 pnpm install）。",
+      );
     }
     return executable;
   } catch (error) {

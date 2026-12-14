@@ -2,7 +2,13 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ObservableSnapshot } from "@deepseek-ai/dsh-client-store/src/client/contract.ts";
-import type { ContextMenuTarget, ContextMenuTargetMap, MenuContribution, MenuPoint, MenuResolution } from "@deepseek-ai/dsh-client-ui-context-menu/client";
+import type {
+  ContextMenuTarget,
+  ContextMenuTargetMap,
+  MenuContribution,
+  MenuPoint,
+  MenuResolution,
+} from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "contextMenus" })
@@ -10,16 +16,25 @@ export abstract class ContextMenusClient {
   abstract readonly active: ObservableSnapshot<ContextMenuTarget | null>;
   abstract readonly opener: ObservableSnapshot<string | null>;
   abstract readonly registeredKinds: ObservableSnapshot<readonly (keyof ContextMenuTargetMap)[]>;
-  abstract register<K extends keyof ContextMenuTargetMap>(contribution: MenuContribution<K>): () => void;
-  abstract open(target: ContextMenuTarget, point: MenuPoint, options?: {
-        readonly opener: string;
-    }): void;
+  abstract register<K extends keyof ContextMenuTargetMap>(
+    contribution: MenuContribution<K>,
+  ): () => void;
+  abstract open(
+    target: ContextMenuTarget,
+    point: MenuPoint,
+    options?: {
+      readonly opener: string;
+    },
+  ): void;
   abstract resolve(target: ContextMenuTarget): MenuResolution;
   abstract close(): void;
-  abstract notify(text: string, success?: boolean, action?: {
-        readonly label: string;
-        readonly run: () => void | Promise<void>;
-        readonly failureLabel: string;
-    }): void;
+  abstract notify(
+    text: string,
+    success?: boolean,
+    action?: {
+      readonly label: string;
+      readonly run: () => void | Promise<void>;
+      readonly failureLabel: string;
+    },
+  ): void;
 }
-

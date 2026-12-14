@@ -86,10 +86,7 @@ describe(
         // 注册必须真的落地（那是 inject face 能被撒出去的前提）。
         await vi.waitFor(
           () => {
-            expect(
-              slots.entries("conversation.input.left").length,
-              "视图必须注册进位置",
-            ).toBe(1);
+            expect(slots.entries("conversation.input.left").length, "视图必须注册进位置").toBe(1);
           },
           { timeout: 5_000, interval: 10 },
         );

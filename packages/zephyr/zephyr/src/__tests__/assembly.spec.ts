@@ -26,7 +26,11 @@ import { callableOf, isObjectLike } from "../compat/shape.ts";
 function provideOf(ctx: unknown): { provide(name: string, value: unknown): void } {
   const provideFn = isObjectLike(ctx) ? callableOf(ctx, "provide") : undefined;
   if (provideFn === undefined) throw new TypeError("[spec] 上游 ctx 没有 provide");
-  return { provide: (name: string, value: unknown): void => { provideFn(name, value); } };
+  return {
+    provide: (name: string, value: unknown): void => {
+      provideFn(name, value);
+    },
+  };
 }
 
 /**
@@ -204,9 +208,9 @@ describe("装配的最小闭环", () => {
     /** 没转换的上游插件。 */
     const raw = { name: "raw-upstream", apply: () => {} };
 
-    await expect(
-      bootstrapApplication({ providers: [uncheckedEntryOf(raw)] }),
-    ).rejects.toThrow(/fromCordis/);
+    await expect(bootstrapApplication({ providers: [uncheckedEntryOf(raw)] })).rejects.toThrow(
+      /fromCordis/,
+    );
   });
 
   test("`inject.optional` 缺失给 undefined，`inject.all` 按清单顺序聚合", async () => {

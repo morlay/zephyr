@@ -1,6 +1,6 @@
 # 如何验证
 
-通用部分（证据矩阵、测试落点、浏览器半的判据）在[根规范](../../../../../.agents/standards/how-to-verify.md)；这里只写本包特有的接缝与判据。
+通用部分（证据矩阵、测试落点、浏览器半的判据）在[根规范](../../../../../.agents/standards/HOW_TO_VERIFY.md)；这里只写本包特有的接缝与判据。
 
 命令：`pnpm exec vitest run packages/zephyr/zephyr-ui`（从仓库根）；产物面 `just build`。
 

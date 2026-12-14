@@ -2,7 +2,13 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ConnectionAuthentication } from "@deepseek-ai/dsh-client-connection/src/authentication.ts";
-import type { ConnectionFetchHandler, ConnectionTrustRequest, HostConnectionFetch, HostConnectionRpc, PeerAdmission } from "@deepseek-ai/dsh-client-connection/src/rpc.ts";
+import type {
+  ConnectionFetchHandler,
+  ConnectionTrustRequest,
+  HostConnectionFetch,
+  HostConnectionRpc,
+  PeerAdmission,
+} from "@deepseek-ai/dsh-client-connection/src/rpc.ts";
 import type { PeerScope, Principal } from "@deepseek-ai/dsh-typert-protocol/types";
 import { Injectable } from "@morlay/zephyr";
 
@@ -13,11 +19,10 @@ export abstract class Connection {
   abstract readonly fetch: HostConnectionFetch;
   abstract readonly browserPeer: PeerScope;
   abstract readonly allowsRemoteAuthorities: boolean;
-  abstract createSharedFetchHandler(channel: '/api'): ConnectionFetchHandler;
+  abstract createSharedFetchHandler(channel: "/api"): ConnectionFetchHandler;
   abstract admit(request: ConnectionTrustRequest): PeerAdmission;
   abstract createPeer(options: {
-        readonly principal: Principal;
-        readonly interactions?: 'answer' | 'none';
-    }): PeerScope;
+    readonly principal: Principal;
+    readonly interactions?: "answer" | "none";
+  }): PeerScope;
 }
-

@@ -31,9 +31,7 @@ export type Operand = ColumnRef | Value | ExprOperand;
 // （只看 `kind` 在不在不够：`kind` 得是这三种之一，否则 `operand` 会落到没有 `sql` 的分支上）。
 export function isOperand(candidate: unknown): candidate is Operand {
   if (typeof candidate !== "object" || candidate === null || !("kind" in candidate)) return false;
-  return (
-    candidate.kind === "column" || candidate.kind === "value" || candidate.kind === "expr"
-  );
+  return candidate.kind === "column" || candidate.kind === "value" || candidate.kind === "expr";
 }
 
 // 条件里可以直接写原始值（自动包成绑定参数）；`null` 走 IS NULL / IS NOT NULL。

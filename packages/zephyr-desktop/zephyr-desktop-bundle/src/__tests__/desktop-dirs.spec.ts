@@ -57,7 +57,9 @@ describe("dev 不与已安装应用共用 userData", () => {
   });
 
   test("dev 缺省值不共用；任意别的目录也不共用", () => {
-    const devDefault = userDataDirOf(appRootOf({ appDataHome, desktopId: DESKTOP_ID, form: "dev" }));
+    const devDefault = userDataDirOf(
+      appRootOf({ appDataHome, desktopId: DESKTOP_ID, form: "dev" }),
+    );
     expect(sharedUserDataOf(devDefault, packaged)).toBeUndefined();
     expect(sharedUserDataOf("/tmp/zephyr-dev-userdata", packaged)).toBeUndefined();
   });

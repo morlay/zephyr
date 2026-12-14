@@ -113,7 +113,9 @@ export function registerAtRuntime(
   if (typeof entry.name !== "string" || entry.name === "")
     throw new TypeError(`[slots] 位置名必须是非空字符串（拿到 ${typeof entry.name}）`);
   if (!isComponentLike(component))
-    throw new TypeError(`[slots] 位置 "${entry.name}" 的组件不是 React 认的组件类型（拿到 ${typeof component}）`);
+    throw new TypeError(
+      `[slots] 位置 "${entry.name}" 的组件不是 React 认的组件类型（拿到 ${typeof component}）`,
+    );
   return erasedFaceOf(slots).register(entry, component);
 }
 

@@ -11,6 +11,7 @@ export abstract class ConfigFormsClient {
   abstract readonly developerTools: DeveloperToolsPreference;
   abstract describe(): SettingsDescribeFace;
   abstract get<T>(entryId: string): ConfigForm<T>;
-  abstract whileServed(...args: Parameters<ConfigForms["whileServed"]>): ReturnType<ConfigForms["whileServed"]>;
+  abstract whileServed(
+    ...args: Parameters<ConfigForms["whileServed"]>
+  ): ReturnType<ConfigForms["whileServed"]>;
 }
-

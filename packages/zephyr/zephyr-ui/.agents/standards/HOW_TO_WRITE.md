@@ -1,6 +1,6 @@
 # 如何写
 
-通用部分（接缝、分层、包出口、代码约定）在[根规范](../../../../../.agents/standards/how-to-write.md)；这里只写本包（client 基础面）特有的约束。
+通用部分（接缝、分层、包出口、代码约定）在[根规范](../../../../../.agents/standards/HOW_TO_WRITE.md)；这里只写本包（client 基础面）特有的约束。
 
 ## 控件与样式
 
@@ -45,8 +45,8 @@
 
 | 来源                               | 例子                                                            | 备注                 |
 | ---------------------------------- | --------------------------------------------------------------- | -------------------- |
-| ① 注册行 `inject` 给的             | `session` / `labels` / `syncPresentation`                       | 我们的装配行显式提供 |
-| ② 渲染器／父在 `renderSlot` 时给的 | `renderSlot` / `SessionProvider` / `useStore` / `t` / `canShow` | 平台注入，不归我们造 |
+| 1 注册行 `inject` 给的             | `session` / `labels` / `syncPresentation`                       | 我们的装配行显式提供 |
+| 2 渲染器／父在 `renderSlot` 时给的 | `renderSlot` / `SessionProvider` / `useStore` / `t` / `canShow` | 平台注入，不归我们造 |
 
 反例（真发生过三次，同一个错误）：`renderSlot` 自己发明成两参或必填 `entryKey`；正文把 slot 的 opts 当内容塞进 JSX；容器要 `useRightbar` 而注册行只给 `session`。
 三者都只在**真跑**时炸（`xxx is not a function` / `Objects are not valid as a React child`），测试与类型都拦不住。

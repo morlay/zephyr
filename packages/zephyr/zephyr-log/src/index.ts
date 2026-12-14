@@ -22,4 +22,11 @@ export { resourceOf, type ResourceConfig } from "./resource.ts";
 export { isLogSink, LOG_SINK_SERVICE, type LogSink } from "./sink.ts";
 export { LogSinkDefault, logLevelOf, type LogSinkConfig } from "./sink-default.service.ts";
 export { isLogger, LOGGER_SERVICE, Logger, LoggerDefault } from "./logger.service.ts";
-export { isTracer, TRACER_SERVICE, Tracer, TracerDefault, type Span, type TaskSpan } from "./tracer.service.ts";
+export {
+  isTracer,
+  TRACER_SERVICE,
+  Tracer,
+  TracerDefault,
+  type Span,
+  type TaskSpan,
+} from "./tracer.service.ts";

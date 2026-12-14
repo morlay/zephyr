@@ -25,10 +25,7 @@ import css from "../schema-form/schema-form.module.css";
 import { SchemaForm } from "../schema-form/SchemaForm.tsx";
 import { projectNode, walkFields, type FieldNode } from "../schema-form/schema-node.ts";
 import { fakeDescribe } from "../schema-form/testing/fake-describe.ts";
-import {
-  ConfigFormInMemory,
-  type Section,
-} from "../schema-form/testing/config-form-in-memory.ts";
+import { ConfigFormInMemory, type Section } from "../schema-form/testing/config-form-in-memory.ts";
 import type { SettingsNamespaceView } from "@deepseek-ai/dsh-api-remotes/client";
 
 /**
@@ -56,9 +53,7 @@ function isJsonValue(value: unknown): value is SettingsNamespaceView["schema"] {
   return Object.values(value).every((item) => item === undefined || isJsonValue(item));
 }
 import { notifyResize, stubResizeObserver } from "../schema-form/testing/resize-observer-stub.ts";
-import type {
-  SchemaFieldOwnerProps,
-} from "../schema-form/slot-contract.ts";
+import type { SchemaFieldOwnerProps } from "../schema-form/slot-contract.ts";
 
 // 官方 Tooltip 的气泡要 ResizeObserver 才可见；happy-dom 没有它（替身只让气泡进入可见态）。
 stubResizeObserver();
@@ -448,9 +443,7 @@ describe("行式编辑器", () => {
   test("保存按钮只在脏的时候可点，点它走控制器的保存", () => {
     const clean = bench(z.object({ retry: z.number() }), { retry: 3 });
     const first = render(<SchemaForm {...clean.props} />);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: zh.save }).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: zh.save }).disabled).toBe(true);
     first.unmount();
 
     const dirty = bench(z.object({ retry: z.number() }), { retry: 3 }, { dirty: true });
@@ -664,9 +657,9 @@ describe("union 与布局", () => {
     const { container } = render(<SchemaForm {...props} />);
 
     expect(container.querySelector('[data-line="close"] input')).toBeNull();
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: zh.removeItem }).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: zh.removeItem }).disabled).toBe(
+      true,
+    );
   });
 
   test("添加入口的候选跟着输入过滤", () => {
@@ -764,9 +757,7 @@ describe("与真控制器一起跑", () => {
       value: Record<string, unknown>,
     ) => { message: string; path: readonly string[] } | undefined = () => undefined,
   ) {
-    const describeFace = fakeDescribe([
-      describeViewOf(schema.toJSON()),
-    ]);
+    const describeFace = fakeDescribe([describeViewOf(schema.toJSON())]);
     const scope = new ConfigFormInMemory({ value: sectionOf(value) });
     const controller = new SchemaFormController("row", {
       form: scope,
@@ -883,8 +874,7 @@ describe("与真控制器一起跑", () => {
   test("还没值的必填格子：取消先收起输入框，点值又能进来接着填", () => {
     const { props } = live(z.object({ host: z.string().required() }), {});
     const { container } = render(<SchemaForm {...props} />);
-    const row = (): HTMLElement =>
-      htmlOf(container, '[data-field-path="host"]');
+    const row = (): HTMLElement => htmlOf(container, '[data-field-path="host"]');
 
     expect(row().querySelector("input")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: zh.cancelEdit }));
@@ -996,9 +986,7 @@ describe("与真控制器一起跑", () => {
     });
     const { container } = render(<SchemaForm {...props} />);
 
-    fireEvent.click(
-      htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'),
-    );
+    fireEvent.click(htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'));
     const input = inputOf(container, '[data-field-path="busyTimeout"] input');
     fireEvent.change(input, { target: { value: "3000" } });
 
@@ -1016,9 +1004,7 @@ describe("与真控制器一起跑", () => {
     );
     const { container } = render(<SchemaForm {...props} />);
 
-    fireEvent.click(
-      htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'),
-    );
+    fireEvent.click(htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'));
     const input = inputOf(container, '[data-field-path="busyTimeout"] input');
     fireEvent.change(input, { target: { value: "3000" } });
     fireEvent.click(screen.getByRole("button", { name: zh.save }));
@@ -1045,13 +1031,10 @@ describe("与真控制器一起跑", () => {
     );
     const { container } = render(<SchemaForm {...props} />);
     // 得先有一次草稿改动，保存才会走到整段校验那一关。
-    fireEvent.click(
-      htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'),
-    );
-    fireEvent.change(
-      inputOf(container, '[data-field-path="busyTimeout"] input'),
-      { target: { value: "3000" } },
-    );
+    fireEvent.click(htmlOf(container, '[data-field-path="busyTimeout"] [data-tone]'));
+    fireEvent.change(inputOf(container, '[data-field-path="busyTimeout"] input'), {
+      target: { value: "3000" },
+    });
     fireEvent.click(screen.getByRole("button", { name: zh.save }));
     await Promise.resolve();
     await Promise.resolve();

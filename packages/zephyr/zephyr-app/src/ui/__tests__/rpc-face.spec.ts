@@ -87,7 +87,7 @@ describe("浏览器 connection 的 rpc 面", () => {
 
   test("HTTP 失败按上游口径抛（不是回一个假结果）", async () => {
     const original = globalThis.fetch;
-    globalThis.fetch = (async () => new Response("", { status: 502 }));
+    globalThis.fetch = async () => new Response("", { status: 502 });
     onTestFinished(() => {
       globalThis.fetch = original;
     });

@@ -25,7 +25,9 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
  * @returns 是不是带 `type` 的对象。
  */
 export function isAstNode(value: unknown): value is { readonly type: string } {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string"
+  );
 }
 
 /**
@@ -86,7 +88,10 @@ export function jsonRecordOf(text: string, what: string): Record<string, unknown
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new TypeError(`${what} 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    throw new TypeError(
+      `${what} 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
   }
   return recordOf(parsed, what);
 }

@@ -18,12 +18,12 @@ export type ColumnValue<C extends ColumnDef> = C["type"] extends "text"
   : C["type"] extends "blob"
     ? Uint8Array
     : C["type"] extends "boolean"
-    ? boolean
-    : C["type"] extends "bigint"
-      ? bigint
-      : C["type"] extends "json"
-        ? JsonValue
-        : number;
+      ? boolean
+      : C["type"] extends "bigint"
+        ? bigint
+        : C["type"] extends "json"
+          ? JsonValue
+          : number;
 
 export type RowOf<T extends TableDef> = {
   [K in keyof T["columns"]]: T["columns"][K] extends { notNull: true }

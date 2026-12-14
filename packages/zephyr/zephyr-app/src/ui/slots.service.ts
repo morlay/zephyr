@@ -47,7 +47,9 @@ function isLedgerContext(value: unknown): value is LedgerContext {
 function ledgerContextOf(service: object): LedgerContext {
   const ctx = propertyOf(service, "ctx");
   if (!isLedgerContext(ctx))
-    throw new TypeError(`[slots] ${service.constructor.name} 上没有可用的 ctx.effect（台账挂不上撤销）`);
+    throw new TypeError(
+      `[slots] ${service.constructor.name} 上没有可用的 ctx.effect（台账挂不上撤销）`,
+    );
   return ctx;
 }
 

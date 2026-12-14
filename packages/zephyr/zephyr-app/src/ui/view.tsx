@@ -14,7 +14,13 @@
 import type { ComponentType, ReactElement, ReactNode } from "react";
 import { createContext, createElement, useContext } from "react";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { classNameOf, isObjectLike, isRecord, propertyOf, recordOf } from "@morlay/zephyr-app/contract";
+import {
+  classNameOf,
+  isObjectLike,
+  isRecord,
+  propertyOf,
+  recordOf,
+} from "@morlay/zephyr-app/contract";
 import { registerAtRuntime, type SlotEntryChildSpec } from "./slot-registration.ts";
 import { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
 import type { SlotsRuntimeFace } from "./slot-registration.ts";
@@ -301,9 +307,7 @@ function viewComponentOf(ctor: new () => object): ComponentType<object> {
 }
 
 /** 扫一个视图实例上的 seat 字段 → 上游 `register({ children })` 的表。 */
-export function childrenOfView(
-  instance: object,
-): Record<string, SlotEntryChildSpec> | undefined {
+export function childrenOfView(instance: object): Record<string, SlotEntryChildSpec> | undefined {
   const table: Record<string, SlotEntryChildSpec> = {};
   for (const value of Object.values(recordOf(instance, "视图实例"))) {
     if (!isObjectLike(value)) continue;

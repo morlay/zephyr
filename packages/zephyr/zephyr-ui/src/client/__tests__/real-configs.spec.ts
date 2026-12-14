@@ -70,10 +70,7 @@ function linesOf(schema: unknown, value: unknown): EditorLine[] {
   const state = {
     walked,
     fields: new Map(
-      walked.map((item) => [
-        fieldKey(item.path),
-        draftFieldOf(readPath(value, item.path)),
-      ]),
+      walked.map((item) => [fieldKey(item.path), draftFieldOf(readPath(value, item.path))]),
     ),
     texts: new Map(),
     addable,

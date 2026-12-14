@@ -67,11 +67,9 @@ describe("root 标准源可以单独声明", { timeout: 30_000 }, () => {
       const tree: unknown = slots.renderSlot("root", {});
       const props = propertyOf(tree, "props");
       process.stderr.write(
-        "[probe] root kit keys=" +
-          Object.keys(isRecord(props) ? props : {}).join(",") +
-          "\n",
+        "[probe] root kit keys=" + Object.keys(isRecord(props) ? props : {}).join(",") + "\n",
       );
-  unmount = app.get(UiRendererClient).mount(container);
+      unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML).toContain("data-shell-overlay");

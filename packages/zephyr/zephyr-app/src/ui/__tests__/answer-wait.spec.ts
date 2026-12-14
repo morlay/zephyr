@@ -15,7 +15,6 @@ import {
   provideClientRemote,
   RemoteDefault,
   muxTransport,
-
 } from "@morlay/zephyr-app/ui";
 import { RemoteQuestions } from "@morlay/zephyr-app/contract";
 import { mountWireApp, type WireApp } from "../../__tests__/support/wire-app.ts";
@@ -78,10 +77,9 @@ async function clientOf(host: WireApp): Promise<RemoteDefault> {
   // 非浏览器宿主没有 `location`：socket 与 unary 都要显式接到本用例的宿主上。
   remote.useTransport(
     muxTransport(
-      () =>
-        ({
-          openWebSocket: (path: string) =>
-            new WebSocket(`${host.origin.replace(/^http/u, "ws")}${path}`),
+      () => ({
+        openWebSocket: (path: string) =>
+          new WebSocket(`${host.origin.replace(/^http/u, "ws")}${path}`),
       }),
       (input, init) => fetch(`${host.origin}${new URL(String(input), host.origin).pathname}`, init),
     ),

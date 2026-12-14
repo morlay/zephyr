@@ -90,8 +90,12 @@ function isSectionValueOf<T>(value: Record<string, unknown>): value is T & Recor
 
 // Make the stub behave like a Host that accepts every write.
 function acceptWrites<T>(host: StubScope<T>): void {
-  const section = (): Record<string, unknown> => ({ ...snapshotRecordOf(host.scope.getSnapshot().value) });
-  const layer = (): Record<string, unknown> => ({ ...snapshotRecordOf(host.scope.getSnapshot().user) });
+  const section = (): Record<string, unknown> => ({
+    ...snapshotRecordOf(host.scope.getSnapshot().value),
+  });
+  const layer = (): Record<string, unknown> => ({
+    ...snapshotRecordOf(host.scope.getSnapshot().user),
+  });
   host.mutate.mockImplementation((ops: readonly SettingsFormPathOp[]) => {
     const value = { ...section() };
     const user = { ...layer() };

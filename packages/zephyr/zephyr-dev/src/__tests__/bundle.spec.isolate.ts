@@ -380,7 +380,9 @@ describe("入口形态（一次构建、多出口）", () => {
     const { fileOf, cacheRoot } = await buildFixtureOf();
     const file = fileOf("umd");
     const loaded = await import(pathToFileURL(file).href);
-    expect(typeof propertyOf(loaded, "FitAddon"), "具名导入（浏览器里最常见的那种）").toBe("function");
+    expect(typeof propertyOf(loaded, "FitAddon"), "具名导入（浏览器里最常见的那种）").toBe(
+      "function",
+    );
     expect(
       typeof propertyOf(propertyOf(loaded, "default"), "FitAddon"),
       "default（CJS 的 `module.exports`）",
