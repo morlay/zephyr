@@ -38,7 +38,7 @@
 ## 交付与发布
 
 - **发布线（集合、形态、版本、通道、验收）的 home 是[设计 npm 发布线](../designs/20261118-npm发布线.md)**；这里只写验证入口。
-- **三条通道**：GitHub Packages 只走 CI（[发布工作流](../../.github/workflows/release.yml) 在 `main` / `next` 推送时发未发布的新版本）；
+- **三条通道**：GitHub Packages 只走 CI（[CI 流程](../../.github/workflows/ci.yml) 的 `publish` 在 `main` / `next` 推送且检查通过后发未发布的新版本）；
   npmjs 只经本地 `just publish-npm`（[ADR-npmjs 发布走本地命令](../adrs/20261118-npmjs发布走本地命令.md)）。其他形式的 `pnpm publish` 一律禁止。
 - **本地模拟 registry 是默认地址**：`just publish-npm` 不带 `--registry` 时发到[本地模拟 registry](../../tool/npr/README.md) 的 verdaccio
   （`http://127.0.0.1:7677/`）——手滑跑一条只会发到本机；真发 npmjs 必须显式写 `--registry https://registry.npmjs.org/`。
