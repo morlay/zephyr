@@ -56,13 +56,10 @@
     "@morlay/zephyr-dev": "workspace:^"
   },
   "devDependencies": {
-    "@morlay/zephyr": "workspace:^",
-    "@types/node": "^26.6.12",
-    "vite": "^8.4.2",
-    "vitest": "5.x"
+    "@morlay/zephyr": "workspace:^"
   },
   "peerDependencies": {
-    "vite": "^8.3.1"
+    "vite": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1",

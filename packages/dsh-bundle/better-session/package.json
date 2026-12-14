@@ -41,8 +41,7 @@
   "devDependencies": {
     "@morlay/session-rdb": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^",
-    "vitest": "5.x"
+    "@morlay/zephyr-app": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-home-paths": "workspace:^"

@@ -48,13 +48,11 @@
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-cli": "workspace:^",
     "@morlay/zephyr-desktop-shell": "workspace:^",
-    "sharp": "^0.35.6"
+    "sharp": "catalog:"
   },
   "devDependencies": {
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-cli": "workspace:^",
-    "@types/node": "^26.6.12",
-    "vitest": "5.x"
+    "@morlay/zephyr-cli": "workspace:^"
   },
   "peerDependencies": {
     "electron": "catalog:",

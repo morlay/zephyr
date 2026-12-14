@@ -42,11 +42,9 @@
     "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-compaction-basic": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
-    "@morlay/zephyr": "workspace:^",
-    "vitest": "5.x"
+    "@morlay/zephyr": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-command-compact": "workspace:^",

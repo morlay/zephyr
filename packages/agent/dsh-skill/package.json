@@ -59,7 +59,6 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh-fs-local": "workspace:^",
-    "@deepseek-ai/dsh-skill": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-agent-loop": "workspace:^",
     "@morlay/dsh-attachment": "workspace:^",
@@ -75,8 +74,7 @@
     "@morlay/dsh-upload": "workspace:^",
     "@morlay/dsh-workspace": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^",
-    "vitest": "5.x"
+    "@morlay/zephyr-app": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-skill": "workspace:^",

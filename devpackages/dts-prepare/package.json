@@ -9,7 +9,7 @@
     "./cli": "./src/cli.ts"
   },
   "dependencies": {
-    "rolldown": "^1.5.0",
+    "rolldown": "catalog:",
     "rolldown-plugin-dts": "catalog:"
   },
   "peerDependencies": {

@@ -10,11 +10,10 @@
   },
   "dependencies": {
     "@local/dts-prepare": "workspace:^",
-    "oxc-parser": "^0.162.0"
+    "oxc-parser": "catalog:"
   },
   "devDependencies": {
     "@morlay/zephyr": "workspace:^",
-    "@types/node": "^26.6.12",
-    "zod": "4.4.3"
+    "zod": "catalog:"
   }
 }
