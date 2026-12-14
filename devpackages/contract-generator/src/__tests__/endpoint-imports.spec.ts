@@ -27,7 +27,9 @@ const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
     // 异步探测（`no-sync` 规则）：`access` 成功即「这个目录是仓库根」。
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -41,11 +43,41 @@ const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
 
 /** **内建 / 全局类型**：它们不需要 import。 */
 const BUILTIN_TYPES = new Set([
-  "Promise", "AbortSignal", "Array", "ReadonlyArray", "Record", "Readonly", "Partial",
-  "Required", "Pick", "Omit", "Exclude", "Extract", "NonNullable", "ReturnType",
-  "Parameters", "InstanceType", "Object", "String", "Number", "Boolean", "Map", "Set",
-  "WeakMap", "WeakSet", "Date", "Error", "RegExp", "Symbol", "Function", "JSON",
-  "Uint8Array", "ArrayBuffer", "Iterable", "AsyncIterable", "Iterator",
+  "Promise",
+  "AbortSignal",
+  "Array",
+  "ReadonlyArray",
+  "Record",
+  "Readonly",
+  "Partial",
+  "Required",
+  "Pick",
+  "Omit",
+  "Exclude",
+  "Extract",
+  "NonNullable",
+  "ReturnType",
+  "Parameters",
+  "InstanceType",
+  "Object",
+  "String",
+  "Number",
+  "Boolean",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "Date",
+  "Error",
+  "RegExp",
+  "Symbol",
+  "Function",
+  "JSON",
+  "Uint8Array",
+  "ArrayBuffer",
+  "Iterable",
+  "AsyncIterable",
+  "Iterator",
 ]);
 
 /**

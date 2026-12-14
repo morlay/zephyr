@@ -10,18 +10,17 @@ describe("bundle 行声明的收窄", () => {
     const rows = [
       { id: "session-persistence-jsonl", disabled: true },
       { id: "storage-domain", config: { backend: "rdb" } },
-      { insert: [{ id: "better-session", name: "@morlay/better-session", config: { type: "sqlite" } }] },
+      {
+        insert: [
+          { id: "better-session", name: "@morlay/better-session", config: { type: "sqlite" } },
+        ],
+      },
     ];
     expect(bundleRowsOf({ rows })).toHaveLength(3);
   });
 
   test("垃圾形状一条都不留：没有 id 也没有 insert、insert 里缺 name", () => {
-    const rows = [
-      { entry: "x" },
-      { id: 42 },
-      { insert: [{ id: "a" }] },
-      null,
-    ];
+    const rows = [{ entry: "x" }, { id: 42 }, { insert: [{ id: "a" }] }, null];
     expect(bundleRowsOf({ rows })).toHaveLength(0);
   });
 

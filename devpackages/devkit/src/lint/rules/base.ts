@@ -8,7 +8,17 @@ import type { OxlintConfig } from "oxlint";
 // 生成物路径的 home 在 `../base-manifest.ts`（`index.ts` 与各规则共用同一份，不许各写一遍）。
 export { PACKAGE_EXPORTS_MANIFEST } from "../base-manifest.ts";
 const base: OxlintConfig = {
-  plugins: ["typescript", "unicorn", "oxc", "node", "vitest", "promise", "react", "react-perf", "import"],
+  plugins: [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "node",
+    "vitest",
+    "promise",
+    "react",
+    "react-perf",
+    "import",
+  ],
   categories: {
     correctness: "error",
     suspicious: "error",
@@ -17,13 +27,7 @@ const base: OxlintConfig = {
     typeAware: true,
     typeCheck: true,
   },
-  ignorePatterns: [
-    "target/**",
-    "vendor/**",
-    "lib/**",
-    "**/dist/**",
-    "**/src/vendor/**",
-  ],
+  ignorePatterns: ["target/**", "vendor/**", "lib/**", "**/dist/**", "**/src/vendor/**"],
 };
 
 export default base;

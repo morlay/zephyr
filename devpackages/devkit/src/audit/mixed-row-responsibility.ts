@@ -12,7 +12,7 @@
 //
 // 两件事的生命周期不同：装上游插件是**能力**（谁都能用），登记端点描述是**wire 面**（浏览器能调什么）。
 // 混在一个类里之后，「这个域对外暴露了哪些端点」就不再有一处可读的答案，而拆开时也找不到干净的接缝。
-// 规范口径见 `.agents/standards/how-to-write.md` 的「域包的三层」：`server/` 是 host 侧实现，wire 面是端点那一层的事。
+// 规范口径见 `.agents/standards/HOW_TO_WRITE.md` 的「域包的三层」：`server/` 是 host 侧实现，wire 面是端点那一层的事。
 import { parse } from "oxc-parser";
 import { isAstNode, propertyOf, stringOf } from "../shape.ts";
 
@@ -133,7 +133,13 @@ export async function findMixedRowViolations(
             violations.push({
               file,
               className,
-              actions: [actionLabel(actions.mount, "装上游插件（`this.mount(...)`）"), actionLabel(actions.wire, "登记端点描述（`typert.remotes.register(...)` / `registerRemoteGroup(...)`）")].filter((label) => label !== ""),
+              actions: [
+                actionLabel(actions.mount, "装上游插件（`this.mount(...)`）"),
+                actionLabel(
+                  actions.wire,
+                  "登记端点描述（`typert.remotes.register(...)` / `registerRemoteGroup(...)`）",
+                ),
+              ].filter((label) => label !== ""),
             });
           }
         }

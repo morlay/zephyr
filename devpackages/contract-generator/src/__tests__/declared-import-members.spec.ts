@@ -13,7 +13,9 @@ import { generateContracts } from "../generate.ts";
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -24,7 +26,7 @@ const repoRoot = await (async (): Promise<string> => {
 })();
 const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
 
-describe("`import(\"./x.ts\")` 型服务：成员面照上游投影", () => {
+describe('`import("./x.ts")` 型服务：成员面照上游投影', () => {
   test("`sessions`（上游 `client:sessions`）不是空令牌", async () => {
     const artifacts = await generateContracts({
       upstreamRoot,
@@ -42,9 +44,15 @@ describe("`import(\"./x.ts\")` 型服务：成员面照上游投影", () => {
     expect(text).toContain("abstract readonly searchResultLimit: number;");
     expect(text).toContain("abstract using<T>(");
     // 缺哪些成员一次列全（逐条 `expect` 只会报第一条缺的，看不出缺口大小）。
-    const missing = ["retain", "retainInfo", "create", "scope", "scopeOf", "sessionOf", "binding"].filter(
-      (member) => !text.includes("abstract " + member + "("),
-    );
+    const missing = [
+      "retain",
+      "retainInfo",
+      "create",
+      "scope",
+      "scopeOf",
+      "sessionOf",
+      "binding",
+    ].filter((member) => !text.includes("abstract " + member + "("));
     expect(missing, "这些成员要在契约面上").toEqual([]);
     expect(text, "空令牌的注释不该再出现").not.toContain("没有公开成员");
     // 整包生成要读上游全部相关包的声明树（几秒量级），默认 3s 不够。

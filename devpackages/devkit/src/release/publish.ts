@@ -70,10 +70,7 @@ function exportsMapOf(value: unknown): ExportsMap | undefined {
  * @param name - 包名（已判过是字符串）。
  * @returns 覆盖判据的清单面。
  */
-function coverageManifestOf(
-  manifest: Record<string, unknown>,
-  name: string,
-): CoverageManifest {
+function coverageManifestOf(manifest: Record<string, unknown>, name: string): CoverageManifest {
   const exports = exportsMapOf(manifest["exports"]);
   const publishExports = exportsMapOf(propertyOf(manifest["publishConfig"], "exports"));
   return {

@@ -8,7 +8,7 @@
 // 写的时候红比事后扫一遍有用。规则 2 确实要读 `package.json`（lint 期同步读盘 + 按包缓存），
 // 但触发点是 `src/<面>/index.ts` 这一个文件，不需要全仓索引。
 //
-// 判据的 home 是 `.agents/standards/how-to-write.md` 的「面边界」。
+// 判据的 home 是 `.agents/standards/HOW_TO_WRITE.md` 的「面边界」。
 //
 // 本文件是 `.ts`：`pnpm-workspace.yaml` 的 `nodeOptions: --import @oxc-node/core/register`
 // 给所有 node 进程（含 oxlint 加载 JS 插件时起的那个）挂了 TS 转译。
@@ -23,7 +23,7 @@ interface Report {
 }
 
 /**
- * 面方向的邻接表（`how-to-write.md` 的「面边界」表，与 audit 的 `FACE_EDGES` 同源口径）。
+ * 面方向的邻接表（`HOW_TO_WRITE.md` 的「面边界」表，与 audit 的 `FACE_EDGES` 同源口径）。
  *
  * 为什么 lint 也要一份：audit 只判**相对路径**（`package-audit.ts` 里 `if (!spec.startsWith(".")) continue`），
  * 而「跨面引用走包名」规则一上线，每条 `../server/x.ts` 都会被推成 `@morlay/<pkg>/server`——
@@ -40,12 +40,20 @@ const FACE_EDGES: ReadonlyMap<string, readonly string[]> = new Map([
 ]);
 
 /** 包内已知的面名（用于把 `@morlay/<pkg>/<段>` 的第二段认成面）。 */
-const KNOWN_FACES = new Set(["contract", "endpoint", "server", "ui", "client", "compat", "testing"]);
+const KNOWN_FACES = new Set([
+  "contract",
+  "endpoint",
+  "server",
+  "ui",
+  "client",
+  "compat",
+  "testing",
+]);
 
 /**
  * 一条 `@morlay/<pkg>/<面>` 说明符若指向**本包自己**，取它的面名。
  *
- * 跨包说明符不归这条判据管：`how-to-write.md` 的面边界表只定义「**包内**四个面」之间的方向；
+ * 跨包说明符不归这条判据管：`HOW_TO_WRITE.md` 的面边界表只定义「**包内**四个面」之间的方向；
  * 跨包的宿主面约束是另一条（第 91-92 行的「浏览器半不引宿主包根」）。
  * @param specifier - import 说明符。
  * @param selfPackageName - 当前文件所属包的包名。
@@ -85,7 +93,7 @@ interface Node {
 /**
  * 包内的**面**：四个有目录的共享面 + root（`src/*.ts`）。
  *
- * 与 `.agents/standards/how-to-write.md` 的「面边界」表同一组名字；`server` 也在这里，
+ * 与 `.agents/standards/HOW_TO_WRITE.md` 的「面边界」表同一组名字；`server` 也在这里，
  * 因为规则 2 要判「这个面开没开出口」——`server` 面同样有 `index.ts`。
  */
 const FACES: readonly string[] = ["contract", "endpoint", "server", "ui", "client", "testing"];
@@ -126,7 +134,6 @@ function isFaceBarrel(path: string): boolean {
   return FACES.some((face) => path.endsWith("/src/" + face + "/index.ts"));
 }
 
-
 /**
  * 这个文件在**浏览器半**里（`src/ui/**` 或 `src/client/**`）。
  * @param path - 绝对路径（正斜杠）。
@@ -141,7 +148,7 @@ function isBrowserHalf(path: string): boolean {
  * 那个面的职能就是「装整个应用」：`full-app.ts` 起整份 provider 清单、`mock-host.ts` 拼宿主面、
  * `local-transport.ts` 换传输——它必须够到各面的实现，跨面是它的本职。
  * 这与 `package-audit.ts` 的 `isSubentryDisciplineExempt` 同一口径（那里也豁免 `src/testing/**`），
- * 也与 `.agents/standards/how-to-write.md` 的「测试装整个应用是正当的」一致。
+ * 也与 `.agents/standards/HOW_TO_WRITE.md` 的「测试装整个应用是正当的」一致。
  * @param path - 绝对路径（正斜杠）。
  * @returns 是则为 true。
  */
@@ -211,7 +218,6 @@ function exportKeysOf(pkgDir: string): ReadonlySet<string> {
   return set;
 }
 
-
 /** 已读过的文件 → 它从 `@deepseek-ai/*` 引进来的本地名（同一文件只读一次盘）。 */
 const upstreamLocalsCache = new Map<string, ReadonlySet<string>>();
 
@@ -233,7 +239,9 @@ function upstreamLocalsOf(filename: string): ReadonlySet<string> {
   for (const match of text.matchAll(
     /^\s*import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']@deepseek-ai\/[^"']+["']/gmu,
   )) {
-    for (const name of (match[1] ?? "").matchAll(/\b([A-Za-z_$][\w$]*)\b(?:\s+as\s+([A-Za-z_$][\w$]*))?/gu)) {
+    for (const name of (match[1] ?? "").matchAll(
+      /\b([A-Za-z_$][\w$]*)\b(?:\s+as\s+([A-Za-z_$][\w$]*))?/gu,
+    )) {
       locals.add(name[2] ?? name[1] ?? "");
     }
   }
@@ -251,8 +259,7 @@ export default {
       meta: {
         type: "problem",
         docs: {
-          description:
-            "包内跨面引用必须走包名出口（相对路径穿面会让面边界无法判）",
+          description: "包内跨面引用必须走包名出口（相对路径穿面会让面边界无法判）",
         },
       },
       create(context: RuleContext) {
@@ -274,15 +281,17 @@ export default {
           // 目标面的**正确说明符**：`root` 是包根出口 `.`，其余是 `@morlay/<pkg>/<面>`。
           // 写成 `@morlay/<pkg>/root` 会引到一个不存在的出口（实测：按那条建议改完 TS2305 一片）。
           const target =
-            there === "root" ? packageNameOf(here.pkgDir) : packageNameOf(here.pkgDir) + "/" + there;
+            there === "root"
+              ? packageNameOf(here.pkgDir)
+              : packageNameOf(here.pkgDir) + "/" + there;
           context.report({
             node,
             message:
-              "跨面引用走包名出口：改 import \"" +
+              '跨面引用走包名出口：改 import "' +
               target +
-              "\"——相对路径 \"" +
+              '"——相对路径 "' +
               specifier +
-              "\" 从 " +
+              '" 从 ' +
               (here.face === "root" ? "包根" : "`src/" + here.face + "/`") +
               " 穿到 `src/" +
               (there === "root" ? "" : there + "/") +
@@ -322,9 +331,9 @@ export default {
           context.report({
             node,
             message:
-              "跨面 re-export 不许：删掉这个转出（\"" +
+              '跨面 re-export 不许：删掉这个转出（"' +
               specifier +
-              "\"）。" +
+              '"）。' +
               (here.face === "root"
                 ? "\n  包根同时转出本包的**服务实现与装配函数**，那些都拖宿主依赖。" +
                   "\n  浏览器半要取契约/端点类型时只能走 `./contract` / `./endpoint` 出口；" +
@@ -332,7 +341,9 @@ export default {
                   "（`dsh-permission/src/index.ts` 的注释自己写着这件事，但第一行仍在转——这就是历史遗留形态。）"
                 : "\n  它把 " +
                   (there === "root" ? "包根" : "`src/" + there + "/`") +
-                  " 的符号冒名成 `src/" + here.face + "/` 的东西——读的人以为它住在这里。") +
+                  " 的符号冒名成 `src/" +
+                  here.face +
+                  "/` 的东西——读的人以为它住在这里。") +
               "\n  要用那个符号就 `import`，不要转出。",
           });
         };
@@ -366,15 +377,15 @@ export default {
           context.report({
             node,
             message:
-              "浏览器半不许引本包根（\"" +
+              '浏览器半不许引本包根（"' +
               specifier +
-              "\"）：包根同时转出本包的**服务实现与装配函数**，那些都拖宿主依赖——" +
+              '"）：包根同时转出本包的**服务实现与装配函数**，那些都拖宿主依赖——' +
               "\n  引一次包根，宿主实现就跟着进前端 bundle。" +
-              "\n  要契约/端点类型就走出口：\"" +
+              '\n  要契约/端点类型就走出口："' +
               ownPackage +
-              "/contract\" 或 \"" +
+              '/contract" 或 "' +
               ownPackage +
-              "/endpoint\"。" +
+              '/endpoint"。' +
               "\n  （这条比「包根不许转面」更直接命中危害：即使包根还转着，只要浏览器半不引它，就不会带进去。）",
           });
         };
@@ -407,11 +418,11 @@ export default {
                 here.face +
                 "/` 存在但没开 `./" +
                 here.face +
-                "` 出口：加 \"" +
+                '` 出口：加 "' +
                 here.face +
-                "\": \"./src/" +
+                '": "./src/' +
                 here.face +
-                "/index.ts\" 到 `package.json` 的 `exports`（再由 `just build` 写回发布态）。" +
+                '/index.ts" 到 `package.json` 的 `exports`（再由 `just build` 写回发布态）。' +
                 "纯实现面（包内外都没有跨面消费者）可以不开，但要说明理由。",
             });
           },
@@ -423,8 +434,7 @@ export default {
       meta: {
         type: "problem",
         docs: {
-          description:
-            "面方向按 how-to-write.md 的表判；`@morlay/<本包>/<面>` 与相对路径同权",
+          description: "面方向按 HOW_TO_WRITE.md 的表判；`@morlay/<本包>/<面>` 与相对路径同权",
         },
       },
       create(context: RuleContext) {
@@ -444,8 +454,12 @@ export default {
             message:
               "面方向错：" +
               (here.face === "root" ? "包根" : "`src/" + here.face + "/`") +
-              " 不许引 `" + to + "`（" + specifier + "）。" +
-              "面之间的方向在 `.agents/standards/how-to-write.md` 的「面边界」表上——" +
+              " 不许引 `" +
+              to +
+              "`（" +
+              specifier +
+              "）。" +
+              "面之间的方向在 `.agents/standards/HOW_TO_WRITE.md` 的「面边界」表上——" +
               "走包名说明符不改变这个方向：它只是换了写法，跨的还是同一道边界。",
           });
         };
@@ -459,7 +473,7 @@ export default {
         type: "problem",
         docs: {
           description:
-            "`export type XxxRemoteMethods = \"a\" | \"b\"` 是手抄：改用 `keyof <契约>`，方法集由运行期判据对上游产物",
+            '`export type XxxRemoteMethods = "a" | "b"` 是手抄：改用 `keyof <契约>`，方法集由运行期判据对上游产物',
         },
       },
       create(context: RuleContext) {
@@ -475,7 +489,9 @@ export default {
             context.report({
               node,
               message:
-                "`" + name + "` 是手写的 wire 方法名清单：上游给这一组加一个 `@Remote` 方法时它不会红，" +
+                "`" +
+                name +
+                "` 是手写的 wire 方法名清单：上游给这一组加一个 `@Remote` 方法时它不会红，" +
                 "等于白写。改成 `Pick<…, keyof <契约类>>`（方法集自动跟随契约），并让运行期判据" +
                 "（各承载者包的 `src/__tests__/remote-contract-methods.spec.ts`）对上游产物做双向比对。",
             });

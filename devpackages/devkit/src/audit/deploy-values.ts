@@ -31,7 +31,9 @@ interface AstNode {
  * @returns 是不是节点。
  */
 function isNodeLike(value: unknown): value is AstNode {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "type") === "string"
+  );
 }
 
 /**

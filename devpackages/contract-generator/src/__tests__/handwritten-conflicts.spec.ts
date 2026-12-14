@@ -51,7 +51,12 @@ describe("手写冲突闸：按面判", () => {
       { endpoint: ["probe.endpoint.client.ts", "mine.endpoint.ts"] },
       async (root) => {
         expect(
-          await handwrittenConflicts(root, LAYER, ["probe.endpoint.ts", "mine.endpoint.ts"], "endpoint"),
+          await handwrittenConflicts(
+            root,
+            LAYER,
+            ["probe.endpoint.ts", "mine.endpoint.ts"],
+            "endpoint",
+          ),
         ).toEqual(["mine.endpoint.ts"]);
       },
     );

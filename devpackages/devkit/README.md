@@ -1,61 +1,54 @@
 # @local/devkit
 
-构建期与审计工具：`devkit build` 管 cordis 插件包的打包与发布态清单，`devkit audit` 管结构性判据。只在构建期与 CI 跑，发布物里没有它。
+构建期与审计工具：`devkit build` 管 cordis 插件包的打包与发布态清单，`devkit audit` 管结构性检查，
+另带发布线与清理子命令。只在构建期与 CI 跑，不进发布物。
 
-## 用法
+## 安装
+
+仓库内的 workspace 包（`private: true`），不安装、不发布：用 `pnpm exec devkit <命令>`。
+
+## 快速上手
 
 ```sh
-pnpm exec devkit build [--filter <包>]   # 从包的 exports 推导入口，rolldown 打 host 面并写回清单
-pnpm exec devkit audit [--write]         # 逐包判据 + 根上汇总；--write 删未用依赖
+just build    # = devkit build：从包的 exports 推导入口，打包并写回清单
+just audit    # = devkit audit：逐包检查 + 根上汇总，有违规退出 1
 ```
 
-`justfile` 的 `just build` / `just audit` 是它们的薄包装；命令口径见[设计 构建与审计](./.agents/designs/20261118-构建与审计.md)。
+## 配置
 
-入口约定：`exports` 就是构建计划——`.` 对应 `src/index.ts`，`./x` 对应 `src/x.ts` 或 `src/x/index.ts`；
-`./dsh-bundle` 只进发布态清单；`./client` 走 client 打包，不在 host 构建里。
+入口约定：包的 `exports` 就是构建计划，写什么打什么。
+
+1. `.` 对应 `src/index.ts`；`./x` 对应 `src/x.ts` 或 `src/x/index.ts`。
+2. `./dsh-bundle` 只进发布态清单（源 `src/dsh-bundle.ts`，产物 `dist/cordis.patch.yml`）。
+3. `./client` 走 client 打包，不在 host 构建里。
+
+构建出的 `dist/<入口>.d.mts` 来自全仓声明树（构建内确保一次），`exports` 以现有清单为底按入口更新；
+`publishConfig.exports` 与 `engines.dsh` 只对 `private: false` 的包写。
+
+## 命令
+
+- `devkit build [--filter <包>]`：逐包构建并写回清单。
+- `devkit audit [--write] [--assembly]`：全部检查；`--write` 顺带删未用依赖，`--assembly` 出上游装配差集报告（信息，不进退出码）。
+- `devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]`：发布；`--github` 只在 CI 里跑。
+- `devkit verify-release [--filter <包>] [--keep]`：发布前验收。
+- `devkit version <版本> [--dry-run]`：只 bump 发布集合。
+- `devkit clean`：删 `target/dts` 与各包 `dist`。
+
+根 `justfile` 的 `build` / `audit` / `publish` / `publish-npm` / `verify-release` / `version` / `dts` 都是它们的薄包装。
 
 ## 出口
 
-| 出口      | 是什么                                                                    |
-| --------- | ------------------------------------------------------------------------- |
-| `.`       | 门面：类型与常量                                                          |
-| `./build` | `buildPackage` / `planOf` / `writeBuildManifest` / `writePackageManifest` |
-| `./audit` | 判据规则与汇总器                                                          |
+- **`.`** _包根_：门面，转出构建面与审计面的类型与函数（`src/index.ts` 只做 re-export）。
+- **`./build`**：`buildPackage` / `planOf` / `writeBuildManifest` / `writePackageManifest`。
+- **`./audit`**：检查规则与汇总器。
 
-## 构建面
+## 兼容性与要求
 
-- **构建**：rolldown 打 ESM，依赖外置、`@local/*` 内联；CSS/资产内联，ui 面可直接被消费。
-- **声明在构建里**：全仓声明树由 `dts-prepare` 的目录锁在 `devkit build` 内生成一次（多包并行也只生成一次，
-  其余等锁），随后按入口聚合成 `dist/<入口>.d.mts`；`just dts` 只是手动重建入口。
-- **清单写回**：顶层 `exports` 以现有清单为底、按入口更新（保留手写面）；`publishConfig.exports` 与 `engines.dsh` 只对 `private: false` 的包写。
-- **bundle**：含 `./dsh-bundle`（源 `src/dsh-bundle.ts`）的包生成 **`dist/cordis.patch.yml`**，清单写 `dsh.bundle.patch = "./dist/cordis.patch.yml"`，并在 `publishConfig.exports` 里加 `./cordis.patch.yml` → `./dist/cordis.patch.yml`（顶层 `exports` 不加这条）；行清单声明在 `dsh-bundle.ts` 的 `rows`。
-- **运行时才算得出的值**：`rows` 里写 `jsExpr(() => dshHomePath())`（本包 `./build` 出口的 `jsExpr`），
-  产物里是上游 Loader 的表达式标量 `!!js dshHomePath()`（**只认 `!!js`，不认 `!js`**），由运行时的 loader ctx 求值；
-  静态值仍是一行 JSON。写值本身（`path: dshHomePath()`）会在构建机上求值并写死进发布物。
+1. 只在构建期用：产品包在 `scripts` 里按命令调它，不在 `dependencies` 里依赖它。
+2. 产物与清单写回都是生成物，手改会被下一次 `just build` 覆盖。
+3. 版本：仓库根 `pnpm` 与 Node 由 `mise` 锁定（[版本与工具链](../../mise.toml)）。
 
-## 审计面
+## 链接
 
-结构性判据分两层。**逐包**：面边界、上游包唯一化、声明未用、扩展边界、类型纪律（契约面值边）。
-**全仓**（逐包扫描看不见别的包的 md、别的层的读点、别的包的目录名 / 夹具，所以挂在根汇总）：文档引用（死链 /
-裸路径）、部署值读点、目录名 = 包名去 scope、发布包 `repository` 一致、测试夹具全部入库、端点三面的文件名 =
-组名 + 面后缀、`remote.<组>` 的读 ↔ 挂闭合。两层都是**空输入退出 1**，不让判据假绿。
-
-| 命令                   | 作用                                                   |
-| ---------------------- | ------------------------------------------------------ |
-| `devkit audit`         | 跑全部判据；任一判据有违规就让命令 exit 1              |
-| `devkit audit --write` | 同上，并把「声明未用」的依赖从各包 `package.json` 删掉 |
-
-判据口径在 `src/audit/rules.ts`，逐包扫描在 `src/audit/package-audit.ts`，全仓判据在 `src/audit/{docs,deploy,package-dirs,repository-fields,fixture-files,endpoint-names,remote-mount-closure}-scan.ts`（判据本体是同目录的 `docs-links.ts` / `deploy-values.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` / `remote-mount-closure.ts`），汇总在 `src/audit/summarize.ts`；**判据口径只改 `rules.ts`**。
-
-**没有豁免表，也没有数字基线**：判据只有「0 = 通过」一种形态。一处命中就说明代码该改——品牌铸造走上游 `brand.ts`、纯函数搬包根、令牌自声明 + 类型对齐守卫；存量债不许用基线或具名豁免合法化（这条口径来自「删光豁免表」的收口）。
-
-## 验证
-
-```sh
-pnpm exec vitest run devpackages/devkit
-pnpm exec devkit audit
-pnpm exec oxlint devpackages/devkit
-pnpm exec oxfmt --check devpackages/devkit
-```
-
-判据与接缝见[如何验证](./.agents/standards/how-to-verify.md)。
+- 维护者看[工具链层规则](../AGENTS.md)；规则口径、构建与发布线在[本包记录树](./.agents/)。
+- 许可：[MIT](../../LICENSE)。

@@ -17,7 +17,9 @@ const { files, violations } = await scanEndpointFileNames(root);
 
 // 一份带远程声明的文件都没扫到 = 判据没跑起来：**不能当通过**（与 `docs-scan.ts` / `package-dirs-scan.ts` 同口径）。
 if (files === 0) {
-  console.error("✗ 端点三面的文件名：一份带 `@RemoteGroup` / `@RemoteClient` 的源文件都没扫到（判据没跑起来，别当通过）");
+  console.error(
+    "✗ 端点三面的文件名：一份带 `@RemoteGroup` / `@RemoteClient` 的源文件都没扫到（判据没跑起来，别当通过）",
+  );
   process.exit(1);
 }
 
@@ -28,7 +30,9 @@ if (violations.length === 0) {
 } else {
   console.log("✗ " + label + "，" + String(violations.length) + " 处不符）");
   for (const violation of violations) {
-    console.log("    " + violation.file + "  （" + violation.className + "，面 " + violation.face + "）");
+    console.log(
+      "    " + violation.file + "  （" + violation.className + "，面 " + violation.face + "）",
+    );
     console.log(
       "      ↳ " +
         (violation.problem === "unknown-group"
@@ -37,11 +41,11 @@ if (violations.length === 0) {
             ? "这一组的契约面没落盘：该有 `src/endpoint/" +
               violation.expected +
               "`（手写契约住同面 `src/endpoint/_internal/`）"
-          : violation.problem === "misplaced"
-            ? (violation.face === "client"
-                ? "浏览器半的客户端行（`onInit` 里 `$mount` 那一份）必须住 `src/ui/`：该放 "
-                : "端点宿主行必须住 `src/server/`：该放 ") + violation.expected
-            : "组名是 `" + violation.group + "`：文件该叫 " + violation.expected),
+            : violation.problem === "misplaced"
+              ? (violation.face === "client"
+                  ? "浏览器半的客户端行（`onInit` 里 `$mount` 那一份）必须住 `src/ui/`：该放 "
+                  : "端点宿主行必须住 `src/server/`：该放 ") + violation.expected
+              : "组名是 `" + violation.group + "`：文件该叫 " + violation.expected),
     );
   }
   failed = true;
@@ -50,7 +54,8 @@ if (violations.length === 0) {
 // 混合职责：装上游插件 + 登记端点描述不许在同一个类的 `onInit` 里。
 const sources = await allSources(root);
 const mixed = await findMixedRowViolations(sources);
-const mixedLabel = "装插件与登记端点不混在同一个 onInit（判 " + String(mixed.classes) + " 个有 onInit 的类";
+const mixedLabel =
+  "装插件与登记端点不混在同一个 onInit（判 " + String(mixed.classes) + " 个有 onInit 的类";
 if (mixed.classes === 0) {
   console.error("✗ 混合职责：一个有 `onInit` 的类都没扫到（判据没跑起来，别当通过）");
   process.exit(1);
@@ -62,7 +67,9 @@ if (mixed.violations.length === 0) {
   for (const violation of mixed.violations) {
     console.log("    " + violation.file + "  （" + violation.className + "）");
     console.log("      ↳ 同一个 onInit 里做了两件事：" + violation.actions.join(" + "));
-    console.log("        装上游插件是**能力**，登记端点描述是**wire 面**：拆成两行（host service 一行、`server/<组>.endpoint.ts` 一行）");
+    console.log(
+      "        装上游插件是**能力**，登记端点描述是**wire 面**：拆成两行（host service 一行、`server/<组>.endpoint.ts` 一行）",
+    );
   }
   failed = true;
 }
@@ -72,20 +79,18 @@ const ownership = await findBindingOwnershipViolations(await remoteDeclaringSour
 const ownershipLabel =
   "绑定只在 src/endpoint/ 的契约上声明（判 " + String(ownership.contractBindings) + " 处契约绑定";
 if (ownership.contractBindings === 0) {
-  console.error(
-    "✗ 绑定归属：契约面上一处 @RemoteGroup 绑定都没扫到（判据没跑起来，别当通过）",
-  );
+  console.error("✗ 绑定归属：契约面上一处 @RemoteGroup 绑定都没扫到（判据没跑起来，别当通过）");
   process.exit(1);
 }
 if (ownership.violations.length === 0) {
   console.log("✓ " + ownershipLabel + "）");
 } else {
-  console.log("✗ " + ownershipLabel + "，" + String(ownership.violations.length) + " 处写在契约之外）");
+  console.log(
+    "✗ " + ownershipLabel + "，" + String(ownership.violations.length) + " 处写在契约之外）",
+  );
   for (const violation of ownership.violations) {
     console.log("    " + violation.file + "  （" + violation.member + "）");
-    console.log(
-      "      ↳ 绑定只该写在 src/endpoint/ 的契约上：入口服务与客户端读的都是那一份；",
-    );
+    console.log("      ↳ 绑定只该写在 src/endpoint/ 的契约上：入口服务与客户端读的都是那一份；");
     console.log(
       "        写在宿主行 / 适配行上是「写了却没人读」（适配行实例不进 store，入口服务遍历的正是 store）",
     );
@@ -111,7 +116,15 @@ if (valueFace.violations.length === 0) {
   console.log("✗ " + valueFaceLabel + "，" + String(valueFace.violations.length) + " 处）");
   for (const violation of valueFace.violations) {
     console.log(
-      "    " + violation.file + ":" + String(violation.line) + "  （" + violation.rule + "，" + violation.specifier + "）",
+      "    " +
+        violation.file +
+        ":" +
+        String(violation.line) +
+        "  （" +
+        violation.rule +
+        "，" +
+        violation.specifier +
+        "）",
     );
     console.log("      ↳ " + violation.suggestion);
   }
@@ -123,11 +136,15 @@ const serverWithoutEndpoint = await findServerWithoutEndpoint(root);
 if (serverWithoutEndpoint.length === 0) {
   console.log("✓ server/ 只在有 endpoint 面的包里");
 } else {
-  console.log("✗ server/ 只在有 endpoint 面的包里（" + String(serverWithoutEndpoint.length) + " 处）");
+  console.log(
+    "✗ server/ 只在有 endpoint 面的包里（" + String(serverWithoutEndpoint.length) + " 处）",
+  );
   for (const violation of serverWithoutEndpoint) {
     console.log("    " + violation.directory + "/");
-    console.log("      ↳ 该包没有 src/endpoint/。server/ 是端点契约的服务端实现那一面，没有端点契约就没有它。" +
-      "装配函数（provideXxx）该在包根或它自己那面，不在 server/。");
+    console.log(
+      "      ↳ 该包没有 src/endpoint/。server/ 是端点契约的服务端实现那一面，没有端点契约就没有它。" +
+        "装配函数（provideXxx）该在包根或它自己那面，不在 server/。",
+    );
   }
   failed = true;
 }
@@ -144,7 +161,11 @@ if (generatedFace.violations.length === 0) {
   console.log("✓ " + generatedFaceLabel + "）");
 } else {
   console.log(
-    "✗ " + generatedFaceLabel + "，" + String(generatedFace.violations.length) + " 份手写物住在面上）",
+    "✗ " +
+      generatedFaceLabel +
+      "，" +
+      String(generatedFace.violations.length) +
+      " 份手写物住在面上）",
   );
   for (const violation of generatedFace.violations) {
     console.log("    " + violation.file);
@@ -195,7 +216,10 @@ async function underAll(workspace: string, dir: string): Promise<ValueFaceSource
       continue;
     }
     if (!entry.name.endsWith(".ts") && !entry.name.endsWith(".tsx")) continue;
-    found.push({ file: relative(workspace, path).split("\\").join("/"), source: await readFile(path, "utf8") });
+    found.push({
+      file: relative(workspace, path).split("\\").join("/"),
+      source: await readFile(path, "utf8"),
+    });
   }
   return found;
 }
@@ -234,7 +258,8 @@ async function underWith(workspace: string, dir: string, marker: string): Promis
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist") continue;
+      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist")
+        continue;
       found.push(...(await underWith(workspace, path, marker)));
       continue;
     }
@@ -276,7 +301,8 @@ async function under(workspace: string, dir: string): Promise<MixedSource[]> {
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist") continue;
+      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist")
+        continue;
       found.push(...(await under(workspace, path)));
       continue;
     }

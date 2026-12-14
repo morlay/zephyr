@@ -1,6 +1,6 @@
 // **值面判据**（三条规则 + 一份纯工具包白名单），同一套 AST 输入。
 //
-// 面的划分（定稿口径，见 `.agents/standards/how-to-write.md` 的「域包的三层」）：
+// 面的划分（定稿口径，见 `.agents/standards/HOW_TO_WRITE.md` 的「域包的三层」）：
 //
 //   root       默认实现 `*Default`、host 能力服务、装配函数 `provideXxx()`、宿主侧用的上游值转出
 //   contract/  契约令牌、两端共用形状、类型守卫、**`src/brand.ts` 的 re-export（唯一家）**

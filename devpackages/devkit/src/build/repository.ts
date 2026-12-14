@@ -55,7 +55,10 @@ export async function repositoryFieldOf(
   root: string,
   cwd: string,
 ): Promise<RepositoryField | undefined> {
-  const manifest = jsonRecordOf(await readFile(join(root, "package.json"), "utf8"), "根 package.json");
+  const manifest = jsonRecordOf(
+    await readFile(join(root, "package.json"), "utf8"),
+    "根 package.json",
+  );
   return repositoryFieldFrom(manifest, relative(root, cwd).split("\\").join("/"));
 }
 

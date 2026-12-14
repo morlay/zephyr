@@ -1,4 +1,4 @@
-// **面边界**（`.agents/standards/how-to-write.md` 的「域包的三层」与「面边界」）。
+// **面边界**（`.agents/standards/HOW_TO_WRITE.md` 的「域包的三层」与「面边界」）。
 //
 // 这里只有一条「浏览器半别引包根」的 `no-restricted-imports`——它管的是**自家包**（`@morlay/*`）。
 // 上游包的值面约束（`ui` 不引上游包根、`dsh-client-ui-*` 只在 ui、`*/remote` 只在 endpoint）由

@@ -57,7 +57,9 @@ describe("纯工具包白名单的成员必须真的零宿主依赖", () => {
     for (const pkg of PURE_UTILITY_PACKAGES) {
       if ((await entryOf(pkg)) === undefined) missing.push(pkg);
     }
-    expect(missing, "白名单里这些包在 vendor 里找不到 src/index.ts：" + missing.join(", ")).toEqual([]);
+    expect(missing, "白名单里这些包在 vendor 里找不到 src/index.ts：" + missing.join(", ")).toEqual(
+      [],
+    );
   });
 
   test("每个成员都不 import cordis / node: / 其它上游包", async () => {

@@ -84,6 +84,9 @@ describe("绑定只在 src/endpoint/ 的契约上声明", () => {
     const report = await findBindingOwnershipViolations([
       { file: "packages/agent/dsh-probe/src/server/probe.endpoint.ts", source: multiline },
     ]);
-    expect(report.violations.map((v) => v.member), "换行写也要抓到").toEqual(["loadTypertRemote"]);
+    expect(
+      report.violations.map((v) => v.member),
+      "换行写也要抓到",
+    ).toEqual(["loadTypertRemote"]);
   });
 });

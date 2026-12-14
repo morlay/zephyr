@@ -112,7 +112,8 @@ export const EXCEPTED_BUNDLES: readonly AssemblyException[] = [
   },
   {
     target: "experimental/forge-bundle",
-    reason: "变更请求面板与 worktree 开关：本部署的变更面由对话域整装入口的交付物段提供（`provideConversationServer()` 内部）",
+    reason:
+      "变更请求面板与 worktree 开关：本部署的变更面由对话域整装入口的交付物段提供（`provideConversationServer()` 内部）",
   },
   {
     target: "experimental/im-bundle",

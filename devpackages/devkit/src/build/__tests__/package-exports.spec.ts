@@ -4,7 +4,13 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { jsonRecordOf, propertyOf, recordOfOrUndefined, recordOrEmpty, stringOf } from "../../shape.ts";
+import {
+  jsonRecordOf,
+  propertyOf,
+  recordOfOrUndefined,
+  recordOrEmpty,
+  stringOf,
+} from "../../shape.ts";
 import { onTestFinished } from "vitest";
 import { writeBuildManifest, writePackageManifest } from "../package-exports.ts";
 import { jsExpr } from "../patch-expr.ts";

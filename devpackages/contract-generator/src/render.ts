@@ -60,15 +60,17 @@ export function contractFileNameOf(service: ContextService): string {
  * @returns 连字符名。
  */
 export function kebabOf(key: string): string {
-  return key
-    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1-$2")
-    .replace(/([a-z\d])([A-Z])/gu, "$1-$2")
-    .toLowerCase()
-    // **点号也是分隔**：上游的键有 `connection.authentication` 这种带点的，直接拼进文件名就是
-    // `connection.authentication.contract.ts`（文件名里出现点，扩展名解析会歧义）。
-    .replace(/[^a-z\d]+/gu, "-")
-    .replace(/^-+/u, "")
-    .replace(/-+$/u, "");
+  return (
+    key
+      .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1-$2")
+      .replace(/([a-z\d])([A-Z])/gu, "$1-$2")
+      .toLowerCase()
+      // **点号也是分隔**：上游的键有 `connection.authentication` 这种带点的，直接拼进文件名就是
+      // `connection.authentication.contract.ts`（文件名里出现点，扩展名解析会歧义）。
+      .replace(/[^a-z\d]+/gu, "-")
+      .replace(/^-+/u, "")
+      .replace(/-+$/u, "")
+  );
 }
 
 /**
@@ -150,7 +152,8 @@ export function renderContract(
     readonly serviceSpecifier?: string;
   },
 ): string {
-  const { className, shape, wrappedField, typeSpecifiers, serviceSpecifier, injectableName } = options;
+  const { className, shape, wrappedField, typeSpecifiers, serviceSpecifier, injectableName } =
+    options;
   // **`import(...)` 型必须跟说明符走**：上游 `import type {} from "./model-selection-settings.ts"`
   // 是副作用导入、不 re-export，退到包根会 TS2305（`dsh-tool-subagent` 踩过）。
   const importSpecifier =
@@ -163,11 +166,10 @@ export function renderContract(
   // **别名**：契约类名与上游类型同名时（`ShellExecutor` 契约导的是 `ShellExecutor`），
   // 不加别名就是「先 import 一个名字、再 export 一个同名 class」——TS 会报重复声明。
   // 后缀用 `Service`（与手写版一致）。
-  const localType = service.typeName === className ? `${service.typeName}Service` : service.typeName;
+  const localType =
+    service.typeName === className ? `${service.typeName}Service` : service.typeName;
   const importClause =
-    localType === service.typeName
-      ? service.typeName
-      : `${service.typeName} as ${localType}`;
+    localType === service.typeName ? service.typeName : `${service.typeName} as ${localType}`;
   // **契约类名撞上签名里的上游类型名**时要加别名。
   //
   // 实测：`tools` 的 `contractNames` 覆盖成 `ToolRegistry`（永久覆盖，见 domains.ts），而上游同一个包里
@@ -220,7 +222,9 @@ export function renderContract(
         // 比签名文本宽（嵌套在 `ReturnType<...>` / 别名里的、被上游类型擦掉的都在内）。
         // 宽出来的名字 import 进产物就是 `no-unused-vars`（实测 12 处）。这一步只筛「没出现」的，
         // 不新增任何「扫文本猜类型」的逻辑——名字本来就来自 AST。
-        if (!new RegExp("\\b" + name.replace(/[$]/gu, "\\$&") + "\\b", "u").test(member.signature)) {
+        if (
+          !new RegExp("\\b" + name.replace(/[$]/gu, "\\$&") + "\\b", "u").test(member.signature)
+        ) {
           continue;
         }
         const origin = typeSpecifiers.get(name);
@@ -310,10 +314,7 @@ export function renderContract(
  * @param wireTypes - 形参名 → wire 类型名；`undefined` = 本方法没有 lookup 形参。
  * @returns 改过类型的形参段。
  */
-function wireTypesOf(
-  params: string,
-  wireTypes: ReadonlyMap<string, string> | undefined,
-): string {
+function wireTypesOf(params: string, wireTypes: ReadonlyMap<string, string> | undefined): string {
   if (wireTypes === undefined || wireTypes.size === 0) return params;
   // 按**顶层逗号**切（泛型实参里的逗号不算）：`Record<string, X>, b: B` 只有一处分隔。
   const parts: string[] = [];
@@ -452,18 +453,12 @@ export function streamReturnOf(returned: string): string {
  * @param signature - 产物里的签名（`(a: A) => Promise<RemoteResult<X>>` / `(…) => RemoteStreamHandle<O, never>`）。
  * @returns 端点契约要写的签名。
  */
-function projectedSignatureOf(
-  signature: string,
-  wireTypes?: ReadonlyMap<string, string>,
-): string {
+function projectedSignatureOf(signature: string, wireTypes?: ReadonlyMap<string, string>): string {
   const stripped = stripRemoteResult(signature);
   const arrow = /^\(([\s\S]*)\)\s*=>\s*([\s\S]+)$/u.exec(stripped);
   if (arrow === null) return stripped;
   return (
-    "(" +
-    wireTypesOf(arrow[1] ?? "", wireTypes) +
-    ") => " +
-    streamReturnOf(arrow[2] ?? "unknown")
+    "(" + wireTypesOf(arrow[1] ?? "", wireTypes) + ") => " + streamReturnOf(arrow[2] ?? "unknown")
   );
 }
 
@@ -571,7 +566,7 @@ export function renderEndpoint(
   }
   lines.push("}");
   return lines.join("\n") + "\n";
-}/**
+} /**
  * 渲染 brand 的 re-export 文件（契约面转出，判据不看是否有人用）。
  *
  * 两种位置各一条：
@@ -589,7 +584,9 @@ export function renderBrand(
   const lines: string[] = [headerOf(facts.name, "品牌铸造器转出")];
   if (resolved !== undefined && resolved.length > 0) {
     for (const group of resolved) {
-      lines.push(`export type { ${[...group.names].sort().join(", ")} } from "${group.specifier}";`);
+      lines.push(
+        `export type { ${[...group.names].sort().join(", ")} } from "${group.specifier}";`,
+      );
     }
   } else if (facts.brandModulePath !== null) {
     lines.push(`export * from "${facts.name}/${facts.brandModulePath.replace(/\.ts$/u, ".ts")}";`);
@@ -760,7 +757,15 @@ export function renderEvents(
         if (previous !== undefined && previous.specifier !== origin.specifier) {
           // 同一个载荷名在两个事件里解析到不同出口：一个文件只能有一行 import。保留先出现的那条并报出来，
           // 另一条留给上游（真出现时应当靠别名拆开，不该在这里静默改语义）。
-          console.log("⚠ 载荷类型名的出口不一致，保留第一条：" + alias + " ← " + previous.specifier + "（另一处：" + origin.specifier + "）");
+          console.log(
+            "⚠ 载荷类型名的出口不一致，保留第一条：" +
+              alias +
+              " ← " +
+              previous.specifier +
+              "（另一处：" +
+              origin.specifier +
+              "）",
+          );
           continue;
         }
         identifiers.set(alias, origin);
@@ -790,7 +795,8 @@ export function renderEvents(
     // 载荷为空 + 返回 `void` 就是全默认，直接 `extends EventEmitter`。
     const params = payload.length === 0 ? "[]" : `[${payload.join(", ")}]`;
     const hasResult = returned !== "void";
-    const typeArgs = !hasResult && payload.length === 0 ? "" : `<${params}${hasResult ? `, ${returned}` : ""}>`;
+    const typeArgs =
+      !hasResult && payload.length === 0 ? "" : `<${params}${hasResult ? `, ${returned}` : ""}>`;
     lines.push(`/** 上游 \`${event.name}\`（@mode ${event.mode}）。 */`);
     lines.push(`export class ${className} extends EventEmitter${typeArgs} {`);
     lines.push("  constructor() {");
@@ -833,7 +839,8 @@ function renamePayload(text: string, locals: ReadonlySet<string>): string {
 export function renderTypeReexports(): string[] {
   // **契约面不转出上游类型**：只有 brand 有独立的 `*.brand.ts`（两端共用的纯值）。
   // 其余类型消费方直连上游——契约面 1:1 投影上游的服务面，不当类型中转站。
-  return [];}
+  return [];
+}
 
 /**
  * 从源码里抽出「从指定上游说明符转出的类型名」。

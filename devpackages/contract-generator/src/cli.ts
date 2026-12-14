@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
- import { generateContracts } from "./generate.ts";
+import { generateContracts } from "./generate.ts";
 
 // 预演 / 迁移用 CLI（**缺省不写产物**，只打印会生成什么）：
 //
@@ -46,7 +46,10 @@ for (const artifact of artifacts) {
   for (const file of artifact.files) {
     console.log("  " + file.path);
     if (!write) {
-      const head = file.text.split(String.fromCharCode(10)).slice(0, 3).join(String.fromCharCode(10));
+      const head = file.text
+        .split(String.fromCharCode(10))
+        .slice(0, 3)
+        .join(String.fromCharCode(10));
       console.log(head.replace(/^/gm, "    "));
     }
   }

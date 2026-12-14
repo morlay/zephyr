@@ -3,7 +3,16 @@
 // 组名不是 `Context` 键：上游 `super(ctx, "terminalController", { namespace: "terminal" })` 里
 // `terminalController` 是**服务名**（contract 的 `@Injectable({ name })`），`terminal` 是**wire 组名**
 // （endpoint 的 `@RemoteGroup({ name })`）。两件事，别混。
-import { fieldNode, fieldNodes, fieldText, kindOf, nameOf, walkAll, type Node, type ParsedFile } from "./oxc.ts";
+import {
+  fieldNode,
+  fieldNodes,
+  fieldText,
+  kindOf,
+  nameOf,
+  walkAll,
+  type Node,
+  type ParsedFile,
+} from "./oxc.ts";
 import type { RemoteFacts, RemoteMethodFact } from "./project.ts";
 
 /**
@@ -150,9 +159,7 @@ export function remoteFactsOf(
  * @param packageDir - 上游包目录（绝对路径）。
  * @returns 组名；产物不存在或没写时 `undefined`。
  */
-export async function namespaceFromArtifact(
-  packageDir: string,
-): Promise<string | undefined> {
+export async function namespaceFromArtifact(packageDir: string): Promise<string | undefined> {
   const { readFile } = await import("node:fs/promises");
   const { join } = await import("node:path");
   const text = await readFile(join(packageDir, "lib", "typert.remote-client.ts"), "utf8").catch(

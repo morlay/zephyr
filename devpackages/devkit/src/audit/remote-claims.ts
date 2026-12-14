@@ -72,7 +72,6 @@ export interface RemoteClassFact {
   readonly own: boolean;
 }
 
-
 // ---------------------------------------------------------------------------------------------------
 // 跨包转出链：把一个**本地名**追到它最终的上游说明符。
 //
@@ -136,7 +135,9 @@ export function buildUpstreamIndex(input: {
   const entryFileOf = new Map<string, string>();
   for (const entry of input.entries) {
     const key =
-      entry.subpath === "." || entry.subpath === "" ? entry.pkg : entry.pkg + "/" + entry.subpath.slice(2);
+      entry.subpath === "." || entry.subpath === ""
+        ? entry.pkg
+        : entry.pkg + "/" + entry.subpath.slice(2);
     entryFileOf.set(key, entry.file);
   }
   const reexportOf = new Map<string, UpstreamReexport>();

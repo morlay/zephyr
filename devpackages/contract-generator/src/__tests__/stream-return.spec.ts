@@ -32,6 +32,8 @@ describe("端点面流式返回：`RemoteStreamHandle<Out, never>` 分流", () =
 
   test("非流式返回（`Promise` / `AsyncIterable` 原文）→ 原样不动", () => {
     expect(streamReturnOf("Promise<void>")).toBe("Promise<void>");
-    expect(streamReturnOf("AsyncIterable<SessionFollowFrame>")).toBe("AsyncIterable<SessionFollowFrame>");
+    expect(streamReturnOf("AsyncIterable<SessionFollowFrame>")).toBe(
+      "AsyncIterable<SessionFollowFrame>",
+    );
   });
 });

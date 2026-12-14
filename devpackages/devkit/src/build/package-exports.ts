@@ -9,7 +9,7 @@
 // `.` → `{ default: ./dist/index.mjs }`（没有 `types`：bundle 包不出 `.d.mts`）、`./package.json`、
 // `./cordis.patch.yml`，以及有浏览器半时的 `./client` → `{ default: ./dist/client.cjs }`；包根有
 // `locale/en.json` 时再加 `./locale/*.json`（dsh 按 exports 解析已装包的插件展示文本）。
-// 出口约定与理由见 `.agents/standards/how-to-write.md` 的「包出口」一节。
+// 出口约定与理由见 `.agents/standards/HOW_TO_WRITE.md` 的「包出口」一节。
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 // 运行时才算得出的值以**表达式节点**声明（`!!js` 不是 `!js`），造与渲染都在 `patch-expr.ts`。
@@ -84,7 +84,12 @@ function dshEngineRange(version: string | undefined): string | undefined {
   if (value === undefined || value === "") return undefined;
   const matched = SEMANTIC_VERSION.exec(value);
   if (matched === null) return undefined;
-  const [, major, minor, patch] = [matched[0] ?? "", matched[1] ?? "0", matched[2] ?? "0", matched[3] ?? "0"];
+  const [, major, minor, patch] = [
+    matched[0] ?? "",
+    matched[1] ?? "0",
+    matched[2] ?? "0",
+    matched[3] ?? "0",
+  ];
   return `>= ${value} < ${major}.${minor}.${String(Number(patch) + 1)}`;
 }
 

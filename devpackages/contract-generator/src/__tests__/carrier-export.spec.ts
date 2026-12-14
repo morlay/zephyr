@@ -30,8 +30,10 @@ async function withRepo(
       }),
       // 承载者：`SessionId` **只在 `_internal/` 里转出**，`index.ts` 只是 `export *` 它。
       "packages/agent/dsh-session/package.json": JSON.stringify({ name: "@morlay/dsh-session" }),
-      "packages/agent/dsh-session/src/contract/index.ts":
-        ['export * from "./_internal/index.ts";', ...extraIndexLines].join("\n"),
+      "packages/agent/dsh-session/src/contract/index.ts": [
+        'export * from "./_internal/index.ts";',
+        ...extraIndexLines,
+      ].join("\n"),
       "packages/agent/dsh-session/src/contract/_internal/index.ts":
         'export * from "./session-identity.contract.ts";',
       "packages/agent/dsh-session/src/contract/_internal/session-identity.contract.ts":
@@ -62,7 +64,9 @@ describe("本仓契约面转出的类型 → 承载者出口", () => {
 
   test("没人转出的名字 → `undefined`（**不猜**：调用方让该成员退回索引访问形态）", async () => {
     await withRepo(async (root) => {
-      expect(await carrierExportingTypeOf(root, "NeverExported", "@morlay/dsh-probe")).toBeUndefined();
+      expect(
+        await carrierExportingTypeOf(root, "NeverExported", "@morlay/dsh-probe"),
+      ).toBeUndefined();
     });
   });
 
@@ -70,7 +74,11 @@ describe("本仓契约面转出的类型 → 承载者出口", () => {
     // 判据「引不动就别假装能引」：把依赖删掉，同一个名字就找不到了。
     await withRepo(async (root) => {
       const path = join(root, "packages/agent/dsh-probe/package.json");
-      await writeFile(path, JSON.stringify({ name: "@morlay/dsh-probe", dependencies: {} }), "utf8");
+      await writeFile(
+        path,
+        JSON.stringify({ name: "@morlay/dsh-probe", dependencies: {} }),
+        "utf8",
+      );
       expect(await carrierExportingTypeOf(root, "SessionId", "@morlay/dsh-probe")).toBeUndefined();
     });
   });
@@ -81,7 +89,9 @@ describe("本仓契约面转出的类型 → 承载者出口", () => {
     // 判据按「那个文件里声明了它」判成「承载者已转出」，产物写顶层 import 就是 TS2724。
     await withRepo(
       async (root) => {
-        expect(await carrierExportingTypeOf(root, "SessionEvent", "@morlay/dsh-probe")).toBeUndefined();
+        expect(
+          await carrierExportingTypeOf(root, "SessionEvent", "@morlay/dsh-probe"),
+        ).toBeUndefined();
       },
       ['export * as SessionEvents from "./session.events.ts";'],
     );
@@ -94,7 +104,10 @@ describe("本仓契约面转出的类型 → 承载者出口", () => {
           "@morlay/dsh-session/contract",
         );
       },
-      ['export * as SessionEvents from "./session.events.ts";', 'export * from "./session.events.ts";'],
+      [
+        'export * as SessionEvents from "./session.events.ts";',
+        'export * from "./session.events.ts";',
+      ],
     );
   });
 });

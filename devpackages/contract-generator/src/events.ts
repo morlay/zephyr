@@ -134,12 +134,12 @@ export function eventsOf(files: readonly ParsedFile[]): EventFact[] {
           const returned =
             returnAnnotation === undefined
               ? "void"
-              : (file.source
+              : file.source
                   .slice(
                     typeof returnAnnotation["start"] === "number" ? returnAnnotation["start"] : 0,
                     typeof returnAnnotation["end"] === "number" ? returnAnnotation["end"] : 0,
                   )
-                  .trim() || "void");
+                  .trim() || "void";
           found.push({ name, mode, parameters, returned, declaredIn: file.path });
         }
       }

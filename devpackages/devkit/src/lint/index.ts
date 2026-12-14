@@ -62,4 +62,13 @@ function combine(...parts: readonly OxlintConfig[]): OxlintConfig {
   };
 }
 
-export default combine(base, typescript, faces, tests, agent, exportsRules, toolchain, observability);
+export default combine(
+  base,
+  typescript,
+  faces,
+  tests,
+  agent,
+  exportsRules,
+  toolchain,
+  observability,
+);

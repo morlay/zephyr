@@ -52,7 +52,10 @@ export function isExportPattern(target: string): boolean {
  * @returns 用于逐文件比对的锚定正则。
  */
 export function exportPatternRegExp(pattern: string): RegExp {
-  const literal = pattern.replace(/[.+?^${}()|[\]\\]/gu, "\\$&").split("*").join("[^/]*");
+  const literal = pattern
+    .replace(/[.+?^${}()|[\]\\]/gu, "\\$&")
+    .split("*")
+    .join("[^/]*");
   return new RegExp("^" + literal + "$", "u");
 }
 

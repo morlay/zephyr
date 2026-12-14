@@ -100,9 +100,7 @@ describe("产物：别名写成 `X as Y`（签名抄原文，局部名不动）"
         ]),
       },
     );
-    expect(text).toContain(
-      'import type { Context as ClientContext } from "@deepseek-ai/cordis";',
-    );
+    expect(text).toContain('import type { Context as ClientContext } from "@deepseek-ai/cordis";');
     expect(text).toContain("abstract popupFor(actx: ClientContext): () => void;");
     // 不许把局部名当导出名写出去（那正是这条缺陷）。
     expect(text).not.toContain('{ ClientContext } from "@deepseek-ai/cordis"');
@@ -124,15 +122,11 @@ describe("产物：别名写成 `X as Y`（签名抄原文，局部名不动）"
       new Map([
         [
           "probe/changed",
-          new Map([
-            ["ClientContext", { specifier: "@deepseek-ai/cordis", imported: "Context" }],
-          ]),
+          new Map([["ClientContext", { specifier: "@deepseek-ai/cordis", imported: "Context" }]]),
         ],
       ]),
     );
-    expect(text).toContain(
-      'import type { Context as ClientContext } from "@deepseek-ai/cordis";',
-    );
+    expect(text).toContain('import type { Context as ClientContext } from "@deepseek-ai/cordis";');
     expect(text).toContain("extends EventEmitter<[ClientContext]>");
   });
 });

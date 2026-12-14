@@ -28,7 +28,9 @@ export async function findHandwrittenFaceViolations(root: string): Promise<{
 }> {
   const violations: { file: string }[] = [];
   let files = 0;
-  for (const layer of await readdir(join(root, "packages"), { withFileTypes: true }).catch(() => [])) {
+  for (const layer of await readdir(join(root, "packages"), { withFileTypes: true }).catch(
+    () => [],
+  )) {
     if (!layer.isDirectory() || layer.name === "agent-ex") continue;
     const layerDir = join(root, "packages", layer.name);
     for (const pkg of await readdir(layerDir, { withFileTypes: true }).catch(() => [])) {
@@ -40,7 +42,10 @@ export async function findHandwrittenFaceViolations(root: string): Promise<{
       }
     }
   }
-  return { files, violations: violations.sort((left, right) => left.file.localeCompare(right.file)) };
+  return {
+    files,
+    violations: violations.sort((left, right) => left.file.localeCompare(right.file)),
+  };
 }
 
 /**

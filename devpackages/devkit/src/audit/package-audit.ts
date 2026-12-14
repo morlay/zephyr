@@ -941,7 +941,7 @@ for (const entry of imports) {
     if (occurrence.dynamic || !occurrence.value) continue;
     if (!isUpstreamSpecifier(occurrence.spec)) continue;
     if (isEndpointWireDescriptor(entry, occurrence)) continue;
-    // **纯值模块放行**：规范（`how-to-write.md:86`）说契约 / 端点面「只许类型与纯值」。
+    // **纯值模块放行**：规范（`HOW_TO_WRITE.md:86`）说契约 / 端点面「只许类型与纯值」。
     // 纯值 = 那个模块自身不含任何值 import（`src/brand.ts` 那样 39 行零 import）。
     // 判据按**模块自身**判、不按包名：同一个包的包根照样红（它 import cordis 与别的上游包）。
     if ((await isPureModule(occurrence.spec)) === true) continue;
@@ -992,7 +992,6 @@ for (const entry of imports) {
       );
     }
   }
-
 }
 
 // ⑤ **契约面不许手写投影**：投影契约一律由生成器产，手写只允许出现在实现上。

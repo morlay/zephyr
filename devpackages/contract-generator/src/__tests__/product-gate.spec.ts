@@ -17,7 +17,9 @@ import { unresolvableUpstreamImportsOf } from "../generate.ts";
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -34,7 +36,10 @@ const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
  * @param text - 内容。
  * @returns 产物文件。
  */
-const artifactOf = (text: string): { path: string; text: string } => ({ path: "probe.contract.ts", text });
+const artifactOf = (text: string): { path: string; text: string } => ({
+  path: "probe.contract.ts",
+  text,
+});
 
 describe("产物闸：引用的上游名字取不到就红", () => {
   test("上游真导出的名字（经具名 type 转出）→ 不报——**即使检查器说它不存在**", async () => {
@@ -51,7 +56,11 @@ describe("产物闸：引用的上游名字取不到就红", () => {
     // `src/tool-registration.ts` 里确实有 `CuaPrograms`；`src/index.ts` 里没有 `NoSuchName`。
     expect(
       await unresolvableUpstreamImportsOf(
-        [artifactOf('import type { CuaPrograms } from "@deepseek-ai/dsh-cua/src/tool-registration.ts";')],
+        [
+          artifactOf(
+            'import type { CuaPrograms } from "@deepseek-ai/dsh-cua/src/tool-registration.ts";',
+          ),
+        ],
         upstreamRoot,
       ),
     ).toEqual([]);

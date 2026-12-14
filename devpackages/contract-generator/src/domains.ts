@@ -8,7 +8,6 @@
 //   - 每个上游包必须在 `package-exports.json` 里（拼错要报错）；
 //   - 每个上游包至少有一个面（`contextServices` 任一非空，或 `hasRemoteFace`），否则映射多余。
 
-
 /** 一个分域条目：上游包由本仓哪个包承载。 */
 export interface DomainEntry {
   /** 上游包名（`@deepseek-ai/<pkg>`）。 */
@@ -206,7 +205,10 @@ export const DOMAINS: readonly DomainEntry[] = [
   { upstream: "@deepseek-ai/dsh-client-ui-model-selection", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session-status", owner: "@morlay/dsh-conversation" },
-  { upstream: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview", owner: "@morlay/dsh-conversation" },
+  {
+    upstream: "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+    owner: "@morlay/dsh-conversation",
+  },
   // 实验包：**两半都归这个域**。client 半是浏览器行的来源（`src/ui/sidechat.provide.ts`），
   // 宿主半是 `sidechat` 这个 Remote 命名空间的实现（`src/server/sidechat.endpoint.ts`）。
   // 上游一个包同时给两面（`sidechat` 这一个 host 服务 + `./remote` 面），所以只写一条、不写 `faces`。
@@ -297,7 +299,12 @@ export const DOMAINS: readonly DomainEntry[] = [
   // @morlay/dsh-setting —— 1 个上游包
   { upstream: "@deepseek-ai/dsh-api-settings-controller", owner: "@morlay/dsh-setting" },
   // @morlay/dsh-shell —— 3 个上游包
-  { upstream: "@deepseek-ai/dsh-api-terminal-controller", owner: "@morlay/dsh-shell", contractShapes: {"webTerminals":"wrap"}, wrappedFields: {"webTerminals":"terminals"}, },
+  {
+    upstream: "@deepseek-ai/dsh-api-terminal-controller",
+    owner: "@morlay/dsh-shell",
+    contractShapes: { webTerminals: "wrap" },
+    wrappedFields: { webTerminals: "terminals" },
+  },
   { upstream: "@deepseek-ai/dsh-shell", owner: "@morlay/dsh-shell" },
   { upstream: "@deepseek-ai/dsh-shell-env", owner: "@morlay/dsh-shell" },
   // @morlay/dsh-skill —— 1 个上游包
@@ -424,7 +431,8 @@ export function directoryOf(owner: string): string {
  *   - `superseded` = 我们用自己的实现替代了。
  */
 export const UNOWNED: Readonly<Record<string, string>> = {
-  "@deepseek-ai/dsh-session-telemetry": "未使用（本仓的会话遥测走 @morlay/zephyr-log 的 Logger / Tracer）",
+  "@deepseek-ai/dsh-session-telemetry":
+    "未使用（本仓的会话遥测走 @morlay/zephyr-log 的 Logger / Tracer）",
   "@deepseek-ai/dsh-workflow": "未使用——Goal / Workflow 编排链已整条 exclude",
   "@deepseek-ai/dsh-shared-texture": "已由框架层替代（usage=superseded，见 package-exports.json）",
 };

@@ -6,7 +6,12 @@
 //   ③ `Context` 键 → 类名（缺省推导 + `contractNames` 覆盖）；
 //   ④ lookup 参数 → `${key}Id`，`signal` 不进 `parameters`。
 import { describe, expect, test } from "vitest";
-import { contractClassOf, contractFileNameOf, renderContract, stripRemoteResult } from "../render.ts";
+import {
+  contractClassOf,
+  contractFileNameOf,
+  renderContract,
+  stripRemoteResult,
+} from "../render.ts";
 import { remoteMethodsOf, wireNameOf } from "../endpoint.ts";
 import { type Node, parseSync } from "../oxc.ts";
 
@@ -40,12 +45,19 @@ describe("契约投影的两支（`contractShapes` 显式声明，不靠 AST 的
         { name: "sandboxMode", kind: "getter" },
         { name: "resolve", kind: "method" },
       ],
-      { className: "Probe", shape: "project", wrappedField: "probeService", injectableName: "probe" },
+      {
+        className: "Probe",
+        shape: "project",
+        wrappedField: "probeService",
+        injectableName: "probe",
+      },
     );
     expect(text).toContain('@Injectable({ name: "probe" })');
     expect(text).toContain('abstract readonly sandboxMode: ProbeService["sandboxMode"];');
     // `method` kind 渲染成**带括号的方法**（语义是「它能被调用」）；只有 getter / property 才是只读字段。
-    expect(text).toContain('abstract resolve(...args: Parameters<ProbeService["resolve"]>): ReturnType<ProbeService["resolve"]>;');
+    expect(text).toContain(
+      'abstract resolve(...args: Parameters<ProbeService["resolve"]>): ReturnType<ProbeService["resolve"]>;',
+    );
     // **不写守卫**：成员签名是从 `ProbeService["成员"]` 推导的，不是手抄的——
     // `AssertCoveredStrict<ProbeService, Probe>` 守的是「成员等于它自己的成员」，同义反复。
     expect(text).not.toContain("Covered");
@@ -91,13 +103,15 @@ describe("契约投影的两支（`contractShapes` 显式声明，不靠 AST 的
         ]),
       },
     );
-    expect(text).toContain('import type { Probe as ProbeUpstream } from "@deepseek-ai/dsh-probe/src/registry.ts";');
+    expect(text).toContain(
+      'import type { Probe as ProbeUpstream } from "@deepseek-ai/dsh-probe/src/registry.ts";',
+    );
     expect(text).toContain("abstract include(registry: Pick<ProbeUpstream, 'get'>): () => void;");
     // 类名本身不变：改的是引用名，不是契约名。
     expect(text).toContain("export abstract class Probe {");
   });
 
-  test("签名里对 cordis 类型做索引访问 → 退回 `UpstreamType[\"成员\"]`（本仓解析不到 cordis 的增补）", () => {
+  test('签名里对 cordis 类型做索引访问 → 退回 `UpstreamType["成员"]`（本仓解析不到 cordis 的增补）', () => {
     // 探针实测：`Context["effect"]` / `Context["fiber"]` 在本仓都是 TS2339（`declare module` 增补不进
     // 本仓 program）；`Context` 当参数类型用是好的，只有索引访问踩空。上游 `dsh-agent` 的
     // `register(agent): ReturnType<Context['effect']>` 就是这种写法。
@@ -116,7 +130,9 @@ describe("契约投影的两支（`contractShapes` 显式声明，不靠 AST 的
         className: "Probe",
         shape: "project",
         wrappedField: "probeService",
-        typeSpecifiers: new Map([["Context", { specifier: "@deepseek-ai/cordis", imported: "Context" }]]),
+        typeSpecifiers: new Map([
+          ["Context", { specifier: "@deepseek-ai/cordis", imported: "Context" }],
+        ]),
       },
     );
     expect(text).toContain(
@@ -177,10 +193,11 @@ describe("端点面剥 `RemoteResult`（本仓端点契约回裸值）", () => {
   test("`RemoteStream` / `AsyncIterable` **不动**（流式返回本来就不是它包着的）", () => {
     const signature = "() => Promise<RemoteStreamHandle>";
     expect(stripRemoteResult(signature)).toBe(signature);
-    expect(stripRemoteResult("() => AsyncIterable<RemoteResult<X>>")).toBe("() => AsyncIterable<X>");
+    expect(stripRemoteResult("() => AsyncIterable<RemoteResult<X>>")).toBe(
+      "() => AsyncIterable<X>",
+    );
   });
 });
-
 
 describe("命名：`Context` 键 → 契约类名 / 文件名", () => {
   test("缺省是键的 PascalCase", () => {
@@ -192,15 +209,15 @@ describe("命名：`Context` 键 → 契约类名 / 文件名", () => {
   });
 
   test("文件名按**键**的 kebab（不是类型名），client 侧带 `.client`", () => {
-    expect(contractFileNameOf({ key: "shellEnv", typeName: "ShellEnvRegistry", side: "host" })).toBe(
-      "shell-env.contract.ts",
-    );
+    expect(
+      contractFileNameOf({ key: "shellEnv", typeName: "ShellEnvRegistry", side: "host" }),
+    ).toBe("shell-env.contract.ts");
     // `.client` 的判据是上游 `contextServices` 的那张表（`side`），**不是** `@Injectable()` 有没有 name：
     // 两侧现在都写 name（键就是上游注册名）。文件名用 `.client` 分开，与 `src/ui/*.endpoint.client.ts`
     // 同一个惯例。
-    expect(contractFileNameOf({ key: "webTerminals", typeName: "ClientTerminals", side: "client" })).toBe(
-      "web-terminals.contract.client.ts",
-    );
+    expect(
+      contractFileNameOf({ key: "webTerminals", typeName: "ClientTerminals", side: "client" }),
+    ).toBe("web-terminals.contract.client.ts");
   });
 });
 

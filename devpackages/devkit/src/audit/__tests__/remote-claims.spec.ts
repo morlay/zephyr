@@ -56,11 +56,7 @@ describe("remoteFactsOf", () => {
   test("`@RemoteGroup()` 无名的行沿**跨文件**契约类解析组名", async () => {
     const shared = new Map<string, { group: string; base: string; own: boolean }>();
     const contract = await remoteFactsOf("pkg/src/endpoint/settings.endpoint.ts", CONTRACT, shared);
-    const host = await remoteFactsOf(
-      "pkg/src/server/settings.endpoint.ts",
-      HOST_ROW,
-      shared,
-    );
+    const host = await remoteFactsOf("pkg/src/server/settings.endpoint.ts", HOST_ROW, shared);
     expect(contract.demands.map((demand) => demand.group)).toEqual(["settings"]);
     expect(host.claims).toEqual([
       {
@@ -197,9 +193,9 @@ describe("装配清单 → 装上的行", () => {
       installedRows: installed.rows,
       upstreamGroupsOf: groupsOf,
     });
-    expect(missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere])).toEqual([
-      ["settings", true, true],
-    ]);
+    expect(
+      missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere]),
+    ).toEqual([["settings", true, true]]);
   });
 
   // **没有豁免清单**：差集里的每一项都必须有认领；「不是 unary remote」这类组要在抽取口径里就不算需求。
@@ -255,7 +251,12 @@ describe("装配清单 → 装上的行", () => {
     const { missing } = missingClaimsOf({
       demands: [{ group: "spec:@deepseek-ai/dsh-x/remote", file: "src/ui/x.ts" }],
       claims: [
-        { kind: "mount", group: "spec:@deepseek-ai/dsh-x", row: "class:Row", file: "src/server/row.ts" },
+        {
+          kind: "mount",
+          group: "spec:@deepseek-ai/dsh-x",
+          row: "class:Row",
+          file: "src/server/row.ts",
+        },
       ],
       installedRows: new Set([]),
       upstreamGroupsOf: (specifier) =>
@@ -263,9 +264,9 @@ describe("装配清单 → 装上的行", () => {
           ? ["x"]
           : [],
     });
-    expect(missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere])).toEqual([
-      ["x", true, false],
-    ]);
+    expect(
+      missing.map((item) => [item.group, item.claimedSomewhere, item.hostRowSomewhere]),
+    ).toEqual([["x", true, false]]);
   });
 });
 
@@ -303,7 +304,9 @@ describe("装载入口统一注册（`entryService` 认领）", () => {
       removals: [],
       withouts: assembly.withouts,
     });
-    const demands: readonly RemoteDemand[] = [{ group: "settings", file: "endpoint/settings.endpoint.ts" }];
+    const demands: readonly RemoteDemand[] = [
+      { group: "settings", file: "endpoint/settings.endpoint.ts" },
+    ];
     // 入口服务装了才补 `entryService` 认领（汇总器的口径，见 `summarize.ts`）。
     const entryInstalled = installed.provides.has("provideRemoteGroups");
     // 那一条 `entryService` 认领：装入口服务时它算认领，不装时不算（进 `hostRowClaims`，只用于原因文案）。
@@ -350,7 +353,7 @@ describe("装载入口统一注册（`entryService` 认领）", () => {
         "  onInit(): void {",
         "    this.disposers.push(registerRemoteGroup(handlers, instance));",
         "  }",
-    ].join("\n"),
+      ].join("\n"),
     );
     // 第二实参不是 `this` ⇒ 不是自注册：入口服务自己不该变成一条组认领行
     // （那样会得到「认领行的组名解析不出」这条噪声）。
@@ -362,13 +365,18 @@ describe("装载入口统一注册（`entryService` 认领）", () => {
       "pkg/src/server/x.endpoint.ts",
       [
         '@RemoteGroup({ name: "x" })',
-        'export class XEndpointDefault extends XEndpoint {',
-        '  onInit(): void { registerRemoteGroup(this.handlers, this); }',
+        "export class XEndpointDefault extends XEndpoint {",
+        "  onInit(): void { registerRemoteGroup(this.handlers, this); }",
         "}",
       ].join("\n"),
     );
     expect(facts.claims).toEqual([
-      { kind: "handler", group: "x", row: "class:XEndpointDefault", file: "pkg/src/server/x.endpoint.ts" },
+      {
+        kind: "handler",
+        group: "x",
+        row: "class:XEndpointDefault",
+        file: "pkg/src/server/x.endpoint.ts",
+      },
     ]);
   });
 
@@ -463,7 +471,9 @@ describe("认领追到上游产物（跨包转出链）", () => {
 
   test("反向之二：实参指向**另一个**上游模块时，追到的说明符跟着变（不是硬编码）", () => {
     const index = buildUpstreamIndex({
-      entries: [{ pkg: "@morlay/dsh-conversation", subpath: "./server", file: "src/server/index.ts" }],
+      entries: [
+        { pkg: "@morlay/dsh-conversation", subpath: "./server", file: "src/server/index.ts" },
+      ],
       reexports: [
         {
           pkg: "@morlay/dsh-conversation",

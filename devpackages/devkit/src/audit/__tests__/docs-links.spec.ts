@@ -57,9 +57,9 @@ describe("② label 重写文件名", () => {
       ".agents/standards/README.md": [
         "| 文件 | 说明 |",
         "| --- | --- |",
-        "| [how-to-verify.md](./how-to-verify.md) | 反例：等于 basename |",
-        "| [怎么验证](./how-to-verify.md) | 正例：说清点进去得到什么 |",
-        "| [record-format](./record-format.md) | 反例：等于去扩展名的 basename |",
+        "| [HOW_TO_VERIFY.md](./HOW_TO_VERIFY.md) | 反例：等于 basename |",
+        "| [怎么验证](./HOW_TO_VERIFY.md) | 正例：说清点进去得到什么 |",
+        "| [RECORD_FORMAT](./RECORD_FORMAT.md) | 反例：等于去扩展名的 basename |",
         "| [adrs](../adrs) | 反例：等于目录名 |",
         "| [各层的决策记录](../adrs) | 正例 |",
         "| [仓库根规则](../../AGENTS.md) | 正例 |",
@@ -68,8 +68,8 @@ describe("② label 重写文件名", () => {
         "| [表格渲染的实现](../../src/schema.ts) | 正例：说清它是什么 |",
         "",
       ].join("\n"),
-      ".agents/standards/how-to-verify.md": "# 怎么验证\n",
-      ".agents/standards/record-format.md": "# 记录格式\n",
+      ".agents/standards/HOW_TO_VERIFY.md": "# 怎么验证\n",
+      ".agents/standards/RECORD_FORMAT.md": "# 记录格式\n",
       ".agents/adrs/20260101-一条决策.md": "# 一条决策\n",
       "AGENTS.md": "# 根\n",
       "src/schema.ts": "export {};\n",
@@ -106,7 +106,7 @@ describe("③ 裸路径", () => {
         "见 packages/zephyr/AGENTS.md 那一节。",
         "见 `packages/zephyr/AGENTS.md`（行内代码，不算）。",
         "见[框架层规则](../../packages/zephyr/AGENTS.md)。",
-        "见 how-to-verify.md 的判据。",
+        "见 HOW_TO_VERIFY.md 的判据。",
         "",
       ].join("\n"),
       "packages/zephyr/AGENTS.md": "# 框架层\n",
@@ -115,7 +115,7 @@ describe("③ 裸路径", () => {
     const bare = violations.filter((violation) => violation.rule === "bare-path");
     expect(bare.map((violation) => violation.line)).toEqual([3, 6]);
     expect(bare[0]?.why).toContain("packages/zephyr/AGENTS.md");
-    expect(bare[1]?.why).toContain("how-to-verify.md");
+    expect(bare[1]?.why).toContain("HOW_TO_VERIFY.md");
   });
 });
 
@@ -123,9 +123,9 @@ describe("合规样例", () => {
   test("正例文档一处都不红，且扫到的份数说得出", async () => {
     const root = await makeTree({
       "AGENTS.md":
-        "# 根\n\n规则见[记录树的布局](./.agents/README.md)，判据见[怎么算验证过](./.agents/standards/how-to-verify.md)。\n",
+        "# 根\n\n规则见[记录树的布局](./.agents/README.md)，判据见[怎么算验证过](./.agents/standards/HOW_TO_VERIFY.md)。\n",
       ".agents/README.md": "# 记录树\n\n上级是[仓库根规则](../AGENTS.md)。\n",
-      ".agents/standards/how-to-verify.md":
+      ".agents/standards/HOW_TO_VERIFY.md":
         "# 怎么算验证过\n\n词的定义见[记录树](../README.md)。\n",
       "packages/x/notes.md": "# 不在判据范围内的随手笔记\n\n见 [坏的](./没有.md)。\n",
     });

@@ -61,7 +61,9 @@ describe("业务包不写 SQL", () => {
   test("框架层与测试不在判据范围里（那两处的 SQL 是职责）", () => {
     expect(isSqlEscapeCheckedPath("packages/zephyr/zephyr-rdb/src/dialect.ts")).toBe(false);
     expect(isSqlEscapeCheckedPath("packages/agent-ex/session-rdb/src/data/store/x.ts")).toBe(true);
-    expect(isSqlEscapeCheckedPath("packages/agent-ex/session-rdb/src/data/__tests__/x.spec.ts")).toBe(false);
+    expect(
+      isSqlEscapeCheckedPath("packages/agent-ex/session-rdb/src/data/__tests__/x.spec.ts"),
+    ).toBe(false);
     expect(isSqlEscapeCheckedPath("packages/agent-ex/session-rdb/dist/x.js")).toBe(false);
   });
 
@@ -92,6 +94,10 @@ describe("业务包不写 SQL", () => {
     const fewer = await makeTree({ [file]: text(max - 1) });
     const under = await scanSqlEscapes(fewer);
     expect(under.violations).toEqual([]);
-    expect(under.staleBaselines.some((entry) => entry.includes(file) && entry.includes("降到 " + String(max - 1)))).toBe(true);
+    expect(
+      under.staleBaselines.some(
+        (entry) => entry.includes(file) && entry.includes("降到 " + String(max - 1)),
+      ),
+    ).toBe(true);
   });
 });

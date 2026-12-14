@@ -16,7 +16,9 @@ import { generateContracts } from "../generate.ts";
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -46,9 +48,13 @@ describe("上游说明符要解析得到", () => {
       }
     }
     const missing = [...written].filter((name) => !linked.has(name)).sort();
-    expect(missing, "这些上游包没装在 `@morlay/dsh-conversation` 里：写出去就是 TS2307").toEqual([]);
+    expect(missing, "这些上游包没装在 `@morlay/dsh-conversation` 里：写出去就是 TS2307").toEqual(
+      [],
+    );
     // **成员不消失，只是形状退回索引访问**：`ImageAttachmentRef` 拿不到出处时整条签名退回 `Parameters<…>`。
-    const uiConversation = files.find((file) => file.path.endsWith("ui-conversation.contract.client.ts"));
+    const uiConversation = files.find((file) =>
+      file.path.endsWith("ui-conversation.contract.client.ts"),
+    );
     const text = uiConversation?.text ?? "";
     expect(text).toContain('abstract imageUrl(...args: Parameters<UiConversation["imageUrl"]>)');
     expect(text, "没装的说明符一个都不许出现").not.toContain("@deepseek-ai/dsh-attachment");

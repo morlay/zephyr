@@ -3,7 +3,7 @@
 // 只在能力层（`packages/agent/**`）与扩展层（`packages/agent-ex/**`）生效：
 // 这些规则咬的是「端点契约怎么实现、行怎么装」的形态，框架层与装配层没有这套结构。
 //
-// 判据的 home 是 `.agents/standards/how-to-write.md` 的「域包的三层」与「面边界」。
+// 判据的 home 是 `.agents/standards/HOW_TO_WRITE.md` 的「域包的三层」与「面边界」。
 // **规则报错是正常的**：它是改造工单。修产品代码让这些红项归零，别给规则加豁免。
 
 import type { OxlintConfig } from "oxlint";

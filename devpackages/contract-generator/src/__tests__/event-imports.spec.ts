@@ -15,7 +15,9 @@ import { generateContracts } from "../generate.ts";
 const repoRoot = await (async (): Promise<string> => {
   let dir = process.cwd();
   for (let depth = 0; depth < 6; depth += 1) {
-    const found = await access(join(dir, "vendor", "deepseek-harness", "package-exports.json")).then(
+    const found = await access(
+      join(dir, "vendor", "deepseek-harness", "package-exports.json"),
+    ).then(
       () => true,
       () => false,
     );
@@ -29,11 +31,41 @@ const upstreamRoot = join(repoRoot, "vendor", "deepseek-harness");
 
 /** **语言内建 / 全局类型**：它们不需要 import。 */
 const BUILTIN_TYPES = new Set([
-  "Promise", "AbortSignal", "Array", "ReadonlyArray", "Record", "Readonly", "Partial",
-  "Required", "Pick", "Omit", "Exclude", "Extract", "NonNullable", "ReturnType",
-  "Parameters", "InstanceType", "Object", "String", "Number", "Boolean", "Map", "Set",
-  "WeakMap", "WeakSet", "Date", "Error", "RegExp", "Symbol", "Function", "JSON",
-  "Uint8Array", "ArrayBuffer", "Iterable", "AsyncIterable", "Iterator",
+  "Promise",
+  "AbortSignal",
+  "Array",
+  "ReadonlyArray",
+  "Record",
+  "Readonly",
+  "Partial",
+  "Required",
+  "Pick",
+  "Omit",
+  "Exclude",
+  "Extract",
+  "NonNullable",
+  "ReturnType",
+  "Parameters",
+  "InstanceType",
+  "Object",
+  "String",
+  "Number",
+  "Boolean",
+  "Map",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+  "Date",
+  "Error",
+  "RegExp",
+  "Symbol",
+  "Function",
+  "JSON",
+  "Uint8Array",
+  "ArrayBuffer",
+  "Iterable",
+  "AsyncIterable",
+  "Iterator",
 ]);
 
 /**
@@ -62,7 +94,12 @@ function bareEventTypeNamesOf(text: string): string[] {
   }
   const bare = new Set<string>();
   for (const line of text.split(String.fromCharCode(10))) {
-    if (line.trimStart().startsWith("//") || line.trimStart().startsWith("*") || line.trimStart().startsWith("/**")) continue;
+    if (
+      line.trimStart().startsWith("//") ||
+      line.trimStart().startsWith("*") ||
+      line.trimStart().startsWith("/**")
+    )
+      continue;
     for (const match of line.matchAll(/\b[A-Z][A-Za-z0-9_]*\b/gu)) {
       const name = match[0];
       if (known.has(name) || BUILTIN_TYPES.has(name)) continue;
@@ -80,10 +117,13 @@ describe("事件面：载荷类型名必须有 import（包根是真出口时就
       owners: ["@morlay/dsh-storage"],
       write: false,
     });
-    const text = artifacts
-      .flatMap((artifact) => artifact.files)
-      .find((file) => file.path.endsWith("/storage-domain.events.ts"))?.text ?? "";
-    expect(text).toContain('import type { DomainChanged as DomainChangedPayload } from "@deepseek-ai/dsh-storage-domain";');
+    const text =
+      artifacts
+        .flatMap((artifact) => artifact.files)
+        .find((file) => file.path.endsWith("/storage-domain.events.ts"))?.text ?? "";
+    expect(text).toContain(
+      'import type { DomainChanged as DomainChangedPayload } from "@deepseek-ai/dsh-storage-domain";',
+    );
     expect(bareEventTypeNamesOf(text)).toEqual([]);
   }, 60_000);
 
@@ -108,10 +148,11 @@ describe("事件面：载荷类型名必须有 import（包根是真出口时就
       owners: ["@morlay/dsh-fs"],
       write: false,
     });
-    const text = artifacts
-      .flatMap((artifact) => artifact.files)
-      .find((file) => file.path.endsWith("/fs.events.ts"))?.text ?? "";
-    expect(text).toContain('import type {');
+    const text =
+      artifacts
+        .flatMap((artifact) => artifact.files)
+        .find((file) => file.path.endsWith("/fs.events.ts"))?.text ?? "";
+    expect(text).toContain("import type {");
     expect(text).toContain("FsTarget");
     expect(bareEventTypeNamesOf(text)).toEqual([]);
   }, 60_000);

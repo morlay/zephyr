@@ -56,8 +56,14 @@ describe("契约 / 端点面只许生成物", () => {
   test("`_internal/**` 免（手写物的家），`agent-ex` 整层免（不承载上游）", async () => {
     await withRepo(
       [
-        ["packages/agent/probe/src/contract/_internal/own-port.ts", "export interface OwnPort {}\n"],
-        ["packages/agent/probe/src/contract/_internal/nested/deep.ts", "export interface Deep {}\n"],
+        [
+          "packages/agent/probe/src/contract/_internal/own-port.ts",
+          "export interface OwnPort {}\n",
+        ],
+        [
+          "packages/agent/probe/src/contract/_internal/nested/deep.ts",
+          "export interface Deep {}\n",
+        ],
         ["packages/agent-ex/ext/src/contract/handmade.ts", "export interface Handmade {}\n"],
       ],
       async (root) => {

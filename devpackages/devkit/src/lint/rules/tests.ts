@@ -11,7 +11,13 @@ const tests: OxlintConfig = {
       // 其它已弃用面在测试里照样报。
       // 字符串形式的 allow 是**按名字全局匹配**（不认包，oxlint 已把它标成将来会移除的写法）：
       // 它连带豁免同名声明，这正是上游那份说法的口径。
-      files: ["**/__tests__/**", "**/*.spec.ts", "**/*.spec.tsx", "**/*.spec.dom.ts", "**/*.spec.dom.tsx"],
+      files: [
+        "**/__tests__/**",
+        "**/*.spec.ts",
+        "**/*.spec.tsx",
+        "**/*.spec.dom.ts",
+        "**/*.spec.dom.tsx",
+      ],
       rules: {
         "typescript/no-deprecated": [
           "error",
@@ -31,7 +37,7 @@ const tests: OxlintConfig = {
   // 这两条是**全局规则**（原 `.oxlintrc.json` 就在顶层 `rules` 里）：它们描述的是「测试怎么写」的
   // 通用约定，不是「测试文件才适用」的豁免。放进 override 会让非测试文件完全不判，等于少两条规则。
   rules: {
-    // 测试生命周期归 fixture，不归 vitest 钩子（见 `.agents/standards/how-to-verify.md`）。
+    // 测试生命周期归 fixture，不归 vitest 钩子（见 `.agents/standards/HOW_TO_VERIFY.md`）。
     "vitest/no-hooks": "error",
     // `vi.fn()` 的类型多数能从上下文推导（赋值给带签名的参数、`mockImplementation` 等），
     // 强制写类型参数只是把同一件事写两遍；确实推导不出的地方由 `tsc` 报错，不需要 lint 兜。

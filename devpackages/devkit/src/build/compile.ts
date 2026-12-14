@@ -212,7 +212,7 @@ export async function buildPackage(cwd: string, plan: BuildPlan): Promise<BuildA
     });
     const artifacts: Record<string, string[]> = {};
     for (const chunk of output) {
-      if (chunk.type !== "chunk" || ! chunk.isEntry) continue;
+      if (chunk.type !== "chunk" || !chunk.isEntry) continue;
       artifacts[chunk.name] = [chunk.fileName];
     }
     // host 面声明：dts 是构建流程的一部分，不是构建的前置人工步骤。
