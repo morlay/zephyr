@@ -18,13 +18,18 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { CommandRunner } from "@morlay/dsh-command/contract";
-import { ClientConnection, RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import {
+  ClientConnection,
+  RemoteClient,
+  remoteNamespaceKey,
+  remoteNamespaceOf,
+} from "@morlay/zephyr-app/ui";
 import {
   SessionController,
   type SessionCatalogState,
   type SessionRetainHandle,
 } from "@morlay/dsh-conversation/contract";
-import { SessionId, sessionGroupName } from "@morlay/dsh-session/endpoint";
+import { SessionEndpoint, SessionId } from "@morlay/dsh-session/endpoint";
 import { LiveSessionRemotes, type SessionFace } from "./remote-session.ts";
 import { subscribePushOf, whenNamespaceOf } from "./remote-namespace.ts";
 import { asUpstreamContext } from "./upstream-context.ts";
@@ -76,7 +81,7 @@ export class SessionControllerDefault extends SessionController implements OnIni
    * @returns 调用面；这一组还没挂上时 `undefined`（最小装配 / 用替身换掉那一行）。
    */
   private sessionFaceOf(): SessionFace | undefined {
-    this.face ??= remoteNamespaceOf(this.remote, sessionGroupName());
+    this.face ??= remoteNamespaceOf(this.remote, SessionEndpoint);
     return this.face;
   }
 
@@ -121,8 +126,8 @@ export class SessionControllerDefault extends SessionController implements OnIni
     // `summaries` 里有没有这个 id（`sessions.retain: unknown session …`）。
     // 不拉的话：侧栏空、`retain` 全失败、主区永远停在 hero。
     //
-    // **`session` 组已经挂上才拉**：`SessionEndpointClient.onInit`（`await this.remote.$mount(...)`）在装配
-    // 清单里排在本行之前，顺序就是依赖序。首次 `session/list` 打在「组还没挂载」上时请求根本发不出去，
+    // **`session` 组已经挂上才拉**：那一组由装载行按 `SessionEndpointClient` 的契约挂，装配清单里形态行排在
+    // 本行之前。首次 `session/list` 打在「组还没挂载」上时请求根本发不出去，
     // 症状是「首次打开会话列表是空的」，而它一直被当成「还没加载」。
     //
     // **等这一组挂上再拉**：本行的 `onInit` 是同步的，而挂载行是异步的（装配器到那一行才 `await $mount`），
@@ -130,7 +135,7 @@ export class SessionControllerDefault extends SessionController implements OnIni
     // 那一面永不兑现时目录停在空态，不炸装配、也不打一条会被误读成失败的告警。
     const first = this.inner;
     void (async (): Promise<void> => {
-      await whenNamespaceOf(this.remote, sessionGroupName());
+      await whenNamespaceOf(this.remote, SessionEndpoint);
       if (this.inner !== first) return;
       if (this.sessionFaceOf() === undefined) return;
       await first.refresh();
@@ -383,11 +388,11 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknown> {
   const control: unknown = Reflect.get(face, "control");
   if (typeof control !== "function") {
-    throw new Error(`remote.${sessionGroupName()}.control 不存在：服务端版本不配对？`);
+    throw new Error(`${remoteNamespaceKey(SessionEndpoint)}.control 不存在：服务端版本不配对？`);
   }
   const opened: unknown = control.call(face, signal);
   if (!isAsyncIterable(opened)) {
-    throw new Error(`remote.${sessionGroupName()}.control 没有返回逐帧面：服务端版本不配对？`);
+    throw new Error(`${remoteNamespaceKey(SessionEndpoint)}.control 没有返回逐帧面：服务端版本不配对？`);
   }
   return opened;
 }

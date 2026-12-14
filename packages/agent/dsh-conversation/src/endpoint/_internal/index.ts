@@ -9,11 +9,9 @@
 //   （`fileReferences` 也不在此列：上游 0.2.3 起它归 `@deepseek-ai/dsh-file-reference`，本包的生成物
 //   `endpoint/file-references.endpoint.ts` 就是那一组的契约。）
 //
-// 二、**组名助手**（`group-names.ts`）：生成器产契约类与装饰器，不产 `xxxGroupName()` 取值面。
-//   组名的字面量只许有装饰器一处，消费方（`remoteNamespaceKey(…)` 的 deps 键）走这一层转发。
-//
-// 三、**纯类型转出**（`session-status-vocabulary.ts`）：生成器只投影服务与端点，不转出上游词汇；
+// 二、**纯类型转出**（`session-status-vocabulary.ts`）：生成器只投影服务与端点，不转出上游词汇；
 //   浏览器半取那几个类型不该引上游包根，所以在这一面转出。
-export * from "./group-names.ts";
+//
+// 组名不在这里：组名的 home 是契约类上的 `@RemoteGroup`，按名字等 / 读面时直接传契约类。
 export * from "./session-status-vocabulary.ts";
 export * from "./tool-results.endpoint.ts";

@@ -47,6 +47,7 @@ import {
   provideRenderer,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
+import { provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished, vi } from "vitest";
 import { provideAgentTeam } from "../../server/agent-team.provide.ts";
@@ -119,6 +120,8 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
       providers: [
         ...provideClientConnection(configure(ClientConnectionDefault, { origin })),
         ...provideClientRemote(),
+        // 组的挂载归装载行（生产链里也是这一行）：`agentTeams` 那组的客户端形态由 `provideAgentTeamUi()` 给。
+        ...provideClientRemoteGroups(),
         ...provideRenderer(),
         // 字典面：这条判 wire，不需要真 locale（行只要 `register` / `bind` 在）。
         {
@@ -150,14 +153,14 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
       { timeout: 30_000 },
     );
 
-    // 浏览器半的 `AgentTeamUi` 自己 $mount 那份 descriptor：等 `remote.agentTeams` 真的发布出来。
+    // 那份 descriptor 由装载行按客户端形态挂：等 `remote.agentTeams` 真的发布出来。
     // `RemoteClient` 契约不列 namespace（它们是按 descriptor 动态挂上去的）：按名字取那一面。
     const agentTeamsOf = (): AgentTeamsFace | undefined => {
       const face: unknown = Reflect.get(client.get(RemoteDefault), "agentTeams");
       return isAgentTeamsFace(face) ? face : undefined;
     };
     await vi.waitFor(
-      () => expect(agentTeamsOf(), "remote.agentTeams 要由 AgentTeamUi 挂上").toBeDefined(),
+      () => expect(agentTeamsOf(), "remote.agentTeams 要由装载行按客户端形态挂上").toBeDefined(),
       { timeout: 30_000 },
     );
     const agentTeams = agentTeamsOf();

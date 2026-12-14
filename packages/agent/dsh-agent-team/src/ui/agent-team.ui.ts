@@ -6,11 +6,9 @@
 //
 // 它按名字读 `locale` / `slots` / `remote`（+ `remote.agentTeams`）。
 //
-// **`remote.agentTeams` 要自己挂**：浏览器里没有全局的 remotes 装载，每个域各自 `$mount` 自己那份
-// `TYPERT_REMOTE`（同 `dsh-workspace` 的「工作区文件组」、`dsh-conversation` 的「会话引用组」）。
-// 少了这一步，上游的 `ctx.inject(['remote','remote.agentTeams'], …)` 永远停在待激活——开关静默不出现，
-// 且没有任何报错（那整块注册都在那个 scope 里）。
-import { TYPERT_REMOTE as AGENT_TEAM_REMOTE } from "@deepseek-ai/dsh-agent-team/remote";
+// **`remote.agentTeams` 的挂载归装载行**：`AgentTeamsEndpointClient` 声明了这一组，descriptor 从契约上的
+// `loadTypertRemote` 来。上游 `ctx.inject(['remote','remote.agentTeams'], …)` 按 cordis 服务名等这一面，
+// 装载行挂上后那一块才激活；本行不自己 `$mount`。
 import * as ClientUiAgentTeam from "@deepseek-ai/dsh-client-ui-agent-team/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -27,9 +25,6 @@ export class AgentTeamUi extends fromCordis(ClientUiAgentTeam) {
   private readonly locale = inject(Locale);
 
   override async onInit(ctx: Context): Promise<void> {
-    // 先挂面再装行：上游的 `ctx.inject(['remote','remote.agentTeams'])` 等这个名字，先挂上才当场成立。
-    const dispose = await this.remote.$mount(AGENT_TEAM_REMOTE);
-    ctx.effect(() => dispose);
     await this.mount(ctx, undefined, {
       remote: this.remote,
       slots: this.slots,

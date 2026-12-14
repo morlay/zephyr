@@ -21,7 +21,7 @@ export class WorkspaceEndpointClient extends remoteClientOf(WorkspaceEndpoint) {
   /**
    * 这一组的组名（wire 上的 `workspace`）。
    *
-   * 消费方按名字读这一面时用它（`remoteNamespaceKey` 拼 deps 键），不手抄字符串。
+   * 消费方按名字读这一面时也可以直接传契约类；要字符串时用它，不手抄。
    * @returns wire 上的组名。
    */
   get name(): string {

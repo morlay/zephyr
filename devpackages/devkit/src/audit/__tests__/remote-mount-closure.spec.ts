@@ -84,14 +84,17 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
     ]);
   });
 
+  // 白名单当前为空（`agentTeams` 有了客户端形态之后就撤掉了）：这一条因此只验「有白名单项时被放行、
+  // 空白名单时不误报」。往里加一项，这条用例立刻覆盖到「有人读、没人挂我们的契约也绿」。
   test("③ 上游贡献的组不误报：白名单里的组有人读、没人 $mount 我们的契约，照样绿", async () => {
     const upstream = Object.keys(UPSTREAM_MOUNTED);
-    expect(upstream.length, "白名单空了就等于判据失效").toBeGreaterThan(0);
     const report = await findRemoteMountViolations([
       ...MOUNTED_JOB,
       ...upstream.map((group) => readerFile(group)),
     ]);
-    expect(report.readers).toEqual([...upstream].sort());
+    expect(report.readers, "白名单里的组都有人在读（否则白名单项是死的）").toEqual(
+      [...upstream].sort(),
+    );
     expect(report.violations).toEqual([]);
   });
 

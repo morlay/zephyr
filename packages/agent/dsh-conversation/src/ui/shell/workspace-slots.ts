@@ -17,12 +17,10 @@ import {
   ShortcutsClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { directoryPickerGroupName } from "@morlay/dsh-workspace/endpoint";
 
 @Injectable()
 export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin) {
@@ -69,7 +67,6 @@ export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin) {
       shortcuts: this.shortcuts,
       remoteAccess: this.remoteAccess,
       workspaces: this.workspaces,
-      [remoteNamespaceKey(directoryPickerGroupName())]: this.remote,
     });
   }
 }

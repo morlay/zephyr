@@ -120,7 +120,7 @@ function isChangesFace(value: unknown): value is ChangesFace {
 export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesEndpoint) {
   /** 转发目标：`remote.workspaceFiles`（`$mount` 之后的调用面）。 */
   /**
-   * 这一组的组名（wire 上的 `workspaceFiles`）：消费方拼 deps 键与按名字等挂载时用它，不手抄字符串。
+   * 这一组的组名（wire 上的 `workspaceFiles`）：报错文案与断言用它，不手抄字符串。
    * @returns wire 上的组名。
    */
   get name(): string {

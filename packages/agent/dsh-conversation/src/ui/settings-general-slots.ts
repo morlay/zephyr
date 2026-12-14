@@ -11,9 +11,6 @@ import {
   ShortcutsClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
-import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {
@@ -32,13 +29,13 @@ export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {
   private readonly remoteAccess = inject(RemoteAccessClient);
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.remote.$mount(SETTINGS_REMOTE);
+    // settings 组的挂载点是 SettingsHost（它提供 configForms，本行注入所以排在它之后）。
+    // 每行各挂一份的代价是同一份 descriptor 登记多次：上游 registry 按 package 查重，换个 remote 实现就撞。
     await this.mount(ctx, undefined, {
       slots: this.slots,
       locale: this.locale,
       connection: this.connection,
       remote: this.remote,
-      [remoteNamespaceKey(settingsGroupName())]: this.remote,
       configForms: this.configForms,
       shortcuts: this.shortcuts,
       modules: MODULES_PLACEHOLDER,

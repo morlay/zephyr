@@ -15,11 +15,6 @@ import { Locale, RemoteClient, Slots, UiResponsiveClient } from "@morlay/zephyr-
 import { SessionController } from "@morlay/dsh-session/endpoint";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 
-import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { subagentsGroupName } from "@morlay/dsh-agent/endpoint";
-import { ModelsEndpoint } from "@morlay/dsh-setting/endpoint";
-import { groupNameOf } from "@morlay/zephyr-app/contract";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin) {
@@ -41,13 +36,10 @@ export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin) {
       slots: this.slots,
       locale: this.locale,
       remote: this.remote,
-      [remoteNamespaceKey(sessionGroupName())]: this.remote,
       // 模型选择器可以按子代理换模型（alpha.3 的 `selectModelByUser`）：组由 `@morlay/dsh-agent` 的
       // `SubagentsEndpointClient` 挂上，这里只按同一份组名把名字交给上游。
-      [remoteNamespaceKey(subagentsGroupName())]: this.remote,
       // 模型目录组（上游 `ui-model-selection` 的 `catalog` 读 `remote.models.catalog()`）：
       // 组名取自契约（`@RemoteGroup({ name: "models" })`），值同样交给 `RemoteClient` 的回落面。
-      [remoteNamespaceKey(groupNameOf(ModelsEndpoint))]: this.remote,
       commandUi: this.commandUi,
       uiResponsive: this.uiResponsive,
     });

@@ -1,5 +1,7 @@
 import { provide } from "@morlay/zephyr";
 import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
+// `settings` 组的客户端形态：挂载归装载行，装配面只把这一行放进去。
+import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
 import { ModelSelectionSlots } from "./model-selection-slots.ts";
 import { SettingsGeneralSlots } from "./settings-general-slots.ts";
 import { SettingsHost } from "./settings-host.ts";
@@ -18,7 +20,12 @@ import { SettingsModelsSlots } from "./settings-models-slots.ts";
  * 与 `provideSettingUi()` 分成两段是**职责**（一个是面、一个是页面），不是给调用方的顺序约束：
  * 两段都由 `provideConversationUi()` 按依赖顺序组合，**不从 barrel 转出**。
  */
-export const provideSettingHost = provide([SettingsHost, SettingsSchemaDefault]);
+export const provideSettingHost = provide([
+  // 客户端形态排在最前：装载行扫到它才挂 `remote.settings`，`SettingsHost` 的 apply 期就要读那一面。
+  SettingsEndpointClient,
+  SettingsHost,
+  SettingsSchemaDefault,
+]);
 
 /**
  * 设置的**页面位置与模型选择器**：通用页 / 模型页的槽位，以及输入区的模型选择器。

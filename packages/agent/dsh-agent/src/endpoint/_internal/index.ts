@@ -3,10 +3,9 @@
 // 端点面交生成器后，生成器产不出的东西住这里。**别把新东西随手塞进来**：先回答「上游有没有
 // `@Remote` 方法、生成器为什么不产」，写不出理由就是该回去修生成器。
 //
-// 一、**组名助手**（`group-names.ts`）：生成器产契约类与装饰器，不产 `xxxGroupName()` 取值面——
-//   它不知道谁会按组名等命名空间、谁会把它塞进 deps 键。组名字面量只许有装饰器一处，消费方走这层转发。
-//
-// 二、**wire 词汇别名**（`subagents-wire.ts`）：生成器产端点类，不产本仓的语义名（`…Value` / `…Request`）。
+// **wire 词汇别名**（`subagents-wire.ts`）：生成器产端点类，不产本仓的语义名（`…Value` / `…Request`）。
 //   别名是给宿主实现与 spec 读的，改掉它要连 wire 文档与消费方一起动；形状仍逐字取上游 `control-types`。
-export * from "./group-names.ts";
+//
+// 组名不在这里：组名的 home 是契约类上的 `@RemoteGroup`，按名字等 / 读面时**直接传契约类**
+// （`whenNamespaceOf(remote, SubagentsEndpoint)`），不再有 `xxxGroupName()` 这层转发。
 export * from "./subagents-wire.ts";

@@ -1,11 +1,12 @@
-// `toolResults` 组的**两端共用面**：组名、deps 键、方法名与那条流的帧形状。
+// `toolResults` 组的**两端共用面**：组名、方法名与那条流的帧形状。
 //
 // 上游是 `@deepseek-ai/dsh-client-ui-trajectory` 的 host 入口（轨迹视图要的工具结果流）；
 // 宿主行随会话端点一起归对话域。
 //
 // 组名与方法名的家是下面契约类上的 `@RemoteGroup({ name })` / `@RemoteMethod({ mode: "stream" })`：
-// 宿主侧（`server/tool-results.endpoint.ts`）继承它实现方法。客户端形态不在本仓：这一组的
-// 客户端面由上游 `@deepseek-ai/dsh-client-ui-trajectory` 的 `$mount` 面提供。
+// 宿主侧（`server/tool-results.endpoint.ts`）继承它实现方法；客户端形态住本包 `ui/`
+// （`tool-results.endpoint.client.ts`），descriptor 由契约编译、挂载归装载行。上游 `ui-trajectory`
+// 只有 host 侧服务，没有可挂的 remote 产物。
 //
 // 方法集不配类型守卫：`@Remote` 是运行期标记、不进类型，而这一组的上游宿主类是 cordis `Service`
 // （index signature 让 `Uncovered` 退化成 `string`），`Pick<…, 手写名单>` 那侧恒真。判据在运行期——

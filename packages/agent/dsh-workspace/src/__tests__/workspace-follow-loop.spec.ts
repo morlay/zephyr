@@ -4,22 +4,22 @@
 // home 在本包：验的是 `workspace` 组的 wire 面（本包 `endpoint/` 的 `@RemoteGroup` 契约），
 // 那归 workspace 域；框架层不该知道这个业务组（判据见 `packages/zephyr/zephyr-app/.agents/designs/20261124-层能力清单.md`）。
 //
-// descriptor 由契约自己编译（`remoteDescriptorsOf(WorkspaceEndpoint)`，与宿主侧 `registerRemoteGroup` 同一份
-// 声明）：`$mount` 收 `{ package, ...descriptors }`，**不**挂上游 `TYPERT_REMOTE`（那是上游控制器的声明）。
+// 这一组的 descriptor 由**装载行**按 `WorkspaceEndpointClient` 的契约挂（用例不自己 `$mount`）：
+// 组名与方法表只来自 `endpoint/` 的 `@RemoteGroup` / `@RemoteMethod`。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { remoteDescriptorsOf } from "@morlay/zephyr-app/contract";
-import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 import {
   RemoteDefault,
   ClientConnectionDefault,
   mockTransport,
   provideClientConnection,
   provideClientRemote,
+  provideClientRemoteGroups,
 } from "@morlay/zephyr-app/ui";
 import { within } from "./support/within.ts";
 import { streamOf } from "./support/wire.ts";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { WorkspaceEndpointClient } from "../ui/workspace.endpoint.client.ts";
 
 /** `remote.workspace` 上的那条流（本用例只读它）。 */
 interface FollowFace {
@@ -76,6 +76,9 @@ describe("workspace follow 流（假 transport）", { timeout: 15_000 }, () => {
           configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
         ),
         ...provideClientRemote(),
+        // 组的挂载归装载行（生产链里也是这一行）：形态行声明这一组，用例只等面。
+        ...provideClientRemoteGroups(),
+        WorkspaceEndpointClient,
       ],
       timeoutMs: 15_000,
     });
@@ -85,7 +88,7 @@ describe("workspace follow 流（假 transport）", { timeout: 15_000 }, () => {
       // `remote.<组名>` 是按名字回落的面（挂上之后才有）：用 `remoteNamespaceOf` 读、按「有 `follow`」收窄。
       const remote = app.get(RemoteDefault);
       remote.useTransport(transport);
-      await remote.$mount(remoteDescriptorsOf(WorkspaceEndpoint));
+      await remote.whenNamespace("workspace");
 
       const controller = new AbortController();
       const face = remoteNamespaceOf(remote, "workspace");

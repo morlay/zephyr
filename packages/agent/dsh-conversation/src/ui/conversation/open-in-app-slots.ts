@@ -17,8 +17,6 @@ import {
   ShortcutsClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { desktopFilesGroupName, workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SidebarRight, SidebarRightTabs } from "../ports.ts";
 
@@ -61,8 +59,6 @@ export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin) {
       locale: this.locale,
       remote: this.remote,
       // 带点的名字是**字面键**：点号在名字里，不是两级属性。
-      [remoteNamespaceKey(desktopFilesGroupName())]: this.remote,
-      [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
       shortcuts: this.shortcuts,
       layout: this.layout,
     });

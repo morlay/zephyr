@@ -15,13 +15,10 @@ import {
   SettingsSchema,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
 // 远端身份只从 `./endpoint`（client-safe）取：包根带三个宿主 service，浏览器半引不得。
-import { PERMISSION_PRESETS_REMOTE } from "@morlay/dsh-permission/endpoint";
-import { permissionPresetsGroupName } from "@morlay/dsh-permission/endpoint";
-import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
+import { PermissionPresetsEndpoint } from "@morlay/dsh-permission/endpoint";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { namespaceOf } from "./remote-namespace.ts";
+import { namespaceOf, whenNamespaceOf } from "./remote-namespace.ts";
 
 @Injectable()
 export class UiPermission extends fromCordis(UiPermissionPlugin) {
@@ -43,33 +40,26 @@ export class UiPermission extends fromCordis(UiPermissionPlugin) {
   private readonly commandUi = inject(CommandUiClient);
 
   override async onInit(ctx: Context): Promise<void> {
-    // 权限面板读 「权限预设组」（预设目录）与 「设置组」（默认档位的读写）。
-    await this.remote.$mount(PERMISSION_PRESETS_REMOTE);
-    await this.remote.$mount(SETTINGS_REMOTE);
-    // `remote` 交给上游时**摊平成普通对象**：`RemoteClient` 的命名空间是 Proxy 回落出来的动态属性，
-    // 而 cordis 服务名视图给的是包装层，上面读不到这些属性（实测 `ctx.remote.permissionPresets`
-    // 是 undefined，报错点漂成 `reading 'catalog'`）。这里把两条 face 与四个方法显式给出。
+    // 权限面板读两组：「权限预设组」（预设目录）与「设置组」（默认档位的读写），两组都由装载行挂
+    // （`PermissionPresetsEndpointClient` / `SettingsEndpointClient` 各自声明，本行不自己 `$mount`）。
+    // settings 面的就位由 `SettingsHost` 保证（它提供 `configForms`，本行注入所以排在它之后）；
+    // 权限预设这一面没有别的依赖边，所以要**等**：上游 `PermissionCatalogDirectory` 构造期就调 `.catalog()`。
+    await whenNamespaceOf(this.remote, PermissionPresetsEndpoint);
+    if (namespaceOf(this.remote, PermissionPresetsEndpoint) === undefined) {
+      throw new Error(
+        `${remoteNamespaceKey(PermissionPresetsEndpoint)} 没挂上：清单里要有 PermissionPresetsEndpointClient（装载行照它挂 descriptor）`,
+      );
+    }
+    // 直接把 `RemoteClient` 的实例交给上游：它的命名空间（`remote.permissionPresets` / `remote.settings`）
+    // 是实例上 Proxy 回落出来的动态属性，上游按属性链读就落在同一份 face 上。
     const remote = this.remote;
-    // `RemoteClient` 契约本身不列 namespace（见 `remote.contract.ts`），这里按名字取两条 face。
-    const remoteForUi = {
-      permissionPresets: namespaceOf(remote, "permissionPresets"),
-      settings: namespaceOf(remote, "settings"),
-      // 三个转发都 **绑定原实例**（`.bind`）：它们的签名（含 `$on` 的事件名联合）原样保留，
-      // 手写包装只会把类型收窄成 `string` / `unknown`，与上游 deps 那一面就对不上。
-      $on: remote.$on.bind(remote),
-      $mount: remote.$mount.bind(remote),
-      $stream: remote.$stream.bind(remote),
-    };
-    // 上游 client 行声明了这些依赖（含两个点号名）：`fromCordis` 的适配行按 dep 名逐条校验并放进行作用域。
     await this.mount(ctx, undefined, {
       commandUi: this.commandUi,
       connection: this.connection,
       sessions: this.sessions,
       slots: this.slots,
       locale: this.locale,
-      remote: remoteForUi,
-      [remoteNamespaceKey(permissionPresetsGroupName())]: remoteForUi.permissionPresets,
-      [remoteNamespaceKey(settingsGroupName())]: remoteForUi.settings,
+      remote,
       configForms: this.configForms,
       settingsSchema: this.settingsSchema,
     });

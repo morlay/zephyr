@@ -6,9 +6,6 @@ import * as UiFileActionsPlugin from "@deepseek-ai/dsh-client-ui-file-actions/cl
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ContextMenusClient, Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 
 /**
  * \`fileActions\` 的契约：与 \`OpenInApp\` 同理——这一行只注册菜单项，不提供服务。
@@ -33,8 +30,6 @@ export class FileActionsSlots extends fromCordis(FileActions, UiFileActionsPlugi
       locale: this.locale,
       remote: this.remote,
       // 带点的名字是**字面键**。
-      [remoteNamespaceKey(sessionGroupName())]: this.remote,
-      [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
     });
   }
 }

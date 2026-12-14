@@ -9,15 +9,10 @@ export { attachHotDispose, type HotContext } from "./hot-dispose.ts";
 // 契约覆盖判据（`AssertCoveredStrict` / `AssertTrue`）：**只有类型**，浏览器半的契约也用它守
 // 「上游有而契约没列的成员」与「同名成员的签名对不上」。从包根进 = 拖宿主图（`home-paths` / 装配链），
 // 所以浏览器半从这里取。
-export type {
-  AssertCoveredStrict,
-  AssertTrue,
-  AssertWireFace,
-  ExtraWireMembers,
-  MismatchedWireMembers,
-  Unassignable,
-  Uncovered,
-} from "@morlay/zephyr-app/contract";
+// 只留真有业务消费者的那一个（`AssertTrue`：`dsh-agent` 的 system-prompt-sections、`dsh-session` 的
+// session-identity 用它对上游常量）。契约是生成物，方法集与形状由生成器保证；`AssertWireFace` /
+// `AssertCoveredStrict` 那几件是「手写契约」时代的守卫，需要时再从 `@morlay/zephyr-app/contract` 取。
+export type { AssertTrue } from "@morlay/zephyr-app/contract";
 export * from "@morlay/zephyr-app/contract";
 export { provideClientConnection } from "./connection.provide.ts";
 export { ClientConnectionDefault } from "./connection.service.ts";

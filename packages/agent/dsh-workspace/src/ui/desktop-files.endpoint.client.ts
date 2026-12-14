@@ -19,7 +19,7 @@ import { DesktopFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 /** `desktopFiles` 组的客户端契约实例（上游 `ui-open-in-app` 读的 `remote.desktopFiles` 就是它挂出来的）。 */
 export class DesktopFilesEndpointClient extends remoteClientOf(DesktopFilesEndpoint) {
   /**
-   * 这一组的组名（wire 上的 `desktopFiles`）：消费方拼 deps 键与按名字等挂载时用它，不手抄字符串。
+   * 这一组的组名（wire 上的 `desktopFiles`）：报错文案与断言用它，不手抄字符串。
    * @returns wire 上的组名。
    */
   get name(): string {

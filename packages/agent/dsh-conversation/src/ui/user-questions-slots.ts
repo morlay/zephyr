@@ -7,8 +7,6 @@ import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "./conversation/conversation.token.ts";
 import { UiSession } from "./ui-session.token.ts";
 // 远端身份只从 `./endpoint`（client-safe）取：包根带三个宿主 service，浏览器半引不得。
-import { USER_QUESTIONS_REMOTE, userQuestionsGroupName } from "@morlay/dsh-permission/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class UserQuestionsSlots extends fromCordis(UiUserQuestionsPlugin) {
@@ -25,11 +23,11 @@ export class UserQuestionsSlots extends fromCordis(UiUserQuestionsPlugin) {
   private readonly uiConversation = inject(UiConversation);
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.remote.$mount(USER_QUESTIONS_REMOTE);
+    // `userQuestions` 组的挂载归装载行（`UserQuestionsEndpointClient` 声明了它），本行不自己 `$mount`。
+    // 上游 `ui-user-questions` 按 cordis 服务名读这一面（`remote.userQuestions`）：面由装载行先挂好，本行不等。
     await this.mount(ctx, undefined, {
       sessions: this.sessions,
       remote: this.remote,
-      [remoteNamespaceKey(userQuestionsGroupName())]: this.remote,
       uiSession: this.uiSession,
       slots: this.slots,
       locale: this.locale,

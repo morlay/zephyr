@@ -16,6 +16,6 @@ export * from "./permission.service.ts";
 // `permission-mode.ts` 内部用一次（转成 `PermissionMode`），所以这里一个都不导；要新词时显式加
 // （类型进 `contract/`，值与实现进本文件）。
 
-// 两份 remote descriptor（`PERMISSION_PRESETS_REMOTE` / `USER_QUESTIONS_REMOTE`）**不在这里**：
-// 它们是浏览器半 `$mount` 的远端身份，只在 `./endpoint` 出口。包根带三个宿主 service，
-// 从这里取一次就把宿主实现拖进浏览器 bundle——出口边界见包内 `.agents/designs`。
+// 浏览器半只认两样东西：契约类（`./endpoint` 的 `PermissionPresetsEndpoint` / `UserQuestionsEndpoint`）
+// 与它们的客户端形态（`./ui`）。包根带三个宿主 service，从这里取一次就把宿主实现拖进浏览器 bundle
+// ——出口边界见包内 `.agents/designs`。

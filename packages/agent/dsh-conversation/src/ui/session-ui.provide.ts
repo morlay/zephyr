@@ -19,13 +19,20 @@ import {
   ReferenceSlot,
 } from "./input/index.ts";
 import { SessionLayout } from "./session-layout.ts";
+import { ToolResultsEndpointClient } from "./tool-results.endpoint.client.ts";
+import { SessionStatusEndpointClient } from "./session-status.endpoint.client.ts";
 import { SessionStatusSlots } from "./session-status-slots.ts";
 
 /** 会话界面的**壳**：`ui-session` 行（产出 `uiSession`）。 */
 export const provideSessionShell = provide([SessionLayout]);
 
-/** 未读标记那一行（产出 `uiSession.sessionStatus`）：要 `uiSession` 与 `remote.sessionStatus`。 */
-export const provideSessionStatusUi = provide([SessionStatusSlots]);
+/**
+ * 未读标记那一行（产出 `uiSession.sessionStatus`）：要 `uiSession` 与 `remote.sessionStatus`。
+ *
+ * 客户端形态排在前：装载行扫到它才挂 `remote.sessionStatus`，而上游 `ui-session-status` 的 `apply` 里
+ * `new SessionReadModel(ctx.remote.sessionStatus)` 紧接着读 `.follow`。
+ */
+export const provideSessionStatusUi = provide([SessionStatusEndpointClient, SessionStatusSlots]);
 
 /** 会话界面：主视图、内容渲染、会话内各领域的卡片。 */
 export const provideSessionSlots = provide([
@@ -43,6 +50,9 @@ export const provideSessionSlots = provide([
   MessageQuotesSlot,
   SecretMaskSlot,
   SubagentSlots,
+  // `toolResults` 组的客户端形态：上游 `ui-trajectory` 按 cordis 服务名读这一面，
+  // 排在 `TrajectorySlot`（装的就是那一行）之前。
+  ToolResultsEndpointClient,
   TrajectorySlot,
   WorkflowRunSlot,
 ]);

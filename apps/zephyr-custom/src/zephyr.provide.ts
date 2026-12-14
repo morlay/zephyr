@@ -15,7 +15,11 @@
 // 而本装配里用到它的 `llm-deepseek-account` 行不在装配中，装上来没有任何读者。
 import { configure, without, type ProviderEntry } from "@morlay/zephyr";
 
-import { AppEnvDefault, provideAppEnv, provideFrameworkHost } from "@morlay/zephyr-app";
+import {
+  AppEnvDefault,
+  provideAppEnv,
+  provideFrameworkHost,
+} from "@morlay/zephyr-app";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideLlmEndpoint } from "@morlay/dsh-agent/server";
 import { provideAgentPresetsEndpoint } from "@morlay/dsh-agent/server";
@@ -25,12 +29,21 @@ import { provideAuth } from "@morlay/dsh-auth/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { ToolExecutorNative } from "@morlay/dsh-agent-loop/server";
 import { provideCommand } from "@morlay/dsh-command/server";
-import { provideCommandCompact, provideCompactionBasic } from "@morlay/dsh-compaction";
+import {
+  provideCommandCompact,
+  provideCompactionBasic,
+} from "@morlay/dsh-compaction";
 import { provideJob } from "@morlay/dsh-job/server";
 import { provideTimeline } from "@morlay/dsh-timeline";
 import { provideJobIdleGuard } from "@morlay/dsh-job";
-import { PERMISSION_PRESETS, type PermissionMode } from "@morlay/dsh-permission";
-import { provideAskUserTool, providePermissionFor } from "@morlay/dsh-permission/server";
+import {
+  PERMISSION_PRESETS,
+  type PermissionMode,
+} from "@morlay/dsh-permission";
+import {
+  provideAskUserTool,
+  providePermissionFor,
+} from "@morlay/dsh-permission/server";
 
 import { providePtc } from "@morlay/dsh-ptc";
 import { provideConfigurableSandbox } from "@morlay/configurable-sandbox";
@@ -52,7 +65,10 @@ import {
 import { SessionDataDefault, SessionQuerySqlite } from "@morlay/dsh-session";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { provideBetterSession } from "@morlay/session-rdb/server";
-import { provideSessionMode, provideSessionModeEndpoints } from "@morlay/session-mode";
+import {
+  provideSessionMode,
+  provideSessionModeEndpoints,
+} from "@morlay/session-mode";
 import { UiSettingsPreferences, UiThemeSchema } from "@morlay/zephyr-app";
 import { provideLlmProviders } from "@morlay/dsh-agent";
 import { LlmPiAi } from "@morlay/dsh-agent";
@@ -64,7 +80,10 @@ import { StorageDomainDefault, provideStorage } from "@morlay/dsh-storage";
 import { provideAgentUse } from "@morlay/agent-use";
 import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { provideToolWeb, provideWebAccess } from "@morlay/dsh-web-access/server";
+import {
+  provideToolWeb,
+  provideWebAccess,
+} from "@morlay/dsh-web-access/server";
 import { provideWorkspace } from "@morlay/dsh-workspace/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
@@ -87,9 +106,12 @@ export interface CustomProvidersOptions {
 }
 
 // 权限档位名 → 档位：**由预设表自己的键生成**，不另抄一份名单（抄了就会与表漂开）。
-const PERMISSION_MODES: Readonly<Record<string, PermissionMode>> = Object.fromEntries(
-  Object.entries(PERMISSION_PRESETS).map(([name, spec]) => [name, spec.sandbox] as const),
-);
+const PERMISSION_MODES: Readonly<Record<string, PermissionMode>> =
+  Object.fromEntries(
+    Object.entries(PERMISSION_PRESETS).map(
+      ([name, spec]) => [name, spec.sandbox] as const,
+    ),
+  );
 
 /** 不认识的档位名：抛，不静默落默认（猜出来的档位会让权限悄悄降级）。 */
 function unknownPermissionMode(raw: string): never {
@@ -99,16 +121,20 @@ function unknownPermissionMode(raw: string): never {
 }
 
 // 权限档位也只在这里读一次：它同时写沙箱模式与批准策略两个开关。
-const deployedPermissionMode = process.env.DSH_PERMISSION_MODE ?? "workspace-write";
+const deployedPermissionMode =
+  process.env.DSH_PERMISSION_MODE ?? "workspace-write";
 const permissionMode =
-  PERMISSION_MODES[deployedPermissionMode] ?? unknownPermissionMode(deployedPermissionMode);
+  PERMISSION_MODES[deployedPermissionMode] ??
+  unknownPermissionMode(deployedPermissionMode);
 
 /**
  * 入口清单：每组是一个装配单元，按依赖顺序（提供方在前）拼起来。
  * @param options - 部署参数（三项路径，由启动器给）。
  * @returns 完整的 provider 清单。
  */
-export function customProvidersOf(options: CustomProvidersOptions): ProviderEntry[] {
+export function customProvidersOf(
+  options: CustomProvidersOptions,
+): ProviderEntry[] {
   const { dataDir } = options;
   return [
     // 认凭据的行放在最前：`connection` 行 mount 时就要 `Credentials` 的**面**（适配行的面在它自己的
@@ -243,7 +269,12 @@ function uploadProviders(): ProviderEntry[] {
  * `service "sessionData" has been registered`）。
  */
 function conversationHostProviders(): ProviderEntry[] {
-  return [...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault))];
+  return [
+    ...provideConversationServer(
+      without(SessionQuerySqlite),
+      without(SessionDataDefault),
+    ),
+  ];
 }
 
 /** 认凭据：`Credentials` 的实现行（`connection` 行是它的消费方）。 */
@@ -278,28 +309,6 @@ function settingsProviders(): ProviderEntry[] {
               {
                 id: "deepseek-v4.1-flash:1017",
                 name: "Dpsk V4.1 Flash 1017 @ Ollama Cloud",
-                contextWindow: 1_000_000,
-                input: ["text", "image"],
-                reasoningEfforts: {
-                  off: null,
-                  low: "low",
-                  high: "high",
-                  max: "max",
-                },
-              },
-            ],
-          },
-          amr: {
-            apiKeyEnv: "AMR_API_KEY",
-            displayName: "Open Design",
-            api: "openai-completions",
-            baseURL: "https://amr-link.open-design.ai/v1",
-            reasoning: "high",
-            requestImageMaxBytes: 2_097_152,
-            models: [
-              {
-                id: "deepseek-v4.1-flash",
-                name: "Dpsk V4.1 Flash 1017 @ Open Design",
                 contextWindow: 1_000_000,
                 input: ["text", "image"],
                 reasoningEfforts: {

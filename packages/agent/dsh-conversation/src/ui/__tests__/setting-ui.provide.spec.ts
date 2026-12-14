@@ -13,6 +13,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
+import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
 import { SettingsGeneralSlots } from "../settings-general-slots.ts";
 import { SettingsHost } from "../settings-host.ts";
@@ -21,10 +22,15 @@ import { provideConversationUi } from "../conversation-ui.provide.ts";
 import { provideSettingHost, provideSettingUi } from "../setting-ui.provide.ts";
 
 describe("设置面的两段", () => {
-  test("入口行只装 `SettingsHost` 与 `settingsSchema` 的令牌拥有者", () => {
-    // 入口面两行：上游行本身（`configForms`）+ `settingsSchema` 的令牌拥有者（上游 apply 顺手注册它，
-    // 但装配预检早于 onInit，令牌条目只能由清单给）。
-    expect(provideSettingHost()).toEqual([SettingsHost, SettingsSchemaDefault]);
+  test("入口行装 `settings` 组的客户端形态、上游行本身与 `settingsSchema` 的令牌拥有者", () => {
+    // 三行：客户端形态（装载行照它挂 `remote.settings`）+ 上游行本身（`configForms`）
+    // + `settingsSchema` 的令牌拥有者（上游 apply 顺手注册它，但装配预检早于 onInit，令牌条目只能由清单给）。
+    // 形态行必须在 `SettingsHost` 之前：后者的 apply 期就读 `ctx.remote.settings`。
+    expect(provideSettingHost()).toEqual([
+      SettingsEndpointClient,
+      SettingsHost,
+      SettingsSchemaDefault,
+    ]);
     // 页面位置不许混进入口行：两段是两件事（面 / 页面），混在一起就没有「谁提供 configForms」这层边。
     expect(provideSettingHost()).not.toContain(SettingsGeneralSlots);
     expect(provideSettingHost()).not.toContain(SettingsModelsSlots);
