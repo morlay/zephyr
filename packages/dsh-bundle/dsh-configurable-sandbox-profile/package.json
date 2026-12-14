@@ -3,7 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "dsh 行入口（bundle 层）：把 @morlay/configurable-sandbox 装成 dsh 的 bundle 行。",
-  "icon": "./icon.svg",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/dsh-bundle/dsh-configurable-sandbox-profile"
+  },
   "files": [
     "dist",
     "src",
@@ -34,6 +38,7 @@
   "peerDependencies": {
     "@deepseek-ai/dsh-home-paths": "workspace:^"
   },
+  "icon": "./icon.svg",
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
   },
@@ -41,10 +46,5 @@
     "bundle": {
       "patch": "./dist/cordis.patch.yml"
     }
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/dsh-bundle/dsh-configurable-sandbox-profile"
   }
 }
