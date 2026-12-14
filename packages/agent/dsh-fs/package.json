@@ -39,9 +39,7 @@
     "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-fs-local": "workspace:^",
-    "@morlay/zephyr": "workspace:^",
-    "vitest": "5.x"
+    "@morlay/zephyr": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-fs": "workspace:^",

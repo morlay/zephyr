@@ -52,6 +52,12 @@ node 专属实现与宿主 service 留在包根——包根只出宿主面时，
 
 ## 依赖声明
 
+- **版本只有两种写法**：`workspace:^`（跟随工作区里那份）或 `catalog:`（引用 `pnpm-workspace.yaml` 的 catalog）。
+  写死范围（`^1.2.3` / `5.x` / `*`）等于给版本开第二处 home——升级要逐包改，同一个依赖还会在包里漂成不同范围。
+  判据：`just audit` 的「依赖声明」。
+- **版本锁定与理由写在 catalog 条目上**：catalog 是版本的唯一 home，`overrides` 只写 `catalog:`，不在 overrides 里出现第二份范围。
+- **不重复别人已经声明的**：根 `devDependencies` 里有的包（`vitest` / `react` / `@types/node` …）子包不再写；
+  本包 `peerDependencies` 里有的，也不在 `devDependencies` 再写一遍——`autoInstallPeers` 会把 peer 装进根。
 - **运行期用到什么就声明在运行期面**：源码 `import` 的包进 `dependencies`；宿主必须提供、我们不 import 的契约进
   `peerDependencies`；只在测试里用的进 `devDependencies`。
 - **声明未用就是死依赖**：`just audit` 报「声明未用」；AST 看不见的五类（自引用、`@types/*`、清单的 scripts 字段、

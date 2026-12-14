@@ -67,10 +67,9 @@
     "@morlay/zephyr-log": "workspace:^",
     "@morlay/zephyr-rdb": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
-    "fflate": "^0.8.4"
+    "fflate": "catalog:"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
     "@deepseek-ai/dsh-llm": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-agent-loop": "workspace:^",
@@ -88,16 +87,13 @@
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
     "@morlay/zephyr-rdb": "workspace:^",
-    "@morlay/zephyr-ui": "workspace:^",
-    "@testing-library/react": "^16.3.3",
-    "react": "catalog:",
-    "vitest": "5.x"
+    "@morlay/zephyr-ui": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
     "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
-    "zod": "^4.6.6"
+    "zod": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"

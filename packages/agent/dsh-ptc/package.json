@@ -44,15 +44,13 @@
     "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-ptc-runtime-node": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-fs": "workspace:^",
     "@morlay/dsh-sandbox": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
     "@morlay/dsh-shell": "workspace:^",
     "@morlay/dsh-subprocess": "workspace:^",
-    "@morlay/zephyr": "workspace:^",
-    "vitest": "5.x"
+    "@morlay/zephyr": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-ptc-runtime": "workspace:^",

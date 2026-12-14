@@ -59,10 +59,7 @@
     "@morlay/zephyr": "workspace:^"
   },
   "devDependencies": {
-    "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-cli": "workspace:^",
-    "@types/node": "^26.6.12",
-    "vitest": "5.x"
+    "@morlay/zephyr": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-shortcuts": "workspace:^",

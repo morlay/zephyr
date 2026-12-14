@@ -49,8 +49,7 @@
   "devDependencies": {
     "@morlay/zephyr": "workspace:^",
     "@types/pg": "catalog:",
-    "@types/pg-cursor": "catalog:",
-    "vitest": "5.x"
+    "@types/pg-cursor": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1",

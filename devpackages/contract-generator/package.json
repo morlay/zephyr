@@ -9,9 +9,6 @@
     "./cli": "./src/cli.ts"
   },
   "dependencies": {
-    "oxc-parser": "^0.162.0"
-  },
-  "devDependencies": {
-    "@types/node": "^26.6.12"
+    "oxc-parser": "catalog:"
   }
 }

@@ -76,25 +76,11 @@
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
-    "@testing-library/react": "*"
+    "@testing-library/react": "catalog:"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-api-gateway": "workspace:^",
-    "@deepseek-ai/dsh-api-settings-controller": "workspace:^",
     "@deepseek-ai/dsh-brand": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-chat": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-directory-picker-native": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-permission-presets": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-session-panel": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-session-status": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-settings-general": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-settings-models": "workspace:^",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-theme": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-workspace": "workspace:^",
     "@deepseek-ai/dsh-commands": "workspace:^",
     "@deepseek-ai/dsh-session": "workspace:^",
     "@deepseek-ai/dsh-session-data": "workspace:^",
@@ -116,10 +102,7 @@
     "@morlay/dsh-upload": "workspace:^",
     "@morlay/dsh-workspace": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^",
-    "@testing-library/react": "^16.3.3",
-    "react": "catalog:",
-    "vitest": "5.x"
+    "@morlay/zephyr-app": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",

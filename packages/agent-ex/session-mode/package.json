@@ -79,15 +79,12 @@
     "@morlay/dsh-storage": "workspace:^",
     "@morlay/session-rdb": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^",
-    "@testing-library/react": "^16.3.3",
-    "react": "catalog:",
-    "vitest": "5.x"
+    "@morlay/zephyr-app": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
-    "zod": "^4.6.6"
+    "zod": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"

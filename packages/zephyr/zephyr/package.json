@@ -47,13 +47,9 @@
   "scripts": {
     "prepublishOnly": "pnpm exec devkit build --filter @morlay/zephyr"
   },
-  "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:^",
-    "vitest": "5.x"
-  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
-    "vitest": "5.x"
+    "vitest": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
