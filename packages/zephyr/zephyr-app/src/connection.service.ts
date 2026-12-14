@@ -49,7 +49,9 @@ function isHostConnectionService(value: unknown): value is HostConnectionService
  */
 function hostConnectionOf(value: unknown): HostConnectionService {
   if (!isHostConnectionService(value))
-    throw new TypeError("[connection] mount 出来的不是上游连接服务（缺 admit / createSharedFetchHandler）");
+    throw new TypeError(
+      "[connection] mount 出来的不是上游连接服务（缺 admit / createSharedFetchHandler）",
+    );
   return value;
 }
 

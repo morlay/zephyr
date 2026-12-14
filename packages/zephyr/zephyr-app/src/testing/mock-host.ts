@@ -3,7 +3,7 @@
 // 这里替的是**接缝外侧**的东西（真实宿主 / 真实 socket 那一端），不是 `Remote` 的语义：
 // `RemoteDefault` 的分派、`whenNamespace`、`faceOf` 包装、`RemoteResult` 封装在用例里都照真跑。
 // 所以本文件里没有「实现整个 `Remote` 契约的替身」——那种替身伪造的是内部协议，
-// 被测语义一次都不会执行（判据见 `.agents/standards/how-to-verify.md`）。
+// 被测语义一次都不会执行（判据见 `.agents/standards/HOW_TO_VERIFY.md`）。
 import { inject, Injectable } from "@morlay/zephyr";
 import { RemoteDefault } from "../ui/remote.service.ts";
 import { mockTransport } from "../ui/remote-transport.ts";

@@ -16,7 +16,7 @@
 - **能 re-export 就 re-export**：设置表单原语不 fork（上游那份就是 CSS Modules），`settings-form/` 只留官方没有的 `SettingsFieldRow`；`Button` / `DisclosureRow` 是本包包装版（官方那份 + 固定修饰）；按 schema 生成的行配置页（`schema-form/`）是本包自写的一套（上游 `SettingsForm` 当壳 + 本包 `schema-form.module.css`），不是上游那份的副本；
 - **不 import 上游的 `.module.css`**：每件组件的样式住在它自己那份 `.module.css` 里。要跟上游长得一样时（对话动作行的 `IconButton` 对齐上游 `ui-chat` 的 `.action`）照抄数值与 token 引用，不引上游文件——上游的类名与打包路径不是我们的契约。这条的判据是逐条比两份 CSS 的声明：`packages/agent-ex/session-rdb/src/ui/session-editor/__tests__/user-message.view.spec.dom.tsx`；
 - **不能复用就组合上游**：`TagInput`、`SearchSelect`、`ModelRouteList`、`MultilineField`、`IconButton`、`SeatButton`，以及纯展示件 `Bubble` / `Spinner` / `TimeLabel` / `VisuallyHidden`，各配一个 `.module.css`；
-- **布局原语只给 `Stack` / `Row` / `Text`**（档位表在 `layout.module.css` + `scales.ts`），业务插件只组合、不写样式（这条同时写进[如何写](./../standards/how-to-write.md)）。
+- **布局原语只给 `Stack` / `Row` / `Text`**（档位表在 `layout.module.css` + `scales.ts`），业务插件只组合、不写样式（这条同时写进[如何写](./../standards/HOW_TO_WRITE.md)）。
 
 **考虑过的选项**
 

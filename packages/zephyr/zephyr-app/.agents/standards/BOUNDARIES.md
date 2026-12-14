@@ -1,0 +1,16 @@
+# zephyr-app：边界与判据
+
+本包是**运行时**（宿主与浏览器双态）：只出契约、`XxxDefault` 与域装配函数（`provideXxx`）；运行期语义归 cordis。
+
+## 边界
+
+1. **开发态的一切不在本包**：vite、联邦预编译、页面兜底（`/@fs` 与 HMR 注入）、node 侧补强住 `zephyr-dev` 与 `dsh-oxc-node`；本包只有三条空契约（`ClientAssets` / `DevHmr` / `IdleGuard`）。判据：`src/__tests__/dev-deps-absent.spec.ts`。
+2. **路径只从 `AppEnv` 来**：`dataDir` / `profileDir` / `defaultWorkingDirectory` / `profileManifest` / `cacheDirOf()`；不读环境变量、不向上找目录，`process.cwd()` 只在 `AppEnvDefault` 的构造里出现一次。见[目录契约](../designs/20261114-目录契约.md)。
+3. **装配单位是域函数**：每个域一个 `provideXxx(...features)`，装配面只写 `providers: [...provideXxx()]`；没有 `imports`、没有 Module 容器。
+4. **绑定只在契约上声明**：`@RemoteGroup` / `@RemoteMethod` 写在 `src/endpoint/` 的契约上，别处不声明绑定。判据：`just audit` 的「绑定只在 `src/endpoint/` 的契约上声明」。
+5. **client 链顺序是硬要求**：`ConfigForms`（`SettingsHost` 或 `ConfigFormsInMemory`）→ `provideClientChain()` → `provideTheme()` → `provideLayout()`；几个上游行在 `apply` 期同步读别人的服务，缺 `configForms` 是编译期错误。见[上游行的依赖面与装配顺序](../../../.agents/designs/20261123-上游行的依赖面与装配顺序.md)。
+
+## 判据
+
+1. 本包用例：`pnpm exec vitest run packages/zephyr/zephyr-app`（从仓库根）。
+2. 出口与依赖面：`just audit` + `just lint`；产物面 `just build`。

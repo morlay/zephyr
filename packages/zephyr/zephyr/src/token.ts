@@ -197,7 +197,6 @@ function withScope(meta: TokenMeta, scope: symbol | undefined): TokenMeta {
   return { ...meta, scope };
 }
 
-
 /**
  * 纯值配置的令牌：没有服务类型的配置对象用它注入。
  *

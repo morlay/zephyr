@@ -73,7 +73,9 @@ describe("健壮性", () => {
       await expect(table.insert(uncheckedRowOf({ f_at: 1, f_typo: "x" }))).rejects.toThrow(
         /unknown column/u,
       );
-      await expect(table.update(uncheckedRowOf({ f_typo: "x" }))).rejects.toThrow(/unknown column/u);
+      await expect(table.update(uncheckedRowOf({ f_typo: "x" }))).rejects.toThrow(
+        /unknown column/u,
+      );
     } finally {
       await database.close();
     }

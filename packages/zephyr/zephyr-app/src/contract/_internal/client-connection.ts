@@ -1,12 +1,12 @@
 // 浏览器侧的连接面（本仓自研实现，不跑上游 `client-connection` 的 `apply`）。
 //
- // 契约归属：待生成 —— 生成器缺的那一步是「读 `apply` 里的 `ctx.provide('connection', handle)`」：
- // 上游浏览器行在 `client/index.ts:337` 用 `ctx.provide('connection', handle)` 发布这一面，清单的
- // `contextServices.client` 里是空的（`@deepseek-ai/dsh-client-connection` 只有 host 侧 `connection`），
- // 于是生成器看不到它。补 `facts`/`project` 去读 `provide` 的字面名（连同它指向的 `ConnectionHandle`
- // 类型）之后，本文件由生成物替代。
- // 销账条件：生成器产出 `connection.contract.client.ts`，`ClientConnectionDefault` 按它实现，本文件删除。
- //
+// 契约归属：待生成 —— 生成器缺的那一步是「读 `apply` 里的 `ctx.provide('connection', handle)`」：
+// 上游浏览器行在 `client/index.ts:337` 用 `ctx.provide('connection', handle)` 发布这一面，清单的
+// `contextServices.client` 里是空的（`@deepseek-ai/dsh-client-connection` 只有 host 侧 `connection`），
+// 于是生成器看不到它。补 `facts`/`project` 去读 `provide` 的字面名（连同它指向的 `ConnectionHandle`
+// 类型）之后，本文件由生成物替代。
+// 销账条件：生成器产出 `connection.contract.client.ts`，`ClientConnectionDefault` 按它实现，本文件删除。
+//
 // 上游浏览器半的 `apply` 把传输、认证与全局钩子缠在一起，且它注册的服务名与宿主同名（`connection`）——
 // 同一份契约面装不下两个进程的角色，所以这里单独一个契约：`client-connection`。
 import type { ConnectionHandle } from "@deepseek-ai/dsh-client-connection/src/client/index.ts";

@@ -32,7 +32,7 @@ export { provideLocalRemote } from "./provide.ts";
 export { LocalTransportDefault, provideLocalTransport } from "./local-transport.ts";
 // mock 宿主（wire 那一端的应答表 + useTransport 的换装行）：
 // 替的是接缝**外侧**（socket / 宿主），`Remote` 的语义照真跑。跨包复用（dsh-conversation / dsh-command…），
-// 所以家在这里而不是某个域的 `__tests__`。判据见 `.agents/standards/how-to-verify.md`。
+// 所以家在这里而不是某个域的 `__tests__`。判据见 `.agents/standards/HOW_TO_VERIFY.md`。
 export {
   MockHost,
   MockHostTransport,

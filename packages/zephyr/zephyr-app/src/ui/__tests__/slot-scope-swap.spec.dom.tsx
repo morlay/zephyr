@@ -23,10 +23,7 @@ import { UiRendererClient } from "@morlay/zephyr-app/contract";
  * @param label - `useSession()` 读到的值（用例据它断言渲染结果）。
  * @returns 装得进 `installScope` 的 adapter。
  */
-function sessionAdapter(
-  key: string,
-  label: string,
-): Parameters<Slots["installScope"]>[1] {
+function sessionAdapter(key: string, label: string): Parameters<Slots["installScope"]>[1] {
   const session = { getSnapshot: () => ({ id: label }), subscribe: () => () => {} };
   // `ctx` 是上游渲染器的会话代际键（`sessionGenerationKeyOf` 用它做 WeakMap key）：这里只要是个稳定对象。
   const binding = { key, ctx: { key }, hooks: { session }, keyedHooks: {}, props: {} };
@@ -105,7 +102,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
         Shell,
       );
       registerAtRuntime(slots, { name: "probe.area" }, Probe);
-  unmount = app.get(UiRendererClient).mount(container);
+      unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML, "adapter A 的会话身份要渲染出来").toContain("s1");
@@ -127,7 +124,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
         },
       });
       await holderB;
-  unmount = app.get(UiRendererClient).mount(container);
+      unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(container.innerHTML, "换 adapter 后界面要重渲染成新会话").toContain("s2");

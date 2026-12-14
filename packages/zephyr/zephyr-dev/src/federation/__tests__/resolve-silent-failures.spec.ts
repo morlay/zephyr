@@ -35,8 +35,16 @@ describe("解析链的静默失败", () => {
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const workspacePackage = join(root, "packages", "group", "undeclared");
     await mkdir(workspacePackage, { recursive: true });
-    await writeFile(join(workspacePackage, "package.json"), JSON.stringify({ name: "undeclared-pkg", version: "1.0.0" }), "utf8");
-    await writeFile(join(root, "package.json"), JSON.stringify({ name: "base", version: "1.0.0" }), "utf8");
+    await writeFile(
+      join(workspacePackage, "package.json"),
+      JSON.stringify({ name: "undeclared-pkg", version: "1.0.0" }),
+      "utf8",
+    );
+    await writeFile(
+      join(root, "package.json"),
+      JSON.stringify({ name: "base", version: "1.0.0" }),
+      "utf8",
+    );
 
     await expect(packageRootOf(join(root, "index.ts"), "undeclared-pkg")).resolves.toBeUndefined();
   });

@@ -505,7 +505,9 @@ export async function artifactsOf(outDir: string): Promise<Artifact[]> {
       try {
         return jsonRecordOf(raw, `产物清单 ${manifestPath}`);
       } catch (error) {
-        throw new Error(`产物清单不是 JSON：${manifestPath}（${messageOf(error)}）`, { cause: error });
+        throw new Error(`产物清单不是 JSON：${manifestPath}（${messageOf(error)}）`, {
+          cause: error,
+        });
       }
     })();
     for (const relative of Object.values(stringRecordOf(propertyOf(manifest, "files")))) {

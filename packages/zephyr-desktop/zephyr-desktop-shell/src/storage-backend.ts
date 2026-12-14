@@ -58,16 +58,13 @@ function storageHostOf(value: unknown): DesktopStorageHost {
  * @param host - 取桥的宿主；缺省 `globalThis`（preload 把它 expose 在页面上）。
  * @returns 后端；**没有桥时 `read` 会拒**，`installStorageShim` 据此返回 `installed: false` 并回落原生。
  */
-export function desktopStorageBackend(
-  host: DesktopStorageHost = storageHostOf(globalThis),
-): {
+export function desktopStorageBackend(host: DesktopStorageHost = storageHostOf(globalThis)): {
   read(store: StorageStore): Promise<Map<string, string>>;
   write(store: StorageStore, key: string, value: string | null): void;
 } {
   const bridge = (): StorageBridge => {
     const found = propertyOf(host, "__DSH_STORAGE__");
-    if (!isStorageBridge(found))
-      throw new Error("[dsh] 没有 __DSH_STORAGE__：这不是桌面壳的页面");
+    if (!isStorageBridge(found)) throw new Error("[dsh] 没有 __DSH_STORAGE__：这不是桌面壳的页面");
     return found;
   };
   return {

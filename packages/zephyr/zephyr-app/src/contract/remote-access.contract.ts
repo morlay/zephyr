@@ -4,17 +4,25 @@
 import type { RemoteAccessService } from "@deepseek-ai/dsh-api-remote-access";
 import type { RemoteAccessFrame } from "@deepseek-ai/dsh-api-remote-access/client";
 import type { RemoteAccessBaseline } from "@deepseek-ai/dsh-api-remote-access/src/index.ts";
-import type { RemoteAccessDecision, RemoteAccessPolicy, RemoteAccessRequest } from "@deepseek-ai/dsh-api-remote-access/types";
+import type {
+  RemoteAccessDecision,
+  RemoteAccessPolicy,
+  RemoteAccessRequest,
+} from "@deepseek-ai/dsh-api-remote-access/types";
 import type { Principal, PrincipalMap } from "@deepseek-ai/dsh-typert-protocol/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "remoteAccess" })
 export abstract class RemoteAccess {
-  abstract registerPolicy<K extends Exclude<keyof PrincipalMap, 'owner'>>(kind: K, policy: RemoteAccessPolicy<PrincipalMap[K]>): () => void;
+  abstract registerPolicy<K extends Exclude<keyof PrincipalMap, "owner">>(
+    kind: K,
+    policy: RemoteAccessPolicy<PrincipalMap[K]>,
+  ): () => void;
   abstract invalidate(principal?: Principal): void;
   abstract decide(request: RemoteAccessRequest<Principal>): RemoteAccessDecision;
-  abstract allows(...args: Parameters<RemoteAccessService["allows"]>): ReturnType<RemoteAccessService["allows"]>;
+  abstract allows(
+    ...args: Parameters<RemoteAccessService["allows"]>
+  ): ReturnType<RemoteAccessService["allows"]>;
   abstract snapshotFor(principal: Principal): RemoteAccessBaseline;
   abstract follow(signal: AbortSignal): AsyncIterable<RemoteAccessFrame>;
 }
-

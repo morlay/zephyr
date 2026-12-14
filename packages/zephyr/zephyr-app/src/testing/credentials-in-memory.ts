@@ -1,6 +1,6 @@
 // 测试用的 credentials 假件：`connection` 行只把它**转交**给上游（转交后上游用 `modifyRecord` 维护浏览器 cookie），
 // 认证本身由上层提供。这里按内存实现框架的 `Credentials` 契约，让框架包的 spec 不必装整个 auth 域——
-// `zephyr-app` 反向依赖域包会让包级依赖成环（`.agents/standards/how-to-write.md` 的「依赖单向」）。
+// `zephyr-app` 反向依赖域包会让包级依赖成环（`.agents/standards/HOW_TO_WRITE.md` 的「依赖单向」）。
 // 框架侧复用上游走**源码子路径**（不引公开实现、不引上层包）。
 import type {
   CredentialRecordEntry,

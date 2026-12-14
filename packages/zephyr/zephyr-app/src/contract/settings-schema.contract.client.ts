@@ -11,7 +11,13 @@ export abstract class SettingsSchemaClient {
   abstract nodeAtPath(root: SchemaNode, path: readonly string[]): SchemaNode | undefined;
   abstract getPath(value: unknown, path: readonly string[]): unknown;
   abstract hasPath(value: unknown, path: readonly string[]): boolean;
-  abstract setPath(root: Record<string, unknown>, path: readonly string[], value: unknown): Record<string, unknown>;
-  abstract deletePath(root: Record<string, unknown>, path: readonly string[]): Record<string, unknown>;
+  abstract setPath(
+    root: Record<string, unknown>,
+    path: readonly string[],
+    value: unknown,
+  ): Record<string, unknown>;
+  abstract deletePath(
+    root: Record<string, unknown>,
+    path: readonly string[],
+  ): Record<string, unknown>;
 }
-

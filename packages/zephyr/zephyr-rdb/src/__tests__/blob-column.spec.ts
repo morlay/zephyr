@@ -1,5 +1,11 @@
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { createDialect, createTableSql, defineTable, ensureSchema, openDatabase } from "@morlay/zephyr-rdb";
+import {
+  createDialect,
+  createTableSql,
+  defineTable,
+  ensureSchema,
+  openDatabase,
+} from "@morlay/zephyr-rdb";
 
 const blobs = defineTable({
   name: "t_blobs",

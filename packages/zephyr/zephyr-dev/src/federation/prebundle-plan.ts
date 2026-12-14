@@ -27,7 +27,13 @@ import { pathToFileURL } from "node:url";
 import { parseAst } from "rolldown/parseAst";
 import { cssImportSpecifiersOf } from "../cordis-assets/styles.ts";
 import { browserEntryOf } from "./bundle.ts";
-import { isAstNode, jsonFileOf, propertyOf, recordOf, stringOf as stringMemberOf } from "../shape.ts";
+import {
+  isAstNode,
+  jsonFileOf,
+  propertyOf,
+  recordOf,
+  stringOf as stringMemberOf,
+} from "../shape.ts";
 import type { PrebundleTarget } from "./prebundle.ts";
 
 /** 枚举输入。 */
@@ -123,7 +129,8 @@ export function specifiersOf(source: string, file: string): Specifiers {
     program = parseAst(source, { lang: langOf(file), sourceType: "unambiguous" }, file);
   } catch (error) {
     throw new Error(
-      `说明符解析失败（${file}）：${error instanceof Error ? error.message : String(error)}`, { cause: error },
+      `说明符解析失败（${file}）：${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
   const bare: string[] = [];

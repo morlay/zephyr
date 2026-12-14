@@ -2,7 +2,13 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { TypertRegistryContract } from "@deepseek-ai/dsh-typert-protocol";
-import type { TypertContextRegistry, TypertLocalRegistry, TypertLookupRegistry, TypertRemoteRegistry, TypertResourceRegistry } from "@deepseek-ai/dsh-typert-protocol/types";
+import type {
+  TypertContextRegistry,
+  TypertLocalRegistry,
+  TypertLookupRegistry,
+  TypertRemoteRegistry,
+  TypertResourceRegistry,
+} from "@deepseek-ai/dsh-typert-protocol/types";
 import type { z } from "zod";
 import { Injectable } from "@morlay/zephyr";
 
@@ -13,12 +19,26 @@ export abstract class Typert {
   abstract readonly lookups: TypertLookupRegistry;
   abstract readonly contexts: TypertContextRegistry;
   abstract readonly resources: TypertResourceRegistry;
-  abstract register(...args: Parameters<TypertRegistryContract["register"]>): ReturnType<TypertRegistryContract["register"]>;
-  abstract get(...args: Parameters<TypertRegistryContract["get"]>): ReturnType<TypertRegistryContract["get"]>;
-  abstract resolve(...args: Parameters<TypertRegistryContract["resolve"]>): ReturnType<TypertRegistryContract["resolve"]>;
-  abstract list(...args: Parameters<TypertRegistryContract["list"]>): ReturnType<TypertRegistryContract["list"]>;
-  abstract getPackage(...args: Parameters<TypertRegistryContract["getPackage"]>): ReturnType<TypertRegistryContract["getPackage"]>;
-  abstract listPackages(...args: Parameters<TypertRegistryContract["listPackages"]>): ReturnType<TypertRegistryContract["listPackages"]>;
-  abstract toJSONSchema(key: string, params?: z.core.ToJSONSchemaParams): z.core.JSONSchema.BaseSchema;
+  abstract register(
+    ...args: Parameters<TypertRegistryContract["register"]>
+  ): ReturnType<TypertRegistryContract["register"]>;
+  abstract get(
+    ...args: Parameters<TypertRegistryContract["get"]>
+  ): ReturnType<TypertRegistryContract["get"]>;
+  abstract resolve(
+    ...args: Parameters<TypertRegistryContract["resolve"]>
+  ): ReturnType<TypertRegistryContract["resolve"]>;
+  abstract list(
+    ...args: Parameters<TypertRegistryContract["list"]>
+  ): ReturnType<TypertRegistryContract["list"]>;
+  abstract getPackage(
+    ...args: Parameters<TypertRegistryContract["getPackage"]>
+  ): ReturnType<TypertRegistryContract["getPackage"]>;
+  abstract listPackages(
+    ...args: Parameters<TypertRegistryContract["listPackages"]>
+  ): ReturnType<TypertRegistryContract["listPackages"]>;
+  abstract toJSONSchema(
+    key: string,
+    params?: z.core.ToJSONSchemaParams,
+  ): z.core.JSONSchema.BaseSchema;
 }
-

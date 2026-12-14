@@ -1,6 +1,6 @@
 # 决定：开 `./client` 出口，并收起 `./reference` 面
 
-状态：已采纳——`exports` 的 `.` 与 `./client` 同指 `src/client/index.ts`；`src/index.ts` 与 `./reference` 已删，引用解析纯函数随浏览器面一起出。
+状态：已采纳——`exports` 的 `.` 与 `./client` 同指 `src/client/index.ts`；没有 `./reference` 出口，引用解析纯函数随浏览器面一起出。
 背景：`just lint packages/zephyr` 报两条 —— `src/client/index.ts` 存在却没开 `./client`（`face-needs-export`），包根 `src/index.ts` 跨面转出 `./client/reference.ts`（`cross-face-reexport`）。老 [ADR-本包是内联库，不是装配行](./20261001-暂时内联而不是装配行.md) 把「没有 `./client`」写成了内联的前提，那条前提与现行装载判据不符：出口名只决定联邦地址里用哪份产物，行列身份由清单字段给。
 
 **决定**
@@ -10,11 +10,11 @@
 
 **考虑过的选项**
 
-| 选项 | 否掉的理由 | 同形先例 |
-| ---- | ---------- | -------- |
-| 不开 `./client`，按「纯实现面」写理由 | `face-needs-export` 只读 `exports` 的键、没有理由通道（`devpackages/devkit/src/lint/zephyr-faces.ts:350-385`），写理由也是永久红；而且这个面确实不是纯实现面：它是 `.` 的指向，包外消费者一片 | 无（`@morlay/zephyr-app` 是反面：它把 `.` 与 `./ui` 都开着，`packages/zephyr/zephyr-app/package.json:12-22`） |
-| 把引用解析挪进共享面，保住 `./reference` | 零消费者却先拆一层：`src/client/reference.ts` 被浏览器面同用，挪进 `contract` 会让共享面变成实现面 | 无 |
-| 保留包根转出，另加豁免 | 「跨面 re-export 不许」是红线，豁免等于把它降级成注释 | 无 |
+| 选项                                     | 否掉的理由                                                                                                                                                                                    | 同形先例                                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 不开 `./client`，按「纯实现面」写理由    | `face-needs-export` 只读 `exports` 的键、没有理由通道（`devpackages/devkit/src/lint/zephyr-faces.ts:350-385`），写理由也是永久红；而且这个面确实不是纯实现面：它是 `.` 的指向，包外消费者一片 | 无（`@morlay/zephyr-app` 是反面：它把 `.` 与 `./ui` 都开着，`packages/zephyr/zephyr-app/package.json:12-22`） |
+| 把引用解析挪进共享面，保住 `./reference` | 零消费者却先拆一层：`src/client/reference.ts` 被浏览器面同用，挪进 `contract` 会让共享面变成实现面                                                                                            | 无                                                                                                            |
+| 保留包根转出，另加豁免                   | 「跨面 re-export 不许」是红线，豁免等于把它降级成注释                                                                                                                                         | 无                                                                                                            |
 
 **后果**
 

@@ -50,7 +50,8 @@ function isContextLike(value: unknown): value is CordisContext {
  * @throws 它没有 cordis ctx 的两个读口。
  */
 function asContext(value: unknown, what: string): CordisContext {
-  if (!isContextLike(value)) throw new TypeError(`[compat] ${what} 不是 cordis ctx（缺 get / provide）`);
+  if (!isContextLike(value))
+    throw new TypeError(`[compat] ${what} 不是 cordis ctx（缺 get / provide）`);
   return value;
 }
 
@@ -226,7 +227,11 @@ function withDeps(
             return new Proxy(fiber, {
               get: (fiberTarget, prop) => {
                 if (prop === "ctx") {
-                  return withDeps(asContext(propertyOf(fiberTarget, "ctx"), "fiber.ctx"), deps, onProvide);
+                  return withDeps(
+                    asContext(propertyOf(fiberTarget, "ctx"), "fiber.ctx"),
+                    deps,
+                    onProvide,
+                  );
                 }
                 const value = Reflect.get(fiberTarget, prop, fiberTarget);
                 // `fiber` 是 thenable：`then` 要绑回去，`await fiber` 才成立。
@@ -239,7 +244,11 @@ function withDeps(
           // 上游会拿 `ctx.extend(...)` 建子 ctx（`agent.ctx` 这类）：子 ctx 也要带 deps 替换，
           // 否则它在严格读时会撞 cordis 的 inject 声明检查。
           return (meta?: unknown): unknown =>
-            withDeps(asContext(methodOf(ctx, "extend")(meta), "ctx.extend() 的产物"), deps, onProvide);
+            withDeps(
+              asContext(methodOf(ctx, "extend")(meta), "ctx.extend() 的产物"),
+              deps,
+              onProvide,
+            );
         }
         if (typeof property === "string" && Object.hasOwn(deps ?? {}, property)) {
           // **原样返回**：不包 `getTraceable`。上游服务实例里有 `#private` 字段，包成 Proxy 之后
@@ -264,7 +273,10 @@ function withDeps(
           value = Reflect.get(target, property, target);
           if (process.env["ZEPHYR_DEBUG_TRACE"] === "1" && property === "uiSession") {
             const tracked = propertyOf(propertyOf(value, symbols.tracker), "ctx");
-            console.error("[dbg] 读 uiSession（回落真 ctx）| 值的 tracker.ctx === 代理 =", tracked === proxy);
+            console.error(
+              "[dbg] 读 uiSession（回落真 ctx）| 值的 tracker.ctx === 代理 =",
+              tracked === proxy,
+            );
           }
         } catch (error) {
           if (typeof property !== "string") throw error;
@@ -581,12 +593,18 @@ export function fromCordis(
   options?: AdaptedOptions,
 ): AdaptedClass {
   const withContract = maybeUpstream !== undefined || hasTokenMeta(contractOrUpstream);
-  const contract = withContract && isTokenClass(contractOrUpstream) ? contractOrUpstream : undefined;
+  const contract =
+    withContract && isTokenClass(contractOrUpstream) ? contractOrUpstream : undefined;
   if (withContract && contract === undefined) {
     throw new TypeError(`[compat] 契约不是可构造的类（收到 ${typeof contractOrUpstream}）`);
   }
   // 无契约时单参就是上游插件本身；有契约时没给上游就是「纯实现行」。
-  const upstream = maybeUpstream !== undefined ? maybeUpstream : contract === undefined ? contractOrUpstream : undefined;
+  const upstream =
+    maybeUpstream !== undefined
+      ? maybeUpstream
+      : contract === undefined
+        ? contractOrUpstream
+        : undefined;
   const upstreamName = propertyOf(upstream, "name");
   const token =
     contract ?? InjectionToken(typeof upstreamName === "string" ? upstreamName : "upstream");
@@ -634,7 +652,10 @@ export function fromCordis(
       // 配置分三层：适配行的 `defaultConfig` → 行配置 → 上游 `static Config` 的 schema 默认值。
       // 前两层深合并，第三层由上游 schema 规范化时补齐；少任何一层，上游构造里都会读到 `undefined`。
       const defaults = propertyOf(this.constructor, "defaultConfig");
-      const merged = mergeConfig(isRecord(defaults) ? defaults : undefined, config ?? this.rowConfig);
+      const merged = mergeConfig(
+        isRecord(defaults) ? defaults : undefined,
+        config ?? this.rowConfig,
+      );
       const normalizer = callableOf(upstream, "Config");
       const effective = normalizer === undefined ? merged : normalizer(merged ?? {});
       // **上游 `inject` 声明是装配契约**：声明了却既没交 deps、也不在 store 里的名字，上游会在运行期
@@ -661,7 +682,10 @@ export function fromCordis(
           const instance = new upstream(upstreamCtx, effective);
           await runServiceInit(upstream, instance);
           this[kFace] = instance;
-          methodOf(ctx, "effect")(() => () => {
+          methodOf(
+            ctx,
+            "effect",
+          )(() => () => {
             callableOf(instance, "dispose")?.();
           });
           return instance;
@@ -689,7 +713,10 @@ export function fromCordis(
         // 有的上游把注册放在 `[Service.init]()` 里（异步）：等它结束，`mount` 之后拿到的才是可用实例。
         await runServiceInit(upstream, instance);
         this[kFace] = instance;
-        methodOf(ctx, "effect")(() => () => {
+        methodOf(
+          ctx,
+          "effect",
+        )(() => () => {
           callableOf(instance, "dispose")?.();
         });
         return instance;

@@ -2,6 +2,11 @@
   "name": "@morlay/zephyr-app",
   "version": "0.2.1",
   "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/zephyr/zephyr-app"
+  },
   "files": [
     "dist",
     "src",
@@ -112,10 +117,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/zephyr/zephyr-app"
   }
 }

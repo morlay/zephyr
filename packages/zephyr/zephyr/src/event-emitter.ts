@@ -45,11 +45,7 @@ interface EventBus {
   waterfall<R>(name: string, ...args: unknown[]): R;
   // 监听者的参数表由**订阅方**给（每个事件一份），这里只要求「是个函数」：`never[]` 是底类型，
   // 任何监听者都能传进来，于是不必为"接任意监听者"再引入两个一次性类型参数。
-  on(
-    name: string,
-    listener: (...args: never[]) => unknown,
-    options?: EventOptions,
-  ): () => boolean;
+  on(name: string, listener: (...args: never[]) => unknown, options?: EventOptions): () => boolean;
   once(
     name: string,
     listener: (...args: never[]) => unknown,

@@ -72,7 +72,7 @@ export class ServerHmr extends DevHmr implements OnInit, OnDispose {
    * 应用清单之前**，而 wire 载体在应用清单里（`apps/zephyr-custom/src/zephyr.provide.ts` 的
    * `provideMuxServer()`）——两段 apply。装配期求值只会读到 `undefined` 且不再更新，症状是
    * 「传输层忙碌判据静默缺席」：mux 有在途调用时照样换树。
-   * 判据见 `.agents/standards/how-to-write.md` 的 `inject.optional` 一节：跨包消费 + 提供方各自 apply
+   * 判据见 `.agents/standards/HOW_TO_WRITE.md` 的 `inject.optional` 一节：跨包消费 + 提供方各自 apply
    * → 不用判，直接调用时读。
    */
   private rowCtx: Context | undefined;
@@ -202,7 +202,7 @@ export class ServerHmr extends DevHmr implements OnInit, OnDispose {
     const mux = this.muxServer();
     if (mux !== undefined && typeof mux.inFlight === "function" && mux.inFlight() > 0) return true;
     const guards = this.guards;
-    return Array.isArray(guards) && guards.some((guard) => ! guard.isIdle());
+    return Array.isArray(guards) && guards.some((guard) => !guard.isIdle());
   }
 
   /**

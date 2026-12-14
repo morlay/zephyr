@@ -3,7 +3,11 @@
  * 并且同时钉住「为什么不能用 `AssertCoveredStrict` / `implements`」：同一份放宽形状在它们那边是 `true`。
  */
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import type { AssertCoveredStrict, AssertWireFace, ExtraWireMembers } from "@morlay/zephyr-app/contract";
+import type {
+  AssertCoveredStrict,
+  AssertWireFace,
+  ExtraWireMembers,
+} from "@morlay/zephyr-app/contract";
 
 type Equal<Left, Right> =
   (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;

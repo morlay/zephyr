@@ -75,7 +75,10 @@ describe("一份 descriptor 两边都能挂", () => {
     const upstream = await mountUpstreamRemote({ mode: "default", modes: [] });
     try {
       await upstream.mount(SHARED);
-      const result = await methodOf(upstream.ctx.get("remote.sessionMode"), "roster")({
+      const result = await methodOf(
+        upstream.ctx.get("remote.sessionMode"),
+        "roster",
+      )({
         sessionId: "s1",
       });
       // 上游的组方法返回 `RemoteResult`（`{ ok, value }`），与我们 `faceOf` 的封装同形。
@@ -124,7 +127,10 @@ describe("一份 descriptor 两边都能挂", () => {
       });
       const remote = app.get(RemoteClient);
       await remote.$mount(SHARED);
-      const result = await methodOf(propertyOf(remote, "sessionMode"), "roster")({
+      const result = await methodOf(
+        propertyOf(remote, "sessionMode"),
+        "roster",
+      )({
         sessionId: "s1",
       });
       expect(result).toEqual({ ok: true, value: { mode: "default", modes: [] } });

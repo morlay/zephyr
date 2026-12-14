@@ -292,7 +292,7 @@ function gzipIfAcceptable(req: IncomingMessage, res: ServerResponse): ServerResp
   const write = raw.write.bind(raw);
   const end = raw.end.bind(raw);
 
-  res.writeHead = ((...args: unknown[]) => {
+  res.writeHead = (...args: unknown[]) => {
     const contentType = contentTypeOf(args.find((arg) => isObjectLike(arg) && !Array.isArray(arg)));
     if (COMPRESSIBLE.test(contentType)) {
       res.setHeader("content-encoding", "gzip");
@@ -315,7 +315,7 @@ function gzipIfAcceptable(req: IncomingMessage, res: ServerResponse): ServerResp
       });
     }
     return out;
-  });
+  };
 
   res.write = ((chunk: ResponseChunk, ...rest: unknown[]) => {
     if (gzip !== undefined) {

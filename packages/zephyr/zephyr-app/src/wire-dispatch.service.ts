@@ -53,7 +53,9 @@ export class WireDispatchDefault extends WireDispatch {
   ): Promise<ConnectionRpcResult<unknown>> {
     const gateway: unknown = this.gateway;
     if (!isUpstreamRpcDispatch(gateway))
-      throw new Error("wire-dispatch: typertGateway 的值上没有 dispatchRpc（$events/result 无处结算）");
+      throw new Error(
+        "wire-dispatch: typertGateway 的值上没有 dispatchRpc（$events/result 无处结算）",
+      );
     return await gateway.dispatchRpc(endpoint, payload, signal, peer);
   }
 }

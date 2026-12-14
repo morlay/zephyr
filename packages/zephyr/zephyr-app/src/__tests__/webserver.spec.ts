@@ -180,9 +180,10 @@ describe("auth: required 的路由（上游 0.2.3 的 owner Peer 档）", { time
     for (const webFirst of [false, true] as const) {
       const { app, base, captured } = await bootWithConnection(webFirst);
       const label = webFirst ? "WebServer 在前（壳）" : "WebServer 在后（face）";
-      expect(typeof propertyOf(captured, "admit"), `${label}：webServer 捕到的连接面没有 admit（壳没转发）`).toBe(
-        "function",
-      );
+      expect(
+        typeof propertyOf(captured, "admit"),
+        `${label}：webServer 捕到的连接面没有 admit（壳没转发）`,
+      ).toBe("function");
 
       let called = 0;
       app.get(WebServer).register({

@@ -78,16 +78,32 @@ async function sharedNodeImports(): Promise<{ key: string; file: string }[]> {
 describe("共享面与 node 内置", () => {
   test("契约 / 端点 / 浏览器面不许 import node 内置（值导入）", async () => {
     const violations = (await sharedNodeImports()).map((entry) => entry.key + " <- " + entry.file);
-    expect(violations.sort(), "这些面会被浏览器求值：实现要挪到宿主侧（做法见 app-env.base.ts）").toEqual([]);
+    expect(
+      violations.sort(),
+      "这些面会被浏览器求值：实现要挪到宿主侧（做法见 app-env.base.ts）",
+    ).toEqual([]);
   });
 
   test("替身仍然覆盖全量 node 内置别名", () => {
     // NODE_BUILTIN 把全部内置都别名到替身：真有人写错时它必须存在，
     // 否则失败信息变成「模块求值中断」，比这条判据难读得多。
     const expected = [
-      "Duplex", "PassThrough", "Readable", "Transform", "Writable",
-      "basename", "dirname", "extname", "isAbsolute", "join", "normalize",
-      "pipeline", "promises", "relative", "resolve", "sep",
+      "Duplex",
+      "PassThrough",
+      "Readable",
+      "Transform",
+      "Writable",
+      "basename",
+      "dirname",
+      "extname",
+      "isAbsolute",
+      "join",
+      "normalize",
+      "pipeline",
+      "promises",
+      "relative",
+      "resolve",
+      "sep",
     ];
     expect(Object.keys(nodeStub).sort()).toEqual(expected.sort());
   });

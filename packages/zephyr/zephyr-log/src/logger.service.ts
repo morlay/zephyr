@@ -8,7 +8,13 @@
 //
 // 快照是硬要求：导出可能不是即时的，延迟求值会记成「最后的值」。
 import { inject, Injectable } from "@morlay/zephyr";
-import type { LogAttributes, LogAttributeValue, LogRecordAttributes, LogSeverity, LogValuer } from "./record.ts";
+import type {
+  LogAttributes,
+  LogAttributeValue,
+  LogRecordAttributes,
+  LogSeverity,
+  LogValuer,
+} from "./record.ts";
 import { isLogSink, LogSink } from "./sink.ts";
 
 /** 服务名（`ctx.log` 与 `inject(Logger)` 是同一个实例）。 */

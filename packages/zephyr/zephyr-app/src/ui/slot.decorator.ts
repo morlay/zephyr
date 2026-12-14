@@ -43,7 +43,9 @@ export interface SlotDeclaration {
 /** 需要注入的贡献：写在类方法里（`this` 上已有注入的依赖）。 */
 export interface SlotContributionMethods {
   /** root 标准源（可多条）。 */
-  slotRoot?(): Parameters<SlotsRuntimeFace["provideRoot"]>[0] | readonly Parameters<SlotsRuntimeFace["provideRoot"]>[0][];
+  slotRoot?():
+    | Parameters<SlotsRuntimeFace["provideRoot"]>[0]
+    | readonly Parameters<SlotsRuntimeFace["provideRoot"]>[0][];
   /** scope adapter（`session` 等）。 */
   slotScope?(): Readonly<Record<string, Parameters<SlotsRuntimeFace["installScope"]>[1]>>;
   /** locale 面。 */

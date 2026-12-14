@@ -42,7 +42,10 @@ export function browserPartitionOf(workspace: string): string {
  * 只记「哪条 lease 是谁批的、落在哪个分区」：分区与 lease 的对应关系是 `will-attach-webview` 唯一的准入依据。
  */
 export class BrowserLeases {
-  private readonly byLease = new Map<string, { readonly partition: string; readonly senderId: number }>();
+  private readonly byLease = new Map<
+    string,
+    { readonly partition: string; readonly senderId: number }
+  >();
 
   /**
    * 批一条 lease。

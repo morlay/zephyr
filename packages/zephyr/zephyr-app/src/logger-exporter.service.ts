@@ -10,7 +10,11 @@
 //   ② 级别门槛用上游 exporter 的 `levels`（默认 INFO，见 `logLevelsOf`）——上游 `_method` 按
 //      `exporter.levels[name] ?? levels.default ?? logger.level ?? INFO` 过滤，声明了这一格才算接管；
 //   ③ 消息的作用域（`log.logger`）交给出口拼（`LogRecord.scope`），记录本体不带 OTel 类型。
-import { Logger as CordisLogger, type Exporter, type Message } from "@deepseek-ai/cordis/src/logger.ts";
+import {
+  Logger as CordisLogger,
+  type Exporter,
+  type Message,
+} from "@deepseek-ai/cordis/src/logger.ts";
 // cordis 的 `ctx.logger` 与出口不同物：前者是行作用域的 printf 面，后者是记录面。
 import { inject, Injectable, Logger as RowLogger } from "@morlay/zephyr";
 import { isLogger, Logger, type LogRecord } from "@morlay/zephyr-log";
@@ -35,9 +39,9 @@ const LEVEL_DEBUG = 3;
  * @param env - 读哪份环境（缺省 `process.env`；判据给假表）。
  * @returns exporter 的 `levels`。
  */
-export function logLevelsOf(
-  env: Readonly<Record<string, string | undefined>> = process.env,
-): { readonly default: number } {
+export function logLevelsOf(env: Readonly<Record<string, string | undefined>> = process.env): {
+  readonly default: number;
+} {
   return { default: env["ZEPHYR_LOG_LEVEL"] === "debug" ? LEVEL_DEBUG : LEVEL_INFO };
 }
 
@@ -48,9 +52,7 @@ export function logLevelsOf(
  * @param logger - `inject(Logger)` 拿到的实例。
  * @returns 已绑定 `this` 的注册函数（返回值是摘除用的 disposer），或 `undefined`。
  */
-function exporterOf(
-  logger: object,
-): ((exporter: Exporter) => (() => void) | void) | undefined {
+function exporterOf(logger: object): ((exporter: Exporter) => (() => void) | void) | undefined {
   // `Reflect.apply` 把「调用」做成真类型：`this` 仍是那个 logger（上游按 `this` 读内部状态）。
   const value: unknown = Reflect.get(logger, "exporter");
   if (typeof value !== "function") return undefined;

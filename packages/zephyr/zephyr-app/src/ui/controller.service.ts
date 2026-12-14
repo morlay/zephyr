@@ -441,34 +441,44 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
 
   readonly tabsIn: SidebarRight["tabsIn"] = (sessionId) => this.core.tabsIn(sessionId);
 
-  readonly closeIn: SidebarRight["closeIn"] = (sessionId, tabId) => this.core.closeIn(sessionId, tabId);
+  readonly closeIn: SidebarRight["closeIn"] = (sessionId, tabId) =>
+    this.core.closeIn(sessionId, tabId);
 
-  readonly openTabIn: SidebarRight["openTabIn"] = (sessionId, kind, options) => this.core.openTabIn(sessionId, kind, options);
+  readonly openTabIn: SidebarRight["openTabIn"] = (sessionId, kind, options) =>
+    this.core.openTabIn(sessionId, kind, options);
 
-  readonly openResourceIn: SidebarRight["openResourceIn"] = (sessionId, address, options) => this.core.openResourceIn(sessionId, address, options);
+  readonly openResourceIn: SidebarRight["openResourceIn"] = (sessionId, address, options) =>
+    this.core.openResourceIn(sessionId, address, options);
 
-  readonly commandTarget: SidebarRight["commandTarget"] = (element) => this.core.commandTarget(element);
+  readonly commandTarget: SidebarRight["commandTarget"] = (element) =>
+    this.core.commandTarget(element);
 
-  readonly openTabFromTarget: SidebarRight["openTabFromTarget"] = (kind, target) => this.core.openTabFromTarget(kind, target);
+  readonly openTabFromTarget: SidebarRight["openTabFromTarget"] = (kind, target) =>
+    this.core.openTabFromTarget(kind, target);
 
   /** 捕获持有当前 DOM 焦点的页面（焦点在右栏外时返回 `undefined`）。 */
-  readonly focusedTarget: SidebarRight["focusedTarget"] = (element) => this.core.focusedTarget(element);
+  readonly focusedTarget: SidebarRight["focusedTarget"] = (element) =>
+    this.core.focusedTarget(element);
 
   /** 判捕获目标现在还能不能关。 */
-  readonly canCloseTarget: SidebarRight["canCloseTarget"] = (target) => this.core.canCloseTarget(target);
+  readonly canCloseTarget: SidebarRight["canCloseTarget"] = (target) =>
+    this.core.canCloseTarget(target);
 
   /** 关一个捕获的页面（走资源清理钩子）。 */
   readonly closeTarget: SidebarRight["closeTarget"] = (target) => this.core.closeTarget(target);
 
   /** 判捕获目标是否仍然成立（身份 + 导航 revision）。 */
-  readonly isTargetCurrent: SidebarRight["isTargetCurrent"] = (target) => this.core.isTargetCurrent(target);
+  readonly isTargetCurrent: SidebarRight["isTargetCurrent"] = (target) =>
+    this.core.isTargetCurrent(target);
 
   /** 说明「分栏」为什么不可用（`undefined` 表示可分）。 */
   readonly splitBlock: SidebarRight["splitBlock"] = (target) => this.core.splitBlock(target);
 
-  readonly registerCloseHandler: SidebarRight["registerCloseHandler"] = (kind, handler) => this.core.registerCloseHandler(kind, handler);
+  readonly registerCloseHandler: SidebarRight["registerCloseHandler"] = (kind, handler) =>
+    this.core.registerCloseHandler(kind, handler);
 
-  readonly menuTabs: SidebarRight["menuTabs"] = (sessionId, paneId, tabId) => this.core.menuTabs(sessionId, paneId, tabId);
+  readonly menuTabs: SidebarRight["menuTabs"] = (sessionId, paneId, tabId) =>
+    this.core.menuTabs(sessionId, paneId, tabId);
 
   /**
    * 全屏切换：**必须转发**，不能是 no-op。
@@ -477,7 +487,8 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
    * 「`commandTarget()` 取目标 → `toggleFullscreen(target)`」(`ui-sidebar-right/src/client/index.ts:227`)。
    * 座位侧照那个形状调这里；这里只做转发。
    */
-  readonly toggleFullscreen: SidebarRight["toggleFullscreen"] = (target) => this.core.toggleFullscreen(target);
+  readonly toggleFullscreen: SidebarRight["toggleFullscreen"] = (target) =>
+    this.core.toggleFullscreen(target);
 
   /** 分栏（注入面 `splitPane` 走它）。 */
   readonly split: SidebarRight["split"] = (paneId) => this.core.split(paneId);

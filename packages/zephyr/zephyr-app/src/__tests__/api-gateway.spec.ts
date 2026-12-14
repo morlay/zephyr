@@ -109,7 +109,8 @@ describe("api-gateway 装配面", { timeout: 20_000 }, () => {
       .catch((error: unknown) => ({
         ok: false,
         error: String(error),
-        stack: typeof propertyOf(error, "stack") === "string" ? String(propertyOf(error, "stack")) : "",
+        stack:
+          typeof propertyOf(error, "stack") === "string" ? String(propertyOf(error, "stack")) : "",
       }));
     expect(outcome).toBeDefined();
     expect(outcome.ok, "最小栈里没有 SessionController：应当走通并如实失败").toBe(false);

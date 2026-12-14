@@ -4,7 +4,10 @@
 import type { RemoteAccessFrame } from "@deepseek-ai/dsh-api-remote-access/types";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "remoteAccess", loadTypertRemote: () => import("@deepseek-ai/dsh-api-remote-access/remote") })
+@RemoteGroup({
+  name: "remoteAccess",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-api-remote-access/remote"),
+})
 export class RemoteAccessEndpoint {
   @RemoteMethod({ mode: "stream", parameters: [] })
   follow(_signal?: AbortSignal): AsyncIterable<RemoteAccessFrame> {

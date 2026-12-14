@@ -37,7 +37,7 @@ cordis 根 ctx 上的服务 store，是**唯一**的服务注册表。本包只�
 ### 装配
 
 **装配清单**：
-`provide([...])` 的产物：一份 Provider 条目（类 / `{ provide }` / 值 / 工厂 / `toCordis` 产物）的静态列。
+`provide([...])` 的产物：一份 Provider 条目（类 / `{ provide }` / 值 / 工厂 / 带 `kProvider` 标记的插件对象）的静态列。
 清单只收 DSL 形态，裸 cordis 插件会被拒绝。
 
 **域装配函数**：
@@ -69,11 +69,8 @@ cordis 根 ctx 上的服务 store，是**唯一**的服务注册表。本包只�
 **mount**：
 适配行装上游插件的动作（`mount(ctx, config?, deps?)`）。`deps` 只在读取时替换，不注册进 cordis。
 
-**toCordis**：
-把 Provider 转成 cordis 插件对象（`{ name, Config?, apply }`）的工厂，用于「按 cordis 行装配」的部署与测试。
-
 **上游插件条目**：
-清单里直接写的 `toCordis()` 产物（带 Provider 标记的插件对象）。
+清单里直接写的 cordis 插件对象（带 `kProvider` 标记）。上游插件要先经 `fromCordis()` 包成 Provider 才进得了清单。
 
 ### 出口
 

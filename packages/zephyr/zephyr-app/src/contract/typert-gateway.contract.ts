@@ -2,7 +2,12 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { RemoteEventHostInfo } from "@deepseek-ai/dsh-api-gateway/stream-protocol";
-import type { InvokeRemoteRequest, PendingRemoteEventInfo, TypertGatewayWireStream, TypertRemoteEventSource } from "@deepseek-ai/dsh-api-gateway/types";
+import type {
+  InvokeRemoteRequest,
+  PendingRemoteEventInfo,
+  TypertGatewayWireStream,
+  TypertRemoteEventSource,
+} from "@deepseek-ai/dsh-api-gateway/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "typertGateway" })
@@ -10,8 +15,10 @@ export abstract class TypertGateway {
   abstract readonly wireStream: TypertGatewayWireStream;
   abstract hasLiveClient(): boolean;
   abstract getPendingRemoteEvents(): readonly PendingRemoteEventInfo[];
-  abstract registerRemoteEvents(source: TypertRemoteEventSource, host: RemoteEventHostInfo): () => Promise<void>;
+  abstract registerRemoteEvents(
+    source: TypertRemoteEventSource,
+    host: RemoteEventHostInfo,
+  ): () => Promise<void>;
   abstract invoke(request: InvokeRemoteRequest): Promise<unknown>;
   abstract stream(request: InvokeRemoteRequest): Promise<AsyncIterable<unknown>>;
 }
-

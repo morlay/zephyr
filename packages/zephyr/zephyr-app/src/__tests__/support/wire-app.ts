@@ -8,11 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppEnv } from "@morlay/zephyr-app";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import {
-  muxTransport,
-  type RemoteFetch,
-  type RemoteTransportFace,
-} from "@morlay/zephyr-app/ui";
+import { muxTransport, type RemoteFetch, type RemoteTransportFace } from "@morlay/zephyr-app/ui";
 import {
   configureWebStartup,
   CredentialsInMemory,
@@ -85,10 +81,9 @@ export function clientOf(origin: string): RemoteTransportFace {
   const fetchOf: RemoteFetch = (input, init) =>
     fetch(`${origin}${new URL(String(input), origin).pathname}`, init);
   return muxTransport(
-    () =>
-      ({
-        openWebSocket: (path: string) => new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
-      }),
+    () => ({
+      openWebSocket: (path: string) => new WebSocket(`${origin.replace(/^http/u, "ws")}${path}`),
+    }),
     fetchOf,
   );
 }

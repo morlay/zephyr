@@ -31,7 +31,11 @@ export * from "./dynamic-face.ts";
 // 流面的**词汇**（`RemoteStream` / `RemoteStreamOptions` / `carrierFailure`）：承载者是本包的 `./contract`
 // 与 `remote.service.ts`（上游 gateway 的 client 面）。上层（各域 ui 行）取它就走这里——
 // 「上游包唯一化」口径下，本层是这个面的 owner，上层再直连即红。
-export { RemoteStream, carrierFailure, type RemoteStreamOptions } from "@deepseek-ai/dsh-api-gateway/client";
+export {
+  RemoteStream,
+  carrierFailure,
+  type RemoteStreamOptions,
+} from "@deepseek-ai/dsh-api-gateway/client";
 // 传输契约（`RemoteTransport` + 它的 wire 形状）在契约面，上面那条 `export * from "@morlay/zephyr-app/contract"`
 // 已经转出；这里只出生产实现行与装配函数：转发层注入 `RemoteTransport`，装配面用 `provideRemoteTransport()`。
 export * from "./mux-transport.service.ts";
@@ -80,9 +84,7 @@ export { RootStandardFallback, absentRootStandard } from "./root-standard-fallba
 export * from "./renderer.provide.ts";
 // 契约**本体**显式列名导出：`*Covered` / `*NoExtra` 那类守卫是**判据**、不是 API，
 // 留在契约文件内部（仓内要引用时直接引文件）。公开出口多一个类型，就是多一处要向后兼容的东西。
-export {
-  LocaleClient as Locale,
-} from "@morlay/zephyr-app/contract";
+export { LocaleClient as Locale } from "@morlay/zephyr-app/contract";
 export { FileDragDefault } from "./file-drag.service.ts";
 // **浏览器半契约的公开名 = 生成物的别名**（本轮基线的形态）：面本身由
 // `@local/contract-generator` 按上游 `contextServices` 投影到 `src/contract/*.contract.client.ts`，
@@ -91,7 +93,7 @@ export { ConfigFormsClient as ConfigForms } from "@morlay/zephyr-app/contract";
 export { provideTheme } from "./theme.provide.ts";
 // 与 theme / layout / sidebar-right 同一档：非全链装配也要能装真 `Locale`
 // （不然只能整条 `provideClientChain()`——那条还要 DOM——或者伪造 `Locale`，见
-// `.agents/standards/how-to-verify.md` 的「禁止实现整个契约的替身」）。
+// `.agents/standards/HOW_TO_VERIFY.md` 的「禁止实现整个契约的替身」）。
 export { provideLocale } from "./locale.provide.ts";
 export { provideLayout } from "./layout.provide.ts";
 export { provideSidebarRight } from "./sidebar-right.provide.ts";
@@ -120,10 +122,7 @@ export {
 // 内核句柄（`SidebarRightTabsHandle`）：`face` 从上游投影契约移出后独立成它（红线④的方向②），
 // 取实例的消费方只认这一个——它在契约面，上面那条 `export *` 已转出。
 // 装配面要按实现类定位这一行（configure / without），所以实现类也出。
-export {
-  SidebarRightTabsDefault,
-  SidebarRightTabsHandleDefault,
-} from "./tabs.service.ts";
+export { SidebarRightTabsDefault, SidebarRightTabsHandleDefault } from "./tabs.service.ts";
 export { SettingsSchemaClient as SettingsSchema } from "@morlay/zephyr-app/contract";
 export { SettingsSchemaDefault } from "./settings-schema.service.ts";
 // `localStorage` / `sessionStorage` 的代理（同步内存真源 + IndexedDB 异步落盘）。

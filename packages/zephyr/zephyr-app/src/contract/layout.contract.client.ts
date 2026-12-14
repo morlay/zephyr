@@ -14,4 +14,3 @@ export abstract class LayoutClient {
   abstract openRightbar(track: boolean, fullscreen: boolean): void;
   abstract closeRightbar(): void;
 }
-

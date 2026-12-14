@@ -16,7 +16,7 @@ const execFileAsync = promisify(execFile);
 
 /** 真子进程只回报两件事：`undefined` 记成 null，好把「没这个键」与「空串」分开。 */
 const PROBE =
-  'console.log(JSON.stringify({noAsar: process.env.ELECTRON_NO_ASAR === undefined ? null : process.env.ELECTRON_NO_ASAR, runAsNode: process.env.ELECTRON_RUN_AS_NODE === undefined ? null : process.env.ELECTRON_RUN_AS_NODE}))';
+  "console.log(JSON.stringify({noAsar: process.env.ELECTRON_NO_ASAR === undefined ? null : process.env.ELECTRON_NO_ASAR, runAsNode: process.env.ELECTRON_RUN_AS_NODE === undefined ? null : process.env.ELECTRON_RUN_AS_NODE}))";
 
 /** 子进程看到的两个键。 */
 interface ProbeResult {
@@ -60,7 +60,11 @@ async function probe(env?: NodeJS.ProcessEnv): Promise<ProbeResult> {
 }
 
 /** 这些用例会写到的名字：跑完逐个复原。 */
-const TOUCHED_ENV_NAMES = ["ELECTRON_NO_ASAR", "ELECTRON_RUN_AS_NODE", "DSH_PTC_ELECTRON_RUN_AS_NODE"] as const;
+const TOUCHED_ENV_NAMES = [
+  "ELECTRON_NO_ASAR",
+  "ELECTRON_RUN_AS_NODE",
+  "DSH_PTC_ELECTRON_RUN_AS_NODE",
+] as const;
 
 /**
  * 装守卫会换掉 `process.env` 本身：用例自己把真表复原（`isolate: false`，同一个 worker 共享进程状态）。

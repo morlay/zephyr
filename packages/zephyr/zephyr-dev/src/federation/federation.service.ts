@@ -251,9 +251,9 @@ export class FederationDefault extends Federation {
       return false;
     }
     // 清单的键是**出口名**（`client`），值是 `<key>/client.js`。
-      const manifestKey = [exportName, "client", "index"].find((candidate) =>
-        bundled.files.has(candidate),
-      );
+    const manifestKey = [exportName, "client", "index"].find((candidate) =>
+      bundled.files.has(candidate),
+    );
     if (manifestKey === undefined) {
       this.logger.warn("[bundle-empty] %s files=[%s]", name, [...bundled.files.keys()].join(","));
       return false;

@@ -92,9 +92,7 @@ async function timingOf(): Promise<{ app: App; timing: ApiTiming }> {
  * @param server - 已建好的 http 服务。
  * @returns 根 URL 与关闭函数（`close` 是箭头函数：拆结构出来用不丢 `this`）。
  */
-async function listenOf(
-  server: Server,
-): Promise<{ base: string; close: () => Promise<void> }> {
+async function listenOf(server: Server): Promise<{ base: string; close: () => Promise<void> }> {
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });
@@ -258,7 +256,9 @@ describe("ApiTiming", () => {
     const records = captured.records();
     captured.stop();
     expect(records).toHaveLength(1);
-    expect(records[0]?.record.traceId, "请求 span 的 trace id 随日志出去").toMatch(/^[0-9a-f]{32}$/);
+    expect(records[0]?.record.traceId, "请求 span 的 trace id 随日志出去").toMatch(
+      /^[0-9a-f]{32}$/,
+    );
     expect(records[0]?.record.attributes?.["duration_ms"], "耗时来自 span").toBeTypeOf("number");
   });
 

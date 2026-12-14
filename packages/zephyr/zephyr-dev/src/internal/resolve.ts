@@ -2,7 +2,15 @@ import { pathToFileURL } from "node:url";
 import { readFile, stat } from "node:fs/promises";
 import { findPackageJSON } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
-import { errnoCodeOf, isRecord, jsonFileOf, jsonRecordOf, propertyOf, recordOf, stringOf } from "../shape.ts";
+import {
+  errnoCodeOf,
+  isRecord,
+  jsonFileOf,
+  jsonRecordOf,
+  propertyOf,
+  recordOf,
+  stringOf,
+} from "../shape.ts";
 
 // 开发态的 client 资源按**文件**寻址：`/plugins/{pkgName}/{version}/{filepath}`。仓库自己的包都是 TS/ESM
 // 源码（`exports` 在 patch 阶段已改指 `src`），所以逐个文件转译直出即可——浏览器原生 ESM 自己解析依赖，

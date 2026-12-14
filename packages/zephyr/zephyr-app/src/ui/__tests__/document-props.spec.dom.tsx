@@ -59,7 +59,7 @@ describe("挂载时发布文档级标准 props", { timeout: 30_000 }, () => {
         { name: "conversation.input.left", id: "document-props-probe" },
         DocumentPropsProbe,
       );
-  const unmount = app.get(UiRendererClient).mount(container);
+      const unmount = app.get(UiRendererClient).mount(container);
       try {
         await vi.waitFor(
           () => {

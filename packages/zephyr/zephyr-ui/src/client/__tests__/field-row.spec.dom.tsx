@@ -45,9 +45,9 @@ describe("字段行", () => {
         <input aria-label="控件" />
       </SettingsFieldRow>,
     );
-    expect(
-      closestOf(screen.getByText("名称"), "[data-divider]").getAttribute("data-divider"),
-    ).toBe("false");
+    expect(closestOf(screen.getByText("名称"), "[data-divider]").getAttribute("data-divider")).toBe(
+      "false",
+    );
 
     rerender(
       <SettingsFieldRow label="名称" hint="显示名" divider>

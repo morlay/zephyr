@@ -426,7 +426,7 @@ function visit(
         const child = memberOf(value, field.key);
         // 必填字段始终占行（值还没有也要看得见"必须填"）；非必填的没值就不占行，它进「添加属性」候选
         // （见 `controller.ts` 的 `addableAt`）。
-        if (child === undefined && ! field.meta.required) continue;
+        if (child === undefined && !field.meta.required) continue;
         visit(field, [...path, field.key], child, out, true, undefined, emitted, undefined);
       }
       return;
@@ -511,9 +511,7 @@ function mergeKeyOf(schema: SchemaNode, item: FieldNode): string | undefined {
  * @param node - 字段节点（可能是 lazy/未解析的 `undefined`）。
  * @returns 是不是 object 节点。
  */
-function isObjectNode(
-  node: FieldNode | undefined,
-): node is FieldNode & { type: "object" } {
+function isObjectNode(node: FieldNode | undefined): node is FieldNode & { type: "object" } {
   return node?.type === "object";
 }
 

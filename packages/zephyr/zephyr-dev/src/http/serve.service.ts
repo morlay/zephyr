@@ -44,7 +44,7 @@ export class ServeDefault extends WebServe implements OnInit {
    * @param ctx - 本行上下文。
    */
   onInit(ctx: Context): void {
-    // 按名字读（例外见 `.agents/standards/how-to-write.md`「禁止按名字读服务」第 6 条：晚绑定 + host 侧才有的成员）。
+    // 按名字读（例外见 `.agents/standards/HOW_TO_WRITE.md`「禁止按名字读服务」第 6 条：晚绑定 + host 侧才有的成员）。
     // 名字是我们自己的派生名：宿主面契约**不占**上游 `connection`（两侧可能同 ctx，见 `connection/contract.ts` 头注）。
     const host = ctx.get("zephyr-connection", false);
     const authorize = callableOf(host, "authorizeIndex");

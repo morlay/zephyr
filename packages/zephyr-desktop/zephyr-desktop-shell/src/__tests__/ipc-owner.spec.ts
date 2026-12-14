@@ -19,7 +19,6 @@ function senderIdEventOf(value: unknown): InvokeEventLike {
   return {};
 }
 
-
 describe("IPC 的发起方", () => {
   test("读 sender.id（IpcMainInvokeEvent 的唯一来源）", () => {
     expect(senderIdOf({ sender: { id: 7 } })).toBe(7);

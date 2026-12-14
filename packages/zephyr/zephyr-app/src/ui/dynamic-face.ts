@@ -43,8 +43,7 @@ export function remoteMethodOf(
   }
   // 包一层 async：`Reflect.apply` 的结果是 `unknown`，而这一面承诺「调用即得到 promise」；
   // `async` 顺手把这层承诺变成真类型（原来靠一句断言，把「返回的不是 promise」这件事藏了起来）。
-  return async (...args: unknown[]): Promise<unknown> =>
-    Reflect.apply(handler, undefined, args);
+  return async (...args: unknown[]): Promise<unknown> => Reflect.apply(handler, undefined, args);
 }
 
 /**

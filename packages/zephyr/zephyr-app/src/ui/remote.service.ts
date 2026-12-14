@@ -163,7 +163,7 @@ export class RemoteDefault extends RemoteClient {
    * 行 ctx（`onInit` 记下）。
    *
    * 答复请求时要用它**按名字晚绑定**读域的「id → 作用域」解析面（契约 `ClientScopeResolver`，
-   * 派生名 `client-scope-resolver`）。这是 `.agents/standards/how-to-write.md` 依赖注入一节允许的
+   * 派生名 `client-scope-resolver`）。这是 `.agents/standards/HOW_TO_WRITE.md` 依赖注入一节允许的
    * 唯一例外，成环已证明：
    *
    * - 边 ①：`RemoteDefault` → `ClientScopeResolver`（本文件若写成 `inject`）；
@@ -459,7 +459,8 @@ export class RemoteDefault extends RemoteClient {
       const resolved: unknown = adapter?.resolve?.(invocation.agentId);
       if (resolved === undefined || resolved === null) return undefined;
       // 上游可能把作用域包在 `{ value }` 里：有这一格就取它，没有就用解析结果本身。
-      const value = isObjectLike(resolved) && "value" in resolved ? propertyOf(resolved, "value") : resolved;
+      const value =
+        isObjectLike(resolved) && "value" in resolved ? propertyOf(resolved, "value") : resolved;
       return isObjectLike(value) ? value : undefined;
     } catch (error) {
       console.warn(

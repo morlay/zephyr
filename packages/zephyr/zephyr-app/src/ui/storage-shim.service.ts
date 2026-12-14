@@ -93,7 +93,9 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       }
     };
     request.addEventListener("success", () => resolve(request.result));
-    request.addEventListener("error", () => reject(request.error ?? new Error("indexedDB 打开失败")));
+    request.addEventListener("error", () =>
+      reject(request.error ?? new Error("indexedDB 打开失败")),
+    );
   });
 }
 

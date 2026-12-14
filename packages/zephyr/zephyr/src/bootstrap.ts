@@ -187,7 +187,9 @@ import {
  */
 function assemblyCtxOf(ctx: Context | CordisContext): CordisContext {
   if (!isCordisContextFace(ctx)) {
-    throw new TypeError("[zephyr] 传入的 ctx 不是 cordis 的 ctx 面（缺 plugin / effect / get / provide / on / emit）");
+    throw new TypeError(
+      "[zephyr] 传入的 ctx 不是 cordis 的 ctx 面（缺 plugin / effect / get / provide / on / emit）",
+    );
   }
   return ctx;
 }
@@ -304,9 +306,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
     // 默认条目只在清单里**没有**该令牌时追加：装配面要替换（测试替身、`without`）时以清单为准。
     ...(declared.includes(Debugger)
       ? []
-      : [
-          { provide: Debugger, useValue: new DebuggerDefault(() => snapshot) },
-        ]),
+      : [{ provide: Debugger, useValue: new DebuggerDefault(() => snapshot) }]),
     // cordis 的 logger 是原生属性，不是可构造的上游类：直接把它接到契约上。
     ...(declared.includes(Logger)
       ? []
@@ -889,10 +889,7 @@ function assertShape(meta: ReturnType<typeof tokenMetaOf>, mode: string, instanc
  * 一直用令牌表的原因。同一个 ctx 上后装的行读得到先装的行的服务，与清单顺序同义。
  */
 class ScopedRowsDefault extends ScopedRows {
-  private readonly byScope = new Map<
-    symbol,
-    Array<{ provider: ProviderImpl; config?: unknown }>
-  >();
+  private readonly byScope = new Map<symbol, Array<{ provider: ProviderImpl; config?: unknown }>>();
 
   constructor(
     rows: readonly {

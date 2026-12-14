@@ -64,9 +64,12 @@ describe("DDL 由表定义生成", () => {
 describe("外键不支持", () => {
   test("表定义里出现 references 直接拒绝（类型里没有这一位，运行期也拦住）", () => {
     // 绕过类型：模拟「从外部配置 / 旧代码解析出来的定义」，只为了喂给运行期那道判据。
-    const column = Object.assign({ type: "text" as const, notNull: true }, {
-      references: { table: "t_items", column: "f_owner" },
-    });
+    const column = Object.assign(
+      { type: "text" as const, notNull: true },
+      {
+        references: { table: "t_items", column: "f_owner" },
+      },
+    );
     expect(() => defineTable({ name: "t_illegal", columns: { f_owner: column } })).toThrow(
       /foreign keys are not supported/u,
     );

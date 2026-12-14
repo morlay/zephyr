@@ -88,7 +88,11 @@ export {
   type WebRoute,
   type WebUpgradeRoute,
 } from "@morlay/zephyr-app/contract";
-export { WebStartup, type WebStartupConfig, type WebStartupValues } from "@morlay/zephyr-app/contract";
+export {
+  WebStartup,
+  type WebStartupConfig,
+  type WebStartupValues,
+} from "@morlay/zephyr-app/contract";
 // 配置面的**投影契约**是生成物（`src/contract/settings.contract.ts`）：上游 `SettingsForms` 的 8 个成员，
 // 服务名就是上游那个 `settings`。设置项的**注册机制**（schema 注册表 + `@Setting` 装饰器）在各域用；
 // setting 包只留数据面（`settings.toml` 的读写）。

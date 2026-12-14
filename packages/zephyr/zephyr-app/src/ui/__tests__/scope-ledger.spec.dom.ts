@@ -240,7 +240,7 @@ describe("右栏渲染出在屏会话", { timeout: 60_000 }, () => {
     let unmount: (() => void) | undefined;
     try {
       harness.probe.show(SESSION);
-  unmount = harness.app.get(UiRendererClient).mount(container);
+      unmount = harness.app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {
           expect(

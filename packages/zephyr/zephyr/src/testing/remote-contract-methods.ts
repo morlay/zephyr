@@ -110,7 +110,8 @@ async function mapLimit<T, R>(
 }
 
 /** `loadTypertRemote` 自己从契约编 descriptor（`remoteDescriptorsOf(<契约类>)`）的写法。 */
-const SELF_DESCRIBED = /loadTypertRemote\s*:\s*(?:async\s*)?\(\s*\)\s*=>\s*remoteDescriptorsOf\s*\(/u;
+const SELF_DESCRIBED =
+  /loadTypertRemote\s*:\s*(?:async\s*)?\(\s*\)\s*=>\s*remoteDescriptorsOf\s*\(/u;
 
 /**
  * 一份源文件里每一处 `@RemoteGroup({ name })` 声明各自声明的 `@RemoteMethod` 方法。
@@ -135,7 +136,9 @@ function contractGroupsOf(source: string, file: string): ContractGroup[] {
     const nextIndex = declarations[index + 1]?.index ?? source.length;
     const body = source.slice(declared.index, nextIndex);
     const methods = [
-      ...body.matchAll(/@RemoteMethod\([^)]*\)\s*(?:export\s+)?(?:async\s+)?(?:\*\s*)?(?:override\s+)?(\w+)\s*[<(]/gu),
+      ...body.matchAll(
+        /@RemoteMethod\([^)]*\)\s*(?:export\s+)?(?:async\s+)?(?:\*\s*)?(?:override\s+)?(\w+)\s*[<(]/gu,
+      ),
     ].map((match) => match[1] ?? "");
     found.push({
       group,
@@ -208,9 +211,9 @@ function hostRowsOf(source: string, file: string): HostRow[] {
  */
 function overridesOf(source: string, from: number): readonly string[] {
   const body = source.slice(from);
-  const overrides = [...body.matchAll(/^\s{2}override\s+(?:async\s+)?(?:\*\s*)?(\w+)\s*[<(]/gmu)].map(
-    (match) => match[1] ?? "",
-  );
+  const overrides = [
+    ...body.matchAll(/^\s{2}override\s+(?:async\s+)?(?:\*\s*)?(\w+)\s*[<(]/gmu),
+  ].map((match) => match[1] ?? "");
   return overrides.filter((name) => name !== "");
 }
 
@@ -350,7 +353,12 @@ export function missingMethodsOf(audit: RemoteContractAudit): string[] {
     .filter((item) => item.missing.length > 0)
     .map(
       (item) =>
-        item.ours.group + "：缺 " + item.missing.join(", ") + "（" + item.ours.files.join(" / ") + "）",
+        item.ours.group +
+        "：缺 " +
+        item.missing.join(", ") +
+        "（" +
+        item.ours.files.join(" / ") +
+        "）",
     );
 }
 
@@ -366,7 +374,12 @@ export function extraMethodsOf(audit: RemoteContractAudit): string[] {
     .filter((item) => item.extra.length > 0)
     .map(
       (item) =>
-        item.ours.group + "：多 " + item.extra.join(", ") + "（" + item.ours.files.join(" / ") + "）",
+        item.ours.group +
+        "：多 " +
+        item.extra.join(", ") +
+        "（" +
+        item.ours.files.join(" / ") +
+        "）",
     );
 }
 

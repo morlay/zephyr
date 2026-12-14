@@ -45,10 +45,7 @@ export async function openDatabase<const C extends Catalog = Catalog>(
   return database;
 }
 
-async function* iterateWrapped<T>(
-  rows: AsyncIterable<T>,
-  dialect: DialectName,
-): AsyncIterable<T> {
+async function* iterateWrapped<T>(rows: AsyncIterable<T>, dialect: DialectName): AsyncIterable<T> {
   try {
     yield* rows;
   } catch (error) {

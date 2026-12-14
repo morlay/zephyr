@@ -5,7 +5,7 @@
 // （让气泡进入可见态），并给用例一个 `notifyResize()`——真机上「盒子宽度变了」是浏览器通知的，jsdom 里没有那个
 // 事件，用例只能自己发一次。
 //
-// 它**不是**几何证据：真尺寸与定位只能在浏览器里量（本包 `.agents/standards/how-to-verify.md` 记了这条与探针的
+// 它**不是**几何证据：真尺寸与定位只能在浏览器里量（本包 `.agents/standards/HOW_TO_VERIFY.md` 记了这条与探针的
 // 用法），所以用例的判据是「hover 出气泡、气泡里是全文」，不拿替身去断言气泡的实际尺寸。
 //
 // 替身**实现 DOM 的 `ResizeObserver` 接口**（形状与浏览器一致：`observe` / `unobserve` / `disconnect`，

@@ -83,7 +83,8 @@ function sdkAttributesOf(attributes: LogRecordAttributes | undefined): AnyValueM
  * @returns 我们的属性值。
  */
 function attributeValueOf(value: unknown): string | number | boolean {
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+    return value;
   return JSON.stringify(value);
 }
 
@@ -92,7 +93,9 @@ function attributeValueOf(value: unknown): string | number | boolean {
  * @param attributes - sdk 的属性表。
  * @returns 扁平表；没有可用字段时不给。
  */
-function attributesOfSdk(attributes: Readonly<Record<string, unknown>>): LogRecordAttributes | undefined {
+function attributesOfSdk(
+  attributes: Readonly<Record<string, unknown>>,
+): LogRecordAttributes | undefined {
   const entries = Object.entries(attributes).filter(([key]) => key !== "log.logger");
   if (entries.length === 0) return undefined;
   return Object.fromEntries(entries.map(([key, value]) => [key, attributeValueOf(value)]));
@@ -206,7 +209,9 @@ export class LogSinkDefault extends LogSink {
     const exporter = config.exporter ?? new LineLogExporter();
     this.provider = new LoggerProvider({
       resource: resourceFromAttributes(this.resource),
-      processors: [new SimpleLogRecordProcessor({ exporter: new SdkBridge(exporter, this.resource) })],
+      processors: [
+        new SimpleLogRecordProcessor({ exporter: new SdkBridge(exporter, this.resource) }),
+      ],
     });
     this.records = this.provider.getLogger("zephyr");
   }

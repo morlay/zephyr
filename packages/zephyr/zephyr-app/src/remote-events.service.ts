@@ -207,50 +207,49 @@ export class RemoteEventsSource extends RemoteQuestions {
         });
       }
       // `this` 是上游派发时的 scope carrier：显式声明成 `unknown`（它是 waterfall 的 thisArg，不是我们的面）。
-      return ctx.on(event, function forwardScopedEvent(
-        this: unknown,
-        request: unknown,
-        next: () => unknown,
-      ): unknown {
-        const carrier = carrierKeyOf(this);
-        if (carrier === undefined) return next();
-        // 请求面是上游 waterfall 递进来的：要的两个成员（`agent` 与「可按 key 读」）先判再读。
-        if (!isRecord(request))
-          throw new TypeError(`forwarded scoped event ${event} must carry its Agent directly`);
-        const agent = agentOf(request);
-        if (agent === undefined || agent !== carrier) {
-          throw new TypeError(`forwarded scoped event ${event} must carry its Agent directly`);
-        }
-        const settled = Promise.withResolvers<unknown>();
-        // 兜底：没有浏览器接这一条时按上游语义走 `next()`（它的返回值 / 抛出的错原样落到 settled）。
-        // 先让出一拍再调它：此刻还在派发路径里，同步调下一个监听器会重入（原来靠 `Promise.resolve().then(next)`
-        // 拿到这一拍，改成 `await` 后同样是「一个微任务之后」，时序不变）。
-        const delegate = async (): Promise<void> => {
-          await Promise.resolve();
-          try {
-            settled.resolve(await next());
-          } catch (error: unknown) {
-            settled.reject(error);
+      return ctx.on(
+        event,
+        function forwardScopedEvent(this: unknown, request: unknown, next: () => unknown): unknown {
+          const carrier = carrierKeyOf(this);
+          if (carrier === undefined) return next();
+          // 请求面是上游 waterfall 递进来的：要的两个成员（`agent` 与「可按 key 读」）先判再读。
+          if (!isRecord(request))
+            throw new TypeError(`forwarded scoped event ${event} must carry its Agent directly`);
+          const agent = agentOf(request);
+          if (agent === undefined || agent !== carrier) {
+            throw new TypeError(`forwarded scoped event ${event} must carry its Agent directly`);
           }
-        };
-        const dispatch: InvocationDispatch = {
-          event,
-          // gateway 自己按 `source.context.subject` 投影（它还要用 `request.agent` 做归属校验），
-          // 这里交**原始请求**，不要提前把 `agent` 抹掉。
-          request,
-          context: { value: agent.ctx, subject: agent, agentId: agent.id },
-          resolve: (outcome) => {
-            if (outcome.kind === "result") {
-              settled.resolve(outcome.value);
-              return;
+          const settled = Promise.withResolvers<unknown>();
+          // 兜底：没有浏览器接这一条时按上游语义走 `next()`（它的返回值 / 抛出的错原样落到 settled）。
+          // 先让出一拍再调它：此刻还在派发路径里，同步调下一个监听器会重入（原来靠 `Promise.resolve().then(next)`
+          // 拿到这一拍，改成 `await` 后同样是「一个微任务之后」，时序不变）。
+          const delegate = async (): Promise<void> => {
+            await Promise.resolve();
+            try {
+              settled.resolve(await next());
+            } catch (error: unknown) {
+              settled.reject(error);
             }
-            void delegate();
-          },
-          reject: settled.reject,
-        };
-        if (!queue.push(dispatch)) void delegate();
-        return settled.promise;
-      });
+          };
+          const dispatch: InvocationDispatch = {
+            event,
+            // gateway 自己按 `source.context.subject` 投影（它还要用 `request.agent` 做归属校验），
+            // 这里交**原始请求**，不要提前把 `agent` 抹掉。
+            request,
+            context: { value: agent.ctx, subject: agent, agentId: agent.id },
+            resolve: (outcome) => {
+              if (outcome.kind === "result") {
+                settled.resolve(outcome.value);
+                return;
+              }
+              void delegate();
+            },
+            reject: settled.reject,
+          };
+          if (!queue.push(dispatch)) void delegate();
+          return settled.promise;
+        },
+      );
     });
     return {
       async *[Symbol.asyncIterator](): AsyncGenerator<TypertRemoteEventDispatch> {
