@@ -50,7 +50,7 @@
     "@deepseek-ai/schemastery": "workspace:^",
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
-    "mdast-util-from-markdown": "^2.0.3",
+    "mdast-util-from-markdown": "^2.1.0",
     "mdast-util-gfm": "catalog:",
     "micromark-extension-gfm": "catalog:",
     "micromark-util-character": "catalog:",

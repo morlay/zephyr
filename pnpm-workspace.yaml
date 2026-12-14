@@ -127,6 +127,7 @@ catalog:
     tsdown: 0.23.x
     tsrs: 7.1.0-rc.2
     zx: ^8.8.5
+    zod: "4.6.6"
     rolldown: 1.x
     "oxc-parser": "^0.162.0"
     "vite": "8.x"
@@ -139,6 +140,6 @@ overrides:
   # 上游 `@deepseek-ai/dsh-storage-domain` 的 ZodType 类型面认的是 4.6.6 那份，「拿自己的 zod 造 schema
   # 交给上游域层」时结构类型才对得上。**并存两份还会让声明生成红**：
   # `tsrs` 报 `vendor/…/mcp-client/src/oauth-credentials.ts` 的 TS2883（inferred type 指不到哪一份 zod）。
-  zod: "4.6.6"
+  zod: "catalog:"
   # `patchedDependencies` 里那份补丁只钉在一个版本：不收窄范围就会并存另一份（未打补丁的第二份实现）。
   "@earendil-works/pi-ai": "1.9.0"

@@ -67,7 +67,7 @@
     "@morlay/zephyr-log": "workspace:^",
     "@morlay/zephyr-rdb": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.4"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
