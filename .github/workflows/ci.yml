@@ -1,22 +1,21 @@
-name: release
+name: ci
 
+# 一份流程：PR 与任意分支的推送只跑检查；`main` / `next` 的推送在检查通过后再发布。
+# 发布那一步用 `if` 拦住，所以不需要第二个 workflow，也不需要可复用的检查模板。
 on:
   push:
-    branches:
-      - main
-      - next
+  pull_request:
 
-permissions:
-  contents: read
-  packages: write
-
+# 同一个 ref 上旧的一次被新的取代：PR 里可以随便取消，发布线上不取消（免得发到一半被打断）。
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:18
@@ -41,10 +40,16 @@ jobs:
 
   publish:
     needs: check
+    if: >-
+      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
+
       - run: just prepare
       - run: just dts
       - run: just build
