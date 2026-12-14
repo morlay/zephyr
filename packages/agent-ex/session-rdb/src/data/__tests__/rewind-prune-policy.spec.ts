@@ -84,7 +84,9 @@ describe("软删行的回收口径", () => {
       const report = await store.organize();
 
       expect(await rowCount(mounted, "keep-me"), "一行都没被收走").toBe(before);
-      expect(report.softDeletedPending, "报告里数得出来").toBeGreaterThanOrEqual(cut.softDeletedEvents);
+      expect(report.softDeletedPending, "报告里数得出来").toBeGreaterThanOrEqual(
+        cut.softDeletedEvents,
+      );
     } finally {
       await mounted.dispose();
     }

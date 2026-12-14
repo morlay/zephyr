@@ -157,7 +157,9 @@ describe("浏览器半的装配面", () => {
       // 所以这份替身要真的把那三格写对——`as never` 只是把「哪里不对」这件事藏到运行期。
       slots.register({ name: "root", inject: rootInjected, children: ROOT_CHILDREN }, RootHost);
       // 槽位声明之后再等一拍：`slots.inject` 的贡献在声明出现后才注册（微任务）。
-      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
 
       // 动作行只占上游那一格（不再替换 chat-node 渲染）：一条注册、locale 与行一致、inject 面在场。
       const actions = slots.entries("conversation.chat.user-actions");

@@ -1,4 +1,10 @@
-import { describe, expect, storedEventOf, test , createSessionOf } from "@morlay/session-rdb/testing";
+import {
+  describe,
+  expect,
+  storedEventOf,
+  test,
+  createSessionOf,
+} from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -107,7 +113,9 @@ async function harness(root?: string): Promise<Harness> {
 
   const cache = await waitFor(() => {
     const service = ctx.get("sessionProjectionCache");
-    return service === undefined ? undefined : implOf(SessionProjectionCacheRdb, service, "sessionProjectionCache");
+    return service === undefined
+      ? undefined
+      : implOf(SessionProjectionCacheRdb, service, "sessionProjectionCache");
   });
   return {
     // 装配点返回的那份 ctx：服务的类型面在装配之后才成立。
@@ -139,11 +147,7 @@ function checkpointDocOf(dbPath: string, sessionId: string): Record<string, unkn
   }
 }
 
-function writeCheckpointDoc(
-  dbPath: string,
-  sessionId: string,
-  doc: Record<string, unknown>,
-): void {
+function writeCheckpointDoc(dbPath: string, sessionId: string, doc: Record<string, unknown>): void {
   const db = new DatabaseSync(dbPath);
   try {
     db.prepare("UPDATE u_session_projcache_sessions SET value = ? WHERE key = ?").run(
@@ -158,12 +162,9 @@ function writeCheckpointDoc(
 function cachedTurns(assembled: Harness, id: string): number[] | undefined {
   const live = assembled.ctx.sessions.get(SessionId(id));
   const header = live?.header ?? meta(id);
-  const outline = assembled.ctx.sessionProjections.getProjectionsFromCache(header)?.values[
-    "turnOutline"
-  ];
-  return Array.isArray(outline)
-    ? outline.map((entry) => numberOf(entry, "turn"))
-    : undefined;
+  const outline =
+    assembled.ctx.sessionProjections.getProjectionsFromCache(header)?.values["turnOutline"];
+  return Array.isArray(outline) ? outline.map((entry) => numberOf(entry, "turn")) : undefined;
 }
 
 describe("投影检查点增量写回", () => {

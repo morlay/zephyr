@@ -34,10 +34,7 @@ import { pruneWorkspaceDocuments } from "./store/workspace-documents.ts";
 import { deleteTurns, truncateTurns } from "./store/session-turns.ts";
 import { assertPrefixComplete, inheritedChildrenOf } from "./store/prefix-completeness.ts";
 import { SessionStoreError } from "./errors.ts";
-import {
-  deleteAttachmentRefsFrom,
-  pruneDanglingAttachmentRefs,
-} from "./store/attachments.ts";
+import { deleteAttachmentRefsFrom, pruneDanglingAttachmentRefs } from "./store/attachments.ts";
 
 const INSERT_BATCH_ROWS = 1000;
 
@@ -110,7 +107,6 @@ export class RdbBackend implements Backend {
     return await usageReport(this.database, sinceMs);
   }
 
-
   async deleteSessionStats(id: string): Promise<void> {
     await deleteSessionStats(this.database, id);
   }
@@ -119,11 +115,13 @@ export class RdbBackend implements Backend {
     await rebuildSessionStats(this.database, id);
   }
 
-  async rebuildAllStats(options: {
-    readonly batchSize?: number;
-    readonly onBatch?: (batch: BackfillBatch) => Promise<void>;
-    readonly sessions?: boolean;
-  } = {}): Promise<number> {
+  async rebuildAllStats(
+    options: {
+      readonly batchSize?: number;
+      readonly onBatch?: (batch: BackfillBatch) => Promise<void>;
+      readonly sessions?: boolean;
+    } = {},
+  ): Promise<number> {
     return await rebuildAllStats(this.database, options);
   }
 

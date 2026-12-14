@@ -52,7 +52,9 @@ describe("慢查询日志", () => {
     const database = observedDatabase(backend.database, logger);
     try {
       await database.run(
-        fragment('CREATE TABLE "t_probe_events" ("f_session_id" text, "f_data" text, "f_kind" text)'),
+        fragment(
+          'CREATE TABLE "t_probe_events" ("f_session_id" text, "f_data" text, "f_kind" text)',
+        ),
       );
       logged.length = 0;
 
@@ -69,8 +71,10 @@ describe("慢查询日志", () => {
       const sql = sqlOf(entry);
 
       // ① 语句结构完整：表名、完整列清单、VALUES 的闭合括号都在。
-      expect(sql).toContain('INSERT INTO "t_probe_events" ("f_session_id", "f_data", "f_kind") VALUES (');
-      expect(sql.endsWith(')'), "语句没有被砍断").toBe(true);
+      expect(sql).toContain(
+        'INSERT INTO "t_probe_events" ("f_session_id", "f_data", "f_kind") VALUES (',
+      );
+      expect(sql.endsWith(")"), "语句没有被砍断").toBe(true);
       expect(sql.length).toBeGreaterThan(200);
       // ② 长值被截断并标记（前 200 字符 + 省略数）。
       expect(sql).toMatch(/…\(\+\d+ chars\)/u);

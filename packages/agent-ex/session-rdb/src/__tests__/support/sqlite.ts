@@ -62,7 +62,9 @@ export function numberOrNullOf(row: unknown, column: string): number | null {
   const value = cellOf(row, column);
   if (value === null) return null;
   if (typeof value !== "number") {
-    throw new TypeError(`[sqlite probe] 列 "${column}" 既不是数字也不是 null（读到 ${typeof value}）`);
+    throw new TypeError(
+      `[sqlite probe] 列 "${column}" 既不是数字也不是 null（读到 ${typeof value}）`,
+    );
   }
   return value;
 }
@@ -84,7 +86,6 @@ export function blobOf(row: unknown, column: string): Uint8Array {
 import { openSqliteHandle } from "@morlay/zephyr-rdb/testing";
 import { DEFAULT_BUSY_TIMEOUT_MS, openRdbBackend } from "@morlay/session-rdb";
 import type { JournalMode as QuestJournalMode } from "@morlay/session-rdb";
-
 
 /**
  * 取一行里某一列的值（按列名判，缺列或类型不对就抛；见 {@link textOf} 的口径）。

@@ -57,11 +57,7 @@ import { isLegacyVersion } from "../data/store/read-view/legacy.ts";
 import { rowCodec } from "../data/store/jsontext.ts";
 import { readLatestTitleEvent } from "../data/store/session-ops.ts";
 import { eventFilterCondition, sessionFilterCondition } from "./filters.ts";
-import {
-  SessionProjections,
-  SessionQuery,
-  Sessions,
-} from "@morlay/dsh-session/contract";
+import { SessionProjections, SessionQuery, Sessions } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { inject, Injectable } from "@morlay/zephyr";
 
@@ -493,11 +489,13 @@ export class SessionQueryRdb extends SessionQuery {
     const nodeRows =
       nodes.length === 0
         ? []
-        : ((await reader.read({
-            id: sessionId,
-            condition: inList(columns.seq, nodes),
-            payload: true,
-          }))?.rows ?? []);
+        : ((
+            await reader.read({
+              id: sessionId,
+              condition: inList(columns.seq, nodes),
+              payload: true,
+            })
+          )?.rows ?? []);
     const rowOf = new Map(nodeRows.map((nodeRow) => [nodeRow.fSequence, nodeRow]));
     // surface 行的 seq（升序）：replace 的 `sourceEventSeqs` 就是"区间内的 surface 行"——
     // 与读视图的 `recomputeReplaceProvenance` 同一公式（那条规则的家在 read-view/surface.ts），

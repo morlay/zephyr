@@ -39,7 +39,7 @@ export { organizeRuns };
 // - `t_attachment_refs`：按**事件**归属，软删期间引用必须留着 —— 删了的话下一次整理会把还在恢复窗口里的图从磁盘删掉；
 // - `t_session_inheritance`：级联软删时**删行**而不是打标记（留着它，父的墓碑行永远收不掉，整理会永久 `PREFIX_INCOMPLETE`）。
 //
-// 理由见 `.agents/adrs/20261214-rewind走就地截断与软删.md`。
+// 理由见 `.agents/adrs/20261210-rewind走就地截断与软删.md`。
 export const sqliteTableDefs = [
   persistenceState,
   sessions,

@@ -59,10 +59,10 @@ const LEGACY_DDL = [
 
 // v3 里的旧表数据：一条域 global（归档集合）+ 一条工作区记录。
 const LEGACY_ROWS = [
-  'INSERT INTO "t_storage_records" VALUES (\'workspace\', \'\', \'k1\', \'{"archivedSessionIds":[]}\')',
-  'INSERT INTO "t_storage_records" VALUES (\'workspace\', \'workspaces\', \'w1\', \'{"path":"/work"}\')',
-  'INSERT INTO "t_workspaces" VALUES (\'w1\', \'/work\', \'work\', \'1\', \'1\', 0)',
-  'INSERT INTO "t_storage_units" VALUES (\'session_projcache\', 7)',
+  "INSERT INTO \"t_storage_records\" VALUES ('workspace', '', 'k1', '{\"archivedSessionIds\":[]}')",
+  "INSERT INTO \"t_storage_records\" VALUES ('workspace', 'workspaces', 'w1', '{\"path\":\"/work\"}')",
+  "INSERT INTO \"t_workspaces\" VALUES ('w1', '/work', 'work', '1', '1', 0)",
+  "INSERT INTO \"t_storage_units\" VALUES ('session_projcache', 7)",
   'INSERT INTO "t_cua_permissions" VALUES (\'cua_permissions_test\', \'{"migrated":true,"applications":{}}\')',
 ];
 
@@ -109,8 +109,8 @@ async function seedV3(): Promise<Seeded> {
     db.exec('DELETE FROM "t_session_inheritance"');
     db.exec(
       'INSERT INTO "t_session_events" (f_session_id, f_event_id, f_sequence, f_surface_op) ' +
-        'SELECT \'c\', f_event_id, f_sequence, f_surface_op FROM "t_session_events" ' +
-        'WHERE f_session_id = \'p\' AND f_sequence < 6',
+        "SELECT 'c', f_event_id, f_sequence, f_surface_op FROM \"t_session_events\" " +
+        "WHERE f_session_id = 'p' AND f_sequence < 6",
     );
     for (const statement of LEGACY_DDL) db.exec(statement);
     for (const statement of LEGACY_ROWS) db.exec(statement);
@@ -140,7 +140,9 @@ function countOf(db: DatabaseSync, table: string): number {
 function domainRowCount(db: DatabaseSync): number {
   let total = countOf(db, "unit_globals");
   const names = db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'u\\_%' ESCAPE '\\'")
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'u\\_%' ESCAPE '\\'",
+    )
     .all()
     .map((row) => String(row["name"]));
   for (const name of names) total += countOf(db, name);
@@ -169,7 +171,7 @@ async function seedUnitsCase(options: { readonly migrated: boolean }): Promise<s
   const db = new DatabaseSync(path);
   try {
     db.exec('CREATE TABLE "t_storage_units" ("f_name" text PRIMARY KEY, "f_version" integer)');
-    db.exec('INSERT INTO "t_storage_units" VALUES (\'workspace\', 3)');
+    db.exec("INSERT INTO \"t_storage_units\" VALUES ('workspace', 3)");
     if (options.migrated) {
       db.exec('INSERT INTO "units" ("name", "version") VALUES (\'workspace\', 3)');
     }
@@ -334,7 +336,9 @@ describe("v3 → v4 的迁移", () => {
         expect(countOf(db, "t_session_inheritance"), "物化之后不再留继承行").toBe(0);
         expect(
           numberOf(
-            db.prepare("SELECT COUNT(*) AS n FROM \"t_session_events\" WHERE f_session_id = 'c'").get(),
+            db
+              .prepare("SELECT COUNT(*) AS n FROM \"t_session_events\" WHERE f_session_id = 'c'")
+              .get(),
             "n",
           ),
           "子会话自己拥有整段前缀（6 条前缀 + 1 条尾巴）",
@@ -342,7 +346,9 @@ describe("v3 → v4 的迁移", () => {
         // 父的遗留桥接行被收掉（父会话行还在，所以留着；这里父还在 → 不该被收）。
         expect(
           numberOf(
-            db.prepare("SELECT COUNT(*) AS n FROM \"t_session_events\" WHERE f_session_id = 'p'").get(),
+            db
+              .prepare("SELECT COUNT(*) AS n FROM \"t_session_events\" WHERE f_session_id = 'p'")
+              .get(),
             "n",
           ),
           "父会话的桥接行因为会话行还在而留着",

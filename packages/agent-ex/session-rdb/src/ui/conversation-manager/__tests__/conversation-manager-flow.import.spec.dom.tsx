@@ -16,8 +16,6 @@ import { renderManagerPage } from "../../../__tests__/support/manager-render.tsx
 import { zipOf } from "../../../__tests__/support/zip.ts";
 import { captureDownloads } from "../../../__tests__/support/downstream.ts";
 
-
-
 async function start(): Promise<ManagerFlow> {
   const flow = await startManagerFlow();
   onTestFinished(() => flow.dispose());

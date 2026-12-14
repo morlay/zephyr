@@ -100,7 +100,10 @@ describe("含消息投影事件的会话", () => {
     // `image/offload` 是「必须有解释器」的事件类型：解释器由插件注册在会话存储上。
     // 这里只给投影的最小替身（纯函数、不改 surface 节点），判据是构造不再缺解释器。
     // 形状从契约上那一格取（`Parameters<...[0]>`）：不引上游类型，也不用断言把形状藏起来。
-    const projection = (): MessageProjection => ({ type: "image/offload", project: () => new Map() });
+    const projection = (): MessageProjection => ({
+      type: "image/offload",
+      project: () => new Map(),
+    });
     harness.sessionStore.registerMessageProjection(projection());
 
     const id = SessionId("projected-images");

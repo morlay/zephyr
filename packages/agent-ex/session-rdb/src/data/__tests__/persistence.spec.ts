@@ -113,12 +113,11 @@ describe("RDB 会话落盘", () => {
     const db = await openInitializedSqlite(join(harness.root, "sessions", "sessions.sqlite"));
     try {
       const events = numberOf(db.prepare("SELECT count(*) AS n FROM t_events").get(), "n");
-      const bridges = numberOf(
-        db.prepare("SELECT count(*) AS n FROM t_session_events").get(),
-        "n",
-      );
+      const bridges = numberOf(db.prepare("SELECT count(*) AS n FROM t_session_events").get(), "n");
       const childBridges = numberOf(
-        db.prepare("SELECT count(*) AS n FROM t_session_events WHERE f_session_id = 'fork-child'").get(),
+        db
+          .prepare("SELECT count(*) AS n FROM t_session_events WHERE f_session_id = 'fork-child'")
+          .get(),
         "n",
       );
       const inheritedRows = numberOf(
@@ -126,7 +125,9 @@ describe("RDB 会话落盘", () => {
         "n",
       );
       const cut = db
-        .prepare("SELECT f_parent_session_id AS parent, f_upto_seq AS seq FROM t_session_inheritance")
+        .prepare(
+          "SELECT f_parent_session_id AS parent, f_upto_seq AS seq FROM t_session_inheritance",
+        )
         .get();
       // 事件行只有切点之后的（继承标记与合成闭合）：前缀一条都不重写。
       expect(events, "事件行 = 父会话那份 + 切点之后新写的").toBe(

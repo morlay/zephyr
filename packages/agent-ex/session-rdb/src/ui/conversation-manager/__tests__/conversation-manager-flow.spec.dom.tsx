@@ -13,8 +13,6 @@ import {
 import { renderManagerPage } from "../../../__tests__/support/manager-render.tsx";
 import { captureDownloads, elementOf } from "../../../__tests__/support/downstream.ts";
 
-
-
 async function start(): Promise<ManagerFlow> {
   const flow = await startManagerFlow();
   onTestFinished(() => flow.dispose());

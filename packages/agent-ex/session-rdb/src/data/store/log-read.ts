@@ -2,7 +2,7 @@
 //
 // 一条读法要说清四件事，参数就这四个：读谁的、`seq` 窗口（含起不含止）、地板要不要按压缩段抬、要不要事件体。
 // 继承会话的「父段 + 自己的段」由读模型负责拼（`read-model` 的段条件），这里只按窗口与条件过滤，
-// 所以「按两段取行再按 seq 合并」只有一份实现。见 `.agents/standards/rdb-读路径.md`。
+// 所以「按两段取行再按 seq 合并」只有一份实现。见 `.agents/standards/READ_PATH.md`。
 import type { Condition } from "@morlay/zephyr-rdb";
 import { E, between, gte } from "@morlay/zephyr-rdb";
 import type { SessionId } from "@morlay/dsh-session/contract";

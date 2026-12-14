@@ -86,9 +86,7 @@ export async function applyAttachmentRefs(
     }
   });
   if (rows.length === 0) return;
-  await attachmentRefs
-    .table(rdb)
-    .insertMany(rows, { conflict: ["f_event_id", "f_attachment_id"] });
+  await attachmentRefs.table(rdb).insertMany(rows, { conflict: ["f_event_id", "f_attachment_id"] });
 }
 
 /**
@@ -161,7 +159,9 @@ export async function pruneDanglingAttachmentRefs(rdb: Database): Promise<number
 export async function referencedAttachmentIds(rdb: Database): Promise<Set<string>> {
   const table = attachmentRefs.table(rdb);
   const ids = new Set<string>();
-  for await (const row of table.select({ id: table.f_attachment_id }).groupBy(table.f_attachment_id)) {
+  for await (const row of table
+    .select({ id: table.f_attachment_id })
+    .groupBy(table.f_attachment_id)) {
     ids.add(row.id);
   }
   return ids;

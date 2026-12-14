@@ -1,6 +1,6 @@
 // 表名只有一个 home：`data/store/`（读写实现）与 `data/entities/`（表定义）。
 //
-// 判据来自 `.agents/standards/rdb-读路径.md`：「表引用只有一个 home：`t_session_*` / `t_events` 只出现在
+// 判据来自 `.agents/standards/READ_PATH.md`：「表引用只有一个 home：`t_session_*` / `t_events` 只出现在
 // `data/store/`；管理面与端点只经日志端口，不直接拼表名」。它靠一眼看不出——管理面里一句
 // `sum("x", "t_events")` 就是第二条读路径的入口，所以做成一条会红的扫描：
 // 注释不算（注释里提到表名是解释），代码里出现 `t_<名字>` 就算越界。
@@ -52,6 +52,9 @@ describe("表名归属", () => {
         offenders.push(`${relative}:${String(index + 1)}: ${match[0]} — ${line.trim()}`);
       }
     }
-    expect(offenders, "表名越界：管理面/端点/契约里拼了表名，请改走日志端口或 `data/store/`").toEqual([]);
+    expect(
+      offenders,
+      "表名越界：管理面/端点/契约里拼了表名，请改走日志端口或 `data/store/`",
+    ).toEqual([]);
   });
 });

@@ -26,7 +26,10 @@ function withImage(seq: number, id: string): SessionEvent {
   const base = userMessage(seq, id, "看图", seq);
   const extra = [{ type: "image" as const, attachment: { attachmentId: IMAGE.id } }];
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上：跨包的 part 联合不在会话事件类型里
-  return { ...base, data: { ...base.data, content: [...base.data.content, ...extra] } } as SessionEvent;
+  return {
+    ...base,
+    data: { ...base.data, content: [...base.data.content, ...extra] },
+  } as SessionEvent;
 }
 
 async function seedParentWithImage(mounted: MountedRow, id: string): Promise<void> {
@@ -81,7 +84,9 @@ describe("A：附件引用按事件归属，删会话不连坐", () => {
       await forkChild(mounted, "parent-with-image", "child-uses-image", 7);
       const store = asRdbStore(mounted.persistence);
       await store.organize();
-      expect(await readInheritance(mounted.persistence.backend.database, "child-uses-image")).toBeUndefined();
+      expect(
+        await readInheritance(mounted.persistence.backend.database, "child-uses-image"),
+      ).toBeUndefined();
 
       // 删父会话（只删会话行）：桥接行与事件行都在，引用行也必须还在。
       await archive(mounted, ["parent-with-image"]);
@@ -108,10 +113,7 @@ describe("B：父被截断到前缀中间", () => {
       // 绕过写路径把父的尾巴砍掉（模拟撕裂 / 覆盖导入 / 整段重写之后的形状）：子会话的前缀缺一段。
       const links = sessionEvents.table(db);
       await links.delete(
-        E.and(
-          E.eq(links.f_session_id, "parent-truncated"),
-          E.gte(links.f_sequence, 5),
-        ),
+        E.and(E.eq(links.f_session_id, "parent-truncated"), E.gte(links.f_sequence, 5)),
       );
 
       await expect(store.organize()).rejects.toMatchObject({

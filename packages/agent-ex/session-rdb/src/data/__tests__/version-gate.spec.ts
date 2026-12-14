@@ -56,7 +56,10 @@ function structureVersion(path: string): number {
 function tableExists(path: string, name: string): boolean {
   const db = new DatabaseSync(path);
   try {
-    return db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+    return (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !==
+      undefined
+    );
   } finally {
     db.close();
   }
@@ -80,7 +83,9 @@ describe("结构版本的打开口径", () => {
     const db = new DatabaseSync(path);
     try {
       // 上一版留下的库：结构版本 3 + 一张 v3 才有的表（它仍是结构漂移，那一侧的口径归 schema-drift.spec）。
-      db.exec("CREATE TABLE \"t_storage_records\" (\"f_domain\" TEXT NOT NULL, \"f_table\" TEXT NOT NULL, \"f_key\" TEXT NOT NULL, \"f_value\" TEXT NOT NULL)");
+      db.exec(
+        'CREATE TABLE "t_storage_records" ("f_domain" TEXT NOT NULL, "f_table" TEXT NOT NULL, "f_key" TEXT NOT NULL, "f_value" TEXT NOT NULL)',
+      );
       // 模拟「这版构建第一次打开这个库」：账本清空，迁移收尾才会真的跑。
       db.exec("DELETE FROM t_schema_migrations");
     } finally {
@@ -124,7 +129,9 @@ describe("结构版本的打开口径", () => {
     expect(failure).toBeInstanceOf(SessionStoreError);
     expect(failure).toMatchObject({ code: "SESSION_STORAGE_INCOMPATIBLE" });
     // 报错里带可读版本清单：让人看得出「本构建认哪些」。
-    expect(failure instanceof Error ? failure.message : String(failure)).toContain("readable: 3, 4");
+    expect(failure instanceof Error ? failure.message : String(failure)).toContain(
+      "readable: 3, 4",
+    );
     expect(structureVersion(path)).toBe(2);
   });
 });

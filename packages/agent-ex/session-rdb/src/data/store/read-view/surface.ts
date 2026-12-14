@@ -15,7 +15,10 @@ const SURFACE_EVENT_TYPES: ReadonlySet<string> = new Set([
   "tool/result",
 ]);
 
-const METERING_EVENT_TYPES: ReadonlySet<string> = new Set(["compaction/summary", "compaction/prune"]);
+const METERING_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "compaction/summary",
+  "compaction/prune",
+]);
 
 /**
  * 这条事件是不是 surface 事件（`SurfaceEvent` 的判别式）。
@@ -113,7 +116,9 @@ function isDeepEqualJson(a: unknown, b: unknown): boolean {
   if (aRecord === undefined || bRecord === undefined) return false;
   const aKeys = Object.keys(aRecord);
   if (aKeys.length !== Object.keys(bRecord).length) return false;
-  return aKeys.every((key) => Object.hasOwn(bRecord, key) && isDeepEqualJson(aRecord[key], bRecord[key]));
+  return aKeys.every(
+    (key) => Object.hasOwn(bRecord, key) && isDeepEqualJson(aRecord[key], bRecord[key]),
+  );
 }
 
 function toolResultRewriteContentOnly(original: SessionEvent, replacement: SessionEvent): boolean {
@@ -132,7 +137,10 @@ function toolResultRewriteContentOnly(original: SessionEvent, replacement: Sessi
     ...data,
     message: { ...message, content: null },
   });
-  return isDeepEqualJson(rest(originalData, originalMessage), rest(replacementData, replacementMessage));
+  return isDeepEqualJson(
+    rest(originalData, originalMessage),
+    rest(replacementData, replacementMessage),
+  );
 }
 
 export function findSurfaceRepairs(events: readonly SessionEvent[]): {

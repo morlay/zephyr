@@ -37,7 +37,9 @@ export function persistenceOf(value: unknown): SessionPersistenceRdb {
  * @param host - 装配容器（`App` / `MountedRows`）。
  * @returns `SessionPersistenceRdb`。
  */
-export function rdbOf(host: { get(token: typeof SessionPersistence): unknown }): SessionPersistenceRdb {
+export function rdbOf(host: {
+  get(token: typeof SessionPersistence): unknown;
+}): SessionPersistenceRdb {
   return persistenceOf(host.get(SessionPersistence));
 }
 

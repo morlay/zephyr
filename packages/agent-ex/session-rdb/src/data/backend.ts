@@ -53,7 +53,6 @@ export interface SessionListRowsPage {
   total: number;
 }
 
-
 // 可回收空间：空闲页数与「这些页折成多少字节」（阈值判据用，不额外建表）。
 export interface DatabaseReclaimable {
   readonly pageCount: number;
@@ -103,7 +102,11 @@ export interface Backend {
   // `options.sessions: false` 时只回填 `t_event_usage`（两张会话汇总表由调用方按会话分批重算）。
   rebuildAllStats(options?: {
     readonly batchSize?: number;
-    readonly onBatch?: (batch: { phase: string; rows: number; cursor: string | undefined }) => Promise<void>;
+    readonly onBatch?: (batch: {
+      phase: string;
+      rows: number;
+      cursor: string | undefined;
+    }) => Promise<void>;
     readonly sessions?: boolean;
   }): Promise<number>;
 

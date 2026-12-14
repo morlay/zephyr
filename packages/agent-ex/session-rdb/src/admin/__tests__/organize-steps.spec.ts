@@ -54,9 +54,15 @@ describe("整理的分步与阶段日志", () => {
         ).toHaveLength(1);
       }
       // 完成行带数字与耗时。
-      expect(lines.find((line) => line.startsWith("info: 整理：孤儿会话 完成"))).toMatch(/\d+ 个，用时 \d+ ms/u);
-      expect(lines.find((line) => line.startsWith("info: 整理：孤儿事件 完成"))).toMatch(/\d+ 条，用时 \d+ ms/u);
-      expect(lines.find((line) => line.startsWith("info: 整理：孤儿附件 完成"))).toMatch(/\d+ 个，用时 \d+ ms/u);
+      expect(lines.find((line) => line.startsWith("info: 整理：孤儿会话 完成"))).toMatch(
+        /\d+ 个，用时 \d+ ms/u,
+      );
+      expect(lines.find((line) => line.startsWith("info: 整理：孤儿事件 完成"))).toMatch(
+        /\d+ 条，用时 \d+ ms/u,
+      );
+      expect(lines.find((line) => line.startsWith("info: 整理：孤儿附件 完成"))).toMatch(
+        /\d+ 个，用时 \d+ ms/u,
+      );
 
       expect(report.durations).toBeDefined();
       expect(report.durations?.vacuum ?? 0, "VACUUM 有耗时").toBeGreaterThanOrEqual(0);

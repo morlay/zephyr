@@ -32,11 +32,22 @@ interface Seeded {
 async function seedTwoSources(): Promise<Seeded> {
   const dir = await mkdtemp(join(tmpdir(), "rdb-workspace-order-"));
   const path = join(dir, "sessions.sqlite");
-  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  const backend = await openRdbBackend({
+    type: "sqlite",
+    path,
+    journalMode: "wal",
+    busyTimeout: 5000,
+  });
   await backend.close();
 
-  const legacyIds = Array.from({ length: 16 }, (_value, index) => `w${String(index).padStart(2, "0")}`);
-  const recordIds = Array.from({ length: 11 }, (_value, index) => `x${String(index).padStart(2, "0")}`);
+  const legacyIds = Array.from(
+    { length: 16 },
+    (_value, index) => `w${String(index).padStart(2, "0")}`,
+  );
+  const recordIds = Array.from(
+    { length: 11 },
+    (_value, index) => `x${String(index).padStart(2, "0")}`,
+  );
   const db = new DatabaseSync(path);
   try {
     for (const statement of LEGACY_DDL) db.exec(statement);
@@ -52,14 +63,18 @@ async function seedTwoSources(): Promise<Seeded> {
     }
     db.prepare('INSERT INTO "t_workspace_state" VALUES (1, 1, NULL, NULL)').run();
     for (const [position, id] of recordIds.entries()) {
-      db
-        .prepare('INSERT INTO "t_storage_records" VALUES (?, ?, ?, ?)')
-        .run(
-          "workspace",
-          "workspaces",
-          id,
-          JSON.stringify({ path: `/p/${id}`, title: id, sessionIds: [], createdAt: "1", updatedAt: "2" }),
-        );
+      db.prepare('INSERT INTO "t_storage_records" VALUES (?, ?, ?, ?)').run(
+        "workspace",
+        "workspaces",
+        id,
+        JSON.stringify({
+          path: `/p/${id}`,
+          title: id,
+          sessionIds: [],
+          createdAt: "1",
+          updatedAt: "2",
+        }),
+      );
       void position;
     }
     db.exec("PRAGMA user_version = 3");
@@ -69,7 +84,9 @@ async function seedTwoSources(): Promise<Seeded> {
   return { path, legacyIds, recordIds };
 }
 
-function workspaceGlobal(path: string): { workspaceIds: readonly string[] } & Record<string, unknown> {
+function workspaceGlobal(
+  path: string,
+): { workspaceIds: readonly string[] } & Record<string, unknown> {
   const db = new DatabaseSync(path);
   try {
     const row = db.prepare('SELECT "value" FROM "unit_globals" WHERE "unit" = \'workspace\'').get();
@@ -92,7 +109,12 @@ function documentCount(path: string): number {
 async function seedSharedPath(): Promise<{ path: string }> {
   const dir = await mkdtemp(join(tmpdir(), "rdb-workspace-shared-"));
   const path = join(dir, "sessions.sqlite");
-  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  const backend = await openRdbBackend({
+    type: "sqlite",
+    path,
+    journalMode: "wal",
+    busyTimeout: 5000,
+  });
   await backend.close();
   const db = new DatabaseSync(path);
   try {
@@ -108,14 +130,18 @@ async function seedSharedPath(): Promise<{ path: string }> {
     );
     db.prepare('INSERT INTO "t_workspace_state" VALUES (1, 1, NULL, NULL)').run();
     db.prepare('INSERT INTO "t_workspace_sessions" VALUES (?, ?, ?)').run("w00", "s-legacy", 0);
-    db
-      .prepare('INSERT INTO "t_storage_records" VALUES (?, ?, ?, ?)')
-      .run(
-        "workspace",
-        "workspaces",
-        "x00",
-        JSON.stringify({ path: "/work/shared", title: "shared", sessionIds: ["s-record"], createdAt: "1", updatedAt: "2" }),
-      );
+    db.prepare('INSERT INTO "t_storage_records" VALUES (?, ?, ?, ?)').run(
+      "workspace",
+      "workspaces",
+      "x00",
+      JSON.stringify({
+        path: "/work/shared",
+        title: "shared",
+        sessionIds: ["s-record"],
+        createdAt: "1",
+        updatedAt: "2",
+      }),
+    );
     db.exec("PRAGMA user_version = 3");
   } finally {
     db.close();
@@ -128,7 +154,12 @@ async function seedSharedPath(): Promise<{ path: string }> {
 async function seedMovedShape(): Promise<{ path: string }> {
   const dir = await mkdtemp(join(tmpdir(), "rdb-workspace-moved-"));
   const path = join(dir, "sessions.sqlite");
-  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  const backend = await openRdbBackend({
+    type: "sqlite",
+    path,
+    journalMode: "wal",
+    busyTimeout: 5000,
+  });
   await backend.close();
   const db = new DatabaseSync(path);
   try {
@@ -137,13 +168,20 @@ async function seedMovedShape(): Promise<{ path: string }> {
       'CREATE TABLE IF NOT EXISTS "u_workspace_workspaces" ("key" text PRIMARY KEY NOT NULL, "value" text NOT NULL)',
     );
     db.prepare('INSERT INTO "units" ("name", "version") VALUES (?, ?)').run("workspace", 2);
-    const record = db.prepare('INSERT INTO "u_workspace_workspaces" ("key", "value") VALUES (?, ?)');
+    const record = db.prepare(
+      'INSERT INTO "u_workspace_workspaces" ("key", "value") VALUES (?, ?)',
+    );
     record.run("a", JSON.stringify({ path: "/work/repo", title: "repo", sessionIds: ["s1"] }));
     record.run("b", JSON.stringify({ path: "/work/repo", title: "repo", sessionIds: ["s2"] }));
     record.run("c", JSON.stringify({ path: "/work/other", title: "other", sessionIds: [] }));
     db.prepare('INSERT INTO "unit_globals" ("unit", "value") VALUES (?, ?)').run(
       "workspace",
-      JSON.stringify({ initialized: true, workspaceIds: ["a"], archivedSessionIds: [], pinnedSessionIds: [] }),
+      JSON.stringify({
+        initialized: true,
+        workspaceIds: ["a"],
+        archivedSessionIds: [],
+        pinnedSessionIds: [],
+      }),
     );
     db.exec("PRAGMA user_version = 3");
   } finally {
@@ -179,7 +217,12 @@ function documentsOf(path: string): Record<string, WorkspaceDocSnapshot> {
 
 // 打开就会跑启动前提的域迁移与 workspace 对账（不是「数据整理」）。
 async function open(path: string): Promise<void> {
-  const backend = await openRdbBackend({ type: "sqlite", path, journalMode: "wal", busyTimeout: 5000 });
+  const backend = await openRdbBackend({
+    type: "sqlite",
+    path,
+    journalMode: "wal",
+    busyTimeout: 5000,
+  });
   await backend.close();
 }
 
@@ -193,7 +236,10 @@ describe("workspace 域的 global 与文档自洽", () => {
       const state = workspaceGlobal(seeded.path);
       expect(state.workspaceIds, "order 覆盖全部文档").toHaveLength(27);
       // 原有 16 个顺序不变，后面接上缺的 11 个（字典序）。
-      expect([...state.workspaceIds]).toEqual([...seeded.legacyIds, ...[...seeded.recordIds].sort()]);
+      expect([...state.workspaceIds]).toEqual([
+        ...seeded.legacyIds,
+        ...[...seeded.recordIds].sort(),
+      ]);
     } finally {
       await rm(join(seeded.path, ".."), { recursive: true, force: true });
     }

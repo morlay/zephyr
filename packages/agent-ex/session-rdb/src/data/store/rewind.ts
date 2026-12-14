@@ -56,7 +56,11 @@ export async function rewindSession(
   if (inheritance !== undefined && atSeq <= inheritance.uptoSeq) {
     throw new SessionStoreError(
       "SESSION_REWIND_IN_PREFIX",
-      "rewind point " + String(atSeq) + " is inside the inherited prefix (upto_seq " + String(inheritance.uptoSeq) + ")",
+      "rewind point " +
+        String(atSeq) +
+        " is inside the inherited prefix (upto_seq " +
+        String(inheritance.uptoSeq) +
+        ")",
     );
   }
 
@@ -87,7 +91,9 @@ export async function rewindSession(
   const segments = sessionSegments.table(rdb);
   // 段是**读边界**（不是内容）：被砍掉的段留着会指向墓碑，删掉即可（下一次 compaction 事件会重新登记）。
   // 取舍：恢复**不把段还回来**——缺段只是下次读慢一点（退回整段读），功能正确；为它加一列软删不划算。
-  await segments.delete(E.and(E.eq(segments.f_session_id, id), E.gte(segments.f_end_seq, keptLength)));
+  await segments.delete(
+    E.and(E.eq(segments.f_session_id, id), E.gte(segments.f_end_seq, keptLength)),
+  );
   const previous = keptLength === 0 ? undefined : await prevBridgeOf(rdb, id, keptLength);
   await sessionRows.update(
     { f_head_event_id: previous?.eventId ?? "", f_head_sequence: keptLength - 1 },
@@ -104,12 +110,22 @@ export async function rewindSession(
  * @returns 恢复后的保留条数（`head + 1`）。
  * @throws `SESSION_REWIND_TAKEN`：活行已经用掉了这段 seq（再恢复就是半还原）。
  */
-export async function restoreRewind(rdb: Database, id: string, atSeq: number): Promise<RewindOutcome> {
+export async function restoreRewind(
+  rdb: Database,
+  id: string,
+  atSeq: number,
+): Promise<RewindOutcome> {
   const links = sessionEvents.table(rdb);
   let batch = 0;
   for await (const row of links
     .select({ at: E.maxOf(links.f_deleted_at) })
-    .where(E.and(E.eq(links.f_session_id, id), E.gte(links.f_sequence, atSeq), E.gt(links.f_deleted_at, 0)))) {
+    .where(
+      E.and(
+        E.eq(links.f_session_id, id),
+        E.gte(links.f_sequence, atSeq),
+        E.gt(links.f_deleted_at, 0),
+      ),
+    )) {
     batch = row.at;
   }
   if (batch === 0) {
@@ -181,7 +197,12 @@ async function* prefixTailRows(
 }
 
 // 软删 `[fromSeq, …]` 的活行，返回软删行数。
-async function softDeleteFrom(rdb: Database, id: string, fromSeq: number, now: number): Promise<number> {
+async function softDeleteFrom(
+  rdb: Database,
+  id: string,
+  fromSeq: number,
+  now: number,
+): Promise<number> {
   const links = sessionEvents.table(rdb);
   const rows = await links.update(
     { f_deleted_at: now },
@@ -219,14 +240,22 @@ async function prevBridgeOf(
 }
 
 // 这一轮要连带修剪的直接子会话（catalog 指到的 + 继承行指向本会话的）。
-async function childrenToPrune(rdb: Database, id: string, fromSeq: number): Promise<readonly string[]> {
+async function childrenToPrune(
+  rdb: Database,
+  id: string,
+  fromSeq: number,
+): Promise<readonly string[]> {
   const children = new Set<string>(await inheritedChildrenOf(rdb, id, fromSeq));
   for (const childId of await catalogChildrenOf(rdb, id, fromSeq)) children.add(childId);
   return [...children];
 }
 
 // 被修剪的子会话的**全部**后代：它们的父链断了，一轮扫掉（整段都在，不看 seq）。
-async function pruneGrandchildren(rdb: Database, id: string, now: number): Promise<readonly string[]> {
+async function pruneGrandchildren(
+  rdb: Database,
+  id: string,
+  now: number,
+): Promise<readonly string[]> {
   const pruned: string[] = [];
   for (const childId of await childrenToPrune(rdb, id, 0)) {
     await markSessionDeleted(rdb, childId, now);

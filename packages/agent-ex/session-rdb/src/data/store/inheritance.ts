@@ -191,8 +191,7 @@ export async function bridgeAtSeq(
 ): Promise<{ fEventId: string; fSequence: number } | undefined> {
   if (seq < 0) return undefined;
   const owner = (await logSegmentsOf(rdb, id)).find(
-    (segment) =>
-      seq >= segment.fromSeq && (segment.toSeq === null || seq <= segment.toSeq),
+    (segment) => seq >= segment.fromSeq && (segment.toSeq === null || seq <= segment.toSeq),
   );
   if (owner === undefined) return undefined;
   const links = sessionEvents.table(rdb);
@@ -362,7 +361,11 @@ export async function materializePrefix(rdb: Database, child: string): Promise<b
 export async function pruneBridgeRowsBatch(
   rdb: Database,
   options: { readonly after?: string; readonly batchSize: number },
-): Promise<{ readonly removed: number; readonly cursor: string | undefined; readonly sessions: number }> {
+): Promise<{
+  readonly removed: number;
+  readonly cursor: string | undefined;
+  readonly sessions: number;
+}> {
   const links = sessionEvents.table(rdb);
   const sessionRows = sessions.table(rdb);
   const inheritance = sessionInheritance.table(rdb);

@@ -185,9 +185,7 @@ export async function seedSessionAt(
   at: number,
 ): Promise<void> {
   const handle = await host.persistence.create(meta(id));
-  await handle.append(
-    titledLog(title, id).map((event) => ({ ...event, time: at })),
-  );
+  await handle.append(titledLog(title, id).map((event) => ({ ...event, time: at })));
   await handle.close();
 }
 

@@ -59,7 +59,13 @@ export async function identifyLegacyForks(
       await sessionRows.update({ f_seed_length: null }, E.eq(sessionRows.f_session_id, child.id));
       degraded.push(child.id);
       options.warn?.(
-        "旧 fork 识别：会话 " + child.id + " 的前缀不完整（" + String(prefix.length) + "/" + String(child.seed) + "），按独立会话处理",
+        "旧 fork 识别：会话 " +
+          child.id +
+          " 的前缀不完整（" +
+          String(prefix.length) +
+          "/" +
+          String(child.seed) +
+          "），按独立会话处理",
       );
       continue;
     }
@@ -68,7 +74,9 @@ export async function identifyLegacyForks(
       await sessionRows.update({ f_seed_length: null }, E.eq(sessionRows.f_session_id, child.id));
       degraded.push(child.id);
       options.warn?.(
-        "旧 fork 识别：会话 " + child.id + " 找不到逐条相同的前缀（父会话可能已被删），按独立会话处理",
+        "旧 fork 识别：会话 " +
+          child.id +
+          " 找不到逐条相同的前缀（父会话可能已被删），按独立会话处理",
       );
       continue;
     }
@@ -124,15 +132,15 @@ async function parentOf(
   const seen: string[] = [];
   for await (const row of links
     .select({ id: links.f_session_id })
-    .where(E.and(E.eq(links.f_event_id, first.eventId), E.eq(links.f_sequence, first.seq)))
-  ) {
+    .where(E.and(E.eq(links.f_event_id, first.eventId), E.eq(links.f_sequence, first.seq)))) {
     if (row.id !== childId && !seen.includes(row.id)) seen.push(row.id);
   }
   const scored: Array<{ id: string; root: number; head: number }> = [];
   for (const id of seen) {
     const own = await prefixOf(rdb, id, prefix.length);
     if (own.length !== prefix.length) continue;
-    if (own.some((row, index) => row.seq !== index || row.eventId !== prefix[index]!.eventId)) continue;
+    if (own.some((row, index) => row.seq !== index || row.eventId !== prefix[index]!.eventId))
+      continue;
     const row = await sessionRowOf(rdb, id);
     if (row === undefined) continue;
     scored.push({ id, root: row.seed === null ? 1 : 0, head: row.head });

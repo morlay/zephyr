@@ -125,7 +125,10 @@ describe("继承：fork 零复制", () => {
 
       const inheritance = await readInheritance(mounted.persistence.backend.database, "c");
       expect(inheritance).toMatchObject({ uptoTurn: 1, uptoSeq: 9 });
-      expect(seqsOf(await logOf(mounted, "c"))).toEqual([...Array.from({ length: 10 }, (_, k) => k), 10]);
+      expect(seqsOf(await logOf(mounted, "c"))).toEqual([
+        ...Array.from({ length: 10 }, (_, k) => k),
+        10,
+      ]);
     } finally {
       await mounted.dispose();
     }
@@ -245,9 +248,12 @@ describe("继承：删除只删会话行", () => {
 
       // 删除是即时且不检查子会话的：删父不会失败。
       await store.deleteSession("p");
-      expect(await mounted.persistence.load(SessionId("p")).then(() => "still", () => "gone")).toBe(
-        "gone",
-      );
+      expect(
+        await mounted.persistence.load(SessionId("p")).then(
+          () => "still",
+          () => "gone",
+        ),
+      ).toBe("gone");
 
       // 子会话：继承行还在、读出来与删除前逐条相同（seq / 事件 id / 内容）。
       expect(await readInheritance(mounted.persistence.backend.database, "c")).toMatchObject({

@@ -1,8 +1,4 @@
-import {
-  SessionId,
-  SessionLogOffset,
-  SessionSeq,
-} from "@morlay/dsh-session/contract";
+import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionSeqCursor } from "@morlay/dsh-session/contract";
 import type {
   CheckpointIdentity,
@@ -16,10 +12,7 @@ import type {
 import { E } from "@morlay/zephyr-rdb";
 import { recordView } from "../record.ts";
 import { sessions, storageUnits, unitGlobals } from "../entities/index.ts";
-import {
-  PROJCACHE_DOMAIN,
-  PROJCACHE_TABLE,
-} from "../entities/v3/session-projcache-rows.ts";
+import { PROJCACHE_DOMAIN, PROJCACHE_TABLE } from "../entities/v3/session-projcache-rows.ts";
 import {
   domainTableName,
   domainRecordTable,
@@ -142,7 +135,11 @@ export function createStorageRepository(host: StorageRepositoryHost): StorageRep
     return null;
   }
 
-  async function deleteRecords(unit: string, table: string, keys: readonly string[]): Promise<void> {
+  async function deleteRecords(
+    unit: string,
+    table: string,
+    keys: readonly string[],
+  ): Promise<void> {
     if (keys.length === 0) return;
     const unique = [...new Set(keys)];
     await writeTo(unit, table, async (handle) => {

@@ -19,11 +19,7 @@ import { join } from "node:path";
 import { AgentDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
 import { without } from "@morlay/zephyr";
 import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
-import {
-  Agents,
-  type AssistantMessage,
-  type UserMessage,
-} from "@morlay/dsh-agent/contract";
+import { Agents, type AssistantMessage, type UserMessage } from "@morlay/dsh-agent/contract";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import type { Session } from "@morlay/dsh-session/contract";
 import { SessionId, type SessionEvent, type SessionHeader } from "@morlay/dsh-session/contract";
@@ -379,7 +375,8 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
       // 装上上游那整块时目录面由它自己给（它带真 `AgentRegistry`）：再顶替身，`setFactory` 就不在，
       // 上游 agent 工厂挂不上。
       services:
-        options.withoutAgents === true || (options.apiSession === true && options.mockAgent !== true)
+        options.withoutAgents === true ||
+        (options.apiSession === true && options.mockAgent !== true)
           ? []
           : [{ provide: Agents, useValue: agentDirectory }],
     },

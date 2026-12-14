@@ -40,7 +40,11 @@ import {
   syncMeteringRanges,
 } from "@morlay/session-rdb";
 import type { EventRow, SessionRow } from "@morlay/session-rdb/contract";
-import { DEFAULT_BUSY_TIMEOUT_MS, eventDimensions, SESSION_PERSISTENCE_SQLITE_APPLICATION_ID } from "@morlay/session-rdb";
+import {
+  DEFAULT_BUSY_TIMEOUT_MS,
+  eventDimensions,
+  SESSION_PERSISTENCE_SQLITE_APPLICATION_ID,
+} from "@morlay/session-rdb";
 import { appendLog, meta, oneTurnLog } from "@morlay/dsh-session/testing";
 import { runCoordinatorContract } from "@morlay/dsh-session/testing";
 import { runPersistenceContract } from "@morlay/dsh-session-persistence/testing";
@@ -1351,9 +1355,15 @@ describe("recomputeReplaceProvenance", () => {
     const checkpointFields = recordOf(checkpoint, "折叠判据用例的检查点事件");
     checkpointFields["sourceEventSeqs"] = [4, 5];
     // `foldSurface` 随上游消失：折叠判据改由 detached 会话的构造承担（`checkSessionLog` 校验同一批不变量）。
-    expect(() => detachedSessionOf(meta("fold-surface", "/work"), events, SessionLogOffset(0))).toThrow(/missing 2/);
+    expect(() =>
+      detachedSessionOf(meta("fold-surface", "/work"), events, SessionLogOffset(0)),
+    ).toThrow(/missing 2/);
     checkpointFields["sourceEventSeqs"] = [4, 2, 5];
-    const { nodes } = detachedSessionOf(meta("fold-surface", "/work"), events, SessionLogOffset(0)).surface;
+    const { nodes } = detachedSessionOf(
+      meta("fold-surface", "/work"),
+      events,
+      SessionLogOffset(0),
+    ).surface;
 
     expect([...nodes]).toEqual([SessionSeq(7)]);
   });

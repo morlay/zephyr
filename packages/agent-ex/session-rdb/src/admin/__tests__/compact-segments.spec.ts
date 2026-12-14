@@ -5,7 +5,7 @@
 import { queryOf, rdbOf } from "../../__tests__/support/impl.ts";
 import { numberOf } from "../../__tests__/support/sqlite.ts";
 import { recordView } from "../../data/record.ts";
-import { asImpl } from './support/as-impl.ts';
+import { asImpl } from "./support/as-impl.ts";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
@@ -23,7 +23,10 @@ import { asRdbStore } from "@morlay/session-rdb/contract";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { SessionQuery } from "@morlay/dsh-session/contract";
-import { HistoryController, history } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
+import {
+  HistoryController,
+  history,
+} from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 
@@ -161,7 +164,11 @@ function seqsOf(records: readonly { readonly type: string }[]): number[] {
 
 async function seed(harness: Harness, id: string, events: readonly SessionEvent[]): Promise<void> {
   // 要的是本包那份实现（`createAndAppend` 在实现类上）：按类判一次，形状不必另抄。
-  const persistence = asImpl(SessionPersistenceRdb, harness.app.get(SessionPersistence), "sessionPersistence");
+  const persistence = asImpl(
+    SessionPersistenceRdb,
+    harness.app.get(SessionPersistence),
+    "sessionPersistence",
+  );
   await persistence.createAndAppend(meta(id, "/work"), [...events]);
 }
 
@@ -178,11 +185,17 @@ describe("压缩段作为读边界", () => {
     const store = asRdbStore(harness.app.get(SessionPersistence));
 
     const segments = await store.readModel().listSegments("segments-two");
-    expect(segments.map((segment) => [segment.fSegmentId, segment.fStartSeq, segment.fEndSeq, segment.fParentSegment]))
-      .toEqual([
-        [0, 0, 6, null],
-        [1, 7, 14, 0],
-      ]);
+    expect(
+      segments.map((segment) => [
+        segment.fSegmentId,
+        segment.fStartSeq,
+        segment.fEndSeq,
+        segment.fParentSegment,
+      ]),
+    ).toEqual([
+      [0, 0, 6, null],
+      [1, 7, 14, 0],
+    ]);
 
     const db = new DatabaseSync(join(harness.root, "sessions", "sessions.sqlite"));
     try {
@@ -247,14 +260,19 @@ describe("压缩段作为读边界", () => {
     await seed(harness, "segments-floor", compactedLog(10, 1));
     const persistence = rdbOf(harness.app);
     const query = harness.app.get(SessionQuery);
-    const seen: Array<{ readonly window?: { readonly fromSeq?: number; readonly toSeq?: number } }> = [];
+    const seen: Array<{
+      readonly window?: { readonly fromSeq?: number; readonly toSeq?: number };
+    }> = [];
     const controller = controllerOver(harness, seen);
     const counts = countReads(persistence);
     const address = { kind: "session" as const, sessionId: SessionId("segments-floor") };
 
     // 窗口起点 0 落在压缩段 [0, 6] 里：`history` 用默认 `floor: "estimate"`，起点保持 0（不被抬到 7），
     // 于是段里的 append 事件仍可翻到；页没触地板，一次就够。
-    const page = await controller.events({ address, maxMessages: 5, beforeSeq: 12 }, new AbortController().signal);
+    const page = await controller.events(
+      { address, maxMessages: 5, beforeSeq: 12 },
+      new AbortController().signal,
+    );
 
     expect(seen).toHaveLength(1);
     expect(seen[0]?.window).toEqual({ fromSeq: 0, toSeq: 12 });
@@ -263,8 +281,12 @@ describe("压缩段作为读边界", () => {
     expect(page.records.length).toBeGreaterThan(0);
 
     // 与全量读的同一页一致（段边界没有偷走任何可翻事件）。
-    using full = await query.observeSession(SessionId("segments-floor"), { projectionMode: "none" });
-    expect(seqsOf(page.records)).toEqual(seqsOf(history(full, { maxMessages: 5, beforeSeq: 12 }).records));
+    using full = await query.observeSession(SessionId("segments-floor"), {
+      projectionMode: "none",
+    });
+    expect(seqsOf(page.records)).toEqual(
+      seqsOf(history(full, { maxMessages: 5, beforeSeq: 12 }).records),
+    );
   });
   test("floor: segment 时仍按权威地板：段以下没有可读行，hasMore=false 不回退", async () => {
     const harness = await start();
@@ -315,7 +337,8 @@ describe("压缩段作为读边界", () => {
       for (let turn = 0; turn < 5000; turn++) {
         events.push(...turnLog(events.length, turn + 1));
         if (turn + 1 === 2000) events.push(...compaction(events.length, "c-1"));
-        if (turn + 1 === 4000) events.push(...compaction(events.length, "c-2", { start: 12001, end: 12001 }));
+        if (turn + 1 === 4000)
+          events.push(...compaction(events.length, "c-2", { start: 12001, end: 12001 }));
       }
       await seed(harness, "segments-30k", events);
       const persistence = rdbOf(harness.app);
@@ -335,54 +358,62 @@ describe("压缩段作为读边界", () => {
       expect(below.rows[0]).toBe(500);
     },
   );
-  test("段 [0,12000]/[12001,24002]：探针的 Session 与整段读逐字段一致", {
-    timeout: 120_000,
-  }, async () => {
-    const harness = await start();
-    const events: SessionEvent[] = [];
-    for (let turn = 0; turn < 5000; turn++) {
-      events.push(...turnLog(events.length, turn + 1));
-      if (turn + 1 === 2000) events.push(...compaction(events.length, "c-1"));
-      if (turn + 1 === 4000) events.push(...compaction(events.length, "c-2", { start: 12001, end: 12001 }));
-    }
-    await seed(harness, "segments-base", events);
-    const id = SessionId("segments-base");
-    const query = queryOf(harness.app.get(SessionQuery));
+  test(
+    "段 [0,12000]/[12001,24002]：探针的 Session 与整段读逐字段一致",
+    {
+      timeout: 120_000,
+    },
+    async () => {
+      const harness = await start();
+      const events: SessionEvent[] = [];
+      for (let turn = 0; turn < 5000; turn++) {
+        events.push(...turnLog(events.length, turn + 1));
+        if (turn + 1 === 2000) events.push(...compaction(events.length, "c-1"));
+        if (turn + 1 === 4000)
+          events.push(...compaction(events.length, "c-2", { start: 12001, end: 12001 }));
+      }
+      await seed(harness, "segments-base", events);
+      const id = SessionId("segments-base");
+      const query = queryOf(harness.app.get(SessionQuery));
 
-    using observed = await query.observeSession(id);
-    // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
-    expect(observed.events).toHaveLength(events.length);
-    const prepared = query.preparedSessionOf(id);
-    expect(prepared).toBeDefined();
-    const full = detachedSessionOf(meta("segments-base", "/work"), events, SessionLogOffset(0));
+      using observed = await query.observeSession(id);
+      // oxlint-disable-next-line typescript/no-deprecated -- 用例钉的就是观测载荷里的 events;上游新面待迁移。
+      expect(observed.events).toHaveLength(events.length);
+      const prepared = query.preparedSessionOf(id);
+      expect(prepared).toBeDefined();
+      const full = detachedSessionOf(meta("segments-base", "/work"), events, SessionLogOffset(0));
 
-    // 判据变了，理由在债里：**压缩点的窗口构造随上游 0.2.3-alpha.4 下线**——`Session.fromData` 只认 seq 从 0
-    // 连续的日志（seed event at index 0 has seq 24002 会当场抛），`baseSeq` 这个参数一起消失。
-    // 见 `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`（销账条件：按新数据面重写窗口读取）。
-    // 所以探针那份 Session 不再「只回放压缩点之后」，而是与「整段日志造出来的那一份」完全相同；段表仍是
-    // **窗口读**的边界（上面「窗口读不读已压缩段的 log-only 行」与 3 万条那条钉着），只是构造不再切段。
-    expect(prepared?.seq).toBe(full.seq);
-    // 合成标记（`session/end-seed`）不属于存储事件，按类型滤掉再比。
-    const seeded = (prepared?.snapshotEvents() ?? []).filter((event) => event.type !== "session/end-seed");
-    const whole = full
-      .snapshotEvents()
-      .filter((event: SessionEvent) => event.type !== "session/end-seed");
-    expect(seeded).toHaveLength(events.length);
-    seeded.forEach((event, index) => {
-      expect(event).toMatchObject({
-        seq: whole[index]!.seq,
-        type: whole[index]!.type,
-        data: whole[index]!.data,
+      // 判据变了，理由在债里：**压缩点的窗口构造随上游 0.2.3-alpha.4 下线**——`Session.fromData` 只认 seq 从 0
+      // 连续的日志（seed event at index 0 has seq 24002 会当场抛），`baseSeq` 这个参数一起消失。
+      // 见 `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`（销账条件：按新数据面重写窗口读取）。
+      // 所以探针那份 Session 不再「只回放压缩点之后」，而是与「整段日志造出来的那一份」完全相同；段表仍是
+      // **窗口读**的边界（上面「窗口读不读已压缩段的 log-only 行」与 3 万条那条钉着），只是构造不再切段。
+      expect(prepared?.seq).toBe(full.seq);
+      // 合成标记（`session/end-seed`）不属于存储事件，按类型滤掉再比。
+      const seeded = (prepared?.snapshotEvents() ?? []).filter(
+        (event) => event.type !== "session/end-seed",
+      );
+      const whole = full
+        .snapshotEvents()
+        .filter((event: SessionEvent) => event.type !== "session/end-seed");
+      expect(seeded).toHaveLength(events.length);
+      seeded.forEach((event, index) => {
+        expect(event).toMatchObject({
+          seq: whole[index]!.seq,
+          type: whole[index]!.type,
+          data: whole[index]!.data,
+        });
       });
-    });
-    // surface 节点也是同一份（不再有「只留压缩点之后」的差集）。
-    expect(prepared?.surface.nodes).toEqual(full.surface.nodes);
-  });
+      // surface 节点也是同一份（不再有「只留压缩点之后」的差集）。
+      expect(prepared?.surface.nodes).toEqual(full.surface.nodes);
+    },
+  );
 
   test("反证：baseSeq = 0 时整段仍严格通过，人造窗口抛端点缺失", async () => {
     const head = [...turnLog(0, 1), ...compaction(6, "c-1"), ...turnLog(8, 2)];
-    expect(() => detachedSessionOf(meta("strict-full", "/work"), head, SessionLogOffset(0)))
-      .not.toThrow();
+    expect(() =>
+      detachedSessionOf(meta("strict-full", "/work"), head, SessionLogOffset(0)),
+    ).not.toThrow();
     const replacement = head[7]!;
     const artificial = [{ ...replacement, seq: SessionSeq(0), time: 0 }, ...turnLog(1, 1)];
     expect(() =>
@@ -405,10 +436,10 @@ describe("压缩段作为读边界", () => {
     expect(prepared?.seq).toBe(full.seq);
     expect(prepared?.surface.nodes).toEqual(full.surface.nodes);
     // 合成标记（`session/end-seed`）只出现在 prepared 侧，按类型滤掉再逐条比。
-    const seeded = (prepared?.snapshotEvents() ?? []).filter((event) => event.type !== "session/end-seed");
-    const whole = (full.snapshotEvents()).filter(
+    const seeded = (prepared?.snapshotEvents() ?? []).filter(
       (event) => event.type !== "session/end-seed",
     );
+    const whole = full.snapshotEvents().filter((event) => event.type !== "session/end-seed");
     expect(seeded).toHaveLength(whole.length);
     seeded.forEach((event, index) => {
       expect(event).toMatchObject(whole[index]!);

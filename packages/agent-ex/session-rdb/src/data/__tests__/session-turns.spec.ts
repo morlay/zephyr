@@ -36,9 +36,7 @@ async function writeLog(
 // 一个会话在库里有多少行回合（直接数表，不经过被测的读函数）。
 async function turnCountOf(backend: Backend, id: string): Promise<number> {
   const table = sessionTurns.table(backend.database);
-  for await (const row of table
-    .select({ n: count() })
-    .where(E.eq(table.f_session_id, id))) {
+  for await (const row of table.select({ n: count() }).where(E.eq(table.f_session_id, id))) {
     return Number(row.n);
   }
   return 0;

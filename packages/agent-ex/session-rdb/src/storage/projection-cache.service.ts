@@ -30,7 +30,11 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { asRdbStore } from "@morlay/session-rdb/contract";
-import type { CheckpointIdentity, StorageRepository, StoredProjcacheEntry } from "@morlay/session-rdb/contract";
+import type {
+  CheckpointIdentity,
+  StorageRepository,
+  StoredProjcacheEntry,
+} from "@morlay/session-rdb/contract";
 
 /** 服务名（上游按驼峰读；`@Injectable({ name })` 的别名就是它）。 */
 export const SESSION_PROJECTION_CACHE_SERVICE = "sessionProjectionCache";
@@ -403,10 +407,7 @@ function identityMatches(stored: CheckpointIdentity, expected: CurrentCheckpoint
 }
 
 // 只凭 header 的匹配口径：格式世代必须一致（缺席的世代证不了折叠语义，一律不认）。
-function currentLifecycleMatches(
-  stored: CheckpointIdentity,
-  expected: LifecycleIdentity,
-): boolean {
+function currentLifecycleMatches(stored: CheckpointIdentity, expected: LifecycleIdentity): boolean {
   return (
     stored.formatVersion === expected.formatVersion && lifecycleIdentityMatches(stored, expected)
   );

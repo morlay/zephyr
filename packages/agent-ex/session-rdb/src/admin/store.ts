@@ -205,7 +205,11 @@ export class SessionPersistenceRdb
   async libraryStatus(): Promise<SessionLibraryStatusValue> {
     await this.opened;
     const backend = this.backendOf();
-    return await libraryStatusOf(backend.database, sessionMigrations(), await backend.reclaimable());
+    return await libraryStatusOf(
+      backend.database,
+      sessionMigrations(),
+      await backend.reclaimable(),
+    );
   }
 
   vacuumDatabase(options?: {

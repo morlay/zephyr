@@ -2,10 +2,21 @@
 // 官方列表默认不含已归档；没有全文索引时搜索是**显式失败**而不是空结果。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SessionId, SessionLogOffset, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
+import {
+  SessionId,
+  SessionLogOffset,
+  SessionSeq,
+  type SessionEvent,
+} from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { SessionData, SessionQuery } from "@morlay/dsh-session/contract";
-import { createSessionOf, describe, detachedSessionOf, expect, test } from "@morlay/session-rdb/testing";
+import {
+  createSessionOf,
+  describe,
+  detachedSessionOf,
+  expect,
+  test,
+} from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { rdbOf } from "../../__tests__/support/impl.ts";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";

@@ -30,5 +30,6 @@ export function managerTranslate(
  * @returns 渲染容器。
  */
 export function renderManagerPage(flow: ManagerFlow): HTMLElement {
-  return render(createElement(ConversationManagerPage, { t: managerTranslate, ...flow.face })).container;
+  return render(createElement(ConversationManagerPage, { t: managerTranslate, ...flow.face }))
+    .container;
 }

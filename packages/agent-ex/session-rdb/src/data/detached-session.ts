@@ -42,9 +42,8 @@ export function detachedSessionOf(
   sessionData?: SessionData,
 ): Session {
   const log = checkSessionLog(header.id, header, events, inheritedEventCount, "detached");
-  const binding = sessionData === undefined
-    ? detachedSessionDataBinding()
-    : sessionDataBindingOf(sessionData);
+  const binding =
+    sessionData === undefined ? detachedSessionDataBinding() : sessionDataBindingOf(sessionData);
   return Session.fromData(new ArraySessionData(log, binding), {
     mode: "create",
     ...(projections === undefined ? {} : { projections }),

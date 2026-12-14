@@ -376,9 +376,7 @@ export class ConversationManagerController {
 
   // 数据整理：作业身份在这一层铸（页面不认识 wire），取消翻成一次 `sessionAdmin/cancel`。
   // 宿主那边取消点是「停 agent 之前」与存储层的破坏性动作之前——取消即「一行没动」。
-  private async organize(
-    options: ConversationOrganizeOptions = {},
-  ): Promise<OrganizeReport> {
+  private async organize(options: ConversationOrganizeOptions = {}): Promise<OrganizeReport> {
     const jobId = nextJobId("conversation-organize");
     const abort = (): void => {
       void this.endpoint.cancel({ jobId });
@@ -403,7 +401,11 @@ export class ConversationManagerController {
     options: ConversationOrganizeOptions,
   ): Promise<OrganizeReport> {
     for (;;) {
-      if (options.signal?.aborted === true) throw new ConversationManagerRequestError("organize cancelled", "SESSION_ORGANIZE_CANCELLED");
+      if (options.signal?.aborted === true)
+        throw new ConversationManagerRequestError(
+          "organize cancelled",
+          "SESSION_ORGANIZE_CANCELLED",
+        );
       const status = organizeStatusOf(unwrapValue(await this.endpoint.organizeStatus({ jobId })));
       if (status === undefined) return unusable("数据整理");
       options.onStage?.(status);

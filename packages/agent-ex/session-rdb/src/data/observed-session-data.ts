@@ -37,10 +37,7 @@ import {
   type SessionForkOptions,
   type SessionId,
 } from "@morlay/dsh-session/contract";
-import type {
-  SessionHandle,
-  SessionPersistence,
-} from "@morlay/dsh-session-persistence/contract";
+import type { SessionHandle, SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 
 /** 一条会话日志：观测已读好的那份（与 `ReadonlyArraySessionData` 的构造入参同一形状）。 */
 type ObservedLog = ConstructorParameters<typeof ReadonlyArraySessionData>[0];
@@ -176,7 +173,9 @@ async function forkedDataOf(
     inheritedEventCount: log.inheritedEventCount,
     ...(parent === undefined
       ? {}
-      : { parentSource: { sessionId: parent.sessionId, endSeq: parent.endSeq, events: log.events } }),
+      : {
+          parentSource: { sessionId: parent.sessionId, endSeq: parent.endSeq, events: log.events },
+        }),
   });
   return new ForkedSessionData(log, handle, deps);
 }

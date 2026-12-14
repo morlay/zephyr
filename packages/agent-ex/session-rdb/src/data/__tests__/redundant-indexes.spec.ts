@@ -44,7 +44,9 @@ function indexNames(path: string): string[] {
 function seedLegacyIndexes(path: string): void {
   const writer = new DatabaseSync(path);
   try {
-    writer.exec('CREATE INDEX "idx_session_events_v2_event_id" ON "t_session_events" ("f_event_id")');
+    writer.exec(
+      'CREATE INDEX "idx_session_events_v2_event_id" ON "t_session_events" ("f_event_id")',
+    );
     writer.exec('CREATE INDEX "idx_events_v2_kind" ON "t_events" ("f_kind")');
     writer.exec(
       'CREATE UNIQUE INDEX "uq_session_segments_segment" ON "t_session_segments" ("f_session_id", "f_segment_id")',

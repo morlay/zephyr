@@ -7,7 +7,12 @@ import {
   checkSessionLog,
   sessionDataBindingOf,
 } from "@morlay/dsh-session";
-import { SessionData, SessionId, SessionLogOffset, type SessionEvent } from "@morlay/dsh-session/contract";
+import {
+  SessionData,
+  SessionId,
+  SessionLogOffset,
+  type SessionEvent,
+} from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";

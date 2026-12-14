@@ -1,18 +1,10 @@
 import type { Database } from "@morlay/zephyr-rdb";
-import {
-  and,
-  E,
-  eq,
-  like,
-  type Condition,
-  type ExprOperand,
-} from "@morlay/zephyr-rdb";
+import { and, E, eq, like, type Condition, type ExprOperand } from "@morlay/zephyr-rdb";
 import type { EventRow, ReadModel, SegmentRow, SessionRow } from "../backend.ts";
 import { events, sessionEvents, sessionSegments, sessions } from "../entities/index.ts";
 import { logScopeCondition, logSegmentsOf } from "./inheritance.ts";
 
 export type { ReadModel };
-
 
 export function createReadModel(database: Database): ReadModel {
   const sessionsTable = sessions.table(database);
@@ -191,9 +183,7 @@ export function createReadModel(database: Database): ReadModel {
       // replace 的桥接列是 {"op":"replace",…} 的 JSON；append 是字符串 "append"。
       for await (const row of links
         .select({ fSequence: links.f_sequence })
-        .where(
-          and(await windowCondition(id), like(links.f_surface_op, '%"op":"replace"%')),
-        )
+        .where(and(await windowCondition(id), like(links.f_surface_op, '%"op":"replace"%')))
         .limit(1)) {
         void row;
         return true;

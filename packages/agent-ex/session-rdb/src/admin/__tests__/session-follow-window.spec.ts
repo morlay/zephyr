@@ -11,18 +11,29 @@
 //
 // 只在这里引 vendor 的 `WebController` / `HistoryController`：判据就长在那两个文件上（窗口怎么开、帧怎么拼），
 // 换一份实现来测等于测自己（与 `session-observation-window.spec` 同一口径）。
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { describe, expect, test, createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
-import { SessionId, type SessionEvent, type SessionObservation } from "@morlay/dsh-session/contract";
+import {
+  SessionId,
+  type SessionEvent,
+  type SessionObservation,
+} from "@morlay/dsh-session/contract";
 import { SessionTurnOutline } from "@morlay/dsh-session";
 import type { SessionProjectionCache } from "@morlay/dsh-session/contract";
 import type { SessionFollowFrame } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/types.ts";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { WebController } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/web/controller.ts";
-import { HistoryController, history } from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
+import {
+  HistoryController,
+  history,
+} from "../../../../../../vendor/deepseek-harness/packages/api/session-controller/src/history/controller.ts";
 import { asImpl } from "./support/as-impl.ts";
-import { createCtx, mountOnto, type MountedContext as Context } from "../../__tests__/support/base.ts";
+import {
+  createCtx,
+  mountOnto,
+  type MountedContext as Context,
+} from "../../__tests__/support/base.ts";
 
 // 一条 seq 连续、每回合都闭合的日志：10 个回合 × 6 条 = 60 条（用户消息在 6n+2，助手在 6n+3）。
 function longLog(): SessionEvent[] {
@@ -60,8 +71,12 @@ interface Harness {
 // 检查点缓存按服务名发布（@Injectable({ name: "sessionProjectionCache" })），而实现是**结构**实现契约的
 // （implements，不是 extends），所以按形状认，不用 instanceof、也不写断言。
 function isProjectionCache(value: unknown): value is SessionProjectionCache {
-  return typeof value === "object" && value !== null
-    && "checkpointRowsForHeader" in value && "write" in value;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "checkpointRowsForHeader" in value &&
+    "write" in value
+  );
 }
 
 async function harness(): Promise<Harness> {
@@ -90,8 +105,15 @@ const signal = new AbortController().signal;
 // 首帧（`snapshot`）与它交给晋级流程的租约：`follow` 之后是无穷的增量流，拿到首帧就断开。
 async function firstFrame(
   ctx: Context,
-  request: { readonly sessionId: SessionId; readonly maxMessages?: number; readonly activate?: true },
-): Promise<{ readonly frame: Extract<SessionFollowFrame, { type: "snapshot" }>; readonly promoted: SessionObservation[] }> {
+  request: {
+    readonly sessionId: SessionId;
+    readonly maxMessages?: number;
+    readonly activate?: true;
+  },
+): Promise<{
+  readonly frame: Extract<SessionFollowFrame, { type: "snapshot" }>;
+  readonly promoted: SessionObservation[];
+}> {
   const promoted: SessionObservation[] = [];
   // `ctx` 本身就是 cordis ctx（`SessionTestContext = Context & { sessions … }`），
   // 而上游 `WebController` 收的正是 `Context`——加宽面交给它，不需要再断言一次。
@@ -115,7 +137,9 @@ describe("session/follow 的首帧读", () => {
     try {
       const id = SessionId("follow-cached");
       await preparedSession(harnessed, id);
-      const counts = countReads(asImpl(SessionPersistenceRdb, harnessed.ctx.sessionPersistence, "sessionPersistence"));
+      const counts = countReads(
+        asImpl(SessionPersistenceRdb, harnessed.ctx.sessionPersistence, "sessionPersistence"),
+      );
 
       // 全量路径（今天的行为）作基线：整段的事件 + 折叠出来的投影。
       using full = await harnessed.ctx.sessionQuery.observeSession(id, { projectionMode: "all" });
@@ -125,7 +149,11 @@ describe("session/follow 的首帧读", () => {
       counts.whole.length = 0;
       counts.windowed.length = 0;
 
-      const { frame, promoted } = await firstFrame(harnessed.ctx, { sessionId: id, maxMessages: 4, activate: true });
+      const { frame, promoted } = await firstFrame(harnessed.ctx, {
+        sessionId: id,
+        maxMessages: 4,
+        activate: true,
+      });
       // 窗口 = [60 - 4 × 10, 尾部)：事件行只读 **40 行**（= maxMessages × EVENTS_PER_MESSAGE），不是 60 行，
       // 也没有任何整段取行——投影来自检查点行，零 I/O。
       expect(counts.windowed).toEqual([40]);
@@ -149,9 +177,15 @@ describe("session/follow 的首帧读", () => {
     try {
       const id = SessionId("follow-cold");
       // 直接写库（不经 live 会话）：写路径的检查点监听看不到这次创建，于是**没有**检查点行。
-      const write = asImpl(SessionPersistenceRdb, harnessed.ctx.sessionPersistence, "sessionPersistence");
+      const write = asImpl(
+        SessionPersistenceRdb,
+        harnessed.ctx.sessionPersistence,
+        "sessionPersistence",
+      );
       await write.createAndAppend(meta("follow-cold", "/work"), longLog());
-      const counts = countReads(asImpl(SessionPersistenceRdb, harnessed.ctx.sessionPersistence, "sessionPersistence"));
+      const counts = countReads(
+        asImpl(SessionPersistenceRdb, harnessed.ctx.sessionPersistence, "sessionPersistence"),
+      );
 
       const { frame } = await firstFrame(harnessed.ctx, { sessionId: id, maxMessages: 4 });
       // 没有行 → 窗口给不出投影 → 退回全量：整段取 60 行，窗口一次都不读。
@@ -178,7 +212,9 @@ describe("session/follow 的首帧读", () => {
       const originalStat = persistence.stat.bind(persistence);
       persistence.stat = async (sessionId, options) => {
         const snapshot = await originalStat(sessionId, options);
-        return snapshot === undefined ? undefined : { header: snapshot.header, revision: snapshot.revision };
+        return snapshot === undefined
+          ? undefined
+          : { header: snapshot.header, revision: snapshot.revision };
       };
       const counts = countReads(asImpl(SessionPersistenceRdb, persistence, "sessionPersistence"));
 

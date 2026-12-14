@@ -58,7 +58,8 @@ async function controllerWith(
           // transport 收的是 wire 的 `{ args }` 信封：按记录读那一格，缺了当场报。
           invoke: async (endpoint: string, payload: object) => {
             const args = recordView(payload)?.["args"];
-            if (!isRecord(args)) throw new TypeError("[controller spec] transport 的 payload 没有 args");
+            if (!isRecord(args))
+              throw new TypeError("[controller spec] transport 的 payload 没有 args");
             return await remote.invoke(endpoint, args);
           },
         },

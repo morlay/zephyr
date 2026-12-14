@@ -31,43 +31,41 @@ export async function countUnmigratedSessions(rdb: Database): Promise<number> {
   const eventsTable = events.table(rdb);
   const turns = sessionTurns.table(rdb);
   let total = 0;
-  for await (const row of sessionRows
-    .select({ id: sessionRows.f_session_id })
-    .where(
-      E.and(
-        E.not(
-          E.exists(
-            turns
-              .select({ one: turns.f_turn_no })
-              .where(E.eq(turns.f_session_id, sessionRows.f_session_id))
-              .toFragment(),
-          ),
-        ),
+  for await (const row of sessionRows.select({ id: sessionRows.f_session_id }).where(
+    E.and(
+      E.not(
         E.exists(
-          links
-            .select({ one: links.f_sequence })
-            .where(
-              E.and(
-                E.eq(links.f_session_id, sessionRows.f_session_id),
-                // 按**活行**判：被 rewind 撤空的会话不该继续算「未迁移」。
-                E.eq(links.f_deleted_at, 0),
-                E.exists(
-                  eventsTable
-                    .select({ one: eventsTable.f_event_id })
-                    .where(
-                      E.and(
-                        E.eq(eventsTable.f_event_id, links.f_event_id),
-                        E.eq(eventsTable.f_type, "turn/start"),
-                      ),
-                    )
-                    .toFragment(),
-                ),
-              ),
-            )
+          turns
+            .select({ one: turns.f_turn_no })
+            .where(E.eq(turns.f_session_id, sessionRows.f_session_id))
             .toFragment(),
         ),
       ),
-    )) {
+      E.exists(
+        links
+          .select({ one: links.f_sequence })
+          .where(
+            E.and(
+              E.eq(links.f_session_id, sessionRows.f_session_id),
+              // 按**活行**判：被 rewind 撤空的会话不该继续算「未迁移」。
+              E.eq(links.f_deleted_at, 0),
+              E.exists(
+                eventsTable
+                  .select({ one: eventsTable.f_event_id })
+                  .where(
+                    E.and(
+                      E.eq(eventsTable.f_event_id, links.f_event_id),
+                      E.eq(eventsTable.f_type, "turn/start"),
+                    ),
+                  )
+                  .toFragment(),
+              ),
+            ),
+          )
+          .toFragment(),
+      ),
+    ),
+  )) {
     void row;
     total += 1;
   }
@@ -138,12 +136,14 @@ export interface LibraryStatus {
 export async function libraryStatusOf(
   rdb: Database,
   migrations: readonly Migration[],
-  reclaimable: {
-    readonly reclaimableBytes: number;
-    readonly pageCount: number;
-    readonly pageSize: number;
-    readonly freelistCount: number;
-  } | undefined,
+  reclaimable:
+    | {
+        readonly reclaimableBytes: number;
+        readonly pageCount: number;
+        readonly pageSize: number;
+        readonly freelistCount: number;
+      }
+    | undefined,
 ): Promise<LibraryStatus> {
   return {
     schemaVersion: await schemaVersionOf(rdb),

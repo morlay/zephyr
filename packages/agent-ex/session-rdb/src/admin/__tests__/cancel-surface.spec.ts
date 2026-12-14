@@ -144,7 +144,8 @@ describe("整理的取消点", () => {
         return 0;
       },
       // 判据只咬取消点：跨度面对这里是直通。
-      span: async (_name, run) => run({ recording: false, setAttribute: () => {}, setError: () => {} }),
+      span: async (_name, run) =>
+        run({ recording: false, setAttribute: () => {}, setError: () => {} }),
     });
 
     await expect(ops.organize(abortedSignal())).rejects.toMatchObject({

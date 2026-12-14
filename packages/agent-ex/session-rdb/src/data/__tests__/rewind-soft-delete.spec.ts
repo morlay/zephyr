@@ -1,6 +1,6 @@
 // rewind（就地截断）软删的三条判据：唯一约束是三元、继承行带切点事件 id、读路径滤掉墓碑。
 //
-// 设计见 `.agents/adrs/20261214-rewind走就地截断与软删.md` 与「就地截断（rewind）与软删」一节。
+// 设计见 `.agents/adrs/20261210-rewind走就地截断与软删.md` 与「就地截断（rewind）与软删」一节。
 import { E } from "@morlay/zephyr-rdb";
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
@@ -49,7 +49,12 @@ async function forkChild(
 }
 
 // 把某会话从 `fromSeq` 起的桥接行标成墓碑（rewind 的软删形态；r4 才写真正的入口）。
-async function tombstoneFrom(mounted: MountedRow, id: string, fromSeq: number, at: number): Promise<void> {
+async function tombstoneFrom(
+  mounted: MountedRow,
+  id: string,
+  fromSeq: number,
+  at: number,
+): Promise<void> {
   const table = sessionEvents.table(mounted.persistence.backend.database);
   await table.update(
     { f_deleted_at: at },
@@ -149,7 +154,12 @@ describe("r3 继承行身份", () => {
       // 父在切点那一格换成另一条事件（先软删再写活行）：身份对不上 → 同一个码。
       await tombstoneFrom(mounted, "p", 5, Date.now());
       const table = sessionEvents.table(db);
-      await table.insert({ f_session_id: "p", f_event_id: "swapped", f_sequence: 5, f_deleted_at: 0 });
+      await table.insert({
+        f_session_id: "p",
+        f_event_id: "swapped",
+        f_sequence: 5,
+        f_deleted_at: 0,
+      });
       expect((await incompletePrefixes(db)).map((row) => row.child)).toContain("c");
     } finally {
       await mounted.dispose();

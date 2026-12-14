@@ -1,4 +1,4 @@
-import { describe, expect, test , createSessionOf } from "@morlay/session-rdb/testing";
+import { describe, expect, test, createSessionOf } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -236,11 +236,12 @@ describe("global-only domains on the rdb storage backend", () => {
 
         // 只有 global 的域不建表：介质上就是 `unit_globals` 的一行 + `units` 的一行版本戳。
         const versions = db.prepare("SELECT name, version FROM units ORDER BY name").all();
-        expect(versions.map((row) => ({ name: textOf(row, "name"), version: numberOf(row, "version") })))
-          .toEqual([
-            { name, version: 1 },
-            { name: "goal", version: 1 },
-          ]);
+        expect(
+          versions.map((row) => ({ name: textOf(row, "name"), version: numberOf(row, "version") })),
+        ).toEqual([
+          { name, version: 1 },
+          { name: "goal", version: 1 },
+        ]);
       } finally {
         db.close();
       }
@@ -428,12 +429,12 @@ describe("rdb KV backend contract", () => {
     await ctx.plugin(Storage);
     await ctx.plugin(StorageDomain, { backend: "rdb" });
     const fiber = await mountOnto(ctx, { config: { type: "sqlite", path: dbPath } });
-    const backend = await waitFor(
-      () => {
-        const service = ctx.storage.backend.get("rdb");
-        return service === undefined ? undefined : implOf(RdbStorageBackend, service, "storage.backend rdb");
-      },
-    );
+    const backend = await waitFor(() => {
+      const service = ctx.storage.backend.get("rdb");
+      return service === undefined
+        ? undefined
+        : implOf(RdbStorageBackend, service, "storage.backend rdb");
+    });
     return { backend, dbPath, dispose: () => fiber.dispose() };
   }
 

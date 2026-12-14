@@ -38,11 +38,9 @@ export interface CreateSessionOptions {
  * @param options - 头信息 / 种子 / 继承切点 / fork 父会话与切点。
  * @returns 已入账、可写的会话。
  */
-export async function createSessionOf<T extends { readonly sessionData: SessionData; readonly sessions: Sessions }>(
-  ctx: T,
-  id: SessionId,
-  options: CreateSessionOptions = {},
-): Promise<Session> {
+export async function createSessionOf<
+  T extends { readonly sessionData: SessionData; readonly sessions: Sessions },
+>(ctx: T, id: SessionId, options: CreateSessionOptions = {}): Promise<Session> {
   const data =
     options.forkFrom === undefined
       ? await ctx.sessionData.create(id, options.meta, {
