@@ -2,23 +2,49 @@
 
 权限三面：权限预设、用户批准、用户提问——决定一次调用能不能放行、要不要问人。
 
-## 用法
+## 安装
 
-- 导出（包根，**宿主面**）：`PermissionPresets` / `Approval` / `UserQuestions` 三个契约与默认实现、`PermissionMode`。
-- 装配（宿主）：`providePermission()`（默认档位 `workspace-write`）或 `providePermissionFor(mode)`，都从 `./server` 取。
-- 模型面向的 `ask_user_question` 工具行单独装：`provideAskUserTool()`（`./server`，per-agent）。它读本包
-  `userQuestions` 队列的 `ask`，所以那个队列也要装（`providePermission*` 已含）。
-- 答案不在工具里：`ask` 走 `user-questions/request` 那条 Agent-scoped waterfall，**应答者是事件监听者**
-  （浏览器行 `ui-user-questions/client` 只是其中一种，宿主进程里 `ctx.on` 同样有效）。
-  装配里有转发事件源但暂时没有客户端时，调用会**挂起**、等客户端连上补发；完全没有应答者时才立刻
-  `NO_PROVIDER`——见[债](./.agents/debts/20261119-没有客户端挂载时人类提问会挂起.md)。
-- 浏览器半**不在本包**：远端身份只在 `./endpoint`（`PERMISSION_PRESETS_REMOTE` / `USER_QUESTIONS_REMOTE`）；包根带三个宿主 service，浏览器侧不要引包根。
-- 默认档位：`providePermissionFor(mode)` 给装配值，它注册成 `permission` 命名空间的**装配层**（schema 的 base），
-  **不写设置文档**；用户改过的值才落在文档里（`{"permission":{"defaultPreset":"…"}}`），**下一次启动**生效；
-  当前会话的切换走 `/permission` 命令。
+```sh
+pnpm add @morlay/dsh-permission
+```
 
-## 设计
+## 快速上手
 
-出口边界（哪个面能出什么、判据怎么跑）见[出口边界与浏览器半](./.agents/designs/20261113-出口边界与浏览器半.md)；
-默认档位为什么住装配层而不是写盘，见[默认档位住装配层，不写进设置文档](./.agents/designs/20261127-默认档位住装配层不写盘.md)；
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+```ts
+import { bootstrapApplication } from "@morlay/zephyr";
+import { provideAskUserTool, providePermission } from "@morlay/dsh-permission/server";
+
+await bootstrapApplication({
+  providers: [
+    ...providePermission(), // 默认档位 workspace-write
+    ...provideAskUserTool(), // 模型面向的 ask_user_question 工具行，按 agent 装
+  ],
+});
+```
+
+换档位用 `providePermissionFor(mode)`，`mode` 取 `read-only` / `workspace-write` / `danger-full-access`。
+
+## 配置
+
+- **`permission.defaultPreset`** _设置命名空间里的字符串_：用户在设置页改过的档位落在 `<dataDir>/settings.toml`，**下一次启动**生效；当前会话里切换走 `/permission` 命令。
+- **默认档位** _装配值_：`providePermission()` 给 `workspace-write`；`providePermissionFor(mode)` 给的值是装配层默认，不写进设置文档。
+- **提问的应答者** _事件监听者_：`userQuestions` 队列按 Agent-scoped 事件问，应答者可以是浏览器行（`ui-user-questions/client`），也可以是宿主进程里的 `ctx.on`；有事件源但暂时没有客户端时调用会挂起、等客户端连上补发，完全没有应答者时才立刻报 `NO_PROVIDER`。
+
+## 对外入口
+
+1. `.`（包根）：三个宿主契约与默认实现（`PermissionPresets` / `Approval` / `UserQuestions`）、`PermissionMode` 与 `ToolAskUser`。
+2. `./server`：`providePermission()` / `providePermissionFor(mode)` / `provideAskUserTool()`。
+3. `./endpoint`：三组远端身份——`permissionPresets` / `userQuestions` / `cuaAccess`；浏览器半只从这里取。
+4. `./contract`：契约面。
+
+浏览器半不在本包：批准 / 提问 / 权限面板的界面行在 `@morlay/dsh-conversation/ui`。包根带三个宿主服务，前端不要引包根。
+
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+- `cuaAccess` 组只做「有行 + 显式报错」：本仓没装上游 `@deepseek-ai/dsh-cua`，浏览器调到它会拿到指名道姓的错误，而不是没人应答的 404。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

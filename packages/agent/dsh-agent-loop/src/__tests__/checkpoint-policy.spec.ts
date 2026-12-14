@@ -111,7 +111,12 @@ async function runOneTurn(
   // `app.ctx` 就是那颗根 ctx（`on` 按事件名收窄，`"session/flush"` 不在本 program 的 `Events` 面里）：
   // 按 ctx 的 `on` 方法动态挂一次监听（不声明它是哪一型）。
   const on = methodOf(app.ctx, "on", "root ctx");
-  Reflect.apply(on, app.ctx, ["session/flush", () => { flushes += 1; }]);
+  Reflect.apply(on, app.ctx, [
+    "session/flush",
+    () => {
+      flushes += 1;
+    },
+  ]);
 
   const adapter = new FakeLlmAdapter();
   app.get(Llm).registerAdapter(["deepseek-official"], adapter);

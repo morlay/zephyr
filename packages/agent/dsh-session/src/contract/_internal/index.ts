@@ -19,4 +19,8 @@ export * from "./session-vocabulary.contract.ts";
 export * from "./session-workspace.contract.ts";
 export type { Session } from "@deepseek-ai/dsh-session";
 export type { default as SessionControllerPlugin } from "@deepseek-ai/dsh-api-session-controller";
-export type { SkillEntry, SkillListRequest, SkillListValue } from "@deepseek-ai/dsh-api-session-controller/types";
+export type {
+  SkillEntry,
+  SkillListRequest,
+  SkillListValue,
+} from "@deepseek-ai/dsh-api-session-controller/types";

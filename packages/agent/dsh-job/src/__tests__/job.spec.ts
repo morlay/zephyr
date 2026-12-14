@@ -32,7 +32,9 @@ import { onTestFinished } from "vitest";
  */
 function zephyrContextOf(value: unknown): Context {
   if (isZephyrContext(value)) return value;
-  throw new Error("job spec：子 ctx 缺 cordis 的方法面（extend / on / effect / get / provide / plugin）");
+  throw new Error(
+    "job spec：子 ctx 缺 cordis 的方法面（extend / on / effect / get / provide / plugin）",
+  );
 }
 
 function isZephyrContext(value: unknown): value is Context {

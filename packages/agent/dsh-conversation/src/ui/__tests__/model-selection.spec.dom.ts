@@ -302,7 +302,6 @@ interface SeatInjected {
   }) => Promise<{ ok: boolean }>;
 }
 
-
 /**
  * 探针组件：占住 `root` 并声明座位。本 spec 只判「位置真的声明出来了」，不渲染座位自身，
  * 但 `register` 的 `RendersCheck` 要的正是「组件真的消费了它声明的子位置」——所以照坐位的形状读一次。
@@ -380,11 +379,11 @@ function seatInjectedOf(face: unknown): SeatInjected {
 function directoryStateOf(value: unknown): ReturnType<SeatInjected["directory"]["getSnapshot"]> {
   const status = stringFieldOf(value, "status") ?? "";
   const groups = (arrayFieldOf(value, "groups") ?? []).map((group) => ({
-      id: stringFieldOf(group, "id") ?? "",
-      models: (arrayFieldOf(group, "models") ?? []).map((model) => ({
-        id: stringFieldOf(model, "id") ?? "",
-      })),
-    }));
+    id: stringFieldOf(group, "id") ?? "",
+    models: (arrayFieldOf(group, "models") ?? []).map((model) => ({
+      id: stringFieldOf(model, "id") ?? "",
+    })),
+  }));
   const current = recordFieldOf(value, "current");
   return {
     status,
@@ -392,7 +391,10 @@ function directoryStateOf(value: unknown): ReturnType<SeatInjected["directory"][
     current:
       current === undefined
         ? null
-        : { provider: stringFieldOf(current, "provider") ?? "", model: stringFieldOf(current, "model") ?? "" },
+        : {
+            provider: stringFieldOf(current, "provider") ?? "",
+            model: stringFieldOf(current, "model") ?? "",
+          },
   };
 }
 // 这一组的**被测面**是「数据一到，座位就跟」：

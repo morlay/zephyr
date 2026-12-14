@@ -32,7 +32,7 @@ export function conversationControllerOf(ctx: Context): ConversationClient {
     throw new Error(
       "conversation 服务不是上游控制器（读不到 fileUploads / createDrafts / send）：" +
         "装配里要么没有 ui-conversation 那一行，要么有别的行按同一个名字注册了自己的面——" +
-        "后者会把上游 `ConversationController` 挤掉（`service \"conversation\" has been registered`）。",
+        '后者会把上游 `ConversationController` 挤掉（`service "conversation" has been registered`）。',
     );
   }
   return value;
@@ -59,5 +59,9 @@ function isConversationController(value: unknown): value is ConversationClient &
  * @returns 是 observable 源为 `true`。
  */
 function isObservableSource(value: unknown): value is { getSnapshot(): unknown } {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "getSnapshot") === "function";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "getSnapshot") === "function"
+  );
 }

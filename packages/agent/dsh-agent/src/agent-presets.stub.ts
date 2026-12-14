@@ -64,7 +64,12 @@ export class AgentPresetsStub extends AgentPresets {
    */
   async remoteExportList(): ReturnType<AgentPresets["remoteExportList"]> {
     // 与上游同一口径：`isDefault` 按「是不是当前默认那一份」算，不另存一份会漂的状态。
-    return { presets: DEPLOYMENT_PRESETS.map((preset) => ({ ...preset, isDefault: preset.id === this.defaultId })) };
+    return {
+      presets: DEPLOYMENT_PRESETS.map((preset) => ({
+        ...preset,
+        isDefault: preset.id === this.defaultId,
+      })),
+    };
   }
 
   /**
@@ -194,7 +199,9 @@ export class AgentPresetsStub extends AgentPresets {
    * @returns 永不返回。
    * @throws Error 恒抛：本部署没有注册表（行清单是装配期固定的）。
    */
-  async register(_definition: Parameters<AgentPresets["register"]>[0]): ReturnType<AgentPresets["register"]> {
+  async register(
+    _definition: Parameters<AgentPresets["register"]>[0],
+  ): ReturnType<AgentPresets["register"]> {
     throw new Error(
       "agentPresets/register：本部署的 preset roster 是装配期固定的一份行清单，没有上游注册表——" +
         "要按声明装 preset 行，得装 `@deepseek-ai/dsh-agent-preset-registry`（它靠 Loader）。",
@@ -208,10 +215,7 @@ export class AgentPresetsStub extends AgentPresets {
    * @returns 永不返回。
    * @throws Error 恒抛：本部署没有按 preset 重装这条链（也没有 Loader）。
    */
-  async recompose(
-    _ctx: Parameters<AgentPresets["recompose"]>[0],
-    id: string,
-  ): Promise<Preset> {
+  async recompose(_ctx: Parameters<AgentPresets["recompose"]>[0], id: string): Promise<Preset> {
     throw new Error(
       `agentPresets/recompose：本部署的 preset（${id}）是装配期固定的一份行清单，没有可重装的组成——` +
         "要按 preset 重建行，得装 `@deepseek-ai/dsh-agent-preset-registry`。",
@@ -227,7 +231,8 @@ export class AgentPresetsStub extends AgentPresets {
       id: preset.id,
       isDefault: preset.id === this.defaultId,
       ...(preset.name === undefined ? {} : { name: preset.name }),
-      broken: "本部署的 preset 是一份固定的行清单（`provideAgent()` 的装配），没有可读的组成行（没有 Loader 树）",
+      broken:
+        "本部署的 preset 是一份固定的行清单（`provideAgent()` 的装配），没有可读的组成行（没有 Loader 树）",
       rows: [],
     }));
   }

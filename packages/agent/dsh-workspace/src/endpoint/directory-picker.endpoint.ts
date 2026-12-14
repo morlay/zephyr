@@ -4,9 +4,12 @@
 import type { DirectoryListing } from "@deepseek-ai/dsh-host-directory-picker/types";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "directoryPicker", loadTypertRemote: () => import("@deepseek-ai/dsh-api-workspace-controller/remote") })
+@RemoteGroup({
+  name: "directoryPicker",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-api-workspace-controller/remote"),
+})
 export class DirectoryPickerEndpoint {
-  @RemoteMethod({ parameters: ["path","name"] })
+  @RemoteMethod({ parameters: ["path", "name"] })
   createDirectory(_path: string, _name: string): Promise<string> {
     throw new Error("契约类未实现");
   }

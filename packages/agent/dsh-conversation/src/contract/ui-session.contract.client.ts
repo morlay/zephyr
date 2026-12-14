@@ -7,4 +7,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class UiSessionClient {
   // **上游 UiSessionService 没有公开成员**：契约是个空令牌。
 }
-

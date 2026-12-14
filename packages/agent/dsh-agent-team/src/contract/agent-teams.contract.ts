@@ -2,7 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { TeamTaskId, TeamTaskView } from "@deepseek-ai/dsh-agent-team/client";
-import type { CreateTeamTaskRequest, UpdateTeamTaskRequest } from "@deepseek-ai/dsh-agent-team/types";
+import type {
+  CreateTeamTaskRequest,
+  UpdateTeamTaskRequest,
+} from "@deepseek-ai/dsh-agent-team/types";
 import type { Agent } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -10,9 +13,16 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class AgentTeams {
   abstract isEnabled(caller: Agent): boolean;
   abstract setEnabled(agent: Agent, enabled: boolean, signal?: AbortSignal): Promise<void>;
-  abstract createTask(caller: Agent, request: CreateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView>;
+  abstract createTask(
+    caller: Agent,
+    request: CreateTeamTaskRequest,
+    signal?: AbortSignal,
+  ): Promise<TeamTaskView>;
   abstract getTask(caller: Agent, id: TeamTaskId): TeamTaskView;
   abstract listTasks(caller: Agent): TeamTaskView[];
-  abstract updateTask(caller: Agent, request: UpdateTeamTaskRequest, signal?: AbortSignal): Promise<TeamTaskView>;
+  abstract updateTask(
+    caller: Agent,
+    request: UpdateTeamTaskRequest,
+    signal?: AbortSignal,
+  ): Promise<TeamTaskView>;
 }
-

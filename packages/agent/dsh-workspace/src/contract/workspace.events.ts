@@ -6,7 +6,10 @@ import type { SessionActivity } from "@deepseek-ai/dsh-workspace/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `workspace/session-activity`（@mode waterfall）。 */
-export class WorkspaceSessionActivity extends EventEmitter<[SessionActivityRequest], Promise<readonly SessionActivity[]>> {
+export class WorkspaceSessionActivity extends EventEmitter<
+  [SessionActivityRequest],
+  Promise<readonly SessionActivity[]>
+> {
   constructor() {
     super("workspace/session-activity");
   }

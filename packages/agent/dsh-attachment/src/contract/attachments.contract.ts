@@ -2,15 +2,32 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { AttachmentError } from "@deepseek-ai/dsh-attachment/src/error.ts";
-import type { AdmittedPromptContentPart, AttachmentAdmissionPart, EncodedFileAttachment, FileAttachmentRef, ImageAttachmentLimits, ImageAttachmentRef, ImageRequestTarget, RequestImageAttachment, SaveFileAttachment, SaveFileStreamAttachment, SaveImageAttachment, StoredImageAttachment } from "@deepseek-ai/dsh-attachment/types";
+import type {
+  AdmittedPromptContentPart,
+  AttachmentAdmissionPart,
+  EncodedFileAttachment,
+  FileAttachmentRef,
+  ImageAttachmentLimits,
+  ImageAttachmentRef,
+  ImageRequestTarget,
+  RequestImageAttachment,
+  SaveFileAttachment,
+  SaveFileStreamAttachment,
+  SaveImageAttachment,
+  StoredImageAttachment,
+} from "@deepseek-ai/dsh-attachment/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "attachments" })
 export abstract class Attachments {
   abstract readonly imageLimits: ImageAttachmentLimits;
   abstract validateImage(input: SaveImageAttachment): Promise<void>;
-  abstract saveImages(inputs: readonly SaveImageAttachment[]): Promise<readonly ImageAttachmentRef[]>;
-  abstract admitPromptContent(content: readonly AttachmentAdmissionPart[]): Promise<AdmittedPromptContentPart[]>;
+  abstract saveImages(
+    inputs: readonly SaveImageAttachment[],
+  ): Promise<readonly ImageAttachmentRef[]>;
+  abstract admitPromptContent(
+    content: readonly AttachmentAdmissionPart[],
+  ): Promise<AdmittedPromptContentPart[]>;
   abstract admitEncodedFile(input: EncodedFileAttachment): Promise<FileAttachmentRef>;
   abstract isAttachmentError(error: unknown): error is AttachmentError;
   abstract saveImage(input: SaveImageAttachment): Promise<ImageAttachmentRef>;
@@ -20,6 +37,9 @@ export abstract class Attachments {
   abstract saveFileStream(input: SaveFileStreamAttachment): Promise<FileAttachmentRef>;
   abstract readFileStream(ref: FileAttachmentRef, signal?: AbortSignal): AsyncIterable<Uint8Array>;
   abstract fileHostPath(ref: FileAttachmentRef): string | undefined;
-  abstract readImageRequest(ref: ImageAttachmentRef, target: ImageRequestTarget, signal?: AbortSignal): Promise<RequestImageAttachment>;
+  abstract readImageRequest(
+    ref: ImageAttachmentRef,
+    target: ImageRequestTarget,
+    signal?: AbortSignal,
+  ): Promise<RequestImageAttachment>;
 }
-

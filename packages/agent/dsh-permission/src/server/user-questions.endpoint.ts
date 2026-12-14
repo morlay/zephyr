@@ -11,10 +11,7 @@ import { Agents } from "@morlay/dsh-agent/contract";
 import { inject } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { UserQuestions } from "@morlay/dsh-permission/contract";
-import {
-  UserQuestionsEndpoint,
-  type UserQuestionsCallId,
-} from "@morlay/dsh-permission/endpoint";
+import { UserQuestionsEndpoint, type UserQuestionsCallId } from "@morlay/dsh-permission/endpoint";
 /** `userQuestions` 组的宿主实现。 */
 @RemoteGroup()
 export class UserQuestionsEndpointDefault extends UserQuestionsEndpoint {

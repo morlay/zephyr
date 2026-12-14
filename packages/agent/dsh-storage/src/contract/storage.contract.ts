@@ -12,4 +12,3 @@ export abstract class Storage {
   abstract form<K extends keyof StorageForms>(form: K): StorageForms[K];
   abstract readonly domain: StorageService["domain"];
 }
-

@@ -231,7 +231,9 @@ describe("外观行的写路径", () => {
 
       // ③ 落值：宿主的配置文档里存的是 light（「刷新读回」的前一半）。
       await expect
-        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
+        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
+          timeout: 5_000,
+        })
         .toEqual({ preference: "light" });
     },
   );
@@ -271,7 +273,9 @@ describe("旧文档 / 首启的字体字段", () => {
       appearance.inject(appearance.store.create().actions).setTheme("light");
       await expect.poll(() => runtime.getTheme().preference, { timeout: 5_000 }).toBe("light");
       await expect
-        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], { timeout: 5_000 })
+        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
+          timeout: 5_000,
+        })
         .toEqual({ preference: "light" });
     },
   );

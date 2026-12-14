@@ -2,16 +2,31 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SettingsDocumentOpenValue } from "@deepseek-ai/dsh-api-settings-controller/types";
-import type { SettingsDescribeValue, SettingsNamespaceView, SettingsPathOpView } from "@deepseek-ai/dsh-settings/types";
+import type {
+  SettingsDescribeValue,
+  SettingsNamespaceView,
+  SettingsPathOpView,
+} from "@deepseek-ai/dsh-settings/types";
 import type { JsonValue } from "@deepseek-ai/dsh-util-values";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "settingsController" })
 export abstract class SettingsController {
   abstract describe(): SettingsDescribeValue;
-  abstract update(ns: string, patch: Record<string, JsonValue>, expectedRevision: number | undefined): Promise<SettingsNamespaceView>;
-  abstract replace(ns: string, section: Record<string, JsonValue>, expectedRevision: number | undefined): Promise<SettingsNamespaceView>;
-  abstract mutate(ns: string, ops: SettingsPathOpView[], expectedRevision: number | undefined): Promise<SettingsNamespaceView>;
+  abstract update(
+    ns: string,
+    patch: Record<string, JsonValue>,
+    expectedRevision: number | undefined,
+  ): Promise<SettingsNamespaceView>;
+  abstract replace(
+    ns: string,
+    section: Record<string, JsonValue>,
+    expectedRevision: number | undefined,
+  ): Promise<SettingsNamespaceView>;
+  abstract mutate(
+    ns: string,
+    ops: SettingsPathOpView[],
+    expectedRevision: number | undefined,
+  ): Promise<SettingsNamespaceView>;
   abstract openSettingsDocument(signal: AbortSignal): Promise<SettingsDocumentOpenValue>;
 }
-

@@ -13,13 +13,27 @@ import { Injectable } from "@morlay/zephyr";
 @Injectable({ name: "uiWorkspace" })
 export abstract class UiWorkspaceClient {
   abstract openSession(target: SessionTarget): void;
-  abstract openWorkspace(workspaceId: WorkspaceId, beforeOpen?: (sessionId: SessionId) => void, options?: Pick<StartSessionOptions, 'agentPreset'>): Promise<void>;
-  abstract forkSession(sessionId: SessionId, onCreated?: (childId: SessionId) => void, options?: Pick<Parameters<ISessions['fork']>[0], 'allowMigration' | 'atSeq'>): Promise<SessionId>;
-  abstract connectWorkspace(workspaceId: WorkspaceId, options?: Pick<StartSessionOptions, 'agentPreset'>): Promise<SessionId>;
+  abstract openWorkspace(
+    workspaceId: WorkspaceId,
+    beforeOpen?: (sessionId: SessionId) => void,
+    options?: Pick<StartSessionOptions, "agentPreset">,
+  ): Promise<void>;
+  abstract forkSession(
+    sessionId: SessionId,
+    onCreated?: (childId: SessionId) => void,
+    options?: Pick<Parameters<ISessions["fork"]>[0], "allowMigration" | "atSeq">,
+  ): Promise<SessionId>;
+  abstract connectWorkspace(
+    workspaceId: WorkspaceId,
+    options?: Pick<StartSessionOptions, "agentPreset">,
+  ): Promise<SessionId>;
   abstract startSession(workspaceId?: WorkspaceId, options?: StartSessionOptions): void;
-  abstract archiveSession(sessionId: SessionId, options?: {
-        readonly stopActivity?: boolean;
-    }): Promise<void>;
+  abstract archiveSession(
+    sessionId: SessionId,
+    options?: {
+      readonly stopActivity?: boolean;
+    },
+  ): Promise<void>;
   abstract unarchiveSession(sessionId: SessionId): Promise<void>;
   abstract pinSession(sessionId: SessionId): Promise<void>;
   abstract unpinSession(sessionId: SessionId): Promise<void>;
@@ -27,6 +41,9 @@ export abstract class UiWorkspaceClient {
   abstract pickDirectory(): Promise<string | null>;
   abstract listDirectory(path?: string, signal?: AbortSignal): Promise<DirectoryListing>;
   abstract createDirectory(path: string, name: string): Promise<string>;
-  abstract whenAccess(workspaceId: WorkspaceId, action: RemoteEndpoint, callback: () => AccessEffect): () => void;
+  abstract whenAccess(
+    workspaceId: WorkspaceId,
+    action: RemoteEndpoint,
+    callback: () => AccessEffect,
+  ): () => void;
 }
-

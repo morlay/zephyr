@@ -15,4 +15,3 @@ export abstract class Sessions {
   abstract get(id: SessionId): Session | undefined;
   abstract list(): Session[];
 }
-

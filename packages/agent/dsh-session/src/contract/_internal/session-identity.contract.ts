@@ -9,9 +9,8 @@
 import type { AssertTrue } from "@morlay/zephyr-app/ui";
 
 /** 严格相等（`Equal<A, B>` 为 `true` 当且仅当两边类型完全一致）。 */
-type Equal<Left, Right> = (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2
-  ? true
-  : false;
+type Equal<Left, Right> =
+  (<T>() => T extends Left ? 1 : 2) extends <T>() => T extends Right ? 1 : 2 ? true : false;
 
 /** 会话身份：品牌字符串（上游 `Branded<'SessionId'>`）。 */
 export type SessionId = import("@deepseek-ai/dsh-session").SessionId;
@@ -83,7 +82,9 @@ export function SessionSeq(value: number): SessionSeq {
  */
 export function SessionLogOffset(value: number): SessionLogOffset {
   if (!isSessionLogOffset(value)) {
-    throw new TypeError(`SessionLogOffset must be a non-negative safe integer, got ${String(value)}`);
+    throw new TypeError(
+      `SessionLogOffset must be a non-negative safe integer, got ${String(value)}`,
+    );
   }
   return value;
 }
@@ -94,14 +95,17 @@ export const SESSION_FORMAT_VERSION = 4;
 // 类型对齐守卫：上游改了签名 / 品牌 / 版本号就在编译期红。用 `typeof import(…)` 取上游那个值的类型——
 // 这是**纯类型**写法，不建运行期绑定（`import type` 取不到值的 `typeof`）。
 type _SessionIdAligned = AssertTrue<
-  Equal<typeof SessionId, typeof import("@deepseek-ai/dsh-session")["SessionId"]>
+  Equal<typeof SessionId, (typeof import("@deepseek-ai/dsh-session"))["SessionId"]>
 >;
 type _SessionSeqAligned = AssertTrue<
-  Equal<typeof SessionSeq, typeof import("@deepseek-ai/dsh-session")["SessionSeq"]>
+  Equal<typeof SessionSeq, (typeof import("@deepseek-ai/dsh-session"))["SessionSeq"]>
 >;
 type _SessionLogOffsetAligned = AssertTrue<
-  Equal<typeof SessionLogOffset, typeof import("@deepseek-ai/dsh-session")["SessionLogOffset"]>
+  Equal<typeof SessionLogOffset, (typeof import("@deepseek-ai/dsh-session"))["SessionLogOffset"]>
 >;
 type _SessionFormatVersionAligned = AssertTrue<
-  Equal<typeof SESSION_FORMAT_VERSION, typeof import("@deepseek-ai/dsh-session")["SESSION_FORMAT_VERSION"]>
+  Equal<
+    typeof SESSION_FORMAT_VERSION,
+    (typeof import("@deepseek-ai/dsh-session"))["SESSION_FORMAT_VERSION"]
+  >
 >;

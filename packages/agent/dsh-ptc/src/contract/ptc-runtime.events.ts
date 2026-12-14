@@ -5,10 +5,14 @@ import type { PtcRuntime } from "@deepseek-ai/dsh-ptc-runtime";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `ptc-runtime/state-lost`（@mode emit）。 */
-export class PtcRuntimeStateLost extends EventEmitter<[{
-            runtime: PtcRuntime;
-            owner: object;
-        }]> {
+export class PtcRuntimeStateLost extends EventEmitter<
+  [
+    {
+      runtime: PtcRuntime;
+      owner: object;
+    },
+  ]
+> {
   constructor() {
     super("ptc-runtime/state-lost");
   }

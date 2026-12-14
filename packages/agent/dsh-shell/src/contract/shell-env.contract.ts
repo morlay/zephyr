@@ -2,13 +2,17 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ShellEnvRegistry } from "@deepseek-ai/dsh-shell-env";
-import type { BashEnvContributor, BashEnvVariableInfo } from "@deepseek-ai/dsh-shell-env/src/index.ts";
+import type {
+  BashEnvContributor,
+  BashEnvVariableInfo,
+} from "@deepseek-ai/dsh-shell-env/src/index.ts";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "shellEnv" })
 export abstract class ShellEnv {
   abstract register(contributor: BashEnvContributor): () => void;
-  abstract collect(...args: Parameters<ShellEnvRegistry["collect"]>): ReturnType<ShellEnvRegistry["collect"]>;
+  abstract collect(
+    ...args: Parameters<ShellEnvRegistry["collect"]>
+  ): ReturnType<ShellEnvRegistry["collect"]>;
   abstract list(): BashEnvVariableInfo[];
 }
-

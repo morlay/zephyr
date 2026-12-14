@@ -12,13 +12,7 @@ import { bootstrapApplication, type App, type ProviderList } from "@morlay/zephy
 import { AppEnv, RemoteHandlersDefault, SettingSchema } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { provideAgent } from "@morlay/dsh-agent";
-import {
-  Agents,
-  Llm,
-  SystemPrompt,
-  ToolRegistrations,
-  Tools,
-} from "@morlay/dsh-agent/contract";
+import { Agents, Llm, SystemPrompt, ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";

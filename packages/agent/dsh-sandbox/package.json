@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "沙箱面：提供者与策略，加上 bash、文件两套受限执行与文件观察策略，给 shell 与 fs 一条共同边界。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-sandbox"
+  },
   "files": [
     "dist",
     "src",
@@ -67,10 +72,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-sandbox"
   }
 }

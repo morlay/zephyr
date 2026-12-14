@@ -12,6 +12,9 @@ export abstract class Timeline {
   abstract available(session: Session): boolean;
   abstract edit(input: UserEdit): Promise<UserEditResult>;
   abstract stateOf(session: Session): TimelineState;
-  abstract append<K extends keyof TimelineRecordMap>(session: Session, type: K, change: TimelineRecordMap[K] | ((state: TimelineState) => TimelineRecordMap[K] | undefined)): Promise<void>;
+  abstract append<K extends keyof TimelineRecordMap>(
+    session: Session,
+    type: K,
+    change: TimelineRecordMap[K] | ((state: TimelineState) => TimelineRecordMap[K] | undefined),
+  ): Promise<void>;
 }
-

@@ -80,7 +80,10 @@ async function boot(): Promise<App> {
  * @returns 是不是 install 收的 ctx。
  */
 function isInstallContext(value: object): value is Parameters<AgentScopedRows["install"]>[0] {
-  return typeof Reflect.get(value, "effect") === "function" && typeof Reflect.get(value, "get") === "function";
+  return (
+    typeof Reflect.get(value, "effect") === "function" &&
+    typeof Reflect.get(value, "get") === "function"
+  );
 }
 
 describe("skill 域的技能工具行", () => {
@@ -94,7 +97,8 @@ describe("skill 域的技能工具行", () => {
 
       // `app.ctx` 就是那颗根 ctx（coralis `Context.extend()` 是它的公开成员）：开一个子 scope。
       const scope = app.ctx.extend();
-      if (!isInstallContext(scope)) throw new Error("装配根 ctx 不是 cordis ctx：装不了 per-agent 行");
+      if (!isInstallContext(scope))
+        throw new Error("装配根 ctx 不是 cordis ctx：装不了 per-agent 行");
       // 装进这个 scope 不抛 = 上游 `ctx.tools.register` 在这个 agent 的服务面上成功了；
       // 若还传的是根那份实例，第二个 scope 再装就会撞名。
       await app.get(AgentScopedRows).install(scope);

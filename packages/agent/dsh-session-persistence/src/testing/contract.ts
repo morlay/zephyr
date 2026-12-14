@@ -493,7 +493,9 @@ export function runPersistenceContract(name: string, make: () => Promise<Contrac
         const m = meta("non-json");
         const handle = await persistence.create(m);
         const bad = (extra: unknown): SessionEvent[] =>
-          invalidLogOf([{ type: "turn/start", seq: SessionSeq(0), time: 1, data: { turn: 1, extra } }]);
+          invalidLogOf([
+            { type: "turn/start", seq: SessionSeq(0), time: 1, data: { turn: 1, extra } },
+          ]);
         await expect(handle.append(bad(1n))).rejects.toThrow(TypeError);
         await expect(handle.append(bad(1n))).rejects.toThrow(/losslessly JSON-serializable/);
         await expect(handle.append(bad(undefined))).rejects.toThrow(/losslessly JSON-serializable/);

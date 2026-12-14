@@ -15,4 +15,3 @@ export abstract class JobsClient {
   abstract observe(sessionId: SessionId | undefined, id: JobId): () => void;
   abstract kill(sessionId: SessionId, id: JobId): Promise<RemoteResult<JobKillValue>>;
 }
-

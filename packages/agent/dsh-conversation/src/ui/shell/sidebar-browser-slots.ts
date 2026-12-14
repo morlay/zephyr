@@ -9,7 +9,13 @@
 import * as UiSidebarBrowserPlugin from "@deepseek-ai/dsh-client-ui-sidebar-browser/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, ShortcutsClient, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-app/ui";
+import {
+  Locale,
+  ShortcutsClient,
+  SidebarRight,
+  SidebarRightTabs,
+  Slots,
+} from "@morlay/zephyr-app/ui";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 
 /**

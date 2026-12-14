@@ -7,8 +7,11 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "tokenMeter" })
 export abstract class TokenMeter {
-  abstract contextPressure(...args: Parameters<TokenMeterService["contextPressure"]>): ReturnType<TokenMeterService["contextPressure"]>;
-  abstract measure(...args: Parameters<TokenMeterService["measure"]>): ReturnType<TokenMeterService["measure"]>;
+  abstract contextPressure(
+    ...args: Parameters<TokenMeterService["contextPressure"]>
+  ): ReturnType<TokenMeterService["contextPressure"]>;
+  abstract measure(
+    ...args: Parameters<TokenMeterService["measure"]>
+  ): ReturnType<TokenMeterService["measure"]>;
   abstract estimateMessage(message: Message): number;
 }
-

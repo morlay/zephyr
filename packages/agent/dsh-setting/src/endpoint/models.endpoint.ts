@@ -4,7 +4,10 @@
 import type { ModelCatalog } from "@deepseek-ai/dsh-api-settings-controller/types";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "models", loadTypertRemote: () => import("@deepseek-ai/dsh-api-settings-controller/remote") })
+@RemoteGroup({
+  name: "models",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-api-settings-controller/remote"),
+})
 export class ModelsEndpoint {
   @RemoteMethod({ parameters: [] })
   catalog(): Promise<ModelCatalog> {

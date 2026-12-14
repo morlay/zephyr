@@ -14,11 +14,7 @@ import { join } from "node:path";
  * @param meta - 头信息（本 spec 只用 `cwd`）。
  * @returns 已入账的会话。
  */
-function createSession(
-  app: App,
-  id: SessionId,
-  meta?: { readonly cwd?: string },
-): Session {
+function createSession(app: App, id: SessionId, meta?: { readonly cwd?: string }): Session {
   const header = buildSessionHeader(id, meta);
   const log = checkSessionLog(header.id, header, [], SessionLogOffset(0), "detached");
   // 数据绑装配里那一份 `sessionData`（上游 0.2.3-alpha.4 起数据的第二参）：投影折叠读它的 State Map。
@@ -38,7 +34,12 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { Fs } from "@morlay/dsh-fs/contract";
 // 上游 0.2.3 把「造会话」拆成数据面三步（`SessionData` → `Session.fromData` → `enter` / `announce`），
 // `sessions.create()` 那个便捷入口没了。
-import { buildSessionHeader, checkSessionLog, SessionId, SessionLogOffset } from "@deepseek-ai/dsh-session";
+import {
+  buildSessionHeader,
+  checkSessionLog,
+  SessionId,
+  SessionLogOffset,
+} from "@deepseek-ai/dsh-session";
 import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
 import { sessionDataBindingOf } from "@morlay/dsh-session";
@@ -98,7 +99,9 @@ describe("working-directory 域", () => {
 
     const project = join(root, "project");
     // 会话身份由存储铸出（不需要造 `Session` 形状）：`meta.cwd` 就是「已提交的目录」。
-    expect(workingDirectory.get(createSession(app, SessionId("project"), { cwd: project }))).toBe(project);
+    expect(workingDirectory.get(createSession(app, SessionId("project"), { cwd: project }))).toBe(
+      project,
+    );
     expect(workingDirectory.get(createSession(app, SessionId("default")))).toBe(root);
   });
 

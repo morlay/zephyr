@@ -3,15 +3,24 @@
 
 import type { SessionProjectionCache as SessionProjectionCacheService } from "@deepseek-ai/dsh-session-projection-cache";
 import type { Config } from "@deepseek-ai/dsh-session-projection-cache";
-import type { CachedSnapshotOptions, CheckpointRows } from "@deepseek-ai/dsh-session-projection-cache/src/index.ts";
+import type {
+  CachedSnapshotOptions,
+  CheckpointRows,
+} from "@deepseek-ai/dsh-session-projection-cache/src/index.ts";
 import type { SessionHeader } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionProjectionCache" })
 export abstract class SessionProjectionCache {
   abstract readonly config: Config;
-  abstract checkpointRowsFor(...args: Parameters<SessionProjectionCacheService["checkpointRowsFor"]>): ReturnType<SessionProjectionCacheService["checkpointRowsFor"]>;
-  abstract checkpointRowsForHeader(header: SessionHeader, options?: CachedSnapshotOptions): CheckpointRows | undefined;
-  abstract write(...args: Parameters<SessionProjectionCacheService["write"]>): ReturnType<SessionProjectionCacheService["write"]>;
+  abstract checkpointRowsFor(
+    ...args: Parameters<SessionProjectionCacheService["checkpointRowsFor"]>
+  ): ReturnType<SessionProjectionCacheService["checkpointRowsFor"]>;
+  abstract checkpointRowsForHeader(
+    header: SessionHeader,
+    options?: CachedSnapshotOptions,
+  ): CheckpointRows | undefined;
+  abstract write(
+    ...args: Parameters<SessionProjectionCacheService["write"]>
+  ): ReturnType<SessionProjectionCacheService["write"]>;
 }
-

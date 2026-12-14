@@ -79,7 +79,8 @@ function commandEntryWireOf(value: unknown, index: number): CommandDescriptor {
 function commandInputOf(value: unknown, index: number): CommandInputDescriptor {
   const hint = fieldOf(value, "hint");
   const attachments = fieldOf(value, "attachments");
-  if (typeof hint !== "string") throw new Error(`commands/list 第 ${String(index)} 项的 input 缺 hint`);
+  if (typeof hint !== "string")
+    throw new Error(`commands/list 第 ${String(index)} 项的 input 缺 hint`);
   return {
     hint,
     ...(typeof attachments === "boolean" ? { attachments } : {}),
@@ -120,8 +121,6 @@ function commandResultOf(value: unknown): CommandResult {
   return {
     kind: "success",
     ...(typeof text === "string" ? { text } : {}),
-    ...(typeof sourceEventSeq === "number"
-      ? { sourceEventSeq: SessionSeq(sourceEventSeq) }
-      : {}),
+    ...(typeof sourceEventSeq === "number" ? { sourceEventSeq: SessionSeq(sourceEventSeq) } : {}),
   };
 }

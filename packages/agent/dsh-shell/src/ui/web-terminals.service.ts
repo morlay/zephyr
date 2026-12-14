@@ -22,7 +22,6 @@ function isTerminalRemote(value: unknown): value is TerminalRemote {
   return methods.length > 0 && methods.every((method) => typeof method === "function");
 }
 
-
 /**
  * `webTerminals` 的实现行（契约在 `contract/web-terminals.contract.client.ts`）。
  *

@@ -9,6 +9,9 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "chatFileMentions" })
 export abstract class ChatFileMentionsClient {
-  abstract forClosing(owner: TurnTailOwnerProps, sessionId: SessionId, getFileTriggerProps?: (path: string) => ContextMenuTriggerProps): MarkdownFileMentions | undefined;
+  abstract forClosing(
+    owner: TurnTailOwnerProps,
+    sessionId: SessionId,
+    getFileTriggerProps?: (path: string) => ContextMenuTriggerProps,
+  ): MarkdownFileMentions | undefined;
 }
-

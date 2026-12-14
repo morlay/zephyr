@@ -100,7 +100,9 @@ describe("workspaceFiles 的宿主面", { timeout: 30_000 }, () => {
     );
     expect(value, `list 失败：${JSON.stringify(value)}`).toBeDefined();
     const entries = value?.entries;
-    const names = Array.isArray(entries) ? entries.map((entry) => String(at(entry, "name"))) : undefined;
+    const names = Array.isArray(entries)
+      ? entries.map((entry) => String(at(entry, "name")))
+      : undefined;
     expect(names?.toSorted((left, right) => left.localeCompare(right))).toEqual(["a.txt", "b.md"]);
     expect(Array.isArray(entries) && entries.every((entry) => at(entry, "type") === "file")).toBe(
       true,

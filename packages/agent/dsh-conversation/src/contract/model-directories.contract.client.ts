@@ -9,4 +9,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class ModelDirectoriesClient {
   abstract directoryFor(sessionId: SessionId): ModelDirectory;
 }
-

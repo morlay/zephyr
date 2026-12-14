@@ -17,9 +17,8 @@ import { Tools } from "@morlay/dsh-agent/contract";
  * @returns 注册项表，或 `undefined`（这一位不在了）。
  */
 function registrationsOf(tools: unknown): RegistrationsHolder["registrations"] {
-  const found = typeof tools === "object" && tools !== null
-    ? Reflect.get(tools, "registrations")
-    : undefined;
+  const found =
+    typeof tools === "object" && tools !== null ? Reflect.get(tools, "registrations") : undefined;
   return isRegistrations(found) ? found : undefined;
 }
 
@@ -28,7 +27,9 @@ function registrationsOf(tools: unknown): RegistrationsHolder["registrations"] {
  * @param value - 候选值。
  * @returns 能不能当注册项表用。
  */
-function isRegistrations(value: unknown): value is NonNullable<RegistrationsHolder["registrations"]> {
+function isRegistrations(
+  value: unknown,
+): value is NonNullable<RegistrationsHolder["registrations"]> {
   return (
     typeof value === "object" &&
     value !== null &&

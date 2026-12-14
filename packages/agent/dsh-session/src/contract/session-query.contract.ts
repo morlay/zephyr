@@ -2,29 +2,84 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { SessionQueryEngine } from "@deepseek-ai/dsh-session-query";
-import type { SessionObservation, SessionObservationOptions } from "@deepseek-ai/dsh-session-query/src/observation.ts";
-import type { SessionEventReadRequest, SessionEventRecord, SessionEventResultFilter, SessionEventSearchDocument, SessionEventSearchPage, SessionEventSearchRequest, SessionEventTraceObservation, SessionEventTraceRequest, SessionEventWindow, SessionLineageTrace, SessionLogSnapshot, SessionRecord, SessionResultFilter, SessionSearchExecContext, SessionSearchHit, SessionSearchPage, SessionSearchRequest, SessionSurfaceSnapshot, SessionTitleObservation, SessionTitleObservationResult } from "@deepseek-ai/dsh-session-query/types";
+import type {
+  SessionObservation,
+  SessionObservationOptions,
+} from "@deepseek-ai/dsh-session-query/src/observation.ts";
+import type {
+  SessionEventReadRequest,
+  SessionEventRecord,
+  SessionEventResultFilter,
+  SessionEventSearchDocument,
+  SessionEventSearchPage,
+  SessionEventSearchRequest,
+  SessionEventTraceObservation,
+  SessionEventTraceRequest,
+  SessionEventWindow,
+  SessionLineageTrace,
+  SessionLogSnapshot,
+  SessionRecord,
+  SessionResultFilter,
+  SessionSearchExecContext,
+  SessionSearchHit,
+  SessionSearchPage,
+  SessionSearchRequest,
+  SessionSurfaceSnapshot,
+  SessionTitleObservation,
+  SessionTitleObservationResult,
+} from "@deepseek-ai/dsh-session-query/types";
 import type { SessionTitleSnapshot } from "@deepseek-ai/dsh-session-title/types";
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "sessionQuery" })
 export abstract class SessionQuery {
-  abstract getListMetadata(...args: Parameters<SessionQueryEngine["getListMetadata"]>): ReturnType<SessionQueryEngine["getListMetadata"]>;
-  abstract observeSession(sessionId: SessionId, options?: SessionObservationOptions): Promise<SessionObservation>;
-  abstract searchSessions(request: SessionSearchRequest, exec?: SessionSearchExecContext): Promise<SessionSearchPage<SessionSearchHit>>;
-  abstract searchEvents(request: SessionEventSearchRequest, exec?: SessionSearchExecContext): Promise<SessionEventSearchPage>;
+  abstract getListMetadata(
+    ...args: Parameters<SessionQueryEngine["getListMetadata"]>
+  ): ReturnType<SessionQueryEngine["getListMetadata"]>;
+  abstract observeSession(
+    sessionId: SessionId,
+    options?: SessionObservationOptions,
+  ): Promise<SessionObservation>;
+  abstract searchSessions(
+    request: SessionSearchRequest,
+    exec?: SessionSearchExecContext,
+  ): Promise<SessionSearchPage<SessionSearchHit>>;
+  abstract searchEvents(
+    request: SessionEventSearchRequest,
+    exec?: SessionSearchExecContext,
+  ): Promise<SessionEventSearchPage>;
   abstract listSessions(signal?: AbortSignal): Promise<SessionRecord[]>;
   abstract readSession(sessionId: SessionId): Promise<SessionLogSnapshot>;
-  abstract filterSessions(filters: readonly SessionResultFilter[], signal?: AbortSignal): Promise<SessionRecord[]>;
-  abstract readTitle(sessionId: SessionId, signal?: AbortSignal): Promise<SessionTitleSnapshot | undefined>;
-  abstract readTitleSnapshot(sessionId: SessionId, signal?: AbortSignal): Promise<SessionTitleObservation>;
-  abstract readTitleSnapshots(sessionIds: readonly SessionId[], signal?: AbortSignal): Promise<SessionTitleObservationResult[]>;
+  abstract filterSessions(
+    filters: readonly SessionResultFilter[],
+    signal?: AbortSignal,
+  ): Promise<SessionRecord[]>;
+  abstract readTitle(
+    sessionId: SessionId,
+    signal?: AbortSignal,
+  ): Promise<SessionTitleSnapshot | undefined>;
+  abstract readTitleSnapshot(
+    sessionId: SessionId,
+    signal?: AbortSignal,
+  ): Promise<SessionTitleObservation>;
+  abstract readTitleSnapshots(
+    sessionIds: readonly SessionId[],
+    signal?: AbortSignal,
+  ): Promise<SessionTitleObservationResult[]>;
   abstract listEvents(sessionId: SessionId): Promise<SessionEventRecord[]>;
-  abstract filterEvents(sessionId: SessionId, filters: readonly SessionEventResultFilter[]): Promise<SessionEventSearchDocument[]>;
+  abstract filterEvents(
+    sessionId: SessionId,
+    filters: readonly SessionEventResultFilter[],
+  ): Promise<SessionEventSearchDocument[]>;
   abstract readSurface(sessionId: SessionId): Promise<SessionSurfaceSnapshot>;
   abstract traceSession(sessionId: SessionId, signal?: AbortSignal): Promise<SessionLineageTrace>;
-  abstract traceEvent(request: SessionEventTraceRequest, signal?: AbortSignal): Promise<SessionEventTraceObservation>;
-  abstract readEvent(request: SessionEventReadRequest, signal?: AbortSignal): Promise<SessionEventWindow>;
+  abstract traceEvent(
+    request: SessionEventTraceRequest,
+    signal?: AbortSignal,
+  ): Promise<SessionEventTraceObservation>;
+  abstract readEvent(
+    request: SessionEventReadRequest,
+    signal?: AbortSignal,
+  ): Promise<SessionEventWindow>;
 }
-

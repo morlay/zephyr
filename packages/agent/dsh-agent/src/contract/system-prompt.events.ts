@@ -5,7 +5,10 @@ import type { AssembleContext, PromptPresentation } from "@deepseek-ai/dsh-syste
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `system-prompt/assemble`（@mode waterfall）。 */
-export class SystemPromptAssemble extends EventEmitter<[PromptPresentation, AssembleContext], Promise<PromptPresentation>> {
+export class SystemPromptAssemble extends EventEmitter<
+  [PromptPresentation, AssembleContext],
+  Promise<PromptPresentation>
+> {
   constructor() {
     super("system-prompt/assemble");
   }

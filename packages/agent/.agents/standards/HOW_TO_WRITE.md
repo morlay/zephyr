@@ -1,9 +1,9 @@
 # 如何写（agent 能力层）
 
-通用部分（接缝、分层、包出口、命名）在[根规范](../../../../.agents/standards/how-to-write.md)与
-[浏览器半怎么写](../../../../.agents/standards/ui-module.md)；这里只写 `packages/agent/*` 特有的约束。
+通用部分（接缝、分层、包出口、命名）在[根规范](../../../../.agents/standards/HOW_TO_WRITE.md)与
+[浏览器半怎么写](../../../../.agents/standards/UI_MODULE.md)；这里只写 `packages/agent/*` 特有的约束。
 
-## 装一条上游行：`deps` 按上游**代码**核，不按 `static inject`
+## 装一条上游行：`deps` 必须按上游**代码**核，不按 `static inject`
 
 `mount(ctx, config, deps)` 的 `deps` 键是**上游服务名**（`sessions` / `sessionQuery` / `connection` …），不给容器起别名。上游普遍会读没写进 `static inject` 的服务——`ctx.connection.fetch`、`ctx.invocation` 这类——**这类必须在 `deps` 里显式给**。
 
@@ -11,7 +11,7 @@
 
 实例与写法：`packages/agent/dsh-conversation/src/server/api-session.provide.ts` 的 `depConnection`（注释写明上游在哪读它）。
 
-## 行的两种形态，按「有没有第二个消费方」选
+## 行的两种形态：可以按「有没有第二个消费方」选
 
 | 形态                         | 何时用                                         | 代价                                                   |
 | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
@@ -22,7 +22,7 @@
 
 **本仓自己实现一项能力不是这里的形态**：这一层没有「上游没有、所以我们自己来」的入口。端口若确实是本仓实现，要能指出它在 `vendor/` 里的出处，否则它不属于这一层。
 
-## 契约成员逐条投影，并带覆盖守卫
+## 契约成员必须逐条投影，并带覆盖守卫
 
 `abstract class` 逐条声明，成员类型直接取上游实例（`abstract x(): Upstream["x"]`），文件末尾一行
 `AssertCoveredStrict<上游实例, 本契约>`——它把「上游有、契约没列」变成编译错误。上游同名符号的处置：

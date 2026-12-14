@@ -49,7 +49,9 @@ export class FileReferencesEndpointRow extends FileReferencesEndpoint {
     // wire 上是裸字符串，边界处铸一次品牌；查不到 agent 就明说，不替调用方猜。
     const agent = this.agents.get(SessionId(String(agentId)));
     if (agent === undefined)
-      throw new Error(`fileReferences/list：wire 上的 agentId 没有对应的活跃 agent：${String(agentId)}`);
+      throw new Error(
+        `fileReferences/list：wire 上的 agentId 没有对应的活跃 agent：${String(agentId)}`,
+      );
     return await this.references.remoteList(agent, query, signal);
   }
 }

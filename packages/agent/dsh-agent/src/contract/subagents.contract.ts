@@ -3,36 +3,72 @@
 
 import type { Agent, ModelSelection } from "@deepseek-ai/dsh-agent/types";
 import type { ContentBlock, MessageId } from "@deepseek-ai/dsh-llm/types";
-import type { SubagentInterruptReceipt, SubagentPromptReceipt, SubagentPromptRequest, SubagentSelectModelReceipt, SubagentSelectModelRequest } from "@deepseek-ai/dsh-subagent/src/control-types.ts";
+import type {
+  SubagentInterruptReceipt,
+  SubagentPromptReceipt,
+  SubagentPromptRequest,
+  SubagentSelectModelReceipt,
+  SubagentSelectModelRequest,
+} from "@deepseek-ai/dsh-subagent/src/control-types.ts";
 import type { SubagentDescendantListEntry } from "@deepseek-ai/dsh-subagent/src/list-children.ts";
-import type { SubagentActivation, SubagentActivationSpec, SubagentCapacity, SubagentInterruptAuthority, SubagentMemberNames, SubagentProvider, SubagentSendMessageOptions } from "@deepseek-ai/dsh-subagent/src/types.ts";
+import type {
+  SubagentActivation,
+  SubagentActivationSpec,
+  SubagentCapacity,
+  SubagentInterruptAuthority,
+  SubagentMemberNames,
+  SubagentProvider,
+  SubagentSendMessageOptions,
+} from "@deepseek-ai/dsh-subagent/src/types.ts";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "subagents" })
 export abstract class Subagents {
   abstract readonly maxActiveSubagents: number;
-  abstract resolveMaxDepth(configured?: number | 'provider-managed'): number | undefined;
-  abstract startActivation(spec: SubagentActivationSpec & {
-        readonly childId: SessionId;
-    }): Promise<SubagentActivation & {
-        readonly messageId: MessageId;
-    }>;
+  abstract resolveMaxDepth(configured?: number | "provider-managed"): number | undefined;
+  abstract startActivation(
+    spec: SubagentActivationSpec & {
+      readonly childId: SessionId;
+    },
+  ): Promise<
+    SubagentActivation & {
+      readonly messageId: MessageId;
+    }
+  >;
   abstract startActivation(spec: SubagentActivationSpec): Promise<SubagentActivation>;
   abstract rootOf(caller: Agent): Agent;
   abstract capacityOf(caller: Agent): SubagentCapacity;
   abstract namesOf(agent: Agent): SubagentMemberNames;
   abstract resolveName(caller: Agent, name: string, signal: AbortSignal): Promise<SessionId>;
   abstract waitForTreeWork(root: Agent): Promise<boolean>;
-  abstract sendMessage(sender: Agent, targetId: SessionId, content: ContentBlock[], options: SubagentSendMessageOptions): Promise<MessageId>;
+  abstract sendMessage(
+    sender: Agent,
+    targetId: SessionId,
+    content: ContentBlock[],
+    options: SubagentSendMessageOptions,
+  ): Promise<MessageId>;
   abstract interrupt(targetSessionId: SessionId, authority: SubagentInterruptAuthority): void;
-  abstract selectModel(childId: SessionId, selection: Readonly<ModelSelection>, authority: SubagentInterruptAuthority, signal: AbortSignal): Promise<ModelSelection>;
+  abstract selectModel(
+    childId: SessionId,
+    selection: Readonly<ModelSelection>,
+    authority: SubagentInterruptAuthority,
+    signal: AbortSignal,
+  ): Promise<ModelSelection>;
   abstract drainDescendants(parents: readonly Agent[]): Promise<void>;
-  abstract listDescendants(rootSessionId: SessionId, signal?: AbortSignal): Promise<SubagentDescendantListEntry[]>;
-  abstract prompt(request: SubagentPromptRequest, signal: AbortSignal): Promise<SubagentPromptReceipt>;
+  abstract listDescendants(
+    rootSessionId: SessionId,
+    signal?: AbortSignal,
+  ): Promise<SubagentDescendantListEntry[]>;
+  abstract prompt(
+    request: SubagentPromptRequest,
+    signal: AbortSignal,
+  ): Promise<SubagentPromptReceipt>;
   abstract interruptByUser(childSessionId: SessionId): SubagentInterruptReceipt;
-  abstract selectModelByUser(request: SubagentSelectModelRequest, signal: AbortSignal): Promise<SubagentSelectModelReceipt>;
+  abstract selectModelByUser(
+    request: SubagentSelectModelRequest,
+    signal: AbortSignal,
+  ): Promise<SubagentSelectModelReceipt>;
   abstract registerProvider(provider: SubagentProvider): () => void;
   abstract getProvider(name: string): SubagentProvider | undefined;
 }
-

@@ -10,6 +10,9 @@ import { Injectable } from "@morlay/zephyr";
 @Injectable({ name: "agentLoop" })
 export abstract class AgentLoop {
   abstract readonly config: Config;
-  abstract create(id: SessionId, options?: AgentOptions, meta?: Pick<SessionHeader, 'cwd'>): Promise<Agent>;
+  abstract create(
+    id: SessionId,
+    options?: AgentOptions,
+    meta?: Pick<SessionHeader, "cwd">,
+  ): Promise<Agent>;
 }
-

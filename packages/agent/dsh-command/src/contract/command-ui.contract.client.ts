@@ -2,7 +2,11 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Context as ClientContext } from "@deepseek-ai/cordis";
-import type { CommandContribution, CommandDecoration, PopupSelectController } from "@deepseek-ai/dsh-client-ui-commands/client";
+import type {
+  CommandContribution,
+  CommandDecoration,
+  PopupSelectController,
+} from "@deepseek-ai/dsh-client-ui-commands/client";
 import type { ClientSessionContext } from "@deepseek-ai/dsh-client-ui-input-trigger/client";
 import { Injectable } from "@morlay/zephyr";
 
@@ -13,4 +17,3 @@ export abstract class CommandUiClient {
   abstract dismiss(name: string): void;
   abstract popupFor(actx: ClientContext): PopupSelectController<ClientSessionContext>;
 }
-

@@ -245,7 +245,9 @@ describe("配置面", () => {
   });
   test("`replace` 后 `snapshot` 读得回，落盘是 TOML（人可读、可手改）", async () => {
     const { app, root } = await boot();
-    await app.get(SettingDefault).replace(ns("llm-deepseek"), { apiKey: "sk-1", model: "deepseek-flash" });
+    await app
+      .get(SettingDefault)
+      .replace(ns("llm-deepseek"), { apiKey: "sk-1", model: "deepseek-flash" });
 
     expect(app.get(SettingDefault).snapshot()).toEqual({
       "llm-deepseek": { apiKey: "sk-1", model: "deepseek-flash" },
@@ -368,9 +370,7 @@ describe("配置文档的落盘与重建", () => {
     { timeout: 20_000 },
     async () => {
       const { app } = await boot();
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
       const view = described.namespaces.find((entry) => entry.ns === "fake-provider");
@@ -402,9 +402,7 @@ describe("命名空间视图的用户层", () => {
       const { app } = await boot();
       await app.get(SettingDefault).replace(ns("ui-theme"), { preference: "dark" });
 
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
       const view = described.namespaces.find((entry) => entry.ns === "ui-theme");
@@ -437,9 +435,7 @@ describe("`ui-theme` 视图的默认层", () => {
     { timeout: 20_000 },
     async () => {
       const { app } = await boot();
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
 
@@ -497,9 +493,7 @@ describe("`ui-theme` 视图的默认层", () => {
       await writeFile(join(root, "settings.toml"), '[ui-theme]\npreference = "dark"\n', "utf8");
 
       const { app } = await boot(root);
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
       const view = described.namespaces.find((entry) => entry.ns === "ui-theme");
@@ -542,9 +536,7 @@ describe("上游按 `ctx.settings` 取配置面", () => {
     { timeout: 20_000 },
     async () => {
       const { app } = await boot();
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
       const names = described.namespaces.map((entry) => entry.ns);
@@ -631,9 +623,7 @@ describe("可调用的 schema（schemastery 节点）照样脱敏", () => {
 describe("视图的三层（schema 默认 → 装配层 → 用户层）", () => {
   test("装配层进 `value` 与 `base`，密钥只写不读", { timeout: 20_000 }, async () => {
     const { app } = await boot(undefined, [FakeLayeredSetting]);
-    const described = unwrap(
-      await app.get(RemoteHandlers).invoke("settings/describe", {}),
-    );
+    const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
     if (!isDescribeValue(described)) throw new Error("settings/describe 的返回值不是 describe 值");
     const view = described.namespaces.find((entry) => entry.ns === "fake-layered");
     if (view === undefined) throw new Error("settings/describe 里没有 fake-layered 的视图");
@@ -657,9 +647,7 @@ describe("视图的三层（schema 默认 → 装配层 → 用户层）", () =>
         providers: { openai: { baseURL: "https://api.openai.com/v1" } },
       });
 
-      const described = unwrap(
-        await app.get(RemoteHandlers).invoke("settings/describe", {}),
-      );
+      const described = unwrap(await app.get(RemoteHandlers).invoke("settings/describe", {}));
       if (!isDescribeValue(described))
         throw new Error("settings/describe 的返回值不是 describe 值");
       const view = described.namespaces.find((entry) => entry.ns === "fake-layered");

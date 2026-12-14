@@ -15,7 +15,11 @@ export { provideAgent } from "./agent.provide.ts";
 // 上游 agent 的**值**（宿主侧用）：`assembleContextFor`（装配上下文的纯函数）、
 // `modelSelectionProjectionDefinition`（模型选择的投影定义，是数据）与 `agentEvents`（事件表）。
 // 契约面只出类型，值在这里——契约面两端共用，一条上游值边就把上游运行时拖进浏览器半。
-export { agentEvents, assembleContextFor, modelSelectionProjectionDefinition } from "@deepseek-ai/dsh-agent";
+export {
+  agentEvents,
+  assembleContextFor,
+  modelSelectionProjectionDefinition,
+} from "@deepseek-ai/dsh-agent";
 
 // 工具面的两个**纯函数**：造工具定义（`defineTool`）与投影成模型 schema（`projectToolSchema`）。
 // `ToolCallId` 不在这里：它加载上游 llm 运行时，只出在 `./server`（见下）。

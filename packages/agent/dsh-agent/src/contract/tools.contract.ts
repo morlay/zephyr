@@ -2,16 +2,26 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ScopeKey } from "@deepseek-ai/dsh-scope";
-import type { ToolDefinition, ToolExecution, ToolGuard, ToolGuardDenial, ToolRestriction } from "@deepseek-ai/dsh-tools/src/contracts.ts";
+import type {
+  ToolDefinition,
+  ToolExecution,
+  ToolGuard,
+  ToolGuardDenial,
+  ToolRestriction,
+} from "@deepseek-ai/dsh-tools/src/contracts.ts";
 import type { ToolSource } from "@deepseek-ai/dsh-tools/src/entries.ts";
-import type { ToolBatchInput, ToolBatchResult, ToolRegistry } from "@deepseek-ai/dsh-tools/src/registry.ts";
+import type {
+  ToolBatchInput,
+  ToolBatchResult,
+  ToolRegistry,
+} from "@deepseek-ai/dsh-tools/src/registry.ts";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "tools" })
 export abstract class Tools {
   abstract readonly registrations: ToolSource;
   abstract register(tool: ToolDefinition): () => void;
-  abstract include(registry: Pick<ToolRegistry, 'get' | 'getAll'>): () => void;
+  abstract include(registry: Pick<ToolRegistry, "get" | "getAll">): () => void;
   abstract restrict(filter: ToolRestriction): () => void;
   abstract get(name: string, scope?: ScopeKey): ToolDefinition | undefined;
   abstract getAll(scope?: ScopeKey): readonly ToolDefinition[];
@@ -21,4 +31,3 @@ export abstract class Tools {
   abstract guard(guard: ToolGuard): () => void;
   abstract checkGuards(exec: ToolExecution): ToolGuardDenial | undefined;
 }
-

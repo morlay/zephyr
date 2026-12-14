@@ -253,9 +253,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
       other: "base",
     };
     const second = await boot(root, [FakeLayered]);
-    const described: unknown = await second
-      .get(RemoteHandlers)
-      .invoke("settings/describe", {});
+    const described: unknown = await second.get(RemoteHandlers).invoke("settings/describe", {});
     const view = namespaceViewOf(described, NS);
     if (view === undefined) throw new Error("settings/describe 里没有被测命名空间的视图");
 
@@ -348,9 +346,7 @@ describe("用户层只存 diff（相对装配层 base）", () => {
     // 这是上游前端最可能做的动作：读到的生效值整段抄回来提交。
     // `base` 是装配层的**原始** config（未经上游 `Config` 规范化：适配行不继承上游的 `static Config`），
     // 用户提交的也是原始值，所以两边同形；不同形的话这里会留下「看起来不等、其实等价」的残渣。
-    const described: unknown = await app
-      .get(RemoteHandlers)
-      .invoke("settings/describe", {});
+    const described: unknown = await app.get(RemoteHandlers).invoke("settings/describe", {});
     const view = namespaceViewOf(described, NS);
     if (view === undefined) throw new Error("settings/describe 里没有被测命名空间的视图");
 

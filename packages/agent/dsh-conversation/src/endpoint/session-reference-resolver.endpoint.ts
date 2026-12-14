@@ -5,10 +5,17 @@ import type { SessionReferenceMentionCandidate } from "@deepseek-ai/dsh-session-
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "sessionReferenceResolver", loadTypertRemote: () => import("@deepseek-ai/dsh-session-reference/remote") })
+@RemoteGroup({
+  name: "sessionReferenceResolver",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-session-reference/remote"),
+})
 export class SessionReferenceResolverEndpoint {
-  @RemoteMethod({ parameters: ["agentId","query"] })
-  candidates(_agentId: SessionId, _query: string, _signal?: AbortSignal): Promise<SessionReferenceMentionCandidate[]> {
+  @RemoteMethod({ parameters: ["agentId", "query"] })
+  candidates(
+    _agentId: SessionId,
+    _query: string,
+    _signal?: AbortSignal,
+  ): Promise<SessionReferenceMentionCandidate[]> {
     throw new Error("契约类未实现");
   }
 }

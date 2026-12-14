@@ -36,8 +36,7 @@ export function hasNamespaceMembers<T extends object>(
   members: readonly string[],
 ): face is T & Record<string, unknown> {
   return (
-    face !== undefined &&
-    members.every((name) => typeof Reflect.get(face, name) === "function")
+    face !== undefined && members.every((name) => typeof Reflect.get(face, name) === "function")
   );
 }
 

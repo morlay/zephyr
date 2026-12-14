@@ -107,10 +107,7 @@ describe("右栏端到端（装配级）", { timeout: 60_000 }, () => {
       const handle = await mountRightbar(sessionShellFirst);
       try {
         expect(handle.slots.entries("rightbar").length, "rightbar 座位").toBe(1);
-        expect(
-          handle.slots.entries("rightbar.session").length,
-          "rightbar.session 座位",
-        ).toBe(1);
+        expect(handle.slots.entries("rightbar.session").length, "rightbar.session 座位").toBe(1);
         await new Promise((resolve) => setTimeout(resolve, 800));
         const html = handle.container.innerHTML;
         expect(html, "root 树应渲染出来").toContain('data-slot="root"');

@@ -5,7 +5,10 @@ import type { ApprovalOutcome, ApprovalRequestEvent } from "@deepseek-ai/dsh-use
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `approval/request`（@mode waterfall）。 */
-export class ApprovalRequest extends EventEmitter<[ApprovalRequestEvent], Promise<ApprovalOutcome>> {
+export class ApprovalRequest extends EventEmitter<
+  [ApprovalRequestEvent],
+  Promise<ApprovalOutcome>
+> {
   constructor() {
     super("approval/request");
   }

@@ -22,7 +22,12 @@ import { SessionProjections } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { inject, Injectable, type App } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import {
+  AppEnv,
+  RemoteHandlers,
+  RemoteHandlersDefault,
+  provideRemoteGroups,
+} from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport, emptyStream } from "@morlay/zephyr-app/testing";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/dsh-conversation/testing";
 import { SessionController } from "@morlay/dsh-conversation/ui";

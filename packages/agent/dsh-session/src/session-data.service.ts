@@ -46,7 +46,9 @@ export type SessionDataBinding = ConstructorParameters<typeof ReadonlyArraySessi
  */
 export function sessionDataBindingOf(service: SessionData): SessionDataBinding {
   if (service instanceof UpstreamSessionDataService) return service;
-  throw new TypeError("[dsh-session] 契约 sessionData 的值不是上游 SessionDataService 实例：数据面不能绑它");
+  throw new TypeError(
+    "[dsh-session] 契约 sessionData 的值不是上游 SessionDataService 实例：数据面不能绑它",
+  );
 }
 
 /**
@@ -85,7 +87,9 @@ function upstreamContextOf(value: object): Context {
  * @returns 能不能当 `Context` 看。
  */
 function isCordisContextLike(value: object): value is Context {
-  return ["get", "provide", "effect"].every((name) => typeof Reflect.get(value, name) === "function");
+  return ["get", "provide", "effect"].every(
+    (name) => typeof Reflect.get(value, name) === "function",
+  );
 }
 
 /** 分离会话绑定的数据面服务：见 {@link detachedSessionDataBinding}。 */

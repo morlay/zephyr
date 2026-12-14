@@ -14,7 +14,10 @@ import { provideSubprocess } from "../subprocess.provide.ts";
 
 /** 起本域的装配。 */
 async function boot(): Promise<App> {
-  const app = await bootstrapApplication({ providers: [...provideSubprocess()], timeoutMs: 20_000 });
+  const app = await bootstrapApplication({
+    providers: [...provideSubprocess()],
+    timeoutMs: 20_000,
+  });
   onTestFinished(() => app.dispose().catch(() => {}));
   return app;
 }

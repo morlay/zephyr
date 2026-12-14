@@ -6,9 +6,8 @@
 
 - 导出：`Sandbox` / `SandboxPolicy` 契约与五个行（提供者、策略、bash、fs、观察策略）。
 - 装配：`provideSandbox` 与 `provideFsTools`（包根）。
-- `SandboxPolicy.workspaceRoot`（`workspace-write` 的兜底根）不给时取 `AppEnv.defaultWorkingDirectory`：
-  环境事实只有一个来源，装配面要另给值就 `configure(SandboxPolicyDefault, { workspaceRoot })`。
+- `SandboxPolicy.workspaceRoot`（`workspace-write` 的兜底根）不给时取 `AppEnv.defaultWorkingDirectory`；要另给值就 `configure(SandboxPolicyDefault, { workspaceRoot })`。
 
-## 设计
+## 维护
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。

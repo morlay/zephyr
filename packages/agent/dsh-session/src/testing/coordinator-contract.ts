@@ -76,8 +76,16 @@ function createSession(
   options: CreateSessionOptions = {},
 ): Session {
   const header = buildSessionHeader(id, options.meta);
-  const log = checkSessionLog(header.id, header, options.seed, options.inheritedEventCount, "detached");
-  const session = Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), { mode: "create" });
+  const log = checkSessionLog(
+    header.id,
+    header,
+    options.seed,
+    options.inheritedEventCount,
+    "detached",
+  );
+  const session = Session.fromData(new ArraySessionData(log, detachedSessionDataBinding()), {
+    mode: "create",
+  });
   sessions.enter(session);
   sessions.announce(session);
   return session;
@@ -147,7 +155,9 @@ function messageIdOf(id: string): UserMessageData["id"] {
  * @returns 能不能当协调器 ctx 用。
  */
 function isCoordinatorContext(value: unknown): value is CoordinatorContext {
-  return typeof value === "object" && value !== null && Reflect.get(value, "sessions") !== undefined;
+  return (
+    typeof value === "object" && value !== null && Reflect.get(value, "sessions") !== undefined
+  );
 }
 
 /**
@@ -179,7 +189,8 @@ function overwriteFirstTextOf(data: unknown, text: string): void {
  * @throws 数据里没有文本块。
  */
 function firstTextBlockOf(data: unknown): { text: string } {
-  const content = typeof data === "object" && data !== null ? Reflect.get(data, "content") : undefined;
+  const content =
+    typeof data === "object" && data !== null ? Reflect.get(data, "content") : undefined;
   if (!Array.isArray(content)) throw new TypeError("[session/testing] 消息数据没有 content");
   const block = content.find(
     (item: unknown) =>
@@ -232,7 +243,11 @@ function disposableOf(value: { dispose(): Promise<void> }): { dispose(): Promise
  * @returns 能不能卸载。
  */
 function isDisposable(value: unknown): value is { dispose(): Promise<void> } {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "dispose") === "function";
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof Reflect.get(value, "dispose") === "function"
+  );
 }
 
 // 夹具里的一条用户消息：`id` 是品牌字符串，这里在边界铸一次（不引 llm 的工厂，
@@ -387,7 +402,10 @@ export function runCoordinatorContract(
       try {
         const seed = oneTurnLog();
 
-        const forked = createSession(ctx.sessions, SessionId("forked"), { seed, meta: { cwd: WORK } });
+        const forked = createSession(ctx.sessions, SessionId("forked"), {
+          seed,
+          meta: { cwd: WORK },
+        });
         await ctx.sessions.flush(forked);
         const loaded = await readAll(ctx, SessionId("forked"));
 
@@ -440,7 +458,9 @@ export function runCoordinatorContract(
       const fix = await makeFixture();
       const ctx = coordinatorContextOf(fix.createCtx());
 
-      const session = createSession(ctx.sessions, SessionId("pre-existing"), { meta: { cwd: WORK } });
+      const session = createSession(ctx.sessions, SessionId("pre-existing"), {
+        meta: { cwd: WORK },
+      });
       session.append("turn/start", { turn: 1 });
       session.append("user/message", userMessageOf("pre-existing-user", "hi"), {
         surfaceOp: "append",
@@ -506,7 +526,9 @@ export function runCoordinatorContract(
             await ctx.plugin(
               Object.assign(
                 (inner: CoordinatorContext) => {
-                  second = createSession(inner.sessions, SessionId("collide"), { meta: { cwd: "/other" } });
+                  second = createSession(inner.sessions, SessionId("collide"), {
+                    meta: { cwd: "/other" },
+                  });
                 },
                 { inject: ["sessions"] },
               ),
@@ -530,7 +552,9 @@ export function runCoordinatorContract(
         const firstFiber = await ctx.plugin(
           Object.assign(
             (inner: CoordinatorContext) => {
-              firstSession = createSession(inner.sessions, SessionId("abandoned"), { meta: { cwd: WORK } });
+              firstSession = createSession(inner.sessions, SessionId("abandoned"), {
+                meta: { cwd: WORK },
+              });
             },
             { inject: ["sessions"] },
           ),

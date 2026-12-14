@@ -16,6 +16,6 @@ import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 - `maxBytes` 是上游必填项，本行固定给 64 KiB。
 - 没有自有契约面：消费方是上游 `systemPrompt` 一侧，本仓没有按令牌注入它的地方。
 
-## 设计
+## 维护
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。

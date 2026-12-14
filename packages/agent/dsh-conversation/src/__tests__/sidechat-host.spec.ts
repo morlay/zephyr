@@ -74,9 +74,9 @@ describe("sidechat 的宿主半", { timeout: 180_000 }, () => {
     expect(callableMethodsOf(host.app.ctx.get("sidechat")), "`ctx.sidechat` 必须有人发布").toEqual([
       ...METHODS,
     ]);
-    expect(callableMethodsOf(host.app.tryGet(Sidechat)), "`Sidechat` 令牌要由上游实例兑现").toEqual([
-      ...METHODS,
-    ]);
+    expect(callableMethodsOf(host.app.tryGet(Sidechat)), "`Sidechat` 令牌要由上游实例兑现").toEqual(
+      [...METHODS],
+    );
   });
 
   test("两个端点都调到上游实现（不是「没人认领」）", async ({ appEnv }) => {
@@ -92,7 +92,7 @@ describe("sidechat 的宿主半", { timeout: 180_000 }, () => {
       // 上游 `fork.ts` / `archive.ts` 对不存在的源会话回 `RemoteError('session/not-found', …)`：
       // 看到这句就等于「认领 → 分派 → 上游实现」整条链通了。
       expect(message, `\`sidechat/${method}\` 要走到上游的会话查询`).toContain(
-        "session \"no-such-sidechat-source\" not found",
+        'session "no-such-sidechat-source" not found',
       );
     }
   });

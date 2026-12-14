@@ -4,9 +4,12 @@
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "agentTeams", loadTypertRemote: () => import("@deepseek-ai/dsh-agent-team/remote") })
+@RemoteGroup({
+  name: "agentTeams",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-agent-team/remote"),
+})
 export class AgentTeamsEndpoint {
-  @RemoteMethod({ parameters: ["agentId","enabled"] })
+  @RemoteMethod({ parameters: ["agentId", "enabled"] })
   setEnabled(_agentId: SessionId, _enabled: boolean, _signal?: AbortSignal): Promise<void> {
     throw new Error("契约类未实现");
   }

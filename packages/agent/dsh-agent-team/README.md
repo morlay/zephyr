@@ -3,33 +3,42 @@
 Agent Teams 的宿主行与工具集：接管上游 `TeamService`（服务名 `agentTeams`）与它那套团队工具，让 Lead 能派发队友、
 共享任务板并等待结果。
 
-## 用法
+## 安装
 
-```ts
-import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
-
-...provideAgentTeam(),
+```sh
+pnpm add @morlay/dsh-agent-team
 ```
 
-`provideAgentTeam()` 的清单两行（顺序即清单内顺序）：
+## 快速上手
 
-| 行                   | 上游                               | 做什么                                                                                                                                                                                   |
-| -------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TeamServiceDefault` | `@deepseek-ai/dsh-agent-team`      | 团队服务（成员、任务板、消息）                                                                                                                                                           |
-| `ToolAgentTeam`      | `@deepseek-ai/dsh-tool-agent-team` | 模型面那套工具：`send_message` / `list_agents` / `wait_agent` / `interrupt_agent` / `team_task_*`；派生队友用上游 `subagent` / `subagent_fork`（`spawn_teammate` 在 v0.2.1-rc.2 已移除） |
+```ts
+import { bootstrapApplication } from "@morlay/zephyr";
+import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
 
-## 依赖
+await bootstrapApplication({ providers: [...provideAgentTeam()] });
+```
 
-服务行的 `deps`：`Agents` / `Sessions` / `SessionPersistence` / `SessionProjections` / `Subagents`（契约都走各自的
-`/contract` 面）。
+`provideAgentTeam()` 给两行：`TeamServiceDefault`（团队服务：成员、任务板、消息）与 `ToolAgentTeam`（模型面那套工具）。
 
-工具行按「这个 agent 是不是 Team 成员」在 `agent/created` 上装工具：**没加入团队的会话不会有团队工具**；
-上游普通 `subagent` / `subagent_fork` 本包不动（上游那套 profile 会禁掉它们，本包不禁）。
+## 配置
 
-## 出口
+- **团队工具按成员身份装** _自动_：工具行在 `agent/created` 上判「这个 agent 是不是 Team 成员」，没加入团队的会话不会有团队工具。
+- **普通子代理不动**：上游 `subagent` / `subagent_fork` 本包不禁。
+- **依赖** _按名字给_：服务行要 `Agents` / `Sessions` / `SessionPersistence` / `SessionProjections` / `Subagents`。
 
-`.`：`ToolAgentTeam`；`./server`：`TeamServiceDefault` / `provideAgentTeam`；`./ui`：Agent Teams 的浏览器行。本包不拥有装配清单与行间取舍。
+## 对外入口
 
-## 设计
+1. `./server`：`provideAgentTeam()` 与 `TeamServiceDefault`。
+2. `.`（包根）：工具行 `ToolAgentTeam`。
+3. `./ui`：Agent Teams 的浏览器行；`./contract` / `./endpoint`：契约与端点契约（`AgentTeams` / `AgentTeamsEndpoint`）。
+4. 端点组：`agentTeams`。
+5. 模型面工具：`send_message` / `list_agents` / `wait_agent` / `interrupt_agent` / `team_task_*`；派生队友用上游 `subagent` / `subagent_fork`。
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

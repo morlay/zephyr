@@ -22,7 +22,11 @@ import {
   Slots,
 } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
-import { ConversationClient, SessionController, UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
+import {
+  ConversationClient,
+  SessionController,
+  UiWorkspaceClient,
+} from "@morlay/dsh-conversation/contract";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiConversation } from "../conversation/conversation.token.ts";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
@@ -149,10 +153,14 @@ describe("旁支会话（/side）的浏览器半", { timeout: 60_000 }, () => {
       const remote: unknown = app.get(RemoteClient);
       const face: unknown = propertyOf(remote, "sidechat");
       expect(face, "remote.sidechat 整个名字都没登记（$mount 没挂上）").toBeDefined();
-      expect(typeof propertyOf(face, "fork"), "remote.sidechat.fork 不是函数：/side 敲下去就是 TypeError").toBe(
-        "function",
-      );
-      expect(typeof propertyOf(face, "archiveUnused"), "remote.sidechat.archiveUnused 不是函数").toBe("function");
+      expect(
+        typeof propertyOf(face, "fork"),
+        "remote.sidechat.fork 不是函数：/side 敲下去就是 TypeError",
+      ).toBe("function");
+      expect(
+        typeof propertyOf(face, "archiveUnused"),
+        "remote.sidechat.archiveUnused 不是函数",
+      ).toBe("function");
     } finally {
       await app.dispose();
     }
@@ -161,7 +169,10 @@ describe("旁支会话（/side）的浏览器半", { timeout: 60_000 }, () => {
   // 装第二次能成，就是第一次真的撤销干净了（tab 类型 id 撞车会在第二次装配时抛）。
   test("装卸两轮：第二次装配仍成功", async () => {
     const first = await mount();
-    const kinds = first.app.get(SidebarRightTabs).entries().map((tab) => tab.kind);
+    const kinds = first.app
+      .get(SidebarRightTabs)
+      .entries()
+      .map((tab) => tab.kind);
     expect(kinds, "第一次就没装出 sidechat").toContain("sidechat");
     await first.app.dispose();
     const second = await mount();

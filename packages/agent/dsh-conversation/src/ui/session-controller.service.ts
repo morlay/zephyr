@@ -391,4 +391,3 @@ function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknow
   }
   return opened;
 }
-

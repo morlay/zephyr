@@ -15,5 +15,4 @@ import { remoteClientOf } from "@morlay/zephyr-app/contract";
 import { FileReferencesEndpoint } from "@morlay/dsh-conversation/endpoint";
 
 /** `remote.fileReferences` 的客户端契约实例。 */
-export class FileReferencesEndpointClient extends remoteClientOf(FileReferencesEndpoint) {
-}
+export class FileReferencesEndpointClient extends remoteClientOf(FileReferencesEndpoint) {}

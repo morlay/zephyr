@@ -2,7 +2,12 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { PresetSpec } from "@deepseek-ai/dsh-permission-presets/src/index.ts";
-import type { PermissionCatalog, PermissionPresetSetRequest, PermissionSelection, PresetOption } from "@deepseek-ai/dsh-permission-presets/types";
+import type {
+  PermissionCatalog,
+  PermissionPresetSetRequest,
+  PermissionSelection,
+  PresetOption,
+} from "@deepseek-ai/dsh-permission-presets/types";
 import type { Session } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -18,4 +23,3 @@ export abstract class PermissionPresets {
   abstract optionOf(name: string): PresetOption;
   abstract set(session: Session, name: string): void;
 }
-

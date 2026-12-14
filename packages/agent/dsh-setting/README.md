@@ -1,64 +1,46 @@
 # @morlay/dsh-setting
 
-设置文档（`settings.toml`）的数据面：读写服务、设置项声明模板与 `settings/*` 端点。
-设置机制（schema 注册表与配置文档）在 `@morlay/zephyr-app`；各域自己注册自己的设置项。
+设置文档 `<dataDir>/settings.toml` 的数据面：读写服务、设置项声明模板，以及 `settings/*` / `credentials/*` / `models/*`
+三组端点。设置机制（schema 注册表、配置文档）在 `@morlay/zephyr-app`；本包不装任何 LLM provider。
 
-## 用法
+## 安装
 
-- 导出：`SettingDeclaration` / `settingRow`（设置项声明与挂载模板）与 `SettingDefault`（`Settings` 服务的默认实现）、`diffTree` / `mergeTree`（用户层与下沿互逆的一对）。两份契约都在 `@morlay/zephyr-app`：投影面 `Settings`（生成物，上游 `SettingsForms` 的 8 个成员）与本仓另立的整份文档读口 `SettingDocumentSource`（`snapshot()`，由本包的 `SettingDocumentDefault` 桥接同一份文档）。`./contract` 整份转出那一面。
-- 装配函数：`provideSetting()`（`./server`）；`settings/*` 与 `models/*` 的两端形状（组名、deps 键、方法名）都在 `./endpoint`。
-  这两组的宿主行都在同一个装配函数里：`ModelsEndpointRow`（组名 `models`）读契约 `modelController`，
-  而 `modelController` 的承载者是上游控制器装成的那一行 `ModelControllerRow`（`src/model-controller.service.ts`，
-  按名字取 agent 域的 `llm` / `agentDefaultModel` 两份面）——装配面不用再单独装它。
-- 本包**不装任何 LLM provider**：那是 agent 域的装配。本包也不拥有装配清单。
+```sh
+pnpm add @morlay/dsh-setting
+```
 
-## 设置视图的三层（schema 默认 → 装配层 → 用户层）
+## 快速上手
 
-`settings/describe` 的一个命名空间视图有四个数据位，各有各的语义：
+```ts
+import { bootstrapApplication } from "@morlay/zephyr";
+import { provideSetting } from "@morlay/dsh-setting/server";
 
-| 位        | 是什么                                                                                                         |
-| --------- | -------------------------------------------------------------------------------------------------------------- |
-| `value`   | 生效值：schema 默认值 ⊕ **装配层**（行 config）⊕ 用户层                                                        |
-| `base`    | 装配层：`configure(实现类, patch)` 给的那一份（`@Setting` 的 `settingRow` 在 `onInit` 注册 schema 时一并交出） |
-| `user`    | 只有用户自己写过的层；没写过就没有这个键                                                                       |
-| `secrets` | schema 声明为 `role('secret')` 的每个位置与「有没有值」；三层里的密钥值都已被抹掉                              |
+await bootstrapApplication({ providers: [...provideSetting()] });
+```
 
-`base` 这一层不能省：模型页按 `value` 的 `settingsPath` 判「这个 provider 配没配」，缺了它，装配里配好的
-provider（如 `llm-pi-ai` 的路由）在设置页永远是「未配置」、只能从「添加」里重配一份。
+`models/*` 那一组要 agent 域的 `llm` / `agentDefaultModel` 先就位，所以 `provideSetting()` 排在它们之后。
 
-密钥**只写不读**：`value` / `base` / `user` 都按活的 schemastery 走一遍 `redactSecrets`
-（上游 `@deepseek-ai/dsh-settings` 的实现），读回的树里没有密钥值，UI 靠 `secrets` 渲染「已设置 / 未设置」。
-写回走 `settings/mutate` 的路径操作（在内存的完整文档上改），不会被抹掉的空值覆盖。
+## 配置
 
-## 落盘载体：`<dataDir>/settings.toml`
+- **`<dataDir>/settings.toml`** _TOML_：唯一落盘载体，一个命名空间一节；用户层只存相对默认值的差异，减到空就把这一节删掉。
+- **命名空间的四个数据位**：`value`（生效值 = schema 默认 ⊕ 装配层 ⊕ 用户层）、`base`（装配层给的默认）、`user`（用户写过的层，没写过就没有这个键）、`secrets`（密钥位置与「有没有值」）。
+- **密钥只写不读**：`value` / `base` / `user` 都过一遍 `redactSecrets`，界面靠 `secrets` 显示「已设置 / 未设置」。
+- **`null` 与多行字符串** _编码_：`null` 写成哨兵表 `{ "$zephyr:null" = true }`，读回还原成 `null`；含换行的字符串写成多行 `"""…"""`。
+- **坏文件不挡启动**：解析失败退到空文档并往 stderr 打一条；旧的 `settings.json` 不读、不迁、不删。
+- **数组字段整体替换**：`models` 这类数组不做元素级合并，落盘就是整表。
 
-编码全部走 `@morlay/zephyr-app` 的 `parseToml` / `stringifyToml`（本包**不持有第二份** TOML 规则）：
+## 对外入口
 
-- **`null`** 编码成哨兵表 `{ "$zephyr:null" = true }`，读回还原成 `null`。不这么做就会静默丢掉
-  `reasoningEfforts.off: null` 这一档（上游语义是「这一档合法，wire 拼写为空」）——那是行为变化，不是格式变化。
-- **含换行的字符串**写成多行 `"""…"""`，读回逐字不变（单行转义本来就无损，多行只为人能读、能手改）。
-- **坏文件故意吞**：解析失败退到空文档、照常启动，并把原始错误打到 stderr。这条与 `configurable-sandbox`、
-  `session-mode` 的既有口径是同一条——配置读不懂时让人起不来，比退到默认更糟。
-- **旧 `settings.json` 不迁、不读、不删**：那是用户本地数据，我们只认 toml。
+1. `.`（包根）：服务实现（`SettingDefault` / `SettingDocumentDefault` / `ModelControllerRow` / `SettingLoader`）、读写原语（`effectiveValueOf` / `setPath`）、声明模板（`SettingDeclaration` / `settingRow`）。
+2. `./server`：装配函数 `provideSetting()` 与 `models` 组的宿主行 `ModelsEndpointRow`。
+3. `./endpoint`：三组端点的形状——`settings` / `credentials` / `models`。
+4. `./contract`：契约面（`Settings` 投影面与整份文档读口 `SettingDocumentSource`）。
 
-## 用户层只存 diff
+## 兼容性与要求
 
-`SettingDocumentSource.snapshot()` 与落盘的那份文档里，每个命名空间只有**相对 `schema 默认 ⊕ 装配层 base` 的差异**，不是整份生效值。
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）；TOML 的编码规则来自 `@morlay/zephyr-app` 的 `parseToml` / `stringifyToml`，本包不带第二份。
 
-- **写**：`update` / `replace` / `mutate` 交进来的都是整段生效值，落盘前减掉下沿（`SettingDefault` 的 `storedSection`）。
-  减到空 ⇒ 把该命名空间从文档里删掉，不留 `{}`（上游 `removable` / `draft.user` 按「有没有这个键」判断）。
-- **读**：`value = schema 默认 ⊕ base ⊕ user`。用户没碰过的字段跟着装配层走——装配层之后改内置定义（provider 路由、schema 默认值），
-  重读拿到的就是新定义，不会被用户层里一份等值副本压住。
-- **运行期**：`settingRow` 用 `mergeTree` 把用户层合进行 config（不是浅合并）。浅合并会把 `providers` 这类整段换掉，
-  装配层配好、用户没碰过的 provider 就从运行期消失。
+## 链接
 
-**数组字段没有 diff**：`mergeTree` 对数组整体替换、不做元素合并，所以数组只能整表进用户层
-（装配层 `models = [a, b]`、用户删掉 `b` ⇒ 落盘是 `models = [a]` 的整表）。装配层之后再改这张表里的其它元素会被
-这份副本压住——这是 `mergeTree` 既有语义的直接后果，不是缺陷：「装配层改定义、用户层跟着变」只对对象字段成立。
-
-## 设计
-
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
-为什么视图要带装配层与密钥脱敏，见[设置视图的 base 层](../.agents/designs/20261122-设置视图带装配层与密钥脱敏.md)。
-为什么用户层只存 diff、数组字段的边界在哪，见[用户层只存 diff](../.agents/designs/20261127-用户层只存diff.md)。
-为什么 `null` 要用哨兵表编码，见框架层的[TOML 的 null 用哨兵表编码](../../zephyr/zephyr-app/.agents/adrs/20261203-TOML的null用哨兵表编码.md)。
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

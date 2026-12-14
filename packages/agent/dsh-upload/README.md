@@ -2,17 +2,40 @@
 
 浏览器文件上传的宿主面：上游 `FileUploads`（`fileUploads` 服务）的适配行。
 
-## 用法
+## 安装
 
-- 导出：`FileUploads` 契约（`./contract`：`registerAgentResolver` / `upload` / `uploadStream` / `uploadImageStream` / `resolve` /
-  `bindPrompt` / `retirePrompt`）与行 `FileUploadStoreDefault`（包根）；浏览器半的契约是 `FileUploadClient`
-  （`./contract`，服务名 `fileUpload`），上行是 `./ui` 的 `FileUploadRuntime`。
-- 装配函数：`provideUpload()`（`./server`）。行的 `deps`：`Agents`（`@morlay/dsh-agent/contract`）/ `Attachments`
-  （`@morlay/dsh-attachment/contract`）/ `Commands`（`@morlay/dsh-command/contract`）/ `Connection`（`@morlay/zephyr-app`）。
-- 本包不拥有装配清单，也不登记谁消费这一行（上层装配面负责）。
+```sh
+pnpm add @morlay/dsh-upload
+```
 
-## 设计
+## 快速上手
 
-上游 `FileUploads` 已经是完整服务（HTTP 上传路由、命令回执解析器、会话事件观察都在它自己的构造里），本包只做行，不重新实现。契约面的语义照上游：解析器是**单槽**，重复登记直接抛错。
+```ts
+import { bootstrapApplication } from "@morlay/zephyr";
+import { provideUpload } from "@morlay/dsh-upload/server";
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+await bootstrapApplication({ providers: [...provideUpload()] });
+```
+
+## 配置
+
+- **无用户向配置**：上传路由、命令回执解析器与会话事件观察都在上游 `FileUploads` 的构造里，本包只装行。
+- **解析器是单槽** _上游语义_：同一份解析器重复登记直接抛错。
+- **依赖** _按名字给_：`Agents` / `Attachments` / `Commands` / `Connection`，装配面把这些域排在前面。
+
+## 对外入口
+
+1. `./server`：装配函数 `provideUpload()`。
+2. `.`（包根）：宿主行 `FileUploadStoreDefault`（浏览器半不许引包根）。
+3. `./contract`：`FileUploads` 契约（`registerAgentResolver` / `upload` / `uploadStream` / `uploadImageStream` / `resolve` / `bindPrompt` / `retirePrompt`）与浏览器半的 `FileUploadClient`。
+4. `./ui`：浏览器半装配函数 `provideFileUploadUi()` 与上传运行时 `FileUploadRuntime`。
+5. 端点组：`fileUploads`。
+
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

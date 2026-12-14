@@ -69,7 +69,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @throws 上游没有 `Config` / 它的产物形状不对。
  */
 function configOf(input: Record<string, unknown>): McpClientPlugin.Config {
-  const normalize = typeof McpClientPlugin.Config === "function" ? McpClientPlugin.Config : undefined;
+  const normalize =
+    typeof McpClientPlugin.Config === "function" ? McpClientPlugin.Config : undefined;
   if (normalize === undefined) throw new TypeError("[mcp-client] 上游没有 Config");
   const normalized = Reflect.apply(normalize, McpClientPlugin, [input]);
   if (!isPluginConfig(normalized)) throw new TypeError("[mcp-client] 上游 Config 的产物形状不对");
@@ -97,7 +98,9 @@ function isPluginConfig(value: unknown): value is McpClientPlugin.Config {
  * @returns 能不能当上游行用。
  */
 function isUpstreamRow(value: unknown): value is UpstreamRow {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "mount") === "function";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "mount") === "function"
+  );
 }
 
 /**

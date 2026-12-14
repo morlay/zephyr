@@ -5,10 +5,17 @@ import type { FileReferenceCandidate } from "@deepseek-ai/dsh-file-reference/typ
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
-@RemoteGroup({ name: "fileReferences", loadTypertRemote: () => import("@deepseek-ai/dsh-file-reference/remote") })
+@RemoteGroup({
+  name: "fileReferences",
+  loadTypertRemote: () => import("@deepseek-ai/dsh-file-reference/remote"),
+})
 export class FileReferencesEndpoint {
-  @RemoteMethod({ parameters: ["agentId","query"] })
-  list(_agentId: SessionId, _query: string, _signal?: AbortSignal): Promise<FileReferenceCandidate[]> {
+  @RemoteMethod({ parameters: ["agentId", "query"] })
+  list(
+    _agentId: SessionId,
+    _query: string,
+    _signal?: AbortSignal,
+  ): Promise<FileReferenceCandidate[]> {
     throw new Error("契约类未实现");
   }
 }

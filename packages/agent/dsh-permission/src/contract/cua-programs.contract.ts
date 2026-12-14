@@ -11,4 +11,3 @@ export abstract class CuaPrograms {
   abstract releaseInputs(agent: Agent): Promise<void>;
   abstract screenshotRequestTarget(image: ImageAttachmentRef): ImageRequestTarget | undefined;
 }
-

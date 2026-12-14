@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "上下文压缩：判定何时压、压成什么形状，并附 `/compact` 命令入口。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-compaction"
+  },
   "files": [
     "dist",
     "src",
@@ -52,10 +57,5 @@
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-compaction"
   }
 }

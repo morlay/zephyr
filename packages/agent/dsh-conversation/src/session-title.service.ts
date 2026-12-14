@@ -1,7 +1,10 @@
 import { Agents } from "@morlay/dsh-agent/contract";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionProjections } from "@morlay/dsh-session/contract";
-import { SessionTitleService, type Config as SessionTitleConfig } from "@deepseek-ai/dsh-session-title";
+import {
+  SessionTitleService,
+  type Config as SessionTitleConfig,
+} from "@deepseek-ai/dsh-session-title";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionTitle } from "@morlay/dsh-conversation/contract";
@@ -29,7 +32,9 @@ export class SessionTitleDefault extends fromCordis(SessionTitle, SessionTitleSe
    * 先并上默认值，再让上游规范化——`as` 一个类型不合的对象过去，症状是上游构造里读到 `undefined`。
    */
   private get rowOptions(): SessionTitleConfig {
-    return SessionTitleService.Config(Object.assign({}, DEFAULT_CONFIG, plainRecordOf(this.rowConfig)));
+    return SessionTitleService.Config(
+      Object.assign({}, DEFAULT_CONFIG, plainRecordOf(this.rowConfig)),
+    );
   }
 
   override async onInit(ctx: Context): Promise<void> {

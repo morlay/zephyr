@@ -81,7 +81,7 @@ async function boot(appEnv: AppEnvFixture): Promise<{ app: App; connection: Fake
       FakeAgentDirectory,
       // 真附件存储：内容寻址落盘到**本用例**的数据根（`appEnv.values.dataDir` 就是那份临时目录）。
       // 以前这里是替身：`saveFile`/`readImage` 全抛、`fileHostPath` 恒 `undefined`——
-      // 上传这条链在这个包里一次都没碰过磁盘（判据见 `.agents/standards/how-to-verify.md`）。
+      // 上传这条链在这个包里一次都没碰过磁盘（判据见 `.agents/standards/HOW_TO_VERIFY.md`）。
       ...provideAttachment(configure(AttachmentStoreDefault, { dshHome: appEnv.values.dataDir })),
       FakeConnectionHost,
       CommandRegistryDefault,

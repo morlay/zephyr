@@ -14,17 +14,15 @@ import { ToolExecutorNative } from "./tool-executor.service.ts";
  * 本部署选 PTC 时用 `provideAgentLoop(without(ToolExecutorNative))` 剔掉这一条。
  * @returns `(...features) => 条目清单`。
  */
-export const provideAgentLoop = provide(
-  [
-    // 上游 0.3.0 删掉了循环的声明式 `agents` 配置（`Config.agents?: never`）：这里只装循环本体，
-    // 建 agent 一律走 `ctx.agents`（见 `agent-creation-registry` / `declarative-agent-config` 两份升级指南）。
-    AgentLoopDefault,
-    // 会话事件补发到 agent scope：上游的「注入不重发」判据靠它（见该文件头）。
-    AgentSessionEvents,
-    ToolExecutorNative,
-    ...provideSessionCheckpointPolicy(),
-    ...provideToolOutput(),
-    ...provideToolPolicy(),
-    ...provideSubagent(),
-  ],
-);
+export const provideAgentLoop = provide([
+  // 上游 0.3.0 删掉了循环的声明式 `agents` 配置（`Config.agents?: never`）：这里只装循环本体，
+  // 建 agent 一律走 `ctx.agents`（见 `agent-creation-registry` / `declarative-agent-config` 两份升级指南）。
+  AgentLoopDefault,
+  // 会话事件补发到 agent scope：上游的「注入不重发」判据靠它（见该文件头）。
+  AgentSessionEvents,
+  ToolExecutorNative,
+  ...provideSessionCheckpointPolicy(),
+  ...provideToolOutput(),
+  ...provideToolPolicy(),
+  ...provideSubagent(),
+]);

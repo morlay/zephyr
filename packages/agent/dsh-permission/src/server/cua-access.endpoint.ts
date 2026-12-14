@@ -136,7 +136,10 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
    * @param id - 应用 id。
    * @returns 原生 PNG 的 data URL；没有判定、判定里没记目标、或目标已不存在时是 `null`。
    */
-  override async sessionAppIcon(sessionId: SessionId, id: CuaApplicationId): Promise<string | null> {
+  override async sessionAppIcon(
+    sessionId: SessionId,
+    id: CuaApplicationId,
+  ): Promise<string | null> {
     return await this.face().sessionAppIcon(SessionId(sessionId), id);
   }
 
@@ -166,7 +169,10 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
    * 系统输入拦截的当前配置。
    * @returns 拦截状态与能不能改。
    */
-  override async systemInputConfiguration(): Promise<{ blocked: boolean | null; writable: boolean }> {
+  override async systemInputConfiguration(): Promise<{
+    blocked: boolean | null;
+    writable: boolean;
+  }> {
     return this.face().systemInputConfiguration();
   }
 

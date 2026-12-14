@@ -76,8 +76,14 @@ describe("交付物域", { timeout: 180_000 }, () => {
 
     // 装配**只有一处**：本包浏览器半的整装入口（`provideConversationUi()`）内部组合它，
     // 装配面不再按行拼——apps 的清单里只能看到那个入口，看不到交付物这一行。
-    const entry = await readFile(join(import.meta.dirname, "../ui/conversation-ui.provide.ts"), "utf8");
-    expect(entry.match(/\.\.\.provideDeliverablesUi\(\)/g) ?? [], "整装入口组合交付物的行，恰好一次").toHaveLength(1);
+    const entry = await readFile(
+      join(import.meta.dirname, "../ui/conversation-ui.provide.ts"),
+      "utf8",
+    );
+    expect(
+      entry.match(/\.\.\.provideDeliverablesUi\(\)/g) ?? [],
+      "整装入口组合交付物的行，恰好一次",
+    ).toHaveLength(1);
     // 读的是 apps 的**清单实现文件**（`client/index.ts` 只是 barrel）——判的是装配面的**文本**，
     // 包内不 import apps 的任何东西。
     const assembly = await readFile(

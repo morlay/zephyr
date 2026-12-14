@@ -8,10 +8,7 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 
 @Injectable()
-export class DirectoryPickerNative extends fromCordis(
-  DirectoryPicker,
-  NativeDirectoryPicker,
-) {
+export class DirectoryPickerNative extends fromCordis(DirectoryPicker, NativeDirectoryPicker) {
   override async onInit(ctx: Context): Promise<void> {
     await this.mount(ctx);
   }

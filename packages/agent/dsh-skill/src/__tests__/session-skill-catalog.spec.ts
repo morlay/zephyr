@@ -63,7 +63,8 @@ async function boot(appEnv: AppEnvFixture): Promise<RemoteHandlers> {
  * @returns 失败码。
  */
 function thrownCodeOf(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null || !Object.hasOwn(error, "code")) return undefined;
+  if (typeof error !== "object" || error === null || !Object.hasOwn(error, "code"))
+    return undefined;
   const code: unknown = Reflect.get(error, "code");
   return typeof code === "string" ? code : undefined;
 }

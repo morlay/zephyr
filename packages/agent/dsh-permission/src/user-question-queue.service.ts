@@ -8,7 +8,10 @@
 // 转发源（实测：监听器注册了、也在派发时被调用，但 `ask` 仍按 `NO_PROVIDER` 结束）。这里改成从
 // **这一行**的 ctx 派发同一条 waterfall（`user-questions/request`，带 scope carrier），校验按上游
 // 那几条口径在本文件里重做，其余服务面（`answer` / `attachWait`）仍由上游实现。
-import { UserQuestionService as UserQuestionServiceUpstream, UserQuestionError } from "@deepseek-ai/dsh-user-questions";
+import {
+  UserQuestionService as UserQuestionServiceUpstream,
+  UserQuestionError,
+} from "@deepseek-ai/dsh-user-questions";
 import { RemoteQuestions } from "@morlay/zephyr-app";
 import type { ScopedAgentRef } from "@morlay/zephyr-app";
 import { Agents } from "@morlay/dsh-agent/contract";
@@ -31,7 +34,9 @@ interface QuestionFace {
  * @returns 有 `ask` 方法为 `true`。
  */
 function isQuestionFace(value: unknown): value is QuestionFace {
-  return typeof value === "object" && value !== null && typeof Reflect.get(value, "ask") === "function";
+  return (
+    typeof value === "object" && value !== null && typeof Reflect.get(value, "ask") === "function"
+  );
 }
 /** 一次提问请求里我们要读的字段（与上游 `AskUserQuestionRequest` 同形）。 */
 interface QuestionRequest {
@@ -52,7 +57,10 @@ interface QuestionItem {
   readonly options?: readonly { readonly label: string }[];
 }
 @Injectable()
-export class UserQuestionQueueDefault extends fromCordis(UserQuestions, UserQuestionServiceUpstream) {
+export class UserQuestionQueueDefault extends fromCordis(
+  UserQuestions,
+  UserQuestionServiceUpstream,
+) {
   private readonly sessions = inject(Sessions);
   private readonly agents = inject(Agents);
   /**

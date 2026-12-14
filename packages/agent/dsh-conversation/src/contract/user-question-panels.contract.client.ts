@@ -10,4 +10,3 @@ export abstract class UserQuestionPanelsClient {
   abstract reveal(sessionId: SessionIdOf, callId: string): boolean;
   abstract review(sessionId: SessionIdOf, callId: string, record: UserQuestionRecord): boolean;
 }
-

@@ -10,7 +10,12 @@
 // - **缺依赖不静默**：只装设置面的装配（没有 `llm` / `agentDefaultModel`）照常起得来，但真调
 //   `models/*` 时点名缺哪个名字，而不是 `Cannot read properties of undefined`。
 import { bootstrapApplication, type ProviderEntry } from "@morlay/zephyr";
-import { provideApiGateway, provideRemoteGroups, provideTypert, RemoteHandlers } from "@morlay/zephyr-app";
+import {
+  provideApiGateway,
+  provideRemoteGroups,
+  provideTypert,
+  RemoteHandlers,
+} from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { ModelController } from "../contract/index.ts";
@@ -24,13 +29,17 @@ class ModelControllerStub {
   readonly calls: string[] = [];
 
   /**
-  * 模型目录（替身：一个 provider 一条模型）。
-  * @returns 目录。
-  */
+   * 模型目录（替身：一个 provider 一条模型）。
+   * @returns 目录。
+   */
   async catalog(): Promise<{
     default: { provider: string; model: string };
     routableProviders: readonly string[];
-    groups: readonly { id: string; name: string; models: readonly { id: string; name: string }[] }[];
+    groups: readonly {
+      id: string;
+      name: string;
+      models: readonly { id: string; name: string }[];
+    }[];
     failures: readonly { id: string; name: string; message: string }[];
   }> {
     this.calls.push("catalog");
@@ -61,7 +70,13 @@ interface Booted {
  */
 async function boot(providers: readonly ProviderEntry[]): Promise<Booted> {
   const app = await bootstrapApplication({
-    providers: [...provideTypert(), ...provideApiGateway(), ...providers, ModelsEndpointRow, ...provideRemoteGroups()],
+    providers: [
+      ...provideTypert(),
+      ...provideApiGateway(),
+      ...providers,
+      ModelsEndpointRow,
+      ...provideRemoteGroups(),
+    ],
     timeoutMs: 20_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
@@ -101,7 +116,9 @@ describe("models 的宿主面", { timeout: 30_000 }, () => {
     expect(catalog).toMatchObject({
       default: { provider: "ollama", model: "m1" },
       routableProviders: ["ollama"],
-      groups: [{ id: "ollama", models: [{ id: "m1", name: "M1", reasoning: { defaultEffort: "low" } }] }],
+      groups: [
+        { id: "ollama", models: [{ id: "m1", name: "M1", reasoning: { defaultEffort: "low" } }] },
+      ],
       failures: [],
     });
   });
@@ -111,7 +128,9 @@ describe("models 的宿主面", { timeout: 30_000 }, () => {
   test("目录内容来自上游实现：provider 分组与 reasoning 都按上游口径摊平", async () => {
     const { row } = await boot([...modelFacesProviders(), ModelControllerRow]);
     const catalog = await row.catalog();
-    expect(catalog.groups.map((group) => [group.id, group.name])).toEqual([["ollama", "Ollama Cloud"]]);
+    expect(catalog.groups.map((group) => [group.id, group.name])).toEqual([
+      ["ollama", "Ollama Cloud"],
+    ]);
     expect(catalog.groups[0]?.models[0]?.reasoning, "reasoning 由上游摊平").toEqual({
       efforts: [{ id: "low", name: "Low" }],
       defaultEffort: "low",

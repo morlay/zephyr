@@ -13,7 +13,12 @@
 // 替身**不 extends 契约**：契约的签名引上游类型（`DesktopFileOpenRequest` 这类），而测试文件里 import
 // `@deepseek-ai/dsh-*` 会被「测试文件要 devDependencies」判红（本包的它们是 peerDependencies）。
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideApiGateway, provideRemoteGroups, provideTypert, RemoteHandlers } from "@morlay/zephyr-app";
+import {
+  provideApiGateway,
+  provideRemoteGroups,
+  provideTypert,
+  RemoteHandlers,
+} from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { DesktopFiles } from "../contract/index.ts";
@@ -103,12 +108,16 @@ describe("desktopFiles 的宿主面", { timeout: 30_000 }, () => {
     const { row, stub } = await boot();
     // 直接调（不经 wire）：进程内没有取消方时本行自己铸一个信号，上游那份 `signal.aborted` 才不会炸。
     expect(await row.canOpen(), "canOpen 的返回值要原样透传").toBe(true);
-    expect(await row.open({ path: "/tmp/a.txt", action: "reveal" }), "open 的返回值要原样透传").toEqual({
+    expect(
+      await row.open({ path: "/tmp/a.txt", action: "reveal" }),
+      "open 的返回值要原样透传",
+    ).toEqual({
       opened: true,
     });
-    expect(await row.applications({ path: "/tmp/a.txt" }), "applications 的返回值要原样透传").toEqual([
-      { name: "Preview" },
-    ]);
+    expect(
+      await row.applications({ path: "/tmp/a.txt" }),
+      "applications 的返回值要原样透传",
+    ).toEqual([{ name: "Preview" }]);
     expect(stub.calls.map((call) => call.method)).toEqual(["canOpen", "open", "applications"]);
     for (const call of stub.calls) {
       if (call.method === "canOpen") continue;
@@ -122,7 +131,9 @@ describe("desktopFiles 的宿主面", { timeout: 30_000 }, () => {
   test("wire 上三个端点都有 handler：不再是 404，且落到契约上", async () => {
     const { handlers, stub } = await boot();
     // 键名是契约上的 `@RemoteMethod({ parameters })`：`open` / `applications` 取 `request`，`canOpen` 无参。
-    expect(await handlers.invoke("desktopFiles/canOpen", {}), "canOpen 没有 handler 就是 404").toBe(true);
+    expect(await handlers.invoke("desktopFiles/canOpen", {}), "canOpen 没有 handler 就是 404").toBe(
+      true,
+    );
     const opened = await handlers.invoke("desktopFiles/open", {
       request: { path: "/tmp/b.txt", action: "reveal" },
     });

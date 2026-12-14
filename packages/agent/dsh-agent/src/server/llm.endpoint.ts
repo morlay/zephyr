@@ -26,7 +26,9 @@ export class LlmEndpointDefault extends LlmEndpoint {
   }
 
   /** 可在设置页配置的 provider 目录（含各自的设置命名空间）。 */
-  override async listConfigurableProviders(): Promise<ReturnType<Llm["listConfigurableProviders"]>> {
+  override async listConfigurableProviders(): Promise<
+    ReturnType<Llm["listConfigurableProviders"]>
+  > {
     return this.llm.listConfigurableProviders();
   }
 

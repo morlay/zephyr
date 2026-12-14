@@ -3,6 +3,11 @@
   "version": "0.2.1",
   "private": false,
   "description": "上游实验包 timeline 的装配行：任务树 / 进度条 / 定时报告（宿主半 + 浏览器半）。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent/dsh-timeline"
+  },
   "files": [
     "dist",
     "src",
@@ -51,13 +56,8 @@
     "@morlay/zephyr-app": "workspace:^",
     "vitest": "5.x"
   },
+  "peerDependencies": {},
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/morlay/zephyr.git",
-    "directory": "packages/agent/dsh-timeline"
-  },
-  "peerDependencies": {}
+  }
 }

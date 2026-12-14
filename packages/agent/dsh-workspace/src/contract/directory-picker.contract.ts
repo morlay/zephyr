@@ -8,4 +8,3 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class DirectoryPicker {
   abstract capability(): DirectoryPickerCapability;
 }
-

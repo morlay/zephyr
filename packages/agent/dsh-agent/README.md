@@ -2,27 +2,42 @@
 
 agent 的运行时骨架：会话与 agent 的注册表、LLM 调用、系统提示词与工具注册表（agent loop 在 `@morlay/dsh-agent-loop`）。
 
-## 用法
+## 安装
 
-- 导出：`Agents`（默认实现 `AgentDirectoryDefault`）/ `Llm` / `SystemPrompt` / `Tools`（默认实现 `ToolRegistryDefault`）/ `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory` 七个契约与各自的默认实现。
-- 装配：`provideAgent()`（包根，含 `TimerDefault`）；其余域从这里取契约，不复制实现。
-- `WorkingDirectory.defaultDirectory`（新会话的起始目录）不给时取 `AppEnv.defaultWorkingDirectory`：
-  环境事实只有一个来源，装配面要另给值就 `configure(WorkingDirectoryDefault, { defaultDirectory })`。
-- 域内只有一条行、没有第二个消费者的留在这里，不单开包：`TimerDefault`（令牌就是上游 `TimerService`）与 `LaunchEnvironmentDefault`（读者是上游 `launchEnvironmentOf`，不在本包的 `provideAgent()` 清单里）。
+```sh
+pnpm add @morlay/dsh-agent
+```
 
-## LLM provider 的配置行（`provideLlmProviders()`）
+## 快速上手
 
-两家 provider 各一行，设置项由 `@Setting` 声明（`llm-deepseek-api-key` / `llm-pi-ai`）：
+```ts
+import { bootstrapApplication, configure } from "@morlay/zephyr";
+import { provideAgent, provideLlmProviders } from "@morlay/dsh-agent";
 
-- 配置来自三层：schema 默认 → 装配层（`configure(实现类, patch)`）→ 用户层（`<dataDir>/settings.toml`，只存用户在设置页改过的差异）。
-- 密钥**不进行 config**：profile 里只放引用（`apiKeyEnv`），值在请求期由凭证服务或启动环境解析。
-- profile 的 `headers` 支持**环境引用**：`Authorization: "Bearer ${OLLAMA_API_KEY}"`。
-  `LlmPiAi` 在挂载前按启动环境快照（进程环境 → 项目 `.env` → `$DSH_HOME/.env`）解析，结果只进运行期 config；
-  装配层因此只持有引用字符串。取不到的引用会把那个头摘掉，而不是发半截值。
+await bootstrapApplication({ providers: [...provideAgent(), ...provideLlmProviders()] });
+```
 
-为什么需要这条（pi-ai 的 Anthropic 实现发 `x-api-key`、网关要 `Authorization: Bearer`），以及它为什么**不该**留在这一层，见
-[债：适配层里自实现的能力（第一节就是这条 header 插值）](../.agents/debts/20261122-适配层里自实现的能力.md)。
+其余域从这里取契约，不复制实现；本包不拥有装配清单。
 
-## 设计
+## 配置
 
-包内子域怎么分、契约与行各放哪，见[包内子域拆分与注册抽象](../.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+- **`WorkingDirectory.defaultDirectory`** _起始目录_：不给时取 `AppEnv.defaultWorkingDirectory`；要另给值就 `configure(WorkingDirectoryDefault, { defaultDirectory })`。
+- **LLM provider** _两行_：DeepSeek API key（`llm-deepseek-api-key`）与 pi-ai（`llm-pi-ai`）各一行，设置项由 `@Setting` 声明；配置来自三层：schema 默认 → 装配层（`configure`） → 用户层（`<dataDir>/settings.toml`）。
+- **密钥不进行 config** _profile_：profile 里只放引用（`apiKeyEnv`），值在请求期由凭证服务或启动环境解析。
+- **`headers` 支持环境引用** _profile_：`Authorization: "Bearer ${OLLAMA_API_KEY}"`；`LlmPiAi` 在挂载前按启动环境快照解析，取不到的引用会把那个头摘掉，而不是发半截值。
+
+## 对外入口
+
+1. `.`（包根）：`provideAgent()`、`provideLlmProviders()`，以及七个契约的默认实现（`AgentDirectoryDefault` / `ToolRegistryDefault` / …）。
+2. `./contract`：七个契约令牌——`Agents` / `Llm` / `SystemPrompt` / `Tools` / `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory`。
+3. `./server`：宿主半的行（`provideWorkingDirectory()`、`llm` / `agentPresets` 两组的端点半）；`./ui`：浏览器侧的端点客户端；`./endpoint`：端点的形状。
+4. `./testing`：测试夹具。
+
+## 兼容性与要求
+
+- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+
+## 链接
+
+- 维护者看[能力层的维护手册](../AGENTS.md)：开发命令、目录与分层、记录在哪。
+- 许可：[MIT](../../../LICENSE)。

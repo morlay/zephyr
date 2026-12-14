@@ -39,7 +39,9 @@ const signal = new AbortController().signal;
  */
 function contextOf(ctx: unknown): Context {
   if (isContext(ctx)) return ctx;
-  throw new Error("ask-user spec：ctx 缺 cordis 的方法面（get / provide / on / effect / extend / plugin）");
+  throw new Error(
+    "ask-user spec：ctx 缺 cordis 的方法面（get / provide / on / effect / extend / plugin）",
+  );
 }
 
 function isContext(value: unknown): value is Context {

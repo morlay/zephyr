@@ -12,5 +12,4 @@ import { remoteClientOf } from "@morlay/zephyr-app/contract";
 import { FileUploadsEndpoint } from "@morlay/dsh-upload/endpoint";
 
 /** `remote.fileUploads` 的客户端契约实例。 */
-export class FileUploadsEndpointClient extends remoteClientOf(FileUploadsEndpoint) {
-}
+export class FileUploadsEndpointClient extends remoteClientOf(FileUploadsEndpoint) {}
