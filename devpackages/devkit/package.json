@@ -15,7 +15,7 @@
   "dependencies": {
     "@local/dts-prepare": "workspace:^",
     "lightningcss": "^1.33.0",
-    "oxc-parser": "^0.153.0",
+    "oxc-parser": "^0.162.0",
     "rolldown": "1.x"
   },
   "devDependencies": {

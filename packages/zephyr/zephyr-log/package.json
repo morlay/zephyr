@@ -47,7 +47,7 @@
     "@opentelemetry/sdk-trace-node": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^26.5.0"
+    "@types/node": "^26.6.12"
   },
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1",

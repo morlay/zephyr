@@ -16,7 +16,7 @@ dep *args:
     pnpm install {{ args }}
 
 update:
-    pnpm dlx -r \
+    pnpm exec -r \
         --filter "./devpackages/*"  \
         --filter "./packages/*/*" \
         taze latest -w
