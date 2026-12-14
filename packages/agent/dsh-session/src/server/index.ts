@@ -1,10 +1,14 @@
 // session 的**宿主半**（`@morlay/dsh-session/server`）：宿主面的装配函数 + wire 端点实现。
 //
 // 装配面只从这里取 `provideXxx`（host 侧）；浏览器半在 `./ui`，契约与默认实现在包根。
+// 整入口（装配面一行）：数据面五段合一；「不同主题」的分段入口仍在下面各自导出。
+export { provideSessionServer } from "./session-server.provide.ts";
 export { provideSession } from "./session.provide.ts";
 
-export * from "./session-projection.registry.ts";
-export * from "./session-store.plugin.ts";
+// 上游那两个 plugin 类（投影注册表 / store）：消费方要用的是**类本身**（`fromCordis(契约, Plugin)`），
+// 直接从这里转出，不再各套一层只做转出的文件。
+export { default as SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
+export { default as SessionStorePlugin } from "@deepseek-ai/dsh-session-store";
 
 // 会话宿主的行实现（host 侧；root 不再导出，浏览器半取不到它们）。
 export { provideSessionProjection } from "./session-projection.provide.ts";

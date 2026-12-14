@@ -1,6 +1,6 @@
 # 依赖必须显式声明（禁止按名字读服务）
 
-面向写业务包的人。写法总则见[装配：怎么写](./HOW_TO_WRITE.md)；这条规则管的是**框架层自己的代码**，上层包里的每一处由各域按同一判据处理。
+面向写业务包的人。写法总则见[装配：怎么写](../../zephyr/.agents/standards/HOW_TO_WRITE.md)；这条规则管的是**框架层自己的代码**，上层包里的每一处由各域按同一判据处理。
 
 **任何业务代码都不许按名字读服务**：`ctx.get("name")` / `ctx.reflect.get("name")` / `ctx.reflect.provide("name", v)` 都属于 cordis 老写法——
 名字是字符串、没有类型、拼错要到运行期才发现，读回来只能是 `any`/`unknown`，调用方只能 `as unknown as` 收窄。

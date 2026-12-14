@@ -350,6 +350,15 @@ export const kAdapted = Symbol.for("morlay.zephyr.adapted");
 /** 标记：适配行已经 `mount` 过（用来区分"忘了 mount"与"上游本来就不发布服务"）。 */
 export const kMounted = Symbol.for("morlay.zephyr.mounted");
 
+/**
+ * 适配行**从上游继承的 `inject` 名字**（`fromCordis` 写，装配器读）。
+ *
+ * 上游 `static inject` 是装配契约（构造期就检查那名字在不在 store 里），可它写的是服务名，
+ * 不是我们的令牌——装配器本来只按 `inject(...)` 占位排依赖，于是这类边只能靠清单顺序。
+ * 把这个名单挂在实例上，`requiredTokensOf` 就能把它翻成令牌、排进拓扑，顺序不再依赖清单。
+ */
+export const kUpstreamInjects = Symbol.for("morlay.zephyr.upstream-injects");
+
 /** 插件对象上指回 Provider 类的标记。 */
 export const kProvider = Symbol.for("morlay.zephyr.provider");
 

@@ -12,25 +12,27 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { provideAgent } from "@morlay/dsh-agent";
-import { providePermissionFor } from "@morlay/dsh-permission/server";
+import { providePermission } from "@morlay/dsh-permission/server";
+import { PermissionDefault, PERMISSION_PRESETS } from "@morlay/dsh-permission";
 import { BashSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { configure, bootstrapApplication, type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers, parseToml } from "@morlay/zephyr-app";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { LocalRemote } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import type { PermissionMode } from "../permission-mode.ts";
+// 档位就是沙箱模式：类型从沙箱契约面取（权限域没有自己的档位类型）。
+import type { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 import { PermissionPresetsEndpointClient } from "../ui/permission-presets.endpoint.client.ts";
 import { at } from "./support/wire.ts";
 
 /** 一次起栈的参数。 */
 interface BootOptions {
-  /** 装配给的默认档位（`providePermissionFor(mode)`）。 */
-  readonly mode?: PermissionMode;
+  /** 装配给的默认档位（`providePermission(configure(PermissionDefault, { defaultPreset }))`）。 */
+  readonly mode?: SandboxPolicy["defaultMode"];
   /** 复用上一轮的数据根（模拟「刷新/重启」）；缺省新建临时目录。 */
   readonly root?: string;
   /** 装不装设置机制（`provideSetting()`）；不装时本域只吃装配值。 */
@@ -62,7 +64,12 @@ async function boot(
       BashSandbox,
       // 顺序即装配顺序：权限行在 onInit 里注册 schema，`SettingSchema` 那一行必须先就位。
       ...(options.setting === false ? [] : provideSetting()),
-      ...providePermissionFor(options.mode ?? "workspace-write"),
+      // 默认档位是 workspace-write；本 spec 要换档位时用 `configure` 表达（装配面不传参）。
+      ...(options.mode === undefined || options.mode === "workspace-write"
+        ? providePermission()
+        : providePermission(
+            configure(PermissionDefault, { presets: PERMISSION_PRESETS, defaultPreset: options.mode }),
+          )),
       RemoteHandlersDefault,
       ...provideRemoteGroups(),
       // 客户端半：目录走契约的客户端形态读（`client.catalog()`），不再拼 wire 名。

@@ -10,7 +10,7 @@ import { mkdtemp, mkdir, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DirectoryPickerCapability } from "@deepseek-ai/dsh-host-directory-picker";
-import { bootstrapApplication, Injectable, configure } from "@morlay/zephyr";
+import { provide, bootstrapApplication, Injectable, configure } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideRemoteAccess, provideTypert } from "@morlay/zephyr-app";
 import { Workspace } from "@morlay/dsh-workspace";
@@ -18,7 +18,7 @@ import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
 import { SessionStoreDefault } from "@morlay/dsh-session";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { provideStorage } from "@morlay/dsh-storage";
-import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
+import { StorageJsonDefault } from "@morlay/dsh-storage";
 import { at, streamOf } from "./support/wire.ts";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -47,7 +47,7 @@ async function boot(): Promise<{ handlers: RemoteHandlers; dataDir: string }> {
 
       { provide: AppEnv, useValue: createTestingAppEnv({ root: dataDir }) },
       ...provideStorage(),
-      ...provideStorageJson(configure(StorageJsonDefault, { root: join(dataDir, "storages") })),
+      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(dataDir, "storages") })),
       SessionPersistenceDefault,
       Workspace,
       WorkspaceBroadcaster,

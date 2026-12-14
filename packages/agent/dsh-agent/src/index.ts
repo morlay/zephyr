@@ -60,6 +60,8 @@ export * from "./agent-directory.service.ts";
 export * from "./agent-default-model.service.ts";
 export * from "./launch-environment.service.ts";
 export * from "./llm.service.ts";
+// 模型来源的配置行（与 agent 骨架是两件事：一个是域骨架、一个是「用哪家模型」的部署配置）。
+export { provideLlmProviders } from "./llm-providers.provide.ts";
 export * from "./llm-retry.service.ts";
 export * from "./system-prompt.service.ts";
 export * from "./timer.service.ts";
@@ -77,4 +79,3 @@ export * from "./working-directory.service.ts";
 // LLM provider 的**配置行**（两家 provider：DeepSeek API key / pi-ai）：属 agent 的装配。
 export { LlmDeepseek } from "./llm-deepseek.service.ts";
 export { LlmPiAi } from "./llm-pi-ai.service.ts";
-export { provideLlmProviders } from "./llm-providers.provide.ts";

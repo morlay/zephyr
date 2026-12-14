@@ -13,7 +13,7 @@
 import { dshHomePath } from "@deepseek-ai/dsh-home-paths";
 import { SessionPersistenceRdb, type RdbConfig } from "@morlay/session-rdb";
 import { bootstrapApplication, configure, type Context, type ProviderEntry } from "@morlay/zephyr";
-import { provideBetterSession, provideSessionBalance } from "@morlay/session-rdb/server";
+import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import {
   AppEnvDefault,
   provideAppEnv,
@@ -39,10 +39,9 @@ const providers = (config?: Config): readonly ProviderEntry[] => [
   // 行配置是调用方的 feature（`configure(实现类, patch)`），不是清单的事。
   // 空分支的适用面只剩两类：仓内直接调 `providers()`（用例）、以及行没有 config 的装配——
   // dsh 形态不是这两类：`rows` 的 insert 行带着默认值，Loader 每次都把那份 config 传进来。
-  ...provideBetterSession(
+  ...provideBetterSessionServer(
     ...(config === undefined ? [] : [configure(SessionPersistenceRdb, config)]),
   ),
-  ...provideSessionBalance(),
 ];
 
 // dsh 行入口：宿主侧（server / host）的行合成一个 cordis 插件；client 是独立出口，不进这里。

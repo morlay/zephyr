@@ -38,6 +38,7 @@ export {
   kAdapted,
   kFace,
   kMounted,
+  kUpstreamInjects,
   kProvider,
   kRowOwner,
   providerOfPlugin,

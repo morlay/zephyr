@@ -1,7 +1,7 @@
 // json 后端行的局部闭环：装配面给了 root → 后端以 `json` 这个名字挂到 `Storage` hub 上，
 // 记录真的落成 `<root>/demo.json`，换一个应用再装一次还能读回来。
 //
-// 没有假件：被测的就是本包这份行（`StorageJsonDefault`）+ 上游 json 后端；hub 用本仓的
+// 没有假件：被测的就是本包这份行（`StorageJsonDefault`）+ 上游 json 后端，hub 用本仓的
 // `StorageDefault`（同一个上游 `Storage`）。契约是 `@morlay/dsh-storage/contract` 的 `Storage`，
 // 这里不另造一份。
 import { readFile } from "node:fs/promises";
@@ -9,8 +9,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Storage } from "@morlay/dsh-storage/contract";
-import { provideStorageJson, StorageDefault, StorageJsonDefault } from "@morlay/dsh-storage";
-import { bootstrapApplication, type App, configure } from "@morlay/zephyr";
+import { StorageDefault, StorageJsonDefault } from "@morlay/dsh-storage";
+import { bootstrapApplication, type App, configure, provide } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 
@@ -27,8 +27,8 @@ async function freshRoot(): Promise<string> {
 async function boot(root: string): Promise<App> {
   const app = await bootstrapApplication({
     providers: [
-      StorageDefault,
-      ...provideStorageJson(configure(StorageJsonDefault, { root: root })),
+      // hub + 这一行（root 换成本用例的临时目录）：后端是可选集成行，装配面自己拼进清单。
+      ...provide([StorageDefault, StorageJsonDefault])(configure(StorageJsonDefault, { root: root })),
     ],
     timeoutMs: 10_000,
   });

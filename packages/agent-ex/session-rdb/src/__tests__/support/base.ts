@@ -25,7 +25,7 @@ import { SessionProjections, SessionQuery } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
-import { bootstrapApplication } from "@morlay/zephyr";
+import { configure, provide as rowsOf, bootstrapApplication } from "@morlay/zephyr";
 import type { App, ProviderEntry, TokenClass } from "@morlay/zephyr";
 import {
   SessionPersistenceRdb,
@@ -429,7 +429,7 @@ export async function mountOnto(
     ctx,
     ...(options.config === undefined
       ? {}
-      : { config: [{ provide: SessionPersistenceRdb, config: options.config }] }),
+      : { config: [...rowsOf([SessionPersistenceRdb])(configure(SessionPersistenceRdb, options.config))] }),
     ...(options.services === undefined ? {} : { services: options.services }),
   });
 

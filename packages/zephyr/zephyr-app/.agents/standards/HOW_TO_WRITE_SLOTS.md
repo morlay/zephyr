@@ -1,7 +1,7 @@
 # 槽贡献行：登记即回滚
 
-面向往别人的注册表里写东西的行。写法总则见[装配：怎么写](./HOW_TO_WRITE.md)；槽与渲染面的机制见
-[Slots 与上游渲染器的接缝契约](../../../zephyr-app/.agents/designs/20261126-Slots与上游渲染器的接缝契约.md)。
+面向往别人的注册表里写东西的行。写法总则见[装配：怎么写](../../../zephyr/.agents/standards/HOW_TO_WRITE.md)；槽与渲染面的机制见
+[Slots 与上游渲染器的接缝契约](../designs/20261126-Slots与上游渲染器的接缝契约.md)。
 
 ## 必须经 `own()`
 

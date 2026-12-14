@@ -4,9 +4,11 @@
 // 断言是「引擎真的接管了令牌」与「契约声明的两个入口都在」：压缩本身要活会话与真实模型往返，
 // 那是运行期行为，不是装配面能守的。
 import { BasicCompactionEngine } from "@deepseek-ai/dsh-compaction-basic";
+// `/compact` 命令行要命令域（`provideCompaction()` 把整域的行一次装完，最小装配就得给这一支）。
+import { provideCommand } from "@morlay/dsh-command/server";
 import { provideAgent } from "@morlay/dsh-agent";
 import { Compaction } from "@morlay/dsh-compaction/contract";
-import { provideCompactionBasic } from "../index.ts";
+import { provideCompaction } from "../index.ts";
 import {
   provideSession,
   provideSessionProjection,
@@ -23,7 +25,8 @@ async function boot(): Promise<App> {
       ...provideSessionProjection(),
       ...provideTokenMeter(),
       ...provideAgent(),
-      ...provideCompactionBasic(),
+      ...provideCommand(),
+      ...provideCompaction(),
     ],
     timeoutMs: 20_000,
   });
@@ -33,7 +36,7 @@ async function boot(): Promise<App> {
 
 describe("compaction 域", () => {
   test(
-    "`provideCompactionBasic` 装的是上游引擎，`Compaction` 令牌解析到它",
+    "`provideCompaction` 装的是上游引擎，`Compaction` 令牌解析到它",
     { timeout: 20_000 },
     async () => {
       const app = await boot();

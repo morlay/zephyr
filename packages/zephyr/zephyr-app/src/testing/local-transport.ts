@@ -2,7 +2,7 @@
 //
 // 与 `LocalRemote` 的分工：那个实现 `Remote`（上游组的注册表适配 + `remote.<ns>` 名字发布），
 // 这个实现 `RemoteTransport`（所有组的请求从这里出去）。两套装配里都由我们提供，语义一致。
-import { Injectable, type ProviderEntry } from "@morlay/zephyr";
+import { Injectable, configure, provide, type ProviderEntry } from "@morlay/zephyr";
 import { isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { RemoteTransport } from "@morlay/zephyr-app/contract";
 import type {
@@ -81,5 +81,5 @@ export class LocalTransportDefault extends RemoteTransport {
  * @returns providers 清单。
  */
 export function provideLocalTransport(faces: LocalRemoteFaces): readonly ProviderEntry[] {
-  return [{ provide: LocalTransportDefault, config: faces }] as readonly ProviderEntry[];
+  return provide([LocalTransportDefault])(configure(LocalTransportDefault, faces));
 }

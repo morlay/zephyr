@@ -16,16 +16,15 @@ import { tmpdir } from "node:os";
 import type { UserMessage } from "@deepseek-ai/dsh-llm/types";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
-import { bootstrapApplication, configure, without } from "@morlay/zephyr";
+import { provide, bootstrapApplication, configure, without } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
 import { Llm } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "../contract/index.ts";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
@@ -75,11 +74,11 @@ async function runOneTurn(
           { provide: AppEnv, useValue: appEnv },
           ...provideAgent(),
           ...provideSubprocess(),
-          ...provideShell(),
+          ...provideShellServer(without(TerminalDefault)),
           ...provideSandbox(
             configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: tmpdir() }),
           ),
-          ...provideWorkingDirectory(),
+          ...provide([WorkingDirectoryDefault])(),
           // 策略行由循环期的聚合入口带进来（`provideAgentLoop()`）。
           ...provideAgentLoop(),
         ]
@@ -91,11 +90,11 @@ async function runOneTurn(
           { provide: AppEnv, useValue: appEnv },
           ...provideAgent(),
           ...provideSubprocess(),
-          ...provideShell(),
+          ...provideShellServer(without(TerminalDefault)),
           ...provideSandbox(
             configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: tmpdir() }),
           ),
-          ...provideWorkingDirectory(),
+          ...provide([WorkingDirectoryDefault])(),
           // 循环本体要装（要跑一轮），但 checkpoint 策略行剔除——对照组。
           ...provideAgentLoop(without(SessionCheckpointPolicy)),
         ],

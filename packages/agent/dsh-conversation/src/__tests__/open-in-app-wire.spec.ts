@@ -46,7 +46,7 @@ describe("open-in-app 的 HTTP 路由", { timeout: 180_000 }, () => {
 
   test("剔掉 `OpenInAppHostRow` 后同一条请求是 404", async ({ appEnv }) => {
     // 端点面其余两段照装，只缺这一行（三条路由唯一的注册者）。
-    const host = await mountConversationHost(appEnv.values.dataDir, "workspace-write", [
+    const host = await mountConversationHost(appEnv.values.dataDir, [
       ...provideSessionRemote(without(OpenInAppHostRow)),
       ...provideSessionReference(),
       ...provideApiSession(),

@@ -12,6 +12,7 @@ import {
   kFace,
   kMounted,
   kRowOwner,
+  kUpstreamInjects,
   rootContextKey,
   tokenMetaOf,
 } from "@morlay/zephyr";
@@ -606,6 +607,9 @@ export function fromCordis(
         ? contractOrUpstream
         : undefined;
   const upstreamName = propertyOf(upstream, "name");
+  // 上游 `static inject` 的服务名（不是令牌）：装配器拿它补依赖边，见 `kUpstreamInjects`。
+  const declaredInjects = propertyOf(upstream, "inject");
+  const upstreamInjectNames: readonly string[] = isStringList(declaredInjects) ? declaredInjects : [];
   const token =
     contract ?? InjectionToken(typeof upstreamName === "string" ? upstreamName : "upstream");
   const adapted = upstream !== undefined;
@@ -628,6 +632,12 @@ export function fromCordis(
 
     /** 适配行：它的契约值由上游插件发布，自己不做服务注册。纯实现行不是适配行。 */
     readonly [kAdapted] = adapted;
+
+    /**
+     * 上游 `static inject` 声明的那几个**服务名**：装配器按它补依赖边（名字 → 令牌）。
+     * 写的是名单本身，不预先翻译——翻译归 `requiredTokensOf`，与它读其余依赖同一个口。
+     */
+    readonly [kUpstreamInjects]: readonly string[] = upstreamInjectNames;
 
     /** 让子类可以 `override`：基类声明这两条生命周期（默认什么都不做）。 */
     onInit(_ctx: Context): Awaitable<void> {}

@@ -21,13 +21,14 @@ import {
   DomainFacility as DomainFacilityImpl,
 } from "@deepseek-ai/dsh-storage-domain";
 import * as StorageJsonPlugin from "@deepseek-ai/dsh-storage-json";
-import { bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
+import { configure, provide, bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { z } from "zod";
 // 契约面按上游 `Context.storageDomain` 投影出 `StorageDomain`（注册名 `storageDomain`）；
-// `provideStorage()` 装的那一行**就是**它的实现（`StorageDomainDefault`），数据面转发给上游 `DomainFacility`。
+// `provideStorage()` 装的那一行**就是**它的实现（`StorageDomainDefault`），数据面转发给上游 `DomainFacility`；
+// JSON 后端是可选集成行（本 spec 用上面的 `JsonBackend` 当外部能力装进来）。
 import { Storage, StorageDomain } from "../contract/index.ts";
 import { provideStorage, StorageDomainDefault } from "../index.ts";
 
@@ -67,7 +68,7 @@ async function boot(): Promise<{
   const app = await bootstrapApplication({
     providers: [
       ...provideStorage(),
-      { provide: JsonBackend, config: { root: join(root, "storages") } },
+      ...provide([JsonBackend])(configure(JsonBackend, { root: join(root, "storages") })),
     ],
     timeoutMs: 10_000,
   });

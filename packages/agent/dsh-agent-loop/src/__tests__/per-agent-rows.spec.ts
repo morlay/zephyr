@@ -3,10 +3,10 @@
 //
 // 判据只有一条：**建一个 agent 就多一份**（不是装配期一份、也不是每个会话共享一份）。
 import { tmpdir } from "node:os";
+import { provide, without } from "@morlay/zephyr";
 import { AgentScoped } from "@morlay/dsh-agent/contract";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { SessionData } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
@@ -15,7 +15,7 @@ import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
 import { provideAgentLoop } from "../index.ts";
 
@@ -45,11 +45,11 @@ async function boot(appEnv: TestingAppEnv): Promise<App> {
       RemoteHandlersDefault,
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: tmpdir() }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
       // 探针：声明了 `@AgentScoped()`，装进每个 agent 的 scope，不进应用根。
       AgentProbe,

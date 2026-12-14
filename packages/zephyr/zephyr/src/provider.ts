@@ -57,10 +57,25 @@ export type DeepPartial<T> = T extends readonly unknown[]
  */
 export type ProviderImpl = abstract new (...args: never[]) => unknown;
 
-/** 一个 Provider 条目：默认按类构造；`configure` 之后带上 config。 */
+/**
+ * `configure(...)` 产出的条目的品牌。
+ *
+ * **不导出**：带 config 的条目只能由 `configure` 造出来。手写 `{ provide, config }` 缺这个 symbol，
+ * 类型上直接不成立——「默认配置走 feature」这件事因此不靠评审核对，而是编译期就红。
+ */
+const configuredBrand: unique symbol = Symbol("zephyr.configured");
+
+/** 带配置的类条目（**只能**由 `configure` 造，见 {@link configuredBrand}）。 */
 export interface ClassProvider<P extends ProviderImpl = ProviderImpl> {
   readonly provide: P;
-  readonly config?: DeepPartial<ConfigOf<P>> | undefined;
+  readonly config: DeepPartial<ConfigOf<P>>;
+  readonly [configuredBrand]: true;
+}
+
+/** 不带配置的类条目（清单里的常态：`provide([Foo])`）。 */
+export interface PlainClassProvider<P extends ProviderImpl = ProviderImpl> {
+  readonly provide: P;
+  readonly config?: undefined;
 }
 
 /** 现算一个值的条目。 */
@@ -86,6 +101,7 @@ export interface PluginProviderEntry {
 /** 清单里可以写的东西。 */
 export type ProviderEntry =
   | ProviderImpl
+  | PlainClassProvider
   | ClassProvider
   | FactoryProvider
   | ValueProvider
@@ -126,6 +142,21 @@ export function provide<const L extends ProviderList>(
 }
 
 /**
+ * 造一条**带配置的**类条目。
+ *
+ * 只给 `configure` 用：品牌（{@link configuredBrand}）在这里唯一一次打上，别处造不出这个类型。
+ * @param impl - 实现类。
+ * @param config - 合并后的配置。
+ * @returns 带品牌的条目。
+ */
+function configuredEntryOf<P extends ProviderImpl>(
+  impl: P,
+  config: DeepPartial<ConfigOf<P>>,
+): ClassProvider<P> {
+  return { provide: impl, config, [configuredBrand]: true };
+}
+
+/**
  * 给某个实现挂 config：按实现类定位条目，深合并后替换。
  * @param impl - 实现类。
  * @param patch - 配置补丁。
@@ -137,9 +168,9 @@ export function configure<P extends ProviderImpl>(
 ): ProviderFeature {
   return {
     apply: (list) =>
-      list.map((entry) => {
+      list.map((entry): ProviderEntry => {
         if (entryOf(entry) !== impl) return entry;
-        return { provide: impl, config: merge(configOf(entry), patch) };
+        return configuredEntryOf(impl, merge(configOf(entry), patch));
       }),
   };
 }
@@ -243,7 +274,7 @@ export function entryNameOf(entry: ProviderEntry): string {
  * @param patch - 补丁。
  * @returns 合并结果。
  */
-function merge(base: Record<string, unknown> | undefined, patch: unknown): unknown {
+function merge<T>(base: Record<string, unknown> | undefined, patch: T): T {
   // 非对象配置（数组、标量）整体替换：`configure` 的 patch 类型是 `DeepPartial<ConfigOf<Impl>>`，
   // 但实现类的 Config 也可能是数组（`ClientRows` 就是包名清单），按索引拆成对象会让下游拿到 `{}`。
   if (!isPlainObject(patch)) return patch;
@@ -252,7 +283,10 @@ function merge(base: Record<string, unknown> | undefined, patch: unknown): unkno
     const previous = merged[key];
     merged[key] = isPlainObject(previous) && isPlainObject(value) ? merge(previous, value) : value;
   }
-  return merged;
+  // 深合并的固有类型丢失：结构由 `base ⊕ patch` 决定，类型层只能是 patch 的形；调用方（`configure`）
+  // 手里就是 `DeepPartial<ConfigOf<P>>`，这条断言把它还原回去。
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上
+  return merged as T;
 }
 
 /**

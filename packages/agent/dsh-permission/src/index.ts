@@ -13,7 +13,7 @@ export * from "./permission.service.ts";
 
 // 上游 `permission-presets` 的词按需显式转出：整包透传会把上游整面（含 Typert remote 服务与运行时）
 // 拖进本包入口，也说不清到底用了哪几个词。当前没有经包根消费的散装词——上游 `PresetSpec` 只在
-// `permission-mode.ts` 内部用一次（转成 `PermissionMode`），所以这里一个都不导；要新词时显式加
+// `permission-mode.ts` 内部用一次，所以这里一个都不导；要新词时显式加
 // （类型进 `contract/`，值与实现进本文件）。
 
 // 浏览器半只认两样东西：契约类（`./endpoint` 的 `PermissionPresetsEndpoint` / `UserQuestionsEndpoint`）

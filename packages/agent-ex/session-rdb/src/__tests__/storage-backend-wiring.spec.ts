@@ -1,12 +1,12 @@
 // 跨面装配（留根）：storage 域（hub + domain）与会话持久化的 **storage 接管**装在同一份清单里，
 // 跑真内核（`bootstrapApplication`），而不是本包 `support/base.ts` 那种按清单顺序逐行挂的替身装配。
 //
-// 为什么这条链在别处测不到：better-session 的整装用例一律 `provideBetterSession(without(StorageTakeoverDefault))`
+// 为什么这条链在别处测不到：better-session 的整装用例一律 `provideBetterSessionServer(without(StorageTakeoverDefault))`
 // （它们不装 storage hub），于是「storage 接管行 + storage-domain 行」这条链从未被任何用例穿过。
 // 症状是启动即 `StorageError: storage backend 'rdb' is not registered (registered: none)`。
 //
 // 清单与生产同形（`apps/zephyr-custom/src/zephyr.provide.ts` 的两组行）：storage 域由装配面按
-// `configure(StorageDomainDefault, { backend: "rdb" })` 路由到 RDB，后端由 `provideBetterSession` 里的
+// `configure(StorageDomainDefault, { backend: "rdb" })` 路由到 RDB，后端由 `provideBetterSessionServer` 里的
 // `StorageTakeoverDefault` 注册。这里只补本包清单缺不了的宿主行（会话存储 / 投影注册表 / wire 路由表）。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -18,7 +18,13 @@ import {
   provideAppEnv,
   provideTypert,
 } from "@morlay/zephyr-app";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
+import {
+  DesktopFilesEndpointRow,
+  WorkspaceFilesEndpointRow,
+  provideWorkspaceServer,
+} from "@morlay/dsh-workspace/server";
+import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
+import { without } from "@morlay/zephyr";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { Storage } from "@morlay/dsh-storage/contract";
 import { StorageDomainDefault, provideStorage } from "@morlay/dsh-storage";
@@ -26,7 +32,7 @@ import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
-import { provideBetterSession } from "@morlay/session-rdb/server";
+import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 
 /** 起一份与生产同形的清单：storage 域 + 会话持久化（含 storage 接管）。 */
 async function assemble(): Promise<App> {
@@ -45,7 +51,7 @@ async function assemble(): Promise<App> {
       // 生产装配的第 119 行：KV 域路由到 `rdb`。
       ...provideStorage(configure(StorageDomainDefault, { backend: "rdb" })),
       // 生产装配的第 122 行（会话核心）：`StorageTakeoverDefault` 在这一份里注册 `rdb`。
-      ...provideBetterSession(
+      ...provideBetterSessionServer(
         configure(SessionPersistenceRdb, {
           type: "sqlite",
           path: join(root, "sessions", "sessions.sqlite"),
@@ -53,7 +59,12 @@ async function assemble(): Promise<App> {
       ),
       // 生产装配的第 138 行（workspace 域）：它挂载上游 workspace 插件，那条插件在 init 里就
       // `storageDomain.open("workspace")`——storage 后端必须已经在 hub 上、会话库必须已经打开。
-      ...provideWorkspace(),
+      // 只要工作区注册表：文件面那三条要 `fs`（本 spec 不装沙箱），用 `without` 剔掉。
+      ...provideWorkspaceServer(
+        without(WorkspaceFilesDefault),
+        without(WorkspaceFilesEndpointRow),
+        without(DesktopFilesEndpointRow),
+      ),
     ],
     timeoutMs: 30_000,
   });

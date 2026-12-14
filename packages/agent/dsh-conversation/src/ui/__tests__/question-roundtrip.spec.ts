@@ -4,15 +4,15 @@
 // 这类断点一条都测不到。这一条把两端接起来：客户端订阅 `$events`、宿主侧执行 `ask_user_question`、
 // 客户端收到 waterfall 帧并作答、答复经 `$events/result` 回到宿主、工具拿到答案。
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
+import { provide, without } from "@morlay/zephyr";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
-import { provideFsTools, provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
+import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import {
   AppEnv,
   configureWebStartup,
@@ -31,7 +31,7 @@ import { ToolCallId } from "@morlay/dsh-agent/server";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/dsh-conversation/testing";
 import { vi } from "vitest";
-import { provideAskUserTool, providePermissionFor } from "@morlay/dsh-permission/server";
+import { providePermission } from "@morlay/dsh-permission/server";
 
 const signal = new AbortController().signal;
 
@@ -56,19 +56,17 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       { provide: AppEnv, useValue: appEnv },
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, {
           mode: "workspace-write",
           workspaceRoot: appEnv.values.dataDir,
         }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-      ...provideFsTools(),
-      ...providePermissionFor("workspace-write"),
-      ...provideAskUserTool(),
-    ],
+            ...providePermission(),
+          ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它早于 `onTestFinished`，见 `fixtures.ts` 文件头）。

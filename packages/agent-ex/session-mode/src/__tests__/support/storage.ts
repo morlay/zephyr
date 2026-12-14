@@ -4,8 +4,8 @@
 // 一个可注入写失败的域替身（`memoryDomain`，判"存储写失败"那条用它）。
 import { join } from "node:path";
 import { StorageDomain } from "@morlay/dsh-storage/contract";
-import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
+import { StorageJsonDefault, provideStorage } from "@morlay/dsh-storage";
+import { provide, bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SESSION_MODE_TABLE, sessionModeDomainSpec } from "../../session-mode-store.ts";
 
@@ -27,7 +27,7 @@ export async function bootStorage(root: string): Promise<StorageStack> {
   const app = await bootstrapApplication({
     providers: [
       ...provideStorage(),
-      ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
     ],
     timeoutMs: 10_000,
   });

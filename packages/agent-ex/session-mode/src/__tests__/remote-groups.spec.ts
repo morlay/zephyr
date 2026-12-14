@@ -12,7 +12,7 @@ import { remoteGroupOptionsOf, remoteMethodsOf } from "@morlay/zephyr-app/contra
 import { onTestFinished } from "vitest";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { isRecord } from "../record.ts";
-import { provideSessionModeEndpoints } from "../session-mode.provide.ts";
+
 import { SessionModeEndpoint } from "../endpoint/session-mode.endpoint.ts";
 import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
 
@@ -39,7 +39,8 @@ async function boot(groups: boolean): Promise<App> {
       ...sessionModeTestProviders(),
       // 宿主半的执行面：`<组>/<方法>` 可调（没有 wire 载体时会打一条警告，不影响路由表）。
       RemoteHandlersDefault,
-      ...provideSessionModeEndpoints(),
+      // 端点行在 sessionModeTestProviders() 的 provideSessionMode() 里，这里不再单装一份
+      // （同名服务注册两次会抛 `service "zephyr-session-mode-endpoint" has been registered`）。
       ...(groups ? provideRemoteGroups() : []),
     ],
     timeoutMs: 30_000,

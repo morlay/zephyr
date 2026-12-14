@@ -18,7 +18,6 @@ export * from "./storage.provide.ts";
 export * as StorageDomainPlugin from "@deepseek-ai/dsh-storage-domain";
 
 export * from "./storage-json.service.ts";
-export * from "./persistence.provide.ts";
 
 export { default as StorageHub } from "@deepseek-ai/dsh-storage";
 

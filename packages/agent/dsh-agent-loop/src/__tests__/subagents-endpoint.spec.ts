@@ -9,7 +9,7 @@
 //   被铸成品牌化的 `SessionId`（按上游那份请求的形状转一次，不把 wire 对象原样透传）。
 //
 // 端点实现住 `dsh-agent`（`server/subagents.endpoint.ts`，与 `subagents` 的契约同处）；本 spec 住这里是因为
-// 它测的是**本包的整装形态**（`provideSubagentEndpoints()` 要 loop 的子代理行 + agent 的端点行）。
+// 它测的是**本包的整装形态**（子代理那几行 + agent 的端点行，二者在 provideAgentLoop() 里组合）。
 // 依赖方向是 agent-loop → dsh-agent / sandbox（生产边），反向不成立。
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { FsSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
@@ -22,7 +22,7 @@ import { SessionDataDefault, SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Subagents } from "@morlay/dsh-agent/contract";
 import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { configure, provide, bootstrapApplication, type App } from "@morlay/zephyr";
 import {
   AppEnv,
   RemoteHandlers,
@@ -34,7 +34,8 @@ import {
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { AgentLoopDefault, ToolExecutorNative } from "../index.ts";
-import { provideSubagentEndpoints } from "../index.ts";
+// 子代理那几行 + 端点行：两者在 provideAgentLoop() 里组合，本 spec 只要这两块（最小装配）。
+import { provideSubagent } from "../subagent.provide.ts";
 // 端点实现住 `dsh-agent`（与 `subagents` 的契约同处）；本 spec 测的是本包的整装形态。
 import { SubagentsEndpointDefault } from "@morlay/dsh-agent/server";
 
@@ -60,10 +61,11 @@ async function boot(): Promise<App> {
       // 循环期：要真 agent 工厂。
       ToolExecutorNative,
       AgentLoopDefault,
-      { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: ROOT } },
+      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: ROOT })),
       FsSandbox,
       WorkingDirectoryDefault,
-      ...provideSubagentEndpoints(),
+      ...provideSubagent(),
+      SubagentsEndpointDefault,
       ...provideRemoteGroups(),
     ],
     timeoutMs: 20_000,

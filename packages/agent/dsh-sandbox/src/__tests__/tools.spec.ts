@@ -13,21 +13,17 @@ import { join } from "node:path";
 import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 // 上游 native 根注册表（class 从 `./src/*` 出口取：包根只转类型）。测试直接装它，不牵 `dsh-agent-loop` 那条依赖边。
 import { NativeToolRegistry } from "@deepseek-ai/dsh-tools/src/native-registry.ts";
-import { projectToolSchema } from "@morlay/dsh-agent";
+import { projectToolSchema, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { AgentDirectoryDefault, ToolRegistrationsDefault } from "@morlay/dsh-agent";
-import { provideFsTools } from "../fs-tools.provide.ts";
+
 import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
+import { provide, without } from "@morlay/zephyr";
 
 import { LlmDefault, SystemPromptDefault, ToolRegistryDefault } from "@morlay/dsh-agent";
-import {
-  AgentScopedRows,
-  AgentScopedRowsDefault,
-  WorkingDirectoryDefault,
-} from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { AgentScopedRows, AgentScopedRowsDefault } from "@morlay/dsh-agent";
 import { bootstrapApplication, type App, type Context, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -49,15 +45,14 @@ async function boot(): Promise<{ app: App; root: string }> {
       ToolRegistrationsDefault,
       AgentDirectoryDefault,
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
       ),
-      ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
       // per-agent 行的装行能力：这四条工具行都声明了 `@AgentScoped()`（工具按 agent 注册）。
       AgentScopedRowsDefault,
-      // 工具行按能力域分装：`bash` / 文件 / 检索都在 sandbox。
-      ...provideFsTools(),
+      // 工具行按能力域分装：`bash` / 文件 / 检索都在 sandbox，随 `provideSandbox()` 一起装上。
     ],
     timeoutMs: 30_000,
   });

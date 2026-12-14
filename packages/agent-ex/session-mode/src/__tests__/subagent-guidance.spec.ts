@@ -12,7 +12,8 @@ import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 import { SubagentGuidance } from "@morlay/session-mode";
-import { provideSubagentGuidance } from "@morlay/session-mode";
+// 这一行在 provideSessionMode() 内部组合：本 spec 只装它一条。
+import { provide } from "@morlay/zephyr";
 import { DELEGATION_CONTEXT_NAME, DELEGATION_CONTEXT_TEXT } from "@morlay/session-mode";
 import { eventBusOf, type EventBus } from "./support/events.ts";
 
@@ -84,8 +85,8 @@ async function boot(
   const app = await bootstrapApplication({
     providers:
       Object.keys(config).length === 0
-        ? provideSubagentGuidance()
-        : provideSubagentGuidance(configure(SubagentGuidance, config)),
+        ? provide([SubagentGuidance])()
+        : provide([SubagentGuidance])(configure(SubagentGuidance, config)),
     timeoutMs: 20_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));

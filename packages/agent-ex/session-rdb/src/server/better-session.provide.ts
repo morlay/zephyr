@@ -8,6 +8,7 @@ import { SessionListMetadataProjection } from "./session-list-metadata.projectio
 import { SessionAdminEndpointDefault } from "./session-admin.endpoint.ts";
 import { SessionEditEndpointDefault } from "./session-edit.endpoint.ts";
 import { SessionAgentControlDefault } from "./session-agent-control.service.ts";
+import { SessionBalance } from "./balance.provide.ts";
 
 /**
  * 会话这一面：RDB 落盘、storage KV 后端接管、派生状态失效、查询与两组 wire 端点。
@@ -28,11 +29,11 @@ import { SessionAgentControlDefault } from "./session-agent-control.service.ts";
  * - 投影检查点排在接管之后：检查点行与 KV 域落同一个库（截断与复位要跨得起来）；
  * - 两组端点最后：它们只转发到上面那些实现。
  */
-export const provideBetterSession = provide([
+export const provideBetterSessionServer = provide([
   SessionPersistenceRdb,
   // KV 域（workspace / session_projcache …）也落进同一个库：不装它，`<dataDir>/storages/*.json`
   // 会继续被创建与写入。它要 `ctx.storage` 那个 hub，装配面同时装 `provideStorage()`；
-  // 测试用 `provideBetterSession(without(StorageTakeoverDefault))` 剔掉。
+  // 测试用 `provideBetterSessionServer(without(StorageTakeoverDefault))` 剔掉。
   StorageTakeoverDefault,
   // 投影检查点（`sessionProjectionCache`）：列表页的零 I/O 快照、冷读的 fold 种子、整段替换后的截断。
   // 上游按驼峰读这个名字（`@Injectable({ name })` 别名），所以它与 KV 版契约不同名，可并存但不该并存
@@ -50,4 +51,6 @@ export const provideBetterSession = provide([
   // wire 端点跟着这一面走：它们只转发到上面的实现，分开装只会多一个漏装的机会。
   SessionAdminEndpointDefault,
   SessionEditEndpointDefault,
+  // 日志配平的注入面（`endpoint` 里那两个纯函数的 Provider 化）：消费方注入本类即可。
+  SessionBalance,
 ]);

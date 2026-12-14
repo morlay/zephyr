@@ -1,8 +1,11 @@
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import {
   bootstrapApplication,
+  configure,
   Injectable,
   inject,
+  // 本文件里有局部 `provide`（假 cordis ctx 的那个口），清单构造按别名取。
+  provide as rowsOf,
   rootContextKey,
   type Context,
 } from "../../index.ts";
@@ -730,7 +733,7 @@ describe("fromCordis", () => {
     }
 
     const app = await bootstrapApplication({
-      providers: [{ provide: ConfigurableRow, config: { size: 7 } }],
+      providers: rowsOf([ConfigurableRow])(configure(ConfigurableRow, { size: 7 })),
     });
     try {
       expect(app.get<Configurable>(Configurable).size, "清单条目上的 config 生效").toBe(7);
@@ -773,7 +776,7 @@ describe("fromCordis", () => {
     }
 
     const app = await bootstrapApplication({
-      providers: [{ provide: LayeredRow, config: { size: 9 } }],
+      providers: rowsOf([LayeredRow])(configure(LayeredRow, { size: 9 })),
     });
     try {
       expect(

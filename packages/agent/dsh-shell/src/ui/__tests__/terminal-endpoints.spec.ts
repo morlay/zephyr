@@ -31,7 +31,7 @@ import { ClientConnectionDefault, provideClientConnection } from "@morlay/zephyr
 import { bootTwoSided, clientWithTransport, createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell, provideTerminal } from "../../server/index.ts";
+import { provideShellServer } from "../../server/index.ts";
 import { provideShellUi } from "../shell.provide.ts";
 import { SidebarTerminalSlots } from "../sidebar-terminal-slots.ts";
 import { WebTerminalsDefault } from "../web-terminals.service.ts";
@@ -97,11 +97,12 @@ async function boot(): Promise<App> {
       // `sandboxPolicy` / `workingDirectory` 只要求**面在场**（见两个替身令牌的注释）——不装别的域的
       // 真行，本包因此没有「sandbox ↔ shell」那条环。
       ...provideSubprocess(),
-      ...provideShell(),
+
       { provide: FakeSandboxPolicy, useValue: FAKE_FACE },
       { provide: FakeWorkingDirectory, useValue: FAKE_FACE },
       PublishExecutionFaces,
-      ...provideTerminal(),
+      // 环境行与终端行是一个入口；终端那行的上游 static inject 由装配器排拓扑。
+      ...provideShellServer(),
     ],
     createClient: (host) =>
       clientWithTransport(host, [

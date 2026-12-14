@@ -7,7 +7,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { provideAgent } from "@morlay/dsh-agent";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
@@ -17,12 +17,11 @@ import {
   provideSessionQuerySqlite,
 } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
-import { provideStorageJson } from "@morlay/dsh-storage";
+import { StorageJsonDefault } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideStorage } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
 import {
   AppEnv,
   AppEnvBase,
@@ -34,7 +33,7 @@ import {
 } from "@morlay/zephyr-app";
 import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
 import { provideTypert } from "@morlay/zephyr-app";
-import { bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
+import { provide, bootstrapApplication, Injectable, type App } from "@morlay/zephyr";
 import { FakeConnectionHost } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
@@ -129,10 +128,10 @@ async function boot(): Promise<App> {
       ...provideUpload(),
       ...provideSandbox(),
       ...provideStorage(),
-      ...provideStorageJson(),
+      ...provide([StorageJsonDefault])(),
       ...provideSessionPersistence(),
-      ...provideWorkingDirectory(),
-      ...provideWorkspace(),
+      ...provide([WorkingDirectoryDefault])(),
+      ...provideWorkspaceServer(),
       ...provideTypert(),
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。
       // `provideApiGateway()` 已含 `RemoteHandlersDefault`：不能再并列一条（同名服务重复注册）。

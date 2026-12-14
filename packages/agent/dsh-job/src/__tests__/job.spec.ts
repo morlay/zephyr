@@ -12,7 +12,7 @@ import {
   ToolRegistrationsDefault,
 } from "@morlay/dsh-agent";
 import { Jobs } from "@morlay/dsh-job/contract";
-import { provideJob } from "@morlay/dsh-job/server";
+import { provideJobServer } from "@morlay/dsh-job/server";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App, type Context } from "@morlay/zephyr";
@@ -62,7 +62,7 @@ async function boot(): Promise<App> {
       ToolRegistrationsDefault,
       // per-agent 行的装行能力：`ToolJobs` 声明了 `@AgentScoped()`。
       AgentScopedRowsDefault,
-      ...provideJob(),
+      ...provideJobServer(),
     ],
     timeoutMs: 10_000,
   });

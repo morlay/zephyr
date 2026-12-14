@@ -11,7 +11,7 @@ import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
 import { CommandEndpointClient } from "@morlay/dsh-command/ui";
 import { provideCommand } from "@morlay/dsh-command/server";
-import { providePermissionFor } from "@morlay/dsh-permission/server";
+import { providePermission } from "@morlay/dsh-permission/server";
 import { BashSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { Sessions } from "@morlay/dsh-session/contract";
@@ -52,7 +52,7 @@ async function boot(appEnv: AppEnvFixture): Promise<Booted> {
         SandboxDefault,
         SandboxPolicyDefault,
         BashSandbox,
-        ...providePermissionFor("workspace-write"),
+        ...providePermission(),
         // `/permission` 这条命令由上游 `permission-presets` 往命令注册表里注册（`ctx.inject(['commands'])`）。
         ...provideCommand(),
         // 循环期：要真 `AgentLoop` 建会话。

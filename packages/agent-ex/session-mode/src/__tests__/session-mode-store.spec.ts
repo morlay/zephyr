@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { StorageDomain } from "@morlay/dsh-storage/contract";
-import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
-import { bootstrapApplication, configure } from "@morlay/zephyr";
+import { StorageJsonDefault, provideStorage } from "@morlay/dsh-storage";
+import { provide, bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 import {
@@ -25,7 +25,7 @@ async function boot(root: string): Promise<StorageDomainInstance> {
   const app = await bootstrapApplication({
     providers: [
       ...provideStorage(),
-      ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
     ],
     timeoutMs: 10_000,
   });

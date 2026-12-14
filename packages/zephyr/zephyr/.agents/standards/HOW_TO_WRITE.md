@@ -1,8 +1,9 @@
 # zephyr 装配：怎么写
 
 面向写能力包与适配行的人。框架内部的判据归 `src/__tests__/` 与 `src/compat/__tests__/`（见[如何验证](./HOW_TO_VERIFY.md)）；
-接口定义见[zephyr 的公开接口](../designs/20261104-zephyr-是-cordis-plugin-的语法糖.md)。槽贡献见[槽贡献行怎么写](./HOW_TO_WRITE_SLOTS.md)，
-按名字读与依赖顺序见[依赖必须显式声明](./HOW_TO_DECLARE_DEPS.md)。
+接口定义见[zephyr 的公开接口](../designs/20261104-zephyr-dsl.md)。槽贡献见[槽贡献行怎么写](../../../zephyr-app/.agents/standards/HOW_TO_WRITE_SLOTS.md)，
+按名字读与依赖顺序见[依赖必须显式声明](../../../.agents/standards/HOW_TO_DECLARE_DEPS.md)，
+跨包边界的类型纪律见[类型纪律](../../../.agents/standards/TYPES_ON_BOUNDARIES.md)。
 
 ## 文件布局
 
@@ -76,5 +77,5 @@ class SessionStatsDefault extends fromCordis(SessionStatsPlugin) {
 ## 边界
 
 - **不引入全局共享状态**：运行上下文只由配置构造（`AppEnv` 这类值在装配入口显式给）；不在模块作用域存可变单例、不读进程级环境变量做隐式配置。
-- **声明式边界**：业务包只写 `@Injectable()` + 字段注入 + `provide([...])` + `fromCordis`；命令式读取只允许出现在框架与聚合层的适配代码里（清单见[依赖必须显式声明](./HOW_TO_DECLARE_DEPS.md)）。
+- **声明式边界**：业务包只写 `@Injectable()` + 字段注入 + `provide([...])` + `fromCordis`；命令式读取只允许出现在框架与聚合层的适配代码里（清单见[依赖必须显式声明](../../../.agents/standards/HOW_TO_DECLARE_DEPS.md)）。
 - **装配错在启动前暴露**：令牌没有提供者时装配阶段就失败并报「谁需要谁」；编译期 `ProvidersCoverage` 再挡一次。

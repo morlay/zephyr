@@ -8,8 +8,4 @@ export * from "./permission-presets.endpoint.ts";
 export * from "./cua-access.endpoint.ts";
 // `ToolAskUser` 是宿主能力服务（`extends fromCordis(<非端点契约>)`）：按面的规矩归包根，装配面仍从这里取。
 export * from "../tool-ask-user.service.ts";
-export {
-  provideAskUserTool,
-  providePermission,
-  providePermissionFor,
-} from "./permission.provide.ts";
+export { providePermission } from "./permission.provide.ts";

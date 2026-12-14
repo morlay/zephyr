@@ -16,9 +16,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AgentDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
-import { without } from "@morlay/zephyr";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { AgentDirectoryDefault, provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provide, without } from "@morlay/zephyr";
 import { Agents, type AssistantMessage, type UserMessage } from "@morlay/dsh-agent/contract";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import type { Session } from "@morlay/dsh-session/contract";
@@ -33,7 +32,7 @@ import { provideApiSession } from "@morlay/dsh-conversation/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
 // `SubprocessDefault` 在 `dsh-subprocess`（`dsh-shell` 拆包时搬过去的）。
 import { SubprocessDefault } from "@morlay/dsh-subprocess";
-import { provideStorage, provideStorageJson } from "@morlay/dsh-storage";
+import { provideStorage, StorageJsonDefault } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import {
   Connection,
@@ -252,10 +251,10 @@ export function apiSessionRowsOf(enabled: boolean, mockAgent = false): RowList {
   return [
     // 替身目录顶掉真 `AgentDirectoryDefault`（行还在，`systemPrompt` 这些提供者不能少）。
     ...(mockAgent ? provideAgent(without(AgentDirectoryDefault)) : provideAgent()),
-    ...provideWorkingDirectory(),
+    ...provide([WorkingDirectoryDefault])(),
     // 存储枢纽与它的后端：附件 / 上传行要落自己的域（与会话持久化不是一个域）。
     ...provideStorage(),
-    ...provideStorageJson(),
+    ...provide([StorageJsonDefault])(),
     // 命令注册表必须先于上传行：上游 `FileUploads` 在构造期就登记文件回执解析器。
     ...provideCommand(),
     ...provideAttachment(),

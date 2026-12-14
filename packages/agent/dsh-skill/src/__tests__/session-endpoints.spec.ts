@@ -18,10 +18,10 @@ import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
 import { provideCommand } from "@morlay/dsh-command/server";
-import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
+import { StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSessionRemote } from "@morlay/dsh-conversation/server";
-import { without } from "@morlay/zephyr";
+import { provide, without } from "@morlay/zephyr";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
@@ -29,10 +29,9 @@ import { provideStorage } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideSkill } from "@morlay/dsh-skill/server";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
 import { bootstrapApplication, Injectable, type App, configure } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
 import { provideApiSession } from "@morlay/dsh-conversation/server";
@@ -99,7 +98,7 @@ async function boot(
       ...provideUpload(),
       // 存储：hub 与 domain 在前、后端紧随（domain 惰性 open，后端在自己的 onInit 里注册进 hub）。
       ...provideStorage(),
-      ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
       // 会话持久化要排在 `provideWorkspace()` 之前：工作区注册表在 init 里 `listStoredHeaders()`（读它）。
       SessionPersistenceDefault,
       // 三份 root（store / 投影 / 查询）：agent 域要它们的面。数据面已在清单最前单列（见上），
@@ -108,7 +107,7 @@ async function boot(
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provideSubprocess(),
       SandboxDefault,
-      { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: root } },
+      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root })),
       FsSandbox,
       // agent 域要在工作区/技能之前：`working-directory` 的上游在 init 里读 `ctx.systemPrompt`，
       // `provideSkill()` 的 `ToolSkill` 在 apply 里就 `ctx.tools.register(...)`。
@@ -117,9 +116,9 @@ async function boot(
       ToolExecutorNative,
       AgentLoopDefault,
       // `session-skill-catalog` 行要 `working-directory`：真实现 + 临时目录。
-      ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
       // 工作区注册表（含 `SessionWorkspaceHost`；不另列同名条目）。
-      ...provideWorkspace(),
+      ...provideWorkspaceServer(),
       // `session-skill-catalog` 行要 `skill` 注册表（真模块）。
       ...provideSkill(),
       Startup0,

@@ -1,5 +1,5 @@
 /**
- * shell 域的真装配：`provideShell()` 装的是**上游 shell 环境注册表**（`ShellEnv`），经 `fromCordis` 接管。
+ * shell 域的真装配：`provideShellServer()` 装的是**上游 shell 环境注册表**（`ShellEnv`）与宿主终端行。
  *
  * 本包**不提供** `Shell` 的实现：那个契约由沙箱域的行（`BashSandbox`）兑现，这里只声明。
  * 这条边界是本文件的第一条用例——执行器一旦被误装进基础清单，两个域就会在同一个 scope 上争一个令牌。
@@ -15,11 +15,16 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { Shell, ShellEnv } from "../contract/index.ts";
 import { ShellEnvDefault } from "../index.ts";
-import { provideShell, provideTerminal } from "../server/index.ts";
+import { provideShellServer } from "../server/index.ts";
+import { TerminalDefault } from "../server/terminal.service.ts";
+import { without } from "@morlay/zephyr";
 
-/** 起本域的基础装配（只用 `provideShell()`：终端那份清单要沙箱策略与工作目录，不在这里）。 */
+/** 起本域的基础装配（只装环境行：终端那行要沙箱策略与工作目录，不在这里）。 */
 async function boot(): Promise<App> {
-  const app = await bootstrapApplication({ providers: [...provideShell()], timeoutMs: 20_000 });
+  const app = await bootstrapApplication({
+    providers: [...provideShellServer(without(TerminalDefault))],
+    timeoutMs: 20_000,
+  });
   onTestFinished(() => app.dispose().catch(() => {}));
   return app;
 }
@@ -36,13 +41,12 @@ function contributor(name: string, key: string, description: string) {
 }
 
 describe("shell 域的基础装配", () => {
-  test("`provideShell()` 只装 shell 环境这一行（子进程运行时不在这里）", () => {
-    expect(provideShell()).toEqual([ShellEnvDefault]);
+  test("`provideShellServer()` 装环境行与终端行（子进程运行时不在这里）", () => {
+    expect(provideShellServer()).toEqual([ShellEnvDefault, TerminalDefault]);
   });
 
-  test("`Shell` 在本包只有声明：基础清单与终端清单都不提供它", () => {
-    expect(provideShell()).not.toContain(Shell);
-    expect(provideTerminal()).not.toContain(Shell);
+  test("`Shell` 在本包只有声明：装配入口里没有它", () => {
+    expect(provideShellServer()).not.toContain(Shell);
     // 契约是纯声明：原型上没有自己的方法实现（实现由沙箱域的行给）。
     expect(Object.getOwnPropertyNames(Shell.prototype)).toEqual(["constructor"]);
   });

@@ -4,5 +4,4 @@ export * from "../skill-catalog.service.ts";
 export * from "./skills.endpoint.ts";
 // 工具行是宿主能力服务，家在包根（../tool-skill.service.ts）；装配面仍从这里取同一个名字。
 export { ToolSkill } from "../tool-skill.service.ts";
-export { provideSkillFilesystem } from "./filesystem.provide.ts";
 export { provideSkill } from "./skill.provide.ts";

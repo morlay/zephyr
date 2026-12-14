@@ -9,8 +9,7 @@ import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-san
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
-import { bootstrapApplication, configure } from "@morlay/zephyr";
+import { provide, bootstrapApplication, configure } from "@morlay/zephyr";
 import {
   AppEnv,
   RemoteHandlers,
@@ -41,7 +40,7 @@ async function boot(appEnv: AppEnvFixture): Promise<RemoteHandlers> {
       ...provideAgent(),
       // 技能域一个装配函数装齐：注册表、工具行、适配行与 `skills` 端点行。
       ...provideSkill(),
-      ...provideWorkingDirectory(
+      ...provide([WorkingDirectoryDefault])(
         configure(WorkingDirectoryDefault, { defaultDirectory: appEnv.values.dataDir }),
       ),
       ...provideSubprocess(),

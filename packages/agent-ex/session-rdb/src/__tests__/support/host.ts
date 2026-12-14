@@ -15,7 +15,7 @@ import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { StorageTakeoverDefault } from "@morlay/session-rdb";
-import { provideBetterSession } from "@morlay/session-rdb/server";
+import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
 
 // 导出给「要在整包清单上再加几行」的 spec（`workspace-copy-branching`）：清单仍只有这一处 home。
@@ -24,7 +24,7 @@ export const rows = [
   ...provideSessionProjection(),
   RemoteHandlersDefault,
   // `without` 只是清单变换（剔掉 storage 接管那一行），装配照旧只有 `mountRows` 一处。
-  ...provideBetterSession(without(StorageTakeoverDefault)),
+  ...provideBetterSessionServer(without(StorageTakeoverDefault)),
   // 端点行的执行面由装载入口按它的 `@RemoteGroup` 声明注册（`sessionAdmin/*` 就这么可调）。
   ...provideRemoteGroups(),
 ] as readonly RowEntry[];

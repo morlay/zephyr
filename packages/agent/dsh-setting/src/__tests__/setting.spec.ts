@@ -11,13 +11,7 @@ import {
   ThemeSettingsSchema,
   type ThemeSettings,
 } from "@deepseek-ai/dsh-client-ui-theme/src/theme-settings.ts";
-import {
-  bootstrapApplication,
-  type App,
-  inject,
-  Injectable,
-  type ProviderEntry,
-} from "@morlay/zephyr";
+import { bootstrapApplication, type App, inject, Injectable, type ProviderEntry } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";

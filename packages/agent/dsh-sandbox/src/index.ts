@@ -12,7 +12,6 @@ export * from "./fs-observation-policy.service.ts";
 export * from "./bash.tool.ts";
 export * from "./fs.tool.ts";
 export * from "./fs-search.tool.ts";
-export { provideFsTools } from "./fs-tools.provide.ts";
 
 // `workspaceFiles` 的宿主面属 workspace 域（`@morlay/dsh-workspace/server`）：沙箱不认识它。
 export * from "./sandbox.provide.ts";
