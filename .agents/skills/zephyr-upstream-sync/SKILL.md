@@ -28,6 +28,7 @@ just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 ```
 
 - 依赖由入口现装（`_deps`）；`pnx` 只认绝对路径或已安装的包名，给相对路径会被当成 git 依赖。
+  `pnx` 读不了本仓 `pnpm-workspace.yaml`（在 `catalog.entries` 处报 `unexpected event`），所以五个子命令直调执行器 CLI。
 - 不要用 `pnpm exec <脚本>`（`node_modules` 缺失时会触发隐式 install），也不要引入 `tsx`。
 
 ## 二、环境变量
@@ -75,7 +76,7 @@ client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`
 
 要用上游的**内部**实现文件时，先看它有没有**源码出口**：`@deepseek-ai/<包>/src/*` 在多数上游包的 `exports`
 里（`ui-chat` / `ui-conversation` 都有），直接 import 即可——纯函数、hook 都走得通，跨包 `.module.css` 也过得了
-构建（实测）。**「上游没 export 那个符号」不等于「只能复制」**（见 `how-to-verify` 的「弱证据不能替代强判据」）。
+构建（实测）。**「上游没 export 那个符号」不等于「只能复制」**（见[怎么测](../../standards/HOW_TO_TEST.md) 的「弱证据不能替代强判据」）。
 真要复制时：把这些文件放进自己包的 `src/vendor/<短名>/…`，import 走包内相对路径；清单与递归补闭包在
 `.agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/vendored.ts`，`vendor-check` 是 CI 上的漂移判据。
 当前清单为空，仓里也**没有**任何上游组件快照（`session-rdb` 那 4 个 `ui-chat` 文件的薄壳 fork 已删，改成自己的组件）。
@@ -86,9 +87,13 @@ client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`
 2. 记旧 HEAD（`git -C <dir> log -1`），升级后 `git diff` / `git log` 对比。
 3. **先清 vendor 顶层 `node_modules`**：里面有上一版的副本，会被解析到，表现为双副本类型错误；干净 clone 的 CI 无此问题。
 4. `sync → patch → vendor → prebuild`；步骤失效即信号，逐条评估删除 / 更新 / 保留。
-5. **重跑生成物与 lockfile**：上游包与主题一变就漂移，门禁只在重跑后才可信。
-6. 门禁：按项目证据矩阵跑测试 / lint / 构建。
-7. **适配评估（必做）**：对照扩展面逐面核对变化；结论记录为设计、决策或债。
+5. **先重建声明树，再生成契约面**：`just dts` 要排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；
+   契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
+6. **重跑生成物与 lockfile**：上游包与主题一变就漂移，门禁只在重跑后才可信。
+7. 门禁：按项目证据矩阵跑测试 / lint / 构建。
+8. **适配评估（必做）**：对照扩展面逐面核对变化；结论落成规范、决策或债。一次性的实施登记（这次同步改了哪些文件、
+   跑出什么证据）写进临时产物目录，**不立设计**——记录树只装现状事实与取舍，不装任务流水。
+9. **dev 形态吃产物**：`just custom dev` 的页面模块来自各包 `dist/` 与 client-modules 缓存，改完源码要重新构建并让缓存失效。
 
 ## 六、本地 patch 纪律
 

@@ -27,11 +27,11 @@
 ## 命名与引用
 
 命名（`<YYYYMMDD>-<slug>.md`，无序号）与同层 / 跨层引用的**写法只有一个 home**：
-[`zephyr-design`](./skills/zephyr-design/SKILL.md) 技能的「产出落盘」一节（`templates/`
-只给格式骨架）。这里不复述，需要时链接过去。
+[记录格式](./standards/RECORD_FORMAT.md)（`templates/` 只给格式骨架）。这里不复述，需要时链接过去。
 
 ## 规矩
 
-- 判据、命名与格式的 home 是 `zephyr-design` 技能；这里和别处都不复述。
+- 判据、命名与格式的 home 是[记录格式](./standards/RECORD_FORMAT.md)；这里和别处都不复述。
 - 「什么事实写哪个 home」的表在[仓库根规则](../AGENTS.md)。
 - 记录只描述现状：不写演变、不写评审历史；历史由 git 保证。
+- **一次性的任务不进记录树**：同步适配、迁移清单、评审结论、实施流水写进临时产物目录（`.scratch/`）；只有从中沉淀下来的现状事实与取舍才落成记录。

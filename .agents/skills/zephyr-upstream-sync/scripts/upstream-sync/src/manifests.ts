@@ -89,7 +89,10 @@ export async function importedPackagesOf(dir: string): Promise<Set<string>> {
           const first = Array.isArray(args) ? args[0] : undefined;
           const firstValue = isRecordOf(first) ? first["value"] : undefined;
           // `require("x")` 与 `import.meta.resolve("x")`（后者长成 `(<import.meta>).resolve(...)`）。
-          if ((calleeName === "require" || propertyName === "resolve") && isBareSpecifier(firstValue)) {
+          if (
+            (calleeName === "require" || propertyName === "resolve") &&
+            isBareSpecifier(firstValue)
+          ) {
             found.add(packageNameOf(firstValue));
           }
         }

@@ -107,12 +107,7 @@ interface UpstreamPackageEntry {
    * **绝不能把「不在 exclude/superseded 里」当成 `installed`**：那会让「上游有、我们没装、也没说
    * 不做」的包假装被装了（实测会虚报 23 个），而它们恰恰是最该被看见的一档。
    */
-  readonly usage:
-    | "installed"
-    | "excluded"
-    | "superseded"
-    | "uninstalled"
-    | "not-in-workspace";
+  readonly usage: "installed" | "excluded" | "superseded" | "uninstalled" | "not-in-workspace";
   /**
    * 这个包在上游是不是**试验性**的（`packages/experimental/*` 下的包）。
    *
@@ -142,7 +137,9 @@ export interface PackageExportsManifest {
  * @param packageDir - 包目录绝对路径。
  * @returns 形态。
  */
-async function shapeOf(packageDir: string): Promise<"contract" | "mixed" | "impl" | "plugin" | "values"> {
+async function shapeOf(
+  packageDir: string,
+): Promise<"contract" | "mixed" | "impl" | "plugin" | "values"> {
   const entry = join(packageDir, "src", "index.ts");
   const text = await readFile(entry, "utf8").catch(() => undefined);
   if (text === undefined) return "values";
@@ -152,7 +149,11 @@ async function shapeOf(packageDir: string): Promise<"contract" | "mixed" | "impl
   let hasConcrete = false;
   let hasPlugin = false;
   for (const statement of parsed.program.body) {
-    if (statement.type !== "ExportNamedDeclaration" && statement.type !== "ExportDefaultDeclaration") continue;
+    if (
+      statement.type !== "ExportNamedDeclaration" &&
+      statement.type !== "ExportDefaultDeclaration"
+    )
+      continue;
     const declaration = statement.declaration;
     if (declaration === null || declaration === undefined) continue;
     if (declaration.type === "ClassDeclaration") {
@@ -160,7 +161,8 @@ async function shapeOf(packageDir: string): Promise<"contract" | "mixed" | "impl
       else hasConcrete = true;
     }
     // cordis 插件的入口形态：`export function apply` 或 `export const name`。
-    if (declaration.type === "FunctionDeclaration" && declaration.id?.name === "apply") hasPlugin = true;
+    if (declaration.type === "FunctionDeclaration" && declaration.id?.name === "apply")
+      hasPlugin = true;
     if (declaration.type === "VariableDeclaration") {
       for (const declarator of declaration.declarations) {
         if (declarator.id.type === "Identifier" && declarator.id.name === "name") hasPlugin = true;
@@ -272,14 +274,20 @@ async function resolveBundle(dir: string, packageName: string): Promise<Resolved
     const patch = bundle === undefined ? undefined : bundle["patch"];
     if (typeof patch !== "string") {
       throw new Error(
-        "package-exports: bundle `" + packageName + "` 的 `dsh.bundle.patch` 不是字符串（清单写错了）",
+        "package-exports: bundle `" +
+          packageName +
+          "` 的 `dsh.bundle.patch` 不是字符串（清单写错了）",
       );
     }
-    const packageDir = relative(dir, dirname(join(dir, path))).split("\\").join("/");
+    const packageDir = relative(dir, dirname(join(dir, path)))
+      .split("\\")
+      .join("/");
     return { label: shortName, patch: packageDir + "/" + patch.replace(/^\.\//u, "") };
   }
   throw new Error(
-    "package-exports: bundle `" + packageName + "` 既不是核心 bundle（`packages/bundle/<短名>/`）" +
+    "package-exports: bundle `" +
+      packageName +
+      "` 既不是核心 bundle（`packages/bundle/<短名>/`）" +
       "也不在 workspace 里（`dsh.bundle.patch`）——名字拼错了？",
   );
 }
@@ -290,7 +298,10 @@ async function resolveBundle(dir: string, packageName: string): Promise<Resolved
  * @param bundles - 配置里的 bundle 包名列表（装配面的定义就是这份列表）。
  * @returns 包名 → bundle 名列表。
  */
-async function activationsOf(dir: string, bundles: readonly string[]): Promise<Map<string, string[]>> {
+async function activationsOf(
+  dir: string,
+  bundles: readonly string[],
+): Promise<Map<string, string[]>> {
   const activations = new Map<string, string[]>();
   for (const packageName of bundles) {
     const resolved = await resolveBundle(dir, packageName);
@@ -371,7 +382,9 @@ async function brandCastFunctionsOf(packageDir: string): Promise<string[]> {
     if (typeof name !== "string") continue;
     // 返回类型与首个参数类型都是同名类型 → 是铸造器。
     const returnName = textOfTypeName(
-      isRecordOf(declaration["returnType"]) ? declaration["returnType"]["typeAnnotation"] : undefined,
+      isRecordOf(declaration["returnType"])
+        ? declaration["returnType"]["typeAnnotation"]
+        : undefined,
     );
     const firstParam = listOfNodes(declaration["params"])[0];
     const paramName =
@@ -508,7 +521,9 @@ function firstIdentifierOf(member: Record<string, unknown>): string {
   // ② `import("./x.ts").Y`：**`qualifier` 才是类型名**，路径在 `source`。
   if (kind === "TSImportType") {
     const qualifier = typeNode["qualifier"];
-    return qualifier === null || qualifier === undefined ? "unknown" : (textOfTypeName(qualifier) ?? "unknown");
+    return qualifier === null || qualifier === undefined
+      ? "unknown"
+      : (textOfTypeName(qualifier) ?? "unknown");
   }
   // ③ `typeof X` / 标量 / 联合 / 内联对象：不是类型契约。
   return "unknown";
@@ -587,7 +602,9 @@ export async function writePackageExportsManifest(
     // 想看我们在用的就按 `usage` 筛。
     const exportsField = recordFieldOf(manifest, "exports") ?? {};
     const faces = Object.keys(exportsField).sort();
-    const packageDir = relative(dir, dirname(join(dir, path))).split("\\").join("/");
+    const packageDir = relative(dir, dirname(join(dir, path)))
+      .split("\\")
+      .join("/");
     packages[name] = {
       dir: packageDir,
       faces,

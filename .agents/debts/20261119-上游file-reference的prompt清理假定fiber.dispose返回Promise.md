@@ -5,24 +5,15 @@
 
 **现象**
 
-每释放一个 agent（含队友跑完一轮被回收）就打一条：
-
-```
-agent "<id>": agent/disposed listener threw: TypeError: Cannot read properties of undefined (reading 'catch')
-```
+每释放一个 agent（含队友跑完一轮被回收）就打一条
+`agent "<id>": agent/disposed listener threw: TypeError: Cannot read properties of undefined (reading 'catch')`。
 
 **根因**
 
-`disposePrompt` 里：
-
-```ts
-const fiber = this.promptFibers.get(agent)   // agent.ctx.inject([...], cb) 的返回值
-const task = fiber.dispose().catch(...)      // ← dispose() 在这条路径上返回 undefined
-```
-
-`fiber` 来自 `agent.ctx.inject(['systemPrompt','tools'], cb)`。在「agent 正在 teardown」这个时点，`Fiber.dispose()` 拿不到可挂的 Promise（返回 `undefined`），于是同步抛 `reading 'catch'`。走的是 `emit` 分发（同步），cordis 的 `emitDisposed` 把它收成一条 warn。
-
-上游这份实现今天仍是 `fiber.dispose().catch(…)` 不判空（`disposePrompt` 里只有 `fiber === undefined` 的早退，没有对返回值的判空）。
+`disposePrompt` 拿 `this.promptFibers.get(agent)` 的返回值直接 `.catch(…)`，而那个 fiber 来自
+`agent.ctx.inject(['systemPrompt','tools'], cb)`：在「agent 正在 teardown」这个时点，`Fiber.dispose()` 拿不到可挂的 Promise
+（返回 `undefined`），于是同步抛 `reading 'catch'`。走的是 `emit` 分发（同步），cordis 的 `emitDisposed` 把它收成一条 warn；
+上游这份实现不判返回值的空（只有 `fiber === undefined` 的早退）。
 
 **影响**
 
@@ -30,7 +21,7 @@ const task = fiber.dispose().catch(...)      // ← dispose() 在这条路径上
 
 **触发条件**
 
-任意 agent 从注册表 detach 时：`agent-loop` 的 teardown（`core/agent-loop/src/index.ts:540` 的 `detachAgent?.()`），子代理回收也走这条。
+任意 agent 从注册表 detach 时：`agent-loop` 的 teardown（`core/agent-loop/src/index.ts` 的 `detachAgent?.()`），子代理回收也走这条。
 
 **销账条件**
 

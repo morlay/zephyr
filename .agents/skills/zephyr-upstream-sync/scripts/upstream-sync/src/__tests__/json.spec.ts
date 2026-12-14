@@ -84,9 +84,7 @@ test("devDependencies 整块删掉，被源码 import 的挪进 dependencies（�
   // 被 import 的三种写法都算数：静态 import（`clsx`）、`export … from`、`import()` 的子路径（`katex`）。
   expect(recordFieldOf(manifest, "dependencies")?.["clsx"]).toBe("^2.1.1");
   expect(recordFieldOf(manifest, "dependencies")?.["katex"]).toBe("^0.18.7");
-  expect(recordFieldOf(manifest, "dependencies")?.["@deepseek-ai/dsh-client-store"]).toBe(
-    "^0.2.1",
-  );
+  expect(recordFieldOf(manifest, "dependencies")?.["@deepseek-ai/dsh-client-store"]).toBe("^0.2.1");
   // 上游的测试工具没被用到 → 丢弃（不挪、也不留）。
   expect(recordFieldOf(manifest, "dependencies")?.["vitest"]).toBeUndefined();
   // 原有的 dependencies / peerDependencies 一个字不动。
