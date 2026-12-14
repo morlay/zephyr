@@ -1,7 +1,7 @@
 // 临时探针：teammate（Agent Teams）的端到端面——成员资格决定工具可见性、任务板全流程、
 // 以及 spawn 一个队友之后按名字分配任务。用假 LLM，不联网。
-import { modelSelectionProjectionDefinition, provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { modelSelectionProjectionDefinition, provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import { provide, without } from "@morlay/zephyr";
 import { Agents, Llm, Subagents, ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { LlmAdapter, ToolCallId } from "@morlay/dsh-agent/server";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
@@ -17,7 +17,7 @@ import {
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -94,14 +94,14 @@ async function boot(appEnv: TestingAppEnv, adapter: LlmAdapter = new FakeLlmAdap
       ...provideSessionQuerySqlite(),
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, {
           mode: "workspace-write",
           workspaceRoot: appEnv.values.dataDir,
         }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       RemoteHandlersDefault,
       ...provideAgentLoop(),
       ...provideAgentTeam(),

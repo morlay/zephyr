@@ -9,7 +9,7 @@
 // 而 bundle 层不许引 `@deepseek-ai/*`（`packages/dsh-bundle/AGENTS.md` ③），整装配在这里起不来。
 // 替的是装配入口（测试环境做不到的那一步），`provide` / `configure` 与行的 `Config` 规范化都照真跑。
 import { SessionPersistenceRdb, type RdbConfig } from "@morlay/session-rdb";
-import { provideBetterSession, provideSessionBalance } from "@morlay/session-rdb/server";
+import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import * as zephyr from "@morlay/zephyr";
 import type { ProviderEntry } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -62,8 +62,7 @@ describe("better-session 的行配置", () => {
     const extensionAt = 2 + groups.length;
     // 扩展那两段与它自己的清单逐项相同：没有多叠任何 feature。
     expect(rows.slice(extensionAt)).toEqual([
-      ...provideBetterSession(),
-      ...provideSessionBalance(),
+      ...provideBetterSessionServer(),
     ]);
     // rdb 行还是裸的实现类（没有 `config` 条目）= 构造函数走默认值（sqlite）。
     expect(rows.at(extensionAt)).toBe(SessionPersistenceRdb);

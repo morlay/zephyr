@@ -8,10 +8,11 @@ import { Subagents } from "@morlay/dsh-agent/contract";
 import { WorkingDirectoryDefault, provideAgent } from "@morlay/dsh-agent";
 import { SessionDataDefault, SessionStoreDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
-import { bootstrapApplication } from "@morlay/zephyr";
+import { bootstrapApplication, configure, provide } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { provideSubagent } from "../index.ts";
+// 细分行只在 provideAgentLoop() 内部组合（不转出）：按相对路径取。
+import { provideSubagent } from "../subagent.provide.ts";
 
 /**
  * 运行环境替身：`WorkingDirectoryDefault` 的起始目录与沙箱兜底根都取自它
@@ -32,10 +33,12 @@ async function boot(
       SessionStoreDefault,
       { provide: AppEnv, useValue: appEnv },
       ...provideAgent(),
-      {
-        provide: SandboxPolicyDefault,
-        config: { mode: "workspace-write", workspaceRoot: appEnv.values.dataDir },
-      },
+      ...provide([SandboxPolicyDefault])(
+        configure(SandboxPolicyDefault, {
+          mode: "workspace-write",
+          workspaceRoot: appEnv.values.dataDir,
+        }),
+      ),
       FsSandbox,
       WorkingDirectoryDefault,
       // `provideSubagent` 带 `remote.subagents` 的宿主面（要一张 wire handler 表）。

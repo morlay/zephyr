@@ -22,7 +22,7 @@ describe("包出口", () => {
     expect(typeof root.SessionQueryRdb).toBe("function");
     expect(typeof root.StorageTakeoverDefault).toBe("function");
     // **装配函数不在包根**：它有 server 面，装配面只从 `./server` 取。
-    expect(root).not.toHaveProperty("provideBetterSession");
+    expect(root).not.toHaveProperty("provideBetterSessionServer");
     // 事件也不在包根：`session/*` 是会话域的事件，权威定义在 `@morlay/dsh-session`。
     expect(root).not.toHaveProperty("Events");
   });
@@ -35,10 +35,10 @@ describe("包出口", () => {
 
   test("./server 出宿主面的装配函数与端点实现", () => {
     // **一个面一个装配函数**：行清单在包里写全，装配面只写这一句。
-    expect(typeof server.provideBetterSession).toBe("function");
+    expect(typeof server.provideBetterSessionServer).toBe("function");
     expect(typeof server.SessionAdminEndpointDefault).toBe("function");
     // 清单本身可展开（装配面只写 `...provideXxx()`），且两组端点行都在里面。
-    const names = server.provideBetterSession().map((entry) => {
+    const names = server.provideBetterSessionServer().map((entry) => {
       if (typeof entry === "function") return entry.name;
       const record = entry as { readonly provide?: { readonly name?: string } };
       return record.provide?.name ?? "";

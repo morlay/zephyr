@@ -7,7 +7,7 @@ import {
   type Context,
   type ProviderEntry,
 } from "@morlay/zephyr";
-import { provideSessionMode, provideSessionModeEndpoints } from "@morlay/session-mode";
+import { provideSessionMode } from "@morlay/session-mode";
 import {
   AppEnvDefault,
   provideAppEnv,
@@ -32,10 +32,9 @@ export const providers = (): readonly ProviderEntry[] => [
   // 注册项读口同样是我们的适配行（能力层的 ToolRegistrationsDefault，读上游 tools 契约背后那一面）：
   // 本 bundle 的 SessionScope / ToolGuidance / per-agent 行都注入它，dsh 的 profile 里没人装它。
   ToolRegistrationsDefault,
-  // 上下文装配（通道 + 收口）与子代理说明**已经在 provideSessionMode() 里**，这里不再单独装：
-  // 同名服务注册两次会当场抛 `service "zephyr-…" has been registered`。
+  // 一个入口装全：上下文装配（通道 + 收口）、子代理说明、模式本体与 `sessionMode/*` 端点行。
+  // 端点行的 descriptor 由上面的 `provideRemoteGroups()` 认领（它紧跟路由表，是这一层的装载入口）。
   ...provideSessionMode(),
-  ...provideSessionModeEndpoints(),
 ];
 
 // dsh 行入口：宿主侧（server / host）的行合成一个 cordis 插件；client 是独立出口，不进这里。

@@ -3,6 +3,7 @@
 // 以前这里的策略是替身（继承 `SandboxPolicy` 的那份）：`registerWritableRoot` 是空操作、`overrideOf`
 // 恒 `undefined`、`resolve()` 返回常量——策略语义一次都没跑过（判据见 `.agents/standards/HOW_TO_VERIFY.md`）。
 import { SandboxPolicyDefault } from "@morlay/dsh-sandbox";
+import { configure, provide } from "@morlay/zephyr";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import type { ProviderEntry } from "@morlay/zephyr";
@@ -19,6 +20,6 @@ export function policyOf(workspaceRoot: string): readonly ProviderEntry[] {
     SessionDataDefault,
     // 策略要会话投影：会话级覆盖是它的一部分语义（以前那条语义被替身整个吃掉）。
     ...provideSessionProjection(),
-    { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot } },
+    ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot })),
   ];
 }

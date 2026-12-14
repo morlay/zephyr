@@ -41,7 +41,7 @@ interface Wired {
   dispose(): Promise<void>;
 }
 
-// 清单与装配都在 `support/host.ts`（整包的宿主半）：端点行已并入 `provideBetterSession()`。
+// 清单与装配都在 `support/host.ts`（整包的宿主半）：端点行已并入 `provideBetterSessionServer()`。
 async function start(): Promise<Wired> {
   const harness = await startHarness();
   const entry: Wired = {

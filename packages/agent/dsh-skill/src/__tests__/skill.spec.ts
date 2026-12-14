@@ -9,7 +9,9 @@ import type { SkillCandidate, SkillDefinition, SkillProvider } from "@deepseek-a
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { provideSkillFilesystem } from "../server/filesystem.provide.ts";
+// 文件系统来源这一行在 provideSkill() 里组合；本 spec 只要它一条（不要注册表与端点）。
+import { provide } from "@morlay/zephyr";
+import { SkillFilesystem } from "@morlay/dsh-skill";
 // `SkillModule` 会把工具行（`tool-skill`）一并带上，而工具行要 agent 栈；这组用例只要注册表本身，
 // 所以显式列注册表这一行（装配面本来只认 Provider）。
 import { SkillDefault } from "../skill.service.ts";
@@ -39,7 +41,7 @@ function providerOf(name: string): SkillProvider {
 /** 起真 skill 注册表。 */
 async function boot(): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplication>> }> {
   const app = await bootstrapApplication({
-    providers: [SkillDefault, ...provideSkillFilesystem()],
+    providers: [SkillDefault, ...provide([SkillFilesystem])()],
     timeoutMs: 10_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));

@@ -5,7 +5,7 @@
 //
 // 不要在这里顺手把 host 的 `RemoteHandlersDefault` 也装进来——那是 host 装配的事；
 // 同 ctx 装两份，`sessions` 这类同名不同义的服务就会互相抢。
-import type { ProviderEntry } from "@morlay/zephyr";
+import { configure, provide, type ProviderEntry } from "@morlay/zephyr";
 import { LocalRemote, type EndpointInvoker, type StreamOpener } from "./local-remote.ts";
 import { provideLocalTransport } from "./local-transport.ts";
 
@@ -26,8 +26,9 @@ export function provideLocalRemote(
   // `config` 就是构造函数那**一个**实参：两个执行面装在一个对象里（类行的造法只有一种）。
   const faces = { call, ...(openStream === undefined ? {} : { openStream }) };
   // 两行一起给：`LocalRemote` 是上游组的注册表适配，`LocalTransportDefault` 是传输。
+  // 配置一律走 `configure(...)`（带品牌的条目只能由它造）。
   return [
     ...provideLocalTransport(faces),
-    { provide: LocalRemote, config: faces },
-  ] as readonly ProviderEntry[];
+    ...provide([LocalRemote])(configure(LocalRemote, faces)),
+  ];
 }

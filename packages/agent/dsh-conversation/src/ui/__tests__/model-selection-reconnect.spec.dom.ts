@@ -11,14 +11,7 @@
 // 4. 断开期间宿主改过的目录项（标题）在重连后跟上来（`handleConnected()` 的 `refreshList`）。
 //
 // 换掉的东西只有**服务器实现的应答内容**：socket / 传输 / 连接服务 / 会话行 / 上游那一行全是真实现。
-import {
-  bootstrapApplication,
-  configure,
-  EventEmitter,
-  inject,
-  Injectable,
-  without,
-} from "@morlay/zephyr";
+import { provide, bootstrapApplication, configure, EventEmitter, inject, Injectable, without } from "@morlay/zephyr";
 import {
   ClientConnection,
   ClientConnectionDefault,
@@ -327,7 +320,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         ConfigFormsInMemory,
         ...provideTheme(),
         ...provideClientConnection(configure(ClientConnectionDefault, { origin: httpOrigin })),
-        { provide: SocketTransport, config: { origin: httpOrigin } },
+        ...provide([SocketTransport])(configure(SocketTransport, { origin: httpOrigin })),
         ConnectionReset,
         ...provideSessionsStore(),
         {

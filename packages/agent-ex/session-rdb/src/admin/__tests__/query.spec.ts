@@ -227,7 +227,7 @@ describe("观测缓存", () => {
 // `getProjectionsFromCache` 正是为了这一半：它只回别人算过的行，第一次读一律 undefined）。
 describe("列表元数据", () => {
   test("没有投影定义时给 init 值：空白、无提示词时间", async () => {
-    // 本包的行清单里没有 `SessionListMetadataProjection`（它在 `provideBetterSession` 里），
+    // 本包的行清单里没有 `SessionListMetadataProjection`（它在 `provideBetterSessionServer` 里），
     // 所以这一份装配就是「注册表在场、但没人注册这个键」——上游 `session-query-sqlite` 缺席的形态。
     const ctx = createCtx();
     const row = await mountOnto(ctx);
@@ -246,7 +246,7 @@ describe("列表元数据", () => {
   });
 
   test("投影定义在场时读到真值，即使这份 cell 是本次读才折的", async () => {
-    // `startHarness` 走的是生产清单（`provideBetterSession`），`SessionListMetadataProjection` 在里面。
+    // `startHarness` 走的是生产清单（`provideBetterSessionServer`），`SessionListMetadataProjection` 在里面。
     const harness = await start();
     // 注册是异步的（`register()` 交回句柄前先让一拍）：等它落地再读。
     await new Promise((resolve) => setTimeout(resolve, 20));

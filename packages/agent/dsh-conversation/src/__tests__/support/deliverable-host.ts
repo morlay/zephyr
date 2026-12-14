@@ -5,7 +5,8 @@
 // `sessionController` 那行（`provideApiSession`）再往下要 agent / 附件 / 上传 / 工作区，所以清单到它为止。
 //
 // 为什么不依赖 apps 的 `customProvidersOf`：那会让「包 → 应用」的依赖方向倒过来。
-import { configure } from "@morlay/zephyr";
+import { provide, configure } from "@morlay/zephyr";
+import { without } from "@morlay/zephyr";
 import {
   AppEnvDefault,
   mountFullApp,
@@ -16,23 +17,20 @@ import {
   provideWeb,
   type FullApp,
 } from "@morlay/zephyr-app/testing";
-import { provideAgent } from "@morlay/dsh-agent";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
 import { provideApiSession, provideSessionRemote } from "@morlay/dsh-conversation/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
 import { provideRemoteAccess } from "@morlay/zephyr-app/testing";
-import { provideWorkspaceFiles } from "@morlay/dsh-workspace/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
-import { provideStorage } from "@morlay/dsh-storage";
-import { provideStorageJson } from "@morlay/dsh-storage";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
+import { provideStorage, StorageJsonDefault } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
 import { provideDeliverables } from "../../server/deliverable.provide.ts";
 
 /**
@@ -61,13 +59,12 @@ export async function mountDeliverablesHost(dataDir: string): Promise<FullApp> {
       ...provideAttachment(),
       ...provideUpload(),
       ...provideStorage(),
-      ...provideStorageJson(),
-      ...provideWorkingDirectory(),
-      ...provideWorkspace(),
+      ...provide([StorageJsonDefault])(),
+      ...provide([WorkingDirectoryDefault])(),
+      ...provideWorkspaceServer(),
       ...provideSandbox(),
-      ...provideWorkspaceFiles(),
-      ...provideSubprocess(),
-      ...provideShell(),
+            ...provideSubprocess(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideApiSession(),
       ...provideDeliverables(),
     ],

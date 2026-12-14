@@ -15,7 +15,7 @@ import { ArraySessionData } from "@deepseek-ai/dsh-session-data";
 import { Session } from "@deepseek-ai/dsh-session-store";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { SessionPersistenceDefault } from "@morlay/dsh-session-persistence";
-import { bootstrapApplication } from "@morlay/zephyr";
+import { configure, provide, bootstrapApplication } from "@morlay/zephyr";
 import { RemoteHandlers, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { provideTypert } from "@morlay/zephyr-app";
 import { AppEnv } from "@morlay/zephyr-app";
@@ -62,7 +62,7 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
 
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       SessionPersistenceDefault,
-      { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: root } },
+      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root })),
       FsSandbox,
       // 真会话存储：会话的 header.cwd 指向这次用例的目录，作用域解析把它当 workspace 根。
       ...provideSessionProjection(),

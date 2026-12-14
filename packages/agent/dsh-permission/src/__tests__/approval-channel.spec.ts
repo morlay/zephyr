@@ -4,23 +4,23 @@
 // 这条用例不需要 UI 应答者，也不需要开 turn：`Approval.request` 在 turn 之外**拒绝**（审计对
 // 必须落在 turn 内），所以执行以拒绝结束、命令一条没跑。这正是「有通道但此刻不能问」的 fail-closed。
 import { ToolCallId } from "@morlay/dsh-agent/server";
+import { provide, without } from "@morlay/zephyr";
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
 import { access } from "node:fs/promises";
 import { join } from "node:path";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
-import { SandboxPolicyDefault, provideFsTools, provideSandbox } from "@morlay/dsh-sandbox";
+import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { providePermissionFor } from "../server/permission.provide.ts";
+import { providePermission } from "../server/permission.provide.ts";
 
 const signal = new AbortController().signal;
 
@@ -36,18 +36,17 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       RemoteHandlersDefault,
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, {
           mode: "workspace-write",
           workspaceRoot: appEnv.values.dataDir,
         }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-      ...provideFsTools(),
-      // 权限域：批准服务（`approval`）+ 预设 + 用户提问队列。
-      ...providePermissionFor("workspace-write"),
+            // 权限域：批准服务（`approval`）+ 预设 + 用户提问队列。
+      ...providePermission(),
     ],
     timeoutMs: 30_000,
   });

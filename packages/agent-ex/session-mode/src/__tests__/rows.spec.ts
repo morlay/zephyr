@@ -4,7 +4,8 @@
 // 装配面就是 `provideContextAssembler()` 的 provider 清单——同一条判据落在清单上：通道本体在清单里，
 // `Config()` 的缺省不带任何 override。
 import { DEFAULT_KEEP, DEFAULT_REPLACE, DEFAULT_SUPPRESS } from "@morlay/session-mode";
-import { provideContextAssembler } from "@morlay/session-mode";
+// 细分行只在 provideSessionMode() 内部组合（不在 barrel 转出）：按相对路径取。
+import { provideContextAssembler } from "../context-assembler.provide.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { ContextChannel } from "../context-assembler.provide.ts";
 

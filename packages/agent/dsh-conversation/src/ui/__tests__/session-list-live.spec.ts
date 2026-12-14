@@ -8,23 +8,23 @@ import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
+import { provide, bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideCommand } from "@morlay/dsh-command/server";
-import { provideSandbox } from "@morlay/dsh-sandbox";
+import { ToolBash, provideSandbox } from "@morlay/dsh-sandbox";
+import { without } from "@morlay/zephyr";
 import {
   provideSession,
   provideSessionProjection,
   provideSessionQuerySqlite,
 } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
-import { provideStorage, provideStorageJson } from "@morlay/dsh-storage";
+import { provideStorage, StorageJsonDefault } from "@morlay/dsh-storage";
 import { provideUpload } from "@morlay/dsh-upload/server";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import {
   configureWebStartup,
@@ -81,12 +81,13 @@ async function bootHost(root: string): Promise<App> {
       ...provideAttachment(),
       ...provideCommand(),
       ...provideUpload(),
-      ...provideSandbox(),
+      // bash 那条工具行要 shell 环境（本 spec 不装 shell 域）：剔掉它，其余沙箱行照装。
+      ...provideSandbox(without(ToolBash)),
       ...provideStorage(),
-      ...provideStorageJson(),
+      ...provide([StorageJsonDefault])(),
       ...provideSessionPersistence(),
-      ...provideWorkingDirectory(),
-      ...provideWorkspace(),
+      ...provide([WorkingDirectoryDefault])(),
+      ...provideWorkspaceServer(),
       ...provideRemoteAccess(),
       ...provideSubprocess(),
       // 上游会话端点：`session/list` 与 `api-session/*` 推送都从这一行来。

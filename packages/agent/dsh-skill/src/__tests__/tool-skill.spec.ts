@@ -16,19 +16,12 @@ import { join } from "node:path";
 import { LocalFileSystem } from "@deepseek-ai/dsh-fs-local";
 import { AgentDirectoryDefault } from "@morlay/dsh-agent";
 import { ToolRegistrations } from "@morlay/dsh-agent/contract";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { SkillDefault } from "@morlay/dsh-skill";
 import { ToolSkill } from "@morlay/dsh-skill/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import {
-  bootstrapApplication,
-  Injectable,
-  type App,
-  type Context,
-  configure,
-} from "@morlay/zephyr";
+import { provide, bootstrapApplication, Injectable, type App, type Context, configure } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -61,7 +54,7 @@ async function boot(): Promise<App> {
       AgentDirectoryDefault,
       ToolRegistryDefault,
       ToolRegistrationsDefault,
-      ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
       // per-agent 行的装行能力：装了 `@AgentScoped()` 行的最小装配也要有它（agent 骨架里带一条）。
       AgentScopedRowsDefault,
       ToolSkill,

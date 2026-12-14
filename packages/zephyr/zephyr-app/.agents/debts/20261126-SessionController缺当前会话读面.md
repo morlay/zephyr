@@ -1,7 +1,7 @@
 # `SessionController` 契约缺「当前会话」读面
 
 状态：未销账——等上游 `session-controller` 的 client 契约加上「当前 / 选中会话」读面。
-位置：我们的 `SessionController`（`ISessions` 适配面）与上游 `ui-session` 的 scope adapter（`UiSession` 内部成员）。
+位置：`packages/zephyr/zephyr-app/src/contract/` 的 `SessionController`（`ISessions` 的投影契约）与上游 `ui-session` 的 scope adapter（`UiSession` 内部成员）。
 
 **现象**
 

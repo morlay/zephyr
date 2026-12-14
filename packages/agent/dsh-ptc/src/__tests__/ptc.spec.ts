@@ -17,12 +17,14 @@ import {
 } from "@morlay/dsh-agent";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { providePtc } from "@morlay/dsh-ptc";
-import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
+import { provideSandbox, SandboxPolicyDefault, ToolBash, ToolFs, ToolFsSearch } from "@morlay/dsh-sandbox";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Subprocess } from "@morlay/dsh-subprocess/contract";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { provideShellServer } from "@morlay/dsh-shell/server";
+import { without } from "@morlay/zephyr";
+import { TerminalDefault } from "@morlay/dsh-shell/server";
 import { bootstrapApplication, type App, configure, type Context } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -38,9 +40,13 @@ async function boot(): Promise<App> {
       ...provideSessionProjection(),
 
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
+      // 只要沙箱本体与策略：三条工具行（bash / fs / 检索）要 `workingDirectory`，本 spec 不装那一支。
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "read-only", workspaceRoot: root }),
+        without(ToolBash),
+        without(ToolFs),
+        without(ToolFsSearch),
       ),
       // 执行器那一行要注册表与提示词面：它把模型面收成 `run_code`，两条 section 也注册在提示词上。
       SystemPromptDefault,

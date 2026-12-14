@@ -164,6 +164,7 @@ import {
 } from "./provider.ts";
 import {
   injectPlaceholderOf,
+  kUpstreamInjects,
   isValueToken,
   kAdapted,
   kFace,
@@ -672,6 +673,16 @@ function orderByDependencies<Row extends { readonly token: object; readonly inst
  */
 function requiredTokensOf(instance: object): object[] {
   const tokens: object[] = [];
+  // 适配行从上游继承的 `inject` 服务名：翻成令牌排进拓扑。没有这一步，这类边只能靠清单顺序
+  // （`fromCordis` 在 mount 时会当场校验它们，顺序错就是装配期报「缺依赖」）。
+  const upstreamNames = propertyOf(instance, kUpstreamInjects);
+  if (Array.isArray(upstreamNames)) {
+    for (const name of upstreamNames) {
+      if (typeof name !== "string") continue;
+      const token = tokenNamed(name);
+      if (token !== undefined) tokens.push(tokenMetaOf(token).token);
+    }
+  }
   for (const key of Object.keys(instance)) {
     const placeholder = injectPlaceholderOf(propertyOf(instance, key));
     // `all`（多值）不进这里：它对应多行，\`byToken\` 是单值表，排序另有语义。

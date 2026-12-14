@@ -60,7 +60,7 @@ describe("session 组的 wire 载体", { timeout: 180_000 }, () => {
 
   test("剔掉 `ApiSessionControllerHost` 后同一条请求是 404", async ({ appEnv }) => {
     // 端点面其余两段照装，只缺这一行（它的 `onInit` 同时登记了 `session` 组的 descriptor）。
-    const host = await mountConversationHost(appEnv.values.dataDir, "workspace-write", [
+    const host = await mountConversationHost(appEnv.values.dataDir, [
       ...provideSessionRemote(),
       ...provideSessionReference(),
       ...provideApiSession(without(ApiSessionControllerHost)),

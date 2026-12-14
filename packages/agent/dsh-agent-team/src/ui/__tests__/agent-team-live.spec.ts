@@ -7,14 +7,14 @@
 // 宿主栈用本包自己那套（`team.spec.ts` 的清单 + wire 四行），不借别的域的端点行：
 // 团队开关的 remote 只需要会话数据面，不需要对话域的端点面。
 import { AppEnv } from "@morlay/zephyr-app";
+import { provide, without } from "@morlay/zephyr";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { provideAgent } from "@morlay/dsh-agent";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { SessionProjections } from "@morlay/dsh-session/contract";
 import {
@@ -25,7 +25,7 @@ import {
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import {
   configureWebStartup,
@@ -97,11 +97,11 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
         ...provideAgent(),
         ...provideAgentLoop(),
         ...provideSubprocess(),
-        ...provideShell(),
+        ...provideShellServer(without(TerminalDefault)),
         ...provideSandbox(
           configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
         ),
-        ...provideWorkingDirectory(),
+        ...provide([WorkingDirectoryDefault])(),
         // 被测域：团队两行 + 那份 remote descriptor。
         ...provideAgentTeam(),
       ],

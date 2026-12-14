@@ -4,28 +4,45 @@ import { DirectoryPickerNative } from "@morlay/dsh-workspace";
 import { SessionWorkspaceHost } from "./session-workspace.host.ts";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 import { WorkspaceControllerRow } from "./workspace.endpoint.ts";
+import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
+import { DesktopFilesEndpointRow } from "./desktop-files.endpoint.ts";
+import { WorkspaceFilesEndpointRow } from "./workspace-files.endpoint.ts";
 import { WorkspaceRemoteHost } from "@morlay/dsh-workspace";
 import { Workspace } from "@morlay/dsh-workspace";
 
-// 工作区域的装配面：注册表 + 目录选择 backend + `workspace`/`directoryPicker` 两个 remote 组的上游行。
-//
-// `WorkspaceRemoteHost` 是宿主能力服务（行本体在包根 `src/workspace-remote.service.ts`）：装配清单按名字取它，
-// 与它住哪一面无关。
-export const provideWorkspace = provide([
+/**
+ * 工作区域的**唯一装配入口**（宿主半）：注册表 + 目录选择 backend + `workspace` / `directoryPicker`
+ * 三个 remote 组的宿主行 + `workspaceFiles` / `desktopFiles` 两个面。
+ *
+ * 顺序有意义：`WorkspaceFiles` 构造里 `ctx.plugin(DesktopFiles, config)` 才发布 `desktopFiles` 服务，
+ * 所以那三个端点行排在它后面；`WorkspaceRemoteHost`（上游 `WorkspaceController`）自己装
+ * `directoryPicker` 那一组，清单里不再有单独的 controller / endpoint 行（同名服务重复注册会抛）。
+ *
+ * 只要注册表、不要文件面的部署用 `without(WorkspaceFilesDefault, WorkspaceFilesEndpointRow,
+ * DesktopFilesEndpointRow)` 剔掉那一段。
+ *
+ * `WorkspaceRemoteHost` 是宿主能力服务（行本体在包根 `src/workspace-remote.service.ts`）：装配清单按名字取它，
+ * 与它住哪一面无关。
+ */
+export const provideWorkspaceServer = provide([
   Workspace,
   // 目录选择的 backend（上游 `NativeDirectoryPicker` 的 `directoryPicker` 服务）：上游
   // `WorkspaceController` 内部装的 `DirectoryPickerController` 读它。
   DirectoryPickerNative,
   // `remote.workspace` 的宿主面：上游 `WorkspaceController`（`static inject` 要 `remoteAccess` /
-  // `typert` / `workspaceRegistry`）。它同时装 `directoryPicker` 那一组，所以清单里不再有
-  // `DirectoryPickerControllerRow` / `DirectoryPickerEndpointRow`（同一个上游类装两次是同名服务重复注册）。
+  // `typert` / `workspaceRegistry`）。
   WorkspaceRemoteHost,
   // `workspace/follow` 的帧来源：自研端点行（`WorkspaceControllerRow`）用；上游 `follow` 自带
-  // `WorkspaceFeed`，不读它。票 02 收编自研端点后这条一起删。
+  // `WorkspaceFeed`，不读它。
   WorkspaceBroadcaster,
   WorkspaceControllerRow,
   // 「会话落在哪个目录 / 挂到哪个 workspace」：要在 `SessionControllerHost` 之前就位。
   SessionWorkspaceHost,
   // 默认工作区 = 启动目录（幂等）。会话创建只认已注册的工作区，这一步是"至少有一个可选"的来源。
   DefaultWorkspace,
+  // 文件面：「装上游」与「接 wire」是两行，`desktopFiles` 的那一行必须排在 `WorkspaceFilesDefault` 之后。
+  // 要喂给上游的 `sandboxPolicy` 来自沙箱域——依赖方向是 `workspace → sandbox` 单向。
+  WorkspaceFilesDefault,
+  WorkspaceFilesEndpointRow,
+  DesktopFilesEndpointRow,
 ]);

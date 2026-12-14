@@ -99,7 +99,7 @@ describe("sidechat 的宿主半", { timeout: 180_000 }, () => {
 
   test("剔掉 `SidechatHost` 之后同一个调用没人认领", async ({ appEnv }) => {
     // 反方向：整份宿主面照装，只少这一行。`without` 对整个清单生效，所以不必重拼。
-    const host = await mountConversationHost(appEnv.values.dataDir, "workspace-write", [
+    const host = await mountConversationHost(appEnv.values.dataDir, [
       ...provideConversationServer(without(SidechatHost)),
     ]);
     appEnv.onCleanup(() => host.dispose());

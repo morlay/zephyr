@@ -6,6 +6,7 @@
  * 具体内容由上游循环负责，不在这里重复测。
  */
 import { tmpdir } from "node:os";
+import { provide, without } from "@morlay/zephyr";
 import type { UserMessage } from "@deepseek-ai/dsh-llm/types";
 import { MessageId } from "@deepseek-ai/dsh-llm";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
@@ -17,11 +18,10 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
 import { Llm } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "../contract/index.ts";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { provideAgentLoop } from "../index.ts";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 
@@ -43,11 +43,11 @@ async function agentApp(appEnv: TestingAppEnv): Promise<{
       RemoteHandlersDefault,
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: tmpdir() }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       // 循环期：本 spec 要真 `AgentLoop`。
       ...provideAgentLoop(),
     ],

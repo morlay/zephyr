@@ -3,16 +3,16 @@
 // 依赖链比想象中长：团队服务要 `Subagents` → working-directory → file-system → 沙箱 → subprocess。
 // 本包不反向依赖 app，所以按这条链显式装各域（**顺序即依赖**，与 `apps/zephyr-custom` 同一套）。
 import { Agents, SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
+import { provide, without } from "@morlay/zephyr";
 import { provideAgent } from "@morlay/dsh-agent";
 import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
-import { provideSubagent } from "@morlay/dsh-agent-loop";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
+import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { bootstrapApplication, configure, type ProviderList } from "@morlay/zephyr";
 import { AppEnvDefault, RemoteHandlersDefault, provideAppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -35,13 +35,14 @@ function providers(): ProviderList {
     ...provideAgent(),
     // file-system 由沙箱域的 `FsSandbox` 提供；shell 给 `subprocess`。
     ...provideSubprocess(),
-    ...provideShell(),
+    ...provideShellServer(without(TerminalDefault)),
     ...provideSandbox(
       configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: cwd }),
     ),
-    ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: cwd })),
+    ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: cwd })),
     RemoteHandlersDefault,
-    ...provideSubagent(),
+    // 子代理那几行由 loop 的整入口给（provideSubagent 是它的内部细分行，不再转出）。
+    ...provideAgentLoop(),
     ...provideAgentTeam(),
   ];
 }

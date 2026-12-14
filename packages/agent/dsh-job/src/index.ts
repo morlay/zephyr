@@ -8,7 +8,6 @@
 // 包根就成了 `server/` 的转出口——而 `server/` 里的文件要反过来用根面的实现类，立刻成环。
 export * from "./job-registry.service.ts";
 export * from "./job-controller.service.ts";
-export { provideJobIdleGuard } from "./job-idle-guard.provide.ts";
 export { JobIdleGuard } from "./job-idle-guard.service.ts";
 // 工具行（`job_list` / `job_output` / `job_kill`）：宿主能力服务（`fromCordis(<非端点契约>)`）住包根，
 // `server/` 只放端点实现与 api 注册行。

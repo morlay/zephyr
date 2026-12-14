@@ -11,7 +11,9 @@ import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import { RULES_SECTION } from "@morlay/session-mode";
-import { ContextChannel, provideContextAssembler } from "@morlay/session-mode";
+import { ContextChannel } from "@morlay/session-mode";
+// 细分行只在 provideSessionMode() 内部组合（不在 barrel 转出）：本 spec 按相对路径取它。
+import { provideContextAssembler } from "../context-assembler.provide.ts";
 
 interface Booted {
   readonly app: App;

@@ -7,17 +7,17 @@
 // - **完全**没有应答者（本 spec 的栈没装转发事件源）→ `ask` 立刻以 `NO_PROVIDER` 拒绝。
 //   「装了转发事件源、只是暂时没有客户端」是另一种拓扑：请求会被挂起、等客户端连上补发，见债务记录。
 import { ToolCallId } from "@morlay/dsh-agent/server";
+import { provide, without } from "@morlay/zephyr";
 import { executeToolFixture } from "@deepseek-ai/dsh-tool-testkit";
 import { Agents } from "@morlay/dsh-agent/contract";
-import { provideAgent } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
+import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
-import { provideFsTools, provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
+import { provideSandbox, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import {
   AppEnv,
   RemoteHandlersDefault,
@@ -26,7 +26,7 @@ import {
 } from "@morlay/zephyr-app";
 import { bootstrapApplication, configure, type App, type Context } from "@morlay/zephyr";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { provideAskUserTool, providePermissionFor } from "../server/permission.provide.ts";
+import { providePermission } from "../server/permission.provide.ts";
 
 const signal = new AbortController().signal;
 
@@ -63,20 +63,18 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       RemoteHandlersDefault,
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, {
           mode: "workspace-write",
           workspaceRoot: appEnv.values.dataDir,
         }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-      ...provideFsTools(),
-      ...providePermissionFor("workspace-write"),
+            ...providePermission(),
       // 被考察的那一行：模型面向的 `ask_user_question`。
-      ...provideAskUserTool(),
-    ],
+          ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。
@@ -100,19 +98,17 @@ async function bootWithGateway(appEnv: AppEnvFixture): Promise<App> {
       ...provideApiGateway(),
       ...provideAgent(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, {
           mode: "workspace-write",
           workspaceRoot: appEnv.values.dataDir,
         }),
       ),
-      ...provideWorkingDirectory(),
+      ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-      ...provideFsTools(),
-      ...providePermissionFor("workspace-write"),
-      ...provideAskUserTool(),
-    ],
+            ...providePermission(),
+          ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。

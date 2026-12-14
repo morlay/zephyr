@@ -4,6 +4,7 @@
 // 断言落在两条契约语义上：策略令牌解析出的执行策略真的带着装配面给的模式与根；
 // 文件系统令牌由沙箱行兑现，且它按同一个策略读得到工作区内的文件。
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { without } from "@morlay/zephyr";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SandboxBashExecutor } from "@deepseek-ai/dsh-bash-sandbox";
@@ -17,7 +18,7 @@ import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Shell } from "@morlay/dsh-shell/contract";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { bootstrapApplication, type App, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -32,7 +33,7 @@ async function boot(): Promise<{ app: App; root: string }> {
       SessionDataDefault,
       ...provideSessionProjection(),
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
       ),

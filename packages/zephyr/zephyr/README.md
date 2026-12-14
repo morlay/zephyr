@@ -54,6 +54,6 @@ await app.dispose();
 
 ## 深入
 
-- 公开接口、不变量与取舍：[zephyr 的公开接口](./.agents/designs/20261104-zephyr-是-cordis-plugin-的语法糖.md)
+- 公开接口、不变量与取舍：[zephyr 的公开接口](./.agents/designs/20261104-zephyr-dsl.md)
 
 维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

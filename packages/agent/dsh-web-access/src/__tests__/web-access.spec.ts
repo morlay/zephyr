@@ -10,7 +10,10 @@ import { onTestFinished } from "vitest";
 import { Web } from "@morlay/dsh-web-access";
 // 契约名对齐上游 `deepseekAuth` 键：`DeepseekAuth`，且只在 `@morlay/dsh-auth/contract`（包根不聚合契约面）。
 import { DeepseekAuth } from "@morlay/dsh-auth/contract";
-import { provideWebAccess } from "@morlay/dsh-web-access/server";
+import { provideWebAccessServer } from "@morlay/dsh-web-access/server";
+// 工具行要 agent 栈（Tools / SystemPrompt），本 spec 只要后端与 wire 行：用 without 剔掉。
+import { without } from "@morlay/zephyr";
+import { ToolWeb } from "@morlay/dsh-web-access";
 
 /** 起真 web 栈。 */
 async function boot(): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplication>> }> {
@@ -27,7 +30,7 @@ async function boot(): Promise<{ app: Awaited<ReturnType<typeof bootstrapApplica
           authorize: async () => undefined,
         }),
       },
-      ...provideWebAccess(),
+      ...provideWebAccessServer(without(ToolWeb)),
     ],
     timeoutMs: 10_000,
   });

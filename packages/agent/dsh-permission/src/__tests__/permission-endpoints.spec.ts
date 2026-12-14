@@ -14,7 +14,7 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
-import { providePermissionFor } from "@morlay/dsh-permission/server";
+import { providePermission } from "@morlay/dsh-permission/server";
 import { BashSandbox } from "@morlay/dsh-sandbox";
 import { SandboxDefault } from "@morlay/dsh-sandbox";
 import { SandboxPolicyDefault } from "@morlay/dsh-sandbox";
@@ -70,7 +70,7 @@ async function boot(appEnv: AppEnvFixture): Promise<{
       SandboxDefault,
       SandboxPolicyDefault,
       BashSandbox,
-      ...providePermissionFor("workspace-write"),
+      ...providePermission(),
       // 循环期：本 spec 要真 `AgentLoop` 建会话（骨架只给契约，不给循环本体）。
       ToolExecutorNative,
       AgentLoopDefault,

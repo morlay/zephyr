@@ -18,7 +18,7 @@ import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { CommandEndpointClient } from "@morlay/dsh-command/ui";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
-import { provideShell } from "@morlay/dsh-shell/server";
+import { TerminalDefault, provideShellServer } from "@morlay/dsh-shell/server";
 import { SessionData, SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 // 造会话的三步（上游 0.2.3 拆开了 `sessions.create`）：数据面 → `Session.fromData` → `enter` / `announce`。
@@ -26,11 +26,11 @@ import { Session } from "@deepseek-ai/dsh-session-store";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { provideSessionPersistence } from "@morlay/dsh-session-persistence";
-import { provideStorageJson } from "@morlay/dsh-storage";
+import { StorageJsonDefault } from "@morlay/dsh-storage";
 import { provideStorage } from "@morlay/dsh-storage";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
-import { configure, bootstrapApplication, without, type App } from "@morlay/zephyr";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
+import { provide, configure, bootstrapApplication, without, type App } from "@morlay/zephyr";
 import { AppEnv, provideApiGateway, provideRemoteGroups } from "@morlay/zephyr-app";
 import { describe } from "@morlay/dsh-conversation/testing";
 import { expect, test } from "./support/fixtures.ts";
@@ -40,11 +40,10 @@ import { provideTypert } from "@morlay/zephyr-app";
 import { provideApiSession } from "@morlay/dsh-conversation/server";
 import { provideSessionQuerySqlite } from "@morlay/dsh-session/server";
 import { provideSandbox } from "@morlay/dsh-sandbox";
-import { providePermissionFor } from "@morlay/dsh-permission/server";
+import { providePermission } from "@morlay/dsh-permission/server";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
 import { Connection, RemoteHandlers } from "@morlay/zephyr-app";
 import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
@@ -132,7 +131,7 @@ async function boot(root: string): Promise<BootedApp> {
       ...provideUpload(),
       // 存储：hub 与 domain 在前、后端紧随；会话持久化在工作区之前（工作区 init 里读它）。
       ...provideStorage(),
-      ...provideStorageJson(),
+      ...provide([StorageJsonDefault])(),
       ...provideSessionPersistence(),
       // 会话三份 root（store / 投影 / 查询）。数据面已在清单最前单列（见上），这里剔掉它。
       ...provideSession(without(SessionDataDefault)),
@@ -140,19 +139,19 @@ async function boot(root: string): Promise<BootedApp> {
       ...provideSessionQuerySqlite(),
       // 子进程 seam 先装：沙箱的 bash 执行器要它。
       ...provideSubprocess(),
-      ...provideShell(),
+      ...provideShellServer(without(TerminalDefault)),
       // 沙箱整域（含 `Fs` 的实现 `FsSandbox`，`working-directory` 要它）。
-      ...providePermissionFor("workspace-write"),
+      ...providePermission(),
       ...provideAgent(),
       // 循环期：要真 agent 工厂。
 
       ToolExecutorNative,
 
       AgentLoopDefault,
-      ...provideWorkingDirectory(
+      ...provide([WorkingDirectoryDefault])(
         configure(WorkingDirectoryDefault, { defaultDirectory: tmpdirForWorkingDirectory() }),
       ),
-      ...provideWorkspace(),
+      ...provideWorkspaceServer(),
       ...provideSandbox(),
       // 端点行 inject 了 agent 域与工作区的适配行契约：必须排在它们之后，否则拿到的是空壳。
       ...provideApiSession(),

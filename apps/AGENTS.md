@@ -12,7 +12,7 @@
    浏览器侧只许在入口调一次 `bootstrapClient`。同一份清单要被 dev / build / preview / desktop 四种形态复用。
 2. **清单是值不是逻辑。** 没有业务分支（`if` / `switch`）、没有自造服务（`class` / `@Injectable`）、没有「按情况改清单」的函数；
    差异只经 `configure(实现类, patch)`、`without(...)`、`feature` 表达。改一行的位置就在改别人的激活顺序 —— 改动先说清「哪个清单、哪一段、为什么」。
-3. **部署值只有一处。** 数据根 / 工作区根 / 权限档位 / 模型来源由本层给；进程环境读点在本层唯一，包内不读环境、不猜数据根、不做第二处路径拼接。
+3. **部署值只有一处。** 数据根 / 工作区根 / 模型来源由本层写进 `AppEnv`（行自己 inject 它取）；进程环境读点零处（`process.env` 在 `apps` 必须零命中），包内不读环境、不猜数据根、不做第二处路径拼接。档位这类「装配选择」（沙箱模式、批准策略）不是部署值：它有包自己的默认值（`workspace-write`），要换就 `provideXxx(configure(实现类, { mode }))`。
 
 ## 判据（可执行的那部分）
 
@@ -30,7 +30,7 @@ rg -n '\bif \(|\bswitch \(' apps/zephyr-custom/src -g '*.ts' | grep -v __tests__
 rg -n '^class |@Injectable|implements ' apps -g '*.ts' | grep -v __tests__         # 必须零命中
 ```
 
-3. **部署值的环境读点唯一**：`rg -n 'process\.env' apps -g '*.ts'` 恰好 1 处 —— `zephyr-custom/src/zephyr.provide.ts` 的 `DSH_PERMISSION_MODE`（权限档位）；第 2 处 = 两个 home。
+3. **部署值的读点唯一**：`rg -n 'process\.env' apps -g '*.ts'` 必须零命中 —— 部署值只经启动器传进来的 `options`（`dataDir` / `defaultWorkingDirectory` …）写进 `AppEnv`，行自己 inject 它取值；装配面不读环境变量、也不逐行传路径。档位这类「装配选择」用 `provideXxx(configure(...))` 表达，不进 `AppEnv`。
 4. **清单：不撞名 + 两份都真的装得起来**：`pnpm exec vitest run apps/zephyr-custom`（`pnpm exec vitest list --filesOnly apps/zephyr-custom` 列出的就是这三个文件，少一个 = 那一半又没人装过）
 
    - `assembly-duplicates.spec.ts`：只算名字（`provide` 严格：同名再注册直接抛），不 boot；

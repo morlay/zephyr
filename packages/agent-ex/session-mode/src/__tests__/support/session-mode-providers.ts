@@ -4,6 +4,7 @@
 // **不装 wire**（端点行要 `remote-handlers`，headless 不依赖 remote）。
 import {
   configure,
+  provide,
   without,
   type ProviderFeature,
   type ProviderEntry,
@@ -16,13 +17,15 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
-import { StorageJsonDefault, provideStorage, provideStorageJson } from "@morlay/dsh-storage";
+import { StorageJsonDefault, provideStorage } from "@morlay/dsh-storage";
 import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { provideSessionMode } from "../../session-mode.provide.ts";
 import { ContextChannel } from "../../context-assembler.provide.ts";
 import { ContextAssemblerDefault } from "../../context-assembler.service.ts";
 import { ToolGuidance } from "../../tool-guidance.service.ts";
 import { SessionModeDefault } from "../../session-mode.service.ts";
+// 端点行读模式本体：剔掉那一行时它也得跟着剔（同一个入口装的两条）。
+import { SessionModeEndpointDefault } from "@morlay/session-mode/server";
 
 /** 测试装配的选项（都可省）。 */
 /** `configure` 的补丁类型：从它自己的签名取（`DeepPartial<ConfigOf<P>>`），不另抄一份。 */
@@ -67,7 +70,8 @@ function storageProviders(option: SessionModeTestOptions["storage"]): ProviderEn
   // 真后端：hub + 域行 + 上游 json 后端，根目录落在临时目录下（与装配面的顺序一致：后端在域行之后）。
   return [
     ...provideStorage(),
-    ...provideStorageJson(configure(StorageJsonDefault, { root: `${option.root}/storages` })),
+    // json 后端是可选集成行：这里按用例的临时目录给它 root。
+    ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: `${option.root}/storages` })),
   ];
 }
 
@@ -110,9 +114,9 @@ export function sessionModeTestProviders(options: SessionModeTestOptions = {}): 
     options.guidance === false
       ? without(ToolGuidance)
       : configure(ToolGuidance, options.guidance ?? {}),
-    options.modes === false
-      ? without(SessionModeDefault)
-      : configure(SessionModeDefault, options.modes ?? {}),
+    ...(options.modes === false
+      ? [without(SessionModeDefault), without(SessionModeEndpointDefault)]
+      : [configure(SessionModeDefault, options.modes ?? {})]),
   ];
   // `provideSessionMode` 本身就是 `provide(list, defaults)` 的产物：features 直接传给它，
   // 不要在外面再包一层 provide（否则服务会被注册两次）。

@@ -16,7 +16,7 @@ import { gatewayHandlers } from "./support/gateway-handlers.ts";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
 import { provideCommand } from "@morlay/dsh-command/server";
-import { provideStorageJson, StorageJsonDefault } from "@morlay/dsh-storage";
+import { StorageJsonDefault } from "@morlay/dsh-storage";
 import { FsSandbox, SandboxDefault, SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { provideSkill } from "@morlay/dsh-skill/server";
 import { SessionDataDefault } from "@morlay/dsh-session";
@@ -26,9 +26,8 @@ import { provideStorage } from "@morlay/dsh-storage";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provideWorkingDirectory } from "@morlay/dsh-agent/server";
-import { provideWorkspace } from "@morlay/dsh-workspace/server";
-import { bootstrapApplication, Injectable, type App, configure, without } from "@morlay/zephyr";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
+import { provide, bootstrapApplication, Injectable, type App, configure, without } from "@morlay/zephyr";
 import { AppEnv, RemoteHandlers } from "@morlay/zephyr-app";
 import {
   provideApiGateway,
@@ -91,7 +90,7 @@ async function boot(
       ...provideUpload(),
       // 存储：hub 与 domain 在前、后端紧随；会话持久化在工作区之前（工作区 init 里读它）。
       ...provideStorage(),
-      ...provideStorageJson(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
       SessionPersistenceDefault,
       // 三份 root（store / 投影 / 查询）由 `provideSessionRemote()` 自带（含 `provideSessionQuerySqlite()`），
       // 不能再并列一份——同名服务注册两次会直接抛。数据面已在清单最前单列（见上），这里把它剔掉。
@@ -99,7 +98,7 @@ async function boot(
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provideSubprocess(),
       SandboxDefault,
-      { provide: SandboxPolicyDefault, config: { mode: "workspace-write", workspaceRoot: root } },
+      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root })),
       FsSandbox,
       // agent 域要在工作区/技能/working-directory 之前（它们 init 里读 `ctx.systemPrompt` / `ctx.tools`）。
       ...provideAgent(),
@@ -108,8 +107,8 @@ async function boot(
       ToolExecutorNative,
 
       AgentLoopDefault,
-      ...provideWorkingDirectory(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
-      ...provideWorkspace(),
+      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provideWorkspaceServer(),
       ...provideSkill(),
       // 会话引用的宿主面与端点：都要上面那些的面。
       ...provideSessionReference(),
