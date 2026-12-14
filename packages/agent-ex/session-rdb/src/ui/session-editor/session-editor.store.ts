@@ -16,13 +16,14 @@ import { inject, Injectable, Logger } from "@morlay/zephyr";
 import {
   SessionController,
   type SessionLiveLogs,
+  UiConversationClient,
   UiWorkspace,
 } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
-import { toPromptParts } from "./session-editor.prompt-content.ts";
+import { toPromptParts } from "@morlay/session-rdb/endpoint";
 import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
 import type { MessageAnchor, SessionEditorFace } from "./session-editor.face.ts";
 import {
@@ -32,6 +33,36 @@ import {
 import { NS, type SessionEditorTranslate } from "./locales.ts";
 import { recordView } from "../shape.ts";
 
+// 日志里的图片引用（`{type:"image", attachment}`）与读回面要的引用同形：按字段收窄，不做断言。
+// 图片 id 是内容寻址的 `sha256:<hex>`，媒体类型只认 wire 接受的四种——其它一律当「放不回去」。
+function imageRefOf(value: unknown): Parameters<UiConversationClient["imageUrl"]>[1] | undefined {
+  const record = recordView(value);
+  if (record === undefined) return undefined;
+  const attachmentId = record["attachmentId"];
+  const mediaType = record["mediaType"];
+  const bytes = record["bytes"];
+  const width = record["width"];
+  const height = record["height"];
+  if (typeof attachmentId !== "string" || typeof mediaType !== "string") return undefined;
+  if (typeof bytes !== "number" || typeof width !== "number" || typeof height !== "number")
+    return undefined;
+  if (!IMAGE_TYPES.has(mediaType) || !/^sha256:[0-9a-f]{64}$/u.test(attachmentId)) return undefined;
+  const candidate = { attachmentId, mediaType, bytes, width, height };
+  return isImageRef(candidate) ? candidate : undefined;
+}
+
+// 逐字段的形状判据：断言成品牌类型会绕开这条判据，所以用谓词收窄。
+function isImageRef(value: unknown): value is Parameters<UiConversationClient["imageUrl"]>[1] {
+  const record = recordView(value);
+  return (
+    record !== undefined &&
+    typeof record["attachmentId"] === "string" &&
+    typeof record["mediaType"] === "string" &&
+    typeof record["bytes"] === "number" &&
+    typeof record["width"] === "number" &&
+    typeof record["height"] === "number"
+  );
+}
 /**
  * 从会话作用域按名字读一个服务。
  *
@@ -48,6 +79,14 @@ function serviceOf(scope: object, name: string): unknown {
   if (typeof get !== "function") return undefined;
   return Reflect.apply(get, scope, [name]);
 }
+
+// 撤回回填时能重建的图片类型：就是 wire 接受的那四种（`prompt` 只收 base64 图片或上传回执）。
+const IMAGE_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+]);
 
 // `remote.session` 那一面（上游 controller）：本包只用这一个方法（重放那一跳）。
 interface SessionNamespaceFace {
@@ -66,11 +105,7 @@ interface SessionNamespaceFace {
  * @param request - 该方法的请求体。
  * @returns 上游方法的应答（未解析）。
  */
-function callOf(
-  face: Record<string, unknown>,
-  method: string,
-  request: unknown,
-): Promise<unknown> {
+function callOf(face: Record<string, unknown>, method: string, request: unknown): Promise<unknown> {
   const handler = face[method];
   if (typeof handler !== "function") {
     throw new Error(`remote.session.${method} 还没有登记（$mount 没跑？）`);
@@ -118,9 +153,7 @@ export function draftIsEmpty(sessionId: string): boolean {
   // 读不出草稿时按「空」处理，与上游「读不出就是没有草稿」的口径一致。
   const draft = readConversationDraft(SessionId(sessionId));
   return (
-    draft.text.trim() === "" &&
-    draft.references.length === 0 &&
-    (draft.quotes?.length ?? 0) === 0
+    draft.text.trim() === "" && draft.references.length === 0 && (draft.quotes?.length ?? 0) === 0
   );
 }
 @Injectable()
@@ -142,6 +175,9 @@ export class SessionEditorStore {
   // 注入令牌而不是按名字拼 wire——名字拼错只会在运行期变成「面不存在」。
   private readonly sessionEdit = inject(SessionEditEndpoint);
 
+  // 可选：附件读回（`imageUrl`）由上游 ui-conversation 提供；精简装配里没有它就只回填文本。
+  private readonly images = inject.optional(UiConversationClient);
+
   private readonly controllers = new Map<string, SessionEditorController>();
 
   faceOf(sessionId: string): SessionEditorFace {
@@ -159,6 +195,7 @@ export class SessionEditorStore {
       this.workspace,
       this.remote,
       this.sessionEdit,
+      this.images,
       this.logger,
       this.locale.bind(NS),
       SessionId(sessionId),
@@ -174,6 +211,10 @@ class SessionEditorController {
   // 最近一次截断失败的形状（渲染面读它显示文案；成功时清空）。
   private failure: RewindFailure | undefined;
 
+  // 动作**生效了**但要补一句话的地方（渲染面读它）：今天只有一处——
+  // 编辑撤回的消息带附件，而附件回填不进输入框（上游草稿位只存文本）。
+  private notice: string | undefined;
+
   constructor(
     private readonly sessions: SessionController,
     /** 分叉成功后切到子会话：那一支的落点在**新**会话，不是被分叉的那个。 */
@@ -181,6 +222,8 @@ class SessionEditorController {
     private readonly remote: RemoteClient,
     /** `sessionEdit` 组的契约实例：就地截断走它。 */
     private readonly sessionEdit: SessionEditEndpoint,
+    /** 可选的附件读回面：撤回之后用它把图片重建成草稿附件（没有就只回填文本）。 */
+    private readonly images: UiConversationClient | undefined,
     private readonly logger: Logger,
     private readonly t: SessionEditorTranslate,
     private readonly sessionId: SessionId,
@@ -196,6 +239,7 @@ class SessionEditorController {
           this.focus(await this.forkChild(atSeq));
         }),
       lastFailure: () => this.failure,
+      lastNotice: () => this.notice,
       editorT: this.t,
     };
   }
@@ -252,13 +296,17 @@ class SessionEditorController {
    * 交的是**消息锚点**（身份优先；没有身份时用消息自身的 seq）**而不是** `atSeq`（切点）：客户端拿不到
    * 「本轮第几条用户消息」，在浏览器半算切点就会与库里漂（设计：编辑动作的切点与重放）。
    * @param anchor - 这条消息的锚点（`node.data.messageId`，或 `node.data.seq`）。
+   * @param mode - 收尾：`retry` 要重放内容，因此请求里带 `replay`（宿主据此把「重放不了」判在截断之前）。
    * @throws 失败时抛带码的错误（`SESSION_REWIND_*`），由 {@link rewindApplied} 翻成文案。
    */
   private async rewindTo(
     anchor: MessageAnchor,
+    mode: "retry" | "recall",
   ): Promise<{ readonly text?: string; readonly content?: readonly unknown[] }> {
     const result = await this.sessionEdit.rewind({
       sessionId: String(this.sessionId),
+      // 重放意图**必须**随请求交上去：宿主拿它把「内容投不回 wire」判在截断之前（判在之后就丢消息）。
+      ...(mode === "retry" ? { replay: true } : {}),
       ...("messageId" in anchor
         ? { retractedUserMessageId: anchor.messageId }
         : { eventSeq: anchor.eventSeq }),
@@ -333,9 +381,10 @@ class SessionEditorController {
   }): Promise<boolean> {
     // 失败**不吞码**：文案进 `lastFailure`（渲染面读它显示），码原样保留给日志与测试。
     return await this.applied(async () => {
+      this.notice = undefined;
       let retracted: { readonly text?: string; readonly content?: readonly unknown[] } = {};
       try {
-        retracted = await this.rewindTo(plan.anchor);
+        retracted = await this.rewindTo(plan.anchor, plan.mode);
       } catch (error: unknown) {
         const failure = error instanceof RewindError ? error.failure : rewindFailureOf(error);
         this.failure = failure;
@@ -352,6 +401,16 @@ class SessionEditorController {
           if (retracted.text !== undefined && retracted.text !== "") {
             this.setComposerDraft(String(this.sessionId), retracted.text);
           }
+          // 附件跟着回去：图片按内容寻址取回字节、重建成草稿附件（输入框里那几个 chip）。
+          // 库里的对象没删（撤回是软删），所以取得到；取不回的（文件类附件没有浏览器读口）才提示。
+          const restored = await this.restoreAttachments(retracted.content);
+          if (restored.skipped > 0) {
+            this.notice = this.t("edit.attachmentsNotRefilled", { count: restored.skipped });
+            this.logger.warn(
+              "撤回的消息有 %d 个附件没能放回输入框（库里的对象保留）",
+              restored.skipped,
+            );
+          }
         } else if (retracted.content !== undefined) {
           // 重放走**上游会话对象自己的投递口**（`sessions.binding(id).session.prompt`）：
           // 上游 `ui-conversation` 的发送也是这一条（`ISession.prompt(content, mode, signal, requestId)`）。
@@ -363,7 +422,7 @@ class SessionEditorController {
             live = this.sessions.binding(this.sessionId)?.session;
           } catch (error: unknown) {
             throw new RewindError({
-              code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+              code: "SESSION_EDITOR_REPLAY_UNAVAILABLE",
               message:
                 "会话目录没有 binding 面（装配畸形）：" +
                 (error instanceof Error ? error.message : String(error)),
@@ -371,7 +430,7 @@ class SessionEditorController {
           }
           if (live === undefined) {
             throw new RewindError({
-              code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+              code: "SESSION_EDITOR_REPLAY_UNAVAILABLE",
               message: "会话还没绑定（sessions.binding 没有 session 面），这一条输入没能重新投递",
             });
           }
@@ -396,7 +455,10 @@ class SessionEditorController {
             : error instanceof Error
               ? error.message
               : String(error);
-        this.failure = { code: failure.code, message: "会话已撤回，但撤回之后的收尾失败：" + reason };
+        this.failure = {
+          code: failure.code,
+          message: "会话已撤回，但撤回之后的收尾失败：" + reason,
+        };
         this.logger.warn("撤回之后的收尾失败（%s）：%s", failure.code, reason);
         throw error;
       }
@@ -432,6 +494,93 @@ class SessionEditorController {
     this.workspace.openSession(SessionId(sessionId));
   }
 
+  /**
+   * 撤回之后把附件放回输入框：图片按内容寻址取回字节、重建成草稿附件；文件类没有浏览器读口。
+   *
+   * 为什么这样能成：日志里的附件是 `sha256:` 引用，撤回是软删所以对象还在；`UiConversation.imageUrl`
+   * 给的是浏览器能读的 URL（blob），取回字节就能用上游控制器同一条路（`createDrafts` + `addAttachments`）
+   * 把草稿附件挂回输入框——与用户自己拖一张图进来是同一份对象。
+   * 输入框解析不到（界面还没为这个会话建壳）时不静默：返回 skipped，由调用方落提示。
+   * @param content - 被撤回那条消息的内容块（宿主给的 `retracted.content`）。
+   * @returns 放回去的附件数与被跳过的附件数。
+   */
+  private async restoreAttachments(
+    content: readonly unknown[] | undefined,
+  ): Promise<{ readonly restored: number; readonly skipped: number }> {
+    if (content === undefined) return { restored: 0, skipped: 0 };
+    const files: File[] = [];
+    let skipped = 0;
+    for (const raw of content) {
+      const block = recordView(raw);
+      const type = block?.["type"];
+      if (type === "file") {
+        // 文件类附件没有「交给浏览器读」的口（附件面只服务图片），只能让用户重新附加。
+        skipped += 1;
+        continue;
+      }
+      if (type !== "image") continue;
+      const file = await this.imageFileOf(recordView(block?.["attachment"]));
+      if (file === undefined) {
+        skipped += 1;
+        continue;
+      }
+      files.push(file);
+    }
+    if (files.length === 0) return { restored: 0, skipped };
+    // 输入面与造草稿的口都在会话作用域里（与 `setComposerDraft` 同一个服务）：解析不到就整批跳过。
+    const scoped = this.sessions.scope(this.sessionId);
+    const conversation =
+      scoped === undefined ? undefined : recordView(serviceOf(scoped, "conversation"));
+    const createDrafts = conversation?.["createDrafts"];
+    const forScope = recordView(conversation?.["input"])?.["for"];
+    if (
+      conversation === undefined ||
+      typeof createDrafts !== "function" ||
+      typeof forScope !== "function"
+    ) {
+      return { restored: 0, skipped: skipped + files.length };
+    }
+    const target = recordView(Reflect.apply(forScope, recordView(conversation["input"]), [scoped]));
+    const addAttachments = target?.["addAttachments"];
+    if (target === undefined || typeof addAttachments !== "function") {
+      return { restored: 0, skipped: skipped + files.length };
+    }
+    // `uploadImages: true`：与用户拖图进来同一条（上传一次，宿主按内容寻址去重）。
+    const drafts = Reflect.apply(createDrafts, conversation, [this.sessionId, files, true]);
+    const ids = Array.isArray(drafts)
+      ? drafts.map((draft) => recordView(draft)?.["id"]).filter((id) => typeof id === "string")
+      : [];
+    if (ids.length === 0) return { restored: 0, skipped: skipped + files.length };
+    const accepted = Reflect.apply(addAttachments, target, [ids]) === true;
+    return accepted
+      ? { restored: ids.length, skipped }
+      : { restored: 0, skipped: skipped + files.length };
+  }
+
+  /**
+   * 一张图片的字节：`imageUrl` 给的是浏览器能读的 URL，取回来包成 `File` 交给上游造草稿。
+   * @param attachment - 日志里的图片引用（`{attachmentId, mediaType, bytes, width, height}`）。
+   * @returns 重建好的文件；读不回来（没有读回面 / 形状不认识 / 取字节失败）时 `undefined`。
+   */
+  private async imageFileOf(attachment: unknown): Promise<File | undefined> {
+    const ref = imageRefOf(attachment);
+    if (ref === undefined || this.images === undefined) return undefined;
+    try {
+      const url = await this.images.imageUrl(this.sessionId, ref);
+      if (url === "") return undefined;
+      const response = await fetch(url);
+      if (!response.ok) return undefined;
+      const blob = await response.blob();
+      const { mediaType } = ref;
+      const name =
+        mediaType === "image/jpeg" ? "image.jpg" : "image." + mediaType.slice("image/".length);
+      return new File([blob], name, { type: mediaType });
+    } catch (error: unknown) {
+      // 取字节失败不是撤回失败：撤回已经落定，这里只决定「附件能不能放回输入框」。
+      this.logger.warn("撤回的图片没能取回：%o", error);
+      return undefined;
+    }
+  }
   /**
    * 把草稿写到**目标会话**的草稿位（撤回的落点就是被撤的那个会话：原文回到它自己的输入框）。
    *

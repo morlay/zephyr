@@ -18,7 +18,12 @@ import { fireEvent, screen } from "@testing-library/react";
 import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startClient, type Client } from "../../../__tests__/support/e2e-client.ts";
-import { MOCK_REPLY_PREFIX, startHost, userTextsOf, type Host } from "../../../__tests__/support/e2e-host.ts";
+import {
+  MOCK_REPLY_PREFIX,
+  startHost,
+  userTextsOf,
+  type Host,
+} from "../../../__tests__/support/e2e-host.ts";
 import { nodeOf, renderUserMessage } from "../../../__tests__/support/e2e-render.tsx";
 import { waitFor } from "../../../__tests__/support/wait.ts";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
@@ -97,51 +102,58 @@ describe("截断之后的闭环（UI 起手 + 替身回复落库）", () => {
     expect(reply.slice(MOCK_REPLY_PREFIX.length)).toContain(target);
   });
 
-  test("编辑（撤回）：原文退回输入框，再由输入框发出去，回复照样落库", { timeout: 120_000 }, async () => {
-    const id = "closed-loop-recall";
-    const { host, client } = await boot(id);
-    const before = await host.eventsOf(id);
-    const target = userTextsOf(before).at(-1) ?? "";
+  test(
+    "编辑（撤回）：原文退回输入框，再由输入框发出去，回复照样落库",
+    { timeout: 120_000 },
+    async () => {
+      const id = "closed-loop-recall";
+      const { host, client } = await boot(id);
+      const before = await host.eventsOf(id);
+      const target = userTextsOf(before).at(-1) ?? "";
 
-    renderUserMessage({ node: nodeOf(before, 8), face: client.store.faceOf(id) });
-    fireEvent.click(screen.getByLabelText("编辑"));
-    fireEvent.click(screen.getByText("撤回并编辑"));
+      renderUserMessage({ node: nodeOf(before, 8), face: client.store.faceOf(id) });
+      fireEvent.click(screen.getByLabelText("编辑"));
+      fireEvent.click(screen.getByText("撤回并编辑"));
 
-    // ① 原文退回到**同一个**会话的输入框（这是「编辑」那一半）。
-    await waitFor(
-      async () => client.composer.drafts,
-      (drafts) => drafts.length > 0,
-      "撤回之后原文回到输入框",
-    );
-    const draft = client.composer.drafts[0]?.text ?? "";
-    expect(draft, "退回到输入框的是那一条原文").toContain(target);
+      // ① 原文退回到**同一个**会话的输入框（这是「编辑」那一半）。
+      await waitFor(
+        async () => client.composer.drafts,
+        (drafts) => drafts.length > 0,
+        "撤回之后原文回到输入框",
+      );
+      const draft = client.composer.drafts[0]?.text ?? "";
+      expect(draft, "退回到输入框的是那一条原文").toContain(target);
 
-    // ② 「由 input 发起 prompt」：输入框拿到的这句原样发出去（走的是与 composer 同一条 `session/prompt`）。
-    // 按面上的方法表调（与 `ComposerStub.fork` 同一手法）：payload 是 wire 形状，不是本地品牌类型。
-    const sessionFace = remoteNamespaceOf(client.app.get(RemoteClient), "session");
-    const prompt = sessionFace?.["prompt"];
-    if (typeof prompt !== "function") throw new Error("remote.session.prompt 还没挂上");
-    await Reflect.apply(prompt, sessionFace, [
-      {
-        sessionId: id,
-        requestId: crypto.randomUUID(),
-        mode: "queue",
-        content: [{ type: "text", text: draft }],
-      },
-      new AbortController().signal,
-    ]);
+      // ② 「由 input 发起 prompt」：输入框拿到的这句原样发出去（走的是与 composer 同一条 `session/prompt`）。
+      // 按面上的方法表调（与 `ComposerStub.fork` 同一手法）：payload 是 wire 形状，不是本地品牌类型。
+      const sessionFace = remoteNamespaceOf(client.app.get(RemoteClient), "session");
+      const prompt = sessionFace?.["prompt"];
+      if (typeof prompt !== "function") throw new Error("remote.session.prompt 还没挂上");
+      await Reflect.apply(prompt, sessionFace, [
+        {
+          sessionId: id,
+          requestId: crypto.randomUUID(),
+          mode: "queue",
+          content: [{ type: "text", text: draft }],
+        },
+        new AbortController().signal,
+      ]);
 
-    await waitFor(
-      async () => {
-        await flushAll(host);
-        return await host.eventsOf(id);
-      },
-      (events) => (lastAssistantText(events) ?? "").startsWith(MOCK_REPLY_PREFIX),
-      "由输入框发出去的那一条，替身回了",
-    );
-    await flushAll(host);
-    const after = await host.eventsOf(id);
+      await waitFor(
+        async () => {
+          await flushAll(host);
+          return await host.eventsOf(id);
+        },
+        (events) => (lastAssistantText(events) ?? "").startsWith(MOCK_REPLY_PREFIX),
+        "由输入框发出去的那一条，替身回了",
+      );
+      await flushAll(host);
+      const after = await host.eventsOf(id);
 
-    expect(userTextsOf(after).filter((text) => text === target), "同一条原文在日志里只有一份").toHaveLength(1);
-  });
+      expect(
+        userTextsOf(after).filter((text) => text === target),
+        "同一条原文在日志里只有一份",
+      ).toHaveLength(1);
+    },
+  );
 });

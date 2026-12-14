@@ -2,7 +2,7 @@
 //
 // 纯函数：日志进，切点与后缀事件出。不碰库、不碰 agent、不碰网络——所以切点只有这一处实现，
 // 加一个动作（重试 / 撤回）时不必再写一遍边界。语义的唯一来源：
-// `.agents/designs/20261217-编辑动作的切点与重放.md`；词义见 `.agents/GLOSSARY.md`（切点 / 重放范围 / 闭合）。
+// `.agents/designs/20261210-编辑动作的切点与重放.md`；词义见 `.agents/GLOSSARY.md`（切点 / 重放范围 / 闭合）。
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { SessionStoreError, type ReplayRangeEvent } from "@morlay/session-rdb/contract";
 import { rewindKeepLength } from "./balance.ts";
@@ -97,7 +97,8 @@ export function cutOf(events: readonly SessionEvent[], targetSeq: number): EditC
 
   // 非 `user/message` 的锚点（`turn/start` / 入队输入）一律按**本轮轮首**算：退到该轮 `turn/start` 之前最近的
   // `turn/end` 之后。于是本轮那条入队输入落在重放区间里、按排除法丢掉——保留它等于让重试把同一条输入再投一次。
-  const turnStart = target.type === "user/message" ? undefined : turnStartAtOrAfter(events, targetSeq);
+  const turnStart =
+    target.type === "user/message" ? undefined : turnStartAtOrAfter(events, targetSeq);
   const atSeq = balancedAtSeqOf(
     events,
     turnStart === undefined && target.type !== "user/message"
@@ -427,7 +428,10 @@ function isCutAnchor(event: SessionEvent): boolean {
 
 // 锚点所在那一轮的 `turn/start`：从锚点往后找第一个 `turn/start`（锚点自身是 `turn/start` 就是它），
 // 遇到 `turn/end` 就说明锚点落在轮之外——那时返回 `undefined`，调用方按「退到它自身」处理。
-function turnStartAtOrAfter(events: readonly SessionEvent[], targetSeq: number): number | undefined {
+function turnStartAtOrAfter(
+  events: readonly SessionEvent[],
+  targetSeq: number,
+): number | undefined {
   for (const event of events) {
     if (event.seq < targetSeq) continue;
     if (event.type === "turn/start") return event.seq;

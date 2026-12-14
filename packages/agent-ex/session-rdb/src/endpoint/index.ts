@@ -13,3 +13,5 @@ export * from "./session-edit.endpoint.ts";
 export * from "./balance.ts";
 // 切点 / 重放范围 / 闭合的计算（票 01）：纯函数，端点与用例直接喂日志。
 export * from "./cut.ts";
+// 重放的内容能不能投回 wire（`prompt` 只收 base64 / 上传回执）：宿主在**截断之前**判它，浏览器半在投递时用它。
+export * from "./replay-content.ts";

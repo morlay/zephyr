@@ -57,6 +57,9 @@ export type SessionStoreFailure =
   | "SESSION_STORAGE_INCOMPATIBLE"
   // 编辑面：重放面不可用。
   | "SESSION_EDITOR_REPLAY_UNAVAILABLE"
+  // 编辑面：这条消息的内容**重放不了**（带附件：日志里是引用，`prompt` 只收 base64 / 上传回执）。
+  // 判在**截断之前**——判在之后的话，撤回会把那条消息连同它的附件一起软删掉（真机事故）。
+  | "SESSION_EDITOR_UNREPLAYABLE"
   // 编辑面：撤回的目标不是一条人发的用户消息（切点算不出来）。
   | "SESSION_EDIT_TARGET_NOT_FOUND";
 

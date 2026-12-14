@@ -19,6 +19,7 @@ import {
   cutOf,
   SessionEditEndpoint,
   SessionStoreError,
+  toPromptParts,
   type SessionRewindRequest,
   type SessionRewindValue,
 } from "@morlay/session-rdb/endpoint";
@@ -45,7 +46,7 @@ export class SessionEditEndpointDefault extends SessionEditEndpoint {
               target.atSeq,
               request.restore === undefined ? {} : { restore: request.restore },
             )
-          : await this.recall(store, request.sessionId, target);
+          : await this.recall(store, request.sessionId, target, request.replay === true);
       // 游标跟着日志走：`lastTurn` 是保留段里最后一个 `turn/start` 的号。
       if (request.restore !== true && outcome.lastTurn !== undefined) {
         this.agents?.resetTurnCursor(request.sessionId, outcome.lastTurn);
@@ -58,16 +59,19 @@ export class SessionEditEndpointDefault extends SessionEditEndpoint {
    * 撤回一条消息：切点、重放范围与闭合从日志算，截断之后把后缀写回同一个会话。
    *
    * 顺序是硬的：先停 agent（截断之后不能再让旧轮往下跑），再读日志（读到的是停下来的那份），
+   * **再判重放的内容投不投得回去**（判在截断之前：判在之后等于把它交给一次不可逆的动作），
    * 再截断、再写回。写回失败原样抛（带码）——不留「截断成功、后缀没写回」的静默半状态。
    * @param store - 数据面（日志读写口）。
    * @param sessionId - 会话。
    * @param target - 目标：消息自身的 seq，或**消息身份**（上游那个面只知道身份）。
+   * @param replay - 这次动作要不要把内容重放回会话（重试那一支）：要，就先验内容投得回 wire。
    * @returns 写口的结果加上写回条数。
    */
   private async recall(
     store: SessionRdbStore,
     sessionId: string,
     target: { readonly eventSeq: number } | { readonly retractedUserMessageId: string },
+    replay: boolean,
   ): Promise<SessionRewindValue> {
     // 在途写先落定：切点是从**落盘的那份日志**算的，活会话的批量窗口里还压着事件时算出来会偏。
     await this.persistence.flush();
@@ -78,6 +82,10 @@ export class SessionEditEndpointDefault extends SessionEditEndpoint {
         : seqOfMessage(log.events, target.retractedUserMessageId);
     const cut = cutOf(log.events, eventSeq);
     const retracted = retractedOf(log.events, eventSeq);
+    // 重放的内容投不回 wire（带附件）时**一行都不动**：这条判据必须跑在截断之前。
+    // 判在之后的话，用户点「重试」得到的是一条被软删的消息 + 一句「会话已撤回，但收尾失败」，
+    // 而那条消息的附件也随它一起从读面上消失（真机事故的现场）。
+    if (replay && retracted !== undefined) assertReplayable(retracted.content);
     const outcome = await store.rewindSession(sessionId, cut.atSeq);
     const suffixLength = await store.appendSuffix(sessionId, outcome.keptLength, cut.suffix);
     return { ...outcome, suffixLength, ...(retracted === undefined ? {} : { retracted }) };
@@ -119,7 +127,9 @@ function targetOf(request: SessionRewindRequest): EditTarget {
   if (typeof retractedUserMessageId === "string" && retractedUserMessageId !== "") {
     return { retractedUserMessageId };
   }
-  throw new TypeError("sessionEdit/rewind 的 atSeq / eventSeq 必须是非负安全整数，消息身份必须是非空字符串");
+  throw new TypeError(
+    "sessionEdit/rewind 的 atSeq / eventSeq 必须是非负安全整数，消息身份必须是非空字符串",
+  );
 }
 
 // 被撤回那条消息的内容：动作只带消息身份，界面手里没有内容，重放与回填都要的这一份由这里交出去。
@@ -130,7 +140,8 @@ function retractedOf(
 ): { readonly text: string; readonly content: readonly unknown[] } | undefined {
   const target = events.find((event) => event.seq === eventSeq);
   // 轮首退化（目标不是消息）：内容取这一轮已提交的输入（`agent/inbox/spliced` 的插入项）。
-  if (target === undefined || target.type !== "user/message") return pendingInputOf(events, eventSeq);
+  if (target === undefined || target.type !== "user/message")
+    return pendingInputOf(events, eventSeq);
   const content: readonly unknown[] = target.data.content;
   const text = content
     .filter((block): block is { readonly type: "text"; readonly text: string } => {
@@ -146,6 +157,14 @@ function retractedOf(
   return { text, content };
 }
 
+// 重放的内容投不投得回 wire：投不回就抛域码，一行日志都不动（调用点在截断之前）。
+//
+// 判据只有一处（`toPromptParts`）：浏览器半投递时走同一份映射。带附件时它必抛——日志里的附件是引用，
+// 而 `prompt` 只收 base64 图片或上传回执。
+function assertReplayable(content: readonly unknown[]): void {
+  // 逐块走一遍映射只为触发它的判据：返回值（要交的 prompt 内容）在宿主这一侧用不上，投递在浏览器半。
+  toPromptParts(content);
+}
 // 消息身份 → 它自己那条事件的 seq。只认 `user/message`。
 //
 // **消息没落盘时退回本轮轮首**：上游界面把「已经提交、但这一轮在 step 之前就结束了」的输入也渲染成用户消息
@@ -161,7 +180,9 @@ function seqOfMessage(events: readonly SessionEvent[], messageId: string): numbe
   if (pending !== undefined) return pending;
   throw new SessionStoreError(
     "SESSION_EDIT_TARGET_NOT_FOUND",
-    "message " + messageId + " is not in this session's log, and no turn is waiting to start a step",
+    "message " +
+      messageId +
+      " is not in this session's log, and no turn is waiting to start a step",
   );
 }
 
@@ -188,7 +209,8 @@ function pendingInputOf(
     const inserted = Reflect.get(event.data, "inserted");
     if (!Array.isArray(inserted)) continue;
     for (const item of inserted) {
-      const content = typeof item === "object" && item !== null ? Reflect.get(item, "content") : undefined;
+      const content =
+        typeof item === "object" && item !== null ? Reflect.get(item, "content") : undefined;
       if (Array.isArray(content) && content.length > 0) found = content;
     }
   }

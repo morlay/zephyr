@@ -131,6 +131,7 @@ export function renderUserMessage(options: {
       recall={options.face.recall}
       retry={options.face.retry}
       lastFailure={options.face.lastFailure}
+      lastNotice={options.face.lastNotice}
       editorT={options.face.editorT}
     />,
   );

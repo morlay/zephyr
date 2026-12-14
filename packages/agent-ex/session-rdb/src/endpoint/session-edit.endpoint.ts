@@ -34,6 +34,15 @@ export interface SessionRewindRequest {
    * 与 `atSeq` / `eventSeq` 三者恰好给一个。
    */
   readonly retractedUserMessageId?: string;
+  /**
+   * 这次动作要不要把内容**重放**回会话（重试那一支）。缺省不重放（编辑：原文只回填输入框）。
+   *
+   * 宿主据此把「重放不了」判在**截断之前**：日志里的附件是引用（`sha256:` 内容寻址），而 wire 的 `prompt`
+   * 只收 base64 图片或上传回执——带附件的消息重放不了。判在截断之后的话，那条消息连附件一起被软删：
+   * 用户点了「重试」，看到的却是「会话已撤回，但收尾失败」，原文也不在输入框里（真机事故）。
+   * 与 `atSeq` / `eventSeq` / `retractedUserMessageId` 不互斥：它说的是**收尾**，不是切点。
+   */
+  readonly replay?: boolean;
   /** 恢复：把最近一批软删的行还回来（seq 已被新事件占用则拒绝）。 */
   readonly restore?: boolean;
 }

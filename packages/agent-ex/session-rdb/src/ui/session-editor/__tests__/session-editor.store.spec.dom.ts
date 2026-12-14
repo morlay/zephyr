@@ -13,9 +13,10 @@ import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
+import { UiConversationClient } from "@morlay/dsh-conversation/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
+import { vi } from "vitest";
 import { SessionEditorStore } from "../session-editor.store.ts";
-import type { MessageContentBlock } from "../session-editor.prompt-content.ts";
 import { recordView } from "../../shape.ts";
 
 // 跨面调用序列：只留名字，顺序本身是判据。
@@ -26,8 +27,14 @@ interface RewindCall {
   readonly eventSeq: unknown;
 }
 
-// 假 `sessionEdit` 面：记下每次 `rewind` 的入参，可以按需失败。
-function fakeSessionEdit(options: { failWith?: string; gate?: Promise<void> } = {}): {
+// 假 `sessionEdit` 面：记下每次 `rewind` 的入参，可以按需失败，也可以换「被撤回那条消息」的内容。
+function fakeSessionEdit(
+  options: {
+    failWith?: string;
+    gate?: Promise<void>;
+    retracted?: { readonly text: string; readonly content: readonly unknown[] };
+  } = {},
+): {
   endpoint: unknown;
   calls: RewindCall[];
   bodies: Array<Readonly<Record<string, unknown>>>;
@@ -51,7 +58,10 @@ function fakeSessionEdit(options: { failWith?: string; gate?: Promise<void> } = 
           keptLength: 0,
           softDeletedEvents: 1,
           softDeletedSessions: [],
-          retracted: { text: "第一段\n\n第二段", content: RETRACTED_CONTENT },
+          retracted: options.retracted ?? {
+            text: "第一段\n\n第二段",
+            content: RETRACTED_CONTENT,
+          },
         },
       };
     },
@@ -75,16 +85,22 @@ function fakeRemote(): { remote: unknown; prompts: Array<Readonly<Record<string,
   return { remote, prompts };
 }
 
-// 假会话目录：只用到 `scope(id)` 的输入面（草稿回填落到**同一个**会话）。
+// 假会话目录：用到 `scope(id)` 的两个口——输入面（草稿回填 / 草稿附件）与造草稿附件（`createDrafts`）。
 function fakeSessions(options: { faceless?: boolean } = {}): {
   sessions: unknown;
   drafts: Array<{ sessionId: string; text: string }>;
+  /** 每次 `createDrafts(sessionId, files, uploadImages)` 的入参。 */
+  created: Array<{ sessionId: string; files: readonly string[]; uploadImages: boolean }>;
+  /** 每次 `addAttachments(ids)` 的入参。 */
+  attached: Array<readonly string[]>;
   resynced: string[];
   reprojected: string[];
   prompts: Array<{ content: unknown; mode: unknown }>;
   bound: string[];
 } {
   const drafts: Array<{ sessionId: string; text: string }> = [];
+  const created: Array<{ sessionId: string; files: readonly string[]; uploadImages: boolean }> = [];
+  const attached: Array<readonly string[]> = [];
   const resynced: string[] = [];
   const reprojected: string[] = [];
   const prompts: Array<{ content: unknown; mode: unknown }> = [];
@@ -124,16 +140,33 @@ function fakeSessions(options: { faceless?: boolean } = {}): {
             get: (name: string) =>
               name === "conversation"
                 ? {
+                    // 上游控制器的造草稿口（运行期成员，契约里没有）：图片在这里变成带 id 的草稿附件。
+                    createDrafts: (
+                      sessionId: string,
+                      files: readonly File[],
+                      uploadImages: boolean,
+                    ) => {
+                      created.push({
+                        sessionId,
+                        files: files.map((file) => file.name),
+                        uploadImages,
+                      });
+                      return files.map((_, index) => ({ id: "draft-" + String(index) }));
+                    },
                     input: {
                       for: () => ({
                         setDraft: (text: string) => drafts.push({ sessionId: id, text }),
+                        addAttachments: (ids: readonly string[]) => {
+                          attached.push(ids);
+                          return true;
+                        },
                       }),
                     },
                   }
                 : undefined,
           },
   };
-  return { sessions, drafts, resynced, reprojected, prompts, bound };
+  return { sessions, drafts, created, attached, resynced, reprojected, prompts, bound };
 }
 
 const PERSIST = "dsh.conversation.";
@@ -158,6 +191,8 @@ async function storeWith(parts: {
   readonly remote: unknown;
   readonly sessions: unknown;
   readonly sessionEdit: unknown;
+  /** 附件读回面（`UiConversation`）；不装时撤回只能回填文本。 */
+  readonly images?: unknown;
 }): Promise<{ store: SessionEditorStore; opened: string[]; archived: string[] }> {
   trace.length = 0;
   const opened: string[] = [];
@@ -167,6 +202,9 @@ async function storeWith(parts: {
       { provide: RemoteClient, useValue: parts.remote },
       { provide: SessionController, useValue: parts.sessions },
       { provide: SessionEditEndpoint, useValue: parts.sessionEdit },
+      ...(parts.images === undefined
+        ? []
+        : [{ provide: UiConversationClient, useValue: parts.images }]),
       {
         provide: UiWorkspace,
         useValue: {
@@ -178,7 +216,6 @@ async function storeWith(parts: {
             archived.push(String(target));
             trace.push("archive");
           },
-
         },
       },
       { provide: Locale, useValue: localeStub },
@@ -188,9 +225,43 @@ async function storeWith(parts: {
   return { store: app.get(SessionEditorStore), opened, archived };
 }
 
-const REPLAY: readonly MessageContentBlock[] = [{ type: "text", text: "改一下" }];
+const IMAGE_ID = "sha256:" + "a".repeat(64);
+
+// 一条图片附件块（与日志里的形状一致：引用 + 媒体类型）。
+function imagePart(): unknown {
+  return {
+    type: "image",
+    attachment: { attachmentId: IMAGE_ID, mediaType: "image/png", bytes: 3, width: 1, height: 1 },
+  };
+}
+
+// 一条文件附件块：浏览器没有读它的口，撤回只能提示。
+function filePart(): unknown {
+  return { type: "file", attachment: { attachmentId: IMAGE_ID, name: "a.txt", bytes: 3 } };
+}
+
+// 假附件读回面（`UiConversation.imageUrl`）：记录按哪个引用取的，并给一个浏览器能读的 URL。
+// 取字节那一步用 `fetch`（真实现给的就是 blob URL），所以这里把全局 `fetch` 换成回同一份字节的桩。
+function fakeImages(): { face: unknown; calls: string[] } {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    async () =>
+      await Promise.resolve(
+        new Response(new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" })),
+      ),
+  );
+  const face = {
+    imageUrl: async (_sessionId: unknown, ref: { readonly attachmentId: string }) => {
+      calls.push(ref.attachmentId);
+      return "blob:withdrawn-image";
+    },
+  };
+  return { face, calls };
+}
+const REPLAY: readonly unknown[] = [{ type: "text", text: "改一下" }];
 // 替身交回的「被撤回那条消息」的内容（重放走这一份）。
-const RETRACTED_CONTENT: readonly MessageContentBlock[] = REPLAY;
+const RETRACTED_CONTENT: readonly unknown[] = REPLAY;
 
 describe("就地截断的入口与顺序", () => {
   test("retry：rewind 一次、交的是这条消息自身的 seq，再重放；不派生不归档不切会话", async () => {
@@ -211,9 +282,13 @@ describe("就地截断的入口与顺序", () => {
     expect(edit.bodies[0], "请求体里没有 atSeq（切点归宿主算）").toEqual({
       sessionId: "s1",
       eventSeq: 8,
+      // 重试要重放内容：宿主拿它把「重放不了」判在**截断之前**（带附件的消息不能先截再抛）。
+      replay: true,
     });
     expect(sessions.prompts.length, "重放一条").toBe(1);
-    expect([...new Set(sessions.bound)], "重放落在**同一个**会话（binding 只读那一个 id）").toEqual(["s1"]);
+    expect([...new Set(sessions.bound)], "重放落在**同一个**会话（binding 只读那一个 id）").toEqual(
+      ["s1"],
+    );
     expect(opened, "不再切会话").toEqual([]);
     expect(archived, "不再归档").toEqual([]);
     expect(sessions.resynced, "截断后让客户端重读这段日志（LiveSession.resync）").toEqual(["s1"]);
@@ -278,6 +353,121 @@ describe("就地截断的入口与顺序", () => {
     expect(sessions.reprojected, "失败就不重拉投影").toEqual([]);
   });
 
+  // 真机事故的形态：带附件的消息点「重试」。宿主把这条判据放在**截断之前**，所以消息一行没动。
+  test("重试带附件的消息：宿主在截断之前拒绝，返回 false、不重放不刷新", async () => {
+    const remote = fakeRemote();
+    const sessions = fakeSessions();
+    const edit = fakeSessionEdit({ failWith: "SESSION_EDITOR_UNREPLAYABLE" });
+    const { store } = await storeWith({
+      remote: remote.remote,
+      sessions: sessions.sessions,
+      sessionEdit: edit.endpoint,
+    });
+    const face = store.faceOf("s1");
+
+    const ok = await face.retry({ eventSeq: 8 });
+
+    expect(ok, "没生效").toBe(false);
+    expect(face.lastFailure(), "码原样交出来").toMatchObject({
+      code: "SESSION_EDITOR_UNREPLAYABLE",
+    });
+    expect(sessions.prompts, "不重放").toEqual([]);
+    expect(sessions.resynced, "截断没发生，就不用重读日志").toEqual([]);
+  });
+
+  // 撤回之后图片要回到输入框：按内容寻址取回字节，再用上游同一条路（createDrafts + addAttachments）挂成草稿附件。
+  test("撤回带图片的消息：原文回填，图片重建成草稿附件挂回输入框", async () => {
+    const remote = fakeRemote();
+    const sessions = fakeSessions();
+    const images = fakeImages();
+    const edit = fakeSessionEdit({
+      retracted: { text: "看图", content: [{ type: "text", text: "看图" }, imagePart()] },
+    });
+    const { store } = await storeWith({
+      remote: remote.remote,
+      sessions: sessions.sessions,
+      sessionEdit: edit.endpoint,
+      images: images.face,
+    });
+    const face = store.faceOf("s1");
+
+    const ok = await face.recall({ eventSeq: 8 });
+
+    expect(ok, "撤回本身生效").toBe(true);
+    expect(sessions.drafts, "原文照旧回填").toEqual([{ sessionId: "s1", text: "看图" }]);
+    expect(images.calls, "按引用取回那张图").toEqual([IMAGE_ID]);
+    expect(sessions.created, "交给上游造草稿附件（上传一次，宿主按内容寻址去重）").toEqual([
+      { sessionId: "s1", files: ["image.png"], uploadImages: true },
+    ]);
+    expect(sessions.attached, "挂回输入框的就是造出来的那几个").toEqual([["draft-0"]]);
+    expect(face.lastNotice(), "都放回去了就不提示").toBeUndefined();
+    expect(sessions.prompts, "编辑不重放").toEqual([]);
+  });
+
+  // 文件类附件没有「交给浏览器读」的口：撤回照旧生效，但这件事必须**说出来**（不能静默丢）。
+  test("撤回带文件附件的消息：文本回填，文件类附件给一句提示", async () => {
+    const remote = fakeRemote();
+    const sessions = fakeSessions();
+    const images = fakeImages();
+    const edit = fakeSessionEdit({
+      retracted: { text: "看这个", content: [{ type: "text", text: "看这个" }, filePart()] },
+    });
+    const { store } = await storeWith({
+      remote: remote.remote,
+      sessions: sessions.sessions,
+      sessionEdit: edit.endpoint,
+      images: images.face,
+    });
+    const face = store.faceOf("s1");
+
+    const ok = await face.recall({ eventSeq: 8 });
+
+    expect(ok).toBe(true);
+    expect(sessions.drafts).toEqual([{ sessionId: "s1", text: "看这个" }]);
+    expect(sessions.created, "文件不造假草稿").toEqual([]);
+    expect(face.lastNotice(), "文件类附件要提示").toBeDefined();
+  });
+
+  // 精简装配里没有附件读回面：不崩、不静默——照旧回填文本，并说清附件没回来。
+  test("没有附件读回面时撤回：只回填文本，图片也进不了输入框（给提示）", async () => {
+    const remote = fakeRemote();
+    const sessions = fakeSessions();
+    const edit = fakeSessionEdit({
+      retracted: { text: "看图", content: [{ type: "text", text: "看图" }, imagePart()] },
+    });
+    const { store } = await storeWith({
+      remote: remote.remote,
+      sessions: sessions.sessions,
+      sessionEdit: edit.endpoint,
+    });
+    const face = store.faceOf("s1");
+
+    expect(await face.recall({ eventSeq: 8 })).toBe(true);
+
+    expect(sessions.drafts).toEqual([{ sessionId: "s1", text: "看图" }]);
+    expect(sessions.created).toEqual([]);
+    expect(face.lastNotice(), "附件没回来要提示").toBeDefined();
+  });
+
+  // 提示不是残留：下一次动作开始时清空（否则用户一直看到上一条的提示）。
+  test("附件提示只属于那一次动作：下一次动作开始时清空", async () => {
+    const remote = fakeRemote();
+    const sessions = fakeSessions();
+    const edit = fakeSessionEdit({ retracted: { text: "看这个", content: [filePart()] } });
+    const { store } = await storeWith({
+      remote: remote.remote,
+      sessions: sessions.sessions,
+      sessionEdit: edit.endpoint,
+      images: fakeImages().face,
+    });
+    const face = store.faceOf("s1");
+
+    await face.recall({ eventSeq: 8 });
+    expect(face.lastNotice()).toBeDefined();
+    await face.retry({ eventSeq: 8 });
+
+    expect(face.lastNotice(), "下一次动作开始时清空").toBeUndefined();
+  });
   test("目录没有 binding 面时重放投不出去：失败的码要说清是「没绑定」，别只说「没生效」", async () => {
     const remote = fakeRemote();
     const edit = fakeSessionEdit();
@@ -294,7 +484,7 @@ describe("就地截断的入口与顺序", () => {
     // 截断已经落定（写口被调用过），失败发生在「重放」这一步——码要指名道姓。
     expect(ok).toBe(false);
     expect(face.lastFailure(), "码指名道姓：没有会话面就没法投递").toMatchObject({
-      code: "SESSION_REWIND_REPLAY_UNAVAILABLE",
+      code: "SESSION_EDITOR_REPLAY_UNAVAILABLE",
     });
     expect(edit.bodies).toHaveLength(1);
   });
