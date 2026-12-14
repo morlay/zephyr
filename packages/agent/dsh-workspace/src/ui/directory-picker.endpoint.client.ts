@@ -18,7 +18,7 @@ import { DirectoryPickerEndpoint } from "@morlay/dsh-workspace/endpoint";
 /** `directoryPicker` 组的客户端契约实例（上游 `ui-workspace` 读的 `remote.directoryPicker` 就是它挂出来的）。 */
 export class DirectoryPickerEndpointClient extends remoteClientOf(DirectoryPickerEndpoint) {
   /**
-   * 这一组的组名（wire 上的 `directoryPicker`）：消费方拼 deps 键与按名字等挂载时用它。
+   * 这一组的组名（wire 上的 `directoryPicker`）：报错文案与断言用它。
    * @returns wire 上的组名。
    */
   get name(): string {

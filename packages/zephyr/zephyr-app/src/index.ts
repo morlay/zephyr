@@ -27,15 +27,10 @@ export {
 } from "@morlay/zephyr-app/contract";
 // 凭证面是生成物（`src/contract/credentials.contract.ts`）的转出，不再是包根自己的一份手写契约。
 export { Credentials } from "@morlay/zephyr-app/contract";
-export type {
-  AssertCoveredStrict,
-  AssertTrue,
-  AssertWireFace,
-  ExtraWireMembers,
-  MismatchedWireMembers,
-  Unassignable,
-  Uncovered,
-} from "@morlay/zephyr-app/contract";
+// 只留真有业务消费者的那一个（`AssertTrue`：`dsh-agent` 的 system-prompt-sections、`dsh-session` 的
+// session-identity 用它对上游常量）。契约是生成物，方法集与形状由生成器保证；`AssertWireFace` /
+// `AssertCoveredStrict` 那几件是「手写契约」时代的守卫，需要时再从 `@morlay/zephyr-app/contract` 取。
+export type { AssertTrue } from "@morlay/zephyr-app/contract";
 // 三条**空契约**：前端资产怎么出、开发态何时换树、换树前谁还算忙。**只声明、不含实现**——
 // dev 的实现住在开发运行时那个包；prod 的实现是静态目录投递（`StaticClientAssets`，不引构建链）。
 export {

@@ -37,14 +37,20 @@ import { isAstNode, propertyOf, stringOf } from "../shape.ts";
  * 白名单里每一项都要能指到「哪一行的哪个 `$mount`」。
  */
 export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
-  agentTeams:
-    "dsh-agent-team 的 ui 行自己挂上游那份（`agent-team.ui.ts` 的 onInit：先挂面再装行）——那一组没有我们的客户端形态类",
+  // 目前为空：`agentTeams` 曾是唯一一项（当时那一组没有我们的客户端形态类，只能手写 `$mount` 上游产物），
+  // 现在它有了 `agent-teams.endpoint.client.ts`，组名从契约推得出，白名单里再留着它就等于放行第二份挂载。
 };
 
 /** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
 export const CONSUMERS: Readonly<Record<string, string>> = {
   job: "上游 job-controller 的 client 行（`api/job-controller/src/client` 的 `inject: ['remote', 'remote.job']`，`ui-jobs` 经它读）",
   subagents: "dsh-conversation 的 remote-session（whenNamespace: subagents）",
+  settings:
+    "上游设置页各 client 行（`ui-settings` / `ui-settings-general` / `ui-settings-models` 与 `ui-permission` 的 `inject: [..., 'remote.settings']`：默认档位与主题文档都读写这一面）；挂载归装载行，客户端形态是 `dsh-setting` 的 `settings.endpoint.client.ts`",
+  sessionStatus:
+    "上游 `ui-session-status`（`apply` 里 `new SessionReadModel(ctx.remote.sessionStatus)`，紧接着读 `.follow`）与我们的 `SessionStatusSlots`；挂载归装载行，客户端形态是 `dsh-conversation` 的 `session-status.endpoint.client.ts`",
+  agentTeams:
+    "上游 `client-ui-agent-team`（`ctx.inject(['remote', 'remote.agentTeams'])` 只认这条 cordis 服务名）；挂载归装载行，客户端形态是 `dsh-agent-team` 的 `agent-teams.endpoint.client.ts`",
   sessionReferenceResolver: "上游 ui-reference（remote.sessionReferenceResolver）",
   commands:
     "上游 ui-commands / ui-plan / session-controller client（`inject: ['remote.commands']`，调 `remote.commands.list/execute`）",
@@ -69,9 +75,11 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
     "上游 ui-reference（`inject: ['remote.fileReferences']` + `ctx.remote.fileReferences.list(...)`：`client/index.ts:57` / `:109`；挂载归装载行，客户端形态是 `file-references.endpoint.client.ts`）",
   llm: "上游设置页（`ui-settings-models` 的 `inject: ['remote.llm']`）；挂载归装载行，客户端形态是 `dsh-agent` 的 `llm.endpoint.client.ts`",
   permissionPresets:
-    "我们的权限面（`dsh-conversation` 的 `ui-permission.service.ts` 在 onInit 里挂并摊平交上游；上游 `ui-permission` 读 `remote.permissionPresets`）",
+    "上游 `ui-permission`（`PermissionCatalogDirectory` 构造期调 `.catalog()`）与我们权限面的摊平（`ui-permission.service.ts` 只等面、不挂）；挂载归装载行，客户端形态是 `dsh-permission` 的 `permission-presets.endpoint.client.ts`",
   userQuestions:
-    "我们的用户提问位置（`dsh-conversation` 的 `user-questions-slots.ts` 在 onInit 里挂）与上游 `ui-user-questions`（`inject: ['remote.userQuestions']`）",
+    "上游 `ui-user-questions`（`inject: ['remote.userQuestions']`，`attachWait` / `answer` 读那一面）与我们的用户提问位置（`user-questions-slots.ts`）；挂载归装载行，客户端形态是 `dsh-permission` 的 `user-questions.endpoint.client.ts`",
+  toolResults:
+    "上游 `ui-trajectory`（`inject: [... 'remote.toolResults']`，`watch-tool-result.ts` 的 `remote.toolResults.watch(...)`）；挂载归装载行，客户端形态是 `dsh-conversation` 的 `tool-results.endpoint.client.ts`（本仓自造的 wire 组，descriptor 由契约编译）",
 };
 
 /**

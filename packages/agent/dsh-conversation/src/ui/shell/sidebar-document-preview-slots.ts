@@ -14,8 +14,6 @@ import {
   ResourcesClient,
   Slots,
 } from "@morlay/zephyr-app/ui";
-import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { SidebarRightTabs } from "../ports.ts";
 
 @Injectable()
@@ -58,7 +56,6 @@ export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlu
       sidebarRightTabs: this.sidebarRightTabs,
       fileDrag: this.fileDrag,
       // 带点的名字按字面键给。
-      [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
     });
   }
 }

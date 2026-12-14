@@ -1535,9 +1535,6 @@ importers:
       '@deepseek-ai/dsh-api-session-controller':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/api/session-controller
-      '@deepseek-ai/dsh-api-settings-controller':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/api/settings-controller
       '@deepseek-ai/dsh-brand':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/util/brand

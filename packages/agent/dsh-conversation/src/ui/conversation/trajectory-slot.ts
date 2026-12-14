@@ -1,4 +1,7 @@
 // 会话里的轨迹视图（上游 `ui-trajectory`）。
+//
+// 它按 cordis 服务名读 `remote.toolResults`（`watch-tool-result.ts` 的 `remote.toolResults.watch(...)`）：
+// 那一组由装载行按本包 `ui/tool-results.endpoint.client.ts` 的契约挂，装配清单里形态行排在本行之前。
 import * as UiTrajectoryPlugin from "@deepseek-ai/dsh-client-ui-trajectory/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -6,18 +9,6 @@ import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
 import { UiConversation } from "./conversation.token.ts";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { groupNameOf } from "@morlay/zephyr-app/contract";
-import { ToolResultsEndpoint } from "@morlay/dsh-conversation/endpoint";
-
-/**
- * `toolResults` 的 wire 组名：home 是契约类上的 `@RemoteGroup({ name })`。
- * @returns 组名。
- * @throws 契约类漏了装饰器（装配期就该发现，而不是把空组名塞进 deps）。
- */
-function toolResultsGroup(): string {
-  return groupNameOf(ToolResultsEndpoint);
-}
 
 @Injectable()
 export class TrajectorySlot extends fromCordis(UiTrajectoryPlugin) {
@@ -41,9 +32,6 @@ export class TrajectorySlot extends fromCordis(UiTrajectoryPlugin) {
       uiConversation: this.uiConversation,
       locale: this.locale,
       remote: this.remote,
-      // 带点的名字按**字面键**给出（同 `chat-slots` 的「会话组」）。组名从契约类读（`@RemoteGroup` 的实参），
-      // 不在调用点写字符串；契约类上没装饰器时当场抛，而不是塞一个空组名进 deps。
-      [remoteNamespaceKey(toolResultsGroup())]: this.remote,
     });
   }
 }

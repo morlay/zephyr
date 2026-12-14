@@ -36,7 +36,7 @@
 | ----------- | --------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | `endpoint/` | 接口定义：`@RemoteGroup({ name })` 契约类、请求与应答类型、组名函数                                                   | 实现、`$mount`、UI |
 | `server/`   | host 侧实现：`extends <Endpoint>` 的实现（类上标 `@RemoteGroup()`）与 `*EndpointDefault`，**不写注册**                | client 形态、UI    |
-| `ui/`       | 客户端形态（`*.endpoint.client.ts`，`onInit` 里 `$mount(remoteDescriptorsOf(…))`）与本组组件 / 槽位，只消费客户端形态 | 契约、只做挂载的类 |
+| `ui/`       | 客户端形态（`*.endpoint.client.ts`：`extends remoteClientOf(<契约>)`，只声明这一组，**不写 `$mount`**——挂载归装载行 `RemoteGroupsClient`）与本组组件 / 槽位 | 契约、只做挂载的类 |
 
 自查判据：ui 面里没有 `*.contract.ts`；`endpoint/` 里没有实现、没有 `registerRemoteGroup`；`server/` 里没有
 `@RemoteClientDecorator()`、没有只做 `$mount` 的 `*.binding.ts` / `*mount.ts`（注册归装配入口的

@@ -6,19 +6,21 @@
 //
 // 读法本身归框架（`@morlay/zephyr-app/ui` 的 `remoteNamespaceOf`）：本文件只**转发**它，再加两件框架不提供的
 // 收窄与推送订阅，调用方因此不必各自写一份 `Reflect.get`。
+//
+// **组参数直接给契约类**（`SessionEndpoint`）：组名的 home 是那个类上的 `@RemoteGroup`。
 import { remoteNamespaceOf, type RemoteClient } from "@morlay/zephyr-app/ui";
 
 /**
- * 上游 `RemoteClient` 的一个 namespace 面（`remote.<name>`）。
+ * 上游 `RemoteClient` 的一个 namespace 面（`remote.<组>`）。
  * @param remote - `RemoteClient` 契约实例。
- * @param name - 上游 namespace 名（`session` / `commands` / `subagents` / `permissionPresets`…）。
+ * @param group - 契约类（`SessionEndpoint`）或组名。
  * @returns 成员名 → 成员；这一组还没 `$mount` 时 `undefined`。
  */
 export function namespaceOf(
   remote: RemoteClient,
-  name: string,
+  group: string | object,
 ): Record<string, unknown> | undefined {
-  return remoteNamespaceOf(remote, name);
+  return remoteNamespaceOf(remote, group);
 }
 
 /**
@@ -50,15 +52,15 @@ const WAIT_TICKS = 50;
  * 常常早于挂载行。契约不列 `whenNamespace`（那只在实现类上），所以这里按**读面**探：探到就走，
  * `WAIT_TICKS` 轮还探不到就作罢（最小装配、或用替身换掉了挂载行——与旧口径一致：不兑现、不报错）。
  * @param remote - `RemoteClient` 契约实例。
- * @param name - 上游 namespace 名（`session`）。
+ * @param group - 契约类（`SessionEndpoint`）或组名。
  * @returns 探到或放弃时兑现（不 reject）。
  */
-export function whenNamespaceOf(remote: RemoteClient, name: string): Promise<void> {
-  if (namespaceOf(remote, name) !== undefined) return Promise.resolve();
+export function whenNamespaceOf(remote: RemoteClient, group: string | object): Promise<void> {
+  if (namespaceOf(remote, group) !== undefined) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let ticks = 0;
     const probe = (): void => {
-      if (namespaceOf(remote, name) !== undefined || ticks >= WAIT_TICKS) {
+      if (namespaceOf(remote, group) !== undefined || ticks >= WAIT_TICKS) {
         resolve();
         return;
       }

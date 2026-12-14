@@ -4,14 +4,9 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
-import {
-  fileReferencesGroupName,
-  sessionReferenceGroupName,
-} from "@morlay/dsh-conversation/endpoint";
 import { UiConversation } from "../conversation/conversation.token.ts";
 import { SidebarRight } from "../ports.ts";
 import { InputTriggers } from "../input/input.token.ts";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class ReferenceSlot extends fromCordis(UiReferencePlugin) {
@@ -35,8 +30,6 @@ export class ReferenceSlot extends fromCordis(UiReferencePlugin) {
       locale: this.locale,
       sessions: this.sessions,
       remote: this.remote,
-      [remoteNamespaceKey(fileReferencesGroupName())]: this.remote,
-      [remoteNamespaceKey(sessionReferenceGroupName())]: this.remote,
       sidebarRight: this.sidebarRight,
       slots: this.slots,
       uiConversation: this.uiConversation,

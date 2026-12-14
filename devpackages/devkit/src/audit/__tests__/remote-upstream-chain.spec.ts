@@ -1,20 +1,12 @@
-// **跨包转出链**：`session` / `fileReferences` 两组要用上游的端点描述（`SESSION_CONTROLLER_REMOTE`），
-// 而本地那个名字要经两次转出才到上游产物：
+// **跨包转出链的解析**（`remote-claims.ts` 的 `buildUpstreamIndex` / `resolveUpstreamSpecifier`）。
 //
-//   dsh-conversation/src/server/session-controller.remote.ts
-//     export { SESSION_CONTROLLER_REMOTE } from "@morlay/dsh-session/endpoint"      ← 跨包
-//   dsh-session/src/endpoint/index.ts
-//     export * from "./_internal/index.ts"                                        ← 同包相对
-//   dsh-session/src/endpoint/_internal/index.ts
-//     export * from "./session-controller.remote.ts"                              ← 同包相对
-//   dsh-session/src/endpoint/_internal/session-controller.remote.ts
-//     export { TYPERT_REMOTE as SESSION_CONTROLLER_REMOTE } from "@deepseek-ai/…/remote"  ← 上游
+// 历史形态：宿主行写 `ctx.typert.remotes.register(SESSION_CONTROLLER_REMOTE)`，而那个名字要经
+// 「对话域 server → 会话域出口 → 会话域 `_internal`」两次转出才到上游产物。链断在哪一步，差集里
+// 就多一条「有行但没装上」——而它其实是好的，所以判据不豁免、不硬编码，把解析做成纯函数。
 //
-// 这条链断在哪一步，差集里就多一条「有行但没装上」——而它其实是好的。
-// 所以判据不豁免、不硬编码：把链的解析做成纯函数，用**真实文件内容**喂它。
-import { readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// **那两处具名转出已经删了**（挂载归装载行、契约上的 `loadTypertRemote` 就是唯一来源），所以真实仓里
+// 不再有这条链；解析器仍被端点认领差集用着（读契约上的内联 `import(...)`），这里用**合成样本**钉它的
+// 行为。判据自身的用例在 `remote-claims.spec.ts`。
 import { describe, expect, test } from "vitest";
 import {
   buildUpstreamIndex,
@@ -23,19 +15,8 @@ import {
   type UpstreamReexport,
 } from "../remote-claims.ts";
 
-/** 仓库根：本文件在 `devpackages/devkit/src/audit/__tests__/` 下。 */
-const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
 
-/**
- * 读一个真实文件的源码。
- * @param path - 相对仓库根的路径。
- * @returns 源码。
- */
-async function sourceOf(path: string): Promise<string> {
-  return await readFile(join(REPO_ROOT, path), "utf8");
-}
-
-/** `dsh-conversation` 与 `dsh-session` 的**真实** exports 映射（`package.json` 里指向 `src/` 的那几档）。 */
+/** `dsh-conversation` 与 `dsh-session` 的 exports 映射（`package.json` 里指向 `src/` 的那几档，取自真实清单）。 */
 const ENTRIES: readonly UpstreamEntry[] = [
   { pkg: "@morlay/dsh-conversation", subpath: "./server", file: "src/server/index.ts" },
   { pkg: "@morlay/dsh-session", subpath: "./server", file: "src/server/index.ts" },
@@ -43,7 +24,7 @@ const ENTRIES: readonly UpstreamEntry[] = [
 ];
 
 /**
- * 一条真实转出（从源码里读出来，不是我编的）。
+ * 一条转出事实（合成样本；真实仓里这类具名转出已删，见文件头）。
  * @param pkg - 包名。
  * @param file - 包内相对文件。
  * @param exported - 对外名。
@@ -62,22 +43,6 @@ function reexportOf(
 }
 
 describe("跨包转出链：认领实参追到上游产物", () => {
-  test("真实文件里确实有这条链的前两跳（前提成立，否则下面的解析是空谈）", async () => {
-    const conversation = await sourceOf(
-      "packages/agent/dsh-conversation/src/server/session-controller.remote.ts",
-    );
-    const sessionDomain = await sourceOf(
-      "packages/agent/dsh-session/src/endpoint/_internal/session-controller.remote.ts",
-    );
-    expect(conversation, "第一跳：跨包，指向会话域的出口").toContain(
-      'export { SESSION_CONTROLLER_REMOTE } from "@morlay/dsh-session/endpoint"',
-    );
-    expect(sessionDomain, "第二跳：到上游产物").toContain(
-      'export { TYPERT_REMOTE as SESSION_CONTROLLER_REMOTE } from "@deepseek-ai/dsh-api-session-controller/remote"',
-    );
-    // 第三跳（认领动作）由 `provideRemoteGroups()` 按 `@RemoteGroup` 声明做，仓里不再有手写 register 样本。
-  });
-
   test("三跳全通：本地常量 → 上游说明符", () => {
     const index = buildUpstreamIndex({
       entries: ENTRIES,

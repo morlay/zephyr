@@ -27,7 +27,7 @@ import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { provideApiGateway, provideRemoteAccess, provideTypert } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { AgentTeamUi } from "../agent-team.ui.ts";
+import { provideAgentTeamUi } from "../agent-team.provide.ts";
 
 /**
  * 根位置的占据者：把三个位置声明出来（本 spec 不断它们的渲染结果，只断注册有没有发生）。
@@ -63,7 +63,8 @@ async function boot(): Promise<App> {
         ...provideRenderer(),
         ConfigFormsInMemory,
         ...provideLocale(),
-        AgentTeamUi,
+        // 生产入口：`agentTeams` 组的客户端形态 + 上游行。形态行给装载行一个挂载点。
+        ...provideAgentTeamUi(),
       ]),
   });
   if (two.client === undefined) throw new Error("client 没装上");
@@ -96,11 +97,11 @@ describe("模型菜单里的「启用智能体团队协作」开关", () => {
     const app = await boot();
     // `whenNamespace` 只在实现类上（契约不列它）：按实现类取（同一个令牌同一份实例）。
     const remote = app.get(RemoteDefault);
-    // 上游那份 descriptor 由 `AgentTeamUi` 自己 `$mount`：真 `RemoteClient` 上那一面必须读得到。
+    // 那份 descriptor 由**装载行**按客户端形态挂（不是 `AgentTeamUi` 自己 `$mount`）。
     await remote.whenNamespace("agentTeams");
     expect(
       remoteNamespaceOf(remote, "agentTeams"),
-      "AgentTeamUi 必须自己 `$mount` 这组 descriptor（否则上游的 ctx.inject 永不触发）",
+      "装载行必须按客户端形态挂这组 descriptor（否则上游的 ctx.inject 永不触发）",
     ).toBeDefined();
     const slots = app.get(Slots);
     await until(() => slots.entries("conversation.input.model.options").length > 0);

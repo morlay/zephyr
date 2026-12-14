@@ -20,7 +20,6 @@ import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@mor
 import {
   ConfigForms,
   ClientConnection,
-  RemoteClient,
   mockTransport,
   provideRemoteTransport,
 } from "@morlay/zephyr-app/ui";
@@ -31,7 +30,9 @@ import { onTestFinished } from "vitest";
 import { SettingDocumentSource } from "@morlay/zephyr-app";
 import { provideSetting } from "@morlay/dsh-setting/server";
 import { SettingsHost } from "../settings-host.ts";
-import { TYPERT_REMOTE as SETTINGS_REMOTE } from "@deepseek-ai/dsh-api-settings-controller/remote";
+// `settings` 组的客户端形态：挂载归装载行（生产链里也是这一行）。
+import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
+import { provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { apply as themeApply } from "@deepseek-ai/dsh-client-ui-theme/client";
 import { isRecord, recordFieldOf } from "../../__tests__/support/wire.ts";
 
@@ -80,34 +81,48 @@ interface WireCall {
  * @param existing - 已有的数据根（旧文档场景先往 `<root>/settings.toml` 写一份再起）；省略就新建。
  * @returns app、数据根、wire 记录（可按端点等）、以及取 `configForms` 的入口。
  */
-async function boot(
-  existing?: string,
-): Promise<{ app: App; root: string; wire: WireCall[]; configForms: ConfigForms }> {
+async function boot(existing?: string): Promise<{
+  app: App;
+  host: App;
+  root: string;
+  wire: WireCall[];
+  configForms: ConfigForms;
+}> {
   const root = existing ?? (await mkdtemp(join(tmpdir(), "dsh-theme-row-")));
   if (existing === undefined) onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const app = await bootstrapApplication({
+  // **两端两个 app**：客户端形态行按契约名注册服务，与宿主端点行同一个名字——同一个 ctx 里装两份会撞
+  // `service "zephyr-settings-endpoint" has been registered`。生产里它们本来就在两个进程。
+  const host = await bootstrapApplication({
     providers: [
       ...provideSession(),
       ...provideSessionProjection(),
-
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       // `settings/describe` 的枚举源头是 provider 目录：真 `Llm` + 两条 provider 行。
       ...provideAgent(),
       ...provideSetting(),
       // `ui-theme` 的 schema 拥有者（装配层 `apps/zephyr-custom` 装的也是这一行）。
       UiThemeSchema,
-      { provide: ClientConnection, useFactory: () => new FakeConnection() },
       RemoteHandlersDefault,
       ...provideRemoteGroups(),
+    ],
+    timeoutMs: 20_000,
+  });
+  onTestFinished(() => host.dispose().catch(() => {}));
+  const app = await bootstrapApplication({
+    providers: [
+      { provide: ClientConnection, useFactory: () => new FakeConnection() },
       RemoteDefault,
       // `RemoteDefault` 直接入清单（没走 `provideClientRemote()`），传输行要单独给。
       ...provideRemoteTransport(),
+      ...provideClientRemoteGroups(),
+      // 形态行 → 装载行照它挂 `settings`；`SettingsHost` 等那一面就位再 mount（上游 apply 期就读它）。
+      SettingsEndpointClient,
       SettingsHost,
     ],
     timeoutMs: 20_000,
   });
   onTestFinished(() => app.dispose().catch(() => {}));
-  const handlers = app.get(RemoteHandlers);
+  const handlers = host.get(RemoteHandlers);
   // 按**实现类**取：`app.get` 认令牌，`RemoteDefault` 与 `RemoteClient` 是同一个令牌，拿到的是同一份实例。
   const remote = app.get(RemoteDefault);
   const wire: WireCall[] = [];
@@ -125,13 +140,13 @@ async function boot(
       },
     }),
   );
-  await remote.$mount(SETTINGS_REMOTE);
+  await remote.whenNamespace("settings");
   const configForms = app.get(ConfigForms);
   // **等一次成功的 `settings/describe` 读**：`SettingsHost` 在自己的 `onInit` 里就 `$mount` 了远端，而本 spec 的
   // mock transport 是之后才换上的，构造期那一次读因此落在真 fetch 上（`fetch failed`）。mirror 只在首次
   // `get()` / `ensure()` 时读，等一次才让每个用例都从「文档已在手」开始。
   await configForms.describe().ensure();
-  return { app, root, wire, configForms };
+  return { app, host, root, wire, configForms };
 }
 
 /** 一行（`AppearanceRow` 的 slot 登记）：上游 `slots.register` 的载荷。 */
@@ -197,9 +212,10 @@ describe("外观行的写路径", () => {
       timeout: 20_000,
     },
     async () => {
-      const { app, wire, configForms } = await boot();
-      // `SettingsHost` 在 `onInit` 里 `$mount` 过一遍；mock transport 换掉后由测试重新 mount。
-      await app.get(RemoteClient).$mount(SETTINGS_REMOTE);
+      const { app, host, wire, configForms } = await boot();
+      // 组由装载行挂；`useTransport` 换传输时已清掉面缓存，这里不必再 `$mount`。
+      // whenNamespace 只在实现类上（契约不列它）：按实现类取同一个实例。
+      await app.get(RemoteDefault).whenNamespace("settings");
 
       const { ctx, rows } = themeContextOf(configForms);
       // 动态调：上游 `apply` 的入参是**插件增强过的** cordis `Context`（`ctx.configForms` 这些由装了它的人
@@ -231,7 +247,7 @@ describe("外观行的写路径", () => {
 
       // ③ 落值：宿主的配置文档里存的是 light（「刷新读回」的前一半）。
       await expect
-        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
+        .poll(() => host.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
           timeout: 5_000,
         })
         .toEqual({ preference: "light" });
@@ -255,8 +271,9 @@ describe("旧文档 / 首启的字体字段", () => {
       // 手写 / 旧版本的文档：三个字体字段根本没有。
       await writeFile(join(root, "settings.toml"), '[ui-theme]\npreference = "dark"\n', "utf8");
 
-      const { app, configForms } = await boot(root);
-      await app.get(RemoteClient).$mount(SETTINGS_REMOTE);
+      const { app, host, configForms } = await boot(root);
+      // whenNamespace 只在实现类上（契约不列它）：按实现类取同一个实例。
+      await app.get(RemoteDefault).whenNamespace("settings");
       const { ctx, rows } = themeContextOf(configForms);
       Reflect.apply(themeApply, undefined, [ctx]);
       const runtime = ctx.get("theme");
@@ -273,7 +290,7 @@ describe("旧文档 / 首启的字体字段", () => {
       appearance.inject(appearance.store.create().actions).setTheme("light");
       await expect.poll(() => runtime.getTheme().preference, { timeout: 5_000 }).toBe("light");
       await expect
-        .poll(() => app.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
+        .poll(() => host.get(SettingDocumentSource).snapshot()[THEME_SETTINGS_NAMESPACE], {
           timeout: 5_000,
         })
         .toEqual({ preference: "light" });

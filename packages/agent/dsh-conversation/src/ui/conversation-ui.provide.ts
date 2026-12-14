@@ -40,7 +40,7 @@ export function provideConversationUi(): ProviderList {
     // 转发请求（审批、用户提问）到浏览器只剩 `agentId`：这张表把它解析回会话作用域，
     // 否则 listener 认不出会话、直接 `next()`——界面上是一张卡都不弹。
     AgentScopesDefault,
-    // `remote.subagents` / `remote.llm` 的 descriptor 由 agent 域的客户端形态自己挂（它的 `onInit`）：
+    // `remote.subagents` / `remote.llm` 的客户端形态住 agent 域（descriptor 由装载行照它们挂）：
     // 会话界面的子代理入口与设置页的模型目录都读那两面，所以排在下面那些界面行之前。
     SubagentsEndpointClient,
     LlmEndpointClient,

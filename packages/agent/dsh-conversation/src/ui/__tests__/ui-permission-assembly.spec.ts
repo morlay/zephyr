@@ -5,17 +5,18 @@
 //
 //   ✗ ui-permission: Cannot read properties of undefined (reading 'catalog')
 //
-// 报错点漂到上游内部，看不出是"`$mount` 没注册"还是"`ctx.remote` 拿到的不是我们的实例"。
-// 这条 spec 把它钉在装配面：只装 client 链（`provideLocalRemote` = 进程内传输），断言
+// 报错点漂到上游内部，看不出是「面没挂上」还是「`ctx.remote` 拿到的不是我们的实例」。
+// 这条 spec 把它钉在装配面：装生产入口（`providePermissionUi()` 带客户端形态、装载行负责挂），断言
 // `UiPermission` 能装配、且 `remote.permissionPresets.catalog` 真的能调到（宿主侧给个最小实现）。
-import { bootstrapApplication, inject, Injectable, type App } from "@morlay/zephyr";
+//
+// `$mount` 本身的行为（上游产物能不能被它吃下）由框架层 `zephyr-app` 的
+// `remote-descriptor-portability.spec.ts` 守着，不在这一层重复。
+import { inject, Injectable, type App } from "@morlay/zephyr";
 import {
-  ConfigForms,
   provideClientConnection,
   Locale,
   RemoteClient,
   RemoteAccessClient,
-  SettingsSchema,
   ShortcutsClient,
   provideRenderer,
 } from "@morlay/zephyr-app/ui";
@@ -29,15 +30,14 @@ import {
   bootTwoSided,
   clientWithTransport,
   FakeConnectionHost,
-  provideLocalRemote,
 } from "@morlay/zephyr-app/testing";
-import { provideClientRemote } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { provideSessionsStore } from "../sessions.provide.ts";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";
 import { PermissionPresets } from "@morlay/dsh-permission/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { providePermissionUi } from "../permission-ui.provide.ts";
+import { provideSettingHost } from "../setting-ui.provide.ts";
 import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
 import {
   arrayFieldOf,
@@ -51,7 +51,6 @@ interface PermissionPresetsFace {
   catalog(): Promise<unknown>;
 }
 import { emptyStream } from "@morlay/zephyr-app/testing";
-import { PERMISSION_PRESETS_REMOTE } from "@morlay/dsh-permission/endpoint";
 
 /**
  * 宿主侧的会话端点：本 spec 只看 `ui-permission` 的装配，目录里「没有会话」就够（空 `items`）。
@@ -107,20 +106,10 @@ async function boot(): Promise<App> {
     createClient: (host) =>
       clientWithTransport(host, [
         ...provideRenderer(),
-        // `ui-settings` 的 mirror：上游权限行装配期读 `describe()`（订阅 + ensure + 读视图）。
-        {
-          provide: ConfigForms,
-          useFactory: () => ({
-            describe: () => ({
-              getSnapshot: () => ({ view: undefined }),
-              subscribe: () => () => {},
-              ensure: async () => {},
-              acceptView: () => {},
-            }),
-            getSnapshot: () => ({}),
-            subscribe: () => () => {},
-          }),
-        },
+        // `configForms` 与 `settings` 面都由设置入口行给（生产清单同一个函数）：
+        // 它带 `settings` 组的客户端形态，装载行照它挂 `remote.settings`；`UiPermission` 注入 `ConfigForms`，
+        // 排序保证设置那一行在前。
+        ...provideSettingHost(),
         ...provideClientConnection(),
         // 上游浏览器行按 `ctx.connection` 严格读：把浏览器面按那个名字发布。
         // 装了 upload 行：它构造期往**宿主**连接登记路由，所以宿主面也要有。
@@ -153,10 +142,7 @@ async function boot(): Promise<App> {
             register: () => () => {},
           }),
         },
-        {
-          provide: SettingsSchema,
-          useFactory: () => ({ schemas: new Map(), register: () => {} }),
-        },
+
         // 被测面：权限的浏览器半。
         ...providePermissionUi(),
       ]),
@@ -168,73 +154,6 @@ async function boot(): Promise<App> {
   if (two.client === undefined) throw new Error("client 没装上");
   return two.client;
 }
-
-describe("remote 的 $mount（ui-permission 的前提）", () => {
-  test(
-    "`$mount(PERMISSION_PRESETS_REMOTE)` 之后能读到 `remote.permissionPresets.catalog`",
-    { timeout: 20_000 },
-    async () => {
-      const app = await bootstrapApplication({
-        providers: [
-          ...provideLocalRemote(() => Promise.reject(new Error("这条用例只验 $mount，不调端点"))),
-          ...provideRenderer(),
-          // `ui-settings` 的 mirror：上游权限行装配期读 `describe()`（订阅 + ensure + 读视图）。
-          {
-            provide: ConfigForms,
-            useFactory: () => ({
-              describe: () => ({
-                getSnapshot: () => ({ view: undefined }),
-                subscribe: () => () => {},
-                ensure: async () => {},
-                acceptView: () => {},
-              }),
-              getSnapshot: () => ({}),
-              subscribe: () => () => {},
-            }),
-          },
-          ...provideClientConnection(),
-        ],
-        timeoutMs: 20_000,
-      });
-      try {
-        const remote = app.get(RemoteClient);
-        await remote.$mount(PERMISSION_PRESETS_REMOTE);
-        const face = namespaceOf(remote, "permissionPresets");
-        expect(face, "`$mount` 之后 remote.permissionPresets 必须存在").toBeDefined();
-        expect(typeof face?.catalog, "`catalog` 必须是函数").toBe("function");
-      } finally {
-        await app.dispose();
-      }
-    },
-  );
-});
-
-describe("remote 的 $mount（真 RemoteDefault）", () => {
-  test(
-    "换成生产用的 `RemoteDefault`，`$mount` 之后同样能读到这条 face",
-    { timeout: 20_000 },
-    async () => {
-      const app = await bootstrapApplication({
-        providers: [
-          // 只装 RemoteClient 的实现（`provideClientRemote()` 就是它那几行），不装 client chain：
-          // 后者会拖 theme（构建期依赖，单测装不起来）。
-          ...provideClientRemote(),
-          ...provideClientConnection(),
-        ],
-        timeoutMs: 20_000,
-      });
-      try {
-        const remote = app.get(RemoteClient);
-        await remote.$mount(PERMISSION_PRESETS_REMOTE);
-        const face = namespaceOf(remote, "permissionPresets");
-        expect(face, "`RemoteDefault.$mount` 之后必须有这条 face").toBeDefined();
-        expect(typeof face?.catalog).toBe("function");
-      } finally {
-        await app.dispose();
-      }
-    },
-  );
-});
 
 describe("UiPermission 的装配", () => {
   test(
@@ -268,6 +187,7 @@ describe("UiPermission 的装配", () => {
     // 装配没抛错本身也是一条判据：`fromCordis` 会逐条核对 `'remote.permissionPresets'` /
     // `'remote.settings'`，缺一个当场失败。
     expect(namespaceOf(remote, "permissionPresets")).toBeDefined();
-    expect(namespaceOf(remote, "settings"), "`settings` 这组也要 `$mount` 过").toBeDefined();
+    // `settings` 组由同一条装配里的 `SettingsHost` 挂（不在 `UiPermission` 里重复挂）。
+    expect(namespaceOf(remote, "settings"), "`settings` 组要有唯一的挂载者（SettingsHost）").toBeDefined();
   });
 });

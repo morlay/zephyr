@@ -9,8 +9,6 @@ import * as UiWorkspaceFilesPlugin from "@deepseek-ai/dsh-api-workspace-files/cl
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient, ResourcesClient } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
-import { workspaceFilesGroupName } from "@morlay/dsh-workspace/endpoint";
 
 @Injectable()
 export class WorkspaceFilesResource extends fromCordis(UiWorkspaceFilesPlugin) {
@@ -23,7 +21,6 @@ export class WorkspaceFilesResource extends fromCordis(UiWorkspaceFilesPlugin) {
       resources: this.resources,
       remote: this.remote,
       // 带点的名字按字面键给（`withDeps` 只按 `Object.hasOwn` 替换）。
-      [remoteNamespaceKey(workspaceFilesGroupName())]: this.remote,
     });
   }
 }

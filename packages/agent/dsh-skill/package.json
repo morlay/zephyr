@@ -17,7 +17,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/contract/index.ts",
-    "./endpoint": "./src/endpoint/index.ts",
     "./ui": "./src/ui/index.ts",
     "./package.json": "./package.json",
     "./server": "./src/server/index.ts"
@@ -31,10 +30,6 @@
       "./contract": {
         "types": "./dist/contract.d.mts",
         "default": "./dist/contract.mjs"
-      },
-      "./endpoint": {
-        "types": "./dist/endpoint.d.mts",
-        "default": "./dist/endpoint.mjs"
       },
       "./ui": {
         "types": "./dist/ui.d.mts",

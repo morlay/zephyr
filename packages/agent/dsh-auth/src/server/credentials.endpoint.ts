@@ -7,7 +7,8 @@ import type { CredentialInfo } from "@deepseek-ai/dsh-credentials";
 import { Credentials } from "@morlay/zephyr-app";
 import { inject } from "@morlay/zephyr";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";
-import { CredentialsEndpoint } from "@morlay/dsh-auth/endpoint";
+// 契约面只有一份：setting 域的生成物（`@RemoteGroup` 与 `loadTypertRemote` 都在那里）。本包只实现它。
+import { CredentialsEndpoint } from "@morlay/dsh-setting/endpoint";
 
 /** 一次 `describe` 的扇出上限（上游同值：`credentials.ts:36`）。 */
 const MAX_DESCRIBE_REFS = 64;

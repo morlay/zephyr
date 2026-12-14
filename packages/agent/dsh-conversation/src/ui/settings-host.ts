@@ -5,25 +5,28 @@ import { UiSettingsPlugin } from "@morlay/zephyr-ui";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ConfigForms, RemoteClient } from "@morlay/zephyr-app/ui";
-import { SETTINGS_REMOTE } from "@morlay/dsh-setting/endpoint";
-import { settingsGroupName } from "@morlay/dsh-setting/endpoint";
+import { SettingsEndpoint } from "@morlay/dsh-setting/endpoint";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
+import { namespaceOf, whenNamespaceOf } from "./remote-namespace.ts";
 
 @Injectable()
 export class SettingsHost extends fromCordis(ConfigForms, UiSettingsPlugin) {
   private readonly remote = inject(RemoteClient);
 
   override async onInit(ctx: Context): Promise<void> {
-    // **失败点前移**：挂不上远端就整行走不完 apply，`ConfigForms` 不会注册，症状最后表现为
+    // `settings` 组的挂载归**装载行**（`SettingsEndpointClient` 声明了这一组）：本行不自己 `$mount`。
+    // 上游 `ui-settings` 的 apply 期就读 `ctx.remote.settings`，所以要等那一面就位再 mount——
+    // 装载行的挂载是异步的，微任务级的一次读取常常早于它。
+    await whenNamespaceOf(this.remote, SettingsEndpoint);
+    // **失败点前移**：等不到这一面时，上游 apply 会崩在读某个成员上，症状最后表现为
     // 「没有提供者：ConfigForms」——离真正的原因很远。这里带上下文抛，指向端点而不是令牌。
-    try {
-      await this.remote.$mount(SETTINGS_REMOTE);
-    } catch (error) {
-      throw new Error(`设置远端 ${SETTINGS_REMOTE.package} 挂载失败`, { cause: error });
+    if (namespaceOf(this.remote, SettingsEndpoint) === undefined) {
+      throw new Error(
+        `${remoteNamespaceKey(SettingsEndpoint)} 没挂上：清单里要有 SettingsEndpointClient（装载行照它挂 descriptor）`,
+      );
     }
     await this.mount(ctx, undefined, {
       remote: this.remote,
-      [remoteNamespaceKey(settingsGroupName())]: this.remote,
     });
   }
 }

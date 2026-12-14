@@ -13,8 +13,8 @@
 // **本包只判本包**：只读本包 `src/**` 与下面列出的那几份上游产物，**不扫 `packages/**`**——别的包的契约
 // 与上游对不上，由那个包自己红（`devpackages/devkit/.agents/adrs/20261202-跨包判据归audit不归包内用例.md`）。
 //
-// `credentials` 组在本包与 `dsh-auth` 各有一份契约（同一个 wire 组两份声明）：本用例只保证**本包这份**与
-// 上游逐字相等——跨包归并会让本包的绿红取决于别的包（[跨包判据归 audit，不归包内用例](../../../../devpackages/devkit/.agents/adrs/20261202-跨包判据归audit不归包内用例.md)）。
+// `credentials` 组的契约**只有本包这一份**（`dsh-auth` 的宿主实现 `extends` 它，不再另立第二份）：
+// 本用例判的就是全仓唯一那份契约与上游逐字相等。
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {

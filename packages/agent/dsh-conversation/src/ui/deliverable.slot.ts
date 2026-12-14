@@ -12,8 +12,6 @@ import { ConfigForms, Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui"
 // 那两个端口与对话装配令牌由会话域的 ui 面导出（deliverables → session 单向）。
 import { SidebarRight, SidebarRightTabs } from "./ports.ts";
 import { UiConversation } from "./conversation/conversation.token.ts";
-import { sessionGroupName } from "@morlay/dsh-session/endpoint";
-import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 
 @Injectable()
 export class DeliverablesSlots extends fromCordis(UiDeliverablesPlugin) {
@@ -37,7 +35,6 @@ export class DeliverablesSlots extends fromCordis(UiDeliverablesPlugin) {
       locale: this.locale,
       uiConversation: this.uiConversation,
       remote: this.remote,
-      [remoteNamespaceKey(sessionGroupName())]: this.remote,
       sidebarRightTabs: this.sidebarRightTabs,
       sidebarRight: this.sidebarRight,
       configForms: this.configForms,
