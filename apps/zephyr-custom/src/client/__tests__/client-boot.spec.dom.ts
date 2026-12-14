@@ -146,12 +146,11 @@ async function bootOnce(
   const composer = app.get(Slots).entries("conversation.composer.bar")[0];
   const composerFace = injectFaceOf(composer);
   const composerHooks = composerFace === undefined ? undefined : composerFace["hooks"];
-  const badComposerHooks =
-    isRecord(composerHooks)
-      ? Object.entries(composerHooks)
-          .filter(([, source]) => !isRecord(source))
-          .map(([hook]) => hook)
-      : [];
+  const badComposerHooks = isRecord(composerHooks)
+    ? Object.entries(composerHooks)
+        .filter(([, source]) => !isRecord(source))
+        .map(([hook]) => hook)
+    : [];
   await app.dispose();
   return {
     rows: snapshot.rows.length,

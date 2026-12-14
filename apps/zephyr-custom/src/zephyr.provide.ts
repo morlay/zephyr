@@ -15,11 +15,7 @@
 // 而本装配里用到它的 `llm-deepseek-account` 行不在装配中，装上来没有任何读者。
 import { configure, without, type ProviderEntry } from "@morlay/zephyr";
 
-import {
-  AppEnvDefault,
-  provideAppEnv,
-  provideFrameworkHost,
-} from "@morlay/zephyr-app";
+import { AppEnvDefault, provideAppEnv, provideFrameworkHost } from "@morlay/zephyr-app";
 import { provideAgent } from "@morlay/dsh-agent";
 import { provideLlmEndpoint } from "@morlay/dsh-agent/server";
 import { provideAgentPresetsEndpoint } from "@morlay/dsh-agent/server";
@@ -229,11 +225,7 @@ function storageProviders(_dataDir: string): ProviderEntry[] {
  * `tools` 服务，命令找不到时照常激活、只是不产出工具（上游默认 `failOnStartupError: false`）。
  */
 function environmentProviders(): ProviderEntry[] {
-  return [
-    ...providePtc(),
-    ...provideAttachment(),
-    ...provideAgentUse(),
-  ];
+  return [...providePtc(), ...provideAttachment(), ...provideAgentUse()];
 }
 
 /** 文件上传：要 agent 目录、附件、命令注册表、连接四份面，所以排在 agent 之后。 */
@@ -251,9 +243,7 @@ function uploadProviders(): ProviderEntry[] {
  * `service "sessionData" has been registered`）。
  */
 function conversationHostProviders(): ProviderEntry[] {
-  return [
-    ...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault)),
-  ];
+  return [...provideConversationServer(without(SessionQuerySqlite), without(SessionDataDefault))];
 }
 
 /** 认凭据：`Credentials` 的实现行（`connection` 行是它的消费方）。 */
