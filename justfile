@@ -48,7 +48,7 @@ lint *args=".":
 # 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`，42 个）+ 7 类全仓扫描（文档引用 / 部署值 / 目录名 /
 # repository 字段 / 测试夹具 / 端点三面的文件名 / remote 组的读挂闭合）；`vendor/**`、`devpackages/**`、`apps/**`
 # 不进逐包扫描。
-# 逐条范围见 devpackages/devkit/.agents/standards/how-to-verify.md 的「范围」一节。
+# 逐条范围见 devpackages/devkit/.agents/standards/HOW_TO_VERIFY.md 的「范围」一节。
 # `--filter <包>` 目前只透传给汇总器、不缩小扫描；要单包跑进包目录直接执行 audit/package-audit.ts。
 audit *args:
     pnpm exec devkit audit {{ args }}

@@ -1,6 +1,6 @@
 # 上游以 side workspace 版本锁定完整代码而非发布版本
 
-状态：已采纳——`vendor/deepseek-harness/` 锁在 [版本与工具链的锁定处](../../mise.toml) 的 `DEEPSEEK_HARNESS_VERSION`（当前 `0.2.3-alpha.4`），引用上游的包一律经 `workspace:^` 解析到这份源码
+状态：已采纳——`vendor/deepseek-harness/` 锁在 [版本与工具链的锁定处](../../mise.toml) 的 `DEEPSEEK_HARNESS_VERSION`（版本只有这一处真源，这里不抄数值），引用上游的包一律经 `workspace:^` 解析到这份源码
 背景：上游 deepseek-harness 处于 pre-release（无兼容承诺）、改动频繁，而插件要扩展它就得读**源码**：服务实现、事件映射、`SessionHandle` 这类持久化契约、live 会话的内存 log。registry 上的发布物只有 `lib/` 与类型声明，读不到这些，也没法打本地补丁。
 
 **决定**
