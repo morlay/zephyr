@@ -93,7 +93,11 @@ async function boot(
 }
 
 // 走一遍 `agent/pre-step`，返回这一步的消息表。
-async function preStep(bus: Bus, agent: AgentStub, messages: UserMessage[]): Promise<UserMessage[]> {
+async function preStep(
+  bus: Bus,
+  agent: AgentStub,
+  messages: UserMessage[],
+): Promise<UserMessage[]> {
   const decision = await bus.waterfall<Promise<{ kind: "enter"; messages: UserMessage[] }>>(
     "agent/pre-step",
     { agent, messages, turn: 1, step: 1, signal: new AbortController().signal },

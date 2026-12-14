@@ -1,6 +1,6 @@
 # 如何验证
 
-通用规则（证据矩阵、失败处理、发布纪律）见根[如何验证](../../../../../.agents/standards/how-to-verify.md)；
+通用规则（证据矩阵、失败处理、发布纪律）见根[如何验证](../../../../../.agents/standards/HOW_TO_VERIFY.md)；
 这里只写本包的接缝、环境门控与落点。
 
 命令入口：`pnpm exec vitest run packages/agent-ex/configurable-sandbox`（整包 spec 全绿；文件与用例数会漂，不写死）、
@@ -19,7 +19,7 @@
 | 运行时文本的接管时机        | `runtime-contexts.spec.ts`                   | agent 创建时注册同名 context、第一次装配即本包文本；无审批服务时 `approval:policy` 为空串                                                                                                 |
 | `FileSystem` 的规则端到端   | `file-system.spec.ts`                        | `--` 读入口即拒；`r-` 读放行、写拒；`rw` 在 workspace-write 下可写；拒绝一律 `FS_SANDBOX_DENIED`                                                                                          |
 | 装配面（替换官方两行）      | `assembly.spec.ts`                           | 对照组官方兑现；剔两行后本包兑现；只剔一个时另一个仍官方；不带 feature 也起得来；本包每行可被 `without` 定位                                                                              |
-| 测试替身                    | `src/__tests__/support/fake-sandbox-file.ts` | `SandboxFile` 的假件：用例不碰真实 `$DSH_HOME`；`support/policy.ts` 是 `SandboxPolicy` 的假件（不装会话投影）                                                                            |
+| 测试替身                    | `src/__tests__/support/fake-sandbox-file.ts` | `SandboxFile` 的假件：用例不碰真实 `$DSH_HOME`；`support/policy.ts` 是 `SandboxPolicy` 的假件（不装会话投影）                                                                             |
 
 ## 装配面的判据在包级 spec（不在 apps）
 

@@ -51,8 +51,8 @@
     "@morlay/zephyr-app": "workspace:^",
     "vitest": "5.x"
   },
+  "peerDependencies": {},
   "engines": {
     "dsh": ">= 0.3.0-rc.1 < 0.3.1"
-  },
-  "peerDependencies": {}
+  }
 }

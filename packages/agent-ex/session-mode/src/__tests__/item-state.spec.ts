@@ -160,9 +160,7 @@ describe("另存为写回的是完整定义（含系统提示词）", () => {
 
     await ctx.sessionModes.saveAsNewMode(agent.session.id, "custom", "自定义");
 
-    const written = parseToml(
-      await readFile(join(dataRoot, "modes", "custom.toml"), "utf8"),
-    );
+    const written = parseToml(await readFile(join(dataRoot, "modes", "custom.toml"), "utf8"));
     expect(written["name"]).toBe("自定义");
     expect(written["persona"]).toEqual({ prefix: "你是编码专家。", suffix: "结束语。" });
     expect(written["denyTools"]).toEqual(["read"]);
@@ -221,9 +219,7 @@ describe("保存为默认 / 删除（写 <AppEnv.dataDir>/modes/*.toml）", () =
     await ctx.sessionModes.setModePatch(agent.session.id, { instructions: false });
     await ctx.sessionModes.saveAsDefault(agent.session.id);
 
-    const written = parseToml(
-      await readFile(join(dataRoot, "modes", "coding.toml"), "utf8"),
-    );
+    const written = parseToml(await readFile(join(dataRoot, "modes", "coding.toml"), "utf8"));
     expect(written["instructions"]).toBe(false);
     expect(written["persona"]).toEqual({ prefix: "原提示词。", suffix: "" });
     // 当前会话不能被立刻退回旧默认。

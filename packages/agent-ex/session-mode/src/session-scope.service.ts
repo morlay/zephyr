@@ -437,9 +437,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (applied === undefined || face === undefined || activated === undefined) return;
     // 可见集：只会「少」（被 deny）或「多」（晚注册）。这里只认「多」。
     const seen = new Set(face.known);
-    const added = this.registrations
-      .getAll(agent)
-      .filter((tool) => !seen.has(tool.name));
+    const added = this.registrations.getAll(agent).filter((tool) => !seen.has(tool.name));
     if (added.length === 0) return;
     face.known = [...face.known, ...added.map((tool) => tool.name)];
     face.catalog = [

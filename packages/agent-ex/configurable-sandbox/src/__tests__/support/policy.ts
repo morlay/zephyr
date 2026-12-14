@@ -1,7 +1,7 @@
 // 真沙箱策略行：部署默认模式 + `workspace-write` 的兜底根。
 //
 // 以前这里的策略是替身（继承 `SandboxPolicy` 的那份）：`registerWritableRoot` 是空操作、`overrideOf`
-// 恒 `undefined`、`resolve()` 返回常量——策略语义一次都没跑过（判据见 `.agents/standards/how-to-verify.md`）。
+// 恒 `undefined`、`resolve()` 返回常量——策略语义一次都没跑过（判据见 `.agents/standards/HOW_TO_VERIFY.md`）。
 import { SandboxPolicyDefault } from "@morlay/dsh-sandbox";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";

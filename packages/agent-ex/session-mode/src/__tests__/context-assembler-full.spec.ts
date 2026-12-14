@@ -189,12 +189,7 @@ describe("系统提示词裁剪", () => {
       ctx.systemPrompt.getSectionOrder("DEPLOYMENT_PERSONA_PREFIX"),
       "You are a subagent.",
     );
-    await toolSection(
-      { ctx: agent.ctx },
-      "tool:bash",
-      1000,
-      "Check the [exit code: N] marker.",
-    );
+    await toolSection({ ctx: agent.ctx }, "tool:bash", 1000, "Check the [exit code: N] marker.");
 
     const rendered = renderPrompt(await assemble(ctx, agent));
 
@@ -361,7 +356,13 @@ class OverflowAdapter extends LlmAdapter {
 function overflowHistorySeed(): readonly SessionEvent[] {
   const session = Session.fromData(
     new ArraySessionData(
-      checkSessionLog(SessionId("reminder-overflow-seed"), meta("reminder-overflow-seed"), [], SessionLogOffset(0), "detached"),
+      checkSessionLog(
+        SessionId("reminder-overflow-seed"),
+        meta("reminder-overflow-seed"),
+        [],
+        SessionLogOffset(0),
+        "detached",
+      ),
       // 数据要绑一格数据面服务（上游 0.2.3-alpha.4 起）：这份用例只造事件，绑不 serve 状态的那格。
       detachedSessionDataBinding(),
     ),
@@ -422,16 +423,13 @@ describe("压缩后的首次请求", () => {
     });
 
     // 上游 `BasicCompactionEngine` 是 cordis 插件：走 `ctx.plugin`（手工 `new` 不会进服务表）。
-    await ctx.plugin(
-      StubCompaction,
-      {
-        thresholdRatio: 1,
-        retainTokens: 100,
-        maxTokens: 64,
-        compactionRetries: 0,
-        maxOverflowRetries: options.maxOverflowRetries ?? 1,
-      },
-    );
+    await ctx.plugin(StubCompaction, {
+      thresholdRatio: 1,
+      retainTokens: 100,
+      maxTokens: 64,
+      compactionRetries: 0,
+      maxOverflowRetries: options.maxOverflowRetries ?? 1,
+    });
 
     ctx.systemPrompt.section({
       name: "tool:bash",

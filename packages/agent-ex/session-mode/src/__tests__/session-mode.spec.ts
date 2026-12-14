@@ -25,7 +25,13 @@ import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 import { volatileForm } from "../../../../../vendor/deepseek-harness/packages/settings/settings/src/schema.ts";
 import type { ModeConfig, SessionModeRole } from "@morlay/session-mode/contract";
-import { SESSION_MODE_TABLE, SessionModeDefault, sessionModeDomainSpec, sessionModeEditableProjection, type SessionModeProviderConfig } from "@morlay/session-mode";
+import {
+  SESSION_MODE_TABLE,
+  SessionModeDefault,
+  sessionModeDomainSpec,
+  sessionModeEditableProjection,
+  type SessionModeProviderConfig,
+} from "@morlay/session-mode";
 
 /** 行 config 里的模式表：本仓的**输入形状**（字段可省，归一化由实现做）。 */
 type ModeTable = NonNullable<SessionModeProviderConfig["modes"]>;
@@ -454,7 +460,9 @@ async function requestRoute(agent: Agent): Promise<LlmCallConfig> {
 }
 
 function isLlmCallConfig(value: unknown): value is LlmCallConfig {
-  return isRecord(value) && typeof value["provider"] === "string" && typeof value["model"] === "string";
+  return (
+    isRecord(value) && typeof value["provider"] === "string" && typeof value["model"] === "string"
+  );
 }
 
 describe("模式的角色与默认模型", () => {

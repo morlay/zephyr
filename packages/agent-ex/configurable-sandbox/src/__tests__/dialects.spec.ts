@@ -15,7 +15,6 @@ function argvAt(argv: readonly string[], index: number): string {
   return item;
 }
 
-
 const WORKSPACE = "/ws";
 
 function rules(config: { access?: string[] }) {

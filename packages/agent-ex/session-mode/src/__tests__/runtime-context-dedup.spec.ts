@@ -10,10 +10,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  type GenerateOptions,
-  type StreamChunk,
-} from "@morlay/dsh-agent/contract";
+import { type GenerateOptions, type StreamChunk } from "@morlay/dsh-agent/contract";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { LlmAdapter } from "@morlay/dsh-agent/server";
 import { SessionId } from "@morlay/dsh-session/contract";
@@ -76,8 +73,7 @@ function appended(runtime: Runtime): number {
   return runtime.agent.session
     .snapshotEvents()
     .filter(
-      (event) =>
-        event.type === "user/message" && sourceKindOf(event.data) === "runtime-context",
+      (event) => event.type === "user/message" && sourceKindOf(event.data) === "runtime-context",
     ).length;
 }
 
@@ -97,7 +93,7 @@ async function mountRuntime(): Promise<Runtime> {
     return { ...resolved, provider: "mock", model: "mock" };
   });
   let policy = "Mode: workspace-write.";
-  (ctx).systemPrompt.context({
+  ctx.systemPrompt.context({
     name: "sandbox:policy",
     order: 10,
     text: () => policy,

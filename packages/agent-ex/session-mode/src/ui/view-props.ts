@@ -81,5 +81,5 @@ export const NO_SESSIONS: SessionSnapshotSelector = (selector) => selector({ byI
 
 // 从 `this.viewProps`（`unknown`）里读出本包的 props。
 export function viewPropsOf(value: unknown): SessionModeViewProps {
-  return (typeof value === "object" && value !== null ? value : {});
+  return typeof value === "object" && value !== null ? value : {};
 }
