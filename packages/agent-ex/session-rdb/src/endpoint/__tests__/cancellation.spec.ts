@@ -5,13 +5,7 @@
 import { SessionId } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app";
-import {
-  describe,
-  errorCodeOfWire,
-  expect,
-  test,
-  valueOfWire,
-} from "@morlay/session-rdb/testing";
+import { describe, errorCodeOfWire, expect, test, valueOfWire } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 import { meta, oneTurnLogStepFirst } from "@morlay/dsh-session/testing";
@@ -21,7 +15,6 @@ async function start(): Promise<Harness> {
   onTestFinished(() => harness.dispose());
   return harness;
 }
-
 
 // 轮询整理作业直到收口（异步作业：提交回 jobId，阶段与报告随状态交回）。
 async function untilOrganizeSettled(

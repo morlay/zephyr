@@ -15,6 +15,8 @@ export const zh = {
   "edit.title": "编辑消息",
   "edit.description": "将撤回该消息及其之后的对话内容到输入框，请修改后重新发送。",
   "edit.confirm": "撤回并编辑",
+  "edit.attachmentsNotRefilled":
+    "已撤回；{count} 个附件没能放回输入框（文件类附件需要重新附加，库里的副本保留）。",
   retry: "重试此回合",
   "retry.title": "重试回合",
   "retry.description": "将重新生成第 {turn} 轮的回复，并抛弃该回合之后的内容。",
@@ -44,6 +46,8 @@ export const en = {
   "edit.description":
     "The message and everything after it are withdrawn into the composer; edit and send again.",
   "edit.confirm": "Withdraw and edit",
+  "edit.attachmentsNotRefilled":
+    "Withdrawn; {count} attachment(s) could not be put back into the composer (file attachments must be re-attached; the stored copies are kept).",
   retry: "Retry this turn",
   "retry.title": "Retry turn",
   "retry.description":

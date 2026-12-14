@@ -32,10 +32,14 @@ async function flushAll(host: Host): Promise<void> {
 async function boot(id: string): Promise<{ host: Host; client: Client }> {
   const host = await startHost({ apiSession: true });
   onTestFinished(() => host.dispose());
-  const live = await createSessionOf({ sessionData: host.app.get(SessionData), sessions: host.ctx.sessions }, SessionId(id), {
-    meta: meta(id, "/work"),
-    seed: twoTurnLogWithHeader(),
-  });
+  const live = await createSessionOf(
+    { sessionData: host.app.get(SessionData), sessions: host.ctx.sessions },
+    SessionId(id),
+    {
+      meta: meta(id, "/work"),
+      seed: twoTurnLogWithHeader(),
+    },
+  );
   await host.ctx.sessions.flush(live);
   const client = await startClient(host.app);
   onTestFinished(() => client.dispose());

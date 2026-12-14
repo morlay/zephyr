@@ -33,6 +33,13 @@ export class ComposerStub {
   /** 每次 `resync`（窗口重建）的会话。 */
   readonly resyncs: string[] = [];
 
+  /** 每次 `createDrafts(sessionId, files, uploadImages)` 的文件名（撤回回填附件走它）。 */
+  readonly created: Array<{ sessionId: string; files: readonly string[]; uploadImages: boolean }> =
+    [];
+
+  /** 每次 `addAttachments(ids)` 挂回输入框的草稿附件 id。 */
+  readonly attached: Array<readonly string[]> = [];
+
   /** 每次重放（`binding(id).session.prompt`）的会话与内容。 */
   readonly prompts: Array<{ sessionId: string; mode: string; content: readonly unknown[] }> = [];
 
@@ -86,9 +93,12 @@ export class ComposerStub {
     this.trace.push(`archive:${sessionId}`);
     const face = remoteNamespaceOf(this.remote(), "workspace");
     const archiveSession = face?.["archiveSession"];
-    if (typeof archiveSession !== "function") throw new Error("remote.workspace.archiveSession 还没挂上");
+    if (typeof archiveSession !== "function")
+      throw new Error("remote.workspace.archiveSession 还没挂上");
     const outcome = recordView(
-      await Promise.resolve(Reflect.apply(archiveSession, face, [{ sessionId: SessionId(sessionId) }])),
+      await Promise.resolve(
+        Reflect.apply(archiveSession, face, [{ sessionId: SessionId(sessionId) }]),
+      ),
     );
     if (outcome?.["ok"] === false) {
       const message = recordView(outcome?.["error"])?.["message"];
@@ -131,10 +141,23 @@ export class ComposerStub {
       get: (name: string): unknown =>
         name === "conversation"
           ? {
+              // 上游控制器的造草稿口（运行期成员）：撤回回填附件时，图片在这里变成草稿附件。
+              createDrafts: (id: string, files: readonly File[], uploadImages: boolean) => {
+                this.created.push({
+                  sessionId: id,
+                  files: files.map((file) => file.name),
+                  uploadImages,
+                });
+                return files.map((_, index) => ({ id: "draft-" + String(index) }));
+              },
               input: {
                 for: () => ({
                   setDraft: (text: string) => {
                     this.drafts.push({ sessionId, text });
+                  },
+                  addAttachments: (ids: readonly string[]) => {
+                    this.attached.push(ids);
+                    return true;
                   },
                 }),
               },
@@ -188,7 +211,7 @@ const localeStub = {
  * @param host - 宿主的 `App`（`startHost()` 的 `app`）。
  * @returns 装配面（真 store + 记录型 composer 面）。
  */
-export async function startClient(host: App): Promise<Client> {
+export async function startClient(host: App, extra: readonly RowEntry[] = []): Promise<Client> {
   // 真 `RemoteClient` 要等 mount 之后才在装配里：stub 的那些透传成员按需取。
   let mounted: MountedRows | undefined;
   const composer = new ComposerStub(() => {
@@ -204,6 +227,7 @@ export async function startClient(host: App): Promise<Client> {
     // `sessionEdit` 组的客户端行：编辑 / 重试改成就地截断之后，这一行负责发布 `remote.sessionEdit`。
     SessionEditEndpointClient,
     SessionEditorStore,
+    ...extra,
   ] as readonly RowEntry[];
   const app = await mountRows(clientWithTransport(host, rows));
   mounted = app;

@@ -8,6 +8,7 @@ import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { events, sessionEvents, sessions } from "../entities/index.ts";
+import { referencedAttachmentIds } from "../store/attachments.ts";
 import { bridgeAtSeq, readInheritance } from "../store/inheritance.ts";
 import { orphanInboxSpliceSeqs } from "../store/read-view/inbox.ts";
 import { mount, type MountedRow } from "../../__tests__/support/base.ts";
@@ -62,9 +63,10 @@ describe("就地截断（rewind）", () => {
       expect(outcome.keptLength, "配平后保留 6 条（第二回合的 turn/start 起被砍）").toBe(6);
       expect(outcome.softDeletedEvents).toBeGreaterThan(0);
       const after = await mounted.persistence.load(SessionId("rw"));
-      expect(after.events.map((event) => event.seq), "读出来只剩前 6 条且从 0 连续").toEqual([
-        0, 1, 2, 3, 4, 5,
-      ]);
+      expect(
+        after.events.map((event) => event.seq),
+        "读出来只剩前 6 条且从 0 连续",
+      ).toEqual([0, 1, 2, 3, 4, 5]);
       expect(after.events.length).toBeLessThan(before.events.length);
 
       // 墓碑还在（软删不是真删）：行数不变、`f_deleted_at` 非零。
@@ -76,7 +78,9 @@ describe("就地截断（rewind）", () => {
         .where(E.eq(table.f_session_id, "rw"))) {
         tombstones = row.n;
       }
-      for await (const row of table.select({ n: E.countIf(E.always()) }).where(E.eq(table.f_session_id, "rw"))) {
+      for await (const row of table
+        .select({ n: E.countIf(E.always()) })
+        .where(E.eq(table.f_session_id, "rw"))) {
         total = row.n;
       }
       expect(tombstones).toBeGreaterThan(0);
@@ -116,16 +120,18 @@ describe("就地截断（rewind）", () => {
       expect(trimmed.keptLength).toBe(6);
       const restored = await store.rewindSession("rw-restore", 6, { restore: true });
       expect(restored.keptLength, "还回整段").toBe(before.events.length);
-      expect((await mounted.persistence.load(SessionId("rw-restore"))).events).toEqual(before.events);
+      expect((await mounted.persistence.load(SessionId("rw-restore"))).events).toEqual(
+        before.events,
+      );
 
       // 再截一次，然后写一条新事件：恢复必须被拒（否则就是半还原）。
       // 切点是第二轮的起点（保留段尾部是 `turn/end`）：配平不动它，切点与配平后的保留长度同一个数。
       const cut = await store.rewindSession("rw-restore", 6);
       expect(cut.keptLength).toBe(6);
       await mounted.persistence.append(SessionId("rw-restore"), [turnLog(6, 2)[0]!]);
-      await expect(
-        store.rewindSession("rw-restore", 6, { restore: true }),
-      ).rejects.toMatchObject({ code: "SESSION_REWIND_TAKEN" });
+      await expect(store.rewindSession("rw-restore", 6, { restore: true })).rejects.toMatchObject({
+        code: "SESSION_REWIND_TAKEN",
+      });
     } finally {
       await mounted.dispose();
     }
@@ -205,6 +211,72 @@ describe("rewind 的两条边界", () => {
     }
   });
 });
+
+// 附件不随撤回走：用户抱怨的「撤回丢附件」是**读面**少了一条消息，不是对象被人删了。
+// 判据落在库上：软删只动桥接行的 `f_deleted_at`，事件行与 `t_attachment_refs` 一行不删——
+// 回收按「引用集 − 磁盘对象」做差集，所以恢复窗口里的图不会被当成孤儿删掉（设计：附件引用索引与回收）。
+describe("撤回与附件引用", () => {
+  test("撤回带附件的回合之后：引用仍在，且恢复能把它读回来", async () => {
+    const mounted = await mount();
+    try {
+      const imageId = "sha256:" + "c".repeat(64);
+      const handle = await mounted.persistence.create(meta("rw-image"));
+      try {
+        await handle.append([
+          ...turnLog(0, 1),
+          ...turnLog(6, 2).map((event) => withImage(event, imageId)),
+        ]);
+      } finally {
+        await handle.close();
+      }
+      const database = mounted.persistence.backend.database;
+      const store = asRdbStore(mounted.persistence);
+      expect(await referencedAttachmentIds(database), "写入路径落了索引").toContain(imageId);
+
+      await store.rewindSession("rw-image", 6);
+
+      expect(
+        await referencedAttachmentIds(database),
+        "软删期间内容必须留着（否则下一次整理会把它从磁盘删掉）",
+      ).toContain(imageId);
+
+      // 恢复：图跟着那条消息一起回来（读面读得到带附件的用户消息）。
+      await store.rewindSession("rw-image", 6, { restore: true });
+      const log = (await store.load(SessionId("rw-image"))).events;
+      const message = log.find((event) => event.type === "user/message" && event.seq === 8);
+      expect(message, "那条带附件的用户消息恢复了").toBeDefined();
+    } finally {
+      await mounted.dispose();
+    }
+  });
+});
+
+// 一条带图片附件的用户消息（`sha256:` 的内容寻址 id 就是磁盘上的对象名）。
+function withImage(event: SessionEvent, imageId: string): SessionEvent {
+  if (event.type !== "user/message") return event;
+  // 附件 part 的类型在上游 `@deepseek-ai/dsh-attachment/types`（会话事件那个闭包里没有它）：
+  // 用例只关心「写进库里的载荷长这样」，所以在这里把形状钉成事件。
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上：跨包的 part 联合不在会话事件类型里
+  return {
+    ...event,
+    data: {
+      ...event.data,
+      content: [
+        ...event.data.content,
+        {
+          type: "image",
+          attachment: {
+            attachmentId: imageId,
+            mediaType: "image/png",
+            bytes: 10,
+            width: 1,
+            height: 1,
+          },
+        },
+      ],
+    },
+  } as SessionEvent;
+}
 describe("截断之后的 inbox 配平", () => {
   test("撤回第二轮之后，读出来的日志里没有指向墓碑的 splice", async () => {
     const mounted = await mount();

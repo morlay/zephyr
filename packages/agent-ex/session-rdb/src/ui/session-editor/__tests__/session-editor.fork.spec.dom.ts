@@ -11,7 +11,11 @@ import { TokenMeter } from "@morlay/dsh-session/server";
 import { balanceRewindPrefix } from "@morlay/session-rdb/endpoint";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteMethodOf } from "@morlay/zephyr-app/ui";
-import { createSessionOf, detachedSessionOf, isRemoteResultWire } from "@morlay/session-rdb/testing";
+import {
+  createSessionOf,
+  detachedSessionOf,
+  isRemoteResultWire,
+} from "@morlay/session-rdb/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startClient } from "../../../__tests__/support/e2e-client.ts";
@@ -34,7 +38,9 @@ function balanced(events: Parameters<typeof balanceRewindPrefix>[0]): boolean {
 // 能被 token-meter 重放：按存储坐标重建一份日志再折一遍，不该抛。
 // 一个装配只装一份 meter（同一服务名注册两次会抛）。
 function replays(meter: TokenMeter, id: string, events: readonly SessionEvent[]): void {
-  expect(() => meter.measure(detachedSessionOf(meta(id), [...events], SessionLogOffset(0)))).not.toThrow();
+  expect(() =>
+    meter.measure(detachedSessionOf(meta(id), [...events], SessionLogOffset(0))),
+  ).not.toThrow();
 }
 
 describe("分叉：从某条消息 fork", () => {
@@ -68,7 +74,10 @@ describe("分叉：从某条消息 fork", () => {
     // （`isRemoteResultWire`）——都不需要把 `Record<string, unknown>` 断言成一个手写的面。
     const fork = remoteMethodOf(remote, "session", "fork");
     const outcome: unknown = await fork({ sessionId: SessionId(id), atSeq: 8 });
-    expect(isRemoteResultWire(outcome), `上游 session/fork 的原样结果：${JSON.stringify(outcome)}`).toBe(true);
+    expect(
+      isRemoteResultWire(outcome),
+      `上游 session/fork 的原样结果：${JSON.stringify(outcome)}`,
+    ).toBe(true);
     expect(outcome, `上游 session/fork 的原样结果：${JSON.stringify(outcome)}`).toMatchObject({
       ok: true,
     });

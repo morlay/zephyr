@@ -3,20 +3,11 @@
 // 判据是 wire 面（`RemoteHandlers.invoke` 的入参与返回值），不直测内部方法。
 import { join } from "node:path";
 import { sessionFormatLogFilename } from "@morlay/dsh-session";
-import {
-  SESSION_FORMAT_VERSION,
-  SessionId,
-} from "@morlay/dsh-session/contract";
+import { SESSION_FORMAT_VERSION, SessionId } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { RemoteHandlers } from "@morlay/zephyr-app";
 import { strToU8 } from "fflate";
-import {
-  describe,
-  errorCodeOfWire,
-  expect,
-  test,
-  valueOfWire,
-} from "@morlay/session-rdb/testing";
+import { describe, errorCodeOfWire, expect, test, valueOfWire } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { startHarness } from "../../__tests__/support/host.ts";
 import { openInitializedSqlite } from "../../__tests__/support/sqlite.ts";
@@ -27,7 +18,11 @@ import { meta, oneTurnLogStepFirst, turnLog, twoTurnLog } from "@morlay/dsh-sess
 async function untilOrganizeDone(
   handlers: RemoteHandlers,
   jobId: string,
-): Promise<{ stage: string; done: boolean; report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number } }> {
+): Promise<{
+  stage: string;
+  done: boolean;
+  report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number };
+}> {
   for (let attempt = 0; attempt < 600; attempt += 1) {
     const status = valueOfWire<{
       stage: string;
@@ -377,13 +372,23 @@ describe("sessionAdmin 组", () => {
     );
 
     const stages = new Set<string>();
-    let report: { vacuumed?: boolean; reclaimedBytes?: number; durations?: Record<string, number> } | undefined;
+    let report:
+      | { vacuumed?: boolean; reclaimedBytes?: number; durations?: Record<string, number> }
+      | undefined;
     for (let attempt = 0; attempt < 600; attempt += 1) {
       const status = valueOfWire<{
         stage: string;
         done: boolean;
-        report?: { vacuumed?: boolean; reclaimedBytes?: number; durations?: Record<string, number> };
-      }>(await entry.handlers.invoke("sessionAdmin/organizeStatus", { request: { jobId: submitted.jobId } }));
+        report?: {
+          vacuumed?: boolean;
+          reclaimedBytes?: number;
+          durations?: Record<string, number>;
+        };
+      }>(
+        await entry.handlers.invoke("sessionAdmin/organizeStatus", {
+          request: { jobId: submitted.jobId },
+        }),
+      );
       stages.add(status.stage);
       if (status.done) {
         report = status.report;
@@ -413,7 +418,11 @@ describe("sessionAdmin 组", () => {
         stage: string;
         done: boolean;
         report?: { vacuumed?: boolean };
-      }>(await entry.handlers.invoke("sessionAdmin/organizeStatus", { request: { jobId: submitted.jobId } }));
+      }>(
+        await entry.handlers.invoke("sessionAdmin/organizeStatus", {
+          request: { jobId: submitted.jobId },
+        }),
+      );
       stages.add(status.stage);
       if (status.done) {
         report = status.report;
@@ -469,7 +478,11 @@ describe("sessionAdmin 组", () => {
       request: { sessionId: "repair-tail", action: "drop-tail" },
     });
 
-    expect(valueOfWire<{ sessionId: string; action: string; keptEvents: number; droppedEvents: number }>(result)).toEqual({
+    expect(
+      valueOfWire<{ sessionId: string; action: string; keptEvents: number; droppedEvents: number }>(
+        result,
+      ),
+    ).toEqual({
       sessionId: "repair-tail",
       action: "drop-tail",
       keptEvents: 4,

@@ -9,7 +9,6 @@
 // 分叉仍报边界 seq（它的语义是「复制到某个闭合边界」），由 store 调上游 `fork`。
 import type { SessionEditorTranslate } from "./locales.ts";
 
-
 /**
  * 编辑动作的锚点：消息身份（首选，与上游 `retractedUserMessageId` 同一个说法），或消息自身的 seq（兜底）。
  *
@@ -43,6 +42,13 @@ export interface SessionEditorFace {
    * 渲染面只显示文案，诊断看码。
    */
   lastFailure: () => { readonly code: string; readonly message: string } | undefined;
+  /**
+   * 最近一次动作**生效了**但还要补一句话的提示（下一次动作开始时清空）。
+   *
+   * 今天只有一处：编辑撤回的消息带附件——附件回填不进输入框（上游草稿位只存文本）。撤回照旧生效，
+   * 但这件事不能静默：不说的话用户改完重发，图就不见了（附件对象在库里没删，重新附加即可）。
+   */
+  lastNotice: () => string | undefined;
   /** 动作行的文案：字典归本包（`locales.ts`），渲染面不写中文。 */
   editorT: SessionEditorTranslate;
 }

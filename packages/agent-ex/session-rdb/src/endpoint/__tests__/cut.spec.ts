@@ -89,10 +89,19 @@ describe("cutOf：锚点是本轮的 turn/start（输入已提交、还没有 us
         type: "agent/inbox/spliced",
         seq: 6,
         time: 6,
-        data: { target: "next-turn", start: 0, inserted: [{ content: [{ type: "text", text: "hi" }] }] },
+        data: {
+          target: "next-turn",
+          start: 0,
+          inserted: [{ content: [{ type: "text", text: "hi" }] }],
+        },
       }),
       eventOf("turn/start", 7, { turn: 2 }),
-      storedEventOf({ type: "agent/inbox/spliced", seq: 8, time: 8, data: { target: "next-turn", start: 0, removedCount: 1, inserted: [] } }),
+      storedEventOf({
+        type: "agent/inbox/spliced",
+        seq: 8,
+        time: 8,
+        data: { target: "next-turn", start: 0, removedCount: 1, inserted: [] },
+      }),
       eventOf("turn/end", 9, { turn: 2, reason: { kind: "completed" } }),
     ];
   }
@@ -453,8 +462,6 @@ describe("cutOf：配置不随轮丢", () => {
 
     expect(cut.atSeq).toBe(0);
     expect(cut.suffix.map((event) => event.type)).toEqual(["request/header"]);
-    expect(cut.suffix[0]?.data).toEqual(
-      headerEvent(3, { provider: "mock", model: "first" }).data,
-    );
+    expect(cut.suffix[0]?.data).toEqual(headerEvent(3, { provider: "mock", model: "first" }).data);
   });
 });

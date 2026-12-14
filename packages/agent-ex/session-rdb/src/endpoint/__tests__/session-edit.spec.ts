@@ -103,10 +103,17 @@ describe("sessionEdit/rewind", () => {
           type: "agent/inbox/spliced",
           seq: 6,
           time: 6,
-          data: { target: "next-turn", start: 0, inserted: [{ content: [{ type: "text", text: "还没跑起来的输入" }] }] },
+          data: {
+            target: "next-turn",
+            start: 0,
+            inserted: [{ content: [{ type: "text", text: "还没跑起来的输入" }] }],
+          },
         }),
         eventOf("turn/start", 7, { turn: 2 }),
-        eventOf("turn/end", 8, { turn: 2, reason: { kind: "error", error: { message: "boom", code: "UNKNOWN" } } }),
+        eventOf("turn/end", 8, {
+          turn: 2,
+          reason: { kind: "error", error: { message: "boom", code: "UNKNOWN" } },
+        }),
       ]);
     } finally {
       await handle.close();
@@ -332,9 +339,10 @@ describe("sessionEdit/rewind：按消息撤回（驻留会话）", () => {
     // 且之后每一轮都失败）。
     expect(value.suffixLength, "首轮撤回要救回一份配置").toBe(1);
     expect(value.lastTurn).toBe(0);
-    expect(liveEventsOf(live).map((event) => event.type), "重放里只剩请求头").toEqual([
-      "request/header",
-    ]);
+    expect(
+      liveEventsOf(live).map((event) => event.type),
+      "重放里只剩请求头",
+    ).toEqual(["request/header"]);
     expect(liveEventsOf(live)[0]?.data, "配置照原样写回").toEqual(headerEvent(6).data);
 
     // 重放开启新的一轮：它接在配置之后，seq 是 1。
@@ -441,6 +449,87 @@ function unbalancedLog(): SessionEvent[] {
     assistantMessage(16, 2, 3, "u-c", "streaming answer"),
   ];
 }
+
+// 带附件的用户消息：日志里的附件是**引用**（`sha256:` 内容寻址），而 wire 的 `prompt` 只收 base64 / 上传回执。
+// 所以「重放」这条路径对它无解——判据必须在**截断之前**落地（真机事故：点重试把消息连附件一起撤了）。
+const IMAGE_ID = "sha256:" + "a".repeat(64);
+function withImage(event: SessionEvent): SessionEvent {
+  if (event.type !== "user/message") return event;
+  // 附件 part 的形状在上游 `@deepseek-ai/dsh-attachment/types`（会话事件那个闭包里没有它），
+  // 用例只关心「写进库里的载荷长这样」，所以在这里把形状钉成事件：类型面不参与这条判据。
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 见上：跨包的 part 联合不在会话事件类型里
+  return {
+    ...event,
+    data: {
+      ...event.data,
+      content: [
+        ...event.data.content,
+        {
+          type: "image",
+          attachment: {
+            attachmentId: IMAGE_ID,
+            mediaType: "image/png",
+            bytes: 10,
+            width: 1,
+            height: 1,
+          },
+        },
+      ],
+    },
+  } as SessionEvent;
+}
+
+// 一条带附件的日志：第 1 轮闭合，第 2 轮的用户消息带着一张图。
+async function seedWithImage(id: string, harness: Awaited<ReturnType<typeof startHarness>>) {
+  const handle = await harness.app.get(SessionPersistence).create(meta(id));
+  try {
+    await handle.append([...turnLog(0, 1), ...turnLog(6, 2).map(withImage)]);
+  } finally {
+    await handle.close();
+  }
+}
+
+describe("sessionEdit/rewind：带附件的消息", () => {
+  test("重试（replay）投不回 wire：SESSION_EDITOR_UNREPLAYABLE，一行都没动", async () => {
+    const { harness, handlers } = await start();
+    await seedWithImage("recall-image-retry", harness);
+    const before = await stored(harness, "recall-image-retry");
+
+    expect(
+      errorCodeOfWire(
+        await handlers.invoke("sessionEdit/rewind", {
+          request: {
+            sessionId: "recall-image-retry",
+            retractedUserMessageId: "t2-u1",
+            replay: true,
+          },
+        }),
+      ),
+      "带附件重放不了：码要指名道姓",
+    ).toBe("SESSION_EDITOR_UNREPLAYABLE");
+    // 判在截断之前：日志、head、软删行一个都没变（消息与它的附件都还在）。
+    expect(await stored(harness, "recall-image-retry"), "一行都没动").toEqual(before);
+  });
+
+  // 编辑不重放，所以带附件也照常撤回：交回去的内容里文本与附件块都在（回填只取文本，附件由界面提示）。
+  test("编辑（不重放）照常截断：交回去的内容里附件块还在", async () => {
+    const { harness, handlers } = await start();
+    await seedWithImage("recall-image-edit", harness);
+
+    const value = valueOfWire<{
+      keptLength: number;
+      retracted?: { text: string; content: readonly unknown[] };
+    }>(
+      await handlers.invoke("sessionEdit/rewind", {
+        request: { sessionId: "recall-image-edit", retractedUserMessageId: "t2-u1" },
+      }),
+    );
+
+    expect(value.keptLength, "轮首撤回：退到第 1 轮 turn/end 之后").toBe(6);
+    expect(value.retracted?.text, "文本照旧交出去（回填输入框）").toBe("turn 2 input");
+    expect(value.retracted?.content, "附件块也在（界面据此提示「没能回填」）").toHaveLength(2);
+  });
+});
 
 describe("sessionEdit/rewind：切点与写口同一口径", () => {
   test("切点之后有悬空 step/start：cutOf 的 atSeq 就是写口返回的 keptLength", async () => {
