@@ -114,7 +114,7 @@ async function makePackage(
 /**
  * 夹具包用到的**裸说明符**（包名，去子路径）：写进 `dependencies`，让夹具在「用了但没声明」上合规。
  * @param files - 包内相对路径 → 内容。
- * @returns 依赖清单（版本给 `*`：判据不解析版本）。
+ * @returns 依赖清单（版本按规范写：工作区包 `workspace:^`，其余 `catalog:`——判据 E 只认这两种写法）。
  */
 function declaredOf(files: Record<string, string>): Record<string, string> {
   const names = new Set<string>();
@@ -128,7 +128,9 @@ function declaredOf(files: Record<string, string>): Record<string, string> {
       names.add(spec.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? spec));
     }
   }
-  return Object.fromEntries([...names].sort().map((name) => [name, "*"]));
+  return Object.fromEntries(
+    [...names].sort().map((name) => [name, name.startsWith("@morlay/") ? "workspace:^" : "catalog:"]),
+  );
 }
 
 /**
@@ -872,7 +874,7 @@ describe("①b 用了但没声明（判据 D，真跑逐包脚本）", () => {
           name: "@morlay/d-prod-devdep",
           private: true,
           type: "module",
-          devDependencies: { "@deepseek-ai/dsh-llm": "*" },
+          devDependencies: { "@deepseek-ai/dsh-llm": "workspace:^" },
         },
         null,
         2,
@@ -900,8 +902,8 @@ describe("①b 用了但没声明（判据 D，真跑逐包脚本）", () => {
           name: "@morlay/d-declared",
           private: true,
           type: "module",
-          dependencies: { "@deepseek-ai/dsh-llm": "*" },
-          devDependencies: { vitest: "*" },
+          dependencies: { "@deepseek-ai/dsh-llm": "workspace:^" },
+          devDependencies: { vitest: "catalog:" },
         },
         null,
         2,

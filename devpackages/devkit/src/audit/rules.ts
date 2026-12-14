@@ -769,6 +769,89 @@ export function unguardedProjectionsOf(
 // 这条判据为什么不设基线：它抓的是**每一处新引入的隐式依赖**。设了基线，新漏的那一条会被老的 N 条掩护掉，
 // `devDependencies` 也就重新变成「谁想加就加」的自由区。
 
+/** 清单里某一段的「包名 → 版本」条目（不是对象就当空段）。 */
+function sectionEntriesOf(
+  manifest: Readonly<Record<string, unknown>>,
+  section: string,
+): readonly (readonly [string, unknown])[] {
+  const value = manifest[section];
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
+  return Object.entries(value);
+}
+
+/** 清单里某一段的包名。 */
+function sectionNamesOf(
+  manifest: Readonly<Record<string, unknown>>,
+  section: string,
+): readonly string[] {
+  return sectionEntriesOf(manifest, section).map(([name]) => name);
+}
+// ── 判据 E：依赖声明只有两种合法形态
+//
+// 1. **版本只走 workspace 或 catalog**：`workspace:^` 跟随本地那份，`catalog:` 引用 `pnpm-workspace.yaml` 的 catalog。
+//    写死范围（`^1.2.3`、`5.x`、`*`）就是给版本开了第二处 home：升级时要逐个包改，同一个依赖还会在包里漂成不同范围。
+// 2. **不在子包重复根已声明的东西**：根 `devDependencies` 里已有的包（`vitest` / `react` / `@types/node` …）由根 install 提供。
+// 3. **不在 devDependencies 重复本包 peerDependencies**：`autoInstallPeers` 会把 peer 装进根，本地开发照样拿得到。
+
+/** 判据 E 的一处违规。 */
+export interface DependencyDeclarationViolation {
+  /** 出问题的区段（`dependencies` / `devDependencies` / …）。 */
+  readonly section: string;
+  /** 包名。 */
+  readonly name: string;
+  /** 清单里写的版本。 */
+  readonly range: string;
+  /** 问题措辞。 */
+  readonly problem: string;
+}
+
+/**
+ * 依赖声明违规：版本不是 `workspace:` / `catalog:`，或在 devDependencies 重复了根 devDependencies 与本包 peerDependencies。
+ * @param manifest - 包清单（`package.json` 解析后的对象）。
+ * @param options - `rootDevDependencies`：仓库根 `devDependencies` 的包名。
+ * @returns 违规（按区段与包名遍历的顺序）。
+ */
+export function dependencyDeclarationViolationsOf(
+  manifest: Readonly<Record<string, unknown>>,
+  options: { readonly rootDevDependencies: ReadonlySet<string> },
+): readonly DependencyDeclarationViolation[] {
+  const sections = [
+    "dependencies",
+    "devDependencies",
+    "peerDependencies",
+    "optionalDependencies",
+  ] as const;
+  const peer = sectionNamesOf(manifest, "peerDependencies");
+  const found: DependencyDeclarationViolation[] = [];
+  for (const section of sections) {
+    for (const [name, range] of sectionEntriesOf(manifest, section)) {
+      if (typeof range !== "string") continue;
+      if (!range.startsWith("workspace:") && !range.startsWith("catalog:")) {
+        found.push({
+          section,
+          name,
+          range,
+          problem: "版本只能写 workspace: 或 catalog:（范围在 catalog 里定一处）",
+        });
+        continue;
+      }
+      if (section !== "devDependencies") continue;
+      if (options.rootDevDependencies.has(name)) {
+        found.push({ section, name, range, problem: "根 devDependencies 已声明，子包不要再写" });
+        continue;
+      }
+      if (peer.includes(name)) {
+        found.push({
+          section,
+          name,
+          range,
+          problem: "本包 peerDependencies 已声明（autoInstallPeers 会自动装）",
+        });
+      }
+    }
+  }
+  return found;
+}
 /** 判据 D 的一处引用（由包的扫描侧收集，按 `import` / `export … from` / `import()` 逐处）。 */
 export interface UseOf {
   /** 文件路径（包内相对或绝对都行：只有「是不是测试文件」这一点被读）。 */

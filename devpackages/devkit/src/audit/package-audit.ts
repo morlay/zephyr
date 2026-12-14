@@ -21,12 +21,14 @@ import {
   isParentSpecifier,
   isSharedUpstreamFace,
   isTestPath,
+  isTestSource,
   isNonFaceFile,
   isGeneratedArtifact,
   isUpstreamSpecifier,
   isUtilUpstreamPackage,
   keepReason,
   packageNameOf,
+  dependencyDeclarationViolationsOf,
   undeclaredUsesOf,
 } from "./rules.ts";
 import {
@@ -396,6 +398,34 @@ async function sourceFiles(dir: string): Promise<string[]> {
 
 const cwd = process.cwd();
 const manifest = jsonRecordOf(await readFile(join(cwd, "package.json"), "utf8"), "package.json");
+// 仓库根（有 `pnpm-workspace.yaml` 的那一层）：根 `devDependencies` 与 catalog 都在那里，判据 D / E 要看它。
+let workspaceRoot: string | undefined = cwd;
+for (;;) {
+  const found = await stat(join(workspaceRoot, "pnpm-workspace.yaml"))
+    .then((info) => info.isFile())
+    .catch(() => false);
+  if (found) break;
+  const parent = dirname(workspaceRoot);
+  if (parent === workspaceRoot) {
+    workspaceRoot = undefined;
+    break;
+  }
+  workspaceRoot = parent;
+}
+// 根 `devDependencies` 只对**工作区成员**生效：夹具（`.tmp/**` 那类临时包）不该被真实仓库的根清单判。
+const rootDevDependencies = new Set<string>();
+if (
+  workspaceRoot !== undefined &&
+  /^(packages|apps|devpackages)[\\/]/u.test(relative(workspaceRoot, cwd))
+) {
+  const rootManifest = jsonRecordOf(
+    await readFile(join(workspaceRoot, "package.json"), "utf8"),
+    "package.json",
+  );
+  for (const name of Object.keys(recordOrEmpty(rootManifest.devDependencies))) {
+    rootDevDependencies.add(name);
+  }
+}
 // 包名（判过是字符串的）：报告与判据里到处都是它。
 const packageName = stringOf(manifest, "name") ?? relative(cwd, cwd);
 // **源码含测试**：测试里用到的依赖也算"用了"（`dsh-agent-loop-testkit` 这类只在测试里出现）。
@@ -1075,6 +1105,12 @@ const undeclaredUses = undeclaredUsesOf({
   ),
 });
 for (const use of undeclaredUses) {
+  // 测试文件用**根 devDependencies** 或**本包 peerDependencies** 里的包不算「没声明」：前者由根 install 提供，
+  // 后者由 `autoInstallPeers` 装进根；子包再写一遍只是把同一件事记两次（判据 E 已经禁止重复声明）。
+  // 生产文件不享受这条豁免：发布包里拿不到根 devDependencies。
+  const testOnly = use.uses.every((item) => isTestSource(item.file));
+  if (testOnly && (rootDevDependencies.has(use.name) || peerDependencies.includes(use.name)))
+    continue;
   const first = use.uses[0];
   report(
     "用了但没声明：" +
@@ -1091,6 +1127,20 @@ for (const use of undeclaredUses) {
   );
 }
 // 7) deps 键不写字面量：`"remote.xxx"` 一律由 `remoteNamespaceKey(组名)` 给出。
+// 判据 E：依赖声明只有两种合法形态（版本只走 workspace / catalog；不在 devDependencies 重复根 devDependencies 与本包 peerDependencies）。
+// 判据的家在 `./rules.ts` 的 `dependencyDeclarationViolationsOf`。
+for (const violation of dependencyDeclarationViolationsOf(manifest, { rootDevDependencies })) {
+  report(
+    "依赖声明：" +
+      violation.section +
+      " " +
+      violation.name +
+      " = " +
+      violation.range +
+      "  " +
+      violation.problem,
+  );
+}
 //    只盯 `export const` 的判据会漏掉字面量——它们是同一件事的第二种写法，同样是「第二个 home」。
 //    判据的家在 `zephyr-app/src/client/remote/dynamic-face.ts` 的 `remoteNamespaceKey` 注释里。
 const remoteLiterals: string[] = [];
