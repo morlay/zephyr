@@ -4,7 +4,7 @@
 // ```
 // Error: sidebarRightTabs 未初始化：装配顺序错误（onInit 之前被调用）
 //   at get face (tabs.service.ts:37)
-//   at SidebarRightDefault.onInit (controller.service.ts:170)
+//   at SidebarRightDefault.onInit (sidebar-right.service.ts:170)
 // ```
 // `SidebarRightDefault` 用 `inject(SidebarRightTabsHandle)` 读**实现类**，而 `byToken` 记的是
 // `tokenMetaOf(实现类).token` = 契约 ctor。两者不是同一个对象 → 依赖边找不到 → 消费者排到提供者之前。

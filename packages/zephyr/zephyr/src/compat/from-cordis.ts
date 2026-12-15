@@ -496,21 +496,6 @@ async function callApply(upstream: unknown, ctx: CordisContext, config: unknown)
   return await Reflect.apply(callable, upstream, [ctx, config]);
 }
 
-/** `fromCordis` 的选项。 */
-export interface AdaptedOptions {
-  /**
-   * 上游 `Service` 子类按**调用方 ctx** 构造（跳过我方 `withDeps` 代理）。
-   *
-   * 声明含义不是「给我原始 ctx」，是「**这个 Service 的成员方法是按调用方 ctx 语义设计的**」：
-   * 上游 `SlotRegistry` 的 `register()` 靠 `this.ctx.effect(...)` 把撤销挂到**调用方**的 fiber
-   * （`registry.ts:196-205` 的注释写明这是它 MUST 是原型方法的原因），而 `withDeps` 代理会把方法
-   * `.bind(target)`，使 `this.ctx` 冻在行 ctx 上——撤销就挂错 fiber，`registrant` 也变成行名。
-   *
-   * 缺省 `false`：既有适配行一律走代理（那是它们读子服务 `ctx.a.b` 的既有兼容行为），行为不变。
-   */
-  readonly callerCtx?: boolean;
-}
-
 /** 适配行的 `mount` 面。 */
 export interface AdaptedRow {
   /**
@@ -583,7 +568,6 @@ function isAdaptedClass(value: unknown): value is AdaptedClass {
 export function fromCordis<K extends TokenClass<unknown>, U>(
   contract: K,
   upstream: U,
-  options?: AdaptedOptions,
 ): AdaptedClass<K, U>;
 // 单参：参数是契约时是纯实现行，是上游类时是无契约适配行。两者都要带上参数本身的实例类型，
 // 否则 `inject(实现类)` 拿不到上游成员。
@@ -591,7 +575,6 @@ export function fromCordis<U extends object>(upstream: U): AdaptedClass<TokenCla
 export function fromCordis(
   contractOrUpstream: TokenClass<unknown> | object,
   maybeUpstream?: unknown,
-  options?: AdaptedOptions,
 ): AdaptedClass {
   const withContract = maybeUpstream !== undefined || hasTokenMeta(contractOrUpstream);
   const contract =
@@ -609,7 +592,9 @@ export function fromCordis(
   const upstreamName = propertyOf(upstream, "name");
   // 上游 `static inject` 的服务名（不是令牌）：装配器拿它补依赖边，见 `kUpstreamInjects`。
   const declaredInjects = propertyOf(upstream, "inject");
-  const upstreamInjectNames: readonly string[] = isStringList(declaredInjects) ? declaredInjects : [];
+  const upstreamInjectNames: readonly string[] = isStringList(declaredInjects)
+    ? declaredInjects
+    : [];
   const token =
     contract ?? InjectionToken(typeof upstreamName === "string" ? upstreamName : "upstream");
   const adapted = upstream !== undefined;
@@ -685,21 +670,6 @@ export function fromCordis(
       // 上游是 cordis `Service` 子类：它必须被 `new`（`super(ctx, name)` 里注册自己），
       // 直接当函数调用会报 "Class constructor cannot be invoked without 'new'"。
       if (isServiceClass(upstream)) {
-        // `callerCtx`：这个 Service 的方法按**调用方 ctx** 语义设计（`register()` 靠 `this.ctx.effect`
-        // 把撤销挂到调用方 fiber）。给真 ctx 而不是 deps 代理——代理会把方法 `.bind(target)`，
-        // 让 `this.ctx` 冻在行 ctx 上，撤销就挂错 fiber。
-        if (options?.callerCtx === true) {
-          const instance = new upstream(upstreamCtx, effective);
-          await runServiceInit(upstream, instance);
-          this[kFace] = instance;
-          methodOf(
-            ctx,
-            "effect",
-          )(() => () => {
-            callableOf(instance, "dispose")?.();
-          });
-          return instance;
-        }
         // `Service` 子类的注册发生在构造里（`super(ctx, name)`），直接 new 比走 cordis 的
         // 插件调度更确定：后者把构造排到队列里，`mount` 返回时可能还没注册。
         // 构造里读依赖同样要走 deps 替换（否则 `static inject` 的访问检查直接抛）。
@@ -709,16 +679,15 @@ export function fromCordis(
         // 该 agent 的 `agentCtx`（同 agent 的兄弟行读得到，别的 agent 与根读不到）。直接
         // `mount(ctx)`、没经装配器时回落 `ctx.root`，与既有行为一致。
         const owner = rowOwnerOf(cordis);
-        // **不交 deps 时给真 ctx**：上游 `Service` 的 `tracker.ctx` 由 cordis 按"定义处"记下，
-        // 之后读它的子服务（`ctx.a.b`）就用那个 ctx。给代理会让子服务名在代理之外解析
-        // （`uiSession.sessionStatus` 就是这样挂的）；不给 deps 的行本来就靠 store 满足依赖。
-        usedDeps = withDeps(
-          upstreamCtx,
-          deps === undefined ? undefined : scopedDeps(owner, deps),
-          () => {},
-          undefined,
-          cordis,
-        );
+        // **不交 deps 时给真 ctx**（代码与语义一致：没有要替换的依赖就不包代理）：
+        // 上游 `Service` 的 `tracker.ctx` 由 cordis 按"定义处"记下，之后读它的子服务（`ctx.a.b`）
+        // 就用那个 ctx；而 `withDeps` 代理会把方法 `.bind(target)`，让 `this.ctx` 冻在行 ctx 上——
+        // 上游按调用方 ctx 设计的撤销语义（`this.ctx.effect(...)`）就挂错 fiber（`registrant` 也变成行名）。
+        // 有 deps 才需要代理（替换读面）。
+        usedDeps =
+          deps === undefined
+            ? upstreamCtx
+            : withDeps(upstreamCtx, scopedDeps(owner, deps), () => {}, undefined, cordis);
         const instance = new upstream(usedDeps, effective);
         // 有的上游把注册放在 `[Service.init]()` 里（异步）：等它结束，`mount` 之后拿到的才是可用实例。
         await runServiceInit(upstream, instance);

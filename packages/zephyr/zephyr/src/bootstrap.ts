@@ -346,7 +346,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
     const meta = tokenMetaOf(impl);
     // 宿主已经提供了这一行（同一份服务已在 ctx 上）：不重复注册，直接用宿主那份。
     if (!meta.multi && hosted(meta)) continue;
-    const instance = instantiate(entry, impl);
+    const instance = instantiate(entry, impl, ctx);
     if (isObjectLike(instance)) constructed.add(instance);
     if (meta.multi) {
       const list = multi.get(meta.token) ?? [];
@@ -827,10 +827,10 @@ function tokenNameOf(token: object): string {
  * @param impl - 条目背后的 Provider 类（值 / 工厂条目用不到）。
  * @returns 实例。
  */
-function instantiate(entry: ProviderEntry, impl: ProviderImpl): unknown {
+function instantiate(entry: ProviderEntry, impl: ProviderImpl, ctx: CordisContext): unknown {
   if (typeof entry === "object" && entry !== null && "useValue" in entry) return entry.useValue;
   if (typeof entry === "object" && entry !== null && "useFactory" in entry)
-    return entry.useFactory(undefined);
+    return entry.useFactory(ctx);
   const ctor = concreteOf(impl);
   const normalizer = callableOf(impl, "Config");
   const raw = configOf(entry);
