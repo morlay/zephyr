@@ -4,19 +4,12 @@
 // 没有这一条时，右栏 tab 与 guide 入口显示的是**原始键**（`panel` / `panelDescription`）——
 // 实测在浏览器里就是这个症状。
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { Locale } from "@morlay/zephyr-app/ui";
+
 import { LOCALE_NS, en, zh, type SessionModeLocaleKey } from "./locales.ts";
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 /** 本包字典的翻译座：`t` 的键集合就是字典的键集合。 */
 export type SessionModeTranslate = (key: SessionModeLocaleKey) => string;
-
-// 命名空间在上游的类型表里（`register` / `bind` 都按它取键）。
-declare module "@deepseek-ai/dsh-client-ui-slots/client" {
-  interface LocaleNamespaceMap {
-    // 会话模式的文案。
-    "session-mode": SessionModeLocaleKey;
-  }
-}
 
 @Injectable()
 export class SessionModeLocales implements OnInit, OnDispose {
@@ -30,14 +23,15 @@ export class SessionModeLocales implements OnInit, OnDispose {
    * 自带字段而不是 `this.own(...)`：本行不是 `SlotContribution`（没有 slot 声明，也不该为拿 `own`
    * 去多注入一个 `Slots`），基类的记账面拿不到——同一个理由，`onDispose` 也只能自己写。
    */
-  private release: (() => void) | undefined;
+  private release: (() => void)[] | undefined;
 
   onInit(): void {
-    this.release = this.locale.register(LOCALE_NS, { zh, en });
+    // 单语言那一档（`register(ns, locale, dict)`）：键域由注册处给的字典对象定，不往全局命名空间表里合并。
+    this.release = [this.locale.register(LOCALE_NS, "zh", zh), this.locale.register(LOCALE_NS, "en", en)];
   }
 
   onDispose(): void {
-    this.release?.();
+    for (const release of this.release ?? []) release();
     this.release = undefined;
   }
 

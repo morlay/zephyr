@@ -91,7 +91,6 @@
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-client-ui-conversation": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
     "zod": "catalog:"
   },

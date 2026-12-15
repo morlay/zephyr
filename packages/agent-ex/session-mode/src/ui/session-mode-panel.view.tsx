@@ -5,20 +5,10 @@
 // 被覆盖的项旁给「恢复默认」——它发的是 `setModePatch(id, null)`，只清这个字段的会话覆盖。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
-import { SlotView } from "@morlay/zephyr-app/ui";
-import {
-  Button,
-  IconChevronDownOutlineRegular,
-  Menu,
-  MenuItemButton,
-  Modal,
-  MultilineField,
-  Row,
-  SegmentedControl,
-  Stack,
-  Switch,
-  Text,
-} from "@morlay/zephyr-ui";
+
+import { Button, IconChevronDownOutlineRegular, Menu, MenuItemButton, Modal, MultilineField, Row, SegmentedControl, Stack, Switch, Text } from "@morlay/zephyr-ui";
+import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
+import { SidebarRightPaneTabSlot } from "@morlay/zephyr-ui/ui";
 import { applyDraft, type ModeDraft } from "@morlay/session-mode/contract";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import type {
@@ -32,7 +22,7 @@ import {
   SessionModeLocales,
   type SessionModeTranslate,
 } from "./session-mode-locales.contribution.ts";
-import { PANEL_ID, SidebarRightPaneTabSlot } from "./session-mode-slots.ts";
+import { PANEL_ID } from "./session-mode-panel-tab.ts";
 import { SessionModeStore } from "./session-mode.store.ts";
 import type { SessionModeStoreFace } from "./view-props.ts";
 import {
@@ -83,19 +73,19 @@ interface Draft {
 const EMPTY_DRAFT: Draft = { switches: {}, items: { tools: {}, skills: {}, policies: {} } };
 
 /** 右栏的会话模式面板。 */
-@SlotView()
-export class SessionModePanelView extends SidebarRightPaneTabSlot {
+@Seat(SidebarRightPaneTabSlot, { entry: { entry: PANEL_ID } })
+export class SessionModePanelView extends SlotSeat<typeof SidebarRightPaneTabSlot> {
   private readonly store = inject(SessionModeStore);
 
   private readonly locales = inject(SessionModeLocales);
 
-  render(): ReactNode {
-    const props = viewPropsOf(this.viewProps);
+  override renderSeat(props: SlotSeatProps<typeof SidebarRightPaneTabSlot>): ReactNode {
+    const viewProps = viewPropsOf(props);
     return (
       <SessionModePanelBody
-        sessionId={props.sessionId}
+        sessionId={viewProps.sessionId}
         store={this.store}
-        useSessions={props.useSessions}
+        useSessions={viewProps.useSessions}
         panelId={PANEL_ID}
         t={this.locales.t()}
       />

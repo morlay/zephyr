@@ -3,7 +3,7 @@
 // 选择器，开过 turn 之后只读。判据是宿主的 `sessionModeEditable` 投影（与服务端拒绝切换读的是同一份事实）。
 import { useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
-import { SlotView } from "@morlay/zephyr-app/ui";
+
 import {
   IconAgentPresetOutlineRegular,
   IconChevronDownOutlineRegular,
@@ -12,12 +12,13 @@ import {
   Stack,
   Text,
 } from "@morlay/zephyr-ui";
+import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
+import { ConversationInputLeftSlot } from "@morlay/dsh-conversation/ui";
 import { zh, type SessionModeLocaleKey } from "./locales.ts";
 import {
   SessionModeLocales,
   type SessionModeTranslate,
 } from "./session-mode-locales.contribution.ts";
-import { ConversationInputLeftSlot } from "./session-mode-slots.ts";
 import { SessionModeStore } from "./session-mode.store.ts";
 import { useRoster } from "./use-roster.ts";
 import {
@@ -46,19 +47,19 @@ function messageOf(cause: unknown): string {
 }
 
 /** composer 里的模式选择器。 */
-@SlotView()
-export class SessionModeSeatView extends ConversationInputLeftSlot {
+@Seat(ConversationInputLeftSlot)
+export class SessionModeSeatView extends SlotSeat<typeof ConversationInputLeftSlot> {
   private readonly store = inject(SessionModeStore);
 
   private readonly locales = inject(SessionModeLocales);
 
-  render(): ReactNode {
-    const props = viewPropsOf(this.viewProps);
+  override renderSeat(props: SlotSeatProps<typeof ConversationInputLeftSlot>): ReactNode {
+    const viewProps = viewPropsOf(props);
     return (
       <SessionModeSeat
-        sessionId={props.sessionId}
+        sessionId={viewProps.sessionId}
         store={this.store}
-        useSessions={props.useSessions}
+        useSessions={viewProps.useSessions}
         t={this.locales.t()}
       />
     );

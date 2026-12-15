@@ -11,13 +11,14 @@
 // 截断失败**不吞码**：`lastFailure()` 要带出 `SESSION_REWIND_*`，且不继续回填 / 重放 / 刷新。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
 import { UiConversationClient } from "@morlay/dsh-conversation/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { SessionEditorStore } from "../session-editor.store.ts";
 import { recordView } from "../../shape.ts";
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 // 跨面调用序列：只留名字，顺序本身是判据。
 const trace: string[] = [];

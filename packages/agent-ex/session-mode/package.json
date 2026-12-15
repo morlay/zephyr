@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-conversation": "workspace:^",
     "@morlay/dsh-fs": "workspace:^",
     "@morlay/dsh-ptc": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
@@ -82,7 +83,6 @@
     "@morlay/zephyr-app": "workspace:^"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-ui-slots": "workspace:^",
     "react": "catalog:",
     "zod": "catalog:"
   },

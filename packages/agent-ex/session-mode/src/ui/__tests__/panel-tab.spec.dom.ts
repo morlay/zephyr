@@ -2,16 +2,11 @@
 // 「guide 里没入口」与「打开后空白」是两种完全不同的故障，排查时最容易只看一段。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import {
-  ConfigFormsInMemory,
-  SidebarRightTabs,
-  SidebarRightTabsDefault,
-  provideClientChain,
-  provideTheme,
-} from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, provideClientChain } from "@morlay/zephyr-app/ui";
 import { SessionModeLocales } from "../session-mode-locales.contribution.ts";
 import { SessionModePanelTab } from "../session-mode-panel-tab.ts";
-import { PANEL_ID } from "../session-mode-slots.ts";
+import { PANEL_ID } from "../session-mode-panel-tab.ts";
+import { SidebarRightTabs } from "@morlay/zephyr-ui/contract";
 
 describe("右栏 tab 的两段式注册", { timeout: 60_000 }, () => {
   test("类型注册上了，且 guide 页有入口", async () => {
@@ -19,14 +14,11 @@ describe("右栏 tab 的两段式注册", { timeout: 60_000 }, () => {
       providers: [
         ConfigFormsInMemory,
         ...provideClientChain(),
-        ...provideTheme(),
         // 注册表本身：`SessionModePanelTab` 的 `tabs.register` 要求它先建出来。
-        SidebarRightTabsDefault,
         SessionModeLocales,
         SessionModePanelTab,
       ],
-      timeoutMs: 60_000,
-    });
+      timeoutMs: 60_000 });
     try {
       const tabs = app.get(SidebarRightTabs);
       expect(
