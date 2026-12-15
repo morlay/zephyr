@@ -182,8 +182,15 @@ export class FederationDefault extends Federation {
     // **入口先解析**：缓存是否新鲜要用「和构建同一套输入」算指纹（`watchOf(root, entry)`），
     // 而输入集取决于入口。解析不到入口时退回旧口径（只看规则版本），保持"缓存命中但包根未知"
     // 那条路（第三方传递依赖）仍然能服务。
-    const entry = await this.entryOf(name, root, exportName);
-    const watch = entry === undefined ? undefined : watchOf(root, entry);
+    // **按包一次构建所有出口**（多入口 → 共享 chunk）：同包的多个出口共享包内的模块级状态
+    // （`@ui-sdk/core` 的 `held` Map 就是一例），按出口逐个构建会把共享模块各内联一份 → 双份单例
+    // （`@ui-sdk/react/button` 同时引 core 的 `button` 与 `renderer` 两个出口，`renderVersion` 就查不到 instance）。
+    const entries = root === undefined ? {} : await this.entriesOf(name, root, exportName);
+    const entry = entries[exportName];
+    const watch =
+      root === undefined || entry === undefined
+        ? undefined
+        : [...new Set(Object.values(entries).flatMap((each) => watchOf(root, each)))];
     const expectedRev = watch === undefined ? undefined : await contentRev(watch);
     // **缓存优先**：prebundle 已经产出过这个出口（`<cache>/client-modules/<pkg>@<ver>/.files.json`）就直接回文件。
     const hit = await this.cachedManifest(key, exportName, expectedRev);
@@ -227,7 +234,7 @@ export class FederationDefault extends Federation {
       nodeStub: nodeStubPathOf(),
       name,
       version,
-      input: { [exportName]: entry },
+      input: entries,
       watch: watch ?? watchOf(root, entry),
       appManifest: this.appEnv.profileManifest,
       log: (message) => this.logger.debug(message),
@@ -326,6 +333,45 @@ export class FederationDefault extends Federation {
    * @param exportName - 出口名（`index` = 根出口）。
    * @returns 入口绝对路径；解析不出来时 undefined。
    */
+  /**
+   * 该包的**全部**可打包出口（出口名 → 入口文件）。
+   *
+   * 按包一次构建（多入口）而不是按出口逐个构建：同包的多个出口会共享包内的模块级状态
+   * （`@ui-sdk/core` 的 `held` Map 就是一例），逐个构建会把共享模块各内联一份 → 双份单例。
+   * 通配出口（`./src/*`）与清单自身不进产物。
+   * @param name - 包名。
+   * @param root - 包根。
+   * @param requested - 当前请求的出口名（不一定是 `exports` 里的键：`entryOf` 有按名回退）。
+   * @returns 出口名 → 入口文件。
+   */
+  private async entriesOf(
+    name: string,
+    root: string,
+    requested: string,
+  ): Promise<Record<string, string>> {
+    const names = new Set<string>(["index", requested]);
+    const manifest = await jsonFileOf(join(root, "package.json"));
+    const table: unknown = propertyOf(manifest, "exports");
+    if (typeof table === "object" && table !== null) {
+      for (const key of Object.keys(table)) {
+        if (key === ".") {
+          names.add("index");
+          continue;
+        }
+        if (!key.startsWith("./")) continue;
+        const subpath = key.slice(2);
+        if (subpath.includes("*") || subpath === "package.json") continue;
+        names.add(subpath);
+      }
+    }
+    const out: Record<string, string> = {};
+    for (const exportName of names) {
+      const entry = await this.entryOf(name, root, exportName);
+      if (entry !== undefined) out[exportName] = entry;
+    }
+    return out;
+  }
+
   private async entryOf(
     name: string,
     root: string | undefined,

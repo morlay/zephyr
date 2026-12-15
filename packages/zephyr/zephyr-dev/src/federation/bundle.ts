@@ -120,6 +120,10 @@ async function externalizableSpecifiersOf(
     }
     if (!key.startsWith("./")) continue;
     const subpath = key.slice(2);
+    // 源码面出口（`./src/*`：上游 `exports` 被 patch 改指向源码）**不外置**——源码路径按规则内联进引用方
+    // （`.ts` 走转译、`.module.css` 走样式插件，都带 default 导出）。外置成联邦地址只会拿到
+    // 「产物里没有这个文件」或一份没有 default 的样式模块（`does not provide an export named 'default'`）。
+    if (subpath === "src" || subpath.startsWith("src/")) continue;
     if (subpath.includes("*")) {
       const source = `${name}/${subpath}`
         .replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")
