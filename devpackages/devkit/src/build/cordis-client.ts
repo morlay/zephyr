@@ -190,6 +190,10 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
     // 内置模块**不能** external：`platform: 'browser'` 下 rolldown 默认把 node 内置标成 external，
     // 浏览器 require 它们必然失败。显式放行 → 走 clientAssetPlugin 的替身。
     external: (id: string) => {
+      // 样式文件（`.module.css` / 全局 `.css` / `.css?inline`）不进口模块表：它们由样式插件解析并内联，
+      // 所以**不是**「平台模块的子路径」——跨包吃上游的样式（`<上游>/src/client/X.module.css`）与本地样式
+      // 走同一条链，不能按模块表只认精确键那条判据拒掉。
+      if (STYLE_SPECIFIER.test(id)) return false;
       // 可折叠的源码子路径交给 `foldSourceSubpath` 改写，这里不作判定。
       if (foldablePackageOf(id) !== undefined) return false;
       const platform = platformSubpathOf(id);
@@ -251,8 +255,9 @@ export async function bundleClientLibrary(options: {
     input: options.entry,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     platform: "browser",
-    // 相对路径（含样式、资产、包内模块）照常处理；**裸说明符全部外置**。
-    external: (id: string) => !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0"),
+    // 相对路径（含样式、资产、包内模块）照常处理；**裸说明符全部外置**——样式说明符例外（它们内联）。
+    external: (id: string) =>
+      !STYLE_SPECIFIER.test(id) && !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0"),
     // 库产物保留导出面：消费方按名字取用，不能按"有没有被用到"摇掉。
     treeshake: false,
     // 样式与资产照旧内联成"模块执行即注入 + 导出 class 映射"：rolldown 不再支持把 CSS 当资源打包，
@@ -299,6 +304,10 @@ const BASELINE: string[] = [
   "@deepseek-ai/dsh-client-ui-primitives/client",
   "@deepseek-ai/dsh-client-ui-dockkit/client",
 ];
+
+// 样式说明符：由样式插件（`./css.ts` 的 `dsh-css-modules-inline` / `dsh-css-text-inline`）解析并内联，
+// 不进模块表、也不是外部依赖——平台包里的 `src/.../X.module.css` 同样走这条链。
+const STYLE_SPECIFIER = /\.css(?:\?inline)?$/u;
 
 // baseline 模块的**子路径**（自身不是 baseline 键的才算）：模块表应答不了，内联又会和第二份身份打架。
 function platformSubpathOf(id: string): string | undefined {
