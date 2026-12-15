@@ -1,0 +1,24 @@
+/* 气泡：几何与 token 照上游 `ui-primitives` 的 Tooltip（同一套 `--dsw-*`）。
+   定位由 `@ui-sdk/react/tooltip` 给（固定定位 + `data-side` / `--transform-origin`），这里只管长相。 */
+.bubble {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(50vw, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 3px 7px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-tooltip-bg);
+  color: var(--dsw-alias-tooltip-label);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-line;
+  /* 不能断的长串（URL、路径）不许把气泡撑破 max-width。 */
+  overflow-wrap: break-word;
+  pointer-events: none;
+  transform-origin: var(--transform-origin);
+}
+
+.bubble:global(:where(html[data-platform="darwin"])) {
+  -webkit-app-region: no-drag;
+}

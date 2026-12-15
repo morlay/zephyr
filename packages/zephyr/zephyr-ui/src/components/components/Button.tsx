@@ -1,10 +1,12 @@
 // 按钮：行为、可访问性与按下意图都由 `@ui-sdk/react/button` 自动绑定（`usePrimitive` / `usePart`），
-// 本文件只定义视觉档位与样式（`./Button.module.css`）。
+// 视觉直接吃上游 `ui-primitives` 的 `Button.module.css`（同一套 `--dsw-*` token），
+// 本包只加两条修饰（文字不换行与 `tone="danger"`），在 `Button.extra.module.css`。
 
 import { forwardRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Button.module.css";
 import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
-import css from "./Button.module.css";
+import extraCss from "./Button.extra.module.css";
 
 /** 视觉档位，各自对应一条 `--dsw-alias-button-*` token 家族。 */
 export type ButtonVariant = "primary" | "ghost" | "outline" | "toolbar";
@@ -39,15 +41,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       data-role="button"
       className={classes(
-        css.button,
-        css[variant],
-        css[size],
-        css.label,
-        tone === "danger" ? css.danger : undefined,
+        uiCss.button,
+        uiCss[variant],
+        uiCss[size],
+        extraCss.label,
+        tone === "danger" ? extraCss.danger : undefined,
         className,
       )}
     >
-      {icon != null && <span className={css.icon}>{icon}</span>}
+      {icon != null && <span className={uiCss.icon}>{icon}</span>}
       {children}
     </UiButton>
   );

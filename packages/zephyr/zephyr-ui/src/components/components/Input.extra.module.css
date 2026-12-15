@@ -1,0 +1,10 @@
+/* 本包对上游 Input 的差异（其余视觉全在上游 `Input.module.css`）： */
+/* ui-sdk 的层给输入区画了一圈键盘焦点环，上游那套的焦点态就是 border 换色 —— 只留后者。 */
+.wrap[data-slot]:has(:focus-visible) {
+  outline: none;
+}
+
+/* ui-sdk 的层把 input 铺成 width: 100%；上游靠外壳的 flex 定宽。 */
+.input[data-slot] {
+  width: auto;
+}

@@ -1,8 +1,8 @@
 # @morlay/zephyr-ui
 
 框架层的 **UI 机制与呈现**：插槽位置类与座位（`@Seat` / `@FactorySeat` / `@RootStandard`）、字典令牌、布局 / 主题 / 字典 / 快捷键 /
-右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，以及上游官方组件的统一出口、布局原语与自有控件。
-不拥有任何域的座位、数据与业务文案。
+右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，以及公共 UI 组件（行为走 `@ui-sdk/core`、视觉吃上游
+`ui-primitives` 的 CSS Modules）、图标、布局原语。不拥有任何域的座位、数据与业务文案。
 
 ## 安装
 
@@ -43,7 +43,7 @@ export function Toolbar(props: { onAdd: () => void }): ReactNode {
 
 ## 对外入口
 
-1. **`.`**：组件与机制：官方组件转出 + 布局原语 + 自有控件 + 装配函数（`provideUi`）+ UI 令牌契约面的转出与别名。
+1. **`.`**：组件与机制：本包公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为的转出）+ 装配函数（`provideUi`）+ UI 令牌契约面的转出与别名。
 2. **`./client`**：与包根同源的浏览器面出口。
 3. **`./contract`**：UI 令牌契约面（生成物 `*.contract.client.ts` + 手写适配面 `_internal/`）：
    插槽 / 布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏 / 渲染器 / 配置表单 / 设置 schema。
@@ -51,19 +51,27 @@ export function Toolbar(props: { onAdd: () => void }): ReactNode {
 5. **`./testing`**：测试入口（渲染 fixture 与最小装配的 `provideAbsentScope()`）。
 6. **`./brand-font.css`**：品牌字体样式。
 
-## 行为与渲染分层
+## 公共 UI 组件（行为 / 渲染分层）
 
-首批控件 `Button` 分两层（照着[行为与渲染分层](./.agents/designs/20261214-行为与渲染分层.md)）：
+公共 UI 组件全部住在本包（`src/components/`）：**行为与可访问性**来自 `@ui-sdk/core`（经 `@ui-sdk/react` 的
+unstyled parts 绑定），**视觉**直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异
+（`<Name>.extra.module.css`）；对外 props 形状与原来一致，业务调用点不用改。分层与取舍见
+[行为与渲染分层](./.agents/designs/20261214-行为与渲染分层.md)。
 
-1. **`src/client/behavior/`**：框架无关。交互状态、焦点顺序与 `aria-*` 来自 `@ui-sdk/core` 的 `button` primitive，收成「状态快照 + 属性 + 按下意图」三件；不 import react、不读写 DOM，用例在 node 环境跑。
-2. **`src/client/render/`**：React 组件，只画 DOM 与 class；样式仍是本包的 CSS Modules + `--dsw-*` token（`Button.module.css`）。加载态（pending）由 behavior 从异步按下得出，render 只铺 `aria-busy` / `aria-disabled`。
-3. **`src/client/controls/Button.tsx`**：对外 façade，props 形状不变（上游 Button 的 props + `tone`），转发给上面两层，调用方零改动。
+- `components/`：`Button` / `IconButton` / `SeatButton` / `Input` / `MultilineField` / `Switch` / `SegmentedControl` /
+  `Tag` / `Tooltip` / `Modal` / `Menu`（+ `MenuItemButton`）/ `Spinner` / `VisuallyHidden`；
+- `icons/`：`Icon*` 图标（只引用主题维护的符号精灵 `<use href="#dsw-icon-…">`）；
+- `behavior/`：框架无关的行为函数，用例在 node 环境跑：`relativeTime`、`menuRowsOf`（菜单条目的行落成）；
+- `layouts/`：`Row` / `Stack` / `Text`（没有交互，不进分层）。
 
 依赖约定：
 
-- `@ui-sdk/core` 是运行时依赖（`dependencies`），版本在 `pnpm-workspace.yaml` 的 catalog 钉死 `0.1.0-beta.25`（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）。
-- `@ui-sdk/react` **不是运行时依赖**，只作 render 层的对照物（`devDependencies`，出现在 `render/__tests__` 的参考用例里）。
-- `@ui-sdk/*` 只出现在本包内：业务包继续只从 `@morlay/zephyr-ui` 取控件。判据：`rg -n '@ui-sdk/' packages apps --glob '!packages/zephyr/zephyr-ui/**'` 零命中。
+- `@ui-sdk/core` 与 `@ui-sdk/react` 是运行时依赖（`dependencies`），版本在 `pnpm-workspace.yaml` 的 catalog 钉死
+  `0.1.0-beta.25`（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）。
+- `@deepseek-ai/dsh-client-ui-primitives` 是 peer：**只用来取样式**（构建期把它的 `.module.css` 内联进产物），
+  不再转出它的组件。
+- `@ui-sdk/*` 只出现在本包内：业务包只从 `@morlay/zephyr-ui` 取控件与 `uiSdk`（`@ui-sdk/core` 的原语 / 行为转出），
+  不直接依赖 ui-sdk、也不自己写 UI。判据：`rg -n '@ui-sdk/' packages apps --glob '!packages/zephyr/zephyr-ui/**'` 零命中。
 
 ## 兼容性与要求
 
