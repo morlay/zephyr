@@ -10,14 +10,15 @@ import { SlotPosition } from "./slot.ts";
 import type { GlobalSeats, NoOwner, SlotClassLike, SlotScopeTable } from "./slot.ts";
 
 /**
- * 带作用域的位置：`extends ScopedSlotPosition<Owner, Seats>` 声明「这个位置的组件收到那套 seats」。
+ * 带作用域的位置：`extends ScopedSlotPosition<Owner, Seats, Entries>` 声明「这个位置的组件收到那套 seats」。
  *
  * 运行期的作用域由装配 `installScope` 决定（那份 scope 表也在装配里），位置类只声明类型——与 `onInit` 同层。
  */
 export abstract class ScopedSlotPosition<
   Owner extends object = NoOwner,
   Seats extends object = GlobalSeats,
-> extends SlotPosition<Owner, Seats> {}
+  Entries extends string = string,
+> extends SlotPosition<Owner, Seats, Entries> {}
 
 /** 作用域安装面：装配用它对每个声明过 `@SlotScope` 的适配器装一次。 */
 export interface SlotScopeInstaller {
