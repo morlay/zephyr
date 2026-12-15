@@ -2384,7 +2384,6 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
-    devDependencies:
       '@morlay/zephyr-ui':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-ui
@@ -2430,6 +2429,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
 
   packages/zephyr-desktop/zephyr-desktop-bundle:
     dependencies:

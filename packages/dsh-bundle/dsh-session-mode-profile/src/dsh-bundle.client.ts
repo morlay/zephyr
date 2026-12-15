@@ -7,6 +7,7 @@ import {
   provideRemoteTransport,
 } from "@morlay/zephyr-app/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
+import { SlotRegistrarDefault } from "@morlay/zephyr-ui/ui";
 
 /**
  * 客户端装配清单：**传输（我们自己的）** + 本 bundle 的业务行。
@@ -17,6 +18,9 @@ import { provideSessionModeUi } from "@morlay/session-mode/ui";
 export const clientProviders = (): readonly ProviderEntry[] => [
   ...provideClientConnection(),
   ...provideRemoteTransport(),
+  // 最小机制面：本 bundle 的座位/注册式贡献要 `SlotRegistrar`。原版 dsh 只装 bundle 自己不装 `provideUi()`，
+  // 所以这一行由 bundle 自带（上层装配里同实现类由 `hosted()` 择一，不重复注册）。
+  SlotRegistrarDefault,
   // 组的挂载归装载行：业务行只声明自己那一组，不各自 `$mount`。
   ...provideClientRemoteGroups(),
   ...provideSessionModeUi(),
@@ -38,9 +42,6 @@ export const inject: readonly string[] = [
   "sidebarRightTabs",
   // 上游 `ui-renderer` 的槽注册表：`super(ctx, "slots")`（`client/registry.ts`）。
   "slots",
-  // 我们的插槽机制面（`@morlay/zephyr-ui` 的 `provideUi()` 里 `SlotRegistrarDefault`）：
-  // 本 bundle 的座位 / 注册式贡献要 `inject(SlotRegistrar)`，机制行没装时它不该先 apply。
-  "zephyr-slot-registrar",
 ];
 
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
