@@ -1,21 +1,23 @@
 upstream-sync-source := join(module_directory(), '../.agents/skills/zephyr-upstream-sync/scripts/upstream-sync')
+# 直调执行器 CLI：`pnx` 读不了本仓 `pnpm-workspace.yaml`（`catalog.entries` 处报 unexpected event），见技能 SOP。
+upstream-sync-cli := join(upstream-sync-source, 'src/cli.ts')
 
 _deps:
-    @cd {{ upstream-sync-source }} && pnpm install --reporter=silent
+    @cd {{ upstream-sync-source }} && pnpm install --ignore-workspace --reporter=silent
 
 sync: _deps
-    pnx --package={{ upstream-sync-source }} upstream-sync sync
+    node {{ upstream-sync-cli }} sync
 
 patch: _deps
-    pnx --package={{ upstream-sync-source }} upstream-sync patch
+    node {{ upstream-sync-cli }} patch
 
 # 按需 vendored 的上游内部文件（复制进各本地包的 `src/vendor/<短名>/`，见清单 `vendored.ts`）。
 vendor: _deps
-    pnx --package={{ upstream-sync-source }} upstream-sync vendor
+    node {{ upstream-sync-cli }} vendor
 
 # CI：只比对 vendored 快照与上游，不写。
 vendor-check: _deps
-    pnx --package={{ upstream-sync-source }} upstream-sync vendor-check
+    node {{ upstream-sync-cli }} vendor-check
 
 prebuild: _deps
-    pnx --package={{ upstream-sync-source }} upstream-sync prebuild
+    node {{ upstream-sync-cli }} prebuild
