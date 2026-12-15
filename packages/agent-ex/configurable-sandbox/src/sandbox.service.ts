@@ -83,7 +83,7 @@ export class ConfigurableSandboxProvider extends LocalSandboxProvider {
     // `rw` 只在 `workspace-write` 下生效：显式选定的只读边界不因额外可写根放松。
     const effective = policy.mode === "workspace-write" ? rules : withoutAllowRoots(rules);
     if (isEmptyRules(effective)) return confined;
-    return { ...confined, argv: extendConfinedArgv(confined.argv, effective) };
+    return { ...confined, argv: await extendConfinedArgv(confined.argv, effective) };
   }
 
   // 规则源是启动时读一次的那份：按工作区缓存编译结果。
