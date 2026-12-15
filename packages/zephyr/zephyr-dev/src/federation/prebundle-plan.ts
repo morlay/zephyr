@@ -8,14 +8,14 @@
 // 光看静态图会漏（`@shikijs/langs/typescript` 就是）。
 //
 // 两条基准事实（改动都从这里来）：
-// 1. **解析基准是引用方**，不是应用清单：`shiki` 只装在
-//    `@deepseek-ai/dsh-client-ui-primitives/node_modules` 里，从应用清单出发根本解析不到它——
+// 1. **解析基准是引用方**，不是应用清单：`shiki` 只装在上游 `ui-primitives` 的 `node_modules` 里，
+//    从应用清单出发根本解析不到它——
 //    不是因为不在盘上（`pnpm deploy` 会沿依赖图把它装进闭包），而是因为应用清单没声明它。
 //    所以包根按「它第一次被哪个文件引用」向上找，与 `federation.service` 的 `rootOf` 同源
 //    （`node:module` 的 `findPackageJSON`）。
 // 2. **下潜范围**是 `@morlay/*` 与上游 client 面 `@deepseek-ai/dsh-client*`：shiki 的真实来源链是
-//    `@morlay/zephyr-ui` → `dsh-client-ui-primitives` → `src/markdown/highlight.ts` 的 `import "shiki/core"`，
-//    不下潜到第二段就停在 `@morlay` 边界上。
+//    `@morlay/dsh-conversation` → 上游 `ui-chat/client` → `ui-primitives/src/markdown/highlight.ts` 的
+//    `import "shiki/core"`，不下潜到第二段就停在 `@morlay` 边界上。
 //
 // 目标按**实际见到的说明符**出，不按 `exports` 全枚举：`@shikijs/langs` 有 361 个子路径，
 // 全枚举会把清单撑爆、构建时间爆炸；源码里写的是 `@shikijs/langs/typescript`，那就只出 `typescript` 这一个出口。
