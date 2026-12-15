@@ -13,7 +13,7 @@ import * as baseStyles from "./base.css";
 void brandFont;
 void baseStyles;
 import { bootstrapApplication, type App } from "@morlay/zephyr";
-import { UiRendererClient } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-ui/contract";
 import { provideClientChain } from "./provide.ts";
 import { BootPage } from "./boot-page.ts";
 

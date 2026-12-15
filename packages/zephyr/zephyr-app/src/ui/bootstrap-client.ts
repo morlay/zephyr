@@ -5,8 +5,8 @@
 //   await bootstrapClient({ providers: [
 //     ...provideConversationUi(),     // 会话域整装入口（配置面 Locale / Theme 也在其中）
 //     ...provideClientChain(),
-//     ...provideTheme(),
-//     ...provideLayout(),
+//     ...provideUi(),
+//     ...provideUi(),
 //     ...provideConversationUi(),     // 业务行
 //   ] })
 //
@@ -14,7 +14,8 @@
 import { bootstrapApplication, type App, type ProviderEntry } from "@morlay/zephyr";
 import { BootPage } from "./boot-page.ts";
 import { installStorageShim } from "./storage-shim.service.ts";
-import { RemoteClient, UiRendererClient } from "@morlay/zephyr-app/contract";
+import { RemoteClient } from "@morlay/zephyr-app/contract";
+import { UiRendererClient } from "@morlay/zephyr-ui/contract";
 import { attachHotDispose, type HotContext } from "./hot-dispose.ts";
 
 /**
@@ -72,8 +73,7 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   try {
     app = await bootstrapApplication({
       providers: options.providers,
-      timeoutMs: options.timeoutMs ?? 30_000,
-    });
+      timeoutMs: options.timeoutMs ?? 30_000 });
   } catch (error) {
     // 装配失败必须**可见**：启动页只显示一句话，真正的原因在 console（这是长期观测，不是临时探针）。
     console.error("[dsh] 客户端装配失败：", error);

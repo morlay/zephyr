@@ -44,7 +44,7 @@ export {
 } from "./mock-host.ts";
 export { CredentialsInMemory } from "./credentials-in-memory.ts";
 // 最小装配的通用 absent scope（L1 不再静默兜底，见红线④）。
-export { AbsentScope, absentScopeAdapter, provideAbsentScope } from "./absent-scope.ts";
+export { AbsentScope, absentScopeAdapter, provideAbsentScope } from "@morlay/zephyr-ui/testing";
 export { FakeConnectionHost, type RegisteredFetchRoute } from "./connection-host.fake.ts";
 export { RemoteDefault } from "../ui/remote.service.ts";
 export { publishingTo } from "./publish-service-name.ts";

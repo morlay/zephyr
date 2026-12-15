@@ -2,16 +2,19 @@
 //
 // 这是「组件/贡献」侧：只依赖 `ResourcesClient` 服务契约，不做服务本身的事。
 import { inject } from "@morlay/zephyr";
-import type { SlotsClient as Slots } from "@morlay/zephyr-app/contract";
-import { Slot, SlotContribution } from "./slot.decorator.ts";
+import { RootStandard, RootStandardSource } from "@morlay/zephyr-ui/contract";
 import { ResourcesClient } from "@morlay/zephyr-app/contract";
 
-@Slot({})
-export class ResourcesContribution extends SlotContribution {
-  readonly resources = inject(ResourcesClient);
+/** root 标准源行：`resource` keyed hook（`useResource(address)` 走它）。 */
+@RootStandard()
+export class ResourcesContribution extends RootStandardSource {
+  private readonly resources = inject(ResourcesClient);
 
-  /** root 标准源：`resource` keyed hook（`useResource(address)` 走它）。 */
-  slotRoot(): Parameters<Slots["provideRoot"]>[0] {
+  /**
+   * root 标准源：`resource` keyed hook。
+   * @returns 贡献。
+   */
+  contribution() {
     return {
       // 上游 `KeyedStandardSource` 是 `(key, member?) => HostObservable | undefined`，
       // 这里只用到 `key`（address），第二个形参不接。
