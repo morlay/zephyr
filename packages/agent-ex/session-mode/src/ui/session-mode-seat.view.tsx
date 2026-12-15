@@ -9,7 +9,6 @@ import {
   IconChevronDownOutlineRegular,
   Menu,
   SeatButton,
-  Stack,
   Text,
 } from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
@@ -118,14 +117,8 @@ export function SessionModeSeat({
         }}
         items={roster.modes.map((mode) => ({
           id: mode.id,
-          label: (
-            <Stack gap={2}>
-              <Text size="md">{mode.name}</Text>
-              <Text size="sm" tone="tertiary">
-                {mode.description ?? t("noDescription")}
-              </Text>
-            </Stack>
-          ),
+          label: mode.name,
+          description: mode.description ?? t("noDescription"),
         }))}
         selectedId={current}
         onSelect={(id) => {
