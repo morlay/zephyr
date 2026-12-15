@@ -13,8 +13,7 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，命名与导�
 | ------------------------- | ----------------------------------------------------------------- |
 | `<name>.service.ts`       | 有实现的跨行服务（ui 自己那层的多行共享契约可跟实现写在同一份里） |
 | `<name>.store.ts`         | 状态：自己管，只 `inject` 契约                                    |
-| `<name>.slot.ts`          | 位置：只声明类型（`@SlotProvider({ name })`）                     |
-| `<name>.view.tsx`         | 视图：只写 `render()`，组件从 `@morlay/zephyr-ui` 取              |
+| `<name>.view.tsx`         | 座位：`@Seat(位置类, { entry })` + `extends SlotSeat<typeof 位置类>`，只写 `renderSeat(props)`，组件从 `@morlay/zephyr-ui` 取 |
 | `<domain>.provide.ts`     | 本面的装配函数：`export const provideXxx = provide([...])`        |
 | `<组>.endpoint.client.ts` | RPC 端点的浏览器半（`@RemoteClientDecorator()`），**按组名**命名  |
 
@@ -36,12 +35,11 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，命名与导�
 
 ## 位置与视图
 
-- **位置只声明类型**（`@SlotProvider({ name })` 的抽象类 `extends SlotViewBase`），**视图只写 `render()`**（`@SlotView()` 标在
-  `extends 位置类` 的类上，不写 slot 字符串、不写 `slots.register`）。注册由 `SlotViewBase.onInit` 完成，位置由 `extends` 的类型决定
-  （[`SlotViewBase` 的实现](../../packages/zephyr/zephyr-app/src/ui/slot-view.tsx)）。视图只组合、不写样式：控件与样式从 `@morlay/zephyr-ui` 取，
-  业务包不定义 `*.module.css`、不写 inline `style`。
-- **子位置用位置类声明**（`protected readonly seats = [SomeSlot]` + `this.child(SomeSlot)`）；带 `locale` / `priority` / `children`
-  的贡献用 `@Slot({...})` + `slotRegistrations()`（[`@Slot` 的实现](../../packages/zephyr/zephyr-app/src/ui/slot.decorator.ts)），那是加强形态。
+ - **位置是生成物**（`src/ui/slots/*.slots.ts`，由上游 `SlotMap` 投影；各包的 `./ui` 出口转出）：业务包不手写位置类，也不写 slot
+  字符串。座位用 `@Seat(位置类, { entry })` + `extends SlotSeat<typeof 位置类>`，只写 `renderSeat(props)`（[座位与代理注册的实现](../../packages/zephyr/zephyr-ui/src/contract/_internal/slots/slot.ts)）。
+  视图只组合、不写样式：控件与样式从 `@morlay/zephyr-ui` 取，业务包不定义 `*.module.css`、不写 inline `style`。
+ - **不带座位的注册走 `inject(SlotRegistrar)`**：`onInit(ctx)` 里 `ctx.effect(() => this.slots.register(位置类, 组件, { entry, locale, inject }))`；
+  root 标准源是 `@RootStandard()` + `extends RootStandardSource`；字典是生成物里的类令牌（`inject(字典类).t`）。
 
 ## 右栏 tab：两段式注册 + 打开路径
 

@@ -18,6 +18,9 @@
 - **跨边界 id 用 branded 类型**，不做裸 `string`；跨包契约由契约包显式导出。
 - **`import type {} from "<上游包>"` 只用于把上游的 `declare module` 扩展带进 program**，且在同一行上方写明；
   面类型优先具名导入，上游没导出时才用 `Context["<服务名>"]`。
+- **不往别人的接口里合并成员**：禁止 `declare module "<非通配模块>"`——合并进去的成员在被合并的那一份里看不见，
+  上游加 / 删成员时它不会红。判据：`zephyr-types/no-module-augmentation`（`just lint`，全仓 `packages/**` 与 `apps/**`，
+  测试不留豁免：cordis 事件表也一样）。例外只有**通配模块声明**（`declare module "*.css"` / `"*.module.css"`）：那声明的是一类文件的形状。
 
 ## 令牌与依赖注入
 
