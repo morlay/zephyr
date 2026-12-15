@@ -2,11 +2,12 @@
 import * as UiReferencePlugin from "@deepseek-ai/dsh-client-ui-reference/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "../conversation/conversation.token.ts";
 import { SidebarRight } from "../ports.ts";
 import { InputTriggers } from "../input/input.token.ts";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class ReferenceSlot extends fromCordis(UiReferencePlugin) {

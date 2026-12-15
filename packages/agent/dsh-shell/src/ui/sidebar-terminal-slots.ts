@@ -4,15 +4,9 @@
 import * as UiSidebarTerminalPlugin from "@deepseek-ai/dsh-client-ui-sidebar-terminal/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  Locale,
-  ShortcutsClient,
-  SidebarRight,
-  SidebarRightTabs,
-  Slots,
-  ThemeClient,
-} from "@morlay/zephyr-app/ui";
+
 import { WebTerminalsClient } from "@morlay/dsh-shell/contract";
+import { Locale, ShortcutsClient, SidebarRight, SidebarRightTabs, Slots, ThemeClient } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SidebarTerminalSlots extends fromCordis(UiSidebarTerminalPlugin) {

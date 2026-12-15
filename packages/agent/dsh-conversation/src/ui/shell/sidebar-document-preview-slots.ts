@@ -5,16 +5,9 @@
 import * as UiDocumentPreviewPlugin from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  ConfigForms,
-  FileDragClient,
-  fixedSyncedConfig,
-  Locale,
-  RemoteClient,
-  ResourcesClient,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { fixedSyncedConfig, RemoteClient, ResourcesClient } from "@morlay/zephyr-app/ui";
 import { SidebarRightTabs } from "../ports.ts";
+import { ConfigForms, FileDragClient, Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlugin) {

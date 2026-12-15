@@ -9,7 +9,8 @@
 import * as UiSessionPanelPlugin from "@deepseek-ai/dsh-client-ui-session-panel/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, RemoteClient, Slots, UiResponsiveClient } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
+import { Locale, Slots, UiResponsiveClient } from "@morlay/zephyr-ui/contract";
 
 /** 会话面板行（浏览器半）：声明会话面板区的槽位并渲染 Environment 一节。 */
 @Injectable()

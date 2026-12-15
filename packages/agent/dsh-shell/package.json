@@ -53,7 +53,8 @@
   "dependencies": {
     "@morlay/dsh-subprocess": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^"
+    "@morlay/zephyr-app": "workspace:^",
+    "@morlay/zephyr-ui": "workspace:^"
   },
   "devDependencies": {
     "@morlay/dsh-subprocess": "workspace:^",

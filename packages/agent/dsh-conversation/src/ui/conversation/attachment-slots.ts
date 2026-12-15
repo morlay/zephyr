@@ -5,7 +5,8 @@
 import * as UiAttachmentPlugin from "@deepseek-ai/dsh-client-ui-attachment/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { FileDragClient, Slots } from "@morlay/zephyr-app/ui";
+
+import { FileDragClient, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class AttachmentSlots extends fromCordis(UiAttachmentPlugin) {

@@ -9,16 +9,7 @@
 import { bootstrapApplication, configure, without } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
-import {
-  ConfigFormsInMemory,
-  Slots,
-  UiRendererClient,
-  provideClientChain,
-  provideLayout,
-  provideSidebarRight,
-  provideTheme,
-  SidebarRightDefault,
-} from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, provideClientChain } from "@morlay/zephyr-app/ui";
 // 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈（数据面 / 壳 / 未读标记各一段），
 // 所以按相对路径取本包内部的细分装配。
 import { ProjectionsDefault } from "../projections/projections.service.ts";
@@ -26,6 +17,8 @@ import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provi
 import { provideSessions } from "../sessions.provide.ts";
 import { RightbarSeats } from "../shell/rightbar-seats.ts";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
+import { SidebarRightDefault } from "@morlay/zephyr-ui/ui";
+import { Slots, UiRendererClient } from "@morlay/zephyr-ui/contract";
 
 /** 右栏需要的唯一一帧：`session/control` 的基线（空投影）。 */
 async function* baselineFrames() {
@@ -56,17 +49,13 @@ async function mountRightbar(sessionShellFirst: boolean) {
       // 帧信封照桥的输出（`{ ok, value }`），行标识字段是上游的 `sessionId`。
       "session/list": () => ({
         ok: true,
-        value: { items: [{ sessionId: "s1", title: "会话一", updatedAt: 0 }] },
-      }),
-    },
+        value: { items: [{ sessionId: "s1", title: "会话一", updatedAt: 0 }] } }) },
     { "session/control": () => baselineFrames() },
   );
   const app = await bootstrapApplication({
     providers: [
       ConfigFormsInMemory,
-      ...provideClientChain(),
-      ...provideTheme(),
-      ...provideLayout(),
+      ...provideClientChain(configure(SidebarRightDefault, { onScreenScope: "session" })),
       // 只换传输（不替 `RemoteClient` 的语义）：换装行排在消费方之前，装配期那几条请求也走 mock 宿主。
       { provide: MockHost, useValue: host },
       MockHostTransport,
@@ -75,11 +64,9 @@ async function mountRightbar(sessionShellFirst: boolean) {
       ...provideSessions(without(ProjectionsDefault)),
       ...(sessionShellFirst ? shell : []),
       ...(sessionShellFirst ? [] : shell),
-      ...provideSidebarRight(configure(SidebarRightDefault, { onScreenScope: "session" })),
       RightbarSeats,
     ],
-    timeoutMs: 30_000,
-  });
+    timeoutMs: 30_000 });
   // 装配级判据**不需要**拉目录：`reconnect()` / `refresh()` 是为了「有会话在屏」（panel），
   // 而那条已移到真机验收（见 debts/20261126-SessionController缺当前会话读面.md）。
   // 这里只验「装配起来 + 渲染不崩」，所以不碰目录，也就不依赖 `remote.session` 的挂载时序。
@@ -97,8 +84,7 @@ async function mountRightbar(sessionShellFirst: boolean) {
       consoleError.mockRestore();
       consoleWarn.mockRestore();
       await app.dispose();
-    },
-  };
+    } };
 }
 
 describe("右栏端到端（装配级）", { timeout: 60_000 }, () => {

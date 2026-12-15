@@ -5,46 +5,32 @@
 // guide 的类型与正文/标题注册、角位 `ExpandButton`。壳内的一切（dockkit 的 pane、拆分布局、标签条）都是上游的。
 import type { SidebarRightTabRegistry } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-registry.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import {
-  ContextMenusClient,
-  LayoutClient,
-  Locale,
-  ShortcutsClient,
-  Slots,
-  SidebarRight,
-  SidebarRightSurfaces,
-  SidebarRightTabs,
-  SidebarRightTabsHandle,
-} from "@morlay/zephyr-app/ui";
+
 import { createSidebarRightStore } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/stores.ts";
 import { clearSidebarLayout } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/persistence.ts";
 import { defaultSeed } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/contract/seed.ts";
 import {
   RightbarSeat,
-  type SidebarRightInjected,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/SidebarRight.tsx";
+  type SidebarRightInjected } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/SidebarRight.tsx";
 import {
   RightbarRoot,
-  type RightbarRootInjected,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/RightbarRoot.tsx";
+  type RightbarRootInjected } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/RightbarRoot.tsx";
 import { brandString } from "@deepseek-ai/dsh-brand";
 import { ExpandButton } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/ExpandButton.tsx";
 import {
   GuideBody,
-  type GuideInjected,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx";
+  type GuideInjected } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx";
 import { GuideTitle } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx";
 import {
   GUIDE_ID,
-  guideDefinition,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/definition.ts";
+  guideDefinition } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/definition.ts";
 import { createGuidePins } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tabs/guide/guide-pins.ts";
 import {
   guideTabInfoFactory,
-  tabInfoFactory,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts";
+  tabInfoFactory } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts";
 import { SidebarSessionViews } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/session-views.ts";
 import { SessionController } from "@morlay/dsh-conversation/contract";
+import { ContextMenusClient, LayoutClient, Locale, ShortcutsClient, Slots, SidebarRight, SidebarRightSurfaces, SidebarRightTabs, SidebarRightTabsHandle } from "@morlay/zephyr-ui/contract";
 
 /** 上游的 tab 身份（品牌类型）：从上游注入面的签名派生，不另引一个包只为这个名字。 */
 type TabId = Parameters<SidebarRightInjected["closeTab"]>[0];
@@ -165,10 +151,8 @@ export class RightbarSeats implements OnInit, OnDispose {
         ...adopted,
         clearPersisted: () => {
           clearSidebarLayout(scopeKey);
-        },
-      };
-    },
-  };
+        } };
+    } };
 
   private readonly disposers: (() => void)[] = [];
 
@@ -182,8 +166,7 @@ export class RightbarSeats implements OnInit, OnDispose {
     const injected = this.injected();
     const tabTypes = {
       getSnapshot: () => this.tabs.entries(),
-      subscribe: (listener: () => void) => this.tabs.subscribe(listener),
-    };
+      subscribe: (listener: () => void) => this.tabs.subscribe(listener) };
     this.disposers.push(
       this.row.mounted.subscribe(() => {
         views.select(this.row.mounted.getSnapshot());
@@ -200,9 +183,7 @@ export class RightbarSeats implements OnInit, OnDispose {
               children: { "rightbar.session": { kind: "single", scope: "session" } },
               inject: (): RightbarRootInjected => ({
                 hooks: { views: views.source },
-                mountView: (reference) => views.mount(reference),
-              }),
-            },
+                mountView: (reference) => views.mount(reference) }) },
             RightbarRoot,
           ),
         );
@@ -216,14 +197,11 @@ export class RightbarSeats implements OnInit, OnDispose {
                 "sidebar.right.pane.tab": {
                   kind: "keyed",
                   scope: "session",
-                  inject: { hooks: { tabInfo: tabInfoFactory } },
-                },
+                  inject: { hooks: { tabInfo: tabInfoFactory } } },
                 "sidebar.right.pane.tab.title": {
                   kind: "keyed",
                   scope: "session",
-                  inject: { hooks: { tabInfo: tabInfoFactory } },
-                },
-              },
+                  inject: { hooks: { tabInfo: tabInfoFactory } } } },
               // 注入面按**上游那份类型**写（`SidebarRightInjected`）：参数与返回值全由上游的声明定，
               // 调用点不再用 `as never` 把它抹平——抹平之后「上游换了签名」就是静默失配。
               inject: (sessionId): SidebarRightInjected => ({
@@ -240,8 +218,7 @@ export class RightbarSeats implements OnInit, OnDispose {
                   contextMenuTarget: this.contextMenus.active,
                   shortcuts: this.shortcuts.catalog,
                   tabTypes,
-                  flash: this.row.flashOf(sessionId),
-                },
+                  flash: this.row.flashOf(sessionId) },
                 closeTab: (tabId) => {
                   this.row.close(tabId);
                 },
@@ -249,11 +226,8 @@ export class RightbarSeats implements OnInit, OnDispose {
                   // keyed 容器的键是**裸字符串**（tab 记录上的 id），tab 域要品牌化的 `TabId`：
                   // 铸造走上游那把 `brandString`（品牌只在编译期），调用点不再 `as never` 中转。
                   tabNavigation: (key) =>
-                    this.row.tabDomain.occurrence(sessionId, { id: tabIdOf(key) }).navigation,
-                },
-                occurrence: (tab) => this.row.tabDomain.occurrence(sessionId, tab),
-              }),
-            },
+                    this.row.tabDomain.occurrence(sessionId, { id: tabIdOf(key) }).navigation },
+                occurrence: (tab) => this.row.tabDomain.occurrence(sessionId, tab) }) },
             RightbarSeat,
           ),
         );
@@ -274,32 +248,24 @@ export class RightbarSeats implements OnInit, OnDispose {
                     "sidebar.right.tab.guide.entry": {
                       kind: "keyed",
                       scope: "session",
-                      inject: { hooks: { tabInfo: guideTabInfoFactory } },
-                    },
+                      inject: { hooks: { tabInfo: guideTabInfoFactory } } },
                     "sidebar.right.tab.guide": {
                       kind: "chain",
                       scope: "session",
-                      inject: { hooks: { tabInfo: guideTabInfoFactory } },
-                    },
-                  },
+                      inject: { hooks: { tabInfo: guideTabInfoFactory } } } },
                   inject: (): GuideInjected => ({
                     hooks: {
                       shortcuts: this.shortcuts.catalog,
                       guideEntries: {
                         getSnapshot: () => this.tabs.guide(),
-                        subscribe: (listener: () => void) => this.tabs.subscribe(listener),
-                      },
+                        subscribe: (listener: () => void) => this.tabs.subscribe(listener) },
                       entryPins: this.pins.unpinned,
                       entryActions: {
                         getSnapshot: () =>
                           this.slots.entriesOfSlot("sidebar.right.tab.guide.actions").length > 0,
                         subscribe: (listener: () => void) =>
-                          this.slots.subscribe("sidebar.right.tab.guide.actions", listener),
-                      },
-                    },
-                    setPinned: this.pins.setPinned,
-                  }),
-                },
+                          this.slots.subscribe("sidebar.right.tab.guide.actions", listener) } },
+                    setPinned: this.pins.setPinned }) },
                 GuideBody,
               ),
             );
@@ -321,8 +287,7 @@ export class RightbarSeats implements OnInit, OnDispose {
                 name: "conversation.session.header.corner",
                 locale: NS,
                 store: this.store,
-                inject: () => ({ hooks: { shortcuts: this.shortcuts.catalog } }),
-              },
+                inject: () => ({ hooks: { shortcuts: this.shortcuts.catalog } }) },
               ExpandButton,
             ),
           ),
@@ -373,8 +338,7 @@ export class RightbarSeats implements OnInit, OnDispose {
       toggleFullscreen: () => {
         const target = this.row.commandTarget();
         if (target !== undefined) this.row.toggleFullscreen(target);
-      },
-    };
+      } };
   }
 
   onDispose(): void {

@@ -15,6 +15,7 @@ import { provideSessions } from "./sessions.provide.ts";
 import { provideSettingHost, provideSettingUi } from "./setting-ui.provide.ts";
 import { provideSessionShellSlots } from "./shell/index.ts";
 import { provideSidechatUi } from "./sidechat.provide.ts";
+import { CommandPaletteSeat } from "./conversation/command-palette.seat.tsx";
 
 /**
  * 对话域的**浏览器半**：一个入口装完本包的界面面（装配面只写 `[...provideConversationUi()]`）。
@@ -54,6 +55,8 @@ export function provideConversationUi(): ProviderList {
     // **这里没有 `conversation` 的一行**：那个名字归上游 `ConversationController`（会话主视图行在自己的
     // `apply` 里注册它）。再立一条同名契约行会把名字占掉——上游控制器整行失败，composer 的 inject 拿到
     // `fileUploads: undefined`。消费方按名字读它（见 `conversation/conversation.controller.ts`）。
+    // 命令弹层的座位：行为在 `@morlay/dsh-command`（`CommandPaletteStore`），插槽接线在本包。
+    CommandPaletteSeat,
     ...provideSidechatUi(),
     ...provideDeliverablesUi(),
     ...provideSettingHost(),

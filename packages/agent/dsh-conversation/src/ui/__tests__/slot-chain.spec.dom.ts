@@ -10,15 +10,7 @@
 // 且是唯一公共出口：上游 `SlotRegistry` 上没有 `declared` / `keys`（那是我们台账的成员）。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import {
-  ConfigFormsInMemory,
-  SidebarRightDefault,
-  Slots,
-  provideClientChain,
-  provideLayout,
-  provideSidebarRight,
-  provideTheme,
-} from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, provideClientChain } from "@morlay/zephyr-app/ui";
 import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
 import { ConversationSlots } from "../index.ts";
@@ -27,21 +19,20 @@ import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provi
 import { provideSessions } from "../sessions.provide.ts";
 // `WorkspaceSlots` 不在 `ui` 包出口上（那是装配函数面），测试按相对路径取本包内部的适配行。
 import { WorkspaceSlots } from "../shell/index.ts";
+import { SidebarRightDefault } from "@morlay/zephyr-ui/ui";
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 describe("会话界面的声明链", { timeout: 60_000 }, () => {
   test("main → composer.bar → input.left 逐段成立", async () => {
     const app = await bootstrapApplication({
       providers: [
         ConfigFormsInMemory,
-        ...provideClientChain(),
-        ...provideTheme(),
+        ...provideClientChain(configure(SidebarRightDefault, { onScreenScope: "session" })),
         // `main` 由上游 ui-layout 的 apply 声明（它的 children 表里）；我们的 `provideLayout()` 就是它。
-        ...provideLayout(),
         ...provideSessions(),
         ...provideSessionStatusUi(),
         ...provideSessionShell(),
         // 右栏：工作区面的侧栏行按 sidebarRight 读它。
-        ...provideSidebarRight(configure(SidebarRightDefault, { onScreenScope: "session" })),
         ...provideWorkspaceUi(),
         // 上游 ui-workspace 的适配行：它产出 `uiWorkspace`（被测行的 inject 里有它）。
         WorkspaceSlots,
@@ -49,8 +40,7 @@ describe("会话界面的声明链", { timeout: 60_000 }, () => {
         // 被测的那一行：上游 ui-conversation 的 apply（它把 composer.bar 与 inputBarChildren 一起声明）。
         ConversationSlots,
       ],
-      timeoutMs: 60_000,
-    });
+      timeoutMs: 60_000 });
     try {
       const slots = app.get(Slots);
       expect(

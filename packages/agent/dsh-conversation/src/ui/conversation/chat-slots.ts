@@ -6,19 +6,13 @@
 import * as UiChatPlugin from "@deepseek-ai/dsh-client-ui-chat/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  ConfigForms,
-  ClientConnection,
-  FileDragClient,
-  Locale,
-  RemoteClient,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection, RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "./conversation.token.ts";
 import { SidebarRight } from "../ports.ts";
 import { UiSession } from "../ui-session.token.ts";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
+import { ConfigForms, FileDragClient, Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class ChatSlots extends fromCordis(UiChatPlugin) {

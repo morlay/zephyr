@@ -2,15 +2,8 @@
 import * as UiSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-general/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  ConfigForms,
-  ClientConnection,
-  Locale,
-  RemoteClient,
-  RemoteAccessClient,
-  ShortcutsClient,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
+import { ConfigForms, Locale, ShortcutsClient, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {

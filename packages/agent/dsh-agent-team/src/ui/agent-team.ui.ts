@@ -13,7 +13,8 @@ import * as ClientUiAgentTeam from "@deepseek-ai/dsh-client-ui-agent-team/client
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/contract";
-import { Locale, Slots } from "@morlay/zephyr-app/ui";
+
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 /** 团队动作行（浏览器半）。 */
 @Injectable()

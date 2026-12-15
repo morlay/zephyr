@@ -40,18 +40,17 @@ import {
 import { TypertGateway } from "@morlay/zephyr-app/contract";
 import {
   ClientConnectionDefault,
-  Locale,
   muxTransport,
   provideClientConnection,
   provideClientRemote,
-  provideRenderer,
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
-import { provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished, vi } from "vitest";
 import { provideAgentTeam } from "../../server/agent-team.provide.ts";
 import { provideAgentTeamUi } from "../agent-team.provide.ts";
+import { provideUi } from "@morlay/zephyr-ui/ui";
 
 const SESSION_ID = SessionId("team-live");
 
@@ -122,16 +121,8 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
         ...provideClientRemote(),
         // 组的挂载归装载行（生产链里也是这一行）：`agentTeams` 那组的客户端形态由 `provideAgentTeamUi()` 给。
         ...provideClientRemoteGroups(),
-        ...provideRenderer(),
-        // 字典面：这条判 wire，不需要真 locale（行只要 `register` / `bind` 在）。
-        {
-          provide: Locale,
-          useFactory: () => ({
-            register: () => () => {},
-            subscribe: () => () => {},
-            bind: () => (key: string) => key,
-          }),
-        },
+        ...provideUi(),
+        ConfigFormsInMemory,
         ...provideAgentTeamUi(),
       ],
       timeoutMs: 30_000,

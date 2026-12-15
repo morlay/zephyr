@@ -2,10 +2,11 @@
 import * as UiUserQuestionsPlugin from "@deepseek-ai/dsh-client-ui-user-questions/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiConversation } from "./conversation/conversation.token.ts";
 import { UiSession } from "./ui-session.token.ts";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 // 远端身份只从 `./endpoint`（client-safe）取：包根带三个宿主 service，浏览器半引不得。
 
 @Injectable()

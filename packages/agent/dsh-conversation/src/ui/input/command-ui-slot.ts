@@ -7,11 +7,12 @@
 // **放在输入区这一组**：它 `static inject` 的头一项就是 `inputTriggers`，与 `InputTriggerSlot` 同源；
 // 排在它后面（`InputTriggers` 的令牌由那一行提供）。
 import { inject, Injectable, type Context } from "@morlay/zephyr";
-import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 // 上游 ui-commands 的适配基类在 command 域（那边 owning）：本行只补会话侧的注入。
 import { CommandUiRow } from "@morlay/dsh-command/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { InputTriggers } from "./input.token.ts";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class CommandUiSlot extends CommandUiRow {
@@ -32,9 +33,6 @@ export class CommandUiSlot extends CommandUiRow {
       inputTriggers: this.inputTriggers,
       sessions: this.sessions,
       remote: this.remote,
-      // 键名 = remote. + 组名（上游按这个 cordis 服务名读；commands 是我们自己声明的组，上游不会发它）。
-      // 键名规则只有一个 home（`remoteNamespaceKey`）；`commands` 是我们自己声明的组、上游不会发它，
-      // 所以这条 deps 不能删——删了命令面板静默为空。
       locale: this.locale,
       slots: this.slots,
     });

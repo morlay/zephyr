@@ -17,12 +17,7 @@ import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { Context as CordisContext } from "@deepseek-ai/cordis/src/context.ts";
 import { AppEnv, UiThemeSchema } from "@morlay/zephyr-app";
 import { RemoteHandlers, RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
-import {
-  ConfigForms,
-  ClientConnection,
-  mockTransport,
-  provideRemoteTransport,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection, mockTransport, provideRemoteTransport } from "@morlay/zephyr-app/ui";
 // `RemoteDefault` 只有模块入口导出（`@morlay/zephyr-app/ui` 的 barrel 不带实现类）。
 import { RemoteDefault } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -35,6 +30,7 @@ import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
 import { provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { apply as themeApply } from "@deepseek-ai/dsh-client-ui-theme/client";
 import { isRecord, recordFieldOf } from "../../__tests__/support/wire.ts";
+import { ConfigForms } from "@morlay/zephyr-ui/contract";
 
 /** 只给数据根的运行环境（配置文档落在 `<dataDir>/settings.toml`）。 */
 /**
