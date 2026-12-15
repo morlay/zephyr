@@ -346,6 +346,33 @@ async function hasEvents(upstreamRoot: string, entry: ManifestEntry): Promise<bo
   return walk(join(upstreamRoot, entry.dir, "src"));
 }
 
+/**
+ * 这个上游包有没有声明插槽位置（`interface SlotMap` 的模块增补）。
+ *
+ * 与 `hasEvents` 同口径：只判「有没有」，不值得为它解析整棵树。
+ * @param upstreamRoot - 上游根目录。
+ * @param entry - 清单条目（取 `dir`）。
+ * @returns 有插槽位置时为 `true`。
+ */
+async function hasSlots(upstreamRoot: string, entry: ManifestEntry): Promise<boolean> {
+  if (typeof entry.dir !== "string") return false;
+  const walk = async (dir: string): Promise<boolean> => {
+    const items = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    for (const item of items) {
+      const path = join(dir, item.name);
+      if (item.isDirectory()) {
+        if (await walk(path)) return true;
+        continue;
+      }
+      if (!item.name.endsWith(".ts") && !item.name.endsWith(".tsx")) continue;
+      const text = await readFile(path, "utf8").catch(() => "");
+      if (text.includes("interface SlotMap")) return true;
+    }
+    return false;
+  };
+  return walk(join(upstreamRoot, entry.dir, "src"));
+}
+
 export async function validateDomains(
   manifest: Readonly<Record<string, ManifestEntry>>,
   upstreamRoot: string,
@@ -404,7 +431,8 @@ export async function validateDomains(
     if (
       facts.contextServices.length === 0 &&
       !facts.hasRemoteFace &&
-      !(await hasEvents(upstreamRoot, manifest[name] ?? {}))
+      !(await hasEvents(upstreamRoot, manifest[name] ?? {})) &&
+      !(await hasSlots(upstreamRoot, manifest[name] ?? {}))
     ) {
       problems.push({
         upstream: name,

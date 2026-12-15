@@ -56,7 +56,9 @@ describe("上游说明符要解析得到", () => {
       file.path.endsWith("ui-conversation.contract.client.ts"),
     );
     const text = uiConversation?.text ?? "";
-    expect(text).toContain('abstract imageUrl(...args: Parameters<UiConversation["imageUrl"]>)');
+    expect(text).toMatch(
+      /abstract imageUrl\(\s*\.\.\.args: Parameters<UiConversation\["imageUrl"\]>\s*\)/u,
+    );
     expect(text, "没装的说明符一个都不许出现").not.toContain("@deepseek-ai/dsh-attachment");
   }, 60_000);
 });

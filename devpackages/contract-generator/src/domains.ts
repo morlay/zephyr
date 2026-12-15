@@ -8,6 +8,10 @@
 //   - 每个上游包必须在 `package-exports.json` 里（拼错要报错）；
 //   - 每个上游包至少有一个面（`contextServices` 任一非空，或 `hasRemoteFace`），否则映射多余。
 
+import type { Face } from "./faces.ts";
+
+export type { Face };
+
 /** 一个分域条目：上游包由本仓哪个包承载。 */
 export interface DomainEntry {
   /** 上游包名（`@deepseek-ai/<pkg>`）。 */
@@ -15,10 +19,11 @@ export interface DomainEntry {
   /** 本仓承载它的包名（`@morlay/<pkg>`）。 */
   readonly owner: string;
   /**
-   * 生成什么面。缺省按清单推：有 `contextServices` 生成 contract、有 `hasRemoteFace` 生成 endpoint。
+   * 生成什么面。缺省按清单推：有 `contextServices` 生成 contract、有 `hasRemoteFace` 生成 endpoint、
+   * 有 `SlotMap` 声明生成 slot-definitions（位置定义）。
    * 只在**要覆盖推断**时写（比如某一侧我们决定不承载）。
    */
-  readonly faces?: readonly ("contract" | "contract-client" | "endpoint")[];
+  readonly faces?: readonly Face[];
   // **注册名不在这里配置**：`@Injectable({ name })` 一律等于 `Context` 的键（见 `renderContract`）。
   /**
    * `Context` 键 → 契约形态（**覆盖**缺省）。
@@ -358,20 +363,7 @@ export const DOMAINS: readonly DomainEntry[] = [
   // `noEvents`：`connection/request` 的载荷是 `node:http` 的 `IncomingMessage` / `ServerResponse`（宿主面），
   // 投影到契约面会让浏览器半引到 `node:http`。这一域的事件只在宿主侧消费。
   { upstream: "@deepseek-ai/dsh-client-connection", owner: "@morlay/zephyr-app", noEvents: true },
-  { upstream: "@deepseek-ai/dsh-client-locale", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-client-resources", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-shortcuts", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-context-menu", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-file-drag", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-layout", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-renderer", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-responsive", owner: "@morlay/zephyr-app" },
-  // **注册名必需**：本仓的插件分支靠 `faceFromStore(cordis, 契约名)` 命中 store，无名就命中不了（inject 拿到空壳）。
-  // `configForms`（`configForms` 键）**先不填**：施工单 T2 说「丢 name 可能是改进」（占位实现不再占住上游名、
-  // 真实现才装得进去），要先跑装 `SettingsHost` 的装配 spec 才知道——留着待核。
-  { upstream: "@deepseek-ai/dsh-client-ui-settings", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-sidebar-right", owner: "@morlay/zephyr-app" },
-  { upstream: "@deepseek-ai/dsh-client-ui-theme", owner: "@morlay/zephyr-app" },
   // **注册名必需**：测试替身 `CredentialsInMemory` 是**非适配行**，按契约 name 注册；无名则注册名从 `credentials`
   // 变成 `zephyr-credential-provider`，按名等待的一方就等不到。
   {
@@ -385,12 +377,37 @@ export const DOMAINS: readonly DomainEntry[] = [
   // 本不写 name；但上游 `dsh-timeline` 等行是按 `ctx.get('settings')` 取这个面的 → 不写 name 就全灭（施工单已定位）。
   { upstream: "@deepseek-ai/dsh-settings", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-typert-protocol", owner: "@morlay/zephyr-app" },
+  // @morlay/zephyr-ui —— 10 个上游包（UI 机制与呈现；设计《slots 与 UI 机制归 zephyr-ui》）
+  { upstream: "@deepseek-ai/dsh-client-locale", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-shortcuts", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-context-menu", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-file-drag", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-layout", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-renderer", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-responsive", owner: "@morlay/zephyr-ui" },
+  // **注册名必需**：本仓的插件分支靠 `faceFromStore(cordis, 契约名)` 命中 store，无名就命中不了（inject 拿到空壳）。
+  // `configForms`（`configForms` 键）**先不填**：施工单 T2 说「丢 name 可能是改进」（占位实现不再占住上游名、
+  // 真实现才装得进去），要先跑装 `SettingsHost` 的装配 spec 才知道——留着待核。
+  { upstream: "@deepseek-ai/dsh-client-ui-settings", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-sidebar-right", owner: "@morlay/zephyr-ui" },
+  { upstream: "@deepseek-ai/dsh-client-ui-theme", owner: "@morlay/zephyr-ui" },
+  // **只有位置定义面**：这几个上游包不声明 `Context` 服务、没有 remote 面，只往 `SlotMap` 里加键。
+  // 插槽位置归属按它服务的域走（不按「谁装着它」）。
+  { upstream: "@deepseek-ai/dsh-client-ui-approval", owner: "@morlay/dsh-permission" },
+  { upstream: "@deepseek-ai/dsh-client-ui-user-questions", owner: "@morlay/dsh-permission" },
+  { upstream: "@deepseek-ai/dsh-client-ui-deliverables", owner: "@morlay/dsh-conversation" },
+  { upstream: "@deepseek-ai/dsh-client-ui-session-panel", owner: "@morlay/dsh-conversation" },
+  { upstream: "@deepseek-ai/dsh-client-ui-sidebar", owner: "@morlay/dsh-conversation" },
+  { upstream: "@deepseek-ai/dsh-client-ui-sidebar-files", owner: "@morlay/dsh-conversation" },
+  { upstream: "@deepseek-ai/dsh-message-quotes", owner: "@morlay/dsh-conversation" },
+  { upstream: "@deepseek-ai/dsh-client-ui-subagent", owner: "@morlay/dsh-agent" },
+  { upstream: "@deepseek-ai/dsh-client-ui-settings-models", owner: "@morlay/dsh-setting" },
 ] as const;
 /** 本仓 scope（生成物里的包名用它拼）。 */
 export const OUR_SCOPE = "@morlay";
 
 /** 一条映射支持的三个面。 */
-export type Face = "contract" | "contract-client" | "endpoint";
+
 
 /**
  * 一个本仓包承载哪些上游包。

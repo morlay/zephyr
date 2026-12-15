@@ -22,6 +22,7 @@ import observability from "./rules/observability.ts";
 
 export { ZEPHYR_AGENT_PLUGIN } from "./rules/agent.ts";
 export { ZEPHYR_FACES_PLUGIN } from "./rules/exports.ts";
+export { ZEPHYR_TYPES_PLUGIN } from "./rules/typescript.ts";
 // 生成物路径的 home 在 `./base-manifest.ts`：`rules/base.ts` 与这里共用同一份。
 export { PACKAGE_EXPORTS_MANIFEST } from "./base-manifest.ts";
 

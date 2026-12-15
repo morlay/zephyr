@@ -8,6 +8,8 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative as relativePathOf } from "node:path";
 import { DOMAINS, directoryOf, owners, upstreamsOf, type DomainEntry } from "./domains.ts";
+import { faceEnabled, type Face } from "./faces.ts";
+import { formatGenerated } from "./format.ts";
 import { readArtifactEndpoints } from "./endpoint-from-artifact.ts";
 import type { remoteFactsOf } from "./endpoint.ts";
 import {
@@ -21,6 +23,14 @@ import {
   type UpstreamFacts,
 } from "./facts.ts";
 import { eventsOf } from "./events.ts";
+import {
+  localeClassNameOf,
+  renderLocaleDefinitions,
+  renderLocaleIndex,
+  renderSlotDefinitions,
+  renderSlotIndex,
+} from "./slot-render.ts";
+import { readSlotFacts } from "./slots.ts";
 import {
   contextDeclarationsOf,
   membersOf,
@@ -73,6 +83,8 @@ export interface GenerateOptions {
   readonly owners?: readonly string[];
   /** 落盘（`false` = 只返回文本，供对照）。 */
   readonly write: boolean;
+  /** 只产这些面（空 / `undefined` = 全部；与分域表的 `faces` 是 AND）。 */
+  readonly faces?: readonly Face[] | undefined;
 }
 
 /**
@@ -442,6 +454,8 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     options.packages === undefined || options.packages.length === 0
       ? undefined
       : new Set(options.packages);
+  // **本次的面筛选**（`--face`）：空 = 全部。与分域表的 `faces` 是 AND（见 faces.ts）。
+  const onlyFaces = options.faces;
   const results: PackageArtifacts[] = [];
   // **模块增补索引**（目标上游包 → 含该增补的解析结果）：上游有一类包自己不声明 `Context` 服务，
   // 只用 `declare module '<别的包>' { interface X { … } }` 给别人声明的接口加成员。
@@ -452,6 +466,26 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     (augmentations.get(upstream) ?? []).flatMap((group) =>
       moduleAugmentationFiles(group.files, upstream, typeName),
     );
+  // **位置定义面**：读上游 `SlotMap` 的声明（清单没有这一面，只能读源码）。一次读全映射里的
+  // 上游包——「同一个键只能有一处声明」要跨包看；渲染时再按 owner 与 `--packages` 筛。
+  const slotPackages: Record<string, string | null> = {};
+  for (const entry of DOMAINS) {
+    slotPackages[entry.upstream] = factsOf(manifest, entry.upstream)?.dir ?? null;
+  }
+  // **owner props 的出处要跨包找**：一部分 owner 类型声明在别的上游包里
+  // （`MarkdownDelegateFenceInfo` 属 `dsh-client-ui-primitives`）。搜索池 = 清单里所有已安装包——
+  // 只有它们能从本仓的 `node_modules` 里解析到，写别的包就是 TS2307。
+  const installedPackages: Record<string, string | null> = {};
+  for (const [name, entry] of Object.entries(manifest)) {
+    if (entry.usage !== "installed") continue;
+    installedPackages[name] = typeof entry.dir === "string" ? entry.dir : null;
+  }
+  const slotFactsByUpstream = new Map(
+    (await readSlotFacts(upstreamRoot, slotPackages, installedPackages)).map((item) => [
+      item.upstream,
+      item,
+    ]),
+  );
 
   // 过期生成物（带 @generated 头注、但本次不再产出的旧文件）。
   const staleReport: string[] = [];
@@ -487,6 +521,9 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     const skipped: string[] = [];
 
     const endpointFiles: string[] = [];
+    // 位置定义面（`slot-definitions`）：一个上游包一份文件，不进 index（这一面不产 barrel）。
+    const slotFiles: string[] = [];
+    const slotArtifacts: ArtifactFile[] = [];
     // G11 要补的承载者出口（写入放到全轮之后，见 `applyCarrierAdditions`）。
     const carrierAdditions: { owner: string; typeName: string; from: string }[] = [];
     // **一个本仓包里，同一个 `Context` 键同一侧只该有一个契约**（去重键是 `侧|键`，不是 `上游包|键`）。
@@ -497,6 +534,84 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     for (const entry of facts) {
       if (entry.dir === null) continue;
       parsedCache.set(entry.name, await parsePackage(join(upstreamRoot, entry.dir)));
+    }
+    // **位置定义面**：一个上游包一份 `<UI 域>/slots/<上游包名去 scope>.slots.ts`，目录里再出一个
+    // `index.ts`（barrel）。父子边（`children`）写进 `@Slot` 元数据：子位置类只在同承载包内可引，
+    // 跨包的边由渲染器跳过并点名（框架层的位置子表多属上层包，引类会反向依赖上层）。
+    const slotDir = SLOT_DIR;
+    const slotPackagesOfOwner = upstreamsOf(owner).filter((slotDomain) => {
+      if (only !== undefined && !only.has(slotDomain.upstream)) return false;
+      // **`faces` 是覆盖推断的唯一开关**（与契约面同一条）：写了就只产列出来的那些。
+      if (slotDomain.faces !== undefined && !slotDomain.faces.includes("slot-definitions"))
+        return false;
+      // 本次 `--face` 没列位置定义面 → 不产。
+      if (!faceEnabled(onlyFaces, "slot-definitions")) return false;
+      return slotFactsByUpstream.has(slotDomain.upstream);
+    });
+    /** 同承载包里本次生成的位置键 → 文件名（`children` 引子位置类用）。 */
+    const slotFileOfKey = new Map<string, string>();
+    for (const slotDomain of slotPackagesOfOwner) {
+      const slotPackage = slotFactsByUpstream.get(slotDomain.upstream);
+      if (slotPackage === undefined) continue;
+      const fileName = slotFileNameOf(slotPackage.upstream);
+      for (const slot of slotPackage.slots) slotFileOfKey.set(slot.key, fileName);
+    }
+    for (const slotDomain of slotPackagesOfOwner) {
+      const slotPackage = slotFactsByUpstream.get(slotDomain.upstream);
+      if (slotPackage === undefined) continue;
+      if (slotPackage.slots.length === 0 && slotPackage.factories.length === 0) continue;
+      const fileName = slotFileNameOf(slotPackage.upstream);
+      slotFiles.push(fileName);
+      slotArtifacts.push({
+        path: layerDir + "/" + slotDir + "/" + fileName,
+        text: renderSlotDefinitions({
+          upstream: slotPackage.upstream,
+          owner,
+          fileName,
+          files: slotFileOfKey,
+          slots: slotPackage.slots,
+          factories: slotPackage.factories,
+        }),
+      });
+    }
+    if (slotFiles.length > 0) {
+      slotArtifacts.push({
+        path: layerDir + "/" + slotDir + "/index.ts",
+        text: renderSlotIndex(slotFiles),
+      });
+    }
+    // **字典命名空间**：上游 `LocaleNamespaceMap` 的每条 → 一个 `@Locale({ ns })` 的字典类（`src/ui/locales/`）。
+    const localeDir = "src/ui/locales";
+    const localeFiles: string[] = [];
+    const localeArtifacts: ArtifactFile[] = [];
+    const localeDictionaryNames: { file: string; className: string }[] = [];
+    for (const slotDomain of slotPackagesOfOwner) {
+      if (!faceEnabled(onlyFaces, "locale-definitions")) continue;
+      const slotPackage = slotFactsByUpstream.get(slotDomain.upstream);
+      if (slotPackage === undefined || slotPackage.locales.length === 0) continue;
+      // 自动注册清单只列「被转换产物接管的字典」（上游 apply 不再运行、没人替它注册的）：
+      // 仍由上游适配行运行 apply 的包（layout / theme / sidebar-right / locale）自己注册，重复注册会抛。
+      if (CONVERTED_UPSTREAMS.has(slotPackage.upstream))
+        for (const locale of slotPackage.locales)
+          localeDictionaryNames.push({
+            file: slotFileNameOf(slotPackage.upstream).replace(/\.slots\.ts$/u, ".locales.ts"),
+            className: localeClassNameOf(locale.ns),
+          });
+      const fileName = slotFileNameOf(slotPackage.upstream).replace(/\.slots\.ts$/u, ".locales.ts");
+      localeFiles.push(fileName);
+      localeArtifacts.push({
+        path: layerDir + "/" + localeDir + "/" + fileName,
+        text: renderLocaleDefinitions({
+          upstream: slotPackage.upstream,
+          locales: slotPackage.locales,
+        }),
+      });
+    }
+    if (localeFiles.length > 0) {
+      localeArtifacts.push({
+        path: layerDir + "/" + localeDir + "/index.ts",
+        text: renderLocaleIndex(localeFiles, localeDictionaryNames),
+      });
     }
 
     const winnerOf = new Map<string, { upstream: string; typeName: string }>();
@@ -533,6 +648,8 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
         const faces = domainEntry?.faces;
         const face = service.side === "client" ? "contract-client" : "contract";
         if (faces !== undefined && !faces.includes(face)) continue;
+        // 本次 `--face` 没列这个契约面 → 不产。
+        if (!faceEnabled(onlyFaces, face)) continue;
         // **同一个键同一侧只生成一份**：不是赢家就跳过（见上面 `winnerOf`）。
         const winner = winnerOf.get(service.side + "|" + service.key);
         if (winner !== undefined && winner.upstream !== entry.name) {
@@ -756,7 +873,10 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       }
       // E：上游事件（`interface Events` 的投影）。**上游的事件也是上游面**，所以生成；
       // 我们自己加的事件走 `_internal/events.ts`。
-      if (parsed !== undefined && domainEntry?.noEvents !== true) {
+      // 事件面与 brand 同属契约面（同一个目录、同一个 index）：`--face` 关掉契约两面就不产。
+      const contractFaceOn =
+        faceEnabled(onlyFaces, "contract") || faceEnabled(onlyFaces, "contract-client");
+      if (parsed !== undefined && domainEntry?.noEvents !== true && contractFaceOn) {
         const events = eventsOf(parsed);
         if (events.length > 0) {
           // **一上游包一文件**：一个 owner 接多个上游包时，合并成一个 `events.ts` 就看不出
@@ -799,6 +919,7 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       // C：brand 的 re-export 单出一份（契约面转出，判据不看是否有人用）。
       // **`noBrand` 的包不出这一份**：本仓已有等价手写替代品，再生成就是同名两个导出（TS2308）。
       if (
+        contractFaceOn &&
         domainEntry?.noBrand !== true &&
         (entry.brandModulePath !== null || entry.brandCastFunctions.length > 0)
       ) {
@@ -813,9 +934,10 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       const endpoints = await endpointOf(entry, upstreamRoot, owner, parsed);
       // **`faces` 不含 `endpoint` 就不产端点**（与契约那一支同一条开关）。
       const endpointFaces = domainEntry?.faces;
-      for (const endpoint of endpointFaces !== undefined && !endpointFaces.includes("endpoint")
-        ? []
-        : (endpoints ?? [])) {
+      const endpointOn =
+        faceEnabled(onlyFaces, "endpoint") &&
+        (endpointFaces === undefined || endpointFaces.includes("endpoint"));
+      for (const endpoint of endpointOn ? (endpoints ?? []) : []) {
         // **文件名用 kebab，组名才用驼峰**（`directoryPicker` 组 → `directory-picker.endpoint.ts`）。
         // 与所有其它产物一致；驼峰文件名会被判成两套命名风格并存。
         const fileName = kebabOf(endpoint.remote.namespace) + ".endpoint.ts";
@@ -857,13 +979,21 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       endpointFiles,
       "endpoint",
     );
+    const slotConflicts = await handwrittenConflicts(
+      repoRoot,
+      layerDir,
+      slotFiles,
+      "slots",
+      slotDir,
+    );
     const conflicts = [
       ...(await handwrittenConflicts(repoRoot, layerDir, contractFiles)),
       ...endpointConflicts,
+      ...slotConflicts,
     ];
     if (conflicts.length > 0 && write) {
       throw new Error(
-        `${layerDir}/src/{contract,endpoint}/ 里有手写的契约文件（不在本次生成清单里）：\n` +
+        `${layerDir}/src/{contract,endpoint,slots}/ 里有手写的契约文件（不在本次生成清单里）：\n` +
           conflicts.map((name) => "  " + name).join("\n") +
           "\n三种处置：① 搬进 _internal/（手写契约的唯一的家）；" +
           "② 它对应的上游包没进分域映射（补 DOMAINS）；③ 它该由生成器接管（删手写的）。",
@@ -878,7 +1008,13 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     // 去「捞」它们。捞等于把上一版产物当事实源——散落的手写模块该搬进 `_internal/`（并在那个 `index.ts` 里
     // 写清它为什么不能生成），生成器就只需看目录问一句「有没有 `_internal/index.ts`」：两端同一套规则。
     const contractIndexRelative = layerDir + "/" + contractDir + "/index.ts";
-    if (ordered.length > 0 || (await hasInternalIndex(repoRoot, layerDir, "contract"))) {
+    // 本次不产契约面时**不重写 index**（否则会把别的面生成过的转出抹成只剩 `_internal`）。
+    const contractFaceOn =
+      faceEnabled(onlyFaces, "contract") || faceEnabled(onlyFaces, "contract-client");
+    if (
+      contractFaceOn &&
+      (ordered.length > 0 || (await hasInternalIndex(repoRoot, layerDir, "contract")))
+    ) {
       // **保留已有的 G11 补全行**：那是别包的契约要用、由「别的包」那次生成写进来的；
       // 承载者自己的重生成会重建整个 `index.ts`，不保留就会把别人的出口**抹掉**
       // （实测 `dsh-sandbox` 的 `SandboxMode`：per-owner 跑一轮只要 sandbox 排在后面就丢）。
@@ -898,10 +1034,33 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       }
       // **契约面不转出上游类型**（见 `renderTypeReexports`）：只有 brand 走 `*.brand.ts`。
       const reexportLines = renderTypeReexports();
+      const baseIndex = renderIndex(
+        ordered,
+        await hasInternalIndex(repoRoot, layerDir, "contract"),
+      );
+      // 只开契约的一面时，把**另一面**的转出行从现有 index 保留下来：否则 `--face contract` 落盘
+      // 会把 client 契约的转出抹掉（index 只列本次产出的文件）。
+      const otherFaceLines: string[] = [];
+      if (!(faceEnabled(onlyFaces, "contract") && faceEnabled(onlyFaces, "contract-client"))) {
+        const existingIndex = await readFile(join(repoRoot, contractIndexRelative), "utf8").catch(
+          () => undefined,
+        );
+        if (existingIndex !== undefined) {
+          for (const line of existingIndex.split("\n")) {
+            if (!/^export \* (?:as \w+ )?from "\.\/.+";$/u.test(line)) continue;
+            const fromClient = line.includes(".contract.client.ts");
+            // 属于本次开启面的行由本次产出决定；只保留未开启面的行。
+            if (fromClient === faceEnabled(onlyFaces, "contract-client")) continue;
+            if (baseIndex.includes(line)) continue;
+            otherFaceLines.push(line);
+          }
+        }
+      }
       files.push({
         path: contractIndexRelative,
         text:
-          renderIndex(ordered, await hasInternalIndex(repoRoot, layerDir, "contract")) +
+          baseIndex +
+          (otherFaceLines.length === 0 ? "" : otherFaceLines.join("\n") + "\n") +
           (reexportLines.length === 0 ? "" : "\n" + reexportLines.join("\n") + "\n") +
           (preserved.length === 0 ? "" : "\n" + preserved.join("\n") + "\n"),
       });
@@ -909,7 +1068,7 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
     // **端点面同一条规则**：手写端点物住 `src/endpoint/_internal/`，有就转出；没有就只列生成物。
     const endpointIndexRelative = layerDir + "/src/endpoint/index.ts";
     const endpointInternal = await hasInternalIndex(repoRoot, layerDir, "endpoint");
-    if (endpointFiles.length > 0 || endpointInternal) {
+    if (faceEnabled(onlyFaces, "endpoint") && (endpointFiles.length > 0 || endpointInternal)) {
       files.push({
         path: endpointIndexRelative,
         text: renderIndex([...endpointFiles].sort(), endpointInternal),
@@ -944,17 +1103,34 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
       }
     }
     // **过期生成物报告**：有 @generated 头注、但本次不再产出——删它零风险。
-    const stale = await staleArtifacts(repoRoot, layerDir, {
-      contract: contractFiles,
-      endpoint: endpointFiles,
-    });
+    const stale = await staleArtifacts(
+      repoRoot,
+      layerDir,
+      {
+        contract: contractFiles,
+        endpoint: endpointFiles,
+        slots: slotFiles,
+      },
+      { slots: slotDir },
+      onlyFaces,
+    );
     for (const path of stale) staleReport.push(path);
     // **产物闸**：每条上游 `import type` 都要在它的说明符上真的取得到。判据不看它是从哪条路径写进来的，
     // 只看**写出去的是什么**（与 G9 同一条原则，但 G9 只查「包声明了没有」，这里查「名字拿得到没有」）。
+    // **位置定义面同样过闸**：owner 的说明符按出处选（`/client` 未转出就走 `src` 路径、跨包就用那个包），
+    // 闸能过就说明每条 `import type` 在上游真的取得到。
+    files.push(...slotArtifacts);
+    files.push(...localeArtifacts);
     unresolvableImports.push(...(await unresolvableUpstreamImportsOf(files, upstreamRoot)));
     // **第二道门**：说明符本身要解析得到（TS2307 与 TS2305 是两件事，前一道抓不到前一道）。
     unresolvableImports.push(...(await unresolvableUpstreamSpecifiersOf(files, upstreamRoot)));
     files.sort((left, right) => left.path.localeCompare(right.path));
+    // **生成物一律过格式化器**（oxfmt，与手写代码同一套格式）：产物写出去就是格式化后的样子。
+    const formattedFiles: ArtifactFile[] = [];
+    for (const file of files)
+      formattedFiles.push({ path: file.path, text: await formatGenerated(file.path, file.text) });
+    files.length = 0;
+    files.push(...formattedFiles);
     if (write) {
       for (const file of files) {
         await mkdir(dirname(join(repoRoot, file.path)), { recursive: true });
@@ -1062,25 +1238,43 @@ export async function hasInternalIndex(
 async function staleArtifacts(
   repoRoot: string,
   layerDir: string,
-  generated: Readonly<Record<"contract" | "endpoint", readonly string[]>>,
+  generated: Readonly<Record<"contract" | "endpoint" | "slots", readonly string[]>>,
+  dirs: Partial<Record<"contract" | "endpoint" | "slots", string>> = {},
+  faces?: readonly Face[],
 ): Promise<string[]> {
   const stale: string[] = [];
-  for (const face of ["contract", "endpoint"] as const) {
-    const dir = join(repoRoot, layerDir, "src", face);
+  for (const face of ["contract", "endpoint", "slots"] as const) {
+    // 本次不产这个面 → 它的目录一条都不算过期（`--face` 筛出来的那次运行不该报别人的孤儿）。
+    const enabled =
+      face === "slots"
+        ? faceEnabled(faces, "slot-definitions")
+        : face === "contract"
+          ? faceEnabled(faces, "contract") || faceEnabled(faces, "contract-client")
+          : faceEnabled(faces, "endpoint");
+    if (!enabled) continue;
+    // 位置定义面不落在 `src/<面>`，目录由 `slotDirOf(owner)` 定；另外两面固定 `src/<面>`。
+    const relativeDir = dirs[face] ?? "src/" + face;
+    const dir = join(repoRoot, layerDir, relativeDir);
     const expected = new Set(generated[face]);
     for (const name of await readdir(dir).catch(() => [] as string[])) {
       if (!name.endsWith(".ts") || name === "index.ts") continue;
       if (expected.has(name)) continue;
+      // 契约目录里 host / client 两面分开筛：只开了一面时别把另一面的文件报成过期。
+      if (face === "contract") {
+        if (name.endsWith(".contract.client.ts") && !faceEnabled(faces, "contract-client"))
+          continue;
+        if (name.endsWith(".contract.ts") && !faceEnabled(faces, "contract")) continue;
+      }
       const text = await readFile(join(dir, name), "utf8").catch(() => "");
       // **只认带 @generated 头注的**：手写文件不在此列（那是另一种孤儿，要人判）。
       if (!text.includes("@generated by @local/contract-generator")) continue;
-      stale.push(layerDir + "/src/" + face + "/" + name);
+      stale.push(layerDir + "/" + relativeDir + "/" + name);
     }
   }
   return stale.sort();
 }
 /**
- * 检查目标目录里有没有**不在生成清单里的手写契约**（`*.contract.ts`）。
+ * 检查目标目录里有没有**不在生成清单里的手写契约**（`*.<面>.ts`，面 = contract / endpoint / slots）。
  *
  * **绝不静默覆盖**：手写的 `*.contract.ts` 与生成的同名文件撞上就是毁数据。三种正确处置：
  * ① 搬进 `_internal/`（手写契约的唯一的家）；② 它对应的上游包没进分域映射（补映射）；
@@ -1088,35 +1282,38 @@ async function staleArtifacts(
  * @param repoRoot - 仓库根。
  * @param layerDir - 本仓包目录（`packages/agent/dsh-shell`）。
  * @param generated - 本次要生成的文件名（不含目录）。
+ * @param face - 哪一面（决定目录 `src/<面>/` 与文件名后缀 `.<面>.ts`）。
  * @returns 冲突的手写文件名（排序）。
  */
 export async function handwrittenConflicts(
   repoRoot: string,
   layerDir: string,
   generated: readonly string[],
-  face: "contract" | "endpoint" = "contract",
+  face: "contract" | "endpoint" | "slots" = "contract",
+  dir: string = "src/" + face,
 ): Promise<string[]> {
   // **本轮不产这个面（清单为空）→ 一条都不算孤儿**：只迁移契约面时，`src/endpoint/` 下那些手写端点
   // 文件既不该搬 `_internal/`（它们属于端点面），也不缺映射，更不该删（这一轮根本不做端点面）。
   // 判据放在函数里而不是调用点：调用点有两个面，漏一处就又挡住写盘（债 20261207 就是这个坑）。
   if (generated.length === 0) return [];
-  const dir = join(repoRoot, layerDir, "src", face);
-  const names = await readdir(dir).catch(() => [] as string[]);
+  const targetDir = join(repoRoot, layerDir, dir);
+  const names = await readdir(targetDir).catch(() => [] as string[]);
   const expected = new Set(generated);
   const conflicts: string[] = [];
   for (const name of names) {
     if (!name.endsWith(`.${face}.ts`)) continue;
     // **两个面的判据不同，因为手写物的地位不同**：
-    // - 契约面：手写契约唯一的家是 `_internal/`，所以目录里任何手写 `*.contract.ts` 都是错位的；
+    // - 契约面 / 位置定义面：手写契约唯一的家是 `_internal/`，所以目录里任何手写 `*.contract.ts`
+    //   （或 `*.slots.ts`）都是错位的；
     // - 端点面：**手写端点是常态**（全仓 10 个，`*.endpoint.client.ts` 那些带 `inject(Remote)`，
     //   不能搬进 `_internal/`——那里被端点面 `export *`，宿主半会跟着拖进 client 依赖）。
     //   所以这里只拦**会被覆盖的同名物**（那才是毁数据）。
     if (face === "endpoint" && !expected.has(name)) continue;
-    if (expected.has(name) && face === "contract") continue;
+    if (expected.has(name) && face !== "endpoint") continue;
     // **带 `@generated` 头注的不算手写冲突**：它是我们自己的旧产物（改过命名规则后的孤儿），
     // 归 `staleArtifacts` 报、可安全删。这里要拦的只有**人手写的**——「绝不静默覆盖」说的是它。
     // 不区分这两者，改一次文件名规则就会把所有受影响的包整包挡住（C6 实测：5 个包全红）。
-    const text = await readFile(join(dir, name), "utf8").catch(() => "");
+    const text = await readFile(join(targetDir, name), "utf8").catch(() => "");
     if (text.includes("@generated by @local/contract-generator")) continue;
     conflicts.push(name);
   }
@@ -1814,7 +2011,9 @@ async function entryFileOf(
 ): Promise<string | undefined> {
   const key = subpath === "" ? "." : "./" + subpath;
   const direct: unknown = Reflect.get(exportsTable, key);
-  if (typeof direct === "string") return direct.endsWith(".ts") ? direct : undefined;
+  // **`.tsx` 也算**：owner props 有声明在 `.tsx` 里的（`MarkdownDelegateFenceInfo` 在
+  // `ui-primitives/src/client/markdown/MarkdownDelegate.tsx`），`./src/*` 通配指向它就是那个文件。
+  if (typeof direct === "string") return /\.tsx?$/u.test(direct) ? direct : undefined;
   // **通配键**（`"./src/*": "./src/*"`）：把说明符的子路径代进模板。
   for (const [pattern, value] of Object.entries(exportsTable)) {
     if (typeof value !== "string" || !pattern.includes("*")) continue;
@@ -1822,10 +2021,10 @@ async function entryFileOf(
     if (!key.startsWith(head) || !key.endsWith(tail)) continue;
     const middle = key.slice(head.length, key.length - tail.length);
     const resolved = value.replace("*", middle);
-    if (resolved.endsWith(".ts")) return resolved;
+    if (/\.tsx?$/u.test(resolved)) return resolved;
   }
   // **深路径直读**：`exports` 没写这条、但文件真的在（上游允许 `./src/*` 之外的直连时才会走到）。
-  if (subpath.endsWith(".ts")) {
+  if (/\.tsx?$/u.test(subpath)) {
     const text = await readFile(join(packageDir, subpath), "utf8").catch(() => undefined);
     if (text !== undefined) return subpath;
   }
@@ -2562,6 +2761,32 @@ function brandFileNameOf(facts: UpstreamFacts): string {
   const short = facts.name.replace("@deepseek-ai/", "").replace(/^dsh-/u, "");
   return short + ".brand.ts";
 }
+/**
+ * 位置定义文件的名字（`@deepseek-ai/dsh-client-ui-chat` → `dsh-client-ui-chat.slots.ts`）。
+ *
+ * **不去 `dsh-` 前缀**：与契约/端点面那套 `{短名}` 不同，位置定义文件名要一眼看出上游包是哪个
+ * （`dsh-client-ui-sidebar` 与假设的 `client-ui-sidebar` 不能混）。
+ * @param upstream - 上游包名。
+ * @returns 文件名。
+ */
+function slotFileNameOf(upstream: string): string {
+  return upstream.replace(/^@deepseek-ai\//u, "") + ".slots.ts";
+}
+
+/**
+ * 位置定义的落地目录（相对承载包根）：**承载包根下 `src/ui/slots/`**，所有承载包同一个落点。
+ *
+ * `src/client/slots/` 是机制（`SlotPosition` / `@Slot` 等手写类型面），生成物不进那里；
+ * 承载包原有的 UI 出口（agent 包的 `./ui`、`zephyr-ui` 的 `./client`）负责把它转出去。
+ */
+const SLOT_DIR = "src/ui/slots";
+
+/** 已由转换产物接管的上游包（上游 apply 不再运行：它们的字典要由机制自动注册）。 */
+const CONVERTED_UPSTREAMS: ReadonlySet<string> = new Set([
+  "@deepseek-ai/dsh-client-ui-context-menu",
+  "@deepseek-ai/dsh-client-ui-file-drag",
+  "@deepseek-ai/dsh-client-ui-sidebar-right",
+]);
 
 /**
  * 上游根 → 仓库根（`vendor/deepseek-harness` 往上两级）。
