@@ -142,6 +142,18 @@ function isFaceBarrel(path: string): boolean {
 function isBrowserHalf(path: string): boolean {
   return path.includes("/src/ui/") || path.includes("/src/client/");
 }
+
+/**
+ * 这个包是不是 **UI 包**（包名以 `-ui` 结尾，如 `@morlay/zephyr-ui`）。
+ *
+ * UI 包的包根就是它的浏览器入口：包根转出 `src/ui` 是出口职责，不是「把宿主实现冒名成门面」——
+ * 那条判据防的是宿主依赖被浏览器半顺着包根拖进 bundle，而 `-ui` 包没有宿主面。
+ * @param pkgDir - 包根绝对路径。
+ * @returns 是则为 true。
+ */
+function isUiPackage(pkgDir: string): boolean {
+  return packageNameOf(pkgDir).endsWith("-ui");
+}
 /**
  * 这个文件在**测试装配面**里（`src/testing/**`）。
  *
@@ -328,6 +340,8 @@ export default {
           const there = resolvedFaceOf(context.filename, specifier);
           // 同面（含 root→root）→ 绿。
           if (here.face === there) return;
+          // UI 包（包名以 `-ui` 结尾）的包根转出自己的 `src/ui`：包根本来就是浏览器入口。
+          if (here.face === "root" && there === "ui" && isUiPackage(here.pkgDir)) return;
           context.report({
             node,
             message:

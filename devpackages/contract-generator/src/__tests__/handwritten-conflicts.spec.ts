@@ -69,4 +69,29 @@ describe("手写冲突闸：按面判", () => {
       ]);
     });
   });
+
+  test("位置定义面：目录由调用方给（`src/ui/slots`），只放生成物、手写 `*.slots.ts` 同一条判据", async () => {
+    await withHandwritten({ "ui/slots": ["orphan.slots.ts"] }, async (root) => {
+      expect(
+        await handwrittenConflicts(root, LAYER, ["probe.slots.ts"], "slots", "src/ui/slots"),
+      ).toEqual(["orphan.slots.ts"]);
+    });
+  });
+
+  test("位置定义面：zephyr-ui 的 `src/client/slots/definitions` 同样按传入目录判", async () => {
+    await withHandwritten(
+      { "client/slots/definitions": ["orphan.slots.ts"] },
+      async (root) => {
+        expect(
+          await handwrittenConflicts(
+            root,
+            LAYER,
+            ["probe.slots.ts"],
+            "slots",
+            "src/client/slots/definitions",
+          ),
+        ).toEqual(["orphan.slots.ts"]);
+      },
+    );
+  });
 });

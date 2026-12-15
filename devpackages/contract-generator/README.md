@@ -1,6 +1,6 @@
 # @local/contract-generator
 
-把上游的**服务面**投影成本仓的契约类：`src/contract/**` 由 `contextServices` 生成，`src/endpoint/**` 由 `hasRemoteFace` 生成。
+把上游的**服务面**投影成本仓的契约类：`src/contract/**` 由 `contextServices` 生成，`src/endpoint/**` 由 `hasRemoteFace` 生成，`src/ui/slots/**` 与 `src/ui/locales/**` 由 `SlotMap` / `LocaleNamespaceMap` 生成；`--convert` 把上游 client 入口拆成我们的形状（行为类 + `@Seat` 座位 + 贡献类，产物作迁移参考；落盘的实现是手写的 `src/ui/context-menus.ts` / `file-drag.ts`）。
 
 ## 与 `@local/typert-generator` 的边界
 
@@ -35,7 +35,15 @@ pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness
 
 # 落盘（幂等：连跑两次，第二次无 diff）
 pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --write
+
+# 只产部分面（可重复、可逗号分隔；面清单见 src/faces.ts）
+pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --write --face contract,contract-client --face slot-definitions
+
+# 转换上游 client 入口（产物 *.converted.ts，缺省只打印文本）
+pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness --convert @deepseek-ai/dsh-client-ui-file-drag --write --out .scratch/converted
 ```
+
+参数解析在 `src/args.ts`，面清单在 `src/faces.ts`；`cli.ts` 只负责按参数调度入口。
 
 镜像过期时生成器**直接报错**（「声明树比上游源码旧」），不会按旧声明静默投影：先跑 `just dts` 再生成。
 漏了第 0 步的症状是**契约面与端点面不同版**——端点走 typert 产物（新的），契约走镜像（旧的），表现为「上游新增的 `@Remote` 方法只有端点有」。

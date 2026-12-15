@@ -2,7 +2,11 @@
 
 import type { OxlintConfig } from "oxlint";
 
+/** zephyr-types 插件的路径（配置里引用它时只写这一处）。 */
+export const ZEPHYR_TYPES_PLUGIN = "./devpackages/devkit/src/lint/zephyr-types.ts";
+
 const typescript: OxlintConfig = {
+  jsPlugins: [ZEPHYR_TYPES_PLUGIN],
   rules: {
     // 若干处全是**别人的名字**（平台/上游约定，改不了）：`__DSH_STORAGE__`（桌面 preload 桥）、
     // `_undo`/`_redo`（上游 dockkit 公开面）、`_balanced`（micromark token 字段）、
@@ -89,6 +93,17 @@ const typescript: OxlintConfig = {
       // 下住的都是契约投影（生成的 + 还没迁移的手写），两者口径一致——都是上游声明的投影。
       files: ["**/src/contract/**/*.ts", "**/src/endpoint/**/*.ts"],
       rules: { "typescript/no-redundant-type-constituents": "off" },
+    },
+    {
+      // **往别人的接口里合并成员一律不许**（`zephyr-types` 插件，见 `../zephyr-types.ts`）：
+      // `declare module "<包>"` 加进去的成员在被合并的那一份里看不见，上游加 / 删成员时它不会红。
+      // 作用域是全仓 `packages/**` 与 `apps/**`：这条与「面」无关——框架层、能力层、扩展层、
+      // bundle 层、装配层都可能往别人的接口里合并成员。
+      // **测试不留豁免**：测试里合并 cordis 的事件表（`declare module …/events.ts` + `interface Events`）
+      // 同样是往别人的接口里合并成员——需要哪条事件，就在用例自己的文件里显式声明。
+      // 例外只有通配模块声明（`declare module "*.css"` 这类），由规则自己判。
+      files: ["packages/**", "apps/**"],
+      rules: { "zephyr-types/no-module-augmentation": "error" },
     },
   ],
 };
