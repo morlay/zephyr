@@ -9,8 +9,7 @@ import { ShortcutPersistence } from "@deepseek-ai/dsh-client-shortcuts/protocol"
 import type {
   ShortcutConfigSnapshot,
   ShortcutPlatform,
-  ShortcutRevision,
-} from "@deepseek-ai/dsh-client-shortcuts/protocol";
+  ShortcutRevision } from "@deepseek-ai/dsh-client-shortcuts/protocol";
 import { DESKTOP_IPC } from "./ipc.ts";
 import { senderIdOf } from "./ipc-owner.ts";
 import type { ElectronLike } from "./electron-like.ts";
@@ -114,8 +113,7 @@ export function installShortcuts(options: ShortcutsHostOptions): ShortcutsHost {
   const persistence = new ShortcutPersistence(
     {
       read: () => readFile(file, "utf8").catch(() => null),
-      write: (raw) => writeFile(file, raw, "utf8"),
-    },
+      write: (raw) => writeFile(file, raw, "utf8") },
     "desktop",
     shortcutPlatformOf(options.platform ?? process.platform),
     true,
@@ -150,8 +148,7 @@ export function installShortcuts(options: ShortcutsHostOptions): ShortcutsHost {
   });
 
   return {
-    dispose: () => persistence.dispose(),
-  };
+    dispose: () => persistence.dispose() };
 }
 
 /**
