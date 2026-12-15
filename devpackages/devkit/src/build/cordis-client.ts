@@ -255,9 +255,15 @@ export async function bundleClientLibrary(options: {
     input: options.entry,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     platform: "browser",
-    // 相对路径（含样式、资产、包内模块）照常处理；**裸说明符全部外置**——样式说明符例外（它们内联）。
+    // 相对路径（含样式、资产、包内模块）照常处理；**裸说明符外置**——例外是「源码子路径」
+    // （`<pkg>/src/...`：样式与内联模块，如上游平台包的 `src/client/X.module.css`）与样式说明符：
+    // 它们跟本地源码一样内联（与联邦构建里「`src/*` 不外置」同一规则）。
     external: (id: string) =>
-      !STYLE_SPECIFIER.test(id) && !id.startsWith(".") && !id.startsWith("/") && !id.startsWith("\0"),
+      !STYLE_SPECIFIER.test(id) &&
+      !SOURCE_FILE_PATTERN.test(id) &&
+      !id.startsWith(".") &&
+      !id.startsWith("/") &&
+      !id.startsWith("\0"),
     // 库产物保留导出面：消费方按名字取用，不能按"有没有被用到"摇掉。
     treeshake: false,
     // 样式与资产照旧内联成"模块执行即注入 + 导出 class 映射"：rolldown 不再支持把 CSS 当资源打包，
@@ -308,6 +314,10 @@ const BASELINE: string[] = [
 // 样式说明符：由样式插件（`./css.ts` 的 `dsh-css-modules-inline` / `dsh-css-text-inline`）解析并内联，
 // 不进模块表、也不是外部依赖——平台包里的 `src/.../X.module.css` 同样走这条链。
 const STYLE_SPECIFIER = /\.css(?:\?inline)?$/u;
+
+// 源码子路径（`<pkg>/src/...`，任何包）：不上模块表、也不外置——内联（与联邦构建的「`src/*` 不外置」同一规则）。
+// 与 `SOURCE_SUBPATH`（cordis 折叠）不是一回事：那条只认 cordis 并按包名折叠，这条是「源码路径内联」。
+const SOURCE_FILE_PATTERN = /^(?:@[^/]+\/)?[^/]+\/src\//u;
 
 // baseline 模块的**子路径**（自身不是 baseline 键的才算）：模块表应答不了，内联又会和第二份身份打架。
 function platformSubpathOf(id: string): string | undefined {
