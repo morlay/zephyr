@@ -25,8 +25,6 @@ const UPSTREAM_CLIENT_SERVICES = [
   "sidebarRightTabs",
   // `ui-renderer` 的槽注册表：`super(ctx, "slots")`（`client/registry.ts`）。
   "slots",
-  // 我们的插槽机制面：`@morlay/zephyr-ui` 的 `provideUi()` 里 `SlotRegistrarDefault`（契约名 `zephyr-slot-registrar`）。
-  "zephyr-slot-registrar",
 ];
 
 /**
