@@ -8,20 +8,26 @@
 // 这一条盯的是「我们**没有** provide、由上游注册表持有的字典也必须走」。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { Locale } from "@morlay/zephyr-app/ui";
+
 import { LOCALE_NS } from "../locales.ts";
 import { SessionModeLocales } from "../session-mode-locales.contribution.ts";
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 /** 在场字典：namespace → 已注册的 locale（上游的 ns map 建了就不删，摘空之后仍以空集合在场）。 */
 const dicts = new Map<string, Set<string>>();
 
 /**
- * 上游 `locale` 的替身：`register(ns, dicts)` 同语义（重复抛、返回摘除 disposer）。
+ * 上游 `locale` 的替身：`register(ns, dicts)` 与 `register(ns, locale, dict)` 同语义（重复抛、返回摘除 disposer）。
  *
  * `bind` / `getSnapshot` / `subscribe` 只被渲染期用到，装配期给同形占位即可。
  */
 const localeStub = {
-  register: (ns: string, entries: Readonly<Record<string, unknown>>): (() => void) => {
+  register: (
+    ns: string,
+    entriesOrLocale: Readonly<Record<string, unknown>> | string,
+    dict?: Readonly<Record<string, string>>,
+  ): (() => void) => {
+    const entries = typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
     const locales = dicts.get(ns) ?? new Set<string>();
     dicts.set(ns, locales);
     for (const locale of Object.keys(entries)) {

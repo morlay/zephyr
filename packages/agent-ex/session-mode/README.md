@@ -6,7 +6,7 @@
 ## 安装
 
 1. `pnpm add @morlay/session-mode`。
-2. 浏览器半要 `react`、`zod` 与 `@deepseek-ai/dsh-client-ui-slots`；两端共用的形状从 `./endpoint` 取。
+2. 浏览器半要 `react`、`zod`；UI 机制与契约从 `@morlay/zephyr-ui` 取，两端共用的形状从 `./endpoint` 取。
 
 ## 快速上手
 

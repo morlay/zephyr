@@ -9,7 +9,6 @@ export {
   type ConversationManagerRow,
   type ConversationManagerRowsPage,
 } from "./conversation-manager/conversation-manager.controller.ts";
-export { ConversationManagerPageSlot } from "./conversation-manager/conversation-manager-page.slot.ts";
 export {
   ConversationManagerPageView,
   ConversationManagerPanellistContribution,

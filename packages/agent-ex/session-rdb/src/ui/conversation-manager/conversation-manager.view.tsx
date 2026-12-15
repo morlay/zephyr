@@ -1,24 +1,26 @@
-// 对话管理页的视图与 nav 图标：位置由 `extends` 决定，视图只写 `render()`。
+// 对话管理页的视图与 nav 图标：座位声明占哪个位置，视图只写 `renderSeat()`。
 //
 // 字典由 `ConversationManagerLocales` 注册（同一 namespace 二次注册会抛），这里只读它绑定的翻译座。
 import type { ReactNode } from "react";
 import { IconArchiveOutlineRegular } from "@morlay/zephyr-ui";
+import { Seat, SlotSeat } from "@morlay/zephyr-ui/contract";
+import { MainSlot } from "@morlay/zephyr-ui/ui";
+import { SidebarPanellistSlot } from "@morlay/dsh-conversation/ui";
 import { inject } from "@morlay/zephyr";
-import { Slot, SlotContribution, SlotView } from "@morlay/zephyr-app/ui";
+
 import { ConversationManagerLocales } from "./conversation-manager-locales.contribution.ts";
 import { ConversationManagerController } from "./conversation-manager.controller.ts";
 import { ConversationManagerPage } from "./conversation-manager-page.tsx";
-import { ConversationManagerPageSlot } from "./conversation-manager-page.slot.ts";
 import { PANEL_ID, PANEL_ORDER } from "./locales.ts";
 
 /** 页面视图：读装配进来的控制器，渲染页面本体。 */
-@SlotView()
-export class ConversationManagerPageView extends ConversationManagerPageSlot {
+@Seat(MainSlot, { entry: { entry: "conversations" } })
+export class ConversationManagerPageView extends SlotSeat<typeof MainSlot> {
   private readonly locales = inject(ConversationManagerLocales);
 
   private readonly controller = inject(ConversationManagerController);
 
-  render(): ReactNode {
+  override renderSeat(): ReactNode {
     return <ConversationManagerPage t={this.locales.t()} {...this.controller.face} />;
   }
 }
@@ -29,19 +31,15 @@ function ConversationManagerIcon({ size }: { size?: number }): ReactNode {
 }
 
 // nav 行：与主面板用同一个 id 成对注册（点击 nav 行时 layout 校验 main 里已有该 id）。
-@Slot({})
-export class ConversationManagerPanellistContribution extends SlotContribution {
+@Seat(SidebarPanellistSlot, { entry: { id: PANEL_ID, order: PANEL_ORDER } })
+export class ConversationManagerPanellistContribution extends SlotSeat<typeof SidebarPanellistSlot> {
   private readonly locales = inject(ConversationManagerLocales);
 
-  slotRegistrations() {
-    const t = this.locales.t();
-    return [
-      {
-        at: "sidebar.panellist" as const,
-        options: { id: PANEL_ID, order: PANEL_ORDER, label: () => t("panel") },
-        component: ConversationManagerIcon,
-        inject: true,
-      },
-    ];
+  protected override seatComponent() {
+    return ConversationManagerIcon;
+  }
+
+  protected override seatEntry() {
+    return { id: PANEL_ID, order: PANEL_ORDER, label: () => this.locales.t()("panel") };
   }
 }

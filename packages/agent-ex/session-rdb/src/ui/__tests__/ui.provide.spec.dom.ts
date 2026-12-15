@@ -1,16 +1,18 @@
 // 装配面守护：浏览器半的装配函数装出两件事——两条 chat-node 渲染注册到 `conversation.chat.node`，
 // 管理页的 main 面板与 nav 行按同一个 id 成对注册。
 //
-// 只装本面 + 最小的槽位宿主（`provideRenderer`），不引上游 client 行：那批产物是浏览器模块工厂，
+// 只装本面 + 最小的槽位宿主（`provideUi`），不引上游 client 行：那批产物是浏览器模块工厂，
 // node 侧加载不了。
 import type { ReactNode } from "react";
-import { bootstrapApplication } from "@morlay/zephyr";
-import { provideClientRemoteGroups, provideRenderer, Slots } from "@morlay/zephyr-app/ui";
+import { bootstrapApplication, without } from "@morlay/zephyr";
+import { ConfigFormsInMemory, provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { Locale, RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { provideBetterSessionUi } from "../better-session.provide.ts";
+import { LayoutDefault, LocaleDefault, provideUi } from "@morlay/zephyr-ui/ui";
+import { Slots, Locale } from "@morlay/zephyr-ui/contract";
 
 // 客户端行 `onInit` 会 `$mount` 本组的 descriptor。这一格**照上游 registry 的语义记账**：
 // 同一个 `package` 注册两次直接抛（`typert: Remote package "X" is already registered`）——
@@ -57,7 +59,13 @@ const workspaceStub = {
 const registered: string[] = [];
 const dicts = new Map<string, Set<string>>();
 const localeStub = {
-  register: (ns: string, entries: Readonly<Record<string, unknown>>) => {
+  // 两档都要：`register(ns, dicts)` 与单语言的 `register(ns, locale, dict)`（上游 `client/locale/src/client/index.ts:404-441`）。
+  register: (
+    ns: string,
+    entriesOrLocale: Readonly<Record<string, unknown>> | string,
+    dict?: Readonly<Record<string, string>>,
+  ) => {
+    const entries = typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
     const locales = dicts.get(ns) ?? new Set<string>();
     dicts.set(ns, locales);
     for (const locale of Object.keys(entries)) {
@@ -139,7 +147,8 @@ describe("浏览器半的装配面", () => {
     const app = await bootstrapApplication({
       providers: [
         ...provideClientRemoteGroups(),
-        ...provideRenderer(),
+        ...provideUi(without(LocaleDefault), without(LayoutDefault)),
+        ConfigFormsInMemory,
         { provide: RemoteClient, useValue: remoteStub },
         // 转发走 `transport`（我们的组不注册进上游 `remote`）；这里的调用面与上面同形。
         { provide: RemoteTransport, useValue: remoteStub },
@@ -179,11 +188,17 @@ describe("浏览器半的装配面", () => {
       // 每个字典 namespace 只注册一次：上游对同一 namespace + locale 二次注册会抛。
       // 这里是**第二个 i18n namespace**（页面文案 / 消息动作行文案各一份），不是新增 slot 注册：
       // 上面 chat-node 的两条 keyed 注册数与 main / sidebar.panellist 的成对注册都没变。
-      expect(registered).toEqual(["conversationManager", "sessionEditor"]);
+      // 每份字典两个 locale 各一次 `register`（单语言那一档），按 namespace 归并就是两个。
+      // 机制行（主题 / 右键菜单 / 文件拖拽 / 右栏）也各注册一份字典 ns；本包的两个 ns 必须在。
+      expect([...new Set(registered)]).toEqual(
+        expect.arrayContaining(["conversationManager", "sessionEditor"]),
+      );
       // 两个组各挂一份 contribution、各占一个键：写成同一个 npm 包名时，上游 registry 在第二行就抛
       // （`typert: Remote package "@morlay/session-rdb" is already registered`）。
       expect([...mountedPackages].sort()).toEqual(["sessionAdmin", "sessionEdit"]);
-      expect(liveDictionaries()).toEqual({
+      // 机制行（主题 / 右键菜单 / 文件拖拽 / 右栏）的字典由 `LocaleRegistrar` 按生成物清单自动注册，
+      // 所以这里只钉本包那两格（各自两档），不列机制的 ns。
+      expect(liveDictionaries()).toMatchObject({
         conversationManager: ["en", "zh"],
         sessionEditor: ["en", "zh"],
       });
@@ -192,7 +207,14 @@ describe("浏览器半的装配面", () => {
     }
     // ② 卸载归零：行没了，它注册进上游 `locale` 的字典也必须走——留一份就会在重装本面时撞单占规则
     // （`locale namespace "conversationManager" already has locale "zh"`）。
-    expect(liveDictionaries()).toEqual({ conversationManager: [], sessionEditor: [] });
+    // 所有命名空间（本包 + 机制行）的 locale 都摘空：留一份重装本面时就撞单占规则。
+    expect(
+      Object.values(liveDictionaries()).every((locales) => locales.length === 0),
+      "卸载归零：每个命名空间的 locale 都已摘空",
+    ).toBe(true);
+    expect(Object.keys(liveDictionaries())).toEqual(
+      expect.arrayContaining(["conversationManager", "sessionEditor"]),
+    );
     // 卸载归零：`$mount` 的 disposer 必须真的撤掉键，否则重装本面时第二行照样撞。
     expect([...mountedPackages], "卸载后不许留挂载键").toEqual([]);
   });

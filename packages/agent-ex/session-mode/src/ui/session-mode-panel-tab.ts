@@ -3,9 +3,12 @@
 //
 // 两段式是上游的固定形状：类型（这里是） + 正文（`SessionModePanelView`），两者用同一个 `id`/key 配对。
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
-import { SidebarRightTabs } from "@morlay/zephyr-app/ui";
-import { PANEL_ID } from "./session-mode-slots.ts";
+
 import { SessionModeLocales } from "./session-mode-locales.contribution.ts";
+import { SidebarRightTabs } from "@morlay/zephyr-ui/contract";
+
+/** 右栏面板那一页的 id：tab 的 `id` / `kind` 与 `sidebar.right.pane.tab` 的条目身份同一个值（包名是天然的唯一值）。 */
+export const PANEL_ID = "@morlay/session-mode";
 
 /** 右栏里那一页的 tab 类型。 */
 @Injectable()

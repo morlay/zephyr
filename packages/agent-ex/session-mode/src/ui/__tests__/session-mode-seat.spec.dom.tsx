@@ -1,6 +1,7 @@
 // composer 里的模式 chip：点开是模式清单，选中后走一次切换；开过 turn 的会话只读。
 // 只读态与当前选中都读**会话投影**（`sessionModeEditable` / `sessionMode`），与宿主拒绝切换读同一份事实。
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { zh } from "../locales.ts";
 import { SessionModeSeatView } from "../session-mode-seat.view.tsx";
@@ -22,19 +23,22 @@ const ROSTER = {
     { id: "chat", name: "对话模式", description: "只做对话。" },
   ],
 };
+/** 座位收到的平铺 props 里本用例只给 owner 那两格；其余席位由渲染器给。 */
+type SeatFace = { renderSeat(props: unknown): ReactNode };
 /** 装配一个 chip 容器：store 与字典都换成替身（装配里那两样由装配提供）。 */
 function seatView(options: {
   readonly store: unknown;
   readonly props?: Record<string, unknown>;
-}): SessionModeSeatView {
+}): { render(): ReactNode } {
   const view = new SessionModeSeatView();
   Object.defineProperty(view, "store", { value: options.store });
   Object.defineProperty(view, "locales", {
     value: { t: () => (key: keyof typeof zh) => zh[key] },
   });
-  // `viewProps` 在基类上是 protected：与上面两处注入一样按字段写进去，不做类型断言。
-  Object.defineProperty(view, "viewProps", { value: options.props ?? {} });
-  return view;
+  // 座位按渲染器给的平铺 props 渲染（`renderSeat` 收的位置 props 比本用例给的两格宽）。
+  const face: SeatFace = view;
+  const props = options.props ?? {};
+  return { render: () => face.renderSeat(props) };
 }
 describe("composer 的模式 chip", () => {
   test("清单读到之前不渲染", () => {

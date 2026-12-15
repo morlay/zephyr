@@ -12,7 +12,7 @@ import {
   Row,
   Tooltip,
 } from "@morlay/zephyr-ui";
-import type { InjectFace } from "@morlay/zephyr-ui";
+import type { InjectFace } from "@morlay/zephyr-ui/contract";
 import { memo, useState } from "react";
 import type { ReactNode } from "react";
 import { Feedback } from "../shared/feedback.tsx";

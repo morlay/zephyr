@@ -9,7 +9,7 @@
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import type { App } from "@morlay/zephyr";
-import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { clientWithTransport } from "@morlay/zephyr-app/testing";
 import { recordView } from "../../data/record.ts";
@@ -19,6 +19,7 @@ import { SessionEditEndpointClient } from "../../ui/session-edit.endpoint.client
 import { NS, zh } from "../../ui/session-editor/locales.ts";
 import type { SessionEditorKey } from "../../ui/session-editor/locales.ts";
 import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 /**
  * 上游 composer 面的替身：记录「撤回回填的草稿」与「窗口重建」，让本包自己的那两步可断言。

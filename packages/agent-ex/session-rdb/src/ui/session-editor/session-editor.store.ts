@@ -20,7 +20,7 @@ import {
   UiWorkspace,
 } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { Locale, RemoteClient } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
 import { toPromptParts } from "@morlay/session-rdb/endpoint";
@@ -32,6 +32,7 @@ import {
 } from "@deepseek-ai/dsh-client-ui-conversation/src/client/stores.ts";
 import { NS, type SessionEditorTranslate } from "./locales.ts";
 import { recordView } from "../shape.ts";
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 // 日志里的图片引用（`{type:"image", attachment}`）与读回面要的引用同形：按字段收窄，不做断言。
 // 图片 id 是内容寻址的 `sha256:<hex>`，媒体类型只认 wire 接受的四种——其它一律当「放不回去」。

@@ -3,8 +3,9 @@
 // 分叉不在这个字典里：它的入口在回合末尾（上游 `TurnTailNodeView` 的 `onBranch`），文案归上游 `chat` 命名空间。
 //
 // 与「对话管理」页面的字典分开：那个是页面文案，这些是聊天消息行上的动作文案，读者与生命周期都不同。
-import { inject, type Context } from "@morlay/zephyr";
-import { Locale, Slot, SlotContribution } from "@morlay/zephyr-app/ui";
+import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
+
+import { Locale } from "@morlay/zephyr-ui/contract";
 
 // 本包消息动作字典的 namespace。
 export const NS = "sessionEditor";
@@ -30,14 +31,6 @@ export const zh = {
 
 // 消息动作字典的 key 集合。
 export type SessionEditorKey = keyof typeof zh;
-
-// 字典注册进上游注册表，命名空间也要在上游的类型表里（`register` / `bind` 都按它取键）。
-declare module "@deepseek-ai/dsh-client-ui-slots/client" {
-  interface LocaleNamespaceMap {
-    // 会话编辑器的动作面文案。
-    sessionEditor: SessionEditorKey;
-  }
-}
 
 // 英文对照表。
 export const en = {
@@ -72,15 +65,13 @@ export type SessionEditorTranslate = (
  * 本包消息动作字典的**唯一注册处**：上游 `locale.register` 对同一 namespace + locale 二次注册会抛，
  * 所以消息行只经这里 `bind`。
  */
-@Slot({})
-export class SessionEditorLocales extends SlotContribution {
+@Injectable()
+export class SessionEditorLocales implements OnInit {
   private readonly locale = inject(Locale);
 
-  override onInit(ctx: Context): void {
-    // 字典注册在**上游**的注册表里：本行卸载时它不会自己走，必须记进基类的回滚（`own`）。
-    this.own(this.locale.register(NS, { zh, en }));
-    // 基类要从**本行 ctx 的属性读**拿槽注册面（撤销归属靠它），所以 ctx 必须原样转发。
-    super.onInit(ctx);
+  onInit(ctx: Context): void {
+    ctx.effect(() => this.locale.register(NS, "zh", zh), "sessionEditor: locale zh");
+    ctx.effect(() => this.locale.register(NS, "en", en), "sessionEditor: locale en");
   }
 
   /** 本包字典绑定后的翻译座。 */
