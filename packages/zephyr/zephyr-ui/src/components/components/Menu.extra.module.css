@@ -15,3 +15,34 @@
 .dangerRow[data-highlighted] {
   background: var(--dsw-alias-interactive-bg-hover-danger);
 }
+
+/* 行宽吃满面板时算上自己的内边距：上游 `.item` 是 `width: 100%` + `padding: 6px 8px` 且没声明
+   `box-sizing`，默认 content-box 会比面板宽出 16px —— 面板就出现横向滚动条。 */
+.row {
+  box-sizing: border-box;
+}
+
+/* 两行行（名称 + 说明）：上游 `.itemLabel` 是单行设计（`nowrap` + ellipsis），带说明的行把说明折到第二行。
+   双写类名提特异性（0,2,0 > 上游 0,1,0）：注入顺序不保证，靠顺序压不住上游的 `nowrap`。
+   说明必须能折行——否则长说明会把菜单撑出 `max-width: min(360px, …)`、出现横向滚动条。 */
+.stackedLabel.stackedLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.stackedName {
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.stackedDescription {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

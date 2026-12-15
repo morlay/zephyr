@@ -58,17 +58,38 @@ function Demo({
 }
 
 describe("菜单渲染层", () => {
+  test("带 description 的数据行落成两行：名称 + 说明（说明折行、不走上游的单行截断）", () => {
+    render(
+      <Menu
+        open
+        selectedId="coding"
+        items={[
+          {
+            id: "coding",
+            label: "编码模式",
+            description:
+              "功能完整的编码 Agent：文件、Shell、检索、联网等工具常驻，并注入工作区指引。",
+          },
+        ]}
+        anchor={<button type="button">模式</button>}
+      />,
+    );
+    const desc = screen.getByText(/功能完整的编码 Agent/u);
+    const label = desc.parentElement;
+    expect(label?.className).toContain("itemLabel");
+    expect(label?.className).toContain("stackedLabel");
+    expect(label?.textContent).toContain("编码模式");
+    // 说明用两行行的类（折行规则在 `Menu.extra.module.css` 的 `.stackedLabel` / `.stackedDescription`）。
+    expect(desc.className).toContain("stackedDescription");
+  });
+
   test("锚点照常渲染；打开时数据行按顺序落地，带 data-role 与上游类", () => {
     const actions: Actions = { selects: [], closes: [] };
     const { container } = render(<Demo actions={actions} />);
     const anchor = container.querySelector("[data-role='menu-anchor']");
     expect(anchor?.textContent).toBe("更多保存方式");
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((item) => item.textContent?.trim())).toEqual([
-      "保存为默认",
-      "另存为",
-      "删除",
-    ]);
+    expect(items.map((item) => item.textContent?.trim())).toEqual(["保存为默认", "另存为", "删除"]);
     for (const item of items) {
       expect(item.getAttribute("data-role")).toBe("menu-item");
       expect(item.className).toContain(uiCss.item);

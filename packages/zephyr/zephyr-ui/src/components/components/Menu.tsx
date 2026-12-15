@@ -16,6 +16,8 @@ import extraCss from "./Menu.extra.module.css";
 export interface MenuItem {
   id: string;
   label: ReactNode;
+  /** 行尾的第二行说明（名称 + 说明两行行；说明折行不截断）。 */
+  description?: ReactNode;
   disabled?: boolean;
   /** 破坏性动作：错误色文字与错误色悬停底。 */
   danger?: boolean;
@@ -133,7 +135,14 @@ export function Menu({
                 onSelect?.(row.id);
               }}
             >
-              <span className={uiCss.itemLabel}>{row.label}</span>
+              {row.description === undefined ? (
+                <span className={uiCss.itemLabel}>{row.label}</span>
+              ) : (
+                <span className={classes(uiCss.itemLabel, extraCss.stackedLabel)}>
+                  <span className={extraCss.stackedName}>{row.label}</span>
+                  <span className={extraCss.stackedDescription}>{row.description}</span>
+                </span>
+              )}
               {row.selected ? <IconCheckOutlineRegular className={uiCss.check} /> : null}
             </UiMenuItem>
           );
@@ -147,6 +156,8 @@ export function Menu({
 export interface MenuItemButtonProps {
   /** 行上显示的文案。 */
   children: ReactNode;
+  /** 行尾的第二行说明（名称 + 说明两行行；说明折行不截断）。 */
+  description?: ReactNode;
   /** 这一行点不动（仍然可聚焦、可悬停）。 */
   disabled?: boolean;
   /** 为什么点不动；禁用行会把它当描述读出来、并当悬停说明显示。 */
@@ -166,6 +177,7 @@ export interface MenuItemButtonProps {
  */
 export function MenuItemButton({
   children,
+  description,
   disabled = false,
   disabledReason,
   danger = false,
@@ -196,7 +208,14 @@ export function MenuItemButton({
           onSelect();
         }}
       >
-        <span className={uiCss.itemLabel}>{children}</span>
+        {description === undefined ? (
+          <span className={uiCss.itemLabel}>{children}</span>
+        ) : (
+          <span className={classes(uiCss.itemLabel, extraCss.stackedLabel)}>
+            <span className={extraCss.stackedName}>{children}</span>
+            <span className={extraCss.stackedDescription}>{description}</span>
+          </span>
+        )}
       </UiMenuItem>
       {explained ? (
         <span id={reasonId} hidden>

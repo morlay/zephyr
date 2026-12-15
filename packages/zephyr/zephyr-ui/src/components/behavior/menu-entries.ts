@@ -5,6 +5,8 @@
 export interface MenuItemData<Label> {
   id: string;
   label: Label;
+  /** 行尾的第二行说明（如会话模式的描述）：给了就落成两行（名称 + 说明），说明折行不截断。 */
+  description?: Label | undefined;
   /** 点不动（仍然可聚焦，理由由调用方在文案里说）。 */
   disabled?: boolean;
   /** 破坏性动作（错误色 + 错误色悬停底）。 */
@@ -33,6 +35,7 @@ export type MenuRow<Label> =
       readonly kind: "item";
       readonly id: string;
       readonly label: Label;
+      readonly description: Label | undefined;
       readonly disabled: boolean;
       readonly danger: boolean;
       readonly selected: boolean;
@@ -56,6 +59,7 @@ export function menuRowsOf<Label>(
         kind: "item",
         id: entry.id,
         label: entry.label,
+        description: entry.description,
         disabled: entry.disabled === true,
         danger: entry.danger === true,
         selected: selectedId !== undefined && entry.id === selectedId,
