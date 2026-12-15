@@ -36,6 +36,9 @@ export const inject: readonly string[] = [
   "sessions",
   // 上游 `ui-renderer` 的槽注册表：`super(ctx, "slots")`（`client/registry.ts`）。
   "slots",
+  // 我们的插槽机制面（`@morlay/zephyr-ui` 的 `provideUi()` 里 `SlotRegistrarDefault`）：
+  // 本 bundle 的座位 / 注册式贡献要 `inject(SlotRegistrar)`，机制行没装时它不该先 apply。
+  "zephyr-slot-registrar",
   // 上游 `ui-workspace`：`super(ctx, "uiWorkspace")`（`client/navigation.ts`）。
   "uiWorkspace",
   // remote 组注册表（`RemoteClient` 契约，键名 `remote`）：本 bundle 的客户端行 `onInit` 里要 `$mount` 自己那一组，

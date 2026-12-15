@@ -19,11 +19,18 @@
 //   本行      `dsh-bundle.client.ts` 的 `apply` 当一行装到宿主 ctx 上，`inject` 取发布线上同一份真值。
 //
 // 与 `self-sufficiency.spec.ts` 同族：清单同样取 `clientProviders()`，测试与发布线装的是同一个东西。
-import { bootstrapApplication } from "@morlay/zephyr";
+import { bootstrapApplication, Injectable, without } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { Locale, Slots, provideRenderer, registerAtRuntime } from "@morlay/zephyr-app/ui";
+
 import { apply as clientApply, inject } from "../dsh-bundle.client.ts";
 import { requireContext } from "./support/context.ts";
+import { ConfigFormsInMemory } from "@morlay/zephyr-app/ui";
+import { LayoutDefault, LocaleDefault, provideUi, registerAtRuntime } from "@morlay/zephyr-ui/ui";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
+
+/** 上游 `locale` / `theme` 行的 `inject` 名单里点了 `remote` 这个名字：装配里给它一个空占位。 */
+@Injectable({ name: "remote" })
+class RemoteNameStub {}
 
 /** 宿主根 ctx（`bootstrapApplication` 的产物）：行装上去的那个面。 */
 type HostCtx = Awaited<ReturnType<typeof bootstrapApplication>>["ctx"];
@@ -35,12 +42,17 @@ const dicts = new Map<string, Set<string>>();
 const registers = new Map<string, number>();
 
 /**
- * 上游 `locale` 的替身：`register(ns, dicts)` 同语义（重复抛、返回摘除 disposer）。
+ * 上游 `locale` 的替身：`register(ns, dicts)` 与 `register(ns, locale, dict)` 同语义（重复抛、返回摘除 disposer）。
  *
  * `bind` / `getSnapshot` / `subscribe` 只被渲染期用到，装配期给同形占位即可。
  */
 const localeStub = {
-  register: (ns: string, entries: Readonly<Record<string, unknown>>): (() => void) => {
+  register: (
+    ns: string,
+    entriesOrLocale: Readonly<Record<string, unknown>> | string,
+    dict?: Readonly<Record<string, string>>,
+  ): (() => void) => {
+    const entries = typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
     const locales = dicts.get(ns) ?? new Set<string>();
     dicts.set(ns, locales);
     for (const locale of Object.keys(entries)) {
@@ -160,6 +172,11 @@ function entriesByPosition(slots: Slots): Record<string, (string | undefined)[]>
   };
 }
 
+/** 本 bundle 两个字典 namespace 的 `register` 次数（机制行的字典不算，它们由 `provideUi()` 注册）。 */
+function bundleRegisters(): (readonly [string, number])[] {
+  return [...registers].filter(([ns]) => ns === "conversationManager" || ns === "sessionEditor");
+}
+
 /** 本 bundle 三次挂载期应当留下的条目（顺序 = `provideBetterSessionUi()` 的清单顺序）。 */
 const EXPECTED_ENTRIES = {
   "conversation.chat.user-actions": ["session-editor-actions"],
@@ -172,7 +189,13 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
     // 宿主：真实的槽注册表（`slots`，我们的行要往它里面写）+ 四个按名字给的上游替身
     // （`locale` / `sessions` / `remote` / `uiWorkspace`：发布线上这四个名字都由上游行发布在根上）。
     const host = await bootstrapApplication({
-      providers: [...provideRenderer(), { provide: Locale, useValue: localeStub }],
+      providers: [
+        ...provideUi(without(LocaleDefault), without(LayoutDefault)),
+        ConfigFormsInMemory,
+        // `remote` 这个名字的占位（`locale`/`theme` 行的 inject 名单里点了它）：值给替身。
+        { provide: RemoteNameStub, useValue: remoteStub },
+        { provide: Locale, useValue: localeStub },
+      ],
     });
     try {
       const slots = host.get(Slots);
@@ -181,8 +204,6 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
 
       const firstSessions = host.ctx.plugin(upstreamService("sessions", sessionsStubOf("first")));
       await firstSessions;
-      const remote = host.ctx.plugin(upstreamService("remote", remoteStub));
-      await remote;
       const workspace = host.ctx.plugin(upstreamService("uiWorkspace", workspaceStub));
       await workspace;
 
@@ -195,11 +216,14 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       });
       await ours;
 
-      // 首次挂载：两个字典 namespace 各一份；三个位置各留下它该留的条目。
-      expect(liveDictionaries()).toEqual(EXPECTED_DICTIONARIES);
-      expect([...registers]).toEqual([
-        ["conversationManager", 1],
-        ["sessionEditor", 1],
+      // 首次挂载：本 bundle 的两个字典 namespace 各一份（机制行的字典（`contextMenu` / `fileDrag` / `rightbar` …）
+      // 也在同一张表里——它们由 `provideUi()` 的 `LocaleRegistrarDefault` 按生成物清单自动注册）；
+      // 三个位置各留下它该留的条目。
+      expect(liveDictionaries()).toMatchObject(EXPECTED_DICTIONARIES);
+      // 每份字典两个 locale 各一次 `register`（单语言那一档）：两个 namespace 各 2 次。
+      expect(bundleRegisters()).toEqual([
+        ["conversationManager", 2],
+        ["sessionEditor", 2],
       ]);
       expect(entriesByPosition(slots)).toEqual(EXPECTED_ENTRIES);
 
@@ -216,17 +240,17 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       await expect(remount()).resolves.toBeUndefined();
 
       // 重挂之后仍是各一份：注册了两次、撤掉一次（撤漏就是线上那句 `already has locale`）。
-      expect(liveDictionaries()).toEqual(EXPECTED_DICTIONARIES);
-      expect([...registers]).toEqual([
-        ["conversationManager", 2],
-        ["sessionEditor", 2],
+      expect(liveDictionaries()).toMatchObject(EXPECTED_DICTIONARIES);
+      expect(bundleRegisters()).toEqual([
+        ["conversationManager", 4],
+        ["sessionEditor", 4],
       ]);
       // 槽条目同理：条目数不翻倍（撤漏会在这里抛）也不丢失（重注册没发生就是空）。
       expect(entriesByPosition(slots)).toEqual(EXPECTED_ENTRIES);
 
       // ③ 卸载归零：行没了，它注册的字典与槽条目都不许留在上游注册表里。
       await ours.dispose();
-      expect(liveDictionaries()).toEqual({ conversationManager: [], sessionEditor: [] });
+      expect(liveDictionaries()).toMatchObject({ conversationManager: [], sessionEditor: [] });
       expect(entriesByPosition(slots)).toEqual({
         "conversation.chat.user-actions": [],
         main: [],
