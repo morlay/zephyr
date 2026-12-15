@@ -58,6 +58,7 @@
   },
   "dependencies": {
     "@morlay/zephyr": "workspace:^",
+    "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "react": "catalog:"
   },

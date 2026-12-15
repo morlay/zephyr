@@ -23,7 +23,6 @@ import type {
 } from "@deepseek-ai/dsh-client-ui-context-menu/src/client/types.ts";
 import { MenuOverlay } from "@deepseek-ai/dsh-client-ui-context-menu/src/client/View.tsx";
 import type { ContextMenuConfig } from "@deepseek-ai/dsh-client-ui-context-menu/src/types.ts";
-import { MENU_TRANSITION_MS } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import {
   ContextMenusClient,
@@ -43,6 +42,12 @@ import { fixedSyncedConfig } from "./synced-ref.ts";
 
 /** Host 同步通道缺省时每次准备菜单的预算（上游默认值）。 */
 const ABSENT_RESOLUTION_TIMEOUT_MS = 1000;
+
+/**
+ * 菜单浮层进 / 出场的时长（毫秒），与上游 `ui-primitives` 的 `MENU_TRANSITION_MS` 同一个数：
+ * 关闭要等退场动画走完再收尾，替换（换锚点重开）用最短的那一档。
+ */
+const MENU_TRANSITION_MS = { enter: 40, dismiss: 80, replace: 10, prepare: 20 } as const;
 
 /** 一次打开的菜单：解析结果、订阅与打开点。 */
 interface OpenOccurrence {

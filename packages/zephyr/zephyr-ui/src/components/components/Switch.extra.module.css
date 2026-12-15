@@ -1,0 +1,6 @@
+/* 本包对上游 Switch 的差异（其余视觉全在上游 `Switch.module.css`）： */
+/* ui-sdk 的层给选中态的滑块加了 `margin-inline-start: auto`（它用 margin 把滑块推到另一头），
+   上游是 `transform: translateX(16px)` 那一档 —— 两件事叠加会把滑块推过头，这里把 margin 归零。 */
+.thumb {
+  margin-inline-start: 0;
+}

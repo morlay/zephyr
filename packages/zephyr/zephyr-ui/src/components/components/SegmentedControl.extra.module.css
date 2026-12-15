@@ -1,0 +1,10 @@
+/* 本包对上游 SegmentedControl 的差异（其余视觉全在上游 `SegmentedControl.module.css`）： */
+/* ui-sdk 的层给轨道画了 1px 边框；上游那套没有边框（轨道是半透明填充）。 */
+.control[data-slot] {
+  border: 0;
+}
+
+/* 上游按 tablist 写 `.tab[aria-selected='true']`；SDK 的段是 radio（`aria-checked`），差的就是这一条。 */
+.tab[aria-checked="true"] {
+  color: var(--dsw-alias-label-primary);
+}

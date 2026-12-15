@@ -6,7 +6,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { createRef } from "react";
 import iconCss from "../components/IconButton.module.css";
-import buttonCss from "../components/Button.module.css";
+import buttonExtraCss from "../components/Button.extra.module.css";
 import { Button } from "../components/Button.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { MultilineField } from "../components/MultilineField.tsx";
@@ -67,6 +67,6 @@ describe("按钮", () => {
 
     const button = screen.getByRole("button", { name: "添加" });
     expect(button.textContent).toBe("添加");
-    expect(button.className).toContain(buttonCss.label);
+    expect(button.className).toContain(buttonExtraCss.label);
   });
 });

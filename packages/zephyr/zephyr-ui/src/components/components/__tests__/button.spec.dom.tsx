@@ -3,7 +3,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import buttonCss from "../Button.module.css";
+import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Button.module.css";
+import extraCss from "../Button.extra.module.css";
 import { Button } from "../Button.tsx";
 
 describe("按钮渲染层", () => {
@@ -18,10 +19,10 @@ describe("按钮渲染层", () => {
     expect(button.getAttribute("data-role")).toBe("button");
     expect(button.getAttribute("data-slot")).toBe("button");
     expect(button.getAttribute("type")).toBe("button");
-    expect(button.className).toContain(buttonCss.button);
-    expect(button.className).toContain(buttonCss.outline);
-    expect(button.className).toContain(buttonCss.sm);
-    expect(button.className).toContain(buttonCss.label);
+    expect(button.className).toContain(uiCss.button);
+    expect(button.className).toContain(uiCss.outline);
+    expect(button.className).toContain(uiCss.sm);
+    expect(button.className).toContain(extraCss.label);
     expect(button.querySelector("[data-testid='glyph']")).toBeTruthy();
   });
 
@@ -31,7 +32,7 @@ describe("按钮渲染层", () => {
         删除
       </Button>,
     );
-    expect(screen.getByRole("button", { name: "删除" }).className).toContain(buttonCss.danger);
+    expect(screen.getByRole("button", { name: "删除" }).className).toContain(extraCss.danger);
   });
 
   test("disabled：原生 disabled，点击不触发 onClick", () => {

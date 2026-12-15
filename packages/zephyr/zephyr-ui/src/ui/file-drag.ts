@@ -8,12 +8,14 @@ import {
   type FileDragFailure,
 } from "@deepseek-ai/dsh-client-ui-file-drag/src/client/feedback.tsx";
 import { FileTransfers } from "@deepseek-ai/dsh-client-ui-file-drag/src/client/transfers.ts";
-import type { FileDragActions } from "@deepseek-ai/dsh-client-ui-primitives/client";
 import type { DesktopFileDrag } from "@deepseek-ai/dsh-util-file-drag";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { FileDragClient, Seat, SlotSeat, isRecord, propertyOf } from "@morlay/zephyr-ui/contract";
 import { FileDragDictionary } from "./locales/dsh-client-ui-file-drag.locales.ts";
 import { ShellOverlayEntries, ShellOverlaySlot } from "./slots/dsh-client-ui-layout.slots.ts";
+
+/** 文件准备与失败上报的回调面：就是契约面 `FileDragClient["actions"]`（形状归上游声明，这里只给个短名字）。 */
+type FileDragActions = FileDragClient["actions"];
 
 /** 桌面壳的拖拽桥（`globalThis.dshDesktop`，协议版本 1）。 */
 interface DesktopBridge {

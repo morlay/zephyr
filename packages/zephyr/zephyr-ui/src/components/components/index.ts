@@ -1,10 +1,29 @@
-// 自有的通用控件：按钮、图标按钮、座位按钮、多行文本、加载指示与视觉隐藏。
-//
-// 官方那套基础组件（`Menu` / `Modal` / `Switch` / …）由本包统一 re-export（见 `../index.ts`），业务包只从这里取控件。
+// 公共 UI 组件：行为来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），渲染是 `@ui-sdk/react` 的 unstyled parts
+// + 本包的 CSS Modules（token 只引 `--dsw-*`）；对外的 props 形状保持不变，业务调用点不用改写法。
 
 export { Button, type ButtonProps, type ButtonTone } from "./Button.tsx";
 export { IconButton, type IconButtonProps } from "./IconButton.tsx";
+export { Input, type InputProps } from "./Input.tsx";
+export {
+  Menu,
+  MenuItemButton,
+  type MenuEntry,
+  type MenuItem,
+  type MenuItemButtonProps,
+  type MenuLabel,
+  type MenuProps,
+  type MenuSeparator,
+} from "./Menu.tsx";
+export { Modal } from "./Modal.tsx";
 export { MultilineField, type MultilineFieldProps } from "./MultilineField.tsx";
 export { SeatButton, type SeatButtonProps } from "./SeatButton.tsx";
+export {
+  SegmentedControl,
+  type SegmentedControlOption,
+  type SegmentedControlProps,
+} from "./SegmentedControl.tsx";
 export { Spinner, type SpinnerProps } from "./Spinner.tsx";
+export { Switch, type SwitchProps } from "./Switch.tsx";
+export { Tag, type TagProps, type TagTone } from "./Tag.tsx";
+export { Tooltip, type TooltipProps, type TooltipSide } from "./Tooltip.tsx";
 export { VisuallyHidden, type VisuallyHiddenProps } from "./VisuallyHidden.tsx";

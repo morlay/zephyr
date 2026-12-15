@@ -1,9 +1,10 @@
-// 组件面：官方 `ui-primitives` 的组件 + 本包组件与布局原语。
+// 组件面：本包自己的公共 UI 组件（行为来自 `@ui-sdk/core`，渲染来自 `@ui-sdk/react` + 本包 CSS Modules）、
+// 图标、布局原语，以及 `@ui-sdk/core` 的原语与行为的转出（`uiSdk`）。
 //
-// 只放 components：机制（slots / 主题 / 字典 / 布局服务…）在 `@morlay/zephyr-ui/ui`，
-// 令牌与契约在 `@morlay/zephyr-ui/contract`。
-export * from "@deepseek-ai/dsh-client-ui-primitives/client";
+// 业务包只从这里取控件：要用原语 / 行为定义自己的东西就取 `uiSdk`，但**不自己写 UI、不直接依赖 `@ui-sdk/*`**。
+// 机制（slots / 主题 / 字典 / 布局服务…）在 `@morlay/zephyr-ui/ui`，令牌与契约在 `@morlay/zephyr-ui/contract`。
+export * as uiSdk from "@ui-sdk/core";
+export { relativeTime, type RelativeTime, type RelativeTimeUnit } from "./components/behavior/relative-time.ts";
 export * from "./components/components/index.ts";
+export * from "./components/icons/icons.tsx";
 export * from "./components/layouts/index.ts";
-// `Button` 是本包包装版（官方那份 + 文字不换行）：两个星号导出之间必须显式点名，否则判成歧义。
-export { Button, type ButtonProps, type ButtonTone } from "./components/components/index.ts";

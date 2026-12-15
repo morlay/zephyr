@@ -17,7 +17,8 @@
 | 右栏动作面 | 必填配置缺失在构造期抛；渲染期建 surface 不写「在屏」源；adapter 换 key 时 `mounted` 跟着变 | `config.spec.ts`、`surface-adopt.spec.dom.ts` |
 | 跨行共享注册表 | 一份实例两个入口：「上游 provide 名 → 同名令牌」 | `shared-registry-tokens.spec.ts` |
 | 文档标准源与贡献 | 渲染期文档级 props（portal / viewport）由挂载发出去 | `document-props.spec.dom.tsx` |
-| 控件（`controls/`） | 图标按钮的无障碍名与 ref 落点、`data-role` 身份标记、按钮文字不换行 | `src/client/__tests__/controls.spec.dom.tsx` |
+| 控件（`src/components/`） | 图标按钮的无障碍名与 ref 落点、`data-role` 身份标记、按钮文字不换行 | `src/components/__tests__/controls.spec.dom.tsx`、`src/components/components/__tests__/*.spec.dom.tsx`（每件一条：`data-role` + 无障碍 + 交互） |
+| 行为层（`src/components/behavior/`） | 相对时间分档、菜单条目落成行（node 环境、无 `@testing-library`） | `src/components/behavior/__tests__/relative-time.spec.ts`、`menu-entries.spec.ts` |
 
 ## 环境与辅助
 

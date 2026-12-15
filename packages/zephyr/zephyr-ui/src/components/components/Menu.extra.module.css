@@ -1,0 +1,17 @@
+/* 本包对上游 Menu 的差异（行与卡片的视觉全在上游 `Menu.module.css` / `MenuSurface.module.css`）： */
+/* ui-sdk 的层给浮层卡片铺了不透明底色；上游的卡片是半透明材质（`MenuSurface` 的 `.material` 画），
+   这层底色会把它垫实。 */
+.list[data-slot] {
+  background: transparent;
+}
+
+/* 键盘高亮：上游靠真实焦点上的 `:focus-visible` 铺填充，SDK 用 `data-highlighted` 标当前行
+   （不一定有真实焦点）。ui-sdk 自己那层 `--ui-muted` 的填充会被上游 `.item` 的透明底盖掉，
+   所以这里按上游的档位补上。 */
+.row[data-highlighted] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.dangerRow[data-highlighted] {
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+}

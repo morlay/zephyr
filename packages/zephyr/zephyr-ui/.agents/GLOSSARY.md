@@ -38,15 +38,15 @@ _避免使用_：slot（那是上游 `ui-slots` 的词，同一份代码里还�
 **布局原语**：
 `Stack` / `Row` / `Text`（`src/client/layout/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
-**控件**（controls）：
-跨设置面复用的控件，由本包统一转出：`Button`、`IconButton`、`SeatButton`、`MultilineField`、`Spinner`、`VisuallyHidden`。官方那套基础组件（`Menu` / `Input` / `Tag` / `Modal` / `Switch` …）从上游 `ui-primitives` 原样转出。
+**公共 UI 组件**（controls）：
+住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Spinner`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），视觉直接吃上游 `ui-primitives` 的 CSS Modules、本包只写差异（`*.extra.module.css`）；不再转出上游组件。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
 
 ## 出口
 
-**`.` / `./client`**：组件与机制（官方组件转出 + 布局原语 + 控件 + 插槽机制 + 装配函数 + 契约面转出）。
+**`.` / `./client`**：组件与机制（公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为的转出）+ 插槽机制 + 装配函数 + 契约面转出）。
 
 **`./contract`**：UI 令牌契约面：生成物（`*.contract.client.ts` / `*.events.ts`）与手写适配面（`_internal/`：`SlotLedger` / `SlotScopes` / `SidebarRightSurfaces` / `SidebarRightTabsHandle` 与 shape 读口）。
 
