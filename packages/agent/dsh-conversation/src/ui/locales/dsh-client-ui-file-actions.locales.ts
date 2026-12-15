@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { FileActionKey } from "@deepseek-ai/dsh-client-ui-file-actions/src/client/locales.ts";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-file-actions/src/client/locales.ts";
 
 /** 字典命名空间 `fileActions`。 */
-@LocaleNamespace({ ns: "fileActions" })
-export abstract class FileActionsDictionary extends LocaleDictionary<FileActionKey> {}
+@LocaleNamespace({ ns: "fileActions", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class FileActionsDictionary extends LocaleDictionary<FileActionKey> {}

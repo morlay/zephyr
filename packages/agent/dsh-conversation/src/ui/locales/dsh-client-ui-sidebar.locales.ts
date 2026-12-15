@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { SidebarKey } from "@deepseek-ai/dsh-client-ui-sidebar/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-sidebar/src/client/locales.ts";
 
 /** 字典命名空间 `sidebar`。 */
-@LocaleNamespace({ ns: "sidebar" })
-export abstract class SidebarDictionary extends LocaleDictionary<SidebarKey> {}
+@LocaleNamespace({ ns: "sidebar", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarDictionary extends LocaleDictionary<SidebarKey> {}

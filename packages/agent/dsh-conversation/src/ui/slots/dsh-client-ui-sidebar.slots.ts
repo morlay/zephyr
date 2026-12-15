@@ -2,8 +2,23 @@
 // do not edit —— 位置定义由上游 SlotMap / SlotFactoryMap 的声明投影而来，改它请改上游或扩批次
 
 import { Slot, SlotFactory, SlotFactoryPosition, SlotPosition } from "@morlay/zephyr-ui/contract";
-import { SidebarSessionRowHoverSlot, SidebarSessionRowLeadingSlot, SidebarSessionRowTrailingSlot, SidebarWorkspacesDirectoryFlowSlot, SidebarWorkspacesSessionRowActionSlot } from "./dsh-client-ui-workspace.slots.ts";
-import type { SidebarBrandMarkOwnerProps, SidebarBrandNameOwnerProps, SidebarFooterActionOwnerProps, SidebarPanelActionsOwnerProps, SidebarPanelIconOwnerProps, SidebarSectionOwnerProps, SidebarSessionActionOwnerProps, SidebarSettingsOwnerProps } from "@deepseek-ai/dsh-client-ui-sidebar/client";
+import {
+  SidebarSessionRowHoverSlot,
+  SidebarSessionRowLeadingSlot,
+  SidebarSessionRowTrailingSlot,
+  SidebarWorkspacesDirectoryFlowSlot,
+  SidebarWorkspacesSessionRowActionSlot,
+} from "./dsh-client-ui-workspace.slots.ts";
+import type {
+  SidebarBrandMarkOwnerProps,
+  SidebarBrandNameOwnerProps,
+  SidebarFooterActionOwnerProps,
+  SidebarPanelActionsOwnerProps,
+  SidebarPanelIconOwnerProps,
+  SidebarSectionOwnerProps,
+  SidebarSessionActionOwnerProps,
+  SidebarSettingsOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-sidebar/client";
 import type { SidebarPanelTrailingOwnerProps } from "@deepseek-ai/dsh-client-ui-sidebar/src/client/contract/slots.ts";
 
 /** `sidebar.toggle.badge`（single / root）。 */

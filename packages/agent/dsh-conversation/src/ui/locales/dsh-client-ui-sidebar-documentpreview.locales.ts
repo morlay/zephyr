@@ -8,27 +8,49 @@ import type { ImagePreviewKey } from "@deepseek-ai/dsh-client-ui-sidebar-documen
 import type { MarkdownPreviewKey } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/markdown/locales.ts";
 import type { OfficePreviewKey } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/office/locales.ts";
 import type { PdfLocaleKey } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/pdf/locales.ts";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/locales.ts";
+
+/** 字典命名空间 `sidebarCodePreview`。 */
+@LocaleNamespace({ ns: "sidebarCodePreview", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarCodePreviewDictionary extends LocaleDictionary {}
 
 /** 字典命名空间 `sidebarExcel`。 */
-@LocaleNamespace({ ns: "sidebarExcel" })
-export abstract class SidebarExcelDictionary extends LocaleDictionary<ExcelPreviewKey> {}
+@LocaleNamespace({ ns: "sidebarExcel", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarExcelDictionary extends LocaleDictionary<ExcelPreviewKey> {}
 
 /** 字典命名空间 `documentHtml`。 */
-@LocaleNamespace({ ns: "documentHtml" })
-export abstract class DocumentHtmlDictionary extends LocaleDictionary<HtmlPreviewKey> {}
+@LocaleNamespace({ ns: "documentHtml", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class DocumentHtmlDictionary extends LocaleDictionary<HtmlPreviewKey> {}
 
 /** 字典命名空间 `sidebarImage`。 */
-@LocaleNamespace({ ns: "sidebarImage" })
-export abstract class SidebarImageDictionary extends LocaleDictionary<ImagePreviewKey> {}
+@LocaleNamespace({ ns: "sidebarImage", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarImageDictionary extends LocaleDictionary<ImagePreviewKey> {}
+
+/** 字典命名空间 `sidebarDocumentPreview`。 */
+@LocaleNamespace({ ns: "sidebarDocumentPreview", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarDocumentPreviewDictionary extends LocaleDictionary {}
 
 /** 字典命名空间 `documentMarkdown`。 */
-@LocaleNamespace({ ns: "documentMarkdown" })
-export abstract class DocumentMarkdownDictionary extends LocaleDictionary<MarkdownPreviewKey> {}
+@LocaleNamespace({ ns: "documentMarkdown", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class DocumentMarkdownDictionary extends LocaleDictionary<MarkdownPreviewKey> {}
 
 /** 字典命名空间 `sidebarOffice`。 */
-@LocaleNamespace({ ns: "sidebarOffice" })
-export abstract class SidebarOfficeDictionary extends LocaleDictionary<OfficePreviewKey> {}
+@LocaleNamespace({ ns: "sidebarOffice", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarOfficeDictionary extends LocaleDictionary<OfficePreviewKey> {}
 
 /** 字典命名空间 `sidebarPdf`。 */
-@LocaleNamespace({ ns: "sidebarPdf" })
-export abstract class SidebarPdfDictionary extends LocaleDictionary<PdfLocaleKey> {}
+@LocaleNamespace({ ns: "sidebarPdf", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarPdfDictionary extends LocaleDictionary<PdfLocaleKey> {}
+
+/** 字典命名空间 `sidebarSourcePreview`。 */
+@LocaleNamespace({ ns: "sidebarSourcePreview", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SidebarSourcePreviewDictionary extends LocaleDictionary {}

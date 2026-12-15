@@ -6,4 +6,4 @@ import type { SubagentKey } from "@deepseek-ai/dsh-client-ui-subagent/src/client
 
 /** 字典命名空间 `subagent`。 */
 @LocaleNamespace({ ns: "subagent" })
-export abstract class SubagentDictionary extends LocaleDictionary<SubagentKey> {}
+export class SubagentDictionary extends LocaleDictionary<SubagentKey> {}

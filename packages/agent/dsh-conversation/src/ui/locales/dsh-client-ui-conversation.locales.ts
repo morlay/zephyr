@@ -6,4 +6,4 @@ import type { ConversationKey } from "@deepseek-ai/dsh-client-ui-conversation/cl
 
 /** 字典命名空间 `conversation`。 */
 @LocaleNamespace({ ns: "conversation" })
-export abstract class ConversationDictionary extends LocaleDictionary<ConversationKey> {}
+export class ConversationDictionary extends LocaleDictionary<ConversationKey> {}

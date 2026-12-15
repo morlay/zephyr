@@ -3,7 +3,22 @@
 
 import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
 import type { SelectionActionOwnerProps } from "@deepseek-ai/dsh-message-quotes/client";
+import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `conversation.chat.selection-actions`（list / session）。 */
-@Slot({ key: "conversation.chat.selection-actions", kind: "list", scope: "session" })
-export abstract class ConversationChatSelectionActionsSlot extends ScopedSlotPosition<SelectionActionOwnerProps> {}
+@Slot({
+  key: "conversation.chat.selection-actions",
+  kind: "list",
+  scope: "session",
+  entries: ["sidechat.selection"],
+})
+export abstract class ConversationChatSelectionActionsSlot extends ScopedSlotPosition<
+  SelectionActionOwnerProps,
+  GlobalSeats,
+  "sidechat.selection"
+> {}
+
+/** `conversation.chat.selection-actions` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationChatSelectionActionsEntries = {
+  sidechatSelection: "sidechat.selection",
+} as const;

@@ -5,6 +5,7 @@ import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
 import type { DocumentContent } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/client";
 import type { DocumentBodyOwner } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/document/contract.ts";
 import type { OfficeNativeOwner } from "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/src/client/office/OfficeBody.tsx";
+import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `sidebar.right.tab.document.office.native`（single / session）。 */
 @Slot({ key: "sidebar.right.tab.document.office.native", kind: "single", scope: "session" })
@@ -15,8 +16,23 @@ export abstract class SidebarRightTabDocumentOfficeNativeSlot extends ScopedSlot
 export abstract class SidebarRightTabDocumentOfficePdfSlot extends ScopedSlotPosition<DocumentBodyOwner> {}
 
 /** `sidebar.right.tab.document.office.spreadsheet`（keyed / session）。 */
-@Slot({ key: "sidebar.right.tab.document.office.spreadsheet", kind: "keyed", scope: "session" })
-export abstract class SidebarRightTabDocumentOfficeSpreadsheetSlot extends ScopedSlotPosition<DocumentBodyOwner> {}
+@Slot({
+  key: "sidebar.right.tab.document.office.spreadsheet",
+  kind: "keyed",
+  scope: "session",
+  entries: ["@deepseek-ai/dsh-client-ui-sidebar-documentpreview/office"],
+})
+export abstract class SidebarRightTabDocumentOfficeSpreadsheetSlot extends ScopedSlotPosition<
+  DocumentBodyOwner,
+  GlobalSeats,
+  "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/office"
+> {}
+
+/** `sidebar.right.tab.document.office.spreadsheet` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const SidebarRightTabDocumentOfficeSpreadsheetEntries = {
+  deepseekAiDshClientUiSidebarDocumentpreviewOffice:
+    "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/office",
+} as const;
 
 /** `sidebar.right.tab.document`（keyed / session）。 */
 @Slot({
@@ -34,20 +50,22 @@ export abstract class SidebarRightTabDocumentSlot extends ScopedSlotPosition<Doc
 /** `sidebar.right.tab.document.actions`（list / session）。 */
 @Slot({ key: "sidebar.right.tab.document.actions", kind: "list", scope: "session" })
 export abstract class SidebarRightTabDocumentActionsSlot extends ScopedSlotPosition<{
-        /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
-        readonly absolutePath: string
-      }> {}
+  /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
+  readonly absolutePath: string;
+}> {}
 
 /** `sidebar.right.tab.document.unpreviewable`（list / session）。 */
 @Slot({ key: "sidebar.right.tab.document.unpreviewable", kind: "list", scope: "session" })
 export abstract class SidebarRightTabDocumentUnpreviewableSlot extends ScopedSlotPosition<{
-        /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
-        readonly absolutePath: string
-      }> {}
+  /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
+  readonly absolutePath: string;
+}> {}
 
 /** `sidebar.right.tab.document.office.native.action`（single / session）。 */
 @Slot({ key: "sidebar.right.tab.document.office.native.action", kind: "single", scope: "session" })
-export abstract class SidebarRightTabDocumentOfficeNativeActionSlot extends ScopedSlotPosition<{ readonly content: DocumentContent }> {}
+export abstract class SidebarRightTabDocumentOfficeNativeActionSlot extends ScopedSlotPosition<{
+  readonly content: DocumentContent;
+}> {}
 
 /** `sidebar.right.tab.document.action`（keyed / session）。 */
 @Slot({
@@ -55,7 +73,10 @@ export abstract class SidebarRightTabDocumentOfficeNativeActionSlot extends Scop
   kind: "keyed",
   scope: "session",
   children: {
-    "sidebar.right.tab.document.office.native.action": SidebarRightTabDocumentOfficeNativeActionSlot,
+    "sidebar.right.tab.document.office.native.action":
+      SidebarRightTabDocumentOfficeNativeActionSlot,
   },
 })
-export abstract class SidebarRightTabDocumentActionSlot extends ScopedSlotPosition<{ readonly content: DocumentContent }> {}
+export abstract class SidebarRightTabDocumentActionSlot extends ScopedSlotPosition<{
+  readonly content: DocumentContent;
+}> {}

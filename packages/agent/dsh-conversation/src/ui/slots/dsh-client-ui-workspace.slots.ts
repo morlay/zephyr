@@ -2,9 +2,14 @@
 // do not edit —— 位置定义由上游 SlotMap / SlotFactoryMap 的声明投影而来，改它请改上游或扩批次
 
 import { Slot, SlotFactory, SlotFactoryPosition, SlotPosition } from "@morlay/zephyr-ui/contract";
-import type { DirectoryFlowOwnerProps, SessionRowOwnerProps, SessionRowScheduleOwnerProps } from "@deepseek-ai/dsh-client-ui-workspace/client";
+import type {
+  DirectoryFlowOwnerProps,
+  SessionRowOwnerProps,
+  SessionRowScheduleOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-workspace/client";
 import type { SessionRowTrailingOwnerProps } from "@deepseek-ai/dsh-client-ui-workspace/src/client/contract/slots.ts";
 import type { WorkspaceToastOwnerProps } from "@deepseek-ai/dsh-client-ui-workspace/src/client/contract/toast.ts";
+import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `conversation.hero.workspace.directoryFlow`（single / root）。 */
 @Slot({ key: "conversation.hero.workspace.directoryFlow", kind: "single", scope: "root" })
@@ -45,12 +50,76 @@ export abstract class SidebarSessionRowHoverSlot extends SlotPosition<SessionRow
 export abstract class SidebarWorkspacesSessionMenuItemSlot extends SlotPosition<SessionRowOwnerProps> {}
 
 /** `sidebar.workspaces.session.row.action`（list / root）。 */
-@Slot({ key: "sidebar.workspaces.session.row.action", kind: "list", scope: "root" })
-export abstract class SidebarWorkspacesSessionRowActionSlot extends SlotPosition<SessionRowOwnerProps> {}
+@Slot({
+  key: "sidebar.workspaces.session.row.action",
+  kind: "list",
+  scope: "root",
+  entries: ["archive", "pin"],
+})
+export abstract class SidebarWorkspacesSessionRowActionSlot extends SlotPosition<
+  SessionRowOwnerProps,
+  GlobalSeats,
+  "archive" | "pin"
+> {}
+
+/** `sidebar.workspaces.session.row.action` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const SidebarWorkspacesSessionRowActionEntries = {
+  archive: "archive",
+  pin: "pin",
+} as const;
 
 /** `workspace.toast`（keyed / root）。 */
-@Slot({ key: "workspace.toast", kind: "keyed", scope: "root" })
-export abstract class WorkspaceToastSlot extends SlotPosition<WorkspaceToastOwnerProps> {}
+@Slot({
+  key: "workspace.toast",
+  kind: "keyed",
+  scope: "root",
+  entries: [
+    "archivedNotOpenable",
+    "createFailed",
+    "defaultWorkspaceFailed",
+    "forkRequiresOpen",
+    "pinFailed",
+    "readingFailed",
+    "sessionIdCopied",
+    "sessionIdCopyFailed",
+    "shortcutForkFailed",
+    "unpinFailed",
+    "workspaceSessionsActive",
+    "workspaceSessionsArchiveFailed",
+  ],
+})
+export abstract class WorkspaceToastSlot extends SlotPosition<
+  WorkspaceToastOwnerProps,
+  GlobalSeats,
+  | "archivedNotOpenable"
+  | "createFailed"
+  | "defaultWorkspaceFailed"
+  | "forkRequiresOpen"
+  | "pinFailed"
+  | "readingFailed"
+  | "sessionIdCopied"
+  | "sessionIdCopyFailed"
+  | "shortcutForkFailed"
+  | "unpinFailed"
+  | "workspaceSessionsActive"
+  | "workspaceSessionsArchiveFailed"
+> {}
+
+/** `workspace.toast` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const WorkspaceToastEntries = {
+  archivedNotOpenable: "archivedNotOpenable",
+  createFailed: "createFailed",
+  defaultWorkspaceFailed: "defaultWorkspaceFailed",
+  forkRequiresOpen: "forkRequiresOpen",
+  pinFailed: "pinFailed",
+  readingFailed: "readingFailed",
+  sessionIdCopied: "sessionIdCopied",
+  sessionIdCopyFailed: "sessionIdCopyFailed",
+  shortcutForkFailed: "shortcutForkFailed",
+  unpinFailed: "unpinFailed",
+  workspaceSessionsActive: "workspaceSessionsActive",
+  workspaceSessionsArchiveFailed: "workspaceSessionsArchiveFailed",
+} as const;
 
 /** `workspace.picker`（factory / root）。 */
 @SlotFactory({ key: "workspace.picker", scope: "root" })

@@ -3,7 +3,10 @@
 
 import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
 import type { ModelLabelOwner } from "@deepseek-ai/dsh-client-ui-model-selection/client";
-import type { ModelMenuControls, ModelMenuOptions } from "@deepseek-ai/dsh-client-ui-model-selection/src/client/slots.ts";
+import type {
+  ModelMenuControls,
+  ModelMenuOptions,
+} from "@deepseek-ai/dsh-client-ui-model-selection/src/client/slots.ts";
 
 /** `conversation.input.model.options`（list / session）。 */
 @Slot({ key: "conversation.input.model.options", kind: "list", scope: "session" })

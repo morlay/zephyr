@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { WorkspaceKey } from "@deepseek-ai/dsh-client-ui-workspace/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-workspace/src/client/locales.ts";
 
 /** 字典命名空间 `workspace`。 */
-@LocaleNamespace({ ns: "workspace" })
-export abstract class WorkspaceDictionary extends LocaleDictionary<WorkspaceKey> {}
+@LocaleNamespace({ ns: "workspace", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class WorkspaceDictionary extends LocaleDictionary<WorkspaceKey> {}

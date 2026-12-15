@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { ModelsKey } from "@deepseek-ai/dsh-client-ui-settings-models/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-settings-models/src/client/locales.ts";
 
 /** 字典命名空间 `settings.models`。 */
-@LocaleNamespace({ ns: "settings.models" })
-export abstract class SettingsModelsDictionary extends LocaleDictionary<ModelsKey> {}
+@LocaleNamespace({ ns: "settings.models", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SettingsModelsDictionary extends LocaleDictionary<ModelsKey> {}

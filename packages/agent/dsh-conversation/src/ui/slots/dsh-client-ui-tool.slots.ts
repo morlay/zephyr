@@ -4,6 +4,7 @@
 import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
 import type { ToolCallOwnerProps } from "@deepseek-ai/dsh-client-ui-tool/client";
 import type { ToolImagesOwnerProps } from "@deepseek-ai/dsh-client-ui-tool/src/client/contract/slots.ts";
+import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `tool.call.images`（single / session）。 */
 @Slot({ key: "tool.call.images", kind: "single", scope: "session" })
@@ -14,8 +15,212 @@ export abstract class ToolCallImagesSlot extends ScopedSlotPosition<ToolImagesOw
   key: "tool.call.toolview",
   kind: "keyed",
   scope: "session",
+  entries: [
+    "present",
+    "apply_patch",
+    "ask_user_question",
+    "bash",
+    "cordis_inspect",
+    "cordis_inspect_list",
+    "cordis_inspect_query",
+    "cordis_inspect_self",
+    "create_goal",
+    "cua_run_code",
+    "document_convert",
+    "document_recalculate",
+    "document_render",
+    "edit",
+    "get_goal",
+    "glob",
+    "grep",
+    "interrupt_agent",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "list_agents",
+    "list_subagent_models",
+    "lsp",
+    "office_convert",
+    "office_recalculate",
+    "office_render",
+    "ralph",
+    "read",
+    "read_image",
+    "run_code",
+    "schedule_create",
+    "schedule_delete",
+    "schedule_edit",
+    "schedule_list",
+    "schedule_update",
+    "schedule_view",
+    "send_message",
+    "session_event_read",
+    "session_event_search",
+    "session_event_trace",
+    "session_search",
+    "session_send_message",
+    "session_trace",
+    "spawn_teammate",
+    "subagent",
+    "subagent_fork",
+    "team_task_create",
+    "team_task_get",
+    "team_task_list",
+    "team_task_update",
+    "terminal_close",
+    "terminal_list",
+    "terminal_open",
+    "terminal_read",
+    "terminal_signal",
+    "todo_write",
+    "update_goal",
+    "wait_agent",
+    "web_fetch",
+    "web_search",
+    "workflow",
+    "write",
+    "cua",
+    "timeline_tasks",
+  ],
   children: {
     "tool.call.images": ToolCallImagesSlot,
   },
 })
-export abstract class ToolCallToolviewSlot extends ScopedSlotPosition<ToolCallOwnerProps> {}
+export abstract class ToolCallToolviewSlot extends ScopedSlotPosition<
+  ToolCallOwnerProps,
+  GlobalSeats,
+  | "present"
+  | "apply_patch"
+  | "ask_user_question"
+  | "bash"
+  | "cordis_inspect"
+  | "cordis_inspect_list"
+  | "cordis_inspect_query"
+  | "cordis_inspect_self"
+  | "create_goal"
+  | "cua_run_code"
+  | "document_convert"
+  | "document_recalculate"
+  | "document_render"
+  | "edit"
+  | "get_goal"
+  | "glob"
+  | "grep"
+  | "interrupt_agent"
+  | "job_kill"
+  | "job_list"
+  | "job_output"
+  | "list_agents"
+  | "list_subagent_models"
+  | "lsp"
+  | "office_convert"
+  | "office_recalculate"
+  | "office_render"
+  | "ralph"
+  | "read"
+  | "read_image"
+  | "run_code"
+  | "schedule_create"
+  | "schedule_delete"
+  | "schedule_edit"
+  | "schedule_list"
+  | "schedule_update"
+  | "schedule_view"
+  | "send_message"
+  | "session_event_read"
+  | "session_event_search"
+  | "session_event_trace"
+  | "session_search"
+  | "session_send_message"
+  | "session_trace"
+  | "spawn_teammate"
+  | "subagent"
+  | "subagent_fork"
+  | "team_task_create"
+  | "team_task_get"
+  | "team_task_list"
+  | "team_task_update"
+  | "terminal_close"
+  | "terminal_list"
+  | "terminal_open"
+  | "terminal_read"
+  | "terminal_signal"
+  | "todo_write"
+  | "update_goal"
+  | "wait_agent"
+  | "web_fetch"
+  | "web_search"
+  | "workflow"
+  | "write"
+  | "cua"
+  | "timeline_tasks"
+> {}
+
+/** `tool.call.toolview` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ToolCallToolviewEntries = {
+  present: "present",
+  applyPatch: "apply_patch",
+  askUserQuestion: "ask_user_question",
+  bash: "bash",
+  cordisInspect: "cordis_inspect",
+  cordisInspectList: "cordis_inspect_list",
+  cordisInspectQuery: "cordis_inspect_query",
+  cordisInspectSelf: "cordis_inspect_self",
+  createGoal: "create_goal",
+  cuaRunCode: "cua_run_code",
+  documentConvert: "document_convert",
+  documentRecalculate: "document_recalculate",
+  documentRender: "document_render",
+  edit: "edit",
+  getGoal: "get_goal",
+  glob: "glob",
+  grep: "grep",
+  interruptAgent: "interrupt_agent",
+  jobKill: "job_kill",
+  jobList: "job_list",
+  jobOutput: "job_output",
+  listAgents: "list_agents",
+  listSubagentModels: "list_subagent_models",
+  lsp: "lsp",
+  officeConvert: "office_convert",
+  officeRecalculate: "office_recalculate",
+  officeRender: "office_render",
+  ralph: "ralph",
+  read: "read",
+  readImage: "read_image",
+  runCode: "run_code",
+  scheduleCreate: "schedule_create",
+  scheduleDelete: "schedule_delete",
+  scheduleEdit: "schedule_edit",
+  scheduleList: "schedule_list",
+  scheduleUpdate: "schedule_update",
+  scheduleView: "schedule_view",
+  sendMessage: "send_message",
+  sessionEventRead: "session_event_read",
+  sessionEventSearch: "session_event_search",
+  sessionEventTrace: "session_event_trace",
+  sessionSearch: "session_search",
+  sessionSendMessage: "session_send_message",
+  sessionTrace: "session_trace",
+  spawnTeammate: "spawn_teammate",
+  subagent: "subagent",
+  subagentFork: "subagent_fork",
+  teamTaskCreate: "team_task_create",
+  teamTaskGet: "team_task_get",
+  teamTaskList: "team_task_list",
+  teamTaskUpdate: "team_task_update",
+  terminalClose: "terminal_close",
+  terminalList: "terminal_list",
+  terminalOpen: "terminal_open",
+  terminalRead: "terminal_read",
+  terminalSignal: "terminal_signal",
+  todoWrite: "todo_write",
+  updateGoal: "update_goal",
+  waitAgent: "wait_agent",
+  webFetch: "web_fetch",
+  webSearch: "web_search",
+  workflow: "workflow",
+  write: "write",
+  cua: "cua",
+  timelineTasks: "timeline_tasks",
+} as const;

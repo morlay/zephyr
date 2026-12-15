@@ -10,6 +10,7 @@ export * from "./file-actions.contract.client.ts";
 export * from "./file-references.contract.ts";
 export * from "./input-triggers.contract.client.ts";
 export * from "./model-directories.contract.client.ts";
+export * from "./session-panel-activities.contract.client.ts";
 export * from "./session-reference-resolver.contract.ts";
 export * from "./session-status.contract.ts";
 export * from "./session-title.contract.ts";

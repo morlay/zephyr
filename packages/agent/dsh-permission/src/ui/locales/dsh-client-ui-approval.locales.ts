@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { ApprovalKey } from "@deepseek-ai/dsh-client-ui-approval/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-approval/src/client/locales.ts";
 
 /** 字典命名空间 `approval`。 */
-@LocaleNamespace({ ns: "approval" })
-export abstract class ApprovalDictionary extends LocaleDictionary<ApprovalKey> {}
+@LocaleNamespace({ ns: "approval", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class ApprovalDictionary extends LocaleDictionary<ApprovalKey> {}
