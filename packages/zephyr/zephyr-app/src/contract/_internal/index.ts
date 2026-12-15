@@ -36,8 +36,6 @@ export * from "./wire-dispatch.ts";
 export * from "./remote-result.ts";
 // 「wire 上的 id → 本端作用域」是本仓加的：上游 `ui-approval` 直接拿作用域对象，没有解析层。
 export * from "./scope-resolver.ts";
-// 自造内核句柄（要拿上游注册表实例本身去造控制器）：上游契约里没有「取实例」这一条。
-export * from "./sidebar-right-tabs-handle.ts";
 // 浏览器侧的连接面：上游浏览器半的 `apply` 把传输/认证/全局钩子缠在一起、注册名又与宿主同名，
 // 本仓自研实现，面也就不是上游那个面的投影。
 export * from "./client-connection.ts";
@@ -53,14 +51,6 @@ export * from "./web-startup.ts";
 
 // 上游**没有那两个成员**（框架层红线④：多出来的能力另立契约，由适配层桥接）。
 
-// 右栏控制器的三个本层成员（`surfaceOf` / `measureRoom` / `reportAutoFullscreen`）：上游控制器面上
-// 没有它们，生成物因此也不会有——它不是投影，是我们要的能力（红线④方向②）。
-export * from "./sidebar-right-surfaces.ts";
-// 上游 `SlotRegistry` 的服务面上没有 `keys` / `declared` / `seen`（`specDynamic` 是内部方法、
-// `keys` 在原型上不存在），所以它不是投影、生成器没有对应的上游成员可投影。
-export * from "./slot-ledger.ts";
-// 上游 adapter 表是私有的 `_scopes`，对外只有渲染器内部面 `scope()`；服务面上没有这两个成员。
-export * from "./slot-scopes.ts";
 // 整份配置文档的读口（`snapshot`）：上游 `SettingsForms` 只有 `describe`，而那一份**已脱敏**——落盘、回写与
 // `@Setting` 的启动读口要的是明文，所以它不是投影。`dsh-setting` 的适配行桥接给同一份内存文档。
 export * from "./settings-document.ts";
@@ -78,20 +68,6 @@ export type { AccessEffect } from "@deepseek-ai/dsh-api-remote-access/client";
 // 放这里而不是 `client/shape.ts`：`client` 是**浏览器专属**的子出口，宿主面引它等于把渲染链拖进宿主
 // 进程（面矩阵里 `server → client` 也是红的）。`client/shape.ts` 已删——浏览器面直接用本出口。
 export * from "./shape.ts";
-// 两端共用的运行时注册表契约（宿主：descriptor 登记与分派；浏览器：`contexts` 把 `agentId` 换回作用域）。
-// 上游 `dsh-client-ui-slots` 的**槽位词汇**（props 派生、运行时 props、翻译 NS、标准源绑定）：渲染器与
-// slot 机制都在本包，所以这一面是那个上游面的本地承载者；`zephyr-ui` 与各域要这些类型就从这里取。
-export type {
-  FactoryComponentPropsOf,
-  InjectFace,
-  PropsRenderFactories,
-  PropsRuntime,
-  RootStandardSourceContribution,
-  SlotScopeAdapter,
-  StandardSourceBinding,
-  Translate,
-  TranslateNS,
-} from "@deepseek-ai/dsh-client-ui-slots/client";
 // `@RemoteGroup` / `@Remote`：**两端共用**的词汇（宿主注册、浏览器与端点面声明）。它是装饰器实现而不是纯
 // 类型，所以本体就在契约面（`./remote-decorators.ts`）——浏览器半（`./client/remote`）与各包端点面都从
 // 这个出口取；宿主面 `./remote/*` 现在也直接从这里 import（`src/remote/decorators.ts` 那层转发已删）。

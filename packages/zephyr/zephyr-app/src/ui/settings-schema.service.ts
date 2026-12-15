@@ -12,7 +12,7 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 // 契约取**生成物**（'src/contract/*.contract.client.ts'，由 '@local/contract-generator' 按上游
 // 'contextServices' 投影出来）：手写那两份已随本轮基线删掉，成员面已逐条核过（生成物 ⊇ 手写面）。
-import { ConfigFormsClient, SettingsSchemaClient } from "@morlay/zephyr-app/contract";
+import { ConfigFormsClient, SettingsSchemaClient } from "@morlay/zephyr-ui/contract";
 
 /**
  * 空的上游行：本行只需要 `mount` 的取面动作（`settingsSchema` 由 `SettingsHost` 那次 apply 注册），

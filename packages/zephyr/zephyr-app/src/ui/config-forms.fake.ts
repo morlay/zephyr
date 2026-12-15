@@ -19,7 +19,7 @@ import type {
 } from "@deepseek-ai/dsh-client-ui-settings/src/client/config-form-types.ts";
 import type { SettingsDescribeFace } from "@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts";
 import { Injectable } from "@morlay/zephyr";
-import { ConfigFormsClient } from "@morlay/zephyr-app/contract";
+import { ConfigFormsClient } from "@morlay/zephyr-ui/contract";
 
 /**
  * 空配置快照（不可写），对任何 `T` 都是同一份：`value` 恒 `undefined`（= 没配过）。

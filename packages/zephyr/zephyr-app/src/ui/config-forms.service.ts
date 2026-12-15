@@ -7,7 +7,7 @@ import type {
 import type { SettingsDescribeFace } from "@deepseek-ai/dsh-client-ui-settings/src/client/settings-mirror.ts";
 import type { DeveloperToolsSettings } from "@deepseek-ai/dsh-client-ui-settings/src/developer-tools-settings.ts";
 import { Injectable } from "@morlay/zephyr";
-import { ConfigFormsClient } from "@morlay/zephyr-app/contract";
+import { ConfigFormsClient } from "@morlay/zephyr-ui/contract";
 
 // **占位实现，且必须失败**：这个空实现只用来满足装配期依赖（`inject(ConfigForms)` 有东西可拿），
 // 但真实现由 `SettingsHost`（上游 `ui-settings` 行）提供。
