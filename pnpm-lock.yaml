@@ -216,9 +216,6 @@ catalogs:
     '@testing-library/react':
       specifier: ^16.3.3
       version: 16.3.3
-    '@types/mdast':
-      specifier: ^4.0.4
-      version: 4.0.4
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.12
@@ -234,6 +231,9 @@ catalogs:
     '@types/react-dom':
       specifier: ~19.3.0
       version: 19.3.0
+    '@ui-sdk/react':
+      specifier: 0.1.0-beta.25
+      version: 0.1.0-beta.25
     chokidar:
       specifier: ^6.0.1
       version: 6.0.1
@@ -252,24 +252,6 @@ catalogs:
     lightningcss:
       specifier: ^1.33.0
       version: 1.33.0
-    mdast-util-from-markdown:
-      specifier: ^2.1.0
-      version: 2.1.0
-    mdast-util-gfm:
-      specifier: ^3.1.0
-      version: 3.1.0
-    micromark-extension-gfm:
-      specifier: ^3.0.0
-      version: 3.0.0
-    micromark-util-character:
-      specifier: ^2.1.1
-      version: 2.1.1
-    micromark-util-symbol:
-      specifier: ^2.0.1
-      version: 2.0.1
-    micromark-util-types:
-      specifier: ^2.0.3
-      version: 2.0.3
     oxc-parser:
       specifier: ^0.162.0
       version: 0.162.0
@@ -1036,12 +1018,12 @@ importers:
 
   packages/agent-ex/session-mode:
     dependencies:
-      '@deepseek-ai/dsh-client-ui-slots':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../../agent/dsh-agent
+      '@morlay/dsh-conversation':
+        specifier: workspace:^
+        version: link:../../agent/dsh-conversation
       '@morlay/dsh-fs':
         specifier: workspace:^
         version: link:../../agent/dsh-fs
@@ -1094,9 +1076,6 @@ importers:
       '@deepseek-ai/dsh-client-ui-conversation':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-conversation
-      '@deepseek-ai/dsh-client-ui-slots':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@morlay/dsh-agent':
         specifier: workspace:^
         version: link:../../agent/dsh-agent
@@ -1185,6 +1164,9 @@ importers:
       '@deepseek-ai/dsh-attachment':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
+      '@deepseek-ai/dsh-client-ui-subagent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-subagent
       '@deepseek-ai/dsh-deepseek-llm-api-extensions':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/llm/deepseek-llm-api-extensions
@@ -1251,6 +1233,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@morlay/dsh-auth':
         specifier: workspace:^
@@ -1395,6 +1380,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: workspace:^
@@ -1477,13 +1465,7 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
     devDependencies:
-      '@deepseek-ai/dsh-client-ui-slots':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@morlay/dsh-agent-loop':
         specifier: workspace:^
         version: link:../dsh-agent-loop
@@ -1607,6 +1589,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-sidebar-documentpreview':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-documentpreview
+      '@deepseek-ai/dsh-client-ui-sidebar-files':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-files
       '@deepseek-ai/dsh-client-ui-sidebar-right':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-right
@@ -1715,6 +1700,9 @@ importers:
       '@testing-library/react':
         specifier: 'catalog:'
         version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
     devDependencies:
       '@deepseek-ai/dsh-commands':
         specifier: workspace:^
@@ -1785,15 +1773,24 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
 
   packages/agent/dsh-permission:
     dependencies:
       '@deepseek-ai/dsh-attachment':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
+      '@deepseek-ai/dsh-client-ui-approval':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-approval
       '@deepseek-ai/dsh-client-ui-chat':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-chat
+      '@deepseek-ai/dsh-client-ui-user-questions':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-user-questions
       '@deepseek-ai/dsh-cua':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/experimental/cua
@@ -1827,6 +1824,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@deepseek-ai/dsh-tool-testkit':
         specifier: workspace:^
@@ -2040,6 +2040,9 @@ importers:
       '@deepseek-ai/dsh-api-settings-controller':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/api/settings-controller
+      '@deepseek-ai/dsh-client-ui-settings-models':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-models
       '@deepseek-ai/dsh-client-ui-theme':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-theme
@@ -2058,6 +2061,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
 
   packages/agent/dsh-shell:
     dependencies:
@@ -2094,6 +2100,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
 
   packages/agent/dsh-skill:
     dependencies:
@@ -2124,6 +2133,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@deepseek-ai/dsh-fs-local':
         specifier: workspace:^
@@ -2213,6 +2225,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@morlay/dsh-session-persistence':
         specifier: workspace:^
@@ -2332,6 +2347,9 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
     devDependencies:
       '@deepseek-ai/dsh-session':
         specifier: workspace:^
@@ -2366,6 +2384,10 @@ importers:
       '@morlay/zephyr-app':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-app
+    devDependencies:
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-ui
 
   packages/dsh-bundle/dsh-agent-use-profile:
     dependencies:
@@ -2477,45 +2499,15 @@ importers:
       '@deepseek-ai/dsh-client-connection':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/connection
-      '@deepseek-ai/dsh-client-locale':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/locale
       '@deepseek-ai/dsh-client-resources':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/resources
-      '@deepseek-ai/dsh-client-shortcuts':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/shortcuts
       '@deepseek-ai/dsh-client-store':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/store
-      '@deepseek-ai/dsh-client-ui-context-menu':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-context-menu
-      '@deepseek-ai/dsh-client-ui-dockkit':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-dockkit
-      '@deepseek-ai/dsh-client-ui-file-drag':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-file-drag
-      '@deepseek-ai/dsh-client-ui-layout':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-layout
-      '@deepseek-ai/dsh-client-ui-primitives':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-primitives
-      '@deepseek-ai/dsh-client-ui-renderer':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-renderer
-      '@deepseek-ai/dsh-client-ui-responsive':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-responsive
       '@deepseek-ai/dsh-client-ui-settings':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-settings
-      '@deepseek-ai/dsh-client-ui-sidebar-right':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-right
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
@@ -2531,9 +2523,6 @@ importers:
       '@deepseek-ai/dsh-scope':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/scope
-      '@deepseek-ai/dsh-session':
-        specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/core/session
       '@deepseek-ai/dsh-settings':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/settings/settings
@@ -2552,12 +2541,9 @@ importers:
       '@morlay/zephyr-log':
         specifier: workspace:^
         version: link:../zephyr-log
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.1
-        version: 19.3.1(react@19.3.1)
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../zephyr-ui
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1
@@ -2655,61 +2641,66 @@ importers:
 
   packages/zephyr/zephyr-ui:
     dependencies:
-      '@deepseek-ai/dsh-api-remotes':
+      '@deepseek-ai/dsh-client-config':
         specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/api/remotes
+        version: link:../../../vendor/deepseek-harness/packages/client/config
+      '@deepseek-ai/dsh-client-locale':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/locale
+      '@deepseek-ai/dsh-client-shortcuts':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/shortcuts
       '@deepseek-ai/dsh-client-store':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/store
+      '@deepseek-ai/dsh-client-ui-context-menu':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-context-menu
+      '@deepseek-ai/dsh-client-ui-dockkit':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-dockkit
+      '@deepseek-ai/dsh-client-ui-file-drag':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-file-drag
+      '@deepseek-ai/dsh-client-ui-layout':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-layout
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-primitives
+      '@deepseek-ai/dsh-client-ui-renderer':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-renderer
+      '@deepseek-ai/dsh-client-ui-responsive':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-responsive
       '@deepseek-ai/dsh-client-ui-settings':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-settings
+      '@deepseek-ai/dsh-client-ui-sidebar-right':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar-right
       '@deepseek-ai/dsh-client-ui-slots':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-slots
       '@deepseek-ai/dsh-client-ui-theme':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-theme
-      '@deepseek-ai/dsh-util-text-search':
+      '@deepseek-ai/dsh-session':
         specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/packages/util/text-search
-      '@deepseek-ai/schemastery':
+        version: link:../../../vendor/deepseek-harness/packages/core/session
+      '@deepseek-ai/dsh-util-file-drag':
         specifier: workspace:^
-        version: link:../../../vendor/deepseek-harness/vendor/schemastery
+        version: link:../../../vendor/deepseek-harness/packages/util/file-drag
       '@morlay/zephyr':
         specifier: workspace:^
         version: link:../zephyr
-      '@morlay/zephyr-app':
-        specifier: workspace:^
-        version: link:../zephyr-app
-      mdast-util-from-markdown:
+      '@ui-sdk/react':
         specifier: 'catalog:'
-        version: 2.1.0(supports-color@9.4.0)
-      mdast-util-gfm:
-        specifier: 'catalog:'
-        version: 3.1.0(supports-color@9.4.0)
-      micromark-extension-gfm:
-        specifier: 'catalog:'
-        version: 3.0.0
-      micromark-util-character:
-        specifier: 'catalog:'
-        version: 2.1.1
-      micromark-util-symbol:
-        specifier: 'catalog:'
-        version: 2.0.1
-      micromark-util-types:
-        specifier: 'catalog:'
-        version: 2.0.3
+        version: 0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
-    devDependencies:
-      '@types/mdast':
-        specifier: 'catalog:'
-        version: 4.0.4
 
   vendor/deepseek-harness/native/system: {}
 
@@ -20089,6 +20080,20 @@ packages:
   '@ubjs/node@0.31.0-3':
     resolution: {integrity: sha512-qNMpi2LICNwxGXZyRF8fSDBSpbezyZbEsydrbiMPJOmtOWr4tmZIEl7jkWGHVGShoBvHfFo4eHp5B4UVP928Cg==}
 
+  '@ui-sdk/core@0.1.0-beta.25':
+    resolution: {integrity: sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg==}
+
+  '@ui-sdk/react@0.1.0-beta.25':
+    resolution: {integrity: sha512-v6gJ/VvMJRU0ZjKA6NJ5tqICrembZ4WC8VMY+Yzc+SbnWAZvM3WqKs8v1Q9/UqnWdTaGE4Gfdm8OcgPdfJS+cw==}
+    peerDependencies:
+      '@types/react': '>=19.2.10'
+      '@ui-sdk/core': ^0.1.0-beta.25
+      react: ^19.3.1
+      react-dom: ^19.3.1
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
@@ -26475,6 +26480,16 @@ snapshots:
       '@ubjs/node-linux-x64-musl': 0.31.0-3
       '@ubjs/node-win32-arm64-msvc': 0.31.0-3
       '@ubjs/node-win32-x64-msvc': 0.31.0-3
+
+  '@ui-sdk/core@0.1.0-beta.25': {}
+
+  '@ui-sdk/react@0.1.0-beta.25(@types/react@19.3.3)(@ui-sdk/core@0.1.0-beta.25)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@ui-sdk/core': 0.1.0-beta.25
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   '@ungap/structured-clone@1.4.0': {}
 

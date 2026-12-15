@@ -90,6 +90,7 @@ catalog:
   entries:
     "@testing-library/dom": "^10.4.2"
     "@testing-library/react": "^16.3.3"
+    "@ui-sdk/react": "0.1.0-beta.25"
     # OTel 的版本**以本仓为准**（同一条 2.x 线，单一 core）：
     # logs 已转正到 3.x，但 trace 的 3.x 未发布，混代会在运行时并存两份 core。
     "@opentelemetry/api": "1.9.1"
@@ -102,7 +103,6 @@ catalog:
     "@types/node": "^26.6.11"
     "@oxc-node/core": ^1.0.4
     "@oxc-project/runtime": ^0.162.0
-    "@types/mdast": ^4.0.4
     "@types/pg": ^8.23.1
     "@types/pg-cursor": ^2.7.2
     "@types/react": ~19.3.3
@@ -113,12 +113,6 @@ catalog:
     fflate: ^0.8.4
     happy-dom: ^21.0.4
     lightningcss: ^1.33.0
-    mdast-util-from-markdown: ^2.1.0
-    mdast-util-gfm: ^3.1.0
-    micromark-extension-gfm: ^3.0.0
-    micromark-util-character: ^2.1.1
-    micromark-util-symbol: ^2.0.1
-    micromark-util-types: ^2.0.3
     oxc-transform: ^0.162.0
     oxfmt: ^0.82.0
     oxlint: ^1.97.0
