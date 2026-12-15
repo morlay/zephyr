@@ -6,6 +6,11 @@
 //
 // 宿主栈用本包自己那套（`team.spec.ts` 的清单 + wire 四行），不借别的域的端点行：
 // 团队开关的 remote 只需要会话数据面，不需要对话域的端点面。
+//
+// **node 项目**（不是 `.spec.dom.ts`）：它打真网络，而 dom 项目的 `setup.ui.ts` 把 `fetch` 换成立刻 503
+// 的桩、happy-dom 的 WebSocket 又固定带 `Origin: http://localhost:<页面端口>`（跨源，宿主信任围栏 403），
+// 真 wire 在那边一条都发不出去。界面那半的装配（`provideUi()` + 开关注册）由
+// `agent-team-toggle.spec.dom.ts` 判。
 import { AppEnv } from "@morlay/zephyr-app";
 import { provide, without } from "@morlay/zephyr";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -46,11 +51,11 @@ import {
   RemoteDefault,
 } from "@morlay/zephyr-app/ui";
 import { ConfigFormsInMemory, provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
+import { LocaleDefault, SlotsDefault } from "@morlay/zephyr-ui/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished, vi } from "vitest";
 import { provideAgentTeam } from "../../server/agent-team.provide.ts";
 import { provideAgentTeamUi } from "../agent-team.provide.ts";
-import { provideUi } from "@morlay/zephyr-ui/ui";
 
 const SESSION_ID = SessionId("team-live");
 
@@ -121,8 +126,12 @@ describe("智能体团队开关（真宿主 + 真浏览器半）", { timeout: 12
         ...provideClientRemote(),
         // 组的挂载归装载行（生产链里也是这一行）：`agentTeams` 那组的客户端形态由 `provideAgentTeamUi()` 给。
         ...provideClientRemoteGroups(),
-        ...provideUi(),
+        // `provideUi()`（全量清单）装不上：`ShortcutsDefault` → `LayoutDefault` 那串要 `document`，装了它
+        // 这条 spec 就只能搬进 dom 项目，而那边禁真网络（见文件头）。本用例断的是 wire 往返，
+        // `AgentTeamUi` 只注入 `slots` / `locale`（`locale` 还要 `configForms`），给这两行就够。
+        SlotsDefault,
         ConfigFormsInMemory,
+        LocaleDefault,
         ...provideAgentTeamUi(),
       ],
       timeoutMs: 30_000,
