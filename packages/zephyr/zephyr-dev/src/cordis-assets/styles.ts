@@ -156,7 +156,9 @@ function styleTagIdOf(name: string, file: string): string {
   const marker = "/packages/";
   const at = normalized.lastIndexOf(marker);
   if (at < 0) return `${name}/${basename(file)}`;
-  return `${name}/${normalized.slice(at + marker.length)}`;
+  // 不带构建产物包名（与 devkit 同形）：同一份源样式被两个产物内联时 tag 相同 → 只注入一次，
+  // 覆盖规则（如 `ExpandButton` 的 `.button { padding: 0 }`）仍按源顺序生效。
+  return normalized.slice(at + marker.length);
 }
 
 export function compileStyleModule(options: {
