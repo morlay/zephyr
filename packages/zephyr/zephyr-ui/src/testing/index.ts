@@ -33,3 +33,5 @@ export const test = base.extend({
     { auto: true },
   ],
 });
+// 最小装配的通用 absent scope（挂 `session` 的空 adapter）：没装 ui-session 的装配要显式装它一行。
+export { AbsentScope, absentScopeAdapter, provideAbsentScope } from "./absent-scope.ts";
