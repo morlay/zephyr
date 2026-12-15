@@ -46,29 +46,27 @@ function appContextOf(value: unknown): Context {
 }
 
 /**
- * ctx 上的 `emit`（cordis 的 `Events` 增强挂的：按名字取、判过再调）。
+ * ctx 上的 `emit`（按名字取、判过再调）：名字只在 `SpecEvents` 这一格上取。
  * @param ctx - 装配根或 scope 的 ctx。
- * @returns `emit` 口。
+ * @param name - 事件名。
  * @throws 它没有 `emit`。
  */
-function emitOf(ctx: object): (name: string) => void {
+function emitOf(ctx: object, name: keyof SpecEvents): void {
   const emit = callableOf(ctx, "emit");
   if (emit === undefined) throw new TypeError("[spec] ctx 上没有 emit");
-  return (name: string): void => {
-    emit(name);
-  };
+  emit(name);
 }
 
 /** 声明方定的分类键（装配器只认 symbol，不解释它的含义）。 */
 const ScopeDemo = Symbol.for("test.scope.demo");
 
-// `ctx.emit("test/ping")` 走 cordis 的 `Context.emit`，签名收 `keyof Events`——给那个模块路径补一条。
-// 注意模块路径要与本文件的 import 一致（裸包名与 `src/events.ts` 是两个模块实例）。
-declare module "@deepseek-ai/cordis/src/events.ts" {
-  interface Events {
-    "test/ping": [];
-  }
-}
+/**
+ * 本 spec 用到的**事件表**：`test/ping` 无参。
+ *
+ * 本仓禁止 `declare module`（`zephyr-types/no-module-augmentation`），所以事件在用例这里显式声明，
+ * 不往 cordis 的 `Events` 里合并成员。
+ */
+type SpecEvents = { readonly "test/ping": readonly [] };
 
 /** 无参事件：谁在自己的 scope 上派发，只有那个 scope 的订阅者收到。 */
 class Ping extends EventEmitter {
@@ -144,7 +142,7 @@ describe("按 scope 装配", () => {
     const on = callableOf(propertyOf(instance, "ping$"), "on");
     if (on === undefined) throw new Error("[spec] 行实例上没有 ping$ 的 on");
     on(() => seen.push("ping"));
-    ctx.emit("test/ping");
+    emitOf(ctx, "test/ping");
     expect(seen).toEqual(["ping"]);
   });
 
@@ -170,12 +168,12 @@ describe("按 scope 装配", () => {
     const scopedCtx = freshContext();
     await app.get(ScopedRows).install(ScopeDemo, scopedCtx);
 
-    emitOf(app.ctx)("test/ping");
+    emitOf(app.ctx, "test/ping");
     expect(scopedSeen, "根上的派发不进这个 scope").toEqual([]);
 
     // 我们的 `Context` 类型面没加载 cordis 的 `Events` 增强，`emit` 的参数是 `never`；
     // 运行期它就是同一个对象——按「有 emit 的形状」收窄一次。
-    emitOf(scopedCtx)("test/ping");
+    emitOf(scopedCtx, "test/ping");
     expect(scopedSeen, "本 scope 的派发收得到").toEqual(["scoped"]);
   });
 });

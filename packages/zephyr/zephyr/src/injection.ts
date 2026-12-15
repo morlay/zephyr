@@ -123,8 +123,11 @@ export interface Context extends CordisContext {
   ): () => boolean;
   /** 装子插件；返回 fiber（可 await，`ctx` 是子 ctx）。 */
   plugin(plugin: unknown, config?: unknown): Fiber & PromiseLike<Fiber>;
-  /** 注册一个 effect；返回可等待的撤销面。 */
-  effect(body: () => unknown): ContextDisposable;
+  /** 注册一个 effect；返回可等待的撤销面。
+   * @param body - 执行体（返回撤销函数）。
+   * @param label - 诊断标签（cordis `effect(execute, label)` 的第二参）。
+   */
+  effect(body: () => unknown, label?: string): ContextDisposable;
   /** 派生一个子 ctx（`meta` 里的字段直接落到新 ctx 上）。 */
   extend(meta?: object): Context;
   /** 派生一个隔离分区的子 ctx。 */
