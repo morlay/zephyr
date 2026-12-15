@@ -17,8 +17,9 @@ import {
   type App,
   type ProviderEntry,
 } from "@morlay/zephyr";
-import { ConfigForms, RemoteClient, SidebarRightTabs, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { appClientProviders } from "../client.provide.ts";
+import { ConfigForms, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
 
 /**
  * 一条清单条目提供的实现类名（没有可读名字的条目给空串）。

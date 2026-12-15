@@ -3,8 +3,8 @@
 // 上游 UI 行按**它服务的领域**放在各自包里（会话界面在 `dsh-conversation`、设置面板在 `dsh-setting`、
 // 命令弹层在 `dsh-command/ui`…），这里只决定**装哪些**。每个包一个入口：包内的行与它们的先后由
 // 那个 `provideXxx()` 自己组合，装配面不按顺序手拼一包内的多个 provide。
-import { type ProviderEntry, type ProviderFeature } from "@morlay/zephyr";
-import { provideClientChain, provideLayout, provideTheme } from "@morlay/zephyr-app/ui";
+import { configure, type ProviderEntry, type ProviderFeature } from "@morlay/zephyr";
+import { provideClientChain } from "@morlay/zephyr-app/ui";
 import { provideConversationUi } from "@morlay/dsh-conversation/ui";
 import { provideCommandUi } from "@morlay/dsh-command/ui";
 import { provideSkillUi } from "@morlay/dsh-skill/ui";
@@ -15,6 +15,7 @@ import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideJobUi } from "@morlay/dsh-job/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
+import { SidebarRightDefault } from "@morlay/zephyr-ui/ui";
 
 /**
  * 应用侧 client 清单：框架链 + 各域前端入口。
@@ -22,7 +23,7 @@ import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
  * 顺序**不是**手写的硬约束：`bootstrapApplication` 按 `inject` 声明做拓扑排序（`bootstrap.ts` 的
  * `orderByDependencies`），提供者一定排在消费者之前；清单里的位置只是**同层基准**（排序保持原序），
  * 写出来是为了读得懂。跨包的两条边也由排序保证：
- * - `provideTheme()` / `provideLayout()` 要 `configForms`，`provideConversationUi()` 里的设置入口行给；
+ * - `provideUi()` 里的主题 / 布局要 `configForms`，`provideConversationUi()` 里的设置入口行给；
  * - `provideConversationUi()` 的侧栏要 `uiWorkspace`（`provideWorkspaceUi()`），输入区的 `CommandUiSlot`
  *   要 `remote.commands`（`provideCommandUi()`）。
  * @param features - 叠加在 framework 链上的清单变换（把连接指向别的宿主时用；应用本身不传）。
@@ -34,13 +35,11 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // **不要在这里再单独装链里的任何块**：`provide` 严格（同名再注册直接抛），
     // 而「链 + 补块 + `without(...)` 剔除」这套组合是重复注册的源头（`remote-transport` 就撞过）。
     // app 要改链里的某一行，用 `features` 传进来（`configure(ClientConnectionDefault, { origin })` 这类）。
-    ...provideClientChain(...features),
-
-    // 渲染面（`Theme` 注入 `configForms`、`Layout` 注入 `theme`：同一条边，由排序保证提供者在消费者前）：
-    // - `provideTheme()`：主题服务；
-    // - `provideLayout()`：链**不再**自带渲染面，布局要在这里装（漏装是"界面一片空白"，不是报错）。
-    ...provideTheme(),
-    ...provideLayout(),
+    // 右栏的 `onScreenScope` 由本部署（会话界面）给：`provideUi()` 是全量清单，配置作为 feature 传到链上。
+    ...provideClientChain(
+      ...features,
+      configure(SidebarRightDefault, { onScreenScope: "session" }),
+    ),
 
     // 两个**跨域前置**：会话界面的侧栏骨架要 `uiWorkspace`（新建按钮走 `uiWorkspace.startSession()`），
     // 输入区要 `remote.commands`（`CommandUiSlot` 注入它）。装配顺序不靠位置，靠那两条 `inject` 边。

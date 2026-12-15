@@ -89,8 +89,8 @@ const OLLAMA_PROVIDER_CONFIG = {
       requestImageMaxBytes: 2_097_152,
       models: [
         {
-          id: "deepseek-v4.1-flash:1017",
-          name: "Dpsk V4.1 Flash 1017 @ Ollama Cloud",
+          id: "deepseek-v4.1-flash:1214",
+          name: "Dpsk V4.1 Flash 1214 @ Ollama Cloud",
           contextWindow: 1_000_000,
           input: ["text", "image"],
           reasoningEfforts: { off: null, low: "low", high: "high", max: "max" },
