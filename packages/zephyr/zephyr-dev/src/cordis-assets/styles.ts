@@ -5,12 +5,12 @@
 
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname, resolve as resolvePath } from "node:path";
+import { basename, dirname, posix, resolve as resolvePath } from "node:path";
 import { bundleAsync, transform, type Visitor } from "lightningcss";
 import type { Plugin } from "rolldown";
 
 // 虚拟 id 与上游 client 构建（vendor 的 tsdown.client.ts）同前缀同后缀：两条链的语义一致，
-// 产物里注入的 style tag 也按同一约定（`data-plugin-css="<id>/<文件名>"`）可识别。
+// 产物里注入的 style tag 用 `data-plugin-css="<源包名>/<源内相对路径>"` 识别（与 devkit 同形，见 `devpackages/devkit/src/build/css.ts` 的 `styleTagIdOf`）。
 const MODULES_PREFIX = "\0dsh-css-modules:";
 const GLOBAL_PREFIX = "\0dsh-global-css:";
 const INLINE_PREFIX = "\0dsh-inline-css:";
@@ -142,6 +142,23 @@ export async function rewriteCssUrls(
  * 两条路径共用这一份实现：rolldown 插件（现场打包 / 发布）与 dev 的逐文件直访（按 URL 取 `.css`）。
  * 两者必须同形——同一份 CSS 在两种形态下的 class 名与注入方式要一致。
  */
+/**
+ * 注入 tag 的身份（`data-plugin-css` 的值）：`<构建产物包名>/<源文件相对 packages 的路径>`。
+ *
+ * 只取 `<包名>/<文件名>` 会撞（同一个产物里 inline 了别的包的同名文件），后注入的那份被
+ * `querySelector` 判成「已注入」而跳过；取「最后一个 `/packages/` 之后」的源内路径：唯一且跨机器可复现。
+ * @param name - 构建产物包名。
+ * @param file - 源文件路径。
+ * @returns tag 身份。
+ */
+function styleTagIdOf(name: string, file: string): string {
+  const normalized = posix.normalize(file.replace(/\\/gu, "/"));
+  const marker = "/packages/";
+  const at = normalized.lastIndexOf(marker);
+  if (at < 0) return `${name}/${basename(file)}`;
+  return `${name}/${normalized.slice(at + marker.length)}`;
+}
+
 export function compileStyleModule(options: {
   file: string;
   css: string;
@@ -149,7 +166,7 @@ export function compileStyleModule(options: {
   name: string;
   classMap?: Readonly<Record<string, string>>;
 }): string {
-  const tagId = `${options.name}/${basename(options.file)}`;
+  const tagId = styleTagIdOf(options.name, options.file);
   const source = [
     `const css = ${JSON.stringify(options.css)};`,
     `const tagId = ${JSON.stringify(tagId)};`,
@@ -397,7 +414,7 @@ export function cssInlinePlugins(options: {
     css: string,
     classMap?: Readonly<Record<string, string>>,
   ): string => {
-    const tagId = `${options.name}/${basename(file)}`;
+    const tagId = styleTagIdOf(options.name, file);
     const source = [
       `const css = ${JSON.stringify(css)};`,
       `const tagId = ${JSON.stringify(tagId)};`,
