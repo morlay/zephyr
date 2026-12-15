@@ -23,8 +23,7 @@ scope 上的依赖和 agent scope 一样做额外声明（`@AgentScoped()` 那�
 6. `zephyr-dev/src/http/serve.service.ts`（`ctx.get("zephyr-connection", false)`）——同属晚绑定，且读的是 **host 侧才有的** `authorizeIndex`，它不在浏览器侧连接面契约里。没有用例。
 7. `zephyr-app/src/ui/remote.service.ts`（`this.rowCtx?.get("zephyr-client-scope-resolver", false)`）——**三元环**：`RemoteDefault` → `ClientScopeResolver` → `SessionControllerDefault` → `RemoteDefault`，写成 `inject` 环上的 fiber 永远 pending。判据 `ui/__tests__/answer-wait.spec.ts`。
 8. `zephyr-app/src/ui/connection.service.ts`（`ctx.get("connection", false)` 之后才 `ctx.provide`）——**发布前的占位检查**：`connection` 是上游按名字严格读的协议名，混合装配里宿主面先在时让位，否则重复注册直接抛。没有用例。
-9. `zephyr-ui/src/client/schema-form/hints.ts` 与 `index.ts`（`ctx[rootContextKey].reflect.get(SERVICE_NAME, false)`）——**运行期自注册服务的存在性探测**：本包是内联库、不是装配行，提示面由它在 `apply` 里发布，清单里没有以它为令牌的条目。判据 `hints-injection.spec.ts`。
-10. `zephyr-app/src/testing/upstream-remote.ts`（`ctx.get("remote")`）——**测试面读上游装载面**：`remote` 是上游按名字发布的服务，本仓没有它的行（`inject` 需要清单里有提供者）。只出现在 `./testing`。
+9. `zephyr-app/src/testing/upstream-remote.ts`（`ctx.get("remote")`）——**测试面读上游装载面**：`remote` 是上游按名字发布的服务，本仓没有它的行（`inject` 需要清单里有提供者）。只出现在 `./testing`。
 
 ## `reflect.provide` 的例外（只有一种）
 

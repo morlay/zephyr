@@ -1,6 +1,6 @@
 # slots 与 UI 机制归 zephyr-ui
 
-状态：已对齐——访谈的决策已定；实现按生成的票据推进。
+状态：实施中——机制与契约已迁入 `zephyr-ui`（上层引用改指与行为/渲染分层在进行）。
 范围：UI 机制与呈现（slots / renderer / slot 装饰器 / view / layout / theme / locale / shortcuts / context-menu / file-drag / responsive / sidebar-right / tabs）的宿主、UI 令牌契约的归属、插槽类型面的来源、`zephyr-ui` 无消费者件的处置。
 非目标：不改上游渲染器与上游 `ui-*` 组件的行为；不改 client 能力（connection / remote / resources / storage / projection）的语义。
 关联：[插槽类型面自建不用接口合并](./../adrs/20261214-插槽类型面自建不用接口合并.md) · [slot 定义从上游投影](../../../../devpackages/contract-generator/.agents/designs/20261214-slot定义从上游投影.md) · [行为与渲染分层](../../zephyr-ui/.agents/designs/20261214-行为与渲染分层.md)
