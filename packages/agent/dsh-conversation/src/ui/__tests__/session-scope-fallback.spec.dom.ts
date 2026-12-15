@@ -10,14 +10,21 @@
  * 要么静默留下空投影（真 adapter 顶不掉它）——后者正是「有会话、右栏却恒空」那条链。
  * `rightbar-seats.spec.dom.tsx` 用两种行序钉**渲染**，这里用两种行序钉**scope 归属**。
  */
-import { bootstrapApplication, inject, Injectable } from "@morlay/zephyr";
+import { bootstrapApplication, inject, Injectable, type OnInit } from "@morlay/zephyr";
+import { ConfigFormsInMemory } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { provideRenderer, Slot, SlotContribution, SlotScopes, Slots } from "@morlay/zephyr-app/ui";
+
 import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { StandardSourceBinding } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { UiSession } from "../../contract/index.ts";
 import { methodOf } from "./support/private-face.ts";
 import { SessionScopeContribution } from "../session-scope.contribution.ts";
+import { provideUi } from "@morlay/zephyr-ui/ui";
+import { SlotScopes, Slots } from "@morlay/zephyr-ui/contract";
+
+/** 上游 `locale` / `theme` 行的 `inject` 名单里点了 `remote` 这个名字：装配里给它一个空占位。 */
+@Injectable({ name: "remote" })
+class RemoteStub {}
 
 /** 一份空的标准源绑定：scope 里没有选中时上游读到的就是它（本 spec 不渲染，只要形状成立）。 */
 const ABSENT_BINDING: StandardSourceBinding = {
@@ -53,13 +60,19 @@ class RealSessionRow extends UiSession {
 /**
  * 只装 adapter、不带令牌的行：验「有真 adapter 但没有 `ui-session` 令牌」时兜底也认账。
  */
-@Slot({ scope: { session: realAdapter } })
-class AdapterOnlyRow extends SlotContribution {}
+@Injectable()
+class AdapterOnlyRow implements OnInit {
+  private readonly slots = inject(Slots);
+
+  onInit(): void {
+    this.slots.installScope("session", realAdapter);
+  }
+}
 
 describe("session scope 的兜底", { timeout: 20_000 }, () => {
   test("本链里没有 ui-session 行：兜底装上 session adapter", async () => {
     const app = await bootstrapApplication({
-      providers: [...provideRenderer(), SessionScopeContribution],
+      providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, SessionScopeContribution],
     });
     try {
       expect(
@@ -78,7 +91,7 @@ describe("session scope 的兜底", { timeout: 20_000 }, () => {
 
   test("已有真实 adapter：兜底不装（不撞 already has an adapter）", async () => {
     const app = await bootstrapApplication({
-      providers: [...provideRenderer(), AdapterOnlyRow, SessionScopeContribution],
+      providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, AdapterOnlyRow, SessionScopeContribution],
     });
     try {
       expect(
@@ -94,7 +107,7 @@ describe("session scope 的兜底", { timeout: 20_000 }, () => {
     const app = await bootstrapApplication({
       // 顺序是**故意反的**：没有排序边时这一份清单会在 `RealSessionRow.onInit` 撞
       // `slot scope 'session' already has an adapter`（兜底先占了 scope）。
-      providers: [...provideRenderer(), SessionScopeContribution, RealSessionRow],
+      providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, SessionScopeContribution, RealSessionRow],
     });
     try {
       expect(
@@ -116,7 +129,7 @@ describe("session scope 的兜底：台账漏记时 fail loud", { timeout: 20_00
     let error: unknown;
     try {
       const app = await bootstrapApplication({
-        providers: [...provideRenderer(), SessionScopeContribution, TokenOnlyRow],
+        providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, SessionScopeContribution, TokenOnlyRow],
       });
       await app.dispose();
     } catch (caught) {

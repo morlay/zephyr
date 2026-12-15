@@ -6,12 +6,13 @@
 import * as UiSessionStatusPlugin from "@deepseek-ai/dsh-client-ui-session-status/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { RemoteAccessClient, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteAccessClient, RemoteClient } from "@morlay/zephyr-app/ui";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SessionStatusEndpoint } from "@morlay/dsh-conversation/endpoint";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { namespaceOf, whenNamespaceOf } from "./remote-namespace.ts";
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SessionStatusSlots extends fromCordis(UiSessionStatus, UiSessionStatusPlugin) {

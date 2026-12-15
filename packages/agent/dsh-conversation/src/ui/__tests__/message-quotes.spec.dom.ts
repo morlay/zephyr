@@ -8,14 +8,12 @@
  * 两处位置分别由 `ui-chat` 与 `ui-conversation` 声明；本 spec 只装这一行，所以按同一形状声明一次。
  * 「不装这一行 → 两个槽位都空」是这条 spec 的反向判据（见 `withRow: false`）。
  */
-import { bootstrapApplication, configure } from "@morlay/zephyr";
+import { bootstrapApplication, configure, without } from "@morlay/zephyr";
+import { LayoutDefault } from "@morlay/zephyr-ui/ui";
 import {
   ClientConnectionDefault,
   ConfigFormsInMemory,
-  Slots,
-  provideClientChain,
-  provideTheme,
-} from "@morlay/zephyr-app/ui";
+  provideClientChain } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
@@ -24,6 +22,8 @@ import { MessageQuotesSlot } from "../conversation/message-quotes-slot.ts";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { ReactNode } from "react";
+
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 /** 等条件成立（槽位注册要等位置声明）。 */
 async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
@@ -42,10 +42,12 @@ async function boot(withRow: boolean): Promise<Slots> {
     providers: [
       // 真 client 链（`Slots` / `Locale` / `RemoteClient` 都是真实现）：本 spec 只换传输
       // （装配期可能有人 `$on`，换掉才不会有 socket 噪音）。
-      ...provideClientChain(configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" })),
+      ...provideClientChain(
+        configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
+        without(LayoutDefault),
+      ),
       // `ui-theme` 在 apply 期同步读 `configForms`：顺序由装配面写出来。
       ConfigFormsInMemory,
-      ...provideTheme(),
       { provide: MockHost, useValue: new MockHost({}) },
       MockHostTransport,
       { provide: SessionController, useFactory: () => ({}) },
@@ -53,13 +55,10 @@ async function boot(withRow: boolean): Promise<Slots> {
         provide: UiConversation,
         useFactory: () => ({
           userText: { register: () => () => {} },
-          interactions: { register: () => () => {} },
-        }),
-      },
+          interactions: { register: () => () => {} } }) },
       ...(withRow ? [MessageQuotesSlot] : []),
     ],
-    timeoutMs: 10_000,
-  });
+    timeoutMs: 10_000 });
   onTestFinished(() => app.dispose().catch(() => {}));
   const slots = app.get(Slots);
   // 两处位置的形状照抄声明方（`ui-chat` 的 chat 视图 children / `ui-conversation` 的 user.text.node）。
@@ -68,9 +67,7 @@ async function boot(withRow: boolean): Promise<Slots> {
       name: "root",
       children: {
         "conversation.chat.text-interaction": { kind: "keyed", scope: "session" },
-        "conversation.user.text.node": { kind: "keyed", scope: "session", inline: true },
-      },
-    },
+        "conversation.user.text.node": { kind: "keyed", scope: "session", inline: true } } },
     probeRoot,
   );
   return slots;
@@ -90,8 +87,7 @@ function probeRoot(
     trigger: "selection",
     dismiss: () => {},
     readText: () => null,
-    clearSelection: () => {},
-  });
+    clearSelection: () => {} });
 }
 
 /**

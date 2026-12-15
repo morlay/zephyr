@@ -5,9 +5,10 @@
 import * as UiApprovalPlugin from "@deepseek-ai/dsh-client-ui-approval/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "./ui-session.token.ts";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class ApprovalSlot extends fromCordis(UiApprovalPlugin) {

@@ -53,3 +53,7 @@ export * from "./user-questions-slots.ts";
 
 // 交付物的浏览器半（注册进会话界面已声明的位置）。
 export * from "./deliverable.slot.ts";
+// 插槽位置定义（生成物：`src/ui/slots/`，按上游包分文件，`index.ts` 统一转出）。
+export * from "./slots/index.ts";
+// 字典定义（生成物：`src/ui/locales/`，按上游包分文件；字典类就是令牌）。
+export * from "./locales/index.ts";

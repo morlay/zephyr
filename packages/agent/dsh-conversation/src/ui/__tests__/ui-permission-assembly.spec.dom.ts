@@ -11,26 +11,15 @@
 //
 // `$mount` 本身的行为（上游产物能不能被它吃下）由框架层 `zephyr-app` 的
 // `remote-descriptor-portability.spec.ts` 守着，不在这一层重复。
-import { inject, Injectable, type App } from "@morlay/zephyr";
-import {
-  provideClientConnection,
-  Locale,
-  RemoteClient,
-  RemoteAccessClient,
-  ShortcutsClient,
-  provideRenderer,
-} from "@morlay/zephyr-app/ui";
+import { inject, Injectable, without, type App } from "@morlay/zephyr";
+import { provideClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
 import {
   Connection,
   RemoteHandlers,
   RemoteHandlersDefault,
   provideRemoteGroups,
 } from "@morlay/zephyr-app";
-import {
-  bootTwoSided,
-  clientWithTransport,
-  FakeConnectionHost,
-} from "@morlay/zephyr-app/testing";
+import { bootTwoSided, clientWithTransport, FakeConnectionHost } from "@morlay/zephyr-app/testing";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { provideSessionsStore } from "../sessions.provide.ts";
 import { PermissionPresetsEndpointDefault } from "@morlay/dsh-permission/server";
@@ -51,6 +40,8 @@ interface PermissionPresetsFace {
   catalog(): Promise<unknown>;
 }
 import { emptyStream } from "@morlay/zephyr-app/testing";
+import { LocaleDefault, provideUi, ShortcutsDefault } from "@morlay/zephyr-ui/ui";
+import { Locale, ShortcutsClient } from "@morlay/zephyr-ui/contract";
 
 /**
  * 宿主侧的会话端点：本 spec 只看 `ui-permission` 的装配，目录里「没有会话」就够（空 `items`）。
@@ -105,7 +96,8 @@ async function boot(): Promise<App> {
     ],
     createClient: (host) =>
       clientWithTransport(host, [
-        ...provideRenderer(),
+        // 本 spec 用假的 `Locale` / `ShortcutsClient`：让位给提供者（真行去掉）。
+        ...provideUi(without(LocaleDefault), without(ShortcutsDefault)),
         // `configForms` 与 `settings` 面都由设置入口行给（生产清单同一个函数）：
         // 它带 `settings` 组的客户端形态，装载行照它挂 `remote.settings`；`UiPermission` 注入 `ConfigForms`，
         // 排序保证设置那一行在前。
@@ -188,6 +180,9 @@ describe("UiPermission 的装配", () => {
     // `'remote.settings'`，缺一个当场失败。
     expect(namespaceOf(remote, "permissionPresets")).toBeDefined();
     // `settings` 组由同一条装配里的 `SettingsHost` 挂（不在 `UiPermission` 里重复挂）。
-    expect(namespaceOf(remote, "settings"), "`settings` 组要有唯一的挂载者（SettingsHost）").toBeDefined();
+    expect(
+      namespaceOf(remote, "settings"),
+      "`settings` 组要有唯一的挂载者（SettingsHost）",
+    ).toBeDefined();
   });
 });

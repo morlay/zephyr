@@ -11,18 +11,23 @@
 // 4. 断开期间宿主改过的目录项（标题）在重连后跟上来（`handleConnected()` 的 `refreshList`）。
 //
 // 换掉的东西只有**服务器实现的应答内容**：socket / 传输 / 连接服务 / 会话行 / 上游那一行全是真实现。
-import { provide, bootstrapApplication, configure, EventEmitter, inject, Injectable, without } from "@morlay/zephyr";
+import {
+  provide,
+  bootstrapApplication,
+  configure,
+  EventEmitter,
+  inject,
+  Injectable,
+  without } from "@morlay/zephyr";
+import { LayoutDefault } from "@morlay/zephyr-ui/ui";
 import {
   ClientConnection,
   ClientConnectionDefault,
   ConfigFormsInMemory,
   provideClientChain,
   provideClientConnection,
-  provideTheme,
   RemoteClient,
-  Slots,
-  muxTransport,
-} from "@morlay/zephyr-app/ui";
+  muxTransport } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "../../contract/index.ts";
@@ -40,8 +45,9 @@ import {
   booleanFieldOf,
   isRecord,
   recordFieldOf,
-  stringFieldOf,
-} from "../../__tests__/support/wire.ts";
+  stringFieldOf } from "../../__tests__/support/wire.ts";
+
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 /**
  * unary 的 HTTP 载体：**直接用 `node:http`**。
@@ -65,17 +71,14 @@ async function httpPost(target: string, init: RequestInit): Promise<Response> {
           method: init.method ?? "POST",
           headers: {
             "content-type": "application/json",
-            "content-length": String(Buffer.byteLength(body)),
-          },
-        },
+            "content-length": String(Buffer.byteLength(body)) } },
         (response) => {
           const chunks: Buffer[] = [];
           response.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
           response.on("end", () => {
             resolve({
               status: response.statusCode ?? 0,
-              text: Buffer.concat(chunks).toString("utf8"),
-            });
+              text: Buffer.concat(chunks).toString("utf8") });
           });
         },
       );
@@ -99,11 +102,9 @@ const CATALOG = {
         { id: "m1", name: "M1" },
         { id: "m2", name: "M2" },
         { id: "m3", name: "M3" },
-      ],
-    },
+      ] },
   ],
-  failures: [],
-};
+  failures: [] };
 
 /** 等条件成立。 */
 async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
@@ -213,8 +214,7 @@ function seatInjectedOf(face: unknown): SeatInjected {
     select: async (selection) => {
       const settled: unknown = await select(selection);
       return { ok: booleanFieldOf(settled, "ok") === true };
-    },
-  };
+    } };
 }
 
 /**
@@ -232,10 +232,7 @@ function directoryStateOf(value: unknown): ReturnType<SeatInjected["directory"][
       : {
           current: {
             provider: stringFieldOf(current, "provider") ?? "",
-            model: stringFieldOf(current, "model") ?? "",
-          },
-        }),
-  };
+            model: stringFieldOf(current, "model") ?? "" } }) };
 }
 
 describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, () => {
@@ -254,10 +251,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
       type: "baseline",
       value: {
         projections: {
-          s1: { asOfSeq: -1, values: { modelSelection: { lastUsed: null, next: selection } } },
-        },
-      },
-    });
+          s1: { asOfSeq: -1, values: { modelSelection: { lastUsed: null, next: selection } } } } } });
     handlers.register("session/list", async () => ({
       items: [
         {
@@ -270,10 +264,8 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
           retainedBy: {},
           blank: false,
           updatedAt: 0,
-          projections: { kind: "sequenced", asOfSeq: 0, values: { title } },
-        },
-      ],
-    }));
+          projections: { kind: "sequenced", asOfSeq: 0, values: { title } } },
+      ] }));
     // 模型目录组（`models`）与旧入口都登记：前者是 alpha.3 起上游那一行真正读的那个。
     handlers.register("models/catalog", async () => CATALOG);
     handlers.register("session/modelCatalog", async () => CATALOG);
@@ -287,8 +279,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         type: "projection",
         sessionId: "s1",
         seq,
-        changes: [{ key: "modelSelection", val: { lastUsed: null, next: selection } }],
-      });
+        changes: [{ key: "modelSelection", val: { lastUsed: null, next: selection } }] });
       wake?.();
       return { selected: selection };
     });
@@ -308,17 +299,15 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
             });
             wake = undefined;
           }
-        },
-      };
+        } };
     });
 
     const httpOrigin = url.replace(/^ws/u, "http");
     const app = await bootstrapApplication({
       providers: [
         // 真 client 链：只把连接面换成**配了 origin 的真实现**（接缝外侧：socket 代由真 socket 推进）。
-        ...provideClientChain(without(ClientConnectionDefault)),
+        ...provideClientChain(without(ClientConnectionDefault), without(LayoutDefault)),
         ConfigFormsInMemory,
-        ...provideTheme(),
         ...provideClientConnection(configure(ClientConnectionDefault, { origin: httpOrigin })),
         ...provide([SocketTransport])(configure(SocketTransport, { origin: httpOrigin })),
         ConnectionReset,
@@ -328,9 +317,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
           useFactory: () => ({
             register: () => () => {},
             decorate: () => () => {},
-            dismiss: () => {},
-          }),
-        },
+            dismiss: () => {} }) },
         // 座位的目录服务 inject `remote.subagents`（alpha.3 起子代理也能换模型）：这个名字要靠
         // `SubagentsEndpointClient` 挂上组（真装配里在 `conversation-ui.provide.ts`）。
         SubagentsEndpointClient,
@@ -339,8 +326,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
         { provide: ModelsEndpoint, useValue: new ModelsEndpoint() },
         ModelSelectionSlots,
       ],
-      timeoutMs: 20_000,
-    });
+      timeoutMs: 20_000 });
     onTestFinished(() => app.dispose().catch(() => {}));
 
     let resets = 0;
@@ -361,8 +347,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
     const undo = slots.register(
       {
         name: "root",
-        children: { "conversation.input.model": { kind: "single", scope: "session" } },
-      },
+        children: { "conversation.input.model": { kind: "single", scope: "session" } } },
       probeRoot,
     );
     try {
@@ -376,8 +361,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
       await until(() => injected.directory.getSnapshot().status === "ready");
       expect(injected.directory.getSnapshot().current, "第一代的基线选择").toMatchObject({
         provider: "a",
-        model: "m1",
-      });
+        model: "m1" });
       await until(() => controlOpens > 0);
 
       // ---- 对照组 A：断开之前选 a/m2 → 座位显示 a/m2 ----
@@ -385,8 +369,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
       await until(() => injected.directory.getSnapshot().current?.model === "m2");
       expect(injected.directory.getSnapshot().current, "选 A 就要显示 A").toMatchObject({
         provider: "a",
-        model: "m2",
-      });
+        model: "m2" });
 
       // ---- 断开：宿主换了一代（socket 真关、内容也变了） ----
       const opensBefore = controlOpens;
@@ -408,8 +391,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
       await until(() => injected.directory.getSnapshot().current?.model === "m3");
       expect(injected.directory.getSnapshot().current, "断开之后选 B 也要显示 B").toMatchObject({
         provider: "a",
-        model: "m3",
-      });
+        model: "m3" });
 
       // ---- 目录项跟上：`handleConnected()` 的 `refreshList` ----
       await until(() => sessions.list.getSnapshot().byId[SessionId("s1")]?.title === title);

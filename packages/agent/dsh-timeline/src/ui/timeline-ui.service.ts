@@ -7,15 +7,9 @@
 import * as TimelineClientPlugin from "@deepseek-ai/dsh-timeline/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  ClientConnection,
-  ConfigForms,
-  Locale,
-  SidebarRight,
-  SidebarRightTabs,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
+import { ConfigForms, Locale, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
 
 /** timeline 的浏览器半行。 */
 @Injectable()

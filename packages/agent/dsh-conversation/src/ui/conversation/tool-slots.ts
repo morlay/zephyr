@@ -5,8 +5,9 @@
 import * as UiToolPlugin from "@deepseek-ai/dsh-client-ui-tool/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { RemoteClient, Slots } from "@morlay/zephyr-app/ui";
+import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { UiConversation } from "./conversation.token.ts";
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class ToolSlots extends fromCordis(UiToolPlugin) {

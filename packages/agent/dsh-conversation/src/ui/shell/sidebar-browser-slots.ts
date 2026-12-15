@@ -9,14 +9,9 @@
 import * as UiSidebarBrowserPlugin from "@deepseek-ai/dsh-client-ui-sidebar-browser/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  Locale,
-  ShortcutsClient,
-  SidebarRight,
-  SidebarRightTabs,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
+import { Locale, ShortcutsClient, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
 
 /**
  * 浏览器页那一行（上游 client 插件 + 本域给它的令牌）。
@@ -51,7 +46,6 @@ export class SidebarBrowserSlots extends fromCordis(UiSidebarBrowserPlugin) {
       sidebarRight: this.sidebarRight,
       sidebarRightTabs: this.sidebarRightTabs,
       shortcuts: this.shortcuts,
-      workspaces: this.workspaces,
-    });
+      workspaces: this.workspaces });
   }
 }

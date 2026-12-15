@@ -10,8 +10,9 @@ import * as MessageQuotesPlugin from "@deepseek-ai/dsh-message-quotes/client";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import { Locale, Slots } from "@morlay/zephyr-app/ui";
+
 import { UiConversation } from "./conversation.token.ts";
+import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class MessageQuotesSlot extends fromCordis(MessageQuotesPlugin) {

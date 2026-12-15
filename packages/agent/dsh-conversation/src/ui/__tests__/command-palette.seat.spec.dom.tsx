@@ -8,8 +8,6 @@ import {
   ClientConnectionDefault,
   provideClientConnection,
   provideClientRemote,
-  provideRenderer,
-  Slots,
 } from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import { act, type ReactNode } from "react";
@@ -18,8 +16,11 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { CommandRunner, commandIdOf } from "@morlay/dsh-command/contract";
 import type { CommandDescriptor, CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { CommandPaletteStore } from "@morlay/dsh-command/ui";
-import { CommandPaletteView } from "@morlay/dsh-command/ui";
 import { RemoteCommandRunner, provideCommandUi } from "@morlay/dsh-command/ui";
+import { ConfigFormsInMemory } from "@morlay/zephyr-app/ui";
+import { LayoutDefault, provideUi } from "@morlay/zephyr-ui/ui";
+import { Slots } from "@morlay/zephyr-ui/contract";
+import { CommandPaletteSeat } from "../conversation/command-palette.seat.tsx";
 
 // **两条**（不是三条）：判据是「渲染出来的是目录给的那些」，多一条就分不清是不是硬编码。
 const ENTRIES: readonly CommandDescriptor[] = [
@@ -50,7 +51,9 @@ describe("命令弹层视图", () => {
     const app = await bootstrapApplication({
       // `Slots` 是视图注册的宿主面：装框架的渲染器模块（它是模块，不是 provider）。
       providers: [
-        ...provideRenderer(),
+        // 分层替换：测试自己当 root 宿主，让位给 Layout 的 `AppFrame`。
+        ...provideUi(without(LayoutDefault)),
+        ConfigFormsInMemory,
         // 真 `Remote`（只换传输）+ 真目录（`RemoteCommandCatalog` → `remote.commands.list`）。
         ...provideClientConnection(
           configure(ClientConnectionDefault, { origin: "http://127.0.0.1:1" }),
@@ -60,7 +63,7 @@ describe("命令弹层视图", () => {
         MockHostTransport,
         ...provideCommandUi(without(RemoteCommandRunner)),
         FakeRunner,
-        CommandPaletteView,
+        CommandPaletteSeat,
       ],
     });
     const slots = app.get(Slots);
@@ -73,7 +76,7 @@ describe("命令弹层视图", () => {
         },
         RootShell,
       );
-      // `@SlotView` 的注册走 `slots.inject(name, …)`（等位置声明），给它一个微任务。
+      // `@Seat` 的注册走 `slots.inject(name, …)`（等位置声明），给它一个微任务。
       await Promise.resolve();
       expect(
         slots.entries("conversation.input.overlay").length,

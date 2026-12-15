@@ -15,26 +15,21 @@
  * client 侧是真 `RemoteClient`（`LocalRemote` 接 host 的执行面）；不替换自己的传输层。
  * 渲染不在本 spec 的判据里（任务行、输出面板由上游 `JobListAction` 负责，我们不重写组件）。
  */
-import {
-  ConfigFormsInMemory,
-  provideLocale,
-  provideRenderer,
-  RemoteClient,
-  RemoteDefault,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, RemoteClient, RemoteDefault } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { provideTypert } from "@morlay/zephyr-app";
 import { provideApiGateway } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { InjectionToken, type App } from "@morlay/zephyr";
+import { InjectionToken, without, type App } from "@morlay/zephyr";
 import { createElement } from "react";
 import { JobControllerRow, JobRegistryDefault } from "../../index.ts";
 import { JobEndpointDefault } from "../../server/index.ts";
 import { JobEndpointClient } from "../job.endpoint.client.ts";
 import { JobsClient } from "../jobs-client.service.ts";
 import { provideJobUi } from "../job.provide.ts";
+import { LayoutDefault, provideUi } from "@morlay/zephyr-ui/ui";
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 // 上游 0.3.0 起 `ui-jobs` 不再直接往 `conversation.session.panel.section` 注册条目，而是把「后台任务」
 // 当作一条**活动源**注册到 `sessionPanelActivities`（由 `ui-session-panel` 提供）：面板按活动渲染分节。
@@ -77,22 +72,19 @@ async function boot(
     createClient: (host) =>
       // 真 `Locale`（+ 它要的 `configForms`）：字典由各行自己 `register`，本 spec 不断文案。
       clientWithTransport(host, [
-        ...provideRenderer(),
+        // 分层替换：测试自己当 root 宿主，让位给 Layout 的 `AppFrame`。
+        ...provideUi(without(LayoutDefault)),
         ConfigFormsInMemory,
-        ...provideLocale(),
         {
           provide: SessionPanelActivities,
           useValue: {
             register(activity: { readonly id: string }) {
               activities.push(activity);
               return () => {};
-            },
-          },
-        },
+            } } },
         { provide: UiSession, useValue: { whenAccess: () => () => {} } },
         ...providers,
-      ]),
-  });
+      ]) });
   if (two.client === undefined) throw new Error("client 没装上");
   return { app: two.client, activities };
 }
@@ -119,18 +111,15 @@ function declarePositions(slots: Slots): void {
       children: {
         "conversation.session.panel.section": { kind: "list", scope: "session" },
         // 指示点是**键式**位置（按 `sessionActivities` 的 source id 分格）：判据只读登记项，不渲染它。
-        "conversation.session.panel.activity.icon": { kind: "keyed", scope: "session" },
-      },
-      inject: () => ({}),
-    },
+        "conversation.session.panel.activity.icon": { kind: "keyed", scope: "session" } },
+      inject: () => ({}) },
     (owner) =>
       createElement(
         "div",
         null,
         owner.renderSlot("conversation.session.panel.section", {
           presentation: "docked",
-          dismissOverlay: () => {},
-        }),
+          dismissOverlay: () => {} }),
       ),
   );
 }

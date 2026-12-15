@@ -13,21 +13,17 @@
  * **全链路，只替外部世界**：host 侧是真 `provideAgentTeam()`（上游 `TeamService` 适配行 + 工具行 +
  * 那份 descriptor 的提供者登记），client 侧是真 `RemoteClient`（`RemoteDefault` 接 host 的执行面）。
  */
-import { type App } from "@morlay/zephyr";
+import { without, type App } from "@morlay/zephyr";
 import type { ReactNode } from "react";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
-import {
-  ConfigFormsInMemory,
-  provideLocale,
-  provideRenderer,
-  RemoteDefault,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ConfigFormsInMemory, RemoteDefault } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import { provideApiGateway, provideRemoteAccess, provideTypert } from "@morlay/zephyr-app";
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { provideAgentTeamUi } from "../agent-team.provide.ts";
+import { LayoutDefault, provideUi } from "@morlay/zephyr-ui/ui";
+import { Slots } from "@morlay/zephyr-ui/contract";
 
 /**
  * 根位置的占据者：把三个位置声明出来（本 spec 不断它们的渲染结果，只断注册有没有发生）。
@@ -60,13 +56,12 @@ async function boot(): Promise<App> {
     createClient: (host) =>
       // 真 `Locale`（+ 它要的 `configForms`）：字典由各行自己 `register`，本 spec 不断文案。
       clientWithTransport(host, [
-        ...provideRenderer(),
+        // 分层替换：测试自己当 root 宿主，让位给 Layout 的 `AppFrame`。
+        ...provideUi(without(LayoutDefault)),
         ConfigFormsInMemory,
-        ...provideLocale(),
         // 生产入口：`agentTeams` 组的客户端形态 + 上游行。形态行给装载行一个挂载点。
         ...provideAgentTeamUi(),
-      ]),
-  });
+      ]) });
   if (two.client === undefined) throw new Error("client 没装上");
   const slots = two.client.get(Slots);
   // 位置由上游 `ui-model-selection` 声明（`conversation.input.model.options`，list/session）；
@@ -84,9 +79,7 @@ async function boot(): Promise<App> {
       children: {
         "shell.overlay": { kind: "list", scope: "root" },
         "conversation.input.model.options": { kind: "list", scope: "session" },
-        "conversation.session.header.actions.subagent.footer": { kind: "list", scope: "session" },
-      },
-    },
+        "conversation.session.header.actions.subagent.footer": { kind: "list", scope: "session" } } },
     RootShell,
   );
   return two.client;

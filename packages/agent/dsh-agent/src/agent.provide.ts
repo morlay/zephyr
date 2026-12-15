@@ -12,7 +12,6 @@ import { AgentIdleGuard } from "./agent-idle-guard.service.ts";
 import { AgentScopedRowsDefault } from "./agent-scope.ts";
 import { AgentPresetsStub } from "./agent-presets.stub.ts";
 
-
 // **agent 的骨架装配面**。
 //
 // 默认配置走 `provide` 的第二个参数（`configure(...)`）：不写成 `{ provide, config }` 的清单条目——

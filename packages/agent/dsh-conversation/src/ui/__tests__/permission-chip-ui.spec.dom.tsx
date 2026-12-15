@@ -14,27 +14,20 @@ import type { PermissionSelectInjected } from "@deepseek-ai/dsh-client-ui-permis
 import type { PermissionCatalogState } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/catalog.ts";
 import {
   accessZh,
-  PERMISSION_ACCESS_NS,
-} from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
+  PERMISSION_ACCESS_NS } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
 import { type CommandExecution } from "@deepseek-ai/dsh-commands/types";
 import { CommandId } from "@deepseek-ai/dsh-commands/src/brand.ts";
 import { CommandRunner } from "@morlay/dsh-command/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { provideSessionsStore } from "../sessions.provide.ts";
-import { bootstrapApplication, configure, Injectable, type App } from "@morlay/zephyr";
+import { bootstrapApplication, configure, Injectable, without, type App } from "@morlay/zephyr";
 import {
   ClientConnectionDefault,
   ConfigFormsInMemory,
-  Locale,
-  Slots,
-  UiRendererClient,
   provideClientConnection,
   provideClientRemote,
-  provideClientRemoteGroups,
-  provideLocale,
-  provideRenderer,
-} from "@morlay/zephyr-app/ui";
+  provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { createElement, useSyncExternalStore, type ReactNode } from "react";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -42,13 +35,13 @@ import { onTestFinished, vi } from "vitest";
 import { MockHost, MockHostTransport, emptyStream } from "@morlay/zephyr-app/testing";
 import type {
   ScopedStandardSourceBinding,
-  SlotScopeAdapter,
-} from "@deepseek-ai/dsh-client-ui-slots/client";
+  SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
 import type { Context as CordisContext } from "@deepseek-ai/cordis";
 import type {
   PropsRenderSlots,
-  SessionProviderComponent,
-} from "@deepseek-ai/dsh-client-ui-slots/client";
+  SessionProviderComponent } from "@deepseek-ai/dsh-client-ui-slots/client";
+import { LayoutDefault, provideUi } from "@morlay/zephyr-ui/ui";
+import { Locale, Slots, UiRendererClient } from "@morlay/zephyr-ui/contract";
 
 const SESSION_ID = "s-ui";
 
@@ -69,14 +62,12 @@ function sessionAdapterOf(
     ctx,
     hooks: {},
     keyedHooks: {},
-    props: { sessionId: SessionId(SESSION_ID), useProjection },
-  };
+    props: { sessionId: SessionId(SESSION_ID), useProjection } };
   const source = { getSnapshot: () => binding, subscribe: () => () => {} };
   return {
     current: source,
     bindingSource: () => source,
-    renderArea: (_binding, props) => props.children,
-  };
+    renderArea: (_binding, props) => props.children };
 }
 
 /** 宿主的 `permissions` 投影状态（本 spec 的"宿主"就是它）。 */
@@ -98,9 +89,7 @@ function rowOf(state: HostState): Record<string, unknown> {
     projections: {
       kind: "sequenced",
       asOfSeq: 1,
-      values: { permissions: { currentValue: state.currentValue } },
-    },
-  };
+      values: { permissions: { currentValue: state.currentValue } } } };
 }
 
 /**
@@ -110,14 +99,12 @@ function rowOf(state: HostState): Record<string, unknown> {
 const HANDLERS = {
   "session/list": () => ({ items: [rowOf(host)] }),
   "session/create": () => ({ sessionId: SESSION_ID }),
-  "session/page": () => ({ records: [], hasMore: false }),
-};
+  "session/page": () => ({ records: [], hasMore: false }) };
 
 /** `session/control`：本 spec 断的不是这条流，给一条只随 abort 收尾的空流。 */
 const STREAMS = {
   "session/control": (_payload: { readonly args?: unknown }, signal: AbortSignal) =>
-    emptyStream(signal),
-};
+    emptyStream(signal) };
 
 /** 命令面替身：`/permission <preset>` 改宿主状态（与真宿主同语义：成功才改）。 */
 @Injectable()
@@ -130,8 +117,7 @@ class FakeCommandRunner extends CommandRunner {
     host.currentValue = input;
     return {
       commandId: CommandId(`command-${this.submitted.length}`),
-      result: { kind: "success" },
-    };
+      result: { kind: "success" } };
   }
 }
 
@@ -163,13 +149,11 @@ async function boot(): Promise<{
       ...provideSessionsStore(),
       // 渲染面：座位由**真 renderer** 从根渲染，标准 props（`sessionId` / `useSession` …）由它补，
       // 本 spec 只声明槽位与座位的业务注入面。
-      ...provideRenderer(),
+      ...provideUi(without(LayoutDefault)),
       // 座位的 `t` 由渲染器从 locale 面合成（`locale: 'permission.access'` 那一格）；locale 行要 configForms。
       ConfigFormsInMemory,
-      ...provideLocale(),
     ],
-    timeoutMs: 20_000,
-  });
+    timeoutMs: 20_000 });
   onTestFinished(() => app.dispose().catch(() => {}));
   const sessions = app.get(SessionController);
   // 先拉一次目录：`session` 那组本 spec 没人 `$mount`（目录面是替身），所以装配期那次首拉等不到挂载、
@@ -291,16 +275,12 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
         { value: "workspace-write", name: "workspace-write" },
         { value: "danger-full-access", name: "danger-full-access" },
       ],
-      defaultPreset: "workspace-write",
-    },
-  };
+      defaultPreset: "workspace-write" } };
   // 注入面按上游声明给：目录是**可观察源**（渲染器把 `hooks.permissionCatalog` 绑成 `usePermissionCatalog`）。
   const injected: PermissionSelectInjected = {
     select,
     hooks: {
-      permissionCatalog: { getSnapshot: () => catalog, subscribe: () => () => {} },
-    },
-  };
+      permissionCatalog: { getSnapshot: () => catalog, subscribe: () => () => {} } } };
 
   const slots = app.get(Slots);
   // 词表：真行在 apply 里注册同一张 `accessZh`（座位要 `t` 才渲染得出文案），这里按**当前语言**注册
@@ -322,8 +302,7 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
   slots.register(
     {
       name: "root",
-      children: { "conversation.input.permission": { kind: "single", scope: "session" } },
-    },
+      children: { "conversation.input.permission": { kind: "single", scope: "session" } } },
     ChipShell,
   );
   slots.register(

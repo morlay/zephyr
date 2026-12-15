@@ -7,18 +7,12 @@ import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  ConfigForms,
-  ClientConnection,
-  Locale,
-  RemoteClient,
-  SettingsSchema,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection, RemoteClient } from "@morlay/zephyr-app/ui";
 // 远端身份只从 `./endpoint`（client-safe）取：包根带三个宿主 service，浏览器半引不得。
 import { PermissionPresetsEndpoint } from "@morlay/dsh-permission/endpoint";
 import { remoteNamespaceKey } from "@morlay/zephyr-app/ui";
 import { namespaceOf, whenNamespaceOf } from "./remote-namespace.ts";
+import { ConfigForms, Locale, SettingsSchema, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class UiPermission extends fromCordis(UiPermissionPlugin) {

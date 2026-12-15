@@ -13,19 +13,14 @@
 import * as SidechatPlugin from "@deepseek-ai/dsh-client-ui-sidechat/client";
 import { inject, Injectable, provide, type Context, type ProviderList } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
-import {
-  Locale,
-  ResourcesClient,
-  SidebarRight,
-  SidebarRightTabs,
-  Slots,
-} from "@morlay/zephyr-app/ui";
+import { ResourcesClient } from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import type { ConversationClient } from "@morlay/dsh-conversation/contract";
 import { SessionController, UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiConversation } from "./conversation/conversation.token.ts";
 import { conversationControllerOf } from "./conversation/conversation.controller.ts";
+import { Locale, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
 
 /** sidechat 的浏览器半行。 */
 @Injectable()

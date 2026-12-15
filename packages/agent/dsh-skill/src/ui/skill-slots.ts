@@ -3,9 +3,10 @@ import * as UiSkillPlugin from "@deepseek-ai/dsh-client-ui-skill/client";
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/contract";
-import { Locale, SidebarRight, Slots } from "@morlay/zephyr-app/ui";
+
 import { InputTriggers, UiConversation } from "@morlay/dsh-conversation/contract";
 import { SessionController } from "@morlay/dsh-session/endpoint";
+import { Locale, SidebarRight, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SkillSlots extends fromCordis(UiSkillPlugin) {
