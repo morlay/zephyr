@@ -42,7 +42,7 @@ import { decodePackageName, exportNameOfFileName } from "../internal/resolve.ts"
 /**
  * 必须出现在清单里的包：它们的 client 入口是页面骨架的一部分，缺了就说明枚举规则漏了（不是可选集）。
  *
- * `shiki` 是这条规则最硬的样本：它只装在 `@deepseek-ai/dsh-client-ui-primitives` 的 `node_modules` 里，
+ * `shiki` 是这条规则最硬的样本：它只装在上游 `ui-primitives` 的 `node_modules` 里，
  * 应用清单既看不见、也没声明它。枚举因此要下潜到 `@deepseek-ai/dsh-client*` 并按**引用方**解析包根
  * （见 `prebundle-plan.ts`）；少任何一半，它就从清单里静默消失。
  *
