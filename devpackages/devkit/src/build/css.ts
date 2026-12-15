@@ -162,7 +162,10 @@ function styleTagIdOf(name: string, file: string): string {
   const marker = "/packages/";
   const at = normalized.lastIndexOf(marker);
   if (at < 0) return `${name}/${basename(file)}`;
-  return `${name}/${normalized.slice(at + marker.length)}`;
+  // **不带构建产物包名**：同一份源样式被两个产物内联时（上游 `ui-primitives` 自己的 client 入口 +
+  // `@morlay/zephyr-ui` 吃它的 `.module.css`）必须得到同一个 tag —— 否则两份都注入，后到的那份
+  // 会把别人的覆盖规则顶掉（`ExpandButton` 的 `.button { padding: 0 }` 就被 ui-primitives 的 padding 压回去）。
+  return normalized.slice(at + marker.length);
 }
 
 export function compileStyleModule(options: {
