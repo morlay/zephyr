@@ -5,10 +5,12 @@
 // 上游 0.2.3 换了内部形状：`Session` 只剩 `log`（surface 已接受的引用）、`data`（数据面，写入的真正去处）
 // 与 `surfaceManager` 三格——`derived` / `headerFold` / `contextFold` 那几处折叠搬进了数据面与 surface。
 // 所以编辑要**两处一起动**（`log` 与 `data.events` 是同一批对象的两个引用），再把两边的缓存清掉。
+import { SessionSeq } from "@morlay/dsh-session/contract";
 import type { Session } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import type { ReplayRangeEvent } from "@morlay/session-rdb/contract";
 import { recordView } from "../record.ts";
+import { isStoredEvent } from "./log/rows.ts";
 
 interface SurfaceFoldStateLike {
   nodes: number[];
@@ -154,11 +156,21 @@ function liveAppendOf(session: Session): LiveAppendFace {
  * 随后重放写出的事件因此接在后缀之后（seq 不与后缀撞车）。
  * @param session - 活会话。
  * @param events - 要写回的事件（不带 seq / time）。
+ * @param publish - 带 `ignorable` 信封的记录的发布口：上游 `Session.append` 打不上那个信封，
+ *   这里在内存日志上落位之后由调用方按同一条事件总线补发，写句柄与订阅方看到的才和 `append` 一致。
  */
-export function appendLiveSessionLog(session: Session, events: readonly ReplayRangeEvent[]): void {
+export function appendLiveSessionLog(
+  session: Session,
+  events: readonly ReplayRangeEvent[],
+  publish?: (event: SessionEvent) => void,
+): void {
   if (events.length === 0) return;
   const live = liveAppendOf(session);
   for (const event of events) {
+    if (event.ignorable === true) {
+      publish?.(appendIgnorableEvent(session, event));
+      continue;
+    }
     live.append(
       event.type,
       event.data,
@@ -172,4 +184,30 @@ export function appendLiveSessionLog(session: Session, events: readonly ReplayRa
           },
     );
   }
+}
+
+// 一条带 `ignorable` 信封的记录（实验插件的 `plugin:*` 事件）：上游 `Session.append` 无法给候选事件
+// 打这个标记（只有 `appendPluginRecord` 能，而它不在能力层的出口面），所以直接在内存日志上落位——
+// 与 `truncateLiveSession` / `replaceLiveSessionLog` 同一个私有面。`surfaceManager` 按
+// `_lastProcessedSeq` 在下次操作时把新增这条补折（它是非 surface 事件，折出来是空操作）。
+function appendIgnorableEvent(session: Session, event: ReplayRangeEvent): SessionEvent {
+  const s = livePrivateOf(session);
+  const raw = {
+    type: event.type,
+    seq: SessionSeq(s.log.length),
+    time: Date.now(),
+    data: structuredClone(event.data),
+    ignorable: true as const,
+    ...(event.surfaceOp === undefined ? {} : { surfaceOp: event.surfaceOp }),
+    ...(event.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: event.sourceEventSeqs }),
+  };
+  if (!isStoredEvent(raw)) {
+    throw new Error(
+      "session-rdb: replay range event " + event.type + " is not a storable session event",
+    );
+  }
+  s.log.push(raw);
+  s.data.events.push(raw);
+  resetDataCaches(s.data);
+  return raw;
 }

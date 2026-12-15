@@ -381,7 +381,9 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
     if (events.length === 0) return 0;
     const live = this.sessions.get(toSessionId(id));
     if (live !== undefined) {
-      appendLiveSessionLog(live, events);
+      // 带 `ignorable` 信封的事件上游 `Session.append` 写不了（见 `appendLiveSessionLog`），
+      // 由这里按同一个事件总线把那条补发出去，写句柄与订阅方看到的才和 `append` 一致。
+      appendLiveSessionLog(live, events, (event) => this.event$.emit(live, event));
       // 落库之后再返回：读回来的形状与内存里那份一致（写不进去就原样抛，不留「截断成功、后缀没落库」）。
       await this.sessions.flush(live);
       return events.length;
@@ -540,6 +542,7 @@ function storedSuffixEvent(event: ReplayRangeEvent, seq: number, time: number): 
     seq,
     time,
     data: event.data,
+    ...(event.ignorable === true ? { ignorable: true } : {}),
     ...(event.surfaceOp === undefined ? {} : { surfaceOp: event.surfaceOp }),
     ...(event.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: event.sourceEventSeqs }),
   };
