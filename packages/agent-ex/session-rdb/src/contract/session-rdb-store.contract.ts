@@ -56,6 +56,11 @@ export interface RewindOutcome {
 export interface ReplayRangeEvent {
   readonly type: string;
   readonly data: unknown;
+  /**
+   * 原事件的可忽略信封（实验插件的 `plugin:*` 记录用）：未知事件类型没有它，上游持久化校验
+   * （`validateStoredEvents`）会拒绝写入整条日志。写回时必须原样带走。
+   */
+  readonly ignorable?: true;
   readonly surfaceOp?: unknown;
   readonly sourceEventSeqs?: readonly number[];
 }

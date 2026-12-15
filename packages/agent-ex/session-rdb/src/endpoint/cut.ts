@@ -331,10 +331,12 @@ function seedsOf(unit: Unit, placed: ReadonlyMap<number, number>): readonly Seed
 }
 
 function seedOfEvent(event: SessionEvent): SeedEvent {
-  const { surfaceOp, sourceEventSeqs } = event;
+  const { surfaceOp, sourceEventSeqs, ignorable } = event;
   return {
     type: event.type,
     data: event.data,
+    // 实验插件的 `plugin:*` 记录靠这个信封被读方跳过：丢了它，写回去的日志上游校验直接拒。
+    ...(ignorable === true ? { ignorable: true } : {}),
     ...(surfaceOp === undefined ? {} : { surfaceOp }),
     ...(sourceEventSeqs === undefined ? {} : { sourceEventSeqs }),
   };

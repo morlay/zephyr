@@ -531,6 +531,129 @@ describe("sessionEdit/rewind：带附件的消息", () => {
   });
 });
 
+// 真机形状：timeline 实验插件用 `appendPluginRecord` 把 `plugin:timeline/request` / `plugin:timeline/failure`
+// 写进日志（未知类型 + `ignorable: true` 信封）。它们落在被撤那一轮的重放区间里：撤回按排除法把轮结构与
+// 轮正文之外的事件写回，写回时信封必须跟着走——缺了它上游持久化校验（未知类型必须标 ignorable）直接拒。
+const TIMELINE_REQUEST_DATA = {
+  version: 1,
+  sessionId: "recall-plugin-event",
+  id: "report-1",
+  contextSeq: 2,
+  prefixLength: 0,
+  request: { provider: "mock", model: "mock", messages: [{ role: "user", content: [] }] },
+};
+
+function pluginEvent(seq: number, type: string, data: unknown): SessionEvent {
+  return storedEventOf({ type, seq, time: seq, data, ignorable: true });
+}
+
+// 第 2 轮里夹着 timeline 插件的两条记录（轮内、重放区间 [6, 10) 内）。
+function pluginLog(): SessionEvent[] {
+  return [
+    eventOf("turn/start", 0, { turn: 1 }),
+    eventOf("step/start", 1, { turn: 1, step: 1 }),
+    userMessage(2, "p-q1", "turn 1 input"),
+    assistantMessage(3, 1, 1, "p-q1-a", "answer 1"),
+    eventOf("step/end", 4, { turn: 1, step: 1 }),
+    eventOf("turn/end", 5, { turn: 1, reason: { kind: "completed" } }),
+    headerEvent(6),
+    eventOf("turn/start", 7, { turn: 2 }),
+    pluginEvent(8, "plugin:timeline/request", TIMELINE_REQUEST_DATA),
+    pluginEvent(9, "plugin:timeline/failure", {
+      version: 1,
+      sessionId: "recall-plugin-event",
+      id: "report-1",
+      message: "summary failed",
+    }),
+    eventOf("step/start", 10, { turn: 2, step: 1 }),
+    userMessage(11, "p-q2", "turn 2 input"),
+    assistantMessage(12, 2, 1, "p-q2-a", "answer 2"),
+    eventOf("step/end", 13, { turn: 2, step: 1 }),
+    eventOf("turn/end", 14, { turn: 2, reason: { kind: "completed" } }),
+  ];
+}
+
+// 第 1 轮（0..5）+ 两条要写回的 plugin 事件：撤回第 2 轮第一条消息后的期望形状。
+const PLUGIN_SUFFIX_TYPES = [
+  "request/header",
+  "plugin:timeline/request",
+  "plugin:timeline/failure",
+];
+
+describe("sessionEdit/rewind：日志里有上游 plugin 事件（ignorable 信封）", () => {
+  test("冷会话：重放区间里的 plugin 事件照原样写回（带 ignorable 信封），seq 连续", async () => {
+    const { harness, handlers } = await start();
+    const handle = await harness.app.get(SessionPersistence).create(meta("recall-plugin-event"));
+    try {
+      await handle.append(pluginLog());
+    } finally {
+      await handle.close();
+    }
+
+    const value = valueOfWire<{ keptLength: number; suffixLength: number }>(
+      await handlers.invoke("sessionEdit/rewind", {
+        request: { sessionId: "recall-plugin-event", eventSeq: 11 },
+      }),
+    );
+
+    expect(value.keptLength).toBe(6);
+    expect(value.suffixLength).toBe(3);
+    const events = await stored(harness, "recall-plugin-event");
+    expect(events.map((event) => event.type)).toEqual([
+      "turn/start",
+      "step/start",
+      "user/message",
+      "assistant/message",
+      "step/end",
+      "turn/end",
+      ...PLUGIN_SUFFIX_TYPES,
+    ]);
+    expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index));
+    expect(events[7]?.ignorable, "plugin 事件写回时带着 ignorable 信封").toBe(true);
+    expect(events[8]?.ignorable, "plugin 事件写回时带着 ignorable 信封").toBe(true);
+    expect(events[7]?.data).toEqual(TIMELINE_REQUEST_DATA);
+  });
+
+  test("驻留会话：后缀进内存日志后重放写出的事件接在后面（plugin 事件同样带 ignorable 落库）", async () => {
+    const { harness, handlers } = await start();
+    const live = await harness.createSession(SessionId("recall-plugin-live"), {
+      meta: meta("recall-plugin-live"),
+      seed: pluginLog(),
+    });
+    await harness.sessionStore.flush(live);
+
+    const value = valueOfWire<{ keptLength: number; suffixLength: number }>(
+      await handlers.invoke("sessionEdit/rewind", {
+        request: { sessionId: "recall-plugin-live", eventSeq: 11 },
+      }),
+    );
+
+    expect(value.keptLength).toBe(6);
+    expect(value.suffixLength).toBe(3);
+    expect(
+      liveEventsOf(live)
+        .map((event) => event.type)
+        .slice(6),
+    ).toEqual(PLUGIN_SUFFIX_TYPES);
+
+    live.append("turn/start", { turn: 2 });
+    await harness.sessionStore.flush(live);
+    const events = await stored(harness, "recall-plugin-live");
+    expect(events.map((event) => event.type)).toEqual([
+      "turn/start",
+      "step/start",
+      "user/message",
+      "assistant/message",
+      "step/end",
+      "turn/end",
+      ...PLUGIN_SUFFIX_TYPES,
+      "turn/start",
+    ]);
+    expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index));
+    expect(events[7]?.ignorable, "写回内存日志的 plugin 事件带着 ignorable 信封").toBe(true);
+  });
+});
+
 describe("sessionEdit/rewind：切点与写口同一口径", () => {
   test("切点之后有悬空 step/start：cutOf 的 atSeq 就是写口返回的 keptLength", async () => {
     const { harness, handlers } = await start();
