@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { QuestionKey } from "@deepseek-ai/dsh-client-ui-user-questions/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-user-questions/src/client/locales.ts";
 
 /** 字典命名空间 `question`。 */
-@LocaleNamespace({ ns: "question" })
-export abstract class QuestionDictionary extends LocaleDictionary<QuestionKey> {}
+@LocaleNamespace({ ns: "question", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class QuestionDictionary extends LocaleDictionary<QuestionKey> {}

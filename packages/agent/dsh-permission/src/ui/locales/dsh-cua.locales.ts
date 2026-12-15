@@ -7,8 +7,8 @@ import type { CuaPermissionLocaleKey } from "@deepseek-ai/dsh-cua/src/client/loc
 
 /** 字典命名空间 `cuaActions`。 */
 @LocaleNamespace({ ns: "cuaActions" })
-export abstract class CuaActionsDictionary extends LocaleDictionary<CuaActionLocaleKey> {}
+export class CuaActionsDictionary extends LocaleDictionary<CuaActionLocaleKey> {}
 
 /** 字典命名空间 `cuaPermissions`。 */
 @LocaleNamespace({ ns: "cuaPermissions" })
-export abstract class CuaPermissionsDictionary extends LocaleDictionary<CuaPermissionLocaleKey> {}
+export class CuaPermissionsDictionary extends LocaleDictionary<CuaPermissionLocaleKey> {}

@@ -2,7 +2,10 @@
 // do not edit —— 位置定义由上游 SlotMap / SlotFactoryMap 的声明投影而来，改它请改上游或扩批次
 
 import { Slot, SlotPosition } from "@morlay/zephyr-ui/contract";
-import type { ModelsFooterOwnerProps, ProviderCardExtrasOwnerProps } from "@deepseek-ai/dsh-client-ui-settings-models/client";
+import type {
+  ModelsFooterOwnerProps,
+  ProviderCardExtrasOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-settings-models/client";
 
 /** `settings.models.provider-card`（keyed / root）。 */
 @Slot({ key: "settings.models.provider-card", kind: "keyed", scope: "root" })
@@ -10,7 +13,10 @@ export abstract class SettingsModelsProviderCardSlot extends SlotPosition<Provid
 
 /** `settings.models.sign-in`（single / root）。 */
 @Slot({ key: "settings.models.sign-in", kind: "single", scope: "root" })
-export abstract class SettingsModelsSignInSlot extends SlotPosition<{ complete: () => void; useApiKey: () => void }> {}
+export abstract class SettingsModelsSignInSlot extends SlotPosition<{
+  complete: () => void;
+  useApiKey: () => void;
+}> {}
 
 /** `settings.models.footer`（list / root）。 */
 @Slot({ key: "settings.models.footer", kind: "list", scope: "root" })

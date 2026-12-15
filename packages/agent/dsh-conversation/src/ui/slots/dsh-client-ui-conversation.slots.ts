@@ -2,14 +2,50 @@
 // do not edit —— 位置定义由上游 SlotMap / SlotFactoryMap 的声明投影而来，改它请改上游或扩批次
 // children 跳过（子位置在别的 owner 包或本批未生成）：conversation.composer → conversation.plan-review.actions
 
-import { ScopedSlotPosition, Slot, SlotFactory, SlotFactoryPosition, SlotPosition } from "@morlay/zephyr-ui/contract";
-import { ConversationChatAsideSlot, ConversationChatFlowSlot, ConversationChatMarkdownFenceSlot, ConversationChatTextInteractionSlot } from "./dsh-client-ui-chat.slots.ts";
-import { ConversationInputModelLabelSlot, ConversationInputModelOptionsSlot, ConversationInputModelPaneSlot } from "./dsh-client-ui-model-selection.slots.ts";
+import {
+  ScopedSlotPosition,
+  Slot,
+  SlotFactory,
+  SlotFactoryPosition,
+  SlotPosition,
+} from "@morlay/zephyr-ui/contract";
+import {
+  ConversationChatAsideSlot,
+  ConversationChatFlowSlot,
+  ConversationChatMarkdownFenceSlot,
+  ConversationChatTextInteractionSlot,
+} from "./dsh-client-ui-chat.slots.ts";
+import {
+  ConversationInputModelLabelSlot,
+  ConversationInputModelOptionsSlot,
+  ConversationInputModelPaneSlot,
+} from "./dsh-client-ui-model-selection.slots.ts";
 import { ConversationSessionPanelActivityIconSlot } from "./dsh-client-ui-session-panel.slots.ts";
 import { ConversationTrajectoryImagesSlot } from "./dsh-client-ui-trajectory.slots.ts";
 import { ConversationHeroWorkspaceDirectoryFlowSlot } from "./dsh-client-ui-workspace.slots.ts";
-import type { ComposerAttachmentsOwnerProps, ComposerBarOwnerProps, ComposerChainProps, ConvViewOwnerProps, ConversationHeaderActionOwnerProps, ConversationHeaderCornerOwnerProps, ConversationHeaderLineageOwnerProps, ConversationViewActionsOwnerProps, EmptyWorkspaceOwnerProps, HeroAgentPresetOwnerProps, HeroBrandMarkOwnerProps, HeroFrameOwnerProps, InputControlOwnerProps, InputPlaceholderOwnerProps, InputZone, UserTextNodeOwnerProps } from "@deepseek-ai/dsh-client-ui-conversation/client";
-import type { ConversationHeaderLeadingOwnerProps, InputActivityOwnerProps } from "@deepseek-ai/dsh-client-ui-conversation/src/client/contract/slots.ts";
+import type {
+  ComposerAttachmentsOwnerProps,
+  ComposerBarOwnerProps,
+  ComposerChainProps,
+  ConvViewOwnerProps,
+  ConversationHeaderActionOwnerProps,
+  ConversationHeaderCornerOwnerProps,
+  ConversationHeaderLineageOwnerProps,
+  ConversationViewActionsOwnerProps,
+  EmptyWorkspaceOwnerProps,
+  HeroAgentPresetOwnerProps,
+  HeroBrandMarkOwnerProps,
+  HeroFrameOwnerProps,
+  InputControlOwnerProps,
+  InputPlaceholderOwnerProps,
+  InputZone,
+  UserTextNodeOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type {
+  ConversationHeaderLeadingOwnerProps,
+  InputActivityOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-conversation/src/client/contract/slots.ts";
+import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `conversation.user.text.node`（keyed / session）。 */
 @Slot({
@@ -17,8 +53,20 @@ import type { ConversationHeaderLeadingOwnerProps, InputActivityOwnerProps } fro
   kind: "keyed",
   scope: "session",
   inline: true,
+  entries: ["session", "text", "quote"],
 })
-export abstract class ConversationUserTextNodeSlot extends ScopedSlotPosition<UserTextNodeOwnerProps> {}
+export abstract class ConversationUserTextNodeSlot extends ScopedSlotPosition<
+  UserTextNodeOwnerProps,
+  GlobalSeats,
+  "session" | "text" | "quote"
+> {}
+
+/** `conversation.user.text.node` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationUserTextNodeEntries = {
+  session: "session",
+  text: "text",
+  quote: "quote",
+} as const;
 
 /** `conversation.header.leading`（single / root）。 */
 @Slot({ key: "conversation.header.leading", kind: "single", scope: "root" })
@@ -41,11 +89,21 @@ export abstract class ConversationSessionHeaderLineageSlot extends ScopedSlotPos
   key: "conversation.session.header.utilities",
   kind: "list",
   scope: "session",
+  entries: ["session-panel"],
   children: {
     "conversation.session.panel.activity.icon": ConversationSessionPanelActivityIconSlot,
   },
 })
-export abstract class ConversationSessionHeaderUtilitiesSlot extends ScopedSlotPosition<ConversationHeaderActionOwnerProps> {}
+export abstract class ConversationSessionHeaderUtilitiesSlot extends ScopedSlotPosition<
+  ConversationHeaderActionOwnerProps,
+  GlobalSeats,
+  "session-panel"
+> {}
+
+/** `conversation.session.header.utilities` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationSessionHeaderUtilitiesEntries = {
+  sessionPanel: "session-panel",
+} as const;
 
 /** `conversation.session.header.views.actions`（list / root）。 */
 @Slot({ key: "conversation.session.header.views.actions", kind: "list", scope: "root" })
@@ -65,9 +123,9 @@ export abstract class ConversationSessionHeaderViewsActionsSlot extends SlotPosi
   },
 })
 export abstract class ConversationSessionHeaderSlot extends ScopedSlotPosition<{
-        /** Parent-owned visibility shared with the header container styling. */
-        hideChrome: boolean
-      }> {}
+  /** Parent-owned visibility shared with the header container styling. */
+  hideChrome: boolean;
+}> {}
 
 /** `conversation.header`（single / session-maybe）。 */
 @Slot({
@@ -97,6 +155,7 @@ export abstract class MainConversationSlot extends ScopedSlotPosition<object> {}
   key: "conversation.view",
   kind: "list",
   scope: "session",
+  entries: ["chat", "trajectory"],
   children: {
     "conversation.chat.aside": ConversationChatAsideSlot,
     "conversation.chat.flow": ConversationChatFlowSlot,
@@ -105,7 +164,17 @@ export abstract class MainConversationSlot extends ScopedSlotPosition<object> {}
     "conversation.trajectory.images": ConversationTrajectoryImagesSlot,
   },
 })
-export abstract class ConversationViewSlot extends ScopedSlotPosition<ConvViewOwnerProps> {}
+export abstract class ConversationViewSlot extends ScopedSlotPosition<
+  ConvViewOwnerProps,
+  GlobalSeats,
+  "chat" | "trajectory"
+> {}
+
+/** `conversation.view` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationViewEntries = {
+  chat: "chat",
+  trajectory: "trajectory",
+} as const;
 
 /** `conversation.session`（single / session）。 */
 @Slot({
@@ -150,16 +219,62 @@ export abstract class ConversationHeroAgentPresetSlot extends ScopedSlotPosition
 export abstract class ConversationHeroOptionsSlot extends ScopedSlotPosition<object> {}
 
 /** `conversation.input.dock`（list / session）。 */
-@Slot({ key: "conversation.input.dock", kind: "list", scope: "session" })
-export abstract class ConversationInputDockSlot extends ScopedSlotPosition<InputZone> {}
+@Slot({
+  key: "conversation.input.dock",
+  kind: "list",
+  scope: "session",
+  entries: ["queue", "todo", "timeline"],
+})
+export abstract class ConversationInputDockSlot extends ScopedSlotPosition<
+  InputZone,
+  GlobalSeats,
+  "queue" | "todo" | "timeline"
+> {}
+
+/** `conversation.input.dock` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationInputDockEntries = {
+  queue: "queue",
+  todo: "todo",
+  timeline: "timeline",
+} as const;
 
 /** `conversation.input.overlay`（list / session）。 */
-@Slot({ key: "conversation.input.overlay", kind: "list", scope: "session" })
-export abstract class ConversationInputOverlaySlot extends ScopedSlotPosition<object> {}
+@Slot({
+  key: "conversation.input.overlay",
+  kind: "list",
+  scope: "session",
+  entries: ["command-popup", "slash-menu"],
+})
+export abstract class ConversationInputOverlaySlot extends ScopedSlotPosition<
+  object,
+  GlobalSeats,
+  "command-popup" | "slash-menu"
+> {}
+
+/** `conversation.input.overlay` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationInputOverlayEntries = {
+  commandPopup: "command-popup",
+  slashMenu: "slash-menu",
+} as const;
 
 /** `conversation.composer.dock`（list / session）。 */
-@Slot({ key: "conversation.composer.dock", kind: "list", scope: "session" })
-export abstract class ConversationComposerDockSlot extends ScopedSlotPosition<object> {}
+@Slot({
+  key: "conversation.composer.dock",
+  kind: "list",
+  scope: "session",
+  entries: ["activity", "usage"],
+})
+export abstract class ConversationComposerDockSlot extends ScopedSlotPosition<
+  object,
+  GlobalSeats,
+  "activity" | "usage"
+> {}
+
+/** `conversation.composer.dock` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
+export const ConversationComposerDockEntries = {
+  activity: "activity",
+  usage: "usage",
+} as const;
 
 /** `conversation.input.left`（list / session）。 */
 @Slot({ key: "conversation.input.left", kind: "list", scope: "session" })

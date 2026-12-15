@@ -3,7 +3,17 @@
 
 import { LocaleDictionary, LocaleNamespace } from "@morlay/zephyr-ui/contract";
 import type { MenuKey } from "@deepseek-ai/dsh-client-ui-input-trigger/client";
+import {
+  de,
+  en,
+  es,
+  fr,
+  ja,
+  pt,
+  ru,
+  zh,
+} from "@deepseek-ai/dsh-client-ui-input-trigger/src/client/locales.ts";
 
 /** 字典命名空间 `slash.menu`。 */
-@LocaleNamespace({ ns: "slash.menu" })
-export abstract class SlashMenuDictionary extends LocaleDictionary<MenuKey> {}
+@LocaleNamespace({ ns: "slash.menu", locales: { zh, en, ja, es, fr, de, ru, pt } })
+export class SlashMenuDictionary extends LocaleDictionary<MenuKey> {}

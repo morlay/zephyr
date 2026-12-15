@@ -6,4 +6,4 @@ import type { MessageQuotesKey } from "@deepseek-ai/dsh-message-quotes/src/clien
 
 /** 字典命名空间 `messageQuotes`。 */
 @LocaleNamespace({ ns: "messageQuotes" })
-export abstract class MessageQuotesDictionary extends LocaleDictionary<MessageQuotesKey> {}
+export class MessageQuotesDictionary extends LocaleDictionary<MessageQuotesKey> {}

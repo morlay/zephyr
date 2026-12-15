@@ -6,4 +6,4 @@ import type { ChatKey } from "@deepseek-ai/dsh-client-ui-chat/client";
 
 /** 字典命名空间 `chat`。 */
 @LocaleNamespace({ ns: "chat" })
-export abstract class ChatDictionary extends LocaleDictionary<ChatKey> {}
+export class ChatDictionary extends LocaleDictionary<ChatKey> {}

@@ -6,4 +6,4 @@ import type { TrajectoryKey } from "@deepseek-ai/dsh-client-ui-trajectory/client
 
 /** 字典命名空间 `trajectory`。 */
 @LocaleNamespace({ ns: "trajectory" })
-export abstract class TrajectoryDictionary extends LocaleDictionary<TrajectoryKey> {}
+export class TrajectoryDictionary extends LocaleDictionary<TrajectoryKey> {}

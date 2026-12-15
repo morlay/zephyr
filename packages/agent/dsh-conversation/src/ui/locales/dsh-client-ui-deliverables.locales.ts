@@ -6,4 +6,4 @@ import type { DeliverablesKey } from "@deepseek-ai/dsh-client-ui-deliverables/sr
 
 /** 字典命名空间 `deliverables`。 */
 @LocaleNamespace({ ns: "deliverables" })
-export abstract class DeliverablesDictionary extends LocaleDictionary<DeliverablesKey> {}
+export class DeliverablesDictionary extends LocaleDictionary<DeliverablesKey> {}

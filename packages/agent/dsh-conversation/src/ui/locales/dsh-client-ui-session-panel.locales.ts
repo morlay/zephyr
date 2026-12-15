@@ -6,4 +6,4 @@ import type { SessionPanelKey } from "@deepseek-ai/dsh-client-ui-session-panel/s
 
 /** 字典命名空间 `sessionPanel`。 */
 @LocaleNamespace({ ns: "sessionPanel" })
-export abstract class SessionPanelDictionary extends LocaleDictionary<SessionPanelKey> {}
+export class SessionPanelDictionary extends LocaleDictionary<SessionPanelKey> {}

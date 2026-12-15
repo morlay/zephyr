@@ -8,13 +8,16 @@ import type { PresentedAction } from "@deepseek-ai/dsh-client-ui-deliverables/sr
 /** `deliverables.file.actions`（list / session）。 */
 @Slot({ key: "deliverables.file.actions", kind: "list", scope: "session" })
 export abstract class DeliverablesFileActionsSlot extends ScopedSlotPosition<{
-        /** Authenticated document-relative action route carrying Session event coordinates. */
-        readonly actionUrl: string
-        readonly available: boolean
-        readonly pending: boolean
-        /** Execute the selected native action, publish status on the owning file surface, and report what settled. */
-        readonly onAction: (action: PresentedAction, application?: string) => Promise<PresentedOpenOutcome>
-      }> {}
+  /** Authenticated document-relative action route carrying Session event coordinates. */
+  readonly actionUrl: string;
+  readonly available: boolean;
+  readonly pending: boolean;
+  /** Execute the selected native action, publish status on the owning file surface, and report what settled. */
+  readonly onAction: (
+    action: PresentedAction,
+    application?: string,
+  ) => Promise<PresentedOpenOutcome>;
+}> {}
 
 /** `deliverables.review.file.actions`（list / session）。 */
 @Slot({ key: "deliverables.review.file.actions", kind: "list", scope: "session" })

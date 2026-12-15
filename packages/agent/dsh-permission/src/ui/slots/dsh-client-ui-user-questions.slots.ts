@@ -6,4 +6,7 @@ import type { PendingQuestion, PlanReview } from "@deepseek-ai/dsh-client-ui-use
 
 /** `conversation.plan-review.actions`（list / session）。 */
 @Slot({ key: "conversation.plan-review.actions", kind: "list", scope: "session" })
-export abstract class ConversationPlanReviewActionsSlot extends ScopedSlotPosition<{ review: PlanReview; requestKey: PendingQuestion['key'] }> {}
+export abstract class ConversationPlanReviewActionsSlot extends ScopedSlotPosition<{
+  review: PlanReview;
+  requestKey: PendingQuestion["key"];
+}> {}
