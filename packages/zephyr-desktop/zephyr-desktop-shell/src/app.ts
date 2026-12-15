@@ -28,8 +28,7 @@ import {
   hardenGuest,
   installBrowserBridge,
   isGuestContents,
-  webviewAttachRefusalOf,
-} from "./browser-bridge.ts";
+  webviewAttachRefusalOf } from "./browser-bridge.ts";
 
 import { DESKTOP_IPC } from "./ipc.ts";
 import { senderIdOf } from "./ipc-owner.ts";
@@ -44,8 +43,7 @@ import {
   loadWindowState,
   saveWindowState,
   windowStateOf,
-  type WindowState,
-} from "./window-state.ts";
+  type WindowState } from "./window-state.ts";
 
 const electron = electronOf(electronBuiltin);
 
@@ -139,8 +137,7 @@ async function bootAppOf(value: unknown): Promise<{ dispose(): Promise<void> }> 
   return {
     dispose: async () => {
       await dispose();
-    },
-  };
+    } };
 }
 /** 一个窗口实例（类型从 `ElectronLike` 的构造面派生，壳不静态依赖 electron 的类型包）。 */
 type ShellWindow = InstanceType<ElectronLike["BrowserWindow"]>;
@@ -187,8 +184,7 @@ const devTools = devToolsOf({
   report: reportEvent,
   onChange: () => {
     installMenu();
-  },
-});
+  } });
 
 // 受限环境（容器 / 无 GPU / 无沙箱权限）里 Electron 的 GPU 与沙箱进程会 FATAL 退出。
 // 这两个开关必须在 ready 之前设；由 `desktop dev` 通过环境变量显式打开，打包形态不受影响。
@@ -256,8 +252,7 @@ async function start(): Promise<void> {
   shortcuts = installShortcuts({
     electron,
     userData,
-    getWindow: () => primaryWindow,
-  });
+    getWindow: () => primaryWindow });
   // 窗口状态要问当前显示器（`screen` 只能在 ready 之后用）。
   windowState = windowStateOf(
     savedWindowState,
@@ -333,9 +328,7 @@ function installMenu(): void {
       toggleInspector: () => void devTools.toggleInspector(),
       copyInspectorAddress: () => {
         copyInspectorAddress();
-      },
-    },
-  });
+      } } });
   electron.Menu.setApplicationMenu(electron.Menu.buildFromTemplate(template));
 }
 
@@ -357,8 +350,7 @@ function initialSize(): { readonly width: number; readonly height: number } {
   const window = desktopIdentity?.window;
   return {
     width: window?.width ?? DEFAULT_WINDOW_SIZE.width,
-    height: window?.height ?? DEFAULT_WINDOW_SIZE.height,
-  };
+    height: window?.height ?? DEFAULT_WINDOW_SIZE.height };
 }
 
 /**
@@ -474,20 +466,17 @@ async function openWindow(desktop: ZephyrDesktopConfig | undefined, url: string)
   const created = new electron.BrowserWindow(
     windowOptionsOf(desktop, process.platform, {
       preload,
-      ...(windowState === undefined ? {} : { state: windowState }),
-    }),
+      ...(windowState === undefined ? {} : { state: windowState }) }),
   );
   // 目录选择器只认这一个窗口：把 webContents id 绑上去，后续请求按它准入。
   const window: ShellWindow = Object.assign(created, {
-    owns: (senderId: number) => created.webContents.id === senderId,
-  });
+    owns: (senderId: number) => created.webContents.id === senderId });
   primaryWindow = window;
   // 关窗时存状态（**只存用户拖动出来的那份**：最大化之前的矩形，下次才能回到原处）。
   window.on("close", () => {
     void saveWindowState(userData, {
       bounds: window.getNormalBounds(),
-      maximized: window.isMaximized(),
-    });
+      maximized: window.isMaximized() });
   });
   installNavigationGuards(window, new URL(url).origin);
   installBrowser(window);
@@ -575,8 +564,7 @@ async function reportDeployment(): Promise<CliModeValues> {
     form: dev ? "dev" : "packaged",
     mode,
     userData: currentUserData(),
-    packaged: isPackaged(),
-  });
+    packaged: isPackaged() });
   process.stderr.write(`${line}\n`);
   await reportEvent(line);
   return mode;
@@ -687,8 +675,7 @@ function shellMode(): CliModeValues {
       defaultWorkingDirectory: fromEnv,
       configFile: "",
       // 形态事实由**壳**递给宿主（装配面因此不必自己读 env）：dev 形态这里是 `false`。
-      packaged: false,
-    };
+      packaged: false };
   }
   // 打包：**装配面是 `Resources/runtime`（真目录，asar 之外）**——闭包的 `package.json`、`src/client`、
   // `node_modules`、`bootstrap.mjs` 都在那里。必须是真目录：`chdir` 要进得去，而 `chdir`
@@ -708,8 +695,7 @@ function shellMode(): CliModeValues {
     defaultWorkingDirectory: homedir(),
     configFile: "",
     // 打包形态：壳在模块求值时打的 `ZEPHYR_DESKTOP_PACKAGED=1` 就是这一条的唯一来源。
-    packaged: isPackaged(),
-  };
+    packaged: isPackaged() };
 }
 
 /**
