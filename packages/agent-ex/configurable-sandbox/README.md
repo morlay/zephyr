@@ -17,8 +17,8 @@ import { provideConfigurableSandbox } from "@morlay/configurable-sandbox";
 await bootstrapApplication({ providers: [...provideConfigurableSandbox()] });
 ```
 
-首次启动时本包在数据目录写一份默认 `sandbox.toml`：条目已按本机的 `HOME` / `XDG_*` 落成具体路径。
-改完要**重启**才生效（没有配置页，也没有热重载）。
+首次启动时本包在数据目录写一份默认 `sandbox.toml`：条目已按本机的 `HOME` / `XDG_*` 落成具体路径。改完要**重启**才生效（没有配置页，也没有热重载）。
+替换是**两个令牌一起换**：装配面同时剔掉官方两个实现（`without(SandboxDefault)` + `without(FsSandbox)`）——只剔一个时另一个令牌仍由官方兑现，规则在那一侧没有生效点。
 
 ## 配置
 
