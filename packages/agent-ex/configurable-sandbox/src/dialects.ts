@@ -2,8 +2,7 @@
 //
 // 各平台能表达的不一样（见 `DIALECT_CAPABILITIES`），表达不了的由装配期告警说明，不在这里静默丢弃。
 import { realpath, stat } from "node:fs/promises";
-import { sep } from "node:path";
-import { isEmptyRules, type CompiledRules } from "./rules.ts";
+import { isEmptyRules, isUnder, type CompiledRules } from "./rules.ts";
 
 export type SandboxDialect = "seatbelt" | "bwrap" | "landlock" | "windows-acl";
 
@@ -16,19 +15,30 @@ export interface DialectCapabilities {
 
   readonly denyReadWrite: boolean;
 
-  readonly denyWriteOnly: boolean;
+  /** glob 形式（带通配符的 `r-` / `--` 条目）能否表达：只有 Seatbelt 的 `(regex …)` 能。 */
+  readonly subpathPatterns: boolean;
 }
 
 export const DIALECT_CAPABILITIES: Record<SandboxDialect, DialectCapabilities> = {
-  seatbelt: { allowWrite: true, readOnly: true, denyReadWrite: true, denyWriteOnly: false },
-  bwrap: { allowWrite: true, readOnly: true, denyReadWrite: true, denyWriteOnly: false },
-  landlock: { allowWrite: true, readOnly: false, denyReadWrite: false, denyWriteOnly: false },
-  "windows-acl": { allowWrite: false, readOnly: false, denyReadWrite: false, denyWriteOnly: false },
+  seatbelt: { allowWrite: true, readOnly: true, denyReadWrite: true, subpathPatterns: true },
+  bwrap: { allowWrite: true, readOnly: true, denyReadWrite: true, subpathPatterns: false },
+  landlock: { allowWrite: true, readOnly: false, denyReadWrite: false, subpathPatterns: false },
+  "windows-acl": { allowWrite: false, readOnly: false, denyReadWrite: false, subpathPatterns: false },
 };
 
-function isUnder(path: string, root: string): boolean {
-  if (path === root) return true;
-  return path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
+/** 当前方言表达不了的条目（调用方据此点名告警——规则不许静默失效）。 */
+export interface SkippedDialectEntry {
+  /** 规则里的那一条（subtree 路径，或 pattern 源）。 */
+  readonly entry: string;
+
+  /** `pattern`：glob 形式；`missing`：路径此刻不存在；`unsupported-type`：不是目录也不是普通文件。 */
+  readonly reason: "pattern" | "missing" | "unsupported-type";
+}
+
+/** `extendConfinedArgv` 的可选回调。 */
+export interface ExtendConfinedArgvOptions {
+  /** 某条规则在当前方言下表达不了。调用方必须把它报出来（日志 / 告警），不许咽下去。 */
+  readonly onSkip?: (skipped: SkippedDialectEntry) => void;
 }
 
 function separatorIndex(argv: readonly string[]): number {
@@ -85,29 +95,37 @@ function extendSeatbelt(argv: readonly string[], rules: CompiledRules): string[]
   return [...argv.slice(0, index + 1), extended, ...argv.slice(index + 2)];
 }
 
-async function extendBwrap(argv: readonly string[], rules: CompiledRules): Promise<string[]> {
+async function extendBwrap(
+  argv: readonly string[],
+  rules: CompiledRules,
+  options: ExtendConfinedArgvOptions,
+): Promise<string[]> {
   const separator = separatorIndex(argv);
   const additions: string[] = [];
   for (const root of rules.allowRoots) additions.push("--bind-try", root, root);
   for (const path of rules.readOnlySubtrees) additions.push("--ro-bind-try", path, path);
-
-  const directories: string[] = [];
-  const others: string[] = [];
-  for (const path of rules.denySubtrees) {
-    let canonical: string;
-    try {
-      canonical = await realpath(path);
-    } catch {
-      continue;
-    }
-    try {
-      if ((await stat(canonical)).isDirectory()) directories.push(canonical);
-      else others.push(canonical);
-    } catch {
-      continue;
-    }
+  // glob 形式在 bwrap 里表达不了（它只有挂载，没有模式匹配）：跳过并点名，不静默。
+  for (const pattern of [...rules.readOnlyPatterns, ...rules.denyPatterns]) {
+    options.onSkip?.({ entry: pattern.source, reason: "pattern" });
   }
 
+  const directories: string[] = [];
+  const files: string[] = [];
+  for (const path of rules.denySubtrees) {
+    const canonical = await realpath(path).catch(() => undefined);
+    const info = canonical === undefined ? undefined : await stat(canonical).catch(() => undefined);
+    if (canonical === undefined || info === undefined) {
+      options.onSkip?.({ entry: path, reason: "missing" });
+      continue;
+    }
+    // 只有目录与普通文件能掩蔽：FIFO / 套接字 / 设备节点既挂不上 tmpfs 也挂不上 `/dev/null`。
+    if (info.isDirectory()) directories.push(canonical);
+    else if (info.isFile()) files.push(canonical);
+    else options.onSkip?.({ entry: path, reason: "unsupported-type" });
+  }
+
+  // 嵌套的 `--` 目录只保留最外层：内层 tmpfs 叠在已挂好的最外层之下，bwrap 建挂载会失败。
+  // 排序只为产物稳定（短路径在前、同长按字典序），不改变语义。
   const outermost = directories.filter(
     (path) => !directories.some((other) => other !== path && isUnder(path, other)),
   );
@@ -116,8 +134,9 @@ async function extendBwrap(argv: readonly string[], rules: CompiledRules): Promi
   )) {
     additions.push("--tmpfs", directory, "--remount-ro", directory);
   }
-  for (const path of others
-    .filter((other) => !outermost.some((directory) => isUnder(other, directory)))
+  // 已被某个 `--` 目录罩住的文件不再单点挂载：同一路径先 tmpfs 再 ro-bind 会失败。
+  for (const path of files
+    .filter((file) => !outermost.some((directory) => isUnder(file, directory)))
     .sort((left, right) => left.localeCompare(right))) {
     additions.push("--ro-bind", "/dev/null", path);
   }
@@ -134,6 +153,7 @@ function extendLandlock(argv: readonly string[], rules: CompiledRules): string[]
 export async function extendConfinedArgv(
   argv: readonly string[],
   rules: CompiledRules,
+  options: ExtendConfinedArgvOptions = {},
 ): Promise<string[]> {
   if (isEmptyRules(rules)) return [...argv];
   const dialect = dialectOf(argv);
@@ -146,7 +166,7 @@ export async function extendConfinedArgv(
     case "seatbelt":
       return extendSeatbelt(argv, rules);
     case "bwrap":
-      return extendBwrap(argv, rules);
+      return extendBwrap(argv, rules, options);
     case "landlock":
       return extendLandlock(argv, rules);
     case "windows-acl":

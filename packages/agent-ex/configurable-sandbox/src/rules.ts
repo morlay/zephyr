@@ -16,6 +16,15 @@ const ACCESS_LINE = /^(rw|r-|--)(?:\s+(.*))?$/u;
 
 const GLOB_META = /[*?[]/;
 
+/**
+ * 路径条目是不是 glob 形式（`*` / `?` / `[`）。
+ * @param value - 规则里的路径。
+ * @returns 含通配元字符为 `true`。
+ */
+export function isGlobPath(value: string): boolean {
+  return GLOB_META.test(value);
+}
+
 const REGEX_META = /[\\^$+.(){}|]/;
 
 /**
@@ -204,7 +213,7 @@ function compilePaths(
   const patterns: CompiledPattern[] = [];
   for (const value of values) {
     const absolute = absolutize(value, workspaceRoot);
-    if (GLOB_META.test(value)) {
+    if (isGlobPath(value)) {
       const pattern = `^${globToRegexSource(absolute)}$`;
       patterns.push({ source: pattern, regex: new RegExp(pattern) });
     } else {
@@ -217,7 +226,7 @@ function compilePaths(
 export function compileRules(source: RuleSource, workspaceRoot: string): CompiledRules {
   const allowRoots: string[] = [];
   for (const value of source.allowWrite) {
-    if (GLOB_META.test(value)) {
+    if (isGlobPath(value)) {
       throw new Error(`sandbox rules: rw entry "${value}" must name a concrete path, not a glob`);
     }
     allowRoots.push(canonicalPath(absolutize(value, workspaceRoot)));
@@ -242,7 +251,13 @@ export function writableRootsWith(
   return policy.mode === "workspace-write" ? [...roots, ...rules.allowRoots] : roots;
 }
 
-function isUnder(path: string, root: string): boolean {
+/**
+ * 路径是否在某个根之下（纯字符串判定，两侧都应是已规范化的绝对路径）。
+ * @param path - 待判定的路径。
+ * @param root - 根路径。
+ * @returns 相等或在根之下为 `true`。
+ */
+export function isUnder(path: string, root: string): boolean {
   if (path === root) return true;
   return path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
 }

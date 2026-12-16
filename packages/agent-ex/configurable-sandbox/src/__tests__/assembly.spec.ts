@@ -22,13 +22,14 @@ import {
   SandboxRuntimeContexts,
   provideConfigurableSandbox,
 } from "@morlay/configurable-sandbox";
-import { bootstrapApplication, provide, without, type App } from "@morlay/zephyr";
+import { bootstrapApplication, Logger, provide, without, type App } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { policyOf } from "./support/policy.ts";
 import { fakeSandboxFileOf } from "./support/fake-sandbox-file.ts";
+import { RecordingLogger } from "./support/recording-logger.ts";
 
 async function workspaceRoot(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "configurable-sandbox-asm-"));
@@ -139,6 +140,33 @@ describe("装配面", () => {
     expect(app.get(SandboxFile).path).toBe(join(dir, "sandbox.toml"));
     await app.get(SandboxFile).read();
     await expect(readFile(join(dir, "sandbox.toml"), "utf8")).resolves.toContain("rw /tmp");
+  });
+
+  test("运行期跳过（-- 路径此刻不存在）：点名告警一次，不静默、不刷屏", async () => {
+    const root = await workspaceRoot();
+    const missing = join(root, "missing");
+    const toml = [
+      `access = ["-- ${missing}"]`,
+      'runnerCommand = ["bwrap"]',
+      'runnerFailureSignatures = ["bwrap: "]',
+    ].join("\n");
+    const logger = new RecordingLogger();
+    const app = await boot([
+      ...policyOf(root),
+      { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
+      { provide: Logger, useValue: logger },
+      ...provide([SandboxDefault, FsSandbox])(without(SandboxDefault), without(FsSandbox)),
+      fakeSandboxFileOf(toml),
+      ...provideConfigurableSandbox(without(SandboxFileDefault)),
+    ]);
+
+    // 两次 confine 都是同一条规则：告警只该有一条（去重），但必须有。
+    await confinedArgvOf(app, root);
+    await confinedArgvOf(app, root);
+    const hit = logger.warns.filter((line) => line.includes(missing));
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toContain("cannot apply");
+    expect(hit[0]).toContain("does not exist");
   });
 
   test("本包清单里每一行都能被 without 定位（装配面按需剔）", () => {
