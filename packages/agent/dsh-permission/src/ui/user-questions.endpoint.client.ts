@@ -23,4 +23,14 @@ export class UserQuestionsEndpointClient extends remoteClientOf(UserQuestionsEnd
       "userQuestions/attachWait 是流式：客户端的 unary 转发给不了逐帧面（用 remote.$stream）",
     );
   }
+
+  /**
+   * 与 `attachWait` 同一条理由：`watchTimeout` 是流，unary 转发给不了逐帧面。
+   * @returns 永不返回。
+   */
+  override watchTimeout(): never {
+    throw new Error(
+      "userQuestions/watchTimeout 是流式：客户端的 unary 转发给不了逐帧面（用 remote.$stream）",
+    );
+  }
 }

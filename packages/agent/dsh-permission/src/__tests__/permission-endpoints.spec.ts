@@ -30,20 +30,25 @@ import { UserQuestions } from "../contract/user-questions.contract.ts";
 import { UserQuestionsEndpoint } from "../endpoint/user-questions.endpoint.ts";
 import { PermissionPresetsEndpointClient } from "../ui/permission-presets.endpoint.client.ts";
 import { UserQuestionsEndpointClient } from "../ui/user-questions.endpoint.client.ts";
+import { contextOf } from "./support/ctx.ts";
+import { at } from "./support/wire.ts";
 
 /**
- * `userQuestions/attachWait` 的 wire 端点名：**从契约编译出来**（`remoteDescriptorsOf` 读
- * `@RemoteGroup` / `@RemoteMethod({ mode: "stream" })`），spec 不手抄字符串。
- * @returns 那一条流式端点的 `<组名>/<方法名>`。
+ * `userQuestions` 组里一条端点的 wire 名：**从契约编译出来**（`remoteDescriptorsOf` 读
+ * `@RemoteGroup` / `@RemoteMethod`），spec 不手抄字符串。
+ * @param method - 契约上的方法名。
+ * @param mode - 要的形态；给了就按它筛（流式为 `"stream"`）。
+ * @returns 那条端点的 `<组名>/<方法名>`。
  */
-function attachWaitEndpoint(): string {
-  const stream = remoteDescriptorsOf(UserQuestionsEndpoint).descriptors.find(
-    (descriptor) => descriptor.mode === "stream",
+function endpointOf(method: string, mode?: "stream" | "invoke"): string {
+  const descriptor = remoteDescriptorsOf(UserQuestionsEndpoint).descriptors.find(
+    (candidate) =>
+      candidate.method === method && (mode === undefined || candidate.mode === mode),
   );
-  if (stream === undefined) {
-    throw new Error("契约上没有声明流式的 attachWait：userQuestions 组少了一条流");
+  if (descriptor === undefined) {
+    throw new Error(`契约上没有声明 ${method}（${mode ?? "invoke"}）：userQuestions 组少了一条端点`);
   }
-  return `${stream.namespace}/${stream.method}`;
+  return `${descriptor.namespace}/${descriptor.method}`;
 }
 
 /** 指向临时目录的运行环境。 */
@@ -124,7 +129,7 @@ describe("权限 / inbox 的宿主端点", () => {
     async ({ appEnv }) => {
       const { handlers, sessionId } = await boot(appEnv);
       const source = handlers.stream(
-        attachWaitEndpoint(),
+        endpointOf("attachWait", "stream"),
         { agentId: SessionId(sessionId), callId: ToolCallId("call-none") },
         new AbortController().signal,
       );
@@ -153,7 +158,7 @@ describe("权限 / inbox 的宿主端点", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       const source = handlers.stream(
-        attachWaitEndpoint(),
+        endpointOf("attachWait", "stream"),
         { agentId: SessionId(sessionId), callId },
         new AbortController().signal,
       );
@@ -161,6 +166,52 @@ describe("权限 / inbox 的宿主端点", () => {
       const first = await source[Symbol.asyncIterator]().next();
       // `TimedQuestionWait.attach` 的首帧就是 `{ remainingMs }`（随后挂到等待结束）。
       expect(first).toEqual({ done: false, value: { remainingMs: expect.any(Number) } });
+
+      lifetime.abort(new Error("spec: 收尾"));
+      await asking;
+    },
+  );
+
+  test(
+    "`userQuestions/watchTimeout` 与 `holdTimeout` 转发到上游 `ask` 的阻塞超时",
+    { timeout: 20_000 },
+    async ({ appEnv }) => {
+      const { app, handlers, agent, sessionId } = await boot(appEnv);
+      const questions = app.get(UserQuestions);
+      const handle = Promise.withResolvers<string>();
+      // 应答者接住请求但不应：只有活着的那条请求才有 deadline 可观察
+      // （没人接的那条立刻以 NO_PROVIDER 结束，超时句柄随之删掉）。
+      contextOf(agent.ctx).on("user-questions/request", (request: unknown) => {
+        const id = at(at(request, "timeout"), "id");
+        if (typeof id === "string") handle.resolve(id);
+        return new Promise(() => {});
+      });
+      const lifetime = new AbortController();
+      const asking = questions
+        .ask({
+          questions: [{ id: "q1", question: "在吗？" }],
+          agent,
+          signal: lifetime.signal,
+          timeoutMs: 5_000,
+        })
+        .catch(() => undefined);
+      const id = await handle.promise;
+
+      const source = handlers.stream(
+        endpointOf("watchTimeout", "stream"),
+        { agentId: SessionId(sessionId), id },
+        new AbortController().signal,
+      );
+      if (source === undefined) throw new Error("userQuestions/watchTimeout 没有注册成流式端点");
+      const first = await source[Symbol.asyncIterator]().next();
+      // 首帧是 Host 算的剩余毫秒数，不是端点造的值。
+      expect(first).toEqual({ done: false, value: { remainingMs: expect.any(Number) } });
+
+      const held: unknown = await handlers.invoke(endpointOf("holdTimeout"), {
+        agentId: SessionId(sessionId),
+        id,
+      });
+      expect(held).toBe(true);
 
       lifetime.abort(new Error("spec: 收尾"));
       await asking;

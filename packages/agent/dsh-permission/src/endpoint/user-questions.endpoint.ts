@@ -2,7 +2,11 @@
 // do not edit —— 端点由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ToolCallId } from "@deepseek-ai/dsh-client-ui-chat/client";
-import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/types";
+import type {
+  AskUserQuestionAnswer,
+  QuestionTimeoutEvent,
+  QuestionTimeoutId,
+} from "@deepseek-ai/dsh-user-questions/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 
@@ -25,6 +29,18 @@ export class UserQuestionsEndpoint {
     _callId: ToolCallId,
     _signal?: AbortSignal,
   ): AsyncIterable<{ remainingMs: number }> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: ["agentId", "id"] })
+  holdTimeout(_agentId: SessionId, _id: QuestionTimeoutId): Promise<boolean> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ mode: "stream", parameters: ["agentId", "id"] })
+  watchTimeout(
+    _agentId: SessionId,
+    _id: QuestionTimeoutId,
+    _signal?: AbortSignal,
+  ): AsyncIterable<QuestionTimeoutEvent> {
     throw new Error("契约类未实现");
   }
 }
