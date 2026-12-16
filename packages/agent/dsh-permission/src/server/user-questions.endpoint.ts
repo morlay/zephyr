@@ -5,7 +5,11 @@
 //
 // 组名与方法名都来自契约（`@RemoteGroup` / `@RemoteMethod`）：`attachWait` 在契约上是
 // `mode: "stream"`，`registerRemoteGroup` 自己走 `registerStream`——这里不再有第二处注册点。
-import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/types";
+import type {
+  AskUserQuestionAnswer,
+  QuestionTimeoutEvent,
+  QuestionTimeoutId,
+} from "@deepseek-ai/dsh-user-questions/types";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { inject } from "@morlay/zephyr";
@@ -48,6 +52,39 @@ export class UserQuestionsEndpointDefault extends UserQuestionsEndpoint {
       throw new Error(`userQuestions/attachWait: session "${String(agentId)}" has no live agent`);
     }
     return this.questions.attachWait(agent, callId, signal);
+  }
+
+  /**
+   * 永久关掉一条阻塞超时（问题仍可作答）。
+   * @param agentId - 会话身份（wire 名 `agentId`）。
+   * @param id - 提问请求带回来的超时句柄（wire 名 `id`）。
+   * @returns 是否真的关掉了（不是该 agent 的超时句柄时为 `false`）。
+   */
+  override async holdTimeout(agentId: SessionId, id: QuestionTimeoutId): Promise<boolean> {
+    const agent = this.agentOf(agentId);
+    if (agent === undefined) {
+      throw new Error(`userQuestions/holdTimeout: session "${String(agentId)}" has no live agent`);
+    }
+    return this.questions.holdTimeout(agent, id);
+  }
+
+  /**
+   * 观察一条阻塞超时（流式，不暂停它）。
+   * @param agentId - 会话身份（wire 名 `agentId`）。
+   * @param id - 提问请求带回来的超时句柄（wire 名 `id`）。
+   * @param signal - 宿主侧取消通道（载具注入）。
+   * @returns 逐帧的超时事件。
+   */
+  override watchTimeout(
+    agentId: SessionId,
+    id: QuestionTimeoutId,
+    signal: AbortSignal,
+  ): AsyncIterable<QuestionTimeoutEvent> {
+    const agent = this.agentOf(agentId);
+    if (agent === undefined) {
+      throw new Error(`userQuestions/watchTimeout: session "${String(agentId)}" has no live agent`);
+    }
+    return this.questions.watchTimeout(agent, id, signal);
   }
 
   private agentOf(sessionId: string) {

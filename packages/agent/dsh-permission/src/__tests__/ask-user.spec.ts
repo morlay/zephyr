@@ -24,32 +24,12 @@ import {
   provideApiGateway,
   provideTypert,
 } from "@morlay/zephyr-app";
-import { bootstrapApplication, configure, type App, type Context } from "@morlay/zephyr";
+import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
 import { providePermission } from "../server/permission.provide.ts";
+import { contextOf } from "./support/ctx.ts";
 
 const signal = new AbortController().signal;
-
-/**
- * 上游类型面的 ctx 收窄成本仓的 `Context`：运行期同一个对象，只是 vendor 的事件增强不进本 program。
- * 判据是**本 spec 与相邻行用到的那几个方法**（cordis 的方法混入）。
- * @param ctx - 上游类型面的 ctx。
- * @returns 本仓的 ctx 类型（`on` / `waterfall` 这些成员在）。
- * @throws Error 缺成员时抛。
- */
-function contextOf(ctx: unknown): Context {
-  if (isContext(ctx)) return ctx;
-  throw new Error(
-    "ask-user spec：ctx 缺 cordis 的方法面（get / provide / on / effect / extend / plugin）",
-  );
-}
-
-function isContext(value: unknown): value is Context {
-  if (typeof value !== "object" || value === null) return false;
-  return ["get", "provide", "on", "effect", "extend", "plugin"].every(
-    (name) => typeof Reflect.get(value, name) === "function",
-  );
-}
 
 /** 提问域 + 沙箱工具栈 + 一个真 agent（问题要路由到它的 scope）。 */
 async function boot(appEnv: AppEnvFixture): Promise<App> {

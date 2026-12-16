@@ -5,7 +5,11 @@ import type {
   AskUserQuestionRequest,
   TimedUserQuestionResult,
 } from "@deepseek-ai/dsh-user-questions/src/index.ts";
-import type { AskUserQuestionAnswer } from "@deepseek-ai/dsh-user-questions/types";
+import type {
+  AskUserQuestionAnswer,
+  QuestionTimeoutEvent,
+  QuestionTimeoutId,
+} from "@deepseek-ai/dsh-user-questions/types";
 import type { Agent, ToolCallId } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -19,9 +23,16 @@ export abstract class UserQuestions {
   ): AsyncIterable<{
     remainingMs: number;
   }>;
+  abstract watchTimeout(
+    agent: Agent,
+    id: QuestionTimeoutId,
+    signal: AbortSignal,
+  ): AsyncIterable<QuestionTimeoutEvent>;
+  abstract holdTimeout(agent: Agent, id: QuestionTimeoutId): boolean;
   abstract askTimed(
-    request: AskUserQuestionRequest & {
+    request: Omit<AskUserQuestionRequest, "wait" | "timeoutMs"> & {
       agent: Agent;
+      timeoutMs?: never;
     },
     callId: ToolCallId,
     timeoutMs: number,

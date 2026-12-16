@@ -39,7 +39,7 @@ import { provideJobUi } from "@morlay/dsh-job/ui";
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.1 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）。
 
 ## 链接
 

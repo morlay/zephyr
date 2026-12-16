@@ -40,7 +40,7 @@
   },
   "icon": "./icon.svg",
   "engines": {
-    "dsh": ">= 0.3.0-rc.1 < 0.3.1"
+    "dsh": ">= 0.3.0-rc.3 < 0.3.1"
   },
   "dsh": {
     "bundle": {

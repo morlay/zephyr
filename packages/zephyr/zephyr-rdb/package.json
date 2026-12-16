@@ -52,7 +52,7 @@
     "@types/pg-cursor": "catalog:"
   },
   "engines": {
-    "dsh": ">= 0.3.0-rc.1 < 0.3.1",
+    "dsh": ">= 0.3.0-rc.3 < 0.3.1",
     "node": ">=24.11.0"
   }
 }
