@@ -85,7 +85,7 @@ client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`
 
 1. 改版本或修订（`DEEPSEEK_HARNESS_VERSION` / `REVISION`）。
 2. 记旧 HEAD（`git -C <dir> log -1`），升级后 `git diff` / `git log` 对比。
-3. **先清 vendor 顶层 `node_modules`**：里面有上一版的副本，会被解析到，表现为双副本类型错误；干净 clone 的 CI 无此问题。
+3. **残留由 `sync` 清掉**（`git clean -fdx`）：`reset --hard` 不碰未跟踪与被忽略的东西，上一版的 `lib/typert.*.ts`、上游已删 / 已挪走的包目录、`node_modules` 会留在盘上被解析到（双副本类型错误），或让用例读到旧产物假绿（上游换了目录、测试还读着残留的 `lib/`）。清完与干净 clone 同态，装依赖由 `just prepare` 里的 `just dep` 补。
 4. `sync → patch → vendor → prebuild`；步骤失效即信号，逐条评估删除 / 更新 / 保留。
 5. **先重建声明树，再生成契约面**：`just dts` 要排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；
    契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
