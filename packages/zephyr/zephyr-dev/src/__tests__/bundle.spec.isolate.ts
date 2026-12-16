@@ -540,6 +540,8 @@ describe("地址末段 = 磁盘产物文件名", () => {
       "src/client/resources.ts": "export const resources = 1;\n",
       // CSS 入口：产物是"注入样式表"的 JS 模块，名字仍是出口名。
       "src/client/base.css": ":root { --base: 1px; }\n",
+      // CSS Modules 出口：除了注入样式，还要把类名映射当 default 转出去（消费方是 `import css from "pkg/x.module.css"`）。
+      "src/client/Button.module.css": ".btn { color: red; }\n",
       // 资产：原字节复制，名字原样（扩展名不换成 `.js`）。
       "assets/logo.png": "\u0089PNG\r\n\u001a\n",
     };
@@ -558,6 +560,7 @@ describe("地址末段 = 磁盘产物文件名", () => {
           "./vanilla": "./src/vanilla.ts",
           "./client/resources.ts": "./src/client/resources.ts",
           "./client/base.css": "./src/client/base.css",
+          "./client/Button.module.css": "./src/client/Button.module.css",
           "./assets/logo.png": "./assets/logo.png",
         },
       })}\n`,
@@ -576,6 +579,7 @@ describe("地址末段 = 磁盘产物文件名", () => {
         vanilla: join(dir, "src", "vanilla.ts"),
         "client/resources.ts": join(dir, "src", "client", "resources.ts"),
         "client/base.css": join(dir, "src", "client", "base.css"),
+        "client/Button.module.css": join(dir, "src", "client", "Button.module.css"),
         "assets/logo.png": join(dir, "assets", "logo.png"),
       },
       watch: [dir],
@@ -598,6 +602,20 @@ describe("地址末段 = 磁盘产物文件名", () => {
       // 再钉一次"盘上真有这个文件"：地址对了、文件不在，还是 404。
       await expect(stat(file)).resolves.toBeDefined();
     }
+  });
+
+  test("`.module.css` 出口的产物转出 default（类名映射）；普通 `.css` 出口仍是纯副作用", async () => {
+    const { cacheRoot, bundled } = await fixtureOf();
+    const moduleCode = await readFile(
+      join(cacheRoot, bundled.get("client/Button.module.css") ?? ""),
+      "utf8",
+    );
+    // 默认导出是类名映射（键是局部名，值是编译后的类名）；只有样式注入没有 default 时，
+    // 逐文件服务的源码 `import css from "…/x.module.css"` 在浏览器里报 does not provide an export named 'default'。
+    expect(moduleCode).toMatch(/export\s*\{[^}]*default[^}]*\}|export default/u);
+    expect(moduleCode).toContain("btn");
+    const globalCode = await readFile(join(cacheRoot, bundled.get("client/base.css") ?? ""), "utf8");
+    expect(globalCode).not.toMatch(/export\s*\{[^}]*default[^}]*\}|export default/u);
   });
 
   test("资产原样保留扩展名：字节与来源一致，不写进 `assets/<name>-<hash>`", async () => {

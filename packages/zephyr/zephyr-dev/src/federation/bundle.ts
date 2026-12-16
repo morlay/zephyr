@@ -179,7 +179,7 @@ export function clientModulesAlias(options: {
  * 规则变了、源码没变时，旧产物必须作废，否则会继续复用带着老 URL 的字节。
  */
 /** 构建器**规则**版本：改解析 / 改写规则就 bump（见 {@link BUNDLER_REV}）。 */
-const BUNDLER_RULES = "31";
+const BUNDLER_RULES = "32";
 
 /**
  * 地址里的 `?v=`（与 vite 同一个写法）：构建器**规则指纹**（`BUNDLER_RULES` 的哈希，形如 vite 的 `?v=`）。
@@ -773,8 +773,13 @@ export async function resolveCssImport(
 
 /**
  * CSS 入口的包装：**样式文件不能直接当入口**——vite 的库模式固定 `cssCodeSplit: false`，遇到
- * `rolldownOptions.input` 里有 `.css` 直接报错。包一层 side-effect import，让样式插件按它一贯的方式
- * 把它编成"注入 `<style>`"的模块。
+ * `rolldownOptions.input` 里有 `.css` 直接报错。包一层，让样式插件按它一贯的方式把它编成
+ * "注入 `<style>`"的模块。
+ *
+ * `.module.css` 的包装**转出 default**（类名映射）：消费方写的是 `import css from "pkg/x.module.css"`，
+ * 只写副作用 import 时打包后那份 default 会被摇掉，产物只剩注入样式的代码，浏览器那边报
+ * `does not provide an export named 'default'`（逐文件服务的源码引上游 CSS Modules 时就是这个症状）。
+ * 普通 `.css` 出口仍是纯副作用。
  * @param options - 出口名、CSS 入口与产物目录。
  * @returns 包装文件路径；入口不是 CSS 时 undefined。
  */
@@ -786,7 +791,11 @@ async function cssShimOf(options: {
   if (!options.entry.endsWith(".css")) return undefined;
   const file = join(options.outDir, `${options.exportName.replaceAll("/", "+")}.css-shim.mjs`);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, `import ${JSON.stringify(options.entry)};\n`, "utf8");
+  const specifier = JSON.stringify(options.entry);
+  const shim = options.entry.endsWith(".module.css")
+    ? `export { default } from ${specifier};\n`
+    : `import ${specifier};\n`;
+  await writeFile(file, shim, "utf8");
   return file;
 }
 
