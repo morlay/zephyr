@@ -77,5 +77,13 @@ export async function runSync(): Promise<void> {
   }
 
   console.log(`[sync] 已检出 ${used} @ ${await shortHead(dir)}`);
+
+  // **连忽略的残留一起清掉**（`-x`）：`reset --hard` 只管 tracked 文件，上一版的 `lib/typert.*.ts`、
+  // 上游已删 / 已挪走的包的目录、`node_modules` 都会留在盘上——它们会被解析到（双副本类型错误），
+  // 更隐蔽的是让用例读到旧产物假绿（上游换了目录，测试还读着残留的 `lib/`）。清完与干净 clone 同态，
+  // 代价是同步后要再装一次依赖（`just prepare` 里的 `just dep` 负责）。
+  console.log(`[sync] clean -fdx @ ${dir}`);
+  await runInherited("git", ["clean", "-fdx"], dir);
+
   console.log("[sync] 下一步必须运行 patch（repatch），再 prebuild。");
 }
