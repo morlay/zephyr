@@ -43,7 +43,7 @@ function productOf(dir: string): string {
 
 /** 本包上游的 remote 产物（比对基准）：只列**本包**承载的那几份。 */
 const UPSTREAM_PRODUCTS = [
-  productOf("experimental/cua"), // `cuaAccess` 组（`@deepseek-ai/dsh-cua`）
+  productOf("computer-use/cua"), // `cuaAccess` 组（`@deepseek-ai/dsh-cua`）
   productOf("interaction/permission-presets"), // `permissionPresets` 组（`@deepseek-ai/dsh-permission-presets`）
   productOf("interaction/user-questions"), // `userQuestions` 组（`@deepseek-ai/dsh-user-questions`）
 ];
