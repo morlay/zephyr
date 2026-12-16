@@ -1,8 +1,16 @@
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { DIALECT_CAPABILITIES, dialectOf, extendConfinedArgv } from "@morlay/configurable-sandbox";
+import {
+  DIALECT_CAPABILITIES,
+  degradedRuleWarnings,
+  dialectOf,
+  extendConfinedArgv,
+  type SkippedDialectEntry,
+} from "@morlay/configurable-sandbox";
 import { compileRules, ruleSourceOf } from "@morlay/configurable-sandbox";
 
 /**
@@ -23,10 +31,30 @@ const fixtures = (async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "sandbox-dialects-")));
   const deniedFile = join(root, "denied.txt");
   const deniedDir = join(root, "denied");
+  const deniedFifo = join(root, "denied.fifo");
   await writeFile(deniedFile, "secret\n");
   await mkdir(deniedDir);
-  return { root, deniedFile, deniedDir };
+  // FIFO 既不是目录也不是普通文件：掩蔽不了它的类型（macOS / Linux 都有 mkfifo）。
+  await promisify(execFile)("mkfifo", [deniedFifo]);
+  return { root, deniedFile, deniedDir, deniedFifo };
 })();
+
+/**
+ * 收集一次方言扩展里被跳过的条目（调用方必须报出来的那些）。
+ * @param argv - 受限命令行。
+ * @param config - 规则配置。
+ * @returns 扩展后的 argv 与被跳过的条目。
+ */
+async function extendedWithSkips(
+  argv: readonly string[],
+  config: { access?: string[] },
+): Promise<{ extended: readonly string[]; skipped: SkippedDialectEntry[] }> {
+  const skipped: SkippedDialectEntry[] = [];
+  const extended = await extendConfinedArgv(argv, rules(config), {
+    onSkip: (entry) => skipped.push(entry),
+  });
+  return { extended, skipped };
+}
 
 function rules(config: { access?: string[] }) {
   return compileRules(ruleSourceOf(config.access, {}), WORKSPACE);
@@ -167,13 +195,33 @@ describe("extendConfinedArgv", () => {
     ]);
   });
 
-  test("bwrap：缺失的 -- 路径跳过", async () => {
+  test("bwrap：缺失的 -- 路径跳过但不静默：交 onSkip 点名，argv 不加任何掩蔽", async () => {
     const { root } = await fixtures;
-    const extended = await extendConfinedArgv(
-      BWRAP_ARGV,
-      rules({ access: [`-- ${join(root, "missing")}`] }),
-    );
+    const missing = join(root, "missing");
+    const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+      access: [`-- ${missing}`],
+    });
     expect(extended).toEqual(BWRAP_ARGV);
+    expect(skipped).toEqual([{ entry: missing, reason: "missing" }]);
+  });
+
+  test("bwrap：FIFO 这类既不是目录也不是普通文件：掩蔽不了，跳过并交 onSkip 点名", async () => {
+    const { deniedFifo } = await fixtures;
+    const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+      access: [`-- ${deniedFifo}`],
+    });
+    expect(extended).toEqual(BWRAP_ARGV);
+    expect(skipped).toEqual([{ entry: deniedFifo, reason: "unsupported-type" }]);
+  });
+
+  test("bwrap：glob 形式的 r- / -- 表达不了：跳过并逐条交 onSkip 点名", async () => {
+    const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+      access: ["r- /ws/**/*.pem", "-- /ws/**/*.key"],
+    });
+    expect(extended).toEqual(BWRAP_ARGV);
+    expect(skipped.map((entry) => entry.reason)).toEqual(["pattern", "pattern"]);
+    expect(skipped.map((entry) => entry.entry).join(" ")).toContain(".pem");
+    expect(skipped.map((entry) => entry.entry).join(" ")).toContain(".key");
   });
 
   test("Landlock：只追加可写授权（其 allow-list 无法表达子路径拒绝）", async () => {
@@ -247,15 +295,39 @@ describe("extendConfinedArgv", () => {
   test("表达能力表与实现一致", () => {
     expect(DIALECT_CAPABILITIES.seatbelt.readOnly).toBe(true);
     expect(DIALECT_CAPABILITIES.seatbelt.denyReadWrite).toBe(true);
+    expect(DIALECT_CAPABILITIES.seatbelt.subpathPatterns).toBe(true);
     expect(DIALECT_CAPABILITIES.bwrap).toEqual({
       allowWrite: true,
       readOnly: true,
       denyReadWrite: true,
-      denyWriteOnly: false,
+      subpathPatterns: false,
     });
     expect(DIALECT_CAPABILITIES.landlock.allowWrite).toBe(true);
     expect(DIALECT_CAPABILITIES.landlock.readOnly).toBe(false);
     expect(DIALECT_CAPABILITIES["windows-acl"].allowWrite).toBe(false);
     expect(DIALECT_CAPABILITIES["windows-acl"].readOnly).toBe(false);
+  });
+});
+
+describe("degradedRuleWarnings（装配期告警文案）", () => {
+  test("linux 上的 r- / -- 说明 bwrap 的真实能力：掩蔽，而不是「退化为只拒写」", () => {
+    const warnings = degradedRuleWarnings(ruleSourceOf(["-- /ws/secret"], {}), "linux");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('masks "--" with tmpfs / /dev/null');
+    expect(warnings[0]).not.toContain("write-only");
+  });
+
+  test("glob 形式另起一条点名：只有 Seatbelt 能表达（不静默丢）", () => {
+    const warnings = degradedRuleWarnings(ruleSourceOf(["-- **/*.pem"], {}), "linux");
+    expect(warnings).toHaveLength(2);
+    expect(warnings[1]).toContain("glob entries are enforced only under Seatbelt");
+    expect(warnings[1]).toContain("**/*.pem");
+  });
+
+  test("darwin 不告警；win32 的 rw 另有条", () => {
+    expect(degradedRuleWarnings(ruleSourceOf(["-- /ws/secret"], {}), "darwin")).toEqual([]);
+    const warnings = degradedRuleWarnings(ruleSourceOf(["rw /cache"], {}), "win32");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("cannot be granted");
   });
 });
