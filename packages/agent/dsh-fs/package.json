@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-fs",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": false,
   "description": "文件系统契约（`FileSystem`）本身，让工具与沙箱共用一个读写面。",
   "repository": {
