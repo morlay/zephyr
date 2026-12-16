@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { DIALECT_CAPABILITIES, dialectOf, extendConfinedArgv } from "@morlay/configurable-sandbox";
 import { compileRules, ruleSourceOf } from "@morlay/configurable-sandbox";
@@ -16,6 +19,14 @@ function argvAt(argv: readonly string[], index: number): string {
 }
 
 const WORKSPACE = "/ws";
+const fixtures = (async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "sandbox-dialects-")));
+  const deniedFile = join(root, "denied.txt");
+  const deniedDir = join(root, "denied");
+  await writeFile(deniedFile, "secret\n");
+  await mkdir(deniedDir);
+  return { root, deniedFile, deniedDir };
+})();
 
 function rules(config: { access?: string[] }) {
   return compileRules(ruleSourceOf(config.access, {}), WORKSPACE);
@@ -85,13 +96,13 @@ describe("dialectOf", () => {
 });
 
 describe("extendConfinedArgv", () => {
-  test("空规则原样返回", () => {
-    const extended = extendConfinedArgv(SEATBELT_ARGV, rules({}));
+  test("空规则原样返回", async () => {
+    const extended = await extendConfinedArgv(SEATBELT_ARGV, rules({}));
     expect(extended).toEqual(SEATBELT_ARGV);
   });
 
-  test("Seatbelt：allow 与 deny 追加到 profile 末尾（后置规则覆盖先置 allow）", () => {
-    const extended = extendConfinedArgv(
+  test("Seatbelt：allow 与 deny 追加到 profile 末尾（后置规则覆盖先置 allow）", async () => {
+    const extended = await extendConfinedArgv(
       SEATBELT_ARGV,
       rules({ access: ["rw /cache", "-- mise.*.toml", "-- secrets"] }),
     );
@@ -100,23 +111,27 @@ describe("extendConfinedArgv", () => {
     expect(extended.slice(3)).toEqual(SEATBELT_ARGV.slice(3));
     expect(profile).toContain('(allow file-write* (subpath "/cache"))');
     expect(profile).toContain('(deny file-read* file-write* (subpath "/ws/secrets"))');
-
     expect(profile).toContain('(deny file-read* file-write* (regex #"^/ws/mise\\.[^/]*\\.toml$"))');
   });
 
-  test("bwrap：allow 用 --bind-try，拒绝项退化为 --ro-bind-try（读仍放行）", () => {
-    const extended = extendConfinedArgv(
+  test("bwrap：allow 用 --bind-try；-- 目录用 tmpfs，其他路径绑 /dev/null", async () => {
+    const { deniedFile, deniedDir } = await fixtures;
+    const extended = await extendConfinedArgv(
       BWRAP_ARGV,
-      rules({ access: ["rw /cache", "-- mise.toml"] }),
+      rules({ access: ["rw /cache", `-- ${deniedFile}`, `-- ${deniedDir}`] }),
     );
     const separator = extended.indexOf("--");
     const additions = [
       "--bind-try",
       "/cache",
       "/cache",
-      "--ro-bind-try",
-      "/ws/mise.toml",
-      "/ws/mise.toml",
+      "--tmpfs",
+      deniedDir,
+      "--remount-ro",
+      deniedDir,
+      "--ro-bind",
+      "/dev/null",
+      deniedFile,
     ];
     expect(extended).toEqual([
       ...BWRAP_ARGV.slice(0, BWRAP_ARGV.indexOf("--")),
@@ -126,10 +141,46 @@ describe("extendConfinedArgv", () => {
     expect(separator).toBe(BWRAP_ARGV.indexOf("--") + additions.length);
   });
 
-  test("Landlock：只追加可写授权（其 allow-list 无法表达子路径拒绝）", () => {
-    const extended = extendConfinedArgv(
+  test("bwrap：r- 仍是只读挂载，-- 按实际类型掩蔽", async () => {
+    const { deniedFile } = await fixtures;
+    const extended = (
+      await extendConfinedArgv(BWRAP_ARGV, rules({ access: ["r- /config", `-- ${deniedFile}`] }))
+    ).join(" ");
+    expect(extended).toContain("--ro-bind-try /config /config");
+    expect(extended).toContain(`--ro-bind /dev/null ${deniedFile}`);
+    expect(extended).not.toContain(`--ro-bind-try ${deniedFile}`);
+  });
+
+  test("bwrap：-- 目录只保留最外层", async () => {
+    const { deniedDir } = await fixtures;
+    const extended = await extendConfinedArgv(
+      BWRAP_ARGV,
+      rules({ access: [`-- ${deniedDir}`, `-- ${join(deniedDir, "secret")}`] }),
+    );
+    expect(extended).toEqual([
+      ...BWRAP_ARGV.slice(0, BWRAP_ARGV.indexOf("--")),
+      "--tmpfs",
+      deniedDir,
+      "--remount-ro",
+      deniedDir,
+      ...BWRAP_ARGV.slice(BWRAP_ARGV.indexOf("--")),
+    ]);
+  });
+
+  test("bwrap：缺失的 -- 路径跳过", async () => {
+    const { root } = await fixtures;
+    const extended = await extendConfinedArgv(
+      BWRAP_ARGV,
+      rules({ access: [`-- ${join(root, "missing")}`] }),
+    );
+    expect(extended).toEqual(BWRAP_ARGV);
+  });
+
+  test("Landlock：只追加可写授权（其 allow-list 无法表达子路径拒绝）", async () => {
+    const { deniedFile } = await fixtures;
+    const extended = await extendConfinedArgv(
       LANDLOCK_ARGV,
-      rules({ access: ["rw /cache", "-- mise.toml"] }),
+      rules({ access: ["rw /cache", `-- ${deniedFile}`] }),
     );
     expect(extended).toEqual([
       "/launcher/landlock-run",
@@ -146,34 +197,26 @@ describe("extendConfinedArgv", () => {
     ]);
   });
 
-  test("windows-acl：无表达，保留原 argv", () => {
-    const extended = extendConfinedArgv(
+  test("windows-acl：无表达，保留原 argv", async () => {
+    const { deniedFile } = await fixtures;
+    const extended = await extendConfinedArgv(
       WINDOWS_ARGV,
-      rules({ access: ["rw /cache", "-- mise.toml"] }),
+      rules({ access: ["rw /cache", `-- ${deniedFile}`] }),
     );
     expect(extended).toEqual(WINDOWS_ARGV);
   });
 
-  test("Seatbelt：r- 只 deny 写入，-- 才 deny 读", () => {
+  test("Seatbelt：r- 只 deny 写入，-- 才 deny 读", async () => {
     const profile = argvAt(
-      extendConfinedArgv(SEATBELT_ARGV, rules({ access: ["r- /config", "-- mise.toml"] })),
+      await extendConfinedArgv(SEATBELT_ARGV, rules({ access: ["r- /config", "-- mise.toml"] })),
       2,
     );
     expect(profile).toContain('(deny file-write* (subpath "/config"))');
     expect(profile).toContain('(deny file-read* file-write* (subpath "/ws/mise.toml"))');
   });
 
-  test("bwrap：r- 与 -- 都表达为只读挂载（-- 退化为只拒写）", () => {
-    const extended = extendConfinedArgv(
-      BWRAP_ARGV,
-      rules({ access: ["r- /config", "-- mise.toml"] }),
-    ).join(" ");
-    expect(extended).toContain("--ro-bind-try /config /config");
-    expect(extended).toContain("--ro-bind-try /ws/mise.toml /ws/mise.toml");
-  });
-
-  test("Landlock：r- 无表达，只追加 rw", () => {
-    const extended = extendConfinedArgv(
+  test("Landlock：r- 无表达，只追加 rw", async () => {
+    const extended = await extendConfinedArgv(
       LANDLOCK_ARGV,
       rules({ access: ["r- /config", "rw /cache"] }),
     );
@@ -192,13 +235,13 @@ describe("extendConfinedArgv", () => {
     ]);
   });
 
-  test("无法识别的 runner 在有规则时抛错（规则不能静默失效）", () => {
-    expect(() =>
+  test("无法识别的 runner 在有规则时抛错（规则不能静默失效）", async () => {
+    await expect(
       extendConfinedArgv(["/custom/runner", "--", "true"], rules({ access: ["-- x"] })),
-    ).toThrow(/unrecognized sandbox runner argv/);
-    expect(() =>
+    ).rejects.toThrow(/unrecognized sandbox runner argv/);
+    await expect(
       extendConfinedArgv(["bwrap", "--ro-bind", "/", "/"], rules({ access: ["rw /cache"] })),
-    ).toThrow(/no `--` separator/);
+    ).rejects.toThrow(/no `--` separator/);
   });
 
   test("表达能力表与实现一致", () => {
@@ -207,8 +250,8 @@ describe("extendConfinedArgv", () => {
     expect(DIALECT_CAPABILITIES.bwrap).toEqual({
       allowWrite: true,
       readOnly: true,
-      denyReadWrite: false,
-      denyWriteOnly: true,
+      denyReadWrite: true,
+      denyWriteOnly: false,
     });
     expect(DIALECT_CAPABILITIES.landlock.allowWrite).toBe(true);
     expect(DIALECT_CAPABILITIES.landlock.readOnly).toBe(false);
