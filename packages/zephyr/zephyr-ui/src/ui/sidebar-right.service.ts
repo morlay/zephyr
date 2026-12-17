@@ -20,7 +20,6 @@ import {
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/service.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { SlotScopes } from "@morlay/zephyr-ui/contract";
-import { SlotsClient as Slots } from "@morlay/zephyr-ui/contract";
 import type { MenuContribution } from "@deepseek-ai/dsh-client-ui-context-menu/client";
 import { ContextMenusClient } from "@morlay/zephyr-ui/contract";
 import { LocaleDictionary, LocaleNamespace, LocaleRegistrar } from "@morlay/zephyr-ui/contract";
@@ -143,9 +142,6 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
 
   /** 本行私有字典的令牌（`.t` 是翻译函数）。 */
   private readonly dictionary = inject(RightbarDictionary);
-
-  /** 槽位注册表：声明 / 注册面（上游投影）。 */
-  private readonly slots = inject(Slots);
 
   /**
    * 我们这层的 scope 适配台账（**可选**：dsh 形态下不存在）。

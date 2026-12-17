@@ -23,6 +23,7 @@ import { provideAccess } from "./remote-access.provide.ts";
  */
 @Injectable()
 class ClientChainRequiresTheme {
+  // oxlint-disable-next-line eslint/no-unused-private-class-members -- 依赖哨兵：字段在装配期由占位扫描消费（按实例字段建 inject 边），静态上没人读
   private readonly theme = inject(ThemeClient);
 }
 

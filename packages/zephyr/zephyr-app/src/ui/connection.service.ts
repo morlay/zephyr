@@ -68,7 +68,6 @@ export class ClientConnectionDefault extends ClientConnection implements OnInit 
 
   readonly openWebSocket = (path: string): WebSocket => {
     const origin = this.origin;
-    this.lastSocketPath = path;
     this.setState("connecting");
     const socket = new WebSocket(`${origin.replace(/^http/, "ws")}${path}`);
     this.lastSocket = socket;
@@ -101,9 +100,6 @@ export class ClientConnectionDefault extends ClientConnection implements OnInit 
   private snapshot: "connected" | "connecting" | "disconnected" = "connecting";
 
   private readonly listeners = new Set<() => void>();
-
-  /** 最后一次建连的路径：`reconnect()` 用它重开一条。 */
-  private lastSocketPath: string | undefined;
 
   /**
    * 连接恢复状态（上游设置页与侧栏的「重连」入口读它）。
