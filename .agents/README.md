@@ -21,13 +21,26 @@
 - 层 `.agents/`：每层就地记录自己的规范、设计、决策与债；
 - 包 `.agents/`：定义者就地持有自己的术语（`GLOSSARY.md`）、规范、设计、决策与债。
 
-技能由 harness 注入到上下文（`.agents/skills/<name>/SKILL.md` 的 frontmatter 就是清单），
-这里不复述流程与技能内容。
+技能由 harness 注入到上下文（`.agents/skills/<name>/SKILL.md` 的 frontmatter 就是清单）：带 `disable-model-invocation: true` 的
+两个（`zephyr-retro` 沉淀要求、`zephyr-upstream-sync` 上游同步）不进自动清单，要手工点名调用。
 
 ## 命名与引用
 
 命名（`<YYYYMMDD>-<slug>.md`，无序号）与同层 / 跨层引用的**写法只有一个 home**：
 [记录格式](./standards/RECORD_FORMAT.md)（`templates/` 只给格式骨架）。这里不复述，需要时链接过去。
+
+## 技能的写法
+
+`SKILL.md` 只写流程（什么时候、按什么步骤）与判断；判据条文留在规范里，需要时写「按项目的 X」。
+项目路径不出技能目录（技能可搬到别的项目）。
+
+正文按三段排：
+
+1. 开头：什么时候用、产物是什么。
+2. 步骤：编号，一步一个动作；检查点写在同一编号下。
+3. 收尾：交接去哪。
+
+写法：一条规则一行；一段不超过三行；不把多条规则塞进一个句子；术语用项目定义权的词。
 
 ## 规矩
 

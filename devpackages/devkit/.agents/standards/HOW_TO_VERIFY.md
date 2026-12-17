@@ -21,7 +21,7 @@ just audit [--filter <包>]
   → devkit audit
     → node audit/package-audit.ts                    # 逐包判据（每包一行 JSON，包清单由 CLI 自己的发现给出）
     → node audit/summarize.ts [--assembly]           # 根上汇总（跨包判据、退出码）
-    → node audit/*-scan.ts                           # 全仓扫描（文档引用 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点文件名 / remote 读挂）
+    → node audit/*-scan.ts                           # 全仓扫描（文档判据 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点文件名 / remote 读挂）
 ```
 
 **包范围**：`pnpm -r --filter ./packages/*/*`，即 `packages/<层>/<包>` 的全部工作区包。**不含** `vendor/**`（上游只读副本）、

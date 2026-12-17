@@ -82,13 +82,12 @@ describe("远程调试的开关来源（env / 命令行 / 重启）", () => {
       "--no-sandbox",
       "--remote-debugging-port=0",
     ]);
-    expect(relaunchArgsWithRemoteDebuggingOf(["app.js", "--remote-debugging-port=0"], undefined)).toEqual([
-      "app.js",
-    ]);
-    expect(relaunchArgsWithRemoteDebuggingOf(["app.js", "--remote-debugging-port", "9333"], 0)).toEqual([
-      "app.js",
-      "--remote-debugging-port=0",
-    ]);
+    expect(
+      relaunchArgsWithRemoteDebuggingOf(["app.js", "--remote-debugging-port=0"], undefined),
+    ).toEqual(["app.js"]);
+    expect(
+      relaunchArgsWithRemoteDebuggingOf(["app.js", "--remote-debugging-port", "9333"], 0),
+    ).toEqual(["app.js", "--remote-debugging-port=0"]);
   });
 
   test("DevToolsActivePort 的首行是实际端口；地址按端口给出（0 时读文件）", async () => {

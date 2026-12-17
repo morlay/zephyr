@@ -5,8 +5,7 @@
 
 ## 安装
 
-1. `pnpm add @morlay/session-rdb`。
-2. sqlite 走内置；postgres 要一个可连的库。浏览器半要 `react`、`zod` 与两个 `dsh-client-ui-*` peer。
+1. `pnpm add @morlay/session-rdb`；sqlite 走内置，postgres 要一个可连的库，浏览器半要 `react`、`zod` 与两个 `dsh-client-ui-*` peer。
 
 ## 快速上手
 
@@ -25,9 +24,8 @@ await bootstrapApplication({
 });
 ```
 
-浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页；它们的 wire 面是 REST
-（`/api/better-session/v1`，见下节的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用。
-日志配平的注入面另装 `SessionBalance`（`./server`）。
+浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页，wire 面是 REST（`/api/better-session/v1`，
+见下节的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用；日志配平的注入面另装 `SessionBalance`（`./server`）。
 
 ## 配置
 
@@ -49,8 +47,7 @@ await bootstrapApplication({
 - **`./ui`**：浏览器面的装配（`provideBetterSessionUi`，含 `BetterSessionApi`）与实现。
 - **`./testing`**：测试夹具（真 `Session`、落库形状的断言助手）。
 
-每条路由的方法、路径、参数与状态码见 `src/endpoint/better-session.endpoint.ts`（契约即文档）；运行时文档是
-`GET /api/better-session/v1/openapi.json`。
+每条路由的方法、路径、参数与状态码见 `src/endpoint/better-session.endpoint.ts`（契约即文档）；运行时文档是 `GET /api/better-session/v1/openapi.json`。
 
 ## 兼容性与要求
 

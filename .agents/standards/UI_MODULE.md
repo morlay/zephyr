@@ -9,13 +9,13 @@
 ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，命名与导出的类强相关（`CommandPaletteStore` →
 `command-palette.store.ts`，类名不用复数）：
 
-| 文件后缀                  | 是什么                                                            |
-| ------------------------- | ----------------------------------------------------------------- |
-| `<name>.service.ts`       | 有实现的跨行服务（ui 自己那层的多行共享契约可跟实现写在同一份里） |
-| `<name>.store.ts`         | 状态：自己管，只 `inject` 契约                                    |
+| 文件后缀                  | 是什么                                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `<name>.service.ts`       | 有实现的跨行服务（ui 自己那层的多行共享契约可跟实现写在同一份里）                                                             |
+| `<name>.store.ts`         | 状态：自己管，只 `inject` 契约                                                                                                |
 | `<name>.view.tsx`         | 座位：`@Seat(位置类, { entry })` + `extends SlotSeat<typeof 位置类>`，只写 `renderSeat(props)`，组件从 `@morlay/zephyr-ui` 取 |
-| `<domain>.provide.ts`     | 本面的装配函数：`export const provideXxx = provide([...])`        |
-| `<组>.endpoint.client.ts` | RPC 端点的浏览器半（`@RemoteClientDecorator()`），**按组名**命名  |
+| `<domain>.provide.ts`     | 本面的装配函数：`export const provideXxx = provide([...])`                                                                    |
+| `<组>.endpoint.client.ts` | RPC 端点的浏览器半（`@RemoteClientDecorator()`），**按组名**命名                                                              |
 
 - **契约类住 contract 面**：`@Injectable() abstract class` 与纯值令牌写在 `src/contract/*.contract.ts`，ui 面不放契约文件；
   契约当令牌、只经 `inject` 取服务，规则见[类型与令牌](./TYPES_AND_TOKENS.md)。
@@ -35,10 +35,10 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，命名与导�
 
 ## 位置与视图
 
- - **位置是生成物**（`src/ui/slots/*.slots.ts`，由上游 `SlotMap` 投影；各包的 `./ui` 出口转出）：业务包不手写位置类，也不写 slot
+- **位置是生成物**（`src/ui/slots/*.slots.ts`，由上游 `SlotMap` 投影；各包的 `./ui` 出口转出）：业务包不手写位置类，也不写 slot
   字符串。座位用 `@Seat(位置类, { entry })` + `extends SlotSeat<typeof 位置类>`，只写 `renderSeat(props)`（[座位与代理注册的实现](../../packages/zephyr/zephyr-ui/src/contract/_internal/slots/slot.ts)）。
   视图只组合、不写样式：控件与样式从 `@morlay/zephyr-ui` 取，业务包不定义 `*.module.css`、不写 inline `style`。
- - **不带座位的注册走 `inject(SlotRegistrar)`**：`onInit(ctx)` 里 `ctx.effect(() => this.slots.register(位置类, 组件, { entry, locale, inject }))`；
+- **不带座位的注册走 `inject(SlotRegistrar)`**：`onInit(ctx)` 里 `ctx.effect(() => this.slots.register(位置类, 组件, { entry, locale, inject }))`；
   root 标准源是 `@RootStandard()` + `extends RootStandardSource`；字典是生成物里的类令牌（`inject(字典类).t`）。
 
 ## 右栏 tab：两段式注册 + 打开路径

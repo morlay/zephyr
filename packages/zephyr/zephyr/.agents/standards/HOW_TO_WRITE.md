@@ -2,8 +2,7 @@
 
 面向写能力包与适配行的人。框架内部的判据归 `src/__tests__/` 与 `src/compat/__tests__/`（见[如何验证](./HOW_TO_VERIFY.md)）；
 接口定义见[zephyr 的公开接口](../designs/20261104-zephyr-dsl.md)。插槽与 UI 机制见 [UI 机制写法](../../../zephyr-ui/.agents/standards/HOW_TO_WRITE.md)，
-按名字读与依赖顺序见[依赖必须显式声明](../../../.agents/standards/HOW_TO_DECLARE_DEPS.md)，
-跨包边界的类型纪律见[类型纪律](../../../.agents/standards/TYPES_ON_BOUNDARIES.md)。
+按名字读与依赖顺序见[依赖必须显式声明](../../../.agents/standards/HOW_TO_DECLARE_DEPS.md)，跨包边界的类型纪律见[类型纪律](../../../.agents/standards/TYPES_ON_BOUNDARIES.md)。
 
 ## 文件布局
 

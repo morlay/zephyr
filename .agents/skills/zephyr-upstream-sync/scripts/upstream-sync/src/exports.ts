@@ -4,7 +4,7 @@ import { isRecordOf, pathExists, stringFieldOf } from "./common.ts";
 
 // `exports` 步骤：把上游各包 `exports` / `main` / `types` 里指向 `lib/` 的目标改写成对应的 `src`
 // 源文件，并给缺 `"./src/*"` 出口的包补上——开发与桌面两种形态直接消费源码，不再需要构建上游
-// （决策见 `.agents/adrs/20261010-开发与桌面消费上游源码面而非lib产物.md`）。
+// （决策：项目 ADR「开发与桌面消费上游源码面而非 lib 产物」）。
 //
 // 它是**生成式**步骤：不存 diff，上游新增出口自动适配，只在"本该映射却找不到源"时报出清单。
 // 「`lib→src` 同构」推不出来的两类出口由步骤自己给（见 `vendor/steps.ts` 的 `exports` 步骤）：

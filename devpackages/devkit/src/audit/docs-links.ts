@@ -1,15 +1,19 @@
-// 文档引用的三条判据：死链 / label 重写文件名 / 裸路径。
+// 文档判据（七条）：死链 / label 重写文件名 / 裸路径 / 篇幅上限 / 带圈数字 / 只描述现状 / 技能目录自足。
 //
-// **为什么是工具而不是一段规范**：这三条都能机械判定。写在 `.agents/standards/RECORD_FORMAT.md`
+// **为什么是工具而不是一段规范**：这六条都能机械判定。写在 `.agents/standards/RECORD_FORMAT.md`
 // 就只能靠人记；根 `AGENTS.md` 的红线是「能机械检查的规则必须做成工具」。
 // 入口是 `just audit` 的**根汇总**那一步（`docs-scan.ts`）——文档跨包，逐包扫描看不到别的包的 md。
 //
-// 三条判据（每条的正面与反面都有用例，见 `__tests__/docs-links.spec.ts`）：
+// 六条判据（每条的正面与反面都有用例，见 `__tests__/docs-links.spec.ts`）：
 //   ① dead-link          `[label](相对路径)` 的目标不存在 —— error
 //                        （`http(s)://` / `mailto:` / `#锚点` 跳过）
 //   ② label-rewrite      label 去掉反引号后等于目标的 basename / 目录名 —— error（文档与目录目标）
 //   ② label-rewrite-file 同一条命中落在**代码/配置文件**上 —— error（同一条判据；分两个名字只为报告能看清目标是什么）
 //   ③ bare-path          正文里裸着仓库内路径却没做成链接 —— error（存量 0，见下面的实测记录）
+//   ④ line-cap           篇幅超上限 —— error（上限按文档类型，见 `lineCapOf`）
+//   ⑤ circled-number     正文出现带圈数字 —— error（编号用 `1.` `2.` `3.`）
+//   ⑥ history-tense      记录与入口文档写「已废弃 / 迁移自 / 被 X 取代」—— error（记录只写现状）
+//   ⑦ skill-escape       `skills/` 内的文档引用了技能目录之外的路径 —— error（技能可搬到别的项目）
 //
 // **为什么 ② 一个判据两个名字**：文档目标报 `label-rewrite`、代码 / 配置目标报 `label-rewrite-file`，
 // 分名字只为了报告能一眼看出「命中的目标是什么」，判据完全相同：**label 要说清点进去得到什么，而不是重复
@@ -22,7 +26,15 @@ import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 /** 判据名。 */
-export type DocRule = "dead-link" | "label-rewrite" | "label-rewrite-file" | "bare-path";
+export type DocRule =
+  | "dead-link"
+  | "label-rewrite"
+  | "label-rewrite-file"
+  | "bare-path"
+  | "line-cap"
+  | "circled-number"
+  | "history-tense"
+  | "skill-escape";
 
 /** 判据的档位：`error` 计入退出码，`warn` 只计数。 */
 export type DocMode = "error" | "warn";
@@ -39,6 +51,19 @@ export const DOC_RULES: Readonly<Record<DocRule, { mode: DocMode; summary: strin
     summary: "label 是代码 / 配置文件名（同一条判据：label 要说清它是什么）",
   },
   "bare-path": { mode: "error", summary: "裸路径（正文里的仓库内路径要做成链接）" },
+  "line-cap": {
+    mode: "error",
+    summary: "篇幅上限（AGENTS / README ≤60 · standards ≤80 · adr / 债 ≤40 · design ≤150 行）",
+  },
+  "circled-number": { mode: "error", summary: "带圈数字（编号用 1. 2. 3.）" },
+  "history-tense": {
+    mode: "error",
+    summary: "只描述现状（记录与入口文档不写「已废弃 / 迁移自 / 被 X 取代」）",
+  },
+  "skill-escape": {
+    mode: "error",
+    summary: "技能目录自足（`skills/` 内的文档只引用技能目录内的路径）",
+  },
 };
 
 /** 一条违规：位置 + 那一行原文 + 为什么不行（报告要能直接定位，不许只说「第 12 行有问题」）。 */
@@ -255,6 +280,142 @@ function barePathsOfLine(raw: string, facts: LineFacts): string[] {
 
 // ── 一份文档
 
+// ── 判据 ④ 篇幅上限 / ⑤ 带圈数字 / ⑥ 只描述现状
+
+/** 路径里有没有这一段（`a/.agents/standards/b.md` 有 `.agents/standards`）。 */
+function hasSegment(file: string, segment: string): boolean {
+  return (
+    file === segment ||
+    file.startsWith(segment + "/") ||
+    file.includes("/" + segment + "/") ||
+    file.endsWith("/" + segment)
+  );
+}
+
+/** 篇幅上限与类型名的唯一表：改上限只改这里，规范文本只引它。 */
+const LINE_CAPS: readonly {
+  readonly match: (file: string) => boolean;
+  readonly cap: number;
+  readonly kind: string;
+}[] = [
+  {
+    match: (file) =>
+      file === "AGENTS.md" ||
+      file.endsWith("/AGENTS.md") ||
+      file === "README.md" ||
+      file.endsWith("/README.md"),
+    cap: 60,
+    kind: "AGENTS / README",
+  },
+  { match: (file) => hasSegment(file, ".agents/standards"), cap: 80, kind: "规范" },
+  { match: (file) => hasSegment(file, ".agents/adrs"), cap: 40, kind: "决策记录" },
+  { match: (file) => hasSegment(file, ".agents/debts"), cap: 40, kind: "债" },
+  { match: (file) => hasSegment(file, ".agents/designs"), cap: 150, kind: "设计" },
+];
+
+/**
+ * 这份文档的篇幅上限（行）；不在上限表里返回 `undefined`。
+ * @param file 相对仓库根的路径（`/` 分隔）。
+ */
+export function lineCapOf(
+  file: string,
+): { readonly cap: number; readonly kind: string } | undefined {
+  const hit = LINE_CAPS.find((entry) => entry.match(file));
+  return hit === undefined ? undefined : { cap: hit.cap, kind: hit.kind };
+}
+
+/**
+ * 文本行数（与 `wc -l` 同口径：末尾换行不额外算一行）。
+ * @param text 整份文档。
+ */
+export function lineCountOf(text: string): number {
+  const lines = text.split(/\r?\n/u);
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines.length;
+}
+
+/** 带圈数字（①..⑳）。 */
+const CIRCLED_NUMBER = /[\u2460-\u2473]/u;
+
+/** 记录与入口文档里不许出现的演变措辞（规则文本本身在规范与技能里，不进这条判据）。 */
+const HISTORY_TENSE = /已废弃|迁移自|被[^，。；、\n]{0,16}取代/u;
+
+/**
+ * 这一行去掉行内代码之后的正文（判据只看正文：反引号里的示例与命令不是措辞）。
+ * @param raw 一行原文。
+ * @param facts 这一行的跨度事实。
+ */
+function plainTextOf(raw: string, facts: LineFacts): string {
+  if (facts.code.length === 0) return raw;
+  const chars = raw.split("");
+  for (const [start, end] of facts.code) chars.fill(" ", start, end);
+  return chars.join("");
+}
+
+/**
+ * 「只描述现状」管哪些文件：记录树与入口文档；规范与技能是规则文本的家（它们要引用禁词），排除。
+ * @param file 相对仓库根的路径。
+ */
+export function historyTenseAppliesTo(file: string): boolean {
+  return !hasSegment(file, ".agents/standards") && !hasSegment(file, ".agents/skills");
+}
+
+/**
+ * 这份文档所在技能目录（`.agents/skills/<name>`）；不在技能目录里返回 `undefined`。
+ * 技能目录内的文档必须自足——技能可能被搬到别的项目，引用技能目录之外的路径在那里是死链。
+ * @param file 相对仓库根的路径（`/` 分隔）。
+ */
+export function skillRootOf(file: string): string | undefined {
+  const parts = file.split("/");
+  for (let i = 0; i + 3 < parts.length; i += 1) {
+    if (parts[i] === ".agents" && parts[i + 1] === "skills") return parts.slice(0, i + 3).join("/");
+  }
+  return undefined;
+}
+
+/**
+ * 把相对路径归一化（去掉 `.`、吃掉 `..`）。
+ * @param path 以 `/` 分隔的相对路径。
+ */
+function normalizePath(path: string): string {
+  const out: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") out.pop();
+    else out.push(part);
+  }
+  return out.join("/");
+}
+
+/** 技能文档里越出技能目录的引用：`../` 链与 `.agents/` 打头的项目路径。 */
+const SKILL_ESCAPES: readonly RegExp[] = [
+  /(?:\.\.\/)+[\w./@%-]+/gu,
+  /(?<![\w./@-])\.agents\/[\w./@%-]+/gu,
+];
+
+/**
+ * 一行里越出技能目录的引用（去重、保序）。
+ * @param file 相对仓库根的路径。
+ * @param raw 一行原文（行内代码也算：命令里的路径同样会失联）。
+ */
+function skillEscapesOfLine(file: string, raw: string): string[] {
+  const root = skillRootOf(file);
+  if (root === undefined) return [];
+  const here = dirOf(file);
+  const found: string[] = [];
+  for (const pattern of SKILL_ESCAPES) {
+    for (const match of raw.matchAll(pattern)) {
+      const hit = match[0].replace(/[.,;:]+$/u, "");
+      const resolved = hit.startsWith(".agents/")
+        ? normalizePath(hit)
+        : normalizePath(here + "/" + hit);
+      if (resolved === root || resolved.startsWith(root + "/")) continue;
+      if (!found.includes(hit)) found.push(hit);
+    }
+  }
+  return found;
+}
+
 /** 一个路径在盘上是什么。 */
 export type PathKind = "file" | "dir" | "missing";
 
@@ -313,6 +474,27 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
   for (const { line, raw } of proseOf(text)) {
     const facts = lineFacts(raw);
     const trimmed = raw.trim();
+    const plain = plainTextOf(raw, facts);
+    const circled = CIRCLED_NUMBER.exec(plain);
+    if (circled !== null) {
+      out.push({
+        rule: "circled-number",
+        file,
+        line,
+        text: trimmed,
+        why: "带圈数字 `" + circled[0] + "`：编号一律用 `1.` `2.` `3.`",
+      });
+    }
+    const tense = HISTORY_TENSE.exec(plain);
+    if (tense !== null && historyTenseAppliesTo(file)) {
+      out.push({
+        rule: "history-tense",
+        file,
+        line,
+        text: trimmed,
+        why: "写了演变措辞 `" + tense[0] + "`：记录只描述现状（历史由 git 保证）",
+      });
+    }
     for (const link of facts.links) {
       if (!isCheckableTarget(link.target)) continue;
       const path = targetPathOf(link.target);
@@ -350,6 +532,39 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
         line,
         text: trimmed,
         why: "正文里裸着 `" + bare + "`：做成链接，label 说清点进去能得到什么",
+      });
+    }
+    for (const escape of skillEscapesOfLine(file, raw)) {
+      out.push({
+        rule: "skill-escape",
+        file,
+        line,
+        text: trimmed,
+        why:
+          "技能文档引用了技能目录之外的 `" +
+          escape +
+          "`：技能可能要搬到别的项目，只引技能内的路径；项目事实写成「项目约定的 X」",
+      });
+    }
+  }
+  const limit = lineCapOf(file);
+  if (limit !== undefined) {
+    const total = lineCountOf(text);
+    if (total > limit.cap) {
+      const all = text.split(/\r?\n/u);
+      out.push({
+        rule: "line-cap",
+        file,
+        line: 1,
+        text: (all[0] ?? "").trim(),
+        why:
+          "共 " +
+          String(total) +
+          " 行，超过 " +
+          limit.kind +
+          " 上限 " +
+          String(limit.cap) +
+          " 行：先问哪一段该下沉到它自己的 home",
       });
     }
   }

@@ -9,7 +9,7 @@ import { runPhase } from "./steps.ts";
 // tsconfig 删掉——重跑请从 sync 开始（整条链几分钟内跑完）。
 //
 // 上游代码本身**不再 build**：`exports` 指 src、client 半现场打包、typert 产物由这里写成 `.ts`
-// （决策见 `.agents/adrs/20261010-开发与桌面消费上游源码面而非lib产物.md`）。
+// （决策：项目 ADR「开发与桌面消费上游源码面而非 lib 产物」）。
 
 export async function runPrebuild(): Promise<void> {
   const paths = await upstreamPaths();

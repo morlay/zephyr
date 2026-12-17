@@ -1,21 +1,21 @@
 # loader 与 oxc 版本线（dsh-oxc-node）
 
-状态：已实现——`oxc-transform` 与 `@oxc-project/runtime` 同锁 `0.154.x`，loader 用 `transformSync`，`.ts` 与 `.tsx` 同等处理。
+状态：已实现——`oxc-transform` 与 `@oxc-project/runtime` 锁同一条 minor，loader 用 `transformSync`，`.ts` 与 `.tsx` 同等处理。
 范围：本包的依赖版本线约束、loader 的转译约定（target / 装饰器 / helper 改写）与冒烟判据。
 非目标：Node 的 type stripping 策略；`@oxc-node/core` 的行为；产物构建链（rolldown / tsdown）。
 关联：[ADR 开发与桌面消费上游源码面而非 lib 产物](../../../../../.agents/adrs/20261010-开发与桌面消费上游源码面而非lib产物.md)、[桌面两包与单进程壳](../../../../zephyr-desktop/zephyr-desktop-bundle/.agents/designs/20261110-桌面两包与单进程壳.md)。
 
 ## 一、决定
 
-1. **版本线**：`oxc-transform` 与 `@oxc-project/runtime` 必须同一条 minor（当前都 `^0.154.0`）。理由：helper 的 specifier 形态与 native binding 都随大版本一起动。
-2. **同步入口**：用 `transformSync(filename, source, options)`（0.154 的同步 native 绑定）。理由：`registerHooks` 的 load 钩子必须同步返回。
+1. **版本线**：`oxc-transform` 与 `@oxc-project/runtime` 必须同一条 minor（版本只在 `pnpm-workspace.yaml` 的 catalog，包清单写 `catalog:`）。理由：helper 的 specifier 形态与 native binding 都随大版本一起动。
+2. **同步入口**：用 `transformSync(filename, source, options)`（同步 native 绑定）。理由：`registerHooks` 的 load 钩子必须同步返回。
 3. **API 名跟着依赖版本线**：0.75 只有 `transform`，0.154 有 `transformSync`；降级 / 升级必须同笔改 import 与调用点。理由：依赖降级的代价不在语义，而在一句 `SyntaxError`。
 4. **一律按 ESM 交回 Node**：`.ts` / `.tsx` 都不看包 `type`。理由：这条链要跑的源码面（`exports` 指 `src` 的包）都是 ESM，按包类型判会把 ESM 当 CJS 载入。
 5. **一条命令验通**：`node --import ./packages/boot/dsh-oxc-node/register.mjs --input-type=module -e "await import('./packages/agent/dsh-agent/src/index.ts')"`。理由：报错会精确停在那句具名导入上。
 
 ## 二、现状事实
 
-- **依赖**：`oxc-transform` 与 `@oxc-project/runtime` 都走 catalog，锁 `0.154.0`（`package.json`）。
+- **依赖**：`oxc-transform` 与 `@oxc-project/runtime` 都写 `catalog:`；版本只在 `pnpm-workspace.yaml`。
 - **导出面**：`register.mjs` 只做注册、没有导出；包的 `exports` 是 `".": "./register.mjs"`。
 - **转译约定**：`target: "es2022"`（顶层 await 保得住、装饰器在这里降级）、`decorator: { legacy: true }`、`sourcemap: false`、`cwd: tmpdir()`；helper 用默认 Runtime 形态，`@oxc-project/runtime/helpers/*` 的 specifier 被改写成该包 `src/helpers/esm/*.js` 的绝对 URL。
 - **装饰器告警的处置**：根 `tsconfig.json` 的 `experimentalDecorators: true` 与 `decorator.legacy` 声明同一件事，逐文件打印 `CONFIGURATION_FIELD_CONFLICT`；`cwd: tmpdir()` 让它就近读不到仓库根那份，legacy 仍由选项显式给（对 `node_modules` 里的 `.ts` 同样成立）。
@@ -47,7 +47,7 @@ flowchart LR
 
 ## 五、验收判据
 
-1. 两条依赖同 minor：`node -e 'console.log(require("oxc-transform/package.json").version, require("@oxc-project/runtime/package.json").version)'`。
+1. 两条依赖同 minor（在本包目录里跑）：`node -p "require('oxc-transform/package.json').version + ' ' + require('@oxc-project/runtime/package.json').version"`。
 2. 同步入口存在：`node -e 'if (typeof require("oxc-transform").transformSync !== "function") throw new Error("no transformSync")'`。
 3. loader 冒烟：决定 5 那条命令退出码 0。
 4. 装饰器不告警：冒烟两条的 stderr 里 `CONFIGURATION_FIELD_CONFLICT` 计数为 0。
