@@ -2,9 +2,9 @@
 //
 // 判据（顺序本身是判据）：
 //
-//   sessionEdit/rewind(eventSeq) -> [回填草稿] -> [重放 session/prompt] -> 刷新客户端日志
+//   POST /sessions/{sessionId}/rewind(eventSeq) -> [回填草稿] -> [重放 session/prompt] -> 刷新客户端日志
 //
-// 请求体里交的是**这条消息自身的 seq**（`{ sessionId, eventSeq }`），不是 `atSeq`（切点由宿主算）：
+// 请求体里交的是**这条消息自身的 seq**（路径上的会话 + 体里的 `eventSeq`），不是 `atSeq`（切点由宿主算）：
 // 两个动作的请求形状完全一样，区别只在收尾（回填 vs 投递）。
 //
 // 三条不许再出现：`sessions.fork`、`uiWorkspace.archiveSession`、`openSession`（不再派生、不再切会话、不再归档）。
@@ -12,8 +12,9 @@
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController, UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
-import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
+import { ResponseError } from "@morlay/zephyr-app/api";
 import { UiConversationClient } from "@morlay/dsh-conversation/contract";
+import { BetterSessionApi } from "../../better-session.api.ts";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { SessionEditorStore } from "../session-editor.store.ts";
@@ -28,7 +29,8 @@ interface RewindCall {
   readonly eventSeq: unknown;
 }
 
-// 假 `sessionEdit` 面：记下每次 `rewind` 的入参，可以按需失败，也可以换「被撤回那条消息」的内容。
+// 假 `BetterSessionApi` 的截断面：记下每次 `rewindSession` 的入参（路径上的会话 + 体），可以按需失败，
+// 也可以换「被撤回那条消息」的内容。
 function fakeSessionEdit(
   options: {
     failWith?: string;
@@ -36,26 +38,33 @@ function fakeSessionEdit(
     retracted?: { readonly text: string; readonly content: readonly unknown[] };
   } = {},
 ): {
-  endpoint: unknown;
+  api: unknown;
   calls: RewindCall[];
   bodies: Array<Readonly<Record<string, unknown>>>;
 } {
   const calls: RewindCall[] = [];
   const bodies: Array<Readonly<Record<string, unknown>>> = [];
-  const endpoint = {
-    rewind: async (request: Readonly<Record<string, unknown>>) => {
-      bodies.push(request);
-      calls.push({ sessionId: request["sessionId"], eventSeq: request["eventSeq"] });
-      trace.push(`rewind@${String(request["eventSeq"])}`);
+  const api = {
+    rewindSession: async (params: {
+      readonly sessionId: string;
+      readonly body: Readonly<Record<string, unknown>>;
+    }) => {
+      bodies.push(params.body);
+      calls.push({ sessionId: params.sessionId, eventSeq: params.body["eventSeq"] });
+      trace.push(`rewind@${String(params.body["eventSeq"])}`);
       // 在途门控的用例要一个「还没结算」的截断：门在用例手里，解不解决定第一次什么时候生效。
       await options.gate;
       if (options.failWith !== undefined) {
-        return { ok: false, error: { code: options.failWith, message: "截断被拒" } };
+        // `apiClient` 非 2xx 抛 `ResponseError`：域码在错误链第一条（与宿主同一份统一错误体）。
+        throw new ResponseError(422, "Unprocessable Content", {}, {
+          code: 422,
+          msg: "截断被拒",
+          errors: [{ code: options.failWith, message: "截断被拒" }],
+        });
       }
       // 宿主交回被撤回那条消息：编辑用它回填、重试用它重放（动作只带消息身份，内容由宿主给）。
       return {
-        ok: true,
-        value: {
+        body: {
           keptLength: 0,
           softDeletedEvents: 1,
           softDeletedSessions: [],
@@ -64,10 +73,12 @@ function fakeSessionEdit(
             content: RETRACTED_CONTENT,
           },
         },
+        status: 200,
+        headers: {},
       };
     },
   };
-  return { endpoint, calls, bodies };
+  return { api, calls, bodies };
 }
 
 // 假 remote：只剩 `session/prompt`（重放那一跳）。
@@ -191,7 +202,7 @@ const localeStub = {
 async function storeWith(parts: {
   readonly remote: unknown;
   readonly sessions: unknown;
-  readonly sessionEdit: unknown;
+  readonly api: unknown;
   /** 附件读回面（`UiConversation`）；不装时撤回只能回填文本。 */
   readonly images?: unknown;
 }): Promise<{ store: SessionEditorStore; opened: string[]; archived: string[] }> {
@@ -202,7 +213,7 @@ async function storeWith(parts: {
     providers: [
       { provide: RemoteClient, useValue: parts.remote },
       { provide: SessionController, useValue: parts.sessions },
-      { provide: SessionEditEndpoint, useValue: parts.sessionEdit },
+      { provide: BetterSessionApi, useValue: parts.api },
       ...(parts.images === undefined
         ? []
         : [{ provide: UiConversationClient, useValue: parts.images }]),
@@ -272,7 +283,7 @@ describe("就地截断的入口与顺序", () => {
     const { store, opened, archived } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
 
     const face = store.faceOf("s1");
@@ -280,8 +291,7 @@ describe("就地截断的入口与顺序", () => {
 
     expect(ok, JSON.stringify(face.lastFailure())).toBe(true);
     expect(edit.calls, "截断一次").toEqual([{ sessionId: "s1", eventSeq: 8 }]);
-    expect(edit.bodies[0], "请求体里没有 atSeq（切点归宿主算）").toEqual({
-      sessionId: "s1",
+    expect(edit.bodies[0], "请求体里没有 atSeq（切点归宿主算；会话身份在路径上）").toEqual({
       eventSeq: 8,
       // 重试要重放内容：宿主拿它把「重放不了」判在**截断之前**（带附件的消息不能先截再抛）。
       replay: true,
@@ -302,15 +312,15 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
 
     const ok = await store.faceOf("s1").recall({ eventSeq: 6 });
 
     expect(ok).toBe(true);
     expect(edit.calls).toEqual([{ sessionId: "s1", eventSeq: 6 }]);
-    // 「编辑与重试的请求形状完全一样」：键集合逐字相等，没有按轮首 / 轮内分叉的第二份字段。
-    expect(Object.keys(edit.bodies[0] ?? {}).sort()).toEqual(["eventSeq", "sessionId"]);
+    // 「编辑与重试的请求形状完全一样」：体里只有锚点（会话身份在路径上），没有按轮首 / 轮内分叉的第二份字段。
+    expect(Object.keys(edit.bodies[0] ?? {}).sort()).toEqual(["eventSeq"]);
     expect(sessions.prompts, "撤回不重放").toEqual([]);
     expect(sessions.drafts, "草稿落到同一个会话").toEqual([
       { sessionId: "s1", text: "第一段\n\n第二段" },
@@ -325,7 +335,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: fakeSessions().sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
 
     await store.faceOf("s1").retry({ eventSeq: 0 });
@@ -340,7 +350,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
     const face = store.faceOf("s1");
 
@@ -362,7 +372,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
     const face = store.faceOf("s1");
 
@@ -387,7 +397,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
       images: images.face,
     });
     const face = store.faceOf("s1");
@@ -416,7 +426,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
       images: images.face,
     });
     const face = store.faceOf("s1");
@@ -439,7 +449,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
     const face = store.faceOf("s1");
 
@@ -458,7 +468,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: sessions.sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
       images: fakeImages().face,
     });
     const face = store.faceOf("s1");
@@ -476,7 +486,7 @@ describe("就地截断的入口与顺序", () => {
       remote: remote.remote,
       // 只有 `scope`：`binding`（重放与重读都靠它）这一版目录没给。
       sessions: { scope: () => undefined },
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
     const face = store.faceOf("s1");
 
@@ -496,7 +506,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: remote.remote,
       sessions: fakeSessions({ faceless: true }).sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
 
     await store.faceOf("s1").recall({ eventSeq: 6 });
@@ -511,7 +521,7 @@ describe("就地截断的入口与顺序", () => {
     const { store } = await storeWith({
       remote: fakeRemote().remote,
       sessions: fakeSessions().sessions,
-      sessionEdit: edit.endpoint,
+      api: edit.api,
     });
     const face = store.faceOf("s1");
 

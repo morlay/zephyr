@@ -143,7 +143,7 @@ export class SessionQueryRdb extends SessionQuery {
     const ordered = [...records.values()].sort(
       (a, b) => b.header.createdAt - a.header.createdAt || a.header.id.localeCompare(b.header.id),
     );
-    // 归档是「收起来」的会话：完整语料走管理面 `sessionAdmin/rows`（那里读 `listRows`，不过这里）。
+    // 归档是「收起来」的会话：完整语料走管理面 `GET /sessions`（那里读 `listRows`，不过这里）。
     //
     // **空白会话不过滤**：上游 0.2.3 的 `session/list` 也返回它们（界面上就出现没有名字的条目）。
     // 本层保持「列出全部可见会话」的语义（`session-query.spec` 钉着 live + persisted 都在）；

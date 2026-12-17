@@ -1,69 +1,63 @@
-// 动作面闭环：列表 / 删除 / 导入 / 导出 / 整理 / 用量打在 `sessionAdmin` 组上，
+// 动作面闭环：列表 / 删除 / 导入 / 导出 / 整理 / 用量打在 REST 面（`/api/better-session/v1`）上，
 // 归档与取消归档仍委托 `uiWorkspace`；成功路径刷新会话列表，失败路径带出宿主错误码。
+//
+// 驱动方式是 `BetterSessionApi` + **假 fetch**：URL / 查询串 / JSON 体 / 状态码解码都走真的 `apiClient`，
+// 只有最后那一跳（网络）被替掉。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { ClientConnection } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
-import { isRecord, recordView } from "../../shape.ts";
-import { numberOf } from "../../../__tests__/support/sqlite.ts";
-
-/**
- * 记到的一次调用里的请求体（`args` 是 wire 上的 JSON）：要哪一格就按记录读，缺了当场报。
- * @param call - 记到的那次调用（可能没有）。
- * @returns 请求体（`args.request`）。
- */
-function requestOf(
-  call: { readonly args: Readonly<Record<string, unknown>> } | undefined,
-): Record<string, unknown> {
-  const request = recordView(call?.args["request"]);
-  if (request === undefined) throw new TypeError("[controller spec] 这次调用没有 request");
-  return request;
-}
+import { clientConnectionStub, requestUrlOf } from "../../../__tests__/support/api.ts";
 import {
   ConversationManagerController,
   ConversationManagerRequestError,
 } from "../conversation-manager.controller.ts";
-import { SessionAdminEndpointClient } from "../session-admin.endpoint.client.ts";
+import { BetterSessionApi } from "../../better-session.api.ts";
 
-interface Invocation {
-  endpoint: string;
-  args: Readonly<Record<string, unknown>>;
+interface FetchCall {
+  readonly method: string;
+  readonly path: string;
+  readonly query: URLSearchParams;
+  readonly body: Record<string, unknown> | undefined;
+}
+
+// 一次应答：状态码（缺省 200）与 JSON 体。
+interface Reply {
+  readonly status?: number;
+  readonly body: unknown;
 }
 
 async function controllerWith(
-  outcome: (endpoint: string) => Promise<unknown>,
+  handler: (call: FetchCall) => Reply | Promise<Reply>,
   options: { workspace?: unknown; sessions?: unknown } = {},
 ): Promise<{
   face: ConversationManagerController["face"];
-  calls: Invocation[];
+  calls: FetchCall[];
   dispose: () => Promise<void>;
 }> {
-  const calls: Invocation[] = [];
-  const remote = {
-    // 客户端行 `onInit` 会 `$mount` 本组的 descriptor：替身给一个不记事的挂载口。
-    $mount: async () => () => {},
-    invoke: async (endpoint: string, args: Readonly<Record<string, unknown>>) => {
-      calls.push({ endpoint, args });
-      return outcome(endpoint);
-    },
+  const calls: FetchCall[] = [];
+  const fakeFetch: typeof globalThis.fetch = async (input, init) => {
+    const url = requestUrlOf(input);
+    const raw: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    const body = recordOrUndefined(raw);
+    const call: FetchCall = {
+      method: init?.method ?? "GET",
+      path: url.pathname,
+      query: url.searchParams,
+      body,
+    };
+    calls.push(call);
+    const reply = await handler(call);
+    return new Response(JSON.stringify(reply.body), {
+      status: reply.status ?? 200,
+      headers: { "content-type": "application/json" },
+    });
   };
   const app = await bootstrapApplication({
     providers: [
-      { provide: RemoteClient, useValue: remote },
-      {
-        provide: RemoteTransport,
-        useValue: {
-          // transport 收的是 wire 的 `{ args }` 信封：按记录读那一格，缺了当场报。
-          invoke: async (endpoint: string, payload: object) => {
-            const args = recordView(payload)?.["args"];
-            if (!isRecord(args))
-              throw new TypeError("[controller spec] transport 的 payload 没有 args");
-            return await remote.invoke(endpoint, args);
-          },
-        },
-      },
+      { provide: ClientConnection, useValue: clientConnectionStub },
       {
         provide: UiWorkspace,
         useValue: options.workspace ?? {
@@ -75,11 +69,13 @@ async function controllerWith(
         provide: SessionController,
         useValue: options.sessions ?? { refresh: async () => undefined },
       },
-      SessionAdminEndpointClient,
+      BetterSessionApi,
       ConversationManagerController,
     ],
     timeoutMs: 8_000,
   });
+  // fetch 要在第一次调用之前换掉（`apiClient` 第一次调用时才建）。
+  app.get(BetterSessionApi).fetch = fakeFetch;
   return {
     face: app.get(ConversationManagerController).face,
     calls,
@@ -87,45 +83,59 @@ async function controllerWith(
   };
 }
 
+// JSON 体按记录读（数组 / 标量不算：这些请求的体都是对象）。
+function recordOrUndefined(value: unknown): Record<string, unknown> | undefined {
+  return isRecord(value) ? value : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// 一次失败应答的统一错误体（域码放在错误链第一条，与宿主同一份形状）。
+function failure(status: number, code: string, message = code): Reply {
+  return {
+    status,
+    body: { code: status, msg: message, errors: [{ code, message }] },
+  };
+}
+
 const ROWS = {
-  ok: true,
-  value: {
-    total: 2,
-    page: 1,
-    pageSize: 20,
-    items: [
-      {
-        sessionId: "s1",
-        title: "留下的会话",
-        origin: null,
-        cwd: "/w",
-        createdAt: 1,
-        updatedAt: 2,
-        archived: false,
-        workspace: "工作区一",
-      },
-      {
-        sessionId: "s2",
-        title: null,
-        origin: "subagent",
-        cwd: null,
-        createdAt: 1,
-        updatedAt: 3,
-        archived: true,
-        workspace: null,
-      },
-    ],
-  },
+  total: 2,
+  page: 1,
+  pageSize: 20,
+  items: [
+    {
+      sessionId: "s1",
+      title: "留下的会话",
+      origin: null,
+      cwd: "/w",
+      createdAt: 1,
+      updatedAt: 2,
+      archived: false,
+      workspace: "工作区一",
+    },
+    {
+      sessionId: "s2",
+      title: null,
+      origin: "subagent",
+      cwd: null,
+      createdAt: 1,
+      updatedAt: 3,
+      archived: true,
+      workspace: null,
+    },
+  ],
 };
 
 describe("对话管理动作面", () => {
-  test("列表打 sessionAdmin/rows 并带回分页与行", async () => {
-    const { face, calls, dispose } = await controllerWith(async () => ROWS);
+  test("列表打 GET /sessions 并带回分页与行", async () => {
+    const { face, calls, dispose } = await controllerWith(() => ({ body: ROWS }));
     try {
       const page = await face.listRows({ page: 1, pageSize: 20 });
-      expect(calls).toEqual([
-        { endpoint: "sessionAdmin/rows", args: { request: { page: 1, pageSize: 20 } } },
-      ]);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({ method: "GET", path: "/api/better-session/v1/sessions" });
+      expect(Object.fromEntries(calls[0]?.query ?? [])).toEqual({ page: "1", pageSize: "20" });
       expect(page.total).toBe(2);
       expect(page.items.map((row) => row.sessionId)).toEqual(["s1", "s2"]);
     } finally {
@@ -134,7 +144,7 @@ describe("对话管理动作面", () => {
   });
 
   test("列表响应不可用时给出失败原因", async () => {
-    const { face, dispose } = await controllerWith(async () => ({ ok: true, value: { total: 0 } }));
+    const { face, dispose } = await controllerWith(() => ({ body: { total: 0 } }));
     try {
       await expect(face.listRows()).rejects.toThrow("会话列表响应不可用");
     } finally {
@@ -145,7 +155,7 @@ describe("对话管理动作面", () => {
   test("归档与取消归档委托 uiWorkspace", async () => {
     const archived: string[] = [];
     const unarchived: string[] = [];
-    const { face, dispose } = await controllerWith(async () => ROWS, {
+    const { face, dispose } = await controllerWith(() => ({ body: ROWS }), {
       workspace: {
         archiveSession: async (sessionId: string) => {
           archived.push(sessionId);
@@ -166,7 +176,7 @@ describe("对话管理动作面", () => {
   });
 
   test("归档失败时把 workspace 的未知会话折成会话不存在（页面据此给可读原因）", async () => {
-    const { face, dispose } = await controllerWith(async () => ROWS, {
+    const { face, dispose } = await controllerWith(() => ({ body: ROWS }), {
       workspace: {
         archiveSession: async () => {
           throw Object.assign(
@@ -187,16 +197,15 @@ describe("对话管理动作面", () => {
     }
   });
 
-  test("删除打 sessionAdmin/delete 并刷新会话列表", async () => {
+  test("删除打 DELETE /sessions/{id} 并刷新会话列表", async () => {
     const sessions = { refresh: vi.fn(async () => undefined) };
-    const { face, calls, dispose } = await controllerWith(
-      async () => ({ ok: true, value: { deleted: "s1" } }),
-      { sessions },
-    );
+    const { face, calls, dispose } = await controllerWith(() => ({ body: { deleted: "s1" } }), {
+      sessions,
+    });
     try {
       await face.remove("s1");
-      expect(calls).toEqual([
-        { endpoint: "sessionAdmin/delete", args: { request: { sessionId: "s1" } } },
+      expect(calls).toMatchObject([
+        { method: "DELETE", path: "/api/better-session/v1/sessions/s1" },
       ]);
       expect(sessions.refresh).toHaveBeenCalledTimes(1);
     } finally {
@@ -207,7 +216,7 @@ describe("对话管理动作面", () => {
   test("删除失败时带出宿主错误码且不刷新", async () => {
     const sessions = { refresh: vi.fn(async () => undefined) };
     const { face, dispose } = await controllerWith(
-      async () => ({ ok: false, error: { code: "SESSION_NOT_ARCHIVED", message: "not archived" } }),
+      () => failure(409, "SESSION_NOT_ARCHIVED", "not archived"),
       { sessions },
     );
     try {
@@ -222,7 +231,7 @@ describe("对话管理动作面", () => {
   test("导入 zip 走 base64 载荷并在导入后刷新", async () => {
     const sessions = { refresh: vi.fn(async () => undefined) };
     const { face, calls, dispose } = await controllerWith(
-      async () => ({ ok: true, value: { sessionId: "session-imported" } }),
+      () => ({ status: 201, body: { sessionId: "session-imported" } }),
       { sessions },
     );
     try {
@@ -231,13 +240,12 @@ describe("对话管理动作面", () => {
       });
       expect(await face.importZip(file)).toBe("session-imported");
       expect(calls).toHaveLength(1);
-      expect(calls[0]?.endpoint).toBe("sessionAdmin/import");
-      const request = requestOf(calls[0]);
-      const zip = request["zip"];
+      expect(calls[0]).toMatchObject({ method: "POST", path: "/api/better-session/v1/session-imports" });
+      const zip = calls[0]?.body?.["zip"];
       expect(typeof zip).toBe("string");
       expect(String(zip)).not.toContain(",");
       // 导入只有一条路：请求里不带覆盖目标（覆盖是端点的能力，页面不给入口）。
-      expect(request["sessionId"]).toBeUndefined();
+      expect(calls[0]?.body?.["sessionId"]).toBeUndefined();
       expect(sessions.refresh).toHaveBeenCalledTimes(1);
     } finally {
       await dispose();
@@ -246,9 +254,9 @@ describe("对话管理动作面", () => {
 
   test("导入阶段按读取 → 写入回调", async () => {
     const stages: string[] = [];
-    const { face, dispose } = await controllerWith(async () => ({
-      ok: true,
-      value: { sessionId: "session-new" },
+    const { face, dispose } = await controllerWith(() => ({
+      status: 201,
+      body: { sessionId: "session-new" },
     }));
     try {
       const file = new File([new Uint8Array([1, 2, 3])], "session.zip", {
@@ -265,15 +273,15 @@ describe("对话管理动作面", () => {
     }
   });
 
-  test("取消导入：abort 信号翻成一次 sessionAdmin/cancel，作业身份与 import 请求上的那个是同一个", async () => {
+  test("取消导入：abort 信号翻成一次 POST /jobs/{jobId}/cancel，作业身份与 import 请求上的那个是同一个", async () => {
     const controller = new AbortController();
-    const { face, calls, dispose } = await controllerWith(async (endpoint) => {
-      if (endpoint === "sessionAdmin/import") {
+    const { face, calls, dispose } = await controllerWith((call) => {
+      if (call.path === "/api/better-session/v1/session-imports") {
         // 用户在提交阶段点了取消：宿主据此把这次作业置位。
         controller.abort();
-        return { ok: false, error: { code: "SESSION_IMPORT_CANCELLED", message: "cancelled" } };
+        return failure(422, "SESSION_IMPORT_CANCELLED", "cancelled");
       }
-      return { ok: true, value: { cancelled: true } };
+      return { body: { cancelled: true } };
     });
     try {
       const file = new File([new Uint8Array([1, 2, 3])], "session.zip", {
@@ -282,11 +290,14 @@ describe("对话管理动作面", () => {
       await expect(face.importZip(file, { signal: controller.signal })).rejects.toMatchObject({
         code: "SESSION_IMPORT_CANCELLED",
       });
-      const importCall = calls.find((call) => call.endpoint === "sessionAdmin/import");
-      const cancelCall = calls.find((call) => call.endpoint === "sessionAdmin/cancel");
-      const jobId = recordView(importCall?.args["request"])?.["jobId"];
+      const jobId = calls.find((call) => call.path.endsWith("/session-imports"))?.body?.["jobId"];
       expect(jobId, "作业身份由调用方给（宿主不铸 id）").toBeTruthy();
-      expect(cancelCall?.args).toEqual({ request: { jobId } });
+      // 取消是另一条调用（fire-and-forget）：等它落地再比。
+      await vi.waitFor(() => {
+        expect(calls.some((call) => call.path.endsWith("/cancel"))).toBe(true);
+      });
+      const cancel = calls.find((call) => call.path.endsWith("/cancel"));
+      expect(cancel).toMatchObject({ method: "POST", path: "/api/better-session/v1/jobs/" + String(jobId) + "/cancel" });
     } finally {
       await dispose();
     }
@@ -310,14 +321,13 @@ describe("对话管理动作面", () => {
     ) {
       downloaded.push(this.download);
     });
-    const { face, calls, dispose } = await controllerWith(async () => ({
-      ok: true,
-      value: { filename: "s1.zip", zip: btoa("zip-bytes") },
+    const { face, calls, dispose } = await controllerWith(() => ({
+      body: { filename: "s1.zip", zip: btoa("zip-bytes") },
     }));
     try {
       await face.exportZip("s1");
-      expect(calls).toEqual([
-        { endpoint: "sessionAdmin/export", args: { request: { sessionId: "s1" } } },
+      expect(calls).toMatchObject([
+        { method: "GET", path: "/api/better-session/v1/sessions/s1/export" },
       ]);
       expect(created).toHaveLength(1);
       expect(downloaded).toEqual(["s1.zip"]);
@@ -346,16 +356,12 @@ describe("对话管理动作面", () => {
     ) {
       downloaded.push(this.download);
     });
-    const { face, calls, dispose } = await controllerWith(async (endpoint) => {
-      if (endpoint === "sessionAdmin/rows") {
-        const last = calls.at(-1);
-        if (last === undefined) throw new Error("没有记到 rows 的调用");
-        const request = requestOf(last);
-        const page = numberOf(request, "page");
+    const { face, calls, dispose } = await controllerWith((call) => {
+      if (call.path === "/api/better-session/v1/sessions") {
+        const page = numberQuery(call, "page");
         const ids = page === 1 ? ["s1", "s2"] : ["s3"];
         return {
-          ok: true,
-          value: {
+          body: {
             page,
             pageSize: 200,
             total: 3,
@@ -373,8 +379,7 @@ describe("对话管理动作面", () => {
         };
       }
       return {
-        ok: true,
-        value: {
+        body: {
           items: ["s1", "s2", "s3"].map((sessionId) => ({
             sessionId,
             ok: true,
@@ -387,12 +392,13 @@ describe("对话管理动作面", () => {
     try {
       const result = await face.exportFiltered({ query: "会话", archived: "only" });
       // 一页一页收 id（端点每页上限 200），最后一枪带全部 id 批量导出。
-      expect(calls.map((call) => call.endpoint)).toEqual([
-        "sessionAdmin/rows",
-        "sessionAdmin/rows",
-        "sessionAdmin/exportMany",
+      expect(calls.map((call) => call.method + " " + call.path)).toEqual([
+        "GET /api/better-session/v1/sessions",
+        "GET /api/better-session/v1/sessions",
+        "POST /api/better-session/v1/session-exports",
       ]);
-      expect(calls[2]?.args).toEqual({ request: { sessionIds: ["s1", "s2", "s3"] } });
+      expect(calls[0]?.query.get("archived")).toBe("only");
+      expect(calls[2]?.body).toEqual({ sessionIds: ["s1", "s2", "s3"] });
       // 每条一份文件，文件名由宿主给（按会话）。
       expect(result.items).toHaveLength(3);
       expect(downloaded).toEqual(["s1.zip", "s2.zip", "s3.zip"]);
@@ -406,9 +412,8 @@ describe("对话管理动作面", () => {
   test("批量导入：多个 zip 一次请求，逐条结果交回并刷新", async () => {
     const sessions = { refresh: vi.fn(async () => undefined) };
     const { face, calls, dispose } = await controllerWith(
-      async () => ({
-        ok: true,
-        value: {
+      () => ({
+        body: {
           items: [
             { ok: true, sessionId: "new-1", filename: "session.v3.jsonl" },
             { ok: false, code: "SESSION_IMPORT_NO_ARTIFACT" },
@@ -423,11 +428,13 @@ describe("对话管理动作面", () => {
         new File([new Uint8Array([2])], "b.zip", { type: "application/zip" }),
       ];
       const result = await face.importMany(files);
-      expect(calls.map((call) => call.endpoint)).toEqual(["sessionAdmin/importMany"]);
-      const zips = requestOf(calls[0])["zips"];
+      expect(calls.map((call) => call.method + " " + call.path)).toEqual([
+        "POST /api/better-session/v1/session-imports/batch",
+      ]);
+      const zips = calls[0]?.body?.["zips"];
       if (!Array.isArray(zips)) throw new TypeError("[controller spec] 请求里没有 zips");
       expect(zips).toHaveLength(2);
-      // remote 只走 JSON：每个包都是不带 data-url 头的 base64。
+      // wire 只走 JSON：每个包都是不带 data-url 头的 base64。
       expect(zips.every((zip) => typeof zip === "string" && !zip.includes(","))).toBe(true);
       expect(result.items).toHaveLength(2);
       expect(sessions.refresh).toHaveBeenCalledTimes(1);
@@ -436,7 +443,7 @@ describe("对话管理动作面", () => {
     }
   });
 
-  test("用量统计打 usage 并把范围带上", async () => {
+  test("用量统计打 GET /usage 并把范围带上", async () => {
     const totals = {
       turns: 2,
       steps: 2,
@@ -448,15 +455,15 @@ describe("对话管理动作面", () => {
       reasoningTokens: 0,
       totalTokens: 165,
     };
-    const { face, calls, dispose } = await controllerWith(async () => ({
-      ok: true,
-      value: { totals, subagent: totals, human: totals, buckets: [], sessions: [] },
+    const { face, calls, dispose } = await controllerWith(() => ({
+      body: { totals, subagent: totals, human: totals, buckets: [], sessions: [] },
     }));
     try {
       const report = await face.loadUsage("week");
-      expect(calls).toEqual([
-        { endpoint: "sessionAdmin/usage", args: { request: { range: "week" } } },
+      expect(calls).toMatchObject([
+        { method: "GET", path: "/api/better-session/v1/usage" },
       ]);
+      expect(Object.fromEntries(calls[0]?.query ?? [])).toEqual({ range: "week" });
       expect(report.totals.totalTokens).toBe(165);
     } finally {
       await dispose();
@@ -464,9 +471,8 @@ describe("对话管理动作面", () => {
   });
 
   test("用量统计响应不可用时给出失败原因", async () => {
-    const { face, dispose } = await controllerWith(async () => ({
-      ok: true,
-      value: { totals: {} },
+    const { face, dispose } = await controllerWith(() => ({
+      body: { totals: {} },
     }));
     try {
       await expect(face.loadUsage("all")).rejects.toThrow("用量统计响应不可用");
@@ -475,3 +481,11 @@ describe("对话管理动作面", () => {
     }
   });
 });
+
+// 一个 query 参数按整数读（读不到 / 不是整数就抛：判据里不能悄悄落到默认页）。
+function numberQuery(call: FetchCall, name: string): number {
+  const raw = call.query.get(name);
+  const value = raw === null ? Number.NaN : Number(raw);
+  if (!Number.isInteger(value)) throw new TypeError("[controller spec] 查询串里的 " + name + " 不是整数");
+  return value;
+}

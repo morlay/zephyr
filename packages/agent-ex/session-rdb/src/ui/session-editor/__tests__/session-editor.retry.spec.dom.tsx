@@ -1,4 +1,4 @@
-// **重试的全链路**：happy-dom 里真点「重试此回合」→ store → `sessionEdit/rewind` + `session/prompt` → 真会话库。
+// **重试的全链路**：happy-dom 里真点「重试此回合」→ store → `POST /sessions/{sessionId}/rewind` + `session/prompt` → 真会话库。
 //
 // 判据全部**读库**：会话被就地截断到宿主从「这条消息自身的 seq」算出的切点，重放范围写回保留前缀之后，
 // 重放的输入落在**同一个**会话（不再派生会话）。

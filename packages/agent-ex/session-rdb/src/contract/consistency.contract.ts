@@ -1,5 +1,7 @@
 // 体检报告的共享形状：**最底层**（`contract/session-rdb-store.contract.ts` 的 `checkConsistency`
 // 返回它，而 data 是它的下层）。体检的实现与口径在 `admin/consistency.ts`，这里只有形状。
+import { z } from "zod";
+
 export type ConsistencyIssueKind =
   // 用量行没有事件行（collectOrphans 会删的形态）。
   | "orphan-usage-row"
@@ -31,3 +33,29 @@ export interface ConsistencyReport {
   };
   readonly issues: readonly ConsistencyIssue[];
 }
+
+/** `ConsistencyIssue` 的 schema。 */
+export const ConsistencyIssueSchema = z.object({
+  kind: z.enum([
+    "orphan-usage-row",
+    "session-usage-missing",
+    "session-counts-missing",
+    "usage-flag-missing",
+    "seed-length-drift",
+  ]),
+  subject: z.string(),
+  detail: z.string(),
+});
+
+/** `ConsistencyReport` 的 schema（`GET /consistency` 的 200 响应）。 */
+export const ConsistencyReportSchema = z.object({
+  ok: z.boolean(),
+  checked: z.object({
+    sessions: z.number(),
+    events: z.number(),
+    bridges: z.number(),
+    usageRows: z.number(),
+    countRows: z.number(),
+  }),
+  issues: z.array(ConsistencyIssueSchema).readonly(),
+});

@@ -1,12 +1,13 @@
 // 对话管理页的动作面：页面只见数据与回调，wire 与下载细节收在这里。
 //
-// 列表 / 删除 / 导入 / 导出 / 用量 / 数据整理走 `sessionAdmin` 组；归档与取消归档不重复提供，
-// 仍归 `uiWorkspace`（它的 __h 是归档状态的 owner）。
+// 列表 / 删除 / 导入 / 导出 / 用量 / 数据整理走 REST 面 `/api/better-session/v1`（经 `BetterSessionApi`）；
+// 归档与取消归档不重复提供，仍归 `uiWorkspace`（它的 __h 是归档状态的 owner）。
 //
-// 体检**不在这里**：它只报不修，没有前因就没有人读（`sessionAdmin/consistency` 仍是端点）。
+// 体检**不在这里**：它只报不修，没有前因就没有人读（`GET /consistency` 仍是端点）。
 // 数据整理**在这里**：它是「库变慢 / 库变大」时用户能自己按的那一下（回收孤儿、重算统计、跑离线迁移、收缩库），
 // 代价是停掉运行中的 agent，所以页面给入口、先确认、可取消。
 import { inject, Injectable } from "@morlay/zephyr";
+import { ResponseError, type ApiResult } from "@morlay/zephyr-app/api";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
@@ -20,7 +21,7 @@ import type {
   SessionUsageRange,
   SessionUsageValue,
 } from "@morlay/session-rdb/endpoint";
-import { SessionAdminEndpoint } from "@morlay/session-rdb/endpoint";
+import { BetterSessionApi } from "../better-session.api.ts";
 import {
   bulkDeleteValueOf,
   exportManyValueOf,
@@ -76,13 +77,13 @@ async function delay(ms: number, signal: AbortSignal | undefined): Promise<void>
   });
 }
 
-// 整理作业的选项：`signal` 取消（翻成 `sessionAdmin/cancel`），`onStage` 把阶段回报给页面。
+// 整理作业的选项：`signal` 取消（翻成 `POST /jobs/{jobId}/cancel`），`onStage` 把阶段回报给页面。
 export interface ConversationOrganizeOptions extends ConversationCancelOptions {
   readonly onStage?: (status: OrganizeStatus) => void;
 }
 
 // 导入的阶段：读文件（浏览器侧编码成 base64）→ 写会话（宿主侧新建会话）。
-// 页面按阶段给提示；取消走 `sessionAdmin/cancel`（见 {@link ConversationImportOptions.signal}）。
+// 页面按阶段给提示；取消走 `POST /jobs/{jobId}/cancel`（见 {@link ConversationImportOptions.signal}）。
 export type ConversationImportStage = "reading" | "committing";
 
 // 作业身份的前缀与序号：wire 上的 `jobId` 由**调用方**给（宿主不铸 id），页面这一侧保证唯一即可。
@@ -99,11 +100,11 @@ function nextJobId(prefix: string): string {
 export interface ConversationImportOptions {
   // 阶段变化时回调，页面据此换提示文案。
   readonly onStage?: (stage: ConversationImportStage) => void;
-  // 取消信号：abort 时这里替它发一次 `sessionAdmin/cancel`（作业身份在这一层铸，页面不认识 wire）。
+  // 取消信号：abort 时这里替它发一次 `POST /jobs/{jobId}/cancel`（作业身份在这一层铸，页面不认识 wire）。
   readonly signal?: AbortSignal;
 }
 
-// 可取消的动作的选项：页面给信号，这一层把它翻成 `sessionAdmin/cancel`。
+// 可取消的动作的选项：页面给信号，这一层把它翻成 `POST /jobs/{jobId}/cancel`。
 export interface ConversationCancelOptions {
   readonly signal?: AbortSignal;
 }
@@ -119,7 +120,7 @@ export interface ConversationManagerFace {
   // 按当前筛选结果批量导出：命中集逐页收全，再逐条落成下载。
   exportFiltered: (query?: SessionRowsRequest) => Promise<SessionExportManyValue>;
   importZip: (file: File, options?: ConversationImportOptions) => Promise<string>;
-  // 批量导入：多选 zip 一次请求（`sessionAdmin/importMany`），逐条结果交回页面聚合。
+  // 批量导入：多选 zip 一次请求（`POST /session-imports/batch`），逐条结果交回页面聚合。
   importMany: (
     files: readonly File[],
     options?: ConversationCancelOptions,
@@ -144,22 +145,15 @@ export class ConversationManagerRequestError extends Error {
   }
 }
 
-// 解开一次 unary 结果（`{ ok, value, error }`，wire 上是 JSON）：失败折成带 code 的错误；
-// 成功时把 `value` **原样**交回——各动作再用 `ui/shape.ts` 的校验器按自己的类型收窄，不在这里断言。
-function unwrapValue(outcome: unknown): unknown {
-  const wire = recordView(outcome);
-  if (wire === undefined)
-    throw new ConversationManagerRequestError("sessionAdmin 未接通", undefined);
-  if (wire["ok"] === false) {
-    const error = recordView(wire["error"]);
-    const message = error?.["message"];
-    const code = error?.["code"];
-    throw new ConversationManagerRequestError(
-      typeof message === "string" ? message : "请求失败",
-      typeof code === "string" ? code : undefined,
-    );
-  }
-  return wire["value"];
+// 一次调用的失败折成带域码的错误：`apiClient` 非 2xx 抛 `ResponseError`（统一错误体在 `.body` 上）。
+// 域码取错误链的第一条（宿主把 `SessionStoreFailure` 原样放在那里），没有就保留原文案、码为 undefined。
+function requestFailureOf(error: unknown): ConversationManagerRequestError | undefined {
+  if (!(error instanceof ResponseError)) return undefined;
+  const descriptor = error.errors[0];
+  return new ConversationManagerRequestError(
+    descriptor?.message ?? error.message,
+    descriptor?.code,
+  );
 }
 
 // 校验器判不过就是「响应不可用」：不把半份数据交给页面。
@@ -231,7 +225,7 @@ function downloadBlob(blob: Blob, filename: string): void {
 
 @Injectable()
 export class ConversationManagerController {
-  private readonly endpoint = inject(SessionAdminEndpoint);
+  private readonly api = inject(BetterSessionApi);
 
   private readonly workspace = inject(UiWorkspace);
 
@@ -257,25 +251,36 @@ export class ConversationManagerController {
     libraryStatus: () => this.libraryStatus(),
   };
 
+  // 一次 wire 调用：成功取响应体（各动作再用 `ui/shape.ts` 的校验器按自己的类型收窄），失败折成带域码的错误。
+  private async call<T>(run: () => Promise<ApiResult<T>>): Promise<T> {
+    try {
+      return (await run()).body;
+    } catch (error: unknown) {
+      throw requestFailureOf(error) ?? error;
+    }
+  }
+
   private async listRows(query: SessionRowsRequest): Promise<ConversationManagerRowsPage> {
-    return rowsPageOf(unwrapValue(await this.endpoint.rows(query)));
+    return rowsPageOf(await this.call(() => this.api.listSessions(query)));
   }
 
   private async remove(sessionId: string): Promise<void> {
-    unwrapValue(await this.endpoint.delete({ sessionId }));
+    await this.call(() => this.api.deleteSession({ sessionId }));
     await this.refresh();
   }
 
   // 批量删除：整批一次请求，结果逐条交回（失败的项带码）；动作成功后重拉列表。
   private async bulkDelete(sessionIds: readonly string[]): Promise<SessionBulkDeleteValue> {
-    const value = bulkDeleteValueOf(unwrapValue(await this.endpoint.bulkDelete({ sessionIds })));
+    const value = bulkDeleteValueOf(
+      await this.call(() => this.api.bulkDeleteSessions({ sessionIds })),
+    );
     if (value === undefined) return unusable("批量删除");
     await this.refresh();
     return value;
   }
 
   private async exportZip(sessionId: string): Promise<void> {
-    const value = exportValueOf(unwrapValue(await this.endpoint.export({ sessionId })));
+    const value = exportValueOf(await this.call(() => this.api.exportSession({ sessionId })));
     if (value === undefined) unusable("会话导出");
     downloadBlob(zipBlob(value.zip), value.filename);
   }
@@ -284,7 +289,9 @@ export class ConversationManagerController {
   private async exportFiltered(query: SessionRowsRequest): Promise<SessionExportManyValue> {
     const sessionIds = await this.filteredIds(query);
     if (sessionIds.length === 0) return { items: [] };
-    const value = exportManyValueOf(unwrapValue(await this.endpoint.exportMany({ sessionIds })));
+    const value = exportManyValueOf(
+      await this.call(() => this.api.exportSessions({ body: { sessionIds } })),
+    );
     if (value === undefined) return unusable("批量导出");
     for (const item of value.items) {
       // 失败条只有码：页面按整批提示聚合成一句话，不逐条弹。
@@ -299,7 +306,9 @@ export class ConversationManagerController {
     const ids: string[] = [];
     for (let page = 1; ; page += 1) {
       const value = rowsPageOf(
-        unwrapValue(await this.endpoint.rows({ ...query, page, pageSize: EXPORT_PAGE_SIZE })),
+        await this.call(() =>
+          this.api.listSessions({ ...query, page, pageSize: EXPORT_PAGE_SIZE }),
+        ),
       );
       for (const item of value.items) ids.push(item.sessionId);
       if (value.items.length === 0 || ids.length >= value.total) return ids;
@@ -326,7 +335,12 @@ export class ConversationManagerController {
     }
   }
 
-  // 批量导入：一次请求带上全部包（remote 只走 JSON，逐条 base64），结果逐条交回页面聚合。
+  // 取消一条作业：中断只有这一条通道，所以它自己失败不该盖住主动作的结论。
+  private cancelJob(jobId: string): void {
+    void this.api.cancelJob({ jobId }).catch(() => undefined);
+  }
+
+  // 批量导入：一次请求带上全部包（wire 只走 JSON，逐条 base64），结果逐条交回页面聚合。
   // 取消在宿主侧逐条之间生效：已落成的那些留着（它们在列表里），其余一个都不动。
   private async importMany(
     files: readonly File[],
@@ -334,13 +348,15 @@ export class ConversationManagerController {
   ): Promise<SessionImportManyValue> {
     const jobId = nextJobId("conversation-import");
     const abort = (): void => {
-      void this.endpoint.cancel({ jobId });
+      this.cancelJob(jobId);
     };
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted === true) abort();
     try {
       const zips = await Promise.all(files.map((file) => zipBase64(file)));
-      const value = importManyValueOf(unwrapValue(await this.endpoint.importMany({ zips, jobId })));
+      const value = importManyValueOf(
+        await this.call(() => this.api.createSessionImportsBatch({ body: { zips, jobId } })),
+      );
       if (value === undefined) return unusable("批量导入");
       await this.refresh();
       return value;
@@ -351,12 +367,11 @@ export class ConversationManagerController {
 
   // 导入只有新建一条路：请求里不带 `sessionId`（整段覆盖是端点的能力，页面不给入口）。
   //
-  // 取消：页面给一个 `AbortSignal`，这里把它翻成一次 `sessionAdmin/cancel`（宿主据此在起手前退出）。
-  // 请求本身仍是 unary——中断只有另一条调用这一条通道。
+  // 取消：页面给一个 `AbortSignal`，这里把它翻成一次 `POST /jobs/{jobId}/cancel`（宿主据此在起手前退出）。
   private async importZip(file: File, options: ConversationImportOptions = {}): Promise<string> {
     const jobId = nextJobId("conversation-import");
     const abort = (): void => {
-      void this.endpoint.cancel({ jobId });
+      this.cancelJob(jobId);
     };
     options.signal?.addEventListener("abort", abort, { once: true });
     // 取消可能比请求先到（用户点得比 FileReader 快）：那就别发这一枪。
@@ -365,7 +380,9 @@ export class ConversationManagerController {
       options.onStage?.("reading");
       const zip = await zipBase64(file);
       options.onStage?.("committing");
-      const value = importValueOf(unwrapValue(await this.endpoint.import({ zip, jobId })));
+      const value = importValueOf(
+        await this.call(() => this.api.createSessionImport({ body: { zip, jobId } })),
+      );
       if (value === undefined) return unusable("会话导入");
       await this.refresh();
       return value.sessionId;
@@ -374,18 +391,22 @@ export class ConversationManagerController {
     }
   }
 
-  // 数据整理：作业身份在这一层铸（页面不认识 wire），取消翻成一次 `sessionAdmin/cancel`。
+  // 数据整理：作业身份在这一层铸（页面不认识 wire），取消翻成一次 `POST /jobs/{jobId}/cancel`。
   // 宿主那边取消点是「停 agent 之前」与存储层的破坏性动作之前——取消即「一行没动」。
   private async organize(options: ConversationOrganizeOptions = {}): Promise<OrganizeReport> {
     const jobId = nextJobId("conversation-organize");
     const abort = (): void => {
-      void this.endpoint.cancel({ jobId });
+      this.cancelJob(jobId);
     };
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted === true) abort();
     try {
       // 提交只回作业身份（6 GB 库上整理是十几分钟）：进度靠轮询，页面据此显示阶段与已用时。
-      const submitted = organizeJobOf(unwrapValue(await this.endpoint.organize({ jobId })));
+      const submitted = organizeJobOf(
+        await this.call(() =>
+          this.api.createMaintenanceJob({ body: { kind: "organize", jobId } }),
+        ),
+      );
       if (submitted === undefined) return unusable("数据整理");
       const report = await this.awaitOrganize(submitted.jobId, options);
       await this.refresh();
@@ -406,7 +427,9 @@ export class ConversationManagerController {
           "organize cancelled",
           "SESSION_ORGANIZE_CANCELLED",
         );
-      const status = organizeStatusOf(unwrapValue(await this.endpoint.organizeStatus({ jobId })));
+      const status = organizeStatusOf(
+        await this.call(() => this.api.getMaintenanceJob({ jobId })),
+      );
       if (status === undefined) return unusable("数据整理");
       options.onStage?.(status);
       if (status.done) {
@@ -420,16 +443,20 @@ export class ConversationManagerController {
     }
   }
 
-  // 压缩数据库：与整理同一套作业面（提交 → 轮询 → 报告），只是作业由 `sessionAdmin/vacuum` 起。
+  // 压缩数据库：与整理同一套作业面（提交 → 轮询 → 报告），只是作业的 `kind` 是 `vacuum`。
   private async vacuum(options: ConversationOrganizeOptions = {}): Promise<OrganizeReport> {
     const jobId = nextJobId("conversation-vacuum");
     const abort = (): void => {
-      void this.endpoint.cancel({ jobId });
+      this.cancelJob(jobId);
     };
     options.signal?.addEventListener("abort", abort, { once: true });
     if (options.signal?.aborted === true) abort();
     try {
-      const submitted = organizeJobOf(unwrapValue(await this.endpoint.vacuum({ jobId })));
+      const submitted = organizeJobOf(
+        await this.call(() =>
+          this.api.createMaintenanceJob({ body: { kind: "vacuum", jobId } }),
+        ),
+      );
       if (submitted === undefined) return unusable("压缩数据库");
       return await this.awaitOrganize(submitted.jobId, options);
     } finally {
@@ -439,11 +466,11 @@ export class ConversationManagerController {
 
   // 库层面的状态：读不到（老宿主 / 形状不对）就返回 undefined，页面据此不显示 banner。
   private async libraryStatus(): Promise<LibraryStatus | undefined> {
-    return libraryStatusOf(unwrapValue(await this.endpoint.libraryStatus()));
+    return libraryStatusOf(await this.call(() => this.api.getLibraryStatus()));
   }
 
   private async loadUsage(range: SessionUsageRange): Promise<SessionUsageValue> {
-    const value = usageValueOf(unwrapValue(await this.endpoint.usage({ range })));
+    const value = usageValueOf(await this.call(() => this.api.getUsage({ range })));
     if (value === undefined) return unusable("用量统计");
     return value;
   }

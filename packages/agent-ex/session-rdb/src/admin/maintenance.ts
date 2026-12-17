@@ -207,7 +207,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
      * **分步与阶段日志**：每步起止各一条 info（`整理：迁移` / `整理：孤儿回收` / `整理：统计重建` /
      * `整理：VACUUM`），结束那条带耗时与这一步的数字——VACUUM 在 6 GB 库上是分钟级，没有这几条日志
      * 时用户会以为卡死。
-     * @param signal - 取消信号（`sessionAdmin/cancel` 置位）。
+     * @param signal - 取消信号（`POST /jobs/{jobId}/cancel` 置位）。
      * @param options - `vacuum: false` 跳过 VACUUM（先看统计与回收结果时用）。
      * @returns 整理的计数与各步耗时。
      */

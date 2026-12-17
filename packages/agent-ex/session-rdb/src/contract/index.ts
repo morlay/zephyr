@@ -8,6 +8,7 @@ export * from "./data-shapes.contract.ts";
 export * from "./session-admin.contract.ts";
 export * from "./session-agent-control.contract.ts";
 export * from "./session-failure.contract.ts";
+export * from "./session-wire-errors.ts";
 export * from "./session-rdb-store.contract.ts";
 export * from "./session-usage.contract.ts";
 export * from "./storage-repository.contract.ts";

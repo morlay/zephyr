@@ -1,6 +1,6 @@
 // 导入的取消按钮：导入在途时出现，点了把取消信号交给动作面，提示换成「已取消」。
 //
-// 页面只认识注入面（`ConversationManagerFace`）：信号怎么变成 `sessionAdmin/cancel` 是控制器的事
+// 页面只认识注入面（`ConversationManagerFace`）：信号怎么变成 `POST /jobs/{jobId}/cancel` 是控制器的事
 // （那一条在 `conversation-manager.controller.spec.dom.ts` 里钉），这里钉的是页面这一侧的形状。
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/session-rdb/testing";

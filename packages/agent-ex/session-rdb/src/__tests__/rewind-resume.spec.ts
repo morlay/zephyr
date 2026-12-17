@@ -9,6 +9,7 @@
 import { SessionData, SessionId, type SessionEvent } from "@morlay/dsh-session/contract";
 import { createSessionOf, describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
+import { API_BASE, apiCall, jsonOf } from "./support/api.ts";
 import { startHost, type Host } from "./support/e2e-host.ts";
 import { waitFor } from "./support/wait.ts";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
@@ -46,7 +47,13 @@ describe("rewind 之后继续写", () => {
       expectContiguous(seqsOf(await host.eventsOf(id)));
 
       // ① 就地截断到第二轮之前（该轮 `turn/start` 在 seq 6；rewind 的 atSeq **不含**切点）。
-      await host.handlers.invoke("sessionEdit/rewind", { request: { sessionId: id, atSeq: 6 } });
+      await jsonOf(
+        await apiCall(host.app, {
+          method: "POST",
+          path: API_BASE + "/sessions/" + id + "/rewind",
+          body: { atSeq: 6 },
+        }),
+      );
       await flushAll(host);
       expectContiguous(seqsOf(await host.eventsOf(id)));
       // 保留段里最后一个 `turn/start` 是 turn 1：重放那一轮要用回 2，不能接着被截掉的 2 往下数成 3。

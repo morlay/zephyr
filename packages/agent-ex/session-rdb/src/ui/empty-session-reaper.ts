@@ -11,14 +11,14 @@
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { SessionAdminEndpoint } from "@morlay/session-rdb/endpoint";
-import { recordView } from "./shape.ts";
+import { ResponseError } from "@morlay/zephyr-app/api";
+import { BetterSessionApi } from "./better-session.api.ts";
 import { draftIsEmpty } from "./session-editor/session-editor.store.ts";
 
 // 重试的三次等待（毫秒）。
 //
 // 为什么需要重试：客户端释放会话引用是**本地**动作（`retainInfo` 的计数），而宿主那边的写句柄要等它自己收到
-// 释放才关；两者之间有一个往返。这期间 `sessionAdmin/delete` 回 `SESSION_LIVE`。回收是顺手做的后台动作，
+// 释放才关；两者之间有一个往返。这期间 `DELETE /sessions/{sessionId}` 回 `SESSION_LIVE`。回收是顺手做的后台动作，
 // 用一个有界的等换掉「切走那一瞬恰好还在锁上」的漏删，比让会话永远留在侧栏划算。
 const RETRY_DELAYS_MS = [0, 400, 1200] as const;
 
@@ -49,15 +49,13 @@ async function waitUnless(ms: number, signal: AbortSignal): Promise<boolean> {
 }
 
 /**
- * 一次 unary 应答的失败码：成功（含没有应答）给 `undefined`。
- * @param outcome - `SessionAdminEndpoint` 某个方法的原样返回值。
- * @returns 失败时的域码（没有码时给空串）。
+ * 一次调用失败的域码：只有 `apiClient` 的统一错误体才算（其余失败给 `undefined`，由调用方留痕）。
+ * @param error - 捕获到的失败。
+ * @returns 失败时的域码（错误体里没有码时给空串）。
  */
-function failureCodeOf(outcome: unknown): string | undefined {
-  const wire = recordView(outcome);
-  if (wire === undefined || wire["ok"] !== false) return undefined;
-  const code = recordView(wire["error"])?.["code"];
-  return typeof code === "string" ? code : "";
+function failureCodeOf(error: unknown): string | undefined {
+  if (!(error instanceof ResponseError)) return undefined;
+  return error.errors[0]?.code ?? "";
 }
 
 /**
@@ -69,7 +67,7 @@ function failureCodeOf(outcome: unknown): string | undefined {
 export class EmptySessionReaper implements OnInit {
   private readonly sessions = inject(SessionController);
 
-  private readonly admin = inject(SessionAdminEndpoint);
+  private readonly api = inject(BetterSessionApi);
 
   private readonly logger = inject(Logger);
 
@@ -168,13 +166,21 @@ export class EmptySessionReaper implements OnInit {
   private async requestDelete(sessionId: string): Promise<void> {
     for (const delayMs of RETRY_DELAYS_MS) {
       if (!(await waitUnless(delayMs, this.lifetime.signal))) return;
-      const code = failureCodeOf(await this.admin.delete({ sessionId }));
-      if (code === undefined) return;
-      if (code === LIVE_CODE) continue;
-      if (code !== "SESSION_NOT_ARCHIVED" && code !== "SESSION_NOT_FOUND") {
-        this.logger.warn("空会话没能回收（%s）：%s", sessionId, code);
+      try {
+        await this.api.deleteSession({ sessionId });
+        return;
+      } catch (error: unknown) {
+        const code = failureCodeOf(error);
+        if (code === undefined) {
+          this.logger.warn("空会话没能回收（%s）：%o", sessionId, error);
+          return;
+        }
+        if (code === LIVE_CODE) continue;
+        if (code !== "SESSION_NOT_ARCHIVED" && code !== "SESSION_NOT_FOUND") {
+          this.logger.warn("空会话没能回收（%s）：%s", sessionId, code);
+        }
+        return;
       }
-      return;
     }
   }
 }

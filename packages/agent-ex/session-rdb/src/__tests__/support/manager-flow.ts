@@ -17,7 +17,9 @@ import { openInitializedSqlite } from "./sqlite.ts";
 import { recordView } from "../../data/record.ts";
 import { ConversationManagerController } from "../../ui/conversation-manager/conversation-manager.controller.ts";
 import type { ConversationManagerFace } from "../../ui/conversation-manager/conversation-manager.controller.ts";
-import { SessionAdminEndpointClient } from "../../ui/conversation-manager/session-admin.endpoint.client.ts";
+import { ClientConnection } from "@morlay/zephyr-app/contract";
+import { BetterSessionApi } from "../../ui/better-session.api.ts";
+import { clientConnectionStub, localApiFetchOf } from "./api.ts";
 
 /** 对话管理页的一份全链路装配。 */
 export interface ManagerFlow {
@@ -114,10 +116,14 @@ export async function startManagerFlow(): Promise<ManagerFlow> {
   const rows: readonly RowEntry[] = [
     { provide: SessionController, useValue: sessionControllerStub },
     { provide: UiWorkspace, useValue: archiveFace(host) },
-    SessionAdminEndpointClient,
+    // REST 调用面（`/api/better-session/v1`）：连接面给 baseURL，`fetch` 在装配后接到宿主那份载体上。
+    { provide: ClientConnection, useValue: clientConnectionStub },
+    BetterSessionApi,
     ConversationManagerController,
   ];
   const app: MountedRows = await mountRows(clientWithTransport(host.app, rows));
+  // 进程内传输：`fetch` 直接打宿主那份 `ApiRouter`（与线上同源相对 URL 同形）。
+  app.get(BetterSessionApi).fetch = localApiFetchOf(host.app);
   const controller = app.get(ConversationManagerController);
   return {
     host,

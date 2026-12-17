@@ -15,6 +15,7 @@ import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import {
   AppEnvDefault,
   RemoteHandlersDefault,
+  provideApiGroups,
   provideAppEnv,
   provideTypert,
 } from "@morlay/zephyr-app";
@@ -45,6 +46,9 @@ async function assemble(): Promise<App> {
       ...provideSession(),
       ...provideSessionProjection(),
       RemoteHandlersDefault,
+      // api-group 的载体：`provideBetterSessionServer` 里的 REST 端点行在 `onInit` 里 `attach` 它
+      // （生产里由 `provideFrameworkHost()` 装这一行）。
+      ...provideApiGroups(),
       // workspace 域现在挂上游 `WorkspaceController`（`static inject = ['remoteAccess','typert','workspaceRegistry']`）：
       // 注册表是它的构造前提（`typert.resources.register('workspace', …)`），这一份清单要跟着装。
       ...provideTypert(),

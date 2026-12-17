@@ -46,7 +46,7 @@ export function sessionStoreError(
 /**
  * 取消点：信号已 abort 就抛**域码**（不是 `DOMException`）。
  *
- * wire 上的取消是另一条调用（`sessionAdmin/cancel`），到不了 `AbortSignal` 的 reason；
+ * wire 上的取消是另一条调用（`POST /jobs/{jobId}/cancel`），到不了 `AbortSignal` 的 reason；
  * 调用方要的是「哪件事被取消了」，所以取消和其余失败一样只走域码这一条通道。
  * @param signal - 取消信号（可省；省了等于「不取消」）。
  * @param code - 这一处取消该给的域码。

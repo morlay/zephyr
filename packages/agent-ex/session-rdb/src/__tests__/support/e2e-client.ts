@@ -15,7 +15,9 @@ import { clientWithTransport } from "@morlay/zephyr-app/testing";
 import { recordView } from "../../data/record.ts";
 import { SessionEditorStore } from "../../ui/session-editor/session-editor.store.ts";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
-import { SessionEditEndpointClient } from "../../ui/session-edit.endpoint.client.ts";
+import { ClientConnection } from "@morlay/zephyr-app/contract";
+import { BetterSessionApi } from "../../ui/better-session.api.ts";
+import { clientConnectionStub, localApiFetchOf } from "./api.ts";
 import { NS, zh } from "../../ui/session-editor/locales.ts";
 import type { SessionEditorKey } from "../../ui/session-editor/locales.ts";
 import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
@@ -225,12 +227,15 @@ export async function startClient(host: App, extra: readonly RowEntry[] = []): P
     { provide: Locale, useValue: localeStub },
     // 三个动作都直连上游：这一行负责 `$mount` 上游 `session` 那份 descriptor（`remote.session` 才有面）。
     SessionEndpointClient,
-    // `sessionEdit` 组的客户端行：编辑 / 重试改成就地截断之后，这一行负责发布 `remote.sessionEdit`。
-    SessionEditEndpointClient,
+    // 就地截断走 REST（`/api/better-session/v1`）：连接面给 baseURL，`fetch` 在装配后接到宿主那份载体上。
+    { provide: ClientConnection, useValue: clientConnectionStub },
+    BetterSessionApi,
     SessionEditorStore,
     ...extra,
   ] as readonly RowEntry[];
   const app = await mountRows(clientWithTransport(host, rows));
+  // 进程内传输：`fetch` 直接打宿主那份 `ApiRouter`（与线上同源相对 URL 同形）。
+  app.get(BetterSessionApi).fetch = localApiFetchOf(host);
   mounted = app;
   return {
     app,

@@ -34,7 +34,7 @@ export function recordView(value: unknown): Record<string, unknown> | undefined 
   return isRecord(value) ? value : undefined;
 }
 
-// ---- wire 值的校验器（`sessionAdmin/*` 的 value） ----------------------------------------
+// ---- wire 值的校验器（`/api/better-session/v1` 的响应体） --------------------------------
 //
 // 只判**这一层真正要读的格子**：客户端从 remote 拿回来的是 `unknown`，页面要哪几格就判哪几格，
 // 判不过就返回 `undefined` 由调用方折成「响应不可用」——不是「是对象就收下」。
@@ -177,7 +177,7 @@ export interface OrganizeReport {
   readonly reclaimedBytes?: number;
 }
 
-// 库层面的状态（`sessionAdmin/libraryStatus`）：banner 与压缩入口都从它判。
+// 库层面的状态（`GET /library`）：banner 与压缩入口都从它判。
 export interface LibraryStatus {
   readonly schemaVersion: number;
   readonly expectedSchemaVersion: number;
@@ -295,7 +295,7 @@ function organizeDurationsOf(
 }
 
 /**
- * 整理作业的状态（`sessionAdmin/organizeStatus` 的返回值）。
+ * 整理作业的状态（`GET /maintenance-jobs/{jobId}` 的返回值）。
  * @param value - 原值。
  * @returns 状态；缺关键格时 undefined。
  */

@@ -12,10 +12,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
-import { RemoteHandlers } from "@morlay/zephyr-app";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
+import { API_BASE, apiCall, failureOf } from "./support/api.ts";
 import { startHarness, type Harness } from "./support/host.ts";
 import { openInitializedSqlite } from "./support/sqlite.ts";
 
@@ -264,13 +264,17 @@ describe("坏会话修复", () => {
     await expect(store.repairSession("absent", "delete")).rejects.toMatchObject({
       code: "SESSION_NOT_FOUND",
     });
-    // 未知修法不落到「什么都没做」：契约收的是三条字面量，运行期却会收到 wire 上的任意串——
-    // 所以走 wire 的同一个入口（`handlers.invoke`），这比在 spec 里断言一个假值更贴近真实形态。
-    await expect(
-      harness.app.get(RemoteHandlers).invoke("sessionAdmin/repair", {
-        request: { sessionId: "delete-broken", action: "no-such-action" },
+    // 未知修法不落到「什么都没做」：契约收的是三条字面量，wire 上因此走封闭词表——
+    // 走 wire 的同一个入口（载体），载体在解析时按 400 拒掉它（比在 spec 里断言一个假值更贴近真实形态）。
+    const bogus = await failureOf(
+      await apiCall(harness.app, {
+        method: "POST",
+        path: API_BASE + "/sessions/delete-broken/repairs",
+        body: { action: "no-such-action" },
       }),
-    ).resolves.toMatchObject({ ok: false });
+    );
+    expect(bogus.status).toBe(400);
+    expect(bogus.errors.some((item) => item.pointer === "/action")).toBe(true);
 
     archiveSession(sqlite, "delete-broken");
     const result = await store.repairSession("delete-broken", "delete");

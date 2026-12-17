@@ -55,7 +55,7 @@ export type JournalMode = "wal" | "delete" | "truncate" | "persist";
 export const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 
 /**
- * 附件保留期（天）的默认值：`sessionAdmin/organize` 的附件回收只删早于它的对象。
+ * 附件保留期（天）的默认值：`POST /maintenance-jobs` 的附件回收只删早于它的对象。
  *
  * 为什么不是 0：上传完成到事件落库之间有一个窗口，那期间对象「没有引用」是正常的；
  * 7 天给的是「刚被替换掉的图片还可以撤回」的余量。部署值，装配可以覆盖（`RdbConfig.attachmentRetentionDays`）。

@@ -5,13 +5,12 @@ import { StorageTakeoverDefault } from "@morlay/session-rdb";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { SessionQueryRdb } from "@morlay/session-rdb";
 import { SessionListMetadataProjection } from "./session-list-metadata.projection.ts";
-import { SessionAdminEndpointDefault } from "./session-admin.endpoint.ts";
-import { SessionEditEndpointDefault } from "./session-edit.endpoint.ts";
+import { BetterSessionEndpointDefault } from "./better-session.endpoint.ts";
 import { SessionAgentControlDefault } from "./session-agent-control.service.ts";
 import { SessionBalance } from "./balance.provide.ts";
 
 /**
- * 会话这一面：RDB 落盘、storage KV 后端接管、派生状态失效、查询与两组 wire 端点。
+ * 会话这一面：RDB 落盘、storage KV 后端接管、派生状态失效、查询与 REST 端点行（`/api/better-session/v1`）。
  *
  * **一个面一个函数**：行清单在这里写全，装配面只写这一句。要改哪条行的配置用 `configure(实现类, …)`，
  * 要剔哪条用 `without(实现类)`——那是调用方的 feature，不是清单的事（zephyr 的 `provide(list, [defaults])`
@@ -27,7 +26,8 @@ import { SessionBalance } from "./balance.provide.ts";
  *   `storage backend 'rdb' is not registered (registered: none)`）。装配序由内核按注入边排，
  *   所以本包的会话行**不注入任何 workspace 域的东西**——跨域动作住编排层；
  * - 投影检查点排在接管之后：检查点行与 KV 域落同一个库（截断与复位要跨得起来）；
- * - 两组端点最后：它们只转发到上面那些实现。
+ * - REST 端点行最后：它只转发到上面那些实现，并在 `onInit` 里挂到 `ApiRouter`（载体由装配面的
+ *   `provideApiGroups()` 装上；没装的话装配期就报「没有提供者：ApiRouter」）。
  */
 export const provideBetterSessionServer = provide([
   SessionPersistenceRdb,
@@ -48,9 +48,8 @@ export const provideBetterSessionServer = provide([
   // bootstrap 清单里，并且由那份清单的**拓扑排序**排在目录适配行之后——`inject.optional` 也参与
   // 排序（它不是"可以不按依赖序"）。目录缺席时注入得到 `undefined`，本行退化成"只重写日志"。
   SessionAgentControlDefault,
-  // wire 端点跟着这一面走：它们只转发到上面的实现，分开装只会多一个漏装的机会。
-  SessionAdminEndpointDefault,
-  SessionEditEndpointDefault,
+  // wire 端点跟着这一面走：它只转发到上面的实现，分开装只会多一个漏装的机会。
+  BetterSessionEndpointDefault,
   // 日志配平的注入面（`endpoint` 里那两个纯函数的 Provider 化）：消费方注入本类即可。
   SessionBalance,
 ]);
