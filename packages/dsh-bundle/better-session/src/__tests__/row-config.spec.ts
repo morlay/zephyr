@@ -13,7 +13,12 @@ import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import * as zephyr from "@morlay/zephyr";
 import type { ProviderEntry } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { AppEnvDefault, provideRemoteGroups, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import {
+  AppEnvDefault,
+  provideApiGroups,
+  provideRemoteGroups,
+  RemoteHandlersDefault,
+} from "@morlay/zephyr-app";
 import { onTestFinished, vi } from "vitest";
 import { apply, rows as patchRows } from "../dsh-bundle.ts";
 import { contextOf } from "./support/context.ts";
@@ -56,10 +61,14 @@ describe("better-session 的行配置", () => {
     expect(Object.keys(appEnvConfig ?? {})).toEqual(["dataDir", "profileDir"]);
     expect(appEnvConfig?.dataDir).toBe(appEnvConfig?.profileDir);
     expect(rows.at(1)).toBe(RemoteHandlersDefault);
-    // remote 组的装载入口紧跟路由表（下标从这份自己的清单算，不写死数字）。
+    // api-group 的载体紧跟路由表（REST 端点行的挂载目标）。
+    const api = provideApiGroups();
+    expect(rows.slice(2, 2 + api.length)).toEqual(api);
+    // remote 组的装载入口再跟着（本 bundle 自己不再声明 remote 组，它留给宿主 ctx 上的上游行）。
     const groups = provideRemoteGroups();
-    expect(rows.slice(2, 2 + groups.length)).toEqual(groups);
-    const extensionAt = 2 + groups.length;
+    const groupsAt = 2 + api.length;
+    expect(rows.slice(groupsAt, groupsAt + groups.length)).toEqual(groups);
+    const extensionAt = groupsAt + groups.length;
     // 扩展那两段与它自己的清单逐项相同：没有多叠任何 feature。
     expect(rows.slice(extensionAt)).toEqual([
       ...provideBetterSessionServer(),
