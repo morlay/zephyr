@@ -63,6 +63,8 @@ export interface ElectronLike {
     /** 应用名（`package.json` 的 `name`）：没有 `desktop.id` 时用它当数据目录名。 */
     getName(): string;
     disableHardwareAcceleration(): void;
+    /** 重启（菜单「打开远程调试端口」用它把开关带给下一次启动）。 */
+    relaunch(options?: { readonly args?: readonly string[] }): void;
   };
   readonly BrowserWindow: new (options: unknown) => ElectronWindow;
   /** session 分区：`<webview>` 的 guest 与主页面不同分区（cookie / storage 互不可见）。 */

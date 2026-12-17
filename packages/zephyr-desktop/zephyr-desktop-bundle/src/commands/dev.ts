@@ -15,8 +15,10 @@ import {
   Command,
   type CommandInput,
   type ParamSpecs,
+  usageError,
   Workspace,
 } from "@morlay/zephyr-cli";
+import { REMOTE_DEBUGGING_PORT_ENV, remoteDebuggingPortOf } from "@morlay/zephyr-desktop-shell";
 import { appDataHomeOf, appRootOf, sharedUserDataOf, userDataDirOf } from "../desktop-dirs.ts";
 import { portConflictHint, portFor, type PortSource } from "../page-port.ts";
 
@@ -32,6 +34,11 @@ export class DesktopDevCommand extends Command {
       kind: "string",
       description:
         "壳的 userData 目录（缺省 <appData>/<desktop.id>/dev/electron；并行跑多个工作区时用它区分）",
+    },
+    remoteDebuggingPort: {
+      kind: "string",
+      description:
+        "渲染进程远程调试（CDP）端口：显式打开后用 Chrome DevTools / chrome-devtools-mcp 接（只绑 127.0.0.1；0 = 自动选端口）",
     },
   };
 
@@ -73,7 +80,16 @@ export class DesktopDevCommand extends Command {
     process.once("SIGINT", () => shutdown(130));
     process.once("SIGTERM", () => shutdown(143));
     await this.waitForServer(port);
+    const remoteDebuggingPort = explicitRemoteDebuggingPort(input);
     this.logger.info("[desktop dev] 起壳：%s", shellMain);
+    if (remoteDebuggingPort !== undefined) {
+      this.logger.info(
+        "[desktop dev] 渲染进程远程调试：%s（只绑 127.0.0.1）",
+        remoteDebuggingPort === 0
+          ? "端口由 Chromium 自动选（见 userData/DevToolsActivePort）"
+          : `http://127.0.0.1:${String(remoteDebuggingPort)}`,
+      );
+    }
     // Electron 会继承父进程的环境，其中三项要处理（否则壳根本起不来，或者起来也读不到自己的产物）：
     // · `ELECTRON_NO_ASAR=1` 必须摘掉：宿主的 env 可能已经被第三方插件投过毒（issue #13），壳一旦带上它
     //   就没有 asar 支持——打包形态连自己的 `app.asar` 都读不出来（症状是「找不到模块」）；
@@ -111,6 +127,10 @@ export class DesktopDevCommand extends Command {
         // 必须用**同一个** `port` 变量（dev server 拿到的 `PORT` 也是它）；写 `mode.port ?? 3080`
         // 会在随机端口下把壳指向 3080，表现为 `ERR_CONNECTION_REFUSED`。
         ZEPHYR_DESKTOP_URL: `http://127.0.0.1:${String(port)}/`,
+        // 显式开了才传给壳：壳不设默认值（默认不开远程调试）。
+        ...(remoteDebuggingPort === undefined
+          ? {}
+          : { [REMOTE_DEBUGGING_PORT_ENV]: String(remoteDebuggingPort) }),
       },
     });
     return new Promise<number>((resolve, reject) => {
@@ -256,6 +276,22 @@ export class DesktopDevCommand extends Command {
 function explicitUserDataDir(input: CommandInput): string | undefined {
   const value = input.params["userDataDir"];
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/**
+ * `--remote-debugging-port` 的显式值。
+ * @param input - 命令输入（参数表）。
+ * @returns 端口（0..65535），或 `undefined`（没给）。
+ * @throws Error 给了但不是 0..65535 的整数（用法错误，退出码 2）。
+ */
+export function explicitRemoteDebuggingPort(input: CommandInput): number | undefined {
+  const raw = input.params["remoteDebuggingPort"];
+  if (raw === undefined || raw === "") return undefined;
+  const port = remoteDebuggingPortOf(typeof raw === "string" ? raw : String(raw));
+  if (port === undefined) {
+    throw usageError(`--remote-debugging-port 要给 0..65535 的整数（收到 "${String(raw)}"）。`);
+  }
+  return port;
 }
 
 /**

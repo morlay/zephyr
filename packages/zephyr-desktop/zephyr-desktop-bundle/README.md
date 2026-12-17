@@ -42,7 +42,7 @@ zephyr desktop bundle --install   # 打完装进系统应用目录
 - **`desktop.icon`** _string_：svg 或 png；给了就生成三平台图标，不给用 Electron 默认图标。
 - **`desktop.window`** _{ width, height, minWidth, minHeight }_：第一次启动的尺寸，之后由用户拖动决定。
 
-命令行参数：`desktop dev --user-data-dir <目录>` 分开多个工作区的浏览器 profile；`desktop bundle --install` 装进系统应用目录。
+命令行参数：`desktop dev --user-data-dir <目录>` 分开多个工作区的浏览器 profile；`desktop dev --remote-debugging-port <端口>` 显式开渲染进程的 CDP 端口（排查前端性能时给 Chrome DevTools 或 `chrome-devtools-mcp --browserUrl=http://127.0.0.1:<端口>` 接；只绑回环地址，`0` = 自动选端口）；`desktop bundle --install` 装进系统应用目录。
 
 ## 对外入口
 
