@@ -16,6 +16,7 @@ import { bootstrapApplication, configure, type Context, type ProviderEntry } fro
 import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import {
   AppEnvDefault,
+  provideApiGroups,
   provideAppEnv,
   provideRemoteGroups,
   RemoteHandlersDefault,
@@ -34,7 +35,11 @@ const providers = (config?: Config): readonly ProviderEntry[] => [
   // 部署参数是 dsh 的 home（DSH_HOME）：值由装配层给，AppEnv 自己不去读环境变量。
   ...provideAppEnv(configure(AppEnvDefault, { dataDir: dshHomePath(), profileDir: dshHomePath() })),
   RemoteHandlersDefault,
-  // remote 组的装载入口（紧跟路由表）：本 bundle 的行里带 `@RemoteGroup` 声明的那些由它统一注册。
+  // api-group 的载体：better-session 的 wire 面是 REST（`/api/better-session/v1`），端点行在 `onInit` 里
+  // `ApiRouter.attach`，载体不在就没有挂载目标（装配期报「没有提供者：ApiRouter」）。
+  ...provideApiGroups(),
+  // remote 组的装载入口（紧跟路由表）：本 bundle 自己不再声明 remote 组，但宿主 ctx 上的上游行还在用
+  // 这一面（`RemoteHandlersDefault` 已装）；装载入口保持在场，不改变与上游行的接线。
   ...provideRemoteGroups(),
   // 行配置是调用方的 feature（`configure(实现类, patch)`），不是清单的事。
   // 空分支的适用面只剩两类：仓内直接调 `providers()`（用例）、以及行没有 config 的装配——
