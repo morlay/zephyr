@@ -169,40 +169,23 @@ export const patch: Step[] = [
   // 销账条件：上游自己开公开读口（`registrations` 不再是 `private`）时删本补丁与那条契约；
   // 判据是 `vendor/deepseek-harness/packages/core/tools/src/index.ts` 里 `registrations` 的可见性。
   { type: "git", patch: "web-host-seams/tools-registrations-read.patch" },
-  // **收窄样式失效范围**：`ui-settings-general` 的卡片分隔线规则用 `:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`
-  // 做「最后一条注册」的前瞻。带**兄弟组合符**的 `:has()` 在 Blink 里会把该规则的命中集在 scrollport 内**任何**
-  // DOM 变更（在 composer 里敲一个字、插入一个文本节点）时整体重新失效：实测（本机 headless Chrome 159，开发态
-  // 长会话 14995 元素）主输入框一次 DOM 变更 → UpdateLayoutTree 6788 个元素 / 34ms，其中 93% 来自这一条规则；
-  // 只删它 → 470 元素 / 6ms；连删全部 94 条 `:has()` 规则 → 42 元素；把 `:has(~ …)` 换成 `:nth-last-child(1 of …)`
-  // 后等价（在真实设置页 DOM 上比对选择器命中集一致：3 个元素 / 0 个元素）且成本消失。
-  // 同族但实测**无贡献**的兄弟 `:has()` 不动：`ui-chat` ChatView 的 `~` 兄弟规则、`ui-conversation` 的
-  // `.scrollBody:has(…)`、MessageIconActions 的 `:has(~ …)`（各自单独去掉后 470 不降）。`.column[data-chat-motion] >
-  // :not([data-chat-motion]) { transition }` 每次 fold 切换会重算 5181 个元素——那是「每行的 transition 必须变」，
-  // 属该规则的固有成本，不改行为。
-  // 另测：把 `--dsh-composer-height` / `--dsh-conversation-viewport-height` 写到 scrollBody 在 Chrome 159 下只重算
-  // 3–4 个元素（继承的自定义属性只在子树里**有人用它**时才全子树重算），不是放大器，故不动。
-  // 销账条件：上游把这条前瞻改成不依赖兄弟 `:has()`（或上游自己量到并收窄样式失效范围）时删。
-  { type: "git", patch: "style-invalidation-scope/settings-divider-selector.patch" },
-  // **提问弹窗输入路径**：三处「每敲一个字付一次」的成本，一个包一个补丁。
-  // `ui-user-questions` 的 `AnswerField` 原来拿一个隐藏 mirror div 渲染 `${value}\n` 当高度标尺（每键多渲染
-  // 一份文本 + 多一层要对齐的字形），换成 `field-sizing: content` 让 textarea 自己按内容定高；6 行上限改由
-  // `max-height` 表达（block 变体把 16px 竖向内边距加回）；不支持 `field-sizing` 的引擎退回「一行高 + 自己滚」。
-  // 销账条件：上游把答案框改成自撑高时删。
-  { type: "git", patch: "input-path-cost/answer-field-field-sizing.patch" },
-  // `store` 的 `attachPersistence` 原来每个状态变化都同步 `JSON.stringify` + `localStorage.setItem`（提问草稿
-  // store 每键一次 `replace` → 每键一次整份快照序列化 + 落盘）。改成**显式 opt-in** 的 `persistDebounceMs`
-  // （200ms 尾沿写 + `pagehide` 补写），只给提问草稿那一个 store 声明；默认仍然同步写——本仓
-  // `session-editor` 的草稿交接（`createConversationStore().create(id).actions.setDraft()` 后立刻读
-  // `localStorage`）靠这条同步语义，实测去抖它会红。
-  // 销账条件：上游把落盘去抖（或给 store 一个显式去抖选项）时删。
-  { type: "git", patch: "input-path-cost/store-persist-debounced.patch" },
-  // `ui-chat` 的强制同步布局三处：`pointerdown`（文档级捕获）里那次 `readTextSelection` 会碰 `Selection.isCollapsed`
-  // → Blink 先 `UpdateStyleAndLayoutTree`；`selectionchange` 也被输入框/textarea 自己的选区变化冒泡触发，同样读一次
-  // `document.getSelection()`；`scrollToBottom` 在 `reclaimBelow()` 之后无条件再 `scrollMetrics` 一次（读
-  // `clientHeight`/`scrollHeight`）。分别改成：不在 pointerdown 快照选区（`previousRange` 由 `updateSelection`
-  // 维护）、只认 document 自己的 `selectionchange`、留白没变就复用已经量好的 metrics。
-  // 销账条件：上游去掉这三处同步读时删。
-  { type: "git", patch: "input-path-cost/selection-and-scroll-reads.patch" },
+  // **输入路径成本**（一个补丁：提问弹窗里每敲一个字要付的固定开销，一次全收）。
+  // 大头是**样式失效范围**：`ui-settings-general` 卡片分隔线的两条 `:has(~ …)` 前瞻
+  // （`:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`）带兄弟组合符，在 Blink 里把命中集挂成
+  // 「任何后代变更都要重验」——实测（headless Chrome 159、开发态、14995 元素长会话）composer 一次 DOM 变更 →
+  // UpdateLayoutTree 6788 元素 / 34ms，其中 93% 来自这一条；改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`
+  // 后命中集等价（真实设置页 DOM 旧 3 / 新 3、另一分支 0 / 0）→ 470 元素 / 6ms。同族无贡献的兄弟 `:has()`
+  // （ChatView 的 `~`、`.scrollBody:has(…)`、MessageIconActions）与 `.column[data-chat-motion]` 的 transition
+  // （每次 fold 5181 元素，固有成本）不动；`--dsh-composer-height` 写 scrollBody 实测只 3–4 元素，不动。
+  // 其余三处：`ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror div（每键多渲染 `${value}\n`）改
+  // `field-sizing: content` 自撑高（6 行上限 `max-height: 144px`，block 变体 `calc(144px + 16px)`）；`store` 的
+  // `attachPersistence` 加显式 opt-in 的 `persistDebounceMs`（只给提问草稿 200ms 尾沿写 + `pagehide` 补写；
+  // 默认仍同步写——本仓 `session-editor` 的草稿交接依赖同步语义）；`ui-chat` 三处同步强制布局（`pointerdown` 的
+  // `readTextSelection`、输入框冒泡的 `selectionchange`、`scrollToBottom` 在 `reclaimBelow()` 后的冗余 `scrollMetrics`）。
+  // 本仓不跑上游 tests，补丁不改上游测试文件。
+  // 销账条件：上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高 / 落盘去抖 / 那三处同步读时删。
+  { type: "git", patch: "input-path-cost/input-path-cost.patch" },
+
   // 分页观察的窗口读：`sessionObservation` 加一个**可选**的 `window`（不传即整段，与今天逐字节一致），
   // 让"看最近一页"（含首屏）不必把整段日志读进内存。这几处改动是同一条链路上的分工：
   // · `session-query` 的 `readColdSessionLog` 接受 `{fromSeq, toSeq}`（窗口停在中途时不补合成 closer——
