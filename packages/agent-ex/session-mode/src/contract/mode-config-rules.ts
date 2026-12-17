@@ -1,9 +1,38 @@
 // 两份纯函数：配置 + 会话覆盖 → 生效配置；面板草稿 → 会话覆盖差异。
 // 会话覆盖是**全量**的一份 `ModeConfig`，不是字段级 merge——面板的 ViewModel 就是它。
 import type { ModeConfig } from "./mode-config.ts";
+import type { SessionModeSession } from "./session-mode-shapes.ts";
 
 export function resolveModeConfig(config: ModeConfig, session: ModeConfig | undefined): ModeConfig {
   return structuredClone(session ?? config);
+}
+
+// 生效配置：模式默认 + 会话覆盖（字段级）。覆盖里**没有**或显式为 `undefined` 的字段跟模式默认：
+// wire 的 `session` 那一格是可选的（zod 的 `.optional()`），缺省不是"把它覆成空"。
+export function effectiveConfigOf(
+  config: ModeConfig,
+  session: SessionModeSession | undefined,
+): ModeConfig {
+  if (session === undefined) return config;
+  const defaultModel = session.defaultModel ?? config.defaultModel;
+  return {
+    presetsOnly: session.presetsOnly ?? config.presetsOnly,
+    name: session.name ?? config.name,
+    description: session.description ?? config.description,
+    role: session.role ?? config.role,
+    persona: session.persona ?? config.persona,
+    allowTools: session.allowTools ?? config.allowTools,
+    denyTools: session.denyTools ?? config.denyTools,
+    allowSkills: session.allowSkills ?? config.allowSkills,
+    denySkills: session.denySkills ?? config.denySkills,
+    allowPolicies: session.allowPolicies ?? config.allowPolicies,
+    denyPolicies: session.denyPolicies ?? config.denyPolicies,
+    instructions: session.instructions ?? config.instructions,
+    skills: session.skills ?? config.skills,
+    dropSections: session.dropSections ?? config.dropSections,
+    runtimeContext: session.runtimeContext ?? config.runtimeContext,
+    ...(defaultModel === undefined ? {} : { defaultModel }),
+  };
 }
 
 // 全量比较：不同 → 整份 ViewModel 作为覆盖；相同 → 没有覆盖。

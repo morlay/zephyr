@@ -21,7 +21,7 @@ export interface ModeInput {
   readonly skills?: boolean;
   readonly dropSections?: readonly string[];
   readonly runtimeContext?: boolean;
-  readonly defaultModel?: Partial<SessionModeModel> | null;
+  readonly defaultModel?: Partial<SessionModeModel> | null | undefined;
   // 退役字段：单个 `preset` 已换成白名单 `presetsOnly`。留着只为报错。
   readonly preset?: string;
 }

@@ -7,6 +7,7 @@ export * from "./context-assembler.contract.ts";
 export * from "./mode-config.ts";
 export * from "./mode-config-rules.ts";
 export * from "./session-mode.contract.ts";
+export * from "./session-mode-errors.ts";
 export * from "./session-mode-shapes.ts";
 export * from "./session-scope.contract.ts";
 export * from "./tool-group-ref.ts";

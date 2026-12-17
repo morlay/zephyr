@@ -1,7 +1,8 @@
 // session-mode 的**测试装配清单**（本仓的装配方式：`bootstrapApplication` + `ProviderList`）。
 //
-// headless 一条：骨架 + 会话 + 投影 + 执行器 + 循环本体 + 通道/收口/工具说明/模式。
-// **不装 wire**（端点行要 `remote-handlers`，headless 不依赖 remote）。
+// headless 一条：骨架 + 会话 + 投影 + 执行器 + 循环本体 + 通道/收口/工具说明/模式 + api-group 载体。
+// **不装 web / connection / remote**：端点行只把路由挂到 `ApiRouter` 上（`provideApiGroups()`），
+// 要真发 HTTP 的用例自己加 `provideWeb()` + `provideConnection()`（见 `session-mode-api.spec.ts`）。
 import {
   configure,
   provide,
@@ -11,7 +12,7 @@ import {
   type ProviderList,
 } from "@morlay/zephyr";
 import { loopTestProviders } from "@morlay/dsh-agent-loop/testing";
-import { AppEnv } from "@morlay/zephyr-app";
+import { AppEnv, provideApiGroups } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -125,6 +126,9 @@ export function sessionModeTestProviders(options: SessionModeTestOptions = {}): 
   // 存储域排在模式行之前装：`SessionModeDefault` 的 `inject.optional(DomainFacility)` 因此解析到真实现。
   return [
     ...base,
+    // api-group 的载体：`provideSessionMode()` 里的 `SessionModeEndpointDefault` 在 `onInit` 里
+    // `ApiRouter.attach`，没有它就装配期报「没有提供者」（剔掉端点行时这一行照常无害）。
+    ...provideApiGroups(),
     // 数据根是部署值：测试直接给值（`modes/*.toml` 与 storages 都落在它下面）。
     {
       provide: AppEnv,
