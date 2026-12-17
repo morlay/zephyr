@@ -34,20 +34,28 @@
 
 ## `input-path-cost/` —— 输入路径上「每键一次」的成本（提问弹窗）
 
-在提问弹窗里打字时，每敲一个字都有固定开销，实测大头是**样式失效范围**：`ui-settings-general` 卡片分隔线的两条
-`:has(~ …)` 前瞻（`:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`）带兄弟组合符，在 Blink 里把命中集挂成
-「任何后代变更都要重验」：composer 一次 DOM 变更 → `UpdateLayoutTree` 6788 元素 / 34ms（其中 93% 来自这一条），
-改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`（真实设置页 DOM 命中集等价：旧 3 / 新 3，
-另一分支 0 / 0）→ 470 元素 / 6ms。同族但实测**无贡献**、故**未改**（各自单独去掉后 470 不降）：`ui-chat` ChatView 的
-`~` 兄弟规则与 `:has()` 主体、`ui-conversation` 的 `.scrollBody:has(…)` / `.root:has(…)`、MessageIconActions 的 `:has(~ …)`；
-`.column[data-chat-motion] > :not([data-chat-motion]) { transition: … }` 每次 fold 切换重算 5181 元素（每行 transition 必须变，
-固有成本，不改行为）；`--dsh-composer-height` / `--dsh-conversation-viewport-height` 写 scrollBody 实测只重算 3–4 个元素，不动。
+在提问弹窗里打字时，每敲一个字都有固定开销，实测大头是**样式失效范围**，两处：
+
+- `ui-settings-general` 卡片分隔线的两条 `:has(~ …)` 前瞻（`:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`）
+  带兄弟组合符，在 Blink 里把命中集挂成「任何后代变更都要重验」：composer 一次 DOM 变更 → `UpdateLayoutTree` 6788 元素 / 34ms
+  （其中 93% 来自这一条），改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`（真实设置页 DOM
+  命中集等价：旧 3 / 新 3，另一分支 0 / 0）→ 470 元素 / 6ms。
+- 弹窗的 textarea 自己：React 19 的 `updateTextarea` 在只给 `value` 时每次变更写 `element.defaultValue = value`，
+  Chromium 里这等于替换 `<textarea>` 的子文本节点（light-DOM childList 变更）；页面现有 113 条 `:has()` 规则（含
+  `body:has(…)`）让祖先 `:has()` 失效把整页标脏，桌面实测按键 `UpdateLayoutTree` 1.6–1.8 万元素 / 70–100ms。给
+  `AnswerField` 的 textarea 加常量 `defaultValue=""` 后 React 走「写常量」分支（空串赋值不产生子节点变更）→
+  实测同样按键 15 元素 / ~3ms（删掉页面全部 113 条 `:has()` 也能降到 15，但那是上游全站样式，删任一半仍整页重算，
+  故不动）。
+
+未改：`.column[data-chat-motion] > :not([data-chat-motion]) { transition: … }` 每次 fold 切换重算 5181 元素（每行
+transition 必须变，固有成本，不改行为）；`--dsh-composer-height` / `--dsh-conversation-viewport-height` 写 scrollBody
+实测只重算 3–4 个元素。
 其余三处同属输入路径：隐藏 mirror 改 `field-sizing: content`、草稿 store 落盘去抖（显式 opt-in，默认仍同步写）、
 `ui-chat` 三处同步强制布局。本仓不跑上游 tests，补丁不改上游测试文件。
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `input-path-cost/input-path-cost` | `ui-settings-general` 卡片分隔线 `:has(~ …)` 前瞻改 `:nth-last-child(1 of …)`（composer 一次 DOM 变更 6788→470 元素 / 34→6ms）；`ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror 改 textarea `field-sizing: content`（6 行上限 `max-height: 144px`，block 变体 `calc(144px + 16px)`）；`store` 的 `attachPersistence` 加显式 opt-in `persistDebounceMs`（只给提问草稿 200ms 尾沿写 + `pagehide` 补写，默认仍同步写）；`ui-chat` 去掉 pointerdown 的 `readTextSelection`、输入框冒泡的 `selectionchange`、`scrollToBottom` 冗余 `scrollMetrics` 三处同步强制布局 | 上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高 / 落盘去抖 / 那三处同步读时删 | —（未立债：上游选择器与输入路径开销，已本地绕过） |
+| `input-path-cost/input-path-cost` | `ui-settings-general` 卡片分隔线 `:has(~ …)` 前瞻改 `:nth-last-child(1 of …)`（composer 一次 DOM 变更 6788→470 元素 / 34→6ms）；`ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror 改 textarea `field-sizing: content`（6 行上限 `max-height: 144px`，block 变体 `calc(144px + 16px)`），并加常量 `defaultValue=""` 让 React 不再每键写 `element.defaultValue = value`（Chromium 下替换 textarea 子文本节点 → 祖先 `:has()` 失效 → 整页重算 16–18k 元素 / 70–100ms；改后 15 元素 / ~3ms）；`store` 的 `attachPersistence` 加显式 opt-in `persistDebounceMs`（只给提问草稿 200ms 尾沿写 + `pagehide` 补写，默认仍同步写）；`ui-chat` 去掉 pointerdown 的 `readTextSelection`、输入框冒泡的 `selectionchange`、`scrollToBottom` 冗余 `scrollMetrics` 三处同步强制布局 | 上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高 / 落盘去抖 / 那三处同步读时删 | —（未立债：上游选择器与输入路径开销，已本地绕过） |
 
 ## `react-render-writes/` —— React 渲染期同步写 store / 初始化时机 / 无依赖数组的 effect
 

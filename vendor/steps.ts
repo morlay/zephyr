@@ -170,20 +170,27 @@ export const patch: Step[] = [
   // 判据是 `vendor/deepseek-harness/packages/core/tools/src/index.ts` 里 `registrations` 的可见性。
   { type: "git", patch: "web-host-seams/tools-registrations-read.patch" },
   // **输入路径成本**（一个补丁：提问弹窗里每敲一个字要付的固定开销，一次全收）。
-  // 大头是**样式失效范围**：`ui-settings-general` 卡片分隔线的两条 `:has(~ …)` 前瞻
-  // （`:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`）带兄弟组合符，在 Blink 里把命中集挂成
-  // 「任何后代变更都要重验」——实测（headless Chrome 159、开发态、14995 元素长会话）composer 一次 DOM 变更 →
-  // UpdateLayoutTree 6788 元素 / 34ms，其中 93% 来自这一条；改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`
-  // 后命中集等价（真实设置页 DOM 旧 3 / 新 3、另一分支 0 / 0）→ 470 元素 / 6ms。同族无贡献的兄弟 `:has()`
-  // （ChatView 的 `~`、`.scrollBody:has(…)`、MessageIconActions）与 `.column[data-chat-motion]` 的 transition
-  // （每次 fold 5181 元素，固有成本）不动；`--dsh-composer-height` 写 scrollBody 实测只 3–4 元素，不动。
+  // 大头有两处：
+  // · `ui-settings-general` 卡片分隔线的两条 `:has(~ …)` 前瞻
+  //   （`:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))`）带兄弟组合符，在 Blink 里把命中集挂成
+  //   「任何后代变更都要重验」——实测（headless Chrome 159、开发态、14995 元素长会话）composer 一次 DOM 变更 →
+  //   UpdateLayoutTree 6788 元素 / 34ms，其中 93% 来自这一条；改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`
+  //   后命中集等价（真实设置页 DOM 旧 3 / 新 3、另一分支 0 / 0）→ 470 元素 / 6ms。
+  // · 弹窗的 textarea：React 19 的 `updateTextarea` 在只给 `value` 时每次变更写 `element.defaultValue = value`，
+  //   Chromium 里这等于替换 `<textarea>` 的子文本节点（light-DOM childList 变更），在当前页面 113 条 `:has()` 规则
+  //   下触发祖先 `:has()` 失效 → 整页样式重算（桌面实测按键 UpdateLayoutTree 1.6–1.8 万元素 / 70–100ms）；
+  //   给 `AnswerField` 的 textarea 加常量 `defaultValue=""` 后 React 走「写常量」分支（空串赋值不产生子节点变更），
+  //   实测同样按键 → 15 元素 / ~3ms。页面里保留的 `:has()` 规则（ChatView 的 `~`、`.scrollBody:has(…)`、
+  //   MessageIconActions 等）不动——上游全站样式，动不完，只消掉触发写入；
+  //   `.column[data-chat-motion]` 的 transition（每次 fold 5181 元素，固有成本）与 `--dsh-composer-height` 写
+  //   scrollBody（实测 3–4 元素）不动。
   // 其余三处：`ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror div（每键多渲染 `${value}\n`）改
   // `field-sizing: content` 自撑高（6 行上限 `max-height: 144px`，block 变体 `calc(144px + 16px)`）；`store` 的
   // `attachPersistence` 加显式 opt-in 的 `persistDebounceMs`（只给提问草稿 200ms 尾沿写 + `pagehide` 补写；
   // 默认仍同步写——本仓 `session-editor` 的草稿交接依赖同步语义）；`ui-chat` 三处同步强制布局（`pointerdown` 的
   // `readTextSelection`、输入框冒泡的 `selectionchange`、`scrollToBottom` 在 `reclaimBelow()` 后的冗余 `scrollMetrics`）。
   // 本仓不跑上游 tests，补丁不改上游测试文件。
-  // 销账条件：上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高 / 落盘去抖 / 那三处同步读时删。
+  // 销账条件：上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高（含每次变更的 `defaultValue` 写入）/ 落盘去抖 / 那三处同步读时删。
   { type: "git", patch: "input-path-cost/input-path-cost.patch" },
 
   // 分页观察的窗口读：`sessionObservation` 加一个**可选**的 `window`（不传即整段，与今天逐字节一致），
