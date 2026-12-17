@@ -40,6 +40,8 @@ export interface ModeConfig {
   readonly dropSections: readonly string[];
   // 是否要动态快照（沙箱 / 审批策略）与时钟注入。
   readonly runtimeContext: boolean;
+  // 模型输出非中文时下一步注入提醒；不写就跟着部署默认（`SessionModeDefault.Config.languageReminder`）。
+  readonly languageReminder?: boolean | undefined;
   readonly defaultModel?: SessionModeModel | undefined;
 }
 
@@ -89,6 +91,7 @@ const modeConfigFields = {
   skills: z.boolean(),
   dropSections: z.array(z.string()).readonly(),
   runtimeContext: z.boolean(),
+  languageReminder: z.boolean().optional(),
   defaultModel: modelSchema.optional(),
 };
 

@@ -1,4 +1,4 @@
-// PTC 装配下 system 里的 `tools:sdk` 必须被换成稳定骨架（不是上游那份全量 ToolArgsMap）。
+// PTC 装配下 system 里的 `tools:sdk` 是常量骨架（不是上游那份全量 ToolArgsMap）：工具集变化后重新装配，正文相同。
 // 这条用例在真实装配里走：tool-executor-ptc + 一个最小 ptcRuntime + 本插件（ptc: true）。
 // 真 cordis ctx 的宽形状由 support/mount 提供（vendor 的类型增强不在本仓 TS program 里）。
 import { SessionId } from "@morlay/dsh-session/contract";
@@ -9,10 +9,11 @@ import type { TestContext } from "./support/context.ts";
 import { contextFaceOf } from "./support/context.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
+import { PTC_SDK_SKELETON } from "@morlay/session-mode";
 import { mountSessionModeApp } from "./support/mount-app.ts";
 
-describe("PTC 装配：tools:sdk 换成稳定骨架", () => {
-  test("section 里是 describe_tool 骨架，没有全量 ToolArgsMap", async () => {
+describe("PTC 装配：tools:sdk 是常量骨架", () => {
+  test("section 里是 describe_tool 骨架；工具集变化后重新装配正文相同", async () => {
     // 真 cordis 根 ctx（`App.ctx`）：上游的 `ctx.plugin(scope)` / `fiber.ctx.extend` 才能跑。
     const { app, ctx } = await mountSessionModeApp({
       systemPrompt: { includeHarnessIdentity: false, personaPrefix: "部署级提示词。" },
@@ -62,8 +63,21 @@ describe("PTC 装配：tools:sdk 换成稳定骨架", () => {
 
     const assembly = await ctx.systemPrompt.assemble(assembleContextFor(agent));
     const text = assembly.sections.find((row) => row.name === "tools:sdk")?.text ?? "";
-    expect(text).toContain("describe_tool(args: { group?:");
+    expect(text).toBe(PTC_SDK_SKELETON);
+    expect(text).toContain("describe_tool(args: { group?: string })");
     expect(text).not.toContain("interface ToolArgsMap");
+
+    // 工具集变了（新注册一件工具）之后重新装配：同一份正文。
+    await ctx.plugin(
+      Object.assign(
+        (inner: TestContext) => {
+          inner.tools.register(tool("bash"));
+        },
+        { inject: ["tools"] },
+      ),
+    );
+    const again = await ctx.systemPrompt.assemble(assembleContextFor(agent));
+    expect(again.sections.find((row) => row.name === "tools:sdk")?.text).toBe(text);
   });
 });
 

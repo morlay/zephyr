@@ -49,5 +49,14 @@ export function installPtcRoot(scope: PtcScope): void {
     get: (name: string) => (name === RUN_CODE_NAME ? entry : undefined),
     getAll: () => [entry],
   });
+  installPtcSection(scope);
+}
+
+/**
+ * 只写 PTC 的判据 section（不装根注册表）：收口按它判 PTC，但工具仍走普通注册表——
+ * 收口类用例要直接 `tools.execute` 调工具，装真根后只能经 `run_code`。
+ * @param scope - 装判据的那一层（agent scope）。
+ */
+export function installPtcSection(scope: Pick<PtcScope, "systemPrompt">): void {
   scope.systemPrompt.section(PTC_ONLY_SECTION);
 }

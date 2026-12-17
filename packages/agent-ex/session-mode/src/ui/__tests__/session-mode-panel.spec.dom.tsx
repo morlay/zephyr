@@ -24,6 +24,7 @@ function config(extra: Partial<ModeConfig> = {}): ModeConfig {
     skills: true,
     dropSections: [],
     runtimeContext: true,
+    languageReminder: true,
     ...extra,
   };
 }
@@ -135,9 +136,9 @@ describe("会话模式面板", () => {
     await waitFor(() => {
       expect(screen.getByText("编码模式")).toBeDefined();
     });
-    // general 段：三个开关的行各有来源；其中只有 instructions 被覆盖（一次只开一组，此时别的段收着）。
+    // general 段：四个开关的行各有来源；其中只有 instructions 被覆盖（一次只开一组，此时别的段收着）。
     expect(screen.getAllByText("会话覆盖").length).toBe(1);
-    expect(screen.getAllByText("模式默认").length).toBe(2);
+    expect(screen.getAllByText("模式默认").length).toBe(3);
     // persona 段两个输入共用同一个字段来源：两行都标"会话覆盖"。
     openSection("系统提示词");
     await waitFor(() => {
@@ -235,6 +236,27 @@ describe("会话模式面板", () => {
     });
     expect(commits[0]).toEqual({ ...config(), instructions: false });
   });
+  test("注入面有「中文提醒」开关：改动随「应用到会话」提交 languageReminder", async () => {
+    const commits: ModeConfig[] = [];
+    const value = state();
+    const store = fakeStore(value);
+    store.applyConfig = async (_id, next) => {
+      commits.push(next);
+      return { ...value, config: next };
+    };
+    render(<SessionModePanelBody sessionId="s1" store={store} panelId="p" />);
+    await waitFor(() => {
+      expect(screen.getByText("编码模式")).toBeDefined();
+    });
+    const toggle = screen.getByRole("switch", { name: "中文提醒" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByText("应用到会话"));
+    await waitFor(() => {
+      expect(commits.length).toBe(1);
+    });
+    expect(commits[0]?.languageReminder).toBe(false);
+  });
   test("恢复默认：某个字段回到模式默认", async () => {
     const patches: { sessionId: string; patch: Readonly<Record<string, unknown>> }[] = [];
     // 这个会话把 instructions 覆盖成了"关"，模式默认是"开"。
@@ -271,8 +293,8 @@ describe("会话模式面板", () => {
         "true",
       );
     });
-    // 三个开关都在模式默认档上（每行一个来源标注）。
-    expect(screen.getAllByText("模式默认").length).toBe(3);
+    // 四个开关都在模式默认档上（每行一个来源标注）。
+    expect(screen.getAllByText("模式默认").length).toBe(4);
     // 清干净了：这一项不再给「恢复默认」。
     expect(screen.queryByRole("button", { name: "恢复默认" })).toBeNull();
   });
@@ -303,6 +325,29 @@ describe("会话模式面板", () => {
       expect(screen.queryByText(/Shell \(1\)/u)).toBeNull();
     });
     expect(screen.getByText(/文件 \(1\)/u)).toBeDefined();
+  });
+  test("组内工具按名 A-Z 排（不随目录到达顺序）", async () => {
+    const value = state({
+      catalog: {
+        tools: [
+          { id: "read", description: "读文件", group: "base", groupLabel: "base", fallback: "default", override: null },
+          { id: "bash", description: "执行命令", group: "base", groupLabel: "base", fallback: "default", override: null },
+        ],
+        skills: [],
+        policies: [],
+      },
+    });
+    render(<SessionModePanelBody sessionId="s1" store={fakeStore(value)} panelId="p" />);
+    await waitFor(() => {
+      expect(screen.getByText("编码模式")).toBeDefined();
+    });
+    openSection("工具 (2)");
+    fireEvent.click(screen.getByText("base (2)"));
+    // 组内条目按工具名 A-Z：bash 在 read 前（目录里给的是 read 在前）。
+    const ids = [...document.querySelectorAll("[data-role='tri-state'][data-id]")]
+      .map((el) => el.getAttribute("data-id"))
+      .filter((id): id is string => id !== null && id !== "base (2)");
+    expect(ids).toEqual(["bash", "read"]);
   });
   test("读失败给整块错误态", async () => {
     const store = fakeStore(state());

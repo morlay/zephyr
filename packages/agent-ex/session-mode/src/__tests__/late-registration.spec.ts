@@ -10,6 +10,7 @@
 //
 // 这里用真 app、真注册表、真 pre-step；「成员资格变化」用工具的公开注册口复现那个**时机**。
 import type { Agent } from "@morlay/dsh-agent/contract";
+import { ToolCallId } from "@morlay/dsh-agent/server";
 import { assembleContextFor, defineTool } from "@morlay/dsh-agent";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
@@ -20,6 +21,8 @@ import { ContextAssembler, type AssemblerEntries } from "../contract/context-ass
 import type { PreStepDecision } from "../events.ts";
 import type { TestContext } from "./support/context.ts";
 import { mountSessionModeApp } from "./support/mount-app.ts";
+import { agentScopeOf } from "../agent-scope.ts";
+import { installPtcSection } from "./support/fake-ptc-root.ts";
 import { dispatchPreStep } from "./support/pre-step.ts";
 
 // 团队那一套工具名：它们的共同点是「成员资格变化之后才出现」。
@@ -130,12 +133,16 @@ async function mount() {
     ),
   );
 
-  const agent = async (id: string): Promise<Agent> =>
-    (
+  const agent = async (id: string): Promise<Agent> => {
+    const created = (
       await ctx.agents.create({
         sessionId: SessionId(`session-mode-late-${id}-${String(Math.random())}`),
       })
     ).agent;
+    // PTC 根（判据 section `tools:ptc-only`）：按需组这些规则只在 PTC 下生效。
+    installPtcSection(agentScopeOf(created));
+    return created;
+  };
 
   // 「成员资格变化」：这一套工具在 `apply` 之后才出现（上游团队工具行就是在这个时机装上它们的）。
   const enableTeam = (): void => {
@@ -168,6 +175,23 @@ async function step(ctx: TestContext, agent: Agent): Promise<void> {
 // 这个 agent 此刻**看得见**的注册项（`registrations.getAll` 是可见集：被 deny 的会少）。
 function visibleNames(ctx: TestContext, agent: Agent): string[] {
   return ctx.tools.registrations.getAll(agent).map((tool) => tool.name);
+}
+
+// 程序化调用（批量形状）：放行按需组要经 `describe_tool({ group })` 走真调用。
+async function callTool(
+  ctx: TestContext,
+  agent: Agent,
+  name: string,
+  callId: string,
+  args: Readonly<Record<string, unknown>> = {},
+) {
+  const batch = await ctx.tools.execute({
+    calls: [{ type: "tool-call", id: ToolCallId(callId), name, arguments: JSON.stringify(args) }],
+    agent,
+    signal: new AbortController().signal,
+  });
+  const result = batch.results[0]?.result;
+  return { error: result !== undefined && "error" in result ? result.error : undefined };
 }
 
 async function catalogNames(ctx: TestContext, agent: Agent): Promise<string[]> {
@@ -206,6 +230,19 @@ describe("判据②：晚注册的团队工具进得了目录", () => {
     expect(names).toContain("team_task_create");
     expect(names).toContain("send_message");
     expect(names).toContain("list_agents");
+
+    // 面板目录的分组与模型面同源：同前缀 ≥ 2 的 `team_task_*` 归到组 `team`（组标题同组名）。
+    const state = await ctx.sessionModes.activeState(session.id);
+    const team = (state?.catalog.tools ?? [])
+      .filter((tool) => tool.id.startsWith("team_task_"))
+      .map((tool) => [tool.id, tool.group, tool.groupLabel]);
+    // 协作工具（手工表）归 `subagent` 组：面板的分组与模型面同源。
+    expect(team).toEqual([
+      ["team_task_create", "subagent", "subagent"],
+      ["team_task_get", "subagent", "subagent"],
+      ["team_task_list", "subagent", "subagent"],
+      ["team_task_update", "subagent", "subagent"],
+    ]);
   });
 });
 
@@ -218,6 +255,12 @@ describe("判据③：deny 对晚注册的工具生效", () => {
 
     enableTeam();
     await step(ctx, session);
+
+    // 协作工具归按需组 `subagent`（手工表）：describe 取签名才放行。
+    expect(visibleNames(ctx, session)).not.toContain("team_task_get");
+    expect(
+      (await callTool(ctx, session, "describe_tool", "call-team", { group: "subagent" })).error,
+    ).toBeUndefined();
 
     const names = visibleNames(ctx, session);
     expect(names).toContain("team_task_get");

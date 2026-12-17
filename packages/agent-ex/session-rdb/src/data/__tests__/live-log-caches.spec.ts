@@ -8,6 +8,11 @@
 //
 // 断言「视图换了对象」而不是「投影折对了」，是因为真的投影服务要整条 cordis 装配才起得来；
 // 而「换视图」正是让它重折的唯一手段（cell 查不到就按当前日志全量折）。
+//
+// 另一层是上游 `Session.deriveMessages()` 的缓存（`derived` / `derivedNodes` / `derivedGeneration`）：它只在
+// `surface.contentGeneration` 变号时重建，而截断把 generation 归零等于退回缓存记着的旧值——普通会话截断前
+// 正是 0，缓存不失效、`derivedNodes` 又大于截断后的 `nodes.length`，于是返回的仍是含被截掉消息的旧派生。
+// 真机表现是 rewind 后上一条消息仍被发给模型。
 import {
   ArraySessionData,
   Session,
@@ -16,8 +21,14 @@ import {
 } from "@morlay/dsh-session";
 import { SessionId, SessionLogOffset } from "@morlay/dsh-session/contract";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
-import { meta } from "@morlay/dsh-session/testing";
+import { meta, userMessage } from "@morlay/dsh-session/testing";
 import { truncateLiveSession } from "../store/live-log.ts";
+
+function textsOf(messages: ReturnType<Session["deriveMessages"]>): string[] {
+  return messages.map((message) =>
+    message.content.map((block) => (block.type === "text" ? block.text : "")).join(""),
+  );
+}
 
 function liveSession(): Session {
   const log = checkSessionLog(
@@ -59,5 +70,17 @@ describe("截断之后的内存缓存", () => {
         .snapshotEvents()
         .map((event) => event.type),
     ).toEqual(["turn/start", "turn/end"]);
+  });
+
+  test("派生消息缓存失效：截断之后只返回保留段的消息", () => {
+    const live = liveSession();
+    live.append("user/message", userMessage(0, "m0", "第一条").data, { surfaceOp: "append" });
+    live.append("user/message", userMessage(1, "m1", "第二条").data, { surfaceOp: "append" });
+    // 先折一次：上游 `Session` 把 `derived` / `derivedNodes` / `derivedGeneration` 记在实例上。
+    expect(textsOf(live.deriveMessages())).toEqual(["第一条", "第二条"]);
+
+    truncateLiveSession(live, 1);
+
+    expect(textsOf(live.deriveMessages())).toEqual(["第一条"]);
   });
 });

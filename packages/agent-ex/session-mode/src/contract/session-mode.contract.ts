@@ -12,14 +12,15 @@ import type {
   SessionModePatch,
   SessionModeRoster,
   SessionModeRow,
+  SessionModeSwitchKey,
 } from "./session-mode-shapes.ts";
 
 // 两端共用的角色声明归 `./endpoint`，这里只转出（一处一个 home）。
 export type { SessionModeRole } from "./mode-config.ts";
 
-// 三个注入开关的补丁：`null` = 清掉这一项的会话覆盖。
+// 四个注入开关的补丁：`null` = 清掉这一项的会话覆盖。
 export type SessionModeSwitchPatch = Readonly<
-  Partial<Record<"instructions" | "skills" | "runtimeContext", boolean | null>>
+  Partial<Record<SessionModeSwitchKey, boolean | null>>
 >;
 
 // `name` 是上游服务名别名：源包与上游别的行按 `ctx.sessionModes` 读这一份。
@@ -79,7 +80,7 @@ export abstract class SessionMode {
     patch: SessionModePatch,
   ): Promise<SessionModeActiveState | undefined>;
 
-  // 改这个会话的三个注入开关。
+  // 改这个会话的注入开关。
   abstract setSwitches(
     sessionId: SessionId,
     patch: SessionModeSwitchPatch,

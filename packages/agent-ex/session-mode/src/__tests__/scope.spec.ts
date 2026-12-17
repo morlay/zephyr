@@ -18,6 +18,8 @@ import { ContextAssembler, type AssemblerEntries } from "../contract/context-ass
 // 卸载走 `app.dispose()`。为什么不再有「逐行挂」的第二套内核：它与 `bootstrapApplication` 里的装配重复，
 // 而且总会新起一个根 ctx，与「复用同一个 ctx」的用法冲突。
 import { mountSessionModeApp } from "./support/mount-app.ts";
+import { agentScopeOf } from "../agent-scope.ts";
+import { installPtcSection } from "./support/fake-ptc-root.ts";
 
 // 一个模式定义：只有收口要的那几项（两份名单、`instructions` / `runtimeContext`）在用例里写出来。
 // 源形状允许省略字段，本仓的 `ModeConfig` 是归一化之后的形状：这里按实现的默认补齐（spec 只提供输入）。
@@ -75,10 +77,28 @@ interface ChannelCall {
   readonly value: unknown;
 }
 
-function fixtureTool(toolName: string) {
+// 共享 section 的工具（组内 > 1 件）是**按需组**：默认不进目录，`describe_tool({ group })` 取签名才放行。
+// 组 key 就是 section 名去掉 `tool:` 前缀。
+const ON_DEMAND_SECTIONS: Readonly<Record<string, string>> = {
+  web_search: "tool:web_search",
+  web_fetch: "tool:web_search",
+  send_message: "tool:subagent",
+  list_agents: "tool:subagent",
+};
+
+function fixtureTool(toolName: string, section = ON_DEMAND_SECTIONS[toolName]) {
   return defineTool({
     name: toolName,
     description: `上游对 ${toolName} 的说明。`,
+    ...(section === undefined
+      ? {}
+      : {
+          guidance: {
+            section,
+            order: section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_WEB_SEARCH" as const),
+            text: `上游对 ${toolName} 的用法说明。`,
+          },
+        }),
     parameters: {},
     output: {
       schema: { type: "string" },
@@ -129,6 +149,8 @@ interface MountOptions {
   readonly tools?: readonly string[];
   // `false` 时先不装模式行（用来建一个"没收过口"的会话：行在它之后才激活）。
   readonly withModes?: boolean;
+  // 装不装 PTC 根（判据 section `tools:ptc-only`）：PTC 规则只在 PTC 下生效，夹具默认装。
+  readonly ptc?: boolean;
 }
 
 async function mount(options: MountOptions = {}) {
@@ -189,12 +211,16 @@ async function mount(options: MountOptions = {}) {
   );
   await mountSnapshot(ctx, "Current DSH file policy: workspace-write.");
 
-  const agent = async (id: string): Promise<Agent> =>
-    (
+  const agent = async (id: string): Promise<Agent> => {
+    const created = (
       await ctx.agents.create({
         sessionId: SessionId(`session-mode-scope-${id}-${String(Math.random())}`),
       })
     ).agent;
+    // 只写判据 section（不装根注册表）：收口按它判 PTC，工具仍可直接调（见 fake-ptc-root）。
+    if (options.ptc !== false) installPtcSection(agentScopeOf(created));
+    return created;
+  };
 
   return {
     ctx,
@@ -269,16 +295,55 @@ describe("按需组（describe 即放行）", () => {
     apply(ctx, session, "nothing");
     await ctx.systemPrompt.assemble(assembleContextFor(session));
 
-    // swarm 是 `injection: "on-demand"` 的组：没取过就既不进目录、也调不到。
+    // 常驻组（单工具组）不走放行：没 describe 过就在目录里。
+    expect(await visibleTools(ctx, session)).toContain("ask_user_question");
+    // `subagent` 是共享 section 的按需组：没取过就既不进目录、也调不到。
     expect(await visibleTools(ctx, session)).not.toContain("send_message");
     expect((await callTool(ctx, session, "send_message", "call-send-before")).error).toBeDefined();
 
     expect(
-      (await callTool(ctx, session, "describe_tool", "call-describe", { group: "swarm" })).error,
+      (await callTool(ctx, session, "describe_tool", "call-describe", { group: "subagent" })).error,
     ).toBeUndefined();
 
     expect(await visibleTools(ctx, session)).toContain("send_message");
     expect((await callTool(ctx, session, "send_message", "call-send-after")).error).toBeUndefined();
+  });
+
+  test("非 PTC：整套 PTC 规则不生效（按需组不挡工具、describe_tool 不注册）", async () => {
+    const { ctx, agent } = await mount({ ptc: false });
+    const session = await agent("nothing");
+    apply(ctx, session, "nothing");
+    await ctx.systemPrompt.assemble(assembleContextFor(session));
+
+    // 按需组不挡工具：`send_message`（`subagent` 组）直接可见、可调。
+    expect(await visibleTools(ctx, session)).toContain("send_message");
+    expect((await callTool(ctx, session, "send_message", "call-nonptc")).error).toBeUndefined();
+    // `describe_tool` 不注册（PTC 程序里的发现面）。
+    expect(
+      (await callTool(ctx, session, "describe_tool", "call-nonptc-describe")).error,
+    ).toBeDefined();
+  });
+
+  test("点名按需组工具的说明段不进提示词（没 describe 放行前），放行后才来", async () => {
+    const { ctx, agent } = await mount({
+      tools: ["ask_user_question", "list_mcp_resources", "read_mcp_resource"],
+    });
+    // 上游 `mcp-resource-servers` 的形状：段文本点名 MCP 资源工具（归按需组 `mcp`）。
+    await mountSection(ctx, "mcp-resource-servers", "Use list_mcp_resources or read_mcp_resource.");
+    // 点名常驻工具的段不受影响（不误伤）。
+    await mountSection(ctx, "ask:howto", "Use ask_user_question.");
+    const session = await agent("nothing");
+    apply(ctx, session, "nothing");
+    await ctx.systemPrompt.assemble(assembleContextFor(session));
+
+    const before = await sectionNames(ctx, session);
+    expect(before).not.toContain("mcp-resource-servers");
+    expect(before).toContain("ask:howto");
+
+    expect(
+      (await callTool(ctx, session, "describe_tool", "call-describe-mcp", { group: "mcp" })).error,
+    ).toBeUndefined();
+    expect(await sectionNames(ctx, session)).toContain("mcp-resource-servers");
   });
 });
 
@@ -507,6 +572,7 @@ describe("收口的归属：行重挂之后重装不撞名", () => {
     const { agent: session } = await first.agents.create({
       sessionId: SessionId(`session-mode-reload-${String(Math.random())}`),
     });
+    installPtcSection(agentScopeOf(session));
     apply(first, session, "narrow");
     await first.systemPrompt.assemble(assembleContextFor(session));
     expect(first.tools.getAll(session).map((tool) => tool.name)).toContain("describe_tool");
@@ -519,6 +585,7 @@ describe("收口的归属：行重挂之后重装不撞名", () => {
     const { agent: resumed } = await second.agents.create({
       sessionId: SessionId(`session-mode-reload-${String(Math.random())}`),
     });
+    installPtcSection(agentScopeOf(resumed));
     expect(() => {
       apply(second, resumed, "narrow");
     }).not.toThrow();

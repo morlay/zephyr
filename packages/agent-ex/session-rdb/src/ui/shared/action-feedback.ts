@@ -8,12 +8,16 @@ export interface ActionFeedback {
   readonly notice: string | null;
   readonly failure: string | null;
   readonly busy: boolean;
+  /** 每落一次提示 / 失败自增（顶部横幅的 key：同文本重提要重启计时）。 */
+  readonly seq: number;
   // 发起一个动作；`onSettled` 成败都跑（收弹窗），`onSuccess` 只成功后跑（重拉列表、移焦点）。
   run: (action: Promise<unknown>, options?: RunOptions) => void;
   // 不发起动作的成功提示（动作结果要参与文案时用）。
   notify: (message: string) => void;
   // 不发请求的拒绝：本地校验失败也走同一条失败通道，用户看到的与宿主拒绝一样。
   reject: (reason: string) => void;
+  // 清掉当前的提示 / 失败（横幅淡出完成时用）。
+  dismiss: () => void;
 }
 
 export interface RunOptions {
@@ -29,16 +33,34 @@ export function useActionFeedback(describeFailure: (error: unknown) => string): 
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [seq, setSeq] = useState(0);
 
-  const notify = useCallback((message: string) => {
-    setFailure(null);
-    setNotice(message);
+  const bump = useCallback(() => {
+    setSeq((previous) => previous + 1);
   }, []);
 
-  const reject = useCallback((reason: string) => {
+  const dismiss = useCallback(() => {
     setNotice(null);
-    setFailure(reason);
+    setFailure(null);
   }, []);
+
+  const notify = useCallback(
+    (message: string) => {
+      setFailure(null);
+      setNotice(message);
+      bump();
+    },
+    [bump],
+  );
+
+  const reject = useCallback(
+    (reason: string) => {
+      setNotice(null);
+      setFailure(reason);
+      bump();
+    },
+    [bump],
+  );
 
   const run = useCallback(
     (action: Promise<unknown>, options: RunOptions = {}) => {
@@ -48,18 +70,22 @@ export function useActionFeedback(describeFailure: (error: unknown) => string): 
       void (async () => {
         try {
           await action;
-          if (options.success !== undefined) setNotice(options.success);
+          if (options.success !== undefined) {
+            setNotice(options.success);
+            bump();
+          }
           options.onSuccess?.();
         } catch (error: unknown) {
           setFailure(describeFailure(error));
+          bump();
         } finally {
           setBusy(false);
           options.onSettled?.();
         }
       })();
     },
-    [describeFailure],
+    [describeFailure, bump],
   );
 
-  return { notice, failure, busy, run, notify, reject };
+  return { notice, failure, busy, seq, run, notify, reject, dismiss };
 }

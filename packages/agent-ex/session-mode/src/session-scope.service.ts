@@ -3,8 +3,8 @@
 // `apply` 落到这个 agent 身上四件事：工具面（`agent.ctx.tools.restrict`）、`tool:<工具名>` 说明 section、
 // 执行层 guard（技能面），以及官方几条注入面（行级的 `agent/pre-step` 上按 agent 查表丢）。
 // PTC 出现时（装配里有 PTC 执行器的专属 section）再把 `tools:sdk` 换成稳定骨架——判据是运行时事实。
-import type { Agent } from "@morlay/dsh-agent/contract";
-import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
+import type { Agent, ToolDefinition } from "@morlay/dsh-agent/contract";
+import { ToolRegistrations } from "@morlay/dsh-agent/contract";
 import type { MessageSource, UserMessage } from "@morlay/dsh-agent/contract";
 import { Skills } from "@morlay/dsh-skill/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
@@ -21,22 +21,33 @@ import {
   type PreStepDecision,
   sourceKindOf,
 } from "./events.ts";
-import { groupDescriptorOf } from "./guidance/groups.ts";
-import { groupRef, refGroup } from "@morlay/session-mode/contract";
+import { groupRef } from "@morlay/session-mode/contract";
 import {
   PTC_ONLY_SECTION,
-  groupTools,
+  deniedByList,
+  groupLookupOf,
+  groupsOf,
   isProtectedTool,
-  toolGroupOf,
 } from "./guidance/tool-groups.ts";
 import { perAgentAccount } from "./per-agent.ts";
 import { agentScopeOf, type AgentScope } from "./agent-scope.ts";
-import { projectToolSchema } from "@morlay/dsh-agent";
-import { describeToolDefinition, type DescribeEntry } from "./ptc-describe.ts";
+import {
+  allDefinitionsOf,
+  describeEntryOf,
+  describeToolDefinition,
+  type DescribeEntry,
+} from "./ptc-describe.ts";
 import { ptcSections } from "./ptc-sdk.ts";
 
 // 单个工具的说明 section 名前缀：`tool:<工具名>`（`tools:` 那类是聚合块，不归收口管）。
 const TOOL_SECTION_PREFIX = "tool:";
+
+// 一段说明文本是不是提到了某个工具名（按词边界：`read` 不命中 `read_mcp_resource` / `already`）。
+function mentionsTool(text: string, name: string): boolean {
+  if (!text.includes(name)) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  return new RegExp(`(?<![A-Za-z0-9_-])${escaped}(?![A-Za-z0-9_-])`, "u").test(text);
+}
 
 // 归"动态快照"的两条平台说明 section（实现检出路径、Web GUI 朝向）。
 const RUNTIME_SECTIONS: ReadonlySet<string> = new Set(["harness:source", "app:web-surface"]);
@@ -65,10 +76,22 @@ function gateOfNames(allow: readonly string[], deny: readonly string[]): NameGat
 }
 
 // 判定一个名字：`undefined` = 放行，否则是被拒的原因（黑名单先判，于是 deny 优先）。
-function denialOf(gate: NameGate, name: string): Denial | undefined {
-  if (gate.deny.has(name)) return "denylisted";
+// `group` 给出这个工具所属的组 key：名单里的组引用（`group:<key>` / `mcp:<server>`）按它命中。
+function denialOf(gate: NameGate, name: string, group?: string): Denial | undefined {
+  if (deniedByList([...gate.deny], name, group)) return "denylisted";
   if (gate.allow !== undefined && !gate.allow.has(name)) return "not-allowlisted";
   return undefined;
+}
+
+// 按需组：组引用（`group:<key>` / `mcp:<server>`）→ 组内工具名（注册顺序）。
+// 只有组内工具数 > 1 或 MCP 的组是按需组；单工具组是常驻组（签名进常驻签名块）。
+function onDemandGroupsOf(definitions: readonly ToolDefinition[]): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const group of groupsOf(definitions).values()) {
+    if (group.demand !== "on-demand") continue;
+    groups.set(groupRef(group.key), group.tools.map((tool) => tool.name));
+  }
+  return groups;
 }
 
 // 技能目录正文里的条目行：`- \`<技能名>\`: <说明>`（官方 `tool-skill` 的渲染形状）。
@@ -131,10 +154,19 @@ function skillNameOf(arguments_: unknown): string | undefined {
   return typeof name === "string" && name.length > 0 ? name : undefined;
 }
 
+// `describe_tool` 的注册句柄：非 PTC 时注销，判出 PTC 时再装上（只装一次）。
+interface DescribeRegistration {
+  dispose: (() => void) | undefined;
+}
+
 // 一个 agent 当前装着的那一份（行级订阅按它查表）。
 interface Applied {
   // 装配期过滤用的名单：按需组放行之后要跟着重算，所以不是只读。
   gate: NameGate | undefined;
+  // 这个会话是不是在 PTC 下（`undefined` = 还没判定）：整套 PTC 规则只在 PTC 时生效。
+  ptc: boolean | undefined;
+  // `describe_tool` 的注册（非 PTC 时不注册）。
+  readonly describe: DescribeRegistration;
   // 模式给的那份名单（不含按需组叠加）：放行一组时用它重算 `gate`。
   readonly baseGate: NameGate | undefined;
   readonly skillGate: NameGate | undefined;
@@ -155,8 +187,13 @@ interface ToolFace {
   known: readonly string[];
   // 与 `known` 同一份事实的另一个投影（面板目录）：同一时刻一起并，`catalogOf` 直接交它。
   catalog: readonly ScopedToolEntry[];
+  // 全量注册项（**只增**）：apply 那一刻的全量 + 晚注册并入的定义；前缀归并要按全量重算分组。
+  definitions: readonly ToolDefinition[];
+  // 工具名 → 所属组 key（`guidance.section` + 同前缀归并；晚注册后重算）。
+  groupOf: ReadonlyMap<string, string>;
   readonly baseDeny: ReadonlySet<string>;
-  readonly groups: ReadonlyMap<string, readonly string[]>;
+  // 未放行的按需组（组引用 → 工具名）：晚注册后重算（新前缀组会变成按需组）。
+  groups: ReadonlyMap<string, readonly string[]>;
   disposeRestriction?: (() => void) | undefined;
 }
 
@@ -165,8 +202,6 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
   readonly assemble$ = new SystemPromptAssemble();
 
   readonly preStep$ = new AgentPreStep();
-
-  private readonly tools = inject(Tools);
 
   // 注册项的表（不是根注册表的条目）：PTC 根下 `getAll()` 只有 `run_code`，枚举注册项只能读这一行。
   private readonly registrations = inject(ToolRegistrations);
@@ -186,23 +221,27 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
   onInit(ctx: Context): void {
     this.row = ctx;
     // 装配期过滤：只认已经 `apply` 过的会话（没装模式那层的部署一律放行）。
-    this.assemble$.onWaterfall(async (assembly, context, next) => {
+    this.assemble$.onWaterfall(async (_assembly, context, next) => {
       const agent = context.agent;
       const applied = agent === undefined ? undefined : this.applied.get(agent);
       if (agent === undefined || applied === undefined) return next();
-      // PTC 的判据是**运行时事实**：这一刻选中的执行器是 PTC 执行器。
-      // 它的信号是它注册的专属 section（`tools:ptc-only`，只有它写这一条），模式配置说了不算。
-      //
+      const result = await next();
+      // PTC 的判据是**运行时事实**：渲染后 `tools:ptc-only` 有正文才算 PTC（PTC 根 `declaredBy` 这一步）。
       // 为什么不用「可见工具里有 `run_code`」判：上游把 `run_code` 列为保留名（`tools` 的 `register` 与
       // `restrict` 都对它抛错），本包再把 `run_code` / `describe_tool` 列进 PROTECTED_TOOLS 从 deny 集里摘掉
       // ——它永远收不掉，两种判据不会分叉；而 section 是「执行器在场」的**唯一**可靠信号
       // （PTC 的 transport 是执行器私有实例，不进注册表）。
-      // 骨架正文仍按可见工具现算（下一行的 `visibleTools`），所以正文跟着真实目录走。
-      const ptc = assembly.sections.some((section) => section.name === PTC_ONLY_SECTION);
-      const result = await next();
-      const sections = result.sections.filter((section) => this.keepSection(section.name, applied));
+      // 判据：渲染后的 sections 里有 `tools:ptc-only`（PTC 根在场时它注册这条，退场是 `retire`）。
+      const ptc = result.sections.some(
+        (section) => section.name === PTC_ONLY_SECTION && section.retire !== true,
+      );
+      // 判定落到收口上：非 PTC 时整套 PTC 规则（按需组 / describe_tool / 说明段）不生效。
+      this.syncPtc(agent, applied, ptc);
+      const sections = result.sections.filter((section) => this.keepSection(section, applied, ptc));
       if (!ptc) return { ...result, sections };
-      return { ...result, sections: [...ptcSections(sections, this.visibleTools(agent))] };
+      // 按需组的 `tool:*` section 不进 system（它们随 `describe_tool({ group })` 返回）；
+      // 不可见的 section 已由上面的 `keepSection` 滤掉。全量注册项决定哪一组是按需组。
+      return { ...result, sections: [...ptcSections(sections, this.registrations.getAll())] };
     });
   }
 
@@ -227,18 +266,27 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     // `refreshFace` 在 pre-step 上并入（只增不减）。
     const definitions = this.registrations.getAll(agent);
     const known = definitions.map((tool) => tool.name);
+    const groupOf = groupLookupOf(definitions);
     const catalog: readonly ScopedToolEntry[] = definitions.map((tool) => ({
       name: tool.name,
       description: tool.description ?? "",
+      group: groupOf.get(tool.name),
     }));
     // 按需组默认不可见：设了白名单的模式不做按需（那些模式的意图本来就是"只留这几件"）。
     const groups =
       gate === undefined || gate.allow === undefined
-        ? groupTools(known)
+        ? onDemandGroupsOf(definitions)
         : new Map<string, string[]>();
     const activated = this.activatedGroups.get(agent) ?? new Set<string>();
     this.activatedGroups.set(agent, activated);
-    const face: ToolFace = { known, catalog, baseDeny: new Set(definition.denyTools), groups };
+    const face: ToolFace = {
+      known,
+      catalog,
+      definitions,
+      groupOf,
+      baseDeny: new Set(definition.denyTools),
+      groups,
+    };
     this.faces.set(agent, face);
     // 收窄句柄也记在这条账上：换模式 / 行重挂时旧的那份必须被抬起来，否则第二次 `apply` 读到的是
     // **已被上一次收窄过的** `definitions(agent)`，白名单里的名字会凭空消失（上一份 deny 永远留着）。
@@ -246,24 +294,13 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
       face.disposeRestriction?.();
       face.disposeRestriction = undefined;
     });
-    // `describe_tool` 常驻：PTC 程序里随时取某一组的 d.ts。
-    //
-    // 注册无条件（不判 PTC 是否生效）：非 PTC 装配下模型看不到它（模型面由执行器的 `describe()` 决定），
-    // 而白名单模式要能点名「允许」它——判据与源包一致。
-    account.add(
-      scope.tools.register(
-        describeToolDefinition({
-          entries: () => this.describeEntriesOf(agent),
-          sectionOf: (name) => this.sectionTextOf(agent, name),
-          // 组正文按**这个会话此刻可见的工具**过滤：组里写了没装的行（上游已改名/已移除的工具）不注入。
-          groupOf: (key) =>
-            groupDescriptorOf(key, (tool) => this.tools.get(tool, agent) !== undefined),
-          onDescribe: (group) => {
-            this.activateGroup(agent, group);
-          },
-        }),
-      ),
-    );
+    // `describe_tool`：PTC 程序里随时取某一组的 d.ts（非 PTC 时由 `syncPtc` 注销——整套 PTC 规则不生效）。
+    const describe: DescribeRegistration = { dispose: undefined };
+    account.add(() => {
+      describe.dispose?.();
+      describe.dispose = undefined;
+    });
+    this.installDescribe(agent, scope, describe);
     this.restrict(scope, gate, face, activated);
     if (skillGate !== undefined) {
       account.add(
@@ -304,6 +341,9 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     // `restrict` 那一侧按同一份 `face.groups` 判，两处同源。
     this.applied.set(agent, {
       gate: this.gateWithOnDemand(gate, face, activated),
+      // 初值 `undefined`（还没判）：首次 `assemble$` 按运行时事实（`tools:ptc-only` section）修正。
+      ptc: undefined,
+      describe,
       baseGate: gate,
       skillGate,
       definition,
@@ -330,18 +370,12 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
 
   // `describe_tool` 要的那个快照：每条工具的 name / description / 参数与输出 schema。
   //
-  // 读**收窄前**的全集（`definitions()`，不是 `definitions(agent)`）：按需组的工具默认不在目录里、
-  // 被收口挡住，而 describe 正是模型发现它们的手段——判据与源包一致（收口是执行面，describe 是发现面）。
+  // 读**收窄前**的全集（unscoped ∪ 该 agent 可见层）：按需组的工具默认不在目录里、被收口挡住，
+  // 而 describe 正是模型发现它们的手段——判据与源包一致（收口是执行面，describe 是发现面）；
+  // agent scope 注册的 MCP 工具也在这份并集里，清单才列得出它那个 server 组。
   // 每次调用现算（不缓存）：工具集随按需组与晚注册变化，缓存会把新组的签名漏掉。
-  private describeEntriesOf(_agent: Agent): readonly DescribeEntry[] {
-    return this.registrations.getAll().map((tool) => ({
-      name: tool.name,
-      description: tool.description ?? "",
-      // `definition.parameters` 是 schemastery 形状；`projectToolSchema` 给出 JSON Schema，
-      // 才能转成真实的 TS 参数类型（而不是 `JsonValue`）。
-      parametersSchema: projectToolSchema(tool, false).parameters,
-      outputSchema: tool.output?.schema,
-    }));
+  private describeEntriesOf(agent: Agent): readonly DescribeEntry[] {
+    return allDefinitionsOf(this.registrations, agent).map(describeEntryOf);
   }
 
   // 某个工具的说明 section 正文（`tool:<name>`）：随 describe 一起返回，不占 system。
@@ -355,7 +389,11 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     if (applied === undefined) return [];
     const names = this.registrations.getAll(agent).map((tool) => tool.name);
     const gate = applied.gate;
-    return gate === undefined ? names : names.filter((tool) => denialOf(gate, tool) === undefined);
+    return gate === undefined
+      ? names
+      : names.filter(
+          (tool) => denialOf(gate, tool, applied.face.groupOf.get(tool)) === undefined,
+        );
   }
 
   catalogOf(agent: Agent): readonly ScopedToolEntry[] {
@@ -372,15 +410,13 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     return rows.map((row) => ({ name: row.name, description: row.description }));
   }
 
-  // 这个会话的程序能绑到的工具名：注册项在这一层的可见集（收窄之后），不含根注册表的选择。
-  // 上游 0.2.3-alpha.3 起装配上下文不再带 `toolSet`，而 PTC 根 `getAll()` 只有 `run_code` 一条，
-  // 所以这里读注册项表——它正是 PTC 程序绑定的来源。
-  private visibleTools(agent: Agent): string[] {
-    return this.registrations.getAll(agent).map((tool) => tool.name);
-  }
-
   // 一条 section 要不要留在提示词里。
-  private keepSection(name: string, applied: Applied): boolean {
+  private keepSection(
+    section: { readonly name: string; readonly text?: string | undefined },
+    applied: Applied,
+    ptc: boolean,
+  ): boolean {
+    const { name } = section;
     if (!applied.definition.runtimeContext && RUNTIME_SECTIONS.has(name)) return false;
     if (
       applied.definition.dropSections.some((pattern) =>
@@ -389,20 +425,78 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     ) {
       return false;
     }
+    // 下面这些（`tool:*` 过滤、`mcp:` 段、说明段跟随工具可见性）是 PTC 的规则：非 PTC 时上游按可见性自己处理。
+    if (!ptc) return true;
     const gate = applied.gate;
     if (gate === undefined) return true;
     // 工具自己的说明 section 与工具目录同源。
     if (name.startsWith(TOOL_SECTION_PREFIX)) {
-      return denialOf(gate, name.slice(TOOL_SECTION_PREFIX.length)) === undefined;
+      const tool = name.slice(TOOL_SECTION_PREFIX.length);
+      return denialOf(gate, tool, applied.face.groupOf.get(tool)) === undefined;
     }
     // MCP server 的指令是一条 `mcp:<server>` section：整组工具都不可见时它也不该留着。
     if (name.startsWith("mcp:")) {
       const server = name.slice("mcp:".length);
       return applied.face.known.some(
-        (tool) => tool.startsWith(`mcp__${server}__`) && denialOf(gate, tool) === undefined,
+        (tool) =>
+          tool.startsWith(`mcp__${server}__`) &&
+          denialOf(gate, tool, applied.face.groupOf.get(tool)) === undefined,
       );
     }
+    // 说明段跟着它的工具走：段文本点名的已注册工具一个可见的都没有（例如按需组还没 describe 放行）时，
+    // 这一节不进提示词——否则提示词让模型用调不到的工具（`mcp-resource-servers` 在没 describe `mcp:*` 前）。
+    const named = applied.face.known.filter((tool) => mentionsTool(section.text ?? "", tool));
+    if (
+      named.length > 0 &&
+      named.every((tool) => denialOf(gate, tool, applied.face.groupOf.get(tool)) !== undefined)
+    ) {
+      return false;
+    }
     return true;
+  }
+
+  // 这个会话是不是 PTC（按需组 / 签名块 / 说明段这些 PTC 规则是否生效）。
+  ptcOf(agent: Agent): boolean {
+    return this.applied.get(agent)?.ptc ?? false;
+  }
+
+  // PTC 判据变了才动收口：非 PTC 时按需组不挡工具、`describe_tool` 注销（整套 PTC 规则不生效）；
+  // 判出 PTC 时把按需组与 `describe_tool` 装上。
+  private syncPtc(agent: Agent, applied: Applied, ptc: boolean): void {
+    if (applied.ptc === ptc) return;
+    applied.ptc = ptc;
+    const face = this.faces.get(agent);
+    if (face === undefined) return;
+    const activated = this.activatedGroups.get(agent) ?? new Set<string>();
+    if (!ptc) {
+      face.groups = new Map();
+      applied.gate = applied.baseGate;
+      applied.describe.dispose?.();
+      applied.describe.dispose = undefined;
+      this.restrict(applied.scope, applied.baseGate, face, activated);
+      return;
+    }
+    face.groups =
+      applied.baseGate?.allow === undefined
+        ? onDemandGroupsOf(face.definitions)
+        : new Map<string, string[]>();
+    applied.gate = this.gateWithOnDemand(applied.baseGate, face, activated);
+    this.installDescribe(agent, applied.scope, applied.describe);
+    this.restrict(applied.scope, applied.baseGate, face, activated);
+  }
+
+  // 注册 `describe_tool`（只装一次）。
+  private installDescribe(agent: Agent, scope: AgentScope, describe: DescribeRegistration): void {
+    if (describe.dispose !== undefined) return;
+    describe.dispose = scope.tools.register(
+      describeToolDefinition({
+        entries: () => this.describeEntriesOf(agent),
+        sectionOf: (name) => this.sectionTextOf(agent, name),
+        onDescribe: (group) => {
+          this.activateGroup(agent, group);
+        },
+      }),
+    );
   }
 
   // `describe_tool` 取到某一组就把它放行：按需组默认被 `gateWithOnDemand` 挡在目录外，
@@ -440,10 +534,18 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     const added = this.registrations.getAll(agent).filter((tool) => !seen.has(tool.name));
     if (added.length === 0) return;
     face.known = [...face.known, ...added.map((tool) => tool.name)];
-    face.catalog = [
-      ...face.catalog,
-      ...added.map((tool) => ({ name: tool.name, description: tool.description ?? "" })),
-    ];
+    // 前缀归并要看同前缀的工具数：晚注册之后按全量重算分组与按需组（白名单模式不做按需）。
+    face.definitions = [...face.definitions, ...added];
+    face.groupOf = groupLookupOf(face.definitions);
+    face.groups =
+      applied.ptc === true && applied.baseGate?.allow === undefined
+        ? onDemandGroupsOf(face.definitions)
+        : new Map<string, string[]>();
+    face.catalog = face.definitions.map((tool) => ({
+      name: tool.name,
+      description: tool.description ?? "",
+      group: face.groupOf.get(tool.name),
+    }));
     this.restrict(applied.scope, applied.baseGate, face, activated);
   }
 
@@ -461,13 +563,10 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     face.disposeRestriction?.();
     face.disposeRestriction = undefined;
     const denied = new Set<string>();
-    for (const ref of face.baseDeny) {
-      if (ref.startsWith("group:") || ref.startsWith("mcp:")) {
-        const group = refGroup(ref);
-        for (const tool of face.known) if (toolGroupOf(tool) === group) denied.add(tool);
-      } else {
-        denied.add(ref);
-      }
+    // 具体工具名与组引用（`group:<key>` / `mcp:<server>`）都按工具所属的组判。
+    const baseDeny = [...face.baseDeny];
+    for (const tool of face.known) {
+      if (deniedByList(baseDeny, tool, face.groupOf.get(tool))) denied.add(tool);
     }
     for (const [group, tools] of face.groups) {
       if (activated.has(group)) continue;

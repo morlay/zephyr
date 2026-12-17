@@ -5,7 +5,7 @@
 import { render } from "@testing-library/react";
 import type { ChatNodeViewProps } from "@morlay/dsh-conversation/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
-import { UserActionsView } from "../../ui/session-editor/user-actions.view.tsx";
+import { UserMessageAction } from "../../ui/session-editor/user-actions.view.tsx";
 import type { SessionEditorFace } from "../../ui/session-editor/session-editor.face.ts";
 
 /** 一条消息节点：就是注册面给的那份 keyed 形状（`conversation.chat.node` 的 `user`）。 */
@@ -124,16 +124,24 @@ export function renderUserMessage(options: {
   readonly node: MessageNode;
   readonly face: SessionEditorFace;
 }): { unmount(): void } {
-  // 动作行只读「消息身份 + 编辑动作面」（见 `user-actions.view.tsx` 的 `Props`）：内容与渲染都归上游。
+  // 动作行只读「消息身份 + 编辑动作面 + 文案座」（见 `user-actions.view.tsx` 的 `UserMessageActionProps`）：
+  // 编辑与重试是两条动作（list 位置的一条注册 = 一个动作），这里按同一格里的两条一起渲染。
+  const messageId = String(options.node.data.messageId ?? "");
   const view = render(
-    <UserActionsView
-      messageId={String(options.node.data.messageId ?? "")}
-      recall={options.face.recall}
-      retry={options.face.retry}
-      lastFailure={options.face.lastFailure}
-      lastNotice={options.face.lastNotice}
-      editorT={options.face.editorT}
-    />,
+    <>
+      <UserMessageAction
+        messageId={messageId}
+        face={options.face}
+        mode="edit"
+        t={options.face.editorT}
+      />
+      <UserMessageAction
+        messageId={messageId}
+        face={options.face}
+        mode="retry"
+        t={options.face.editorT}
+      />
+    </>,
   );
   return { unmount: () => view.unmount() };
 }

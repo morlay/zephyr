@@ -9,3 +9,16 @@ export function groupRef(group: string): string {
 export function refGroup(ref: string): string {
   return ref.startsWith("group:") ? ref.slice("group:".length) : ref;
 }
+
+// MCP 的组（`mcp` 与 `mcp:<server>`）：清单里合并成一行 `mcp:*`，排序里永远在最后。
+export function isMcpToolGroup(group: string): boolean {
+  return group === "mcp" || group.startsWith("mcp:");
+}
+
+// 组的排序：普通组按 key 的 A-Z（`base` 正好在最前），MCP 组永远在最后。
+export function compareGroupKeys(left: string, right: string): number {
+  const leftMcp = isMcpToolGroup(left);
+  const rightMcp = isMcpToolGroup(right);
+  if (leftMcp !== rightMcp) return leftMcp ? 1 : -1;
+  return left < right ? -1 : left > right ? 1 : 0;
+}

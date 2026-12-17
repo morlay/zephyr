@@ -10,9 +10,9 @@ import { SessionProjections, Sessions } from "@morlay/dsh-session/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { AppEnv } from "@morlay/zephyr-app";
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
-import { SessionMode } from "@morlay/session-mode/contract";
+import { compareGroupKeys, LanguageReminder, SessionMode } from "@morlay/session-mode/contract";
 import { SessionScope } from "@morlay/session-mode/contract";
-import type { ModeConfig } from "@morlay/session-mode/contract";
+import type { ModeConfig, SessionModeSwitchPatch } from "@morlay/session-mode/contract";
 import {
   POLICY_DESCRIPTIONS,
   POLICY_NAMES,
@@ -27,7 +27,7 @@ import {
 } from "@morlay/session-mode/contract";
 import { FsEvents } from "@morlay/dsh-fs/contract";
 import { AgentCreated } from "./events.ts";
-import { deniedByList, toolGroupLabel, toolGroupOf } from "./guidance/tool-groups.ts";
+import { deniedByList, groupLabelOf, groupOfName } from "./guidance/tool-groups.ts";
 
 import { DEFAULT_MODE, MODE_SOURCES, NOOP_MODE_ID } from "./mode-sources.ts";
 import { configProblem, normalizeMode, policyInForce, type ModeInput } from "./modes.ts";
@@ -54,6 +54,8 @@ export interface SessionModeProviderConfig {
   readonly models?: Readonly<Record<string, unknown>>;
   // 本部署唯一的 agent preset id：不再向官方 roster 询问（本部署只装它那一份行清单）。
   readonly preset?: string;
+  // 语言提醒的部署级默认（模式字段可覆盖）；默认开。
+  readonly languageReminder?: boolean;
 }
 
 // 本部署唯一的 agent preset id 的缺省值。
@@ -63,16 +65,27 @@ function configWithDefaults(input: SessionModeProviderConfig): Required<SessionM
   const configured = input.modes ?? {};
   const models = input.models ?? {};
   const preset = input.preset ?? DEFAULT_PRESET;
+  const languageReminder = input.languageReminder ?? true;
   if (Object.keys(configured).length === 0) {
     return {
       default: input.default ?? DEFAULT_MODE,
       modes: Object.fromEntries(MODE_SOURCES.map((source) => [source.id, source])),
       models,
       preset,
+      languageReminder,
     };
   }
-  return { default: input.default ?? DEFAULT_MODE, modes: configured, models, preset };
+  return {
+    default: input.default ?? DEFAULT_MODE,
+    modes: configured,
+    models,
+    preset,
+    languageReminder,
+  };
 }
+
+// 生效配置：可选字段已收口（`languageReminder` 总是布尔：模式覆盖/会话覆盖 ?? 部署默认）。
+type EffectiveModeConfig = ModeConfig & { readonly languageReminder: boolean };
 
 // 一个 agent 当前装着的那一份：模式变了就换一份，`dispose` 收干净它名下的注册。
 interface Installed {
@@ -90,6 +103,9 @@ export class SessionModeDefault extends SessionMode implements OnInit {
   private readonly registrations = inject(SessionProjections);
 
   private readonly scope = inject(SessionScope);
+
+  // 语言提醒那一行：`installFor` 把生效开关推给它（像 `ContextAssembler.setInstructions`）。
+  private readonly languageReminder = inject(LanguageReminder);
 
   //
   // 用户模式的落盘根：`AppEnv` 是**唯一**来源（部署值由装配面给，包内不读进程环境）。
@@ -346,7 +362,7 @@ export class SessionModeDefault extends SessionMode implements OnInit {
 
   async setSwitches(
     sessionId: SessionId,
-    patch: Readonly<Partial<Record<"instructions" | "skills" | "runtimeContext", boolean | null>>>,
+    patch: SessionModeSwitchPatch,
   ): Promise<SessionModeActiveState | undefined> {
     return this.setModePatch(sessionId, patch);
   }
@@ -482,13 +498,15 @@ export class SessionModeDefault extends SessionMode implements OnInit {
   }
 
   // 这个会话**实际生效**的模式定义：模式配置 + 会话覆盖（覆盖是字段级的，缺的字段跟模式默认）。
-  private effectiveOf(agent: Agent | undefined, modeId: string): ModeConfig {
+  private effectiveOf(agent: Agent | undefined, modeId: string): EffectiveModeConfig {
     const base = this.definition(modeId);
     const override = agent === undefined ? undefined : this.overrides.get(agent.session.id);
-    if (override === undefined) return structuredClone(base);
     // 字段级的覆盖：记录里没有的字段跟模式默认。`defaultModel` 是可省略字段，展开时是"没有"而不是 `undefined`，
     // 所以这里按 `ModeConfig` 收一次口——它只在内部当"完整的一份"用。
-    return { ...structuredClone(base), ...override };
+    const merged =
+      override === undefined ? structuredClone(base) : { ...structuredClone(base), ...override };
+    // 语言提醒的生效值在这里收口：模式覆盖（含会话覆盖）?? 部署默认。
+    return { ...merged, languageReminder: merged.languageReminder ?? this.config.languageReminder };
   }
 
   // 装配或换掉该 agent 的那一份（同一模式重复 applyTo 会重装一次，收口本身是幂等的）。
@@ -510,6 +528,8 @@ export class SessionModeDefault extends SessionMode implements OnInit {
       runtimeContext: mode.runtimeContext,
       dropSections: mode.dropSections,
     });
+    // 语言提醒的开关由生效值推给那一行（与 `setInstructions` 同一个接缝）。
+    this.languageReminder.setEnabled(agent, mode.languageReminder);
     this.installs.set(agent, { dispose: () => account.release() });
   }
 
@@ -609,15 +629,15 @@ export class SessionModeDefault extends SessionMode implements OnInit {
       allowKey: "allowTools" | "allowSkills" | "allowPolicies",
       denyKey: "denyTools" | "denySkills" | "denyPolicies",
     ): SessionModeDirectoryEntry => {
-      const fallback: SessionModeTriState | "default" = deniedByList(base[denyKey], id)
+      const fallback: SessionModeTriState | "default" = deniedByList(base[denyKey], id, group)
         ? "deny"
         : base[allowKey].length > 0
           ? base[allowKey].includes(id)
             ? "allow"
             : "deny"
           : "default";
-      const baseDeny = deniedByList(base[denyKey], id);
-      const effDeny = deniedByList(effective[denyKey], id);
+      const baseDeny = deniedByList(base[denyKey], id, group);
+      const effDeny = deniedByList(effective[denyKey], id, group);
       const override: SessionModeTriState | null =
         baseDeny !== effDeny
           ? effDeny
@@ -631,16 +651,36 @@ export class SessionModeDefault extends SessionMode implements OnInit {
       return {
         id,
         description,
-        ...(group === undefined ? {} : { group, groupLabel: toolGroupLabel(group) }),
+        ...(group === undefined ? {} : { group, groupLabel: groupLabelOf(group) }),
         fallback,
         override,
       };
     };
-    const tools = agent === undefined ? [] : this.scope.catalogOf(agent);
+    const listed = agent === undefined ? [] : [...this.scope.catalogOf(agent)];
+    const registered = new Set(listed.map((tool) => tool.name));
+    // 名单里点名、但当前没注册的名字也要进目录（面板把它们显示成「禁止 / 允许」而不是消失）：
+    // 组按名字规则归（手工表 / MCP / `base`），描述留空。
+    const named: { name: string; description: string; group: string }[] = [];
+    for (const name of [
+      ...base.allowTools,
+      ...base.denyTools,
+      ...effective.allowTools,
+      ...effective.denyTools,
+    ]) {
+      if (registered.has(name) || name.startsWith("group:") || name.startsWith("mcp:")) continue;
+      registered.add(name);
+      named.push({ name, description: "", group: groupOfName(name) });
+    }
+    // 目录里的工具按「组顺序（A-Z，MCP 最后）→ 工具名 A-Z」排：面板的组与组内条目顺序稳定，不随注册顺序变。
+    const tools = [...listed, ...named].toSorted(
+      (left, right) =>
+        compareGroupKeys(left.group ?? "", right.group ?? "") ||
+        (left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+    );
     const skills = agent === undefined ? [] : await this.scope.skillCatalog(agent);
     return {
       tools: tools.map((tool) =>
-        entry(tool.name, tool.description, toolGroupOf(tool.name), "allowTools", "denyTools"),
+        entry(tool.name, tool.description, tool.group, "allowTools", "denyTools"),
       ),
       skills: skills.map((skill) =>
         entry(skill.name, skill.description, undefined, "allowSkills", "denySkills"),

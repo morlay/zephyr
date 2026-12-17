@@ -1,12 +1,11 @@
-// 两种按步送达的条目，身份都写在 `source` 上（不扩上游 `MessageSourceMap`：source 只是随消息落账的普通对象）：
-//
-// - **通道**（降级 section）：`kind: "context-assembler"`，幂等键是 `id`（一条 section 一个 id）；
-// - **工具说明的常驻正文**：借上游已有的 `kind: "skill-invocation"` + `name`（与按需加载的技能同形态）。
+// 按步送达的条目，身份都写在 `source` 上（不扩上游 `MessageSourceMap`：source 只是随消息落账的普通对象）：
+// `kind: "context-assembler"` + `form: "instructions"` + `id`（幂等键）。通道的降级 section（`section:<名>`）、
+// 常驻签名块（`tool-signatures`）与语言提醒（`language-reminder`）共用这一套身份。
 //
 // **信封统一是裸的 `<system-reminder>`**（与上游一致：`agent-instructions/src/render.ts`、`cua/held-inputs.ts`
 // 都不往标签里写东西）。幂等键在 `source` 上，不在模型看到的文本里——信封只负责「这块是提醒」这一件事。
 //
-// 两者都是同一条 user 消息形态，所以「读哪一条」必须按来源分开，否则会互相顶掉。
+// 条目都是同一条 user 消息形态，所以「读哪一条」必须按 id 分开，否则会互相顶掉。
 import type { Agent } from "@morlay/dsh-agent/contract";
 import type { MessageSource } from "@morlay/dsh-agent/contract";
 import type { UserMessage } from "@morlay/dsh-agent/contract";
@@ -19,14 +18,14 @@ const REMINDER_CLOSE = "</system-reminder>";
 // 覆盖规则在系统提示词里声明一次，每条 reminder 只带 id 与正文。
 export const RULES_SECTION = "assembler:rules";
 
-// 通道自己的条目形状：降级出来的规则块，幂等键是 id。
+// 本包按步条目的来源形状：幂等键是 id。
 export interface PromptReminderSource {
   readonly kind: "context-assembler";
   readonly form: "instructions";
   readonly id?: string;
 }
 
-// 这条消息的通道幂等键：判据是 `id`（不是 kind——kind 只描述这条消息对外的身份）。
+// 这条消息的幂等键：判据是 `id`（不是 kind——kind 只描述这条消息对外的身份）。
 export function promptEntryIdOf(source: MessageSource): string | undefined {
   const record = source as { readonly kind?: unknown; readonly id?: unknown };
   if (record.kind !== "context-assembler") return undefined;
@@ -97,18 +96,3 @@ export function reminderMessage(key: string, text: string): UserMessage {
   return userMessageOf({ kind: "context-assembler", form: "instructions", id: key }, text);
 }
 
-// 工具说明的常驻正文：身份是上游 `skill-invocation` + `name`（幂等键），信封不带 id。
-export function latestConstantText(agent: Agent, name: string): string | undefined {
-  for (const message of agent.session.deriveMessages().toReversed()) {
-    if (message.role !== "user") continue;
-    const source = message.source as { readonly kind?: unknown; readonly name?: unknown };
-    if (source.kind !== "skill-invocation" || source.name !== name) continue;
-    const [block] = message.content;
-    return message.content.length === 1 && block?.type === "text" ? block.text : undefined;
-  }
-  return undefined;
-}
-
-export function constantMessage(name: string, text: string): UserMessage {
-  return userMessageOf({ kind: "skill-invocation", name, form: "instructions" }, text);
-}

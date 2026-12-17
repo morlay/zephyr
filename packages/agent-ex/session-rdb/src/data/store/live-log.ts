@@ -77,8 +77,11 @@ function resetDataCaches(data: LiveSessionDataLike): void {
 function resetSurfaceManager(surfaceManager: SurfaceManagerLike): void {
   const state = surfaceManager._state;
   state.nodes = [];
-  state.replaceGeneration = 0;
-  state.contentGeneration = 0;
+  // 两个 generation 是单调计数器，也是上游缓存失效的唯一判据：`Session.deriveMessages()` 的 `derived` /
+  // `derivedNodes` 记着上次见到的 `contentGeneration`，不等才重建。归零等于退回旧值——截断前是 0 的
+  // 普通会话因此不失效，`derivedNodes` 又大于截断后的 `nodes.length`，返回的仍是含被截掉消息的旧派生。
+  state.replaceGeneration += 1;
+  state.contentGeneration += 1;
   state.projectedMessages = new Map();
   state.projections = new Set();
   surfaceManager._lastProcessedSeq = surfaceManager.baseSeq - 1;

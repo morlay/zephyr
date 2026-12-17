@@ -41,4 +41,9 @@ describe("默认的 keep / suppress", () => {
     // 三者都是上游 system-prompt 定义的 section 名（persona 前缀 / 后缀 + 我们的覆盖规则声明）。
     for (const name of DEFAULT_KEEP) expect(name.length).toBeGreaterThan(0);
   });
+
+  test("不再改写上游提示词：没有 DEFAULT_REPLACE", async () => {
+    const defaults: Record<string, unknown> = await import("../defaults.ts");
+    expect("DEFAULT_REPLACE" in defaults).toBe(false);
+  });
 });

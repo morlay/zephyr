@@ -51,3 +51,18 @@
   flex: 0 0 auto;
   color: var(--dsw-alias-label-caption);
 }
+
+/* 窄 composer 行里座位的文字先让位（与上游 preset chip 同一档 620px）：图标与箭头留着，标签视觉隐藏但仍在
+   可访问性树里（不是 `display: none`，否则读屏也读不到）——行不换行、composer 高度不变。
+   容器是 composer 行（`InputBar` 的 `.row` 有 `container-type: inline-size`）；匿名查询避开 CSS Modules
+   按模块哈希的容器名。 */
+@container (max-width: 620px) {
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

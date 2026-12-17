@@ -36,13 +36,6 @@ export class AgentCreated extends EventEmitter<[{ readonly agent: Agent }]> {
   }
 }
 
-// 工具注册表变了（全局或某个会话的作用域）：汉化要跟着改新注册的那些定义。
-export class ToolsChanged extends EventEmitter {
-  constructor() {
-    super("tools/change");
-  }
-}
-
 // 一步装配系统提示词（瀑布）：监听者拿到 `next`。
 export class SystemPromptAssemble extends EventEmitter<
   [PromptPresentation, AssembleContext],

@@ -1,47 +1,42 @@
-// PTC 装配下模型面的唯一入口是 `run_code`：其余工具都要在程序里通过 `tools.<name>()` 调，
-// 而"有哪些工具、签名是什么"靠 `tools.describe_tool({ group })` 现取。
-//
-// 所以 `describe_tool` **必须由我们注册成真工具**——骨架里承诺了它，没注册的话模型在程序里
-// 调它会得到 `unknown tool`（真机上表现为"取不到签名，只能瞎猜参数"）。
+// `describe_tool` 的工具体：描述留空（正文随结果返回），不带 group 给按需组清单，带 group 给该组 d.ts 与上游原文。
+// 真实装配下的放行（`onDescribe` → 收窄重装）由 `scope.spec.ts` 覆盖。
 import { describe, expect, test } from "@morlay/session-mode/testing";
-import { describeTools, groupDescriptorOf, groupEntries } from "@morlay/session-mode";
+import { describeToolDefinition, describeTools, type DescribeEntry } from "@morlay/session-mode";
+
+const ENTRIES: readonly DescribeEntry[] = [
+  { name: "read", description: "读文件", guidance: { section: "tool:fs" } },
+  { name: "write", description: "写文件", guidance: { section: "tool:fs" } },
+  { name: "send_message", description: "发消息", guidance: { section: "tool:subagent" } },
+  { name: "delegate", description: "子代理", guidance: { section: "tool:subagent" } },
+];
 
 describe("describe_tool 的契约", () => {
-  test("按组归并（MCP 一个 server 一组）", () => {
-    const groups = groupEntries([
-      { name: "read", description: "读文件" },
-      { name: "bash", description: "执行命令" },
-      { name: "mcp__agent-browser__open", description: "开网页" },
-    ]);
-    expect([...groups.keys()].sort()).toEqual(["fs", "mcp:agent-browser", "shell"]);
+  test("描述留空：正文随 describe 结果返回", () => {
+    const definition = describeToolDefinition({ entries: () => ENTRIES, sectionOf: () => undefined });
+    expect(definition.name).toBe("describe_tool");
+    expect(definition.description).toBe("");
+    expect(Object.keys(definition.parameters)).toEqual(["group"]);
+    // 输出 schema 声明 `{ text: string }`。
+    expect(JSON.stringify(definition.output.schema)).toContain('"text"');
   });
 
-  test("不带 group 给分组清单，带 group 给该组签名", () => {
-    const entries = [
-      { name: "read", description: "读文件" },
-      { name: "write", description: "写文件" },
-    ];
-    expect(describeTools(entries)).toContain("fs — 文件读写");
-    const text = describeTools(entries, "fs");
-    // 同组的工具一起返回（按名字排序）。
+  test("不带 group 给按需组清单（与签名块同源）", () => {
+    expect(describeTools(ENTRIES)).toBe(
+      ["- `fs` — 读文件", "- `subagent` — 子代理"].join("\n"),
+    );
+  });
+
+  test("带 group 给该组声明与上游 section 原文", () => {
+    const text = describeTools(ENTRIES, "fs", (name) =>
+      name === "read" ? "上游对 read 的说明" : undefined,
+    );
     expect(text).toContain("read(args:");
     expect(text).toContain("write(args:");
+    expect(text).toContain("上游对 read 的说明");
+    expect(text).not.toContain("send_message");
   });
 
   test("未知 group 给空串（不是抛错）", () => {
-    expect(describeTools([{ name: "read", description: "读" }], "nope")).toBe("");
-  });
-
-  test("组正文只注入这个会话可见的工具的行", () => {
-    const body = groupDescriptorOf("swarm", (tool) => tool === "subagent")?.body ?? "";
-    expect(body).toContain("subagent：");
-    // 这些工具不在可见集里：它们的用法行不许出现（否则模型会照着说明去调不存在的工具）。
-    expect(body).not.toContain("wait_agent");
-    expect(body).not.toContain("team_task_list");
-  });
-
-  test("不传可见判据时按全量渲染（清单页与静态文档用得到）", () => {
-    const body = groupDescriptorOf("swarm")?.body ?? "";
-    expect(body).toContain("wait_agent");
+    expect(describeTools(ENTRIES, "nope")).toBe("");
   });
 });

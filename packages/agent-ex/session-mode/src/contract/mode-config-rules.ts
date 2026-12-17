@@ -15,6 +15,7 @@ export function effectiveConfigOf(
 ): ModeConfig {
   if (session === undefined) return config;
   const defaultModel = session.defaultModel ?? config.defaultModel;
+  const languageReminder = session.languageReminder ?? config.languageReminder;
   return {
     presetsOnly: session.presetsOnly ?? config.presetsOnly,
     name: session.name ?? config.name,
@@ -31,6 +32,7 @@ export function effectiveConfigOf(
     skills: session.skills ?? config.skills,
     dropSections: session.dropSections ?? config.dropSections,
     runtimeContext: session.runtimeContext ?? config.runtimeContext,
+    ...(languageReminder === undefined ? {} : { languageReminder }),
     ...(defaultModel === undefined ? {} : { defaultModel }),
   };
 }
@@ -49,8 +51,8 @@ export interface ModeDraft {
   readonly switches?: Readonly<Record<string, boolean | null>>;
 }
 
-// 面板的三个开关项：`ModeConfig` 里的三个布尔字段（面板"注入面"一节的三行就是它们）。
-const SWITCH_KEYS = ["instructions", "skills", "runtimeContext"] as const;
+// 面板的四个开关项：`ModeConfig` 里的注入开关字段（面板"注入面"一节的行就是它们）。
+const SWITCH_KEYS = ["instructions", "skills", "runtimeContext", "languageReminder"] as const;
 
 type SwitchKey = (typeof SWITCH_KEYS)[number];
 
@@ -94,7 +96,12 @@ export function applyDraft(
   for (const [key, value] of Object.entries(draft.switches ?? {})) {
     if (!isSwitchKey(key)) continue;
     if (value !== null) view[key] = value;
-    else if (defaults !== undefined) view[key] = defaults[key];
+    else if (defaults !== undefined) {
+      // 回到默认：默认里没有这一项（可选字段）就从视图里摘掉，而不是写一个 `undefined`。
+      const fallback = defaults[key];
+      if (fallback === undefined) Reflect.deleteProperty(view, key);
+      else view[key] = fallback;
+    }
   }
   return view;
 }

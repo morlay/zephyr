@@ -173,11 +173,13 @@ describe("浏览器半的装配面", () => {
         setTimeout(resolve, 0);
       });
 
-      // 动作行只占上游那一格（不再替换 chat-node 渲染）：一条注册、locale 与行一致、inject 面在场。
+      // 动作行只占上游那一格（不再替换 chat-node 渲染）：编辑 / 重试各一条注册、locale 与行一致、inject 面在场。
       const actions = slots.entries("conversation.chat.user-actions");
-      expect(actions).toHaveLength(1);
-      expect(actions[0]?.locale).toBe("chat");
-      expect(typeof actions[0]?.inject).toBe("function");
+      expect(actions).toHaveLength(2);
+      for (const action of actions) {
+        expect(action.locale).toBe("chat");
+        expect(typeof action.inject).toBe("function");
+      }
       // 反向：chat-node 的 `user` / `steering` 不再被我们覆盖（渲染归上游）。
       expect(slots.entries("conversation.chat.node")).toEqual([]);
 

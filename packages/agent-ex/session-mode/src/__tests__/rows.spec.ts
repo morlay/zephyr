@@ -3,7 +3,7 @@
 // 源包用 `contextChannel()` 描述「行」（由 devkit 的 `bundlePatch` 写成 `cordis.patch.yml`）；本仓没有行文件这层，
 // 装配面就是 `provideContextAssembler()` 的 provider 清单——同一条判据落在清单上：通道本体在清单里，
 // `Config()` 的缺省不带任何 override。
-import { DEFAULT_KEEP, DEFAULT_REPLACE, DEFAULT_SUPPRESS } from "@morlay/session-mode";
+import { DEFAULT_KEEP, DEFAULT_SUPPRESS } from "@morlay/session-mode";
 // 细分行只在 provideSessionMode() 内部组合（不在 barrel 转出）：按相对路径取。
 import { provideContextAssembler } from "../context-assembler.provide.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
@@ -19,7 +19,7 @@ describe("通道行", () => {
     expect(ContextChannel.Config?.({})).toEqual({
       keep: [...DEFAULT_KEEP],
       suppress: [...DEFAULT_SUPPRESS],
-      replace: { ...DEFAULT_REPLACE },
+      replace: {},
     });
   });
 });

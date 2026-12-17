@@ -25,5 +25,6 @@ export {
 export { Spinner, type SpinnerProps } from "./Spinner.tsx";
 export { Switch, type SwitchProps } from "./Switch.tsx";
 export { Tag, type TagProps, type TagTone } from "./Tag.tsx";
+export { Toast, type ToastAction, type ToastProps } from "./Toast.tsx";
 export { Tooltip, type TooltipProps, type TooltipSide } from "./Tooltip.tsx";
 export { VisuallyHidden, type VisuallyHiddenProps } from "./VisuallyHidden.tsx";

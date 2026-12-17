@@ -2,7 +2,7 @@
 // （`ctx.sidebarRightTabs`），没有这一条，面板正文即使注册在 `sidebar.right.pane.tab` 上也不会出现。
 //
 // 两段式是上游的固定形状：类型（这里是） + 正文（`SessionModePanelView`），两者用同一个 `id`/key 配对。
-import { inject, Injectable, type OnInit } from "@morlay/zephyr";
+import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 
 import { SessionModeLocales } from "./session-mode-locales.contribution.ts";
 import { SidebarRightTabs } from "@morlay/zephyr-ui/contract";
@@ -12,14 +12,17 @@ export const PANEL_ID = "@morlay/session-mode";
 
 /** 右栏里那一页的 tab 类型。 */
 @Injectable()
-export class SessionModePanelTab implements OnInit {
+export class SessionModePanelTab implements OnInit, OnDispose {
   private readonly tabs = inject(SidebarRightTabs);
 
   private readonly locales = inject(SessionModeLocales);
 
+  // 上游 tab 注册表把注册项挂在**它自己那行**的 ctx 上：不保存注销函数，本行重挂时旧注册还在 → 同 kind 重复注册。
+  private release: (() => void) | undefined;
+
   onInit(): void {
     const t = this.locales.t();
-    this.tabs.register({
+    this.release = this.tabs.register({
       id: PANEL_ID,
       kind: PANEL_ID,
       // `extension`：外部类型默认档，与上游各 tab 同档（同档不同 kind 可以共存）。
@@ -38,5 +41,10 @@ export class SessionModePanelTab implements OnInit {
         },
       ],
     });
+  }
+
+  onDispose(): void {
+    this.release?.();
+    this.release = undefined;
   }
 }
