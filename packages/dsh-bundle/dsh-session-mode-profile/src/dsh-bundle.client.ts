@@ -1,28 +1,26 @@
 // client 行（dsh 的浏览器半）：与宿主侧同一条装配形状，只是挂在 client ctx 上。
 import { bootstrapApplication, type BootstrapOptions, type Context } from "@morlay/zephyr";
 import type { ProviderEntry } from "@morlay/zephyr";
-import {
-  provideClientConnection,
-  provideClientRemoteGroups,
-  provideRemoteTransport,
-} from "@morlay/zephyr-app/ui";
+import { provideClientConnection } from "@morlay/zephyr-app/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
 import { SlotRegistrarDefault } from "@morlay/zephyr-ui/ui";
 
 /**
- * 客户端装配清单：**传输（我们自己的）** + 本 bundle 的业务行。
+ * 客户端装配清单：**连接（baseURL 的来源）** + 本 bundle 的业务行。
+ *
+ * 本 bundle 不再声明 remote 组：session-mode 的 wire 面是 REST（`/api/session-mode/v1`），浏览器半经
+ * `SessionModeApi` 的 `apiClient` 调它——不需要 `RemoteTransport`，也不需要组装载行
+ * （`provideClientRemoteGroups()`）。要远程组的那几个机制面由真正声明组的 bundle 各装各的。
  *
  * 判据（`src/__tests__/self-sufficiency.spec.ts`）直接 boot 这一份——测试与发布线装的是同一个东西。
  * @returns 清单。
  */
 export const clientProviders = (): readonly ProviderEntry[] => [
+  // `SessionModeApi` 的 baseURL 取 `ClientConnection` 的当前世代（浏览器里就是页面 origin）。
   ...provideClientConnection(),
-  ...provideRemoteTransport(),
   // 最小机制面：本 bundle 的座位/注册式贡献要 `SlotRegistrar`。原版 dsh 只装 bundle 自己不装 `provideUi()`，
   // 所以这一行由 bundle 自带（上层装配里同实现类由 `hosted()` 择一，不重复注册）。
   SlotRegistrarDefault,
-  // 组的挂载归装载行：业务行只声明自己那一组，不各自 `$mount`。
-  ...provideClientRemoteGroups(),
   ...provideSessionModeUi(),
 ];
 
@@ -31,13 +29,11 @@ export const name = "ui-session-mode";
 // `inject` 手写：浏览器上下文里能等到的只有**上游 client 行发布的服务**（宿主装了哪些行只有运行时知道，
 // 这里推不出来）。两件事不要混：`package.json` 的 `dsh.client.inject` 是包名与模块加载顺序，
 // 这一份是 cordis 服务注入、fiber 的激活顺序——留空就会在宿主的上游行之前 apply，预检报「没有提供者」。
-// 只列**本 bundle 之外**的服务：`clientProviders()` 自己装的那些（`client-connection` / `remote-transport`）
-// 写进来 = 等自己，永远不会激活。
+// 只列**本 bundle 之外**的服务：`clientProviders()` 自己装的那些（`client-connection`）写进来 = 等自己，
+// 永远不会激活。
 export const inject: readonly string[] = [
   // 上游 `dsh-client-locale`：`ctx.provide("locale", …)`（`client/locale/src/client/index.ts`）——字典面要它。
   "locale",
-  // 上游 gateway 的 client 半：`super(ctx, "remote")`（`api/gateway/src/client/index.ts`）——端点客户端的转发目标。
-  "remote",
   // 上游 `ui-sidebar-right`：`ctx.reflect.provide("sidebarRightTabs", tabs)`（`client/index.ts`）——tab 注册表。
   "sidebarRightTabs",
   // 上游 `ui-renderer` 的槽注册表：`super(ctx, "slots")`（`client/registry.ts`）。

@@ -11,6 +11,7 @@ import { provideSessionMode } from "@morlay/session-mode";
 import {
   AppEnvDefault,
   provideAppEnv,
+  provideApiGroups,
   provideRemoteGroups,
   RemoteHandlersDefault,
 } from "@morlay/zephyr-app";
@@ -26,14 +27,17 @@ export const providers = (): readonly ProviderEntry[] => [
   // 部署参数是 dsh 的 home（DSH_HOME）：值由装配层给，AppEnv 自己不去读环境变量。
   ...provideAppEnv(configure(AppEnvDefault, { dataDir: dshHomePath(), profileDir: dshHomePath() })),
   RemoteHandlersDefault,
-  // remote 组的装载入口（紧跟路由表）：`provideSessionModeEndpoints()` 的 `sessionMode/*`
-  // 声明的 descriptor 由它 `$mount`，执行面也由它注册。
+  // api-group 的载体：session-mode 的 wire 面是 REST（`/api/session-mode/v1`），端点行在 `onInit` 里
+  // `ApiRouter.attach`，载体不在就没有挂载目标（装配期报「没有提供者：ApiRouter」）。
+  ...provideApiGroups(),
+  // remote 组的装载入口（紧跟路由表）：本 bundle 自己不再声明 remote 组，但宿主 ctx 上的上游行还在用
+  // 这一面（`RemoteHandlersDefault` 已装）；装载入口保持在场，不改变与上游行的接线。
   ...provideRemoteGroups(),
   // 注册项读口同样是我们的适配行（能力层的 ToolRegistrationsDefault，读上游 tools 契约背后那一面）：
   // 本 bundle 的 SessionScope / ToolGuidance / per-agent 行都注入它，dsh 的 profile 里没人装它。
   ToolRegistrationsDefault,
-  // 一个入口装全：上下文装配（通道 + 收口）、子代理说明、模式本体与 `sessionMode/*` 端点行。
-  // 端点行的 descriptor 由上面的 `provideRemoteGroups()` 认领（它紧跟路由表，是这一层的装载入口）。
+  // 一个入口装全：上下文装配（通道 + 收口）、子代理说明、模式本体与 REST 端点行（`/api/session-mode/v1`）。
+  // 端点行在 `onInit` 里挂到上面的 `ApiRouter`；它的路由不经过 remote 组那一套（`provideRemoteGroups()`）。
   ...provideSessionMode(),
 ];
 
