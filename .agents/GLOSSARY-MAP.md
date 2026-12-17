@@ -6,6 +6,7 @@
 
 - **装配清单 · 装配行 · 装配内核 · 域装配函数 · feature · 令牌 · 适配行** —— 定义在 [`zephyr` 术语表](../packages/zephyr/zephyr/.agents/GLOSSARY.md)；
   能力层与扩展层写自己的域装配函数（扩展），装配层只写清单内容（消费）。
+- **api-group · api 契约 · 出站发送器 · openapi 文档** —— 定义在 [`zephyr-app` 术语表](../packages/zephyr/zephyr-app/.agents/GLOSSARY.md)；各域按它声明 REST 契约（消费）。
 - **界面模块 · 位置 · 视图 · 槽位 · 客户端模块** —— 定义在 `packages/zephyr/zephyr-app`（设计与 README）；各层浏览器半声明位置与视图（消费），不另造说法。
 - **配置页语汇（页读数 · 字段树 · 草稿 · 字段槽）** —— 定义在 [`zephyr-ui` 术语表](../packages/zephyr/zephyr-ui/.agents/GLOSSARY.md)；设置面与各域引用（消费）。
 - **运行模式（mode）· 工作区配置 · 装配根（`profileDir`）· 数据根** —— 定义在 `packages/zephyr/zephyr-cli`（部署值与解析）与
