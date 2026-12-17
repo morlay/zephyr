@@ -6,7 +6,7 @@ import { SystemPrompt } from "@morlay/dsh-agent/contract";
 import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/zephyr";
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import { ContextAssemblerDefault } from "./context-assembler.service.ts";
-import { DEFAULT_KEEP, DEFAULT_REPLACE, DEFAULT_SUPPRESS } from "./defaults.ts";
+import { DEFAULT_KEEP, DEFAULT_SUPPRESS } from "./defaults.ts";
 import { AgentPreStep, AgentRequestError, SystemPromptAssemble } from "./events.ts";
 import { latestReminderText, reminderMessage, RULES_SECTION } from "./reminder.ts";
 import { RULES_TEXT } from "./rules.ts";
@@ -25,7 +25,8 @@ function configWithDefaults(input: ContextAssemblerConfig): Required<ContextAsse
   return {
     keep: [...(input.keep ?? DEFAULT_KEEP)],
     suppress: [...(input.suppress ?? DEFAULT_SUPPRESS)],
-    replace: { ...(input.replace ?? DEFAULT_REPLACE) },
+    // 缺省不改写任何文案（上游提示词原文进提示词）；部署仍可按名字覆盖。
+    replace: { ...input.replace },
   };
 }
 
@@ -78,6 +79,11 @@ export class ContextChannel implements OnInit {
       let changed = false;
       for (const section of result.sections) {
         if (this.assembler.isSuppressed(section.name)) {
+          changed = true;
+          continue;
+        }
+        // 常驻工具的 `tool:*` 说明由常驻签名块（`tool-signatures`）统一送达：不降级成一条一条的按步 reminder。
+        if (section.name.startsWith("tool:")) {
           changed = true;
           continue;
         }

@@ -4,6 +4,7 @@
 //
 // 一次转出整个面（不是按文件各开一条路）：出口是发布面的一部分，改文件布局不会破对外契约。
 export * from "./context-assembler.contract.ts";
+export * from "./language-reminder.contract.ts";
 export * from "./mode-config.ts";
 export * from "./mode-config-rules.ts";
 export * from "./session-mode.contract.ts";

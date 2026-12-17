@@ -28,10 +28,12 @@ export interface SessionScopeAccount {
   release(): void;
 }
 
-// 一条工具 / 技能在目录里的样子（id + 描述）。
+// 一条工具 / 技能在目录里的样子（id + 描述 + 工具所属的组 key）。
 export interface ScopedToolEntry {
   readonly name: string;
   readonly description: string;
+  // 工具按上游 `guidance.section` 推导出来的组 key（技能没有组）。
+  readonly group?: string | undefined;
 }
 
 @Injectable()
@@ -50,4 +52,7 @@ export abstract class SessionScope {
 
   // 技能目录：按这个会话的收口与工作目录扫出来的那一份。
   abstract skillCatalog(agent: Agent): Promise<readonly ScopedToolEntry[]>;
+
+  // 这个会话是不是 PTC（按需组 / 签名块 / 说明段这些 PTC 规则是否生效）。
+  abstract ptcOf(agent: Agent): boolean;
 }

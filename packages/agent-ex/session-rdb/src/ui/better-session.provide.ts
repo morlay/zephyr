@@ -6,7 +6,7 @@ import {
   ConversationManagerPageView,
   ConversationManagerPanellistContribution,
 } from "./conversation-manager/conversation-manager.view.tsx";
-import { UserActionsContribution } from "./session-editor/user-actions.contribution.ts";
+import { EditMessageActionSeat, RetryTurnActionSeat } from "./session-editor/user-actions.seat.tsx";
 import { SessionEditorLocales } from "./session-editor/locales.ts";
 import { SessionEditorStore } from "./session-editor/session-editor.store.ts";
 import { EmptySessionReaper } from "./empty-session-reaper.ts";
@@ -22,7 +22,8 @@ export const provideBetterSessionUi = provide([
   BetterSessionApi,
   SessionEditorStore,
   EmptySessionReaper,
-  UserActionsContribution,
+  EditMessageActionSeat,
+  RetryTurnActionSeat,
   ConversationManagerController,
   ConversationManagerPageView,
   ConversationManagerPanellistContribution,

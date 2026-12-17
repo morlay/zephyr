@@ -1,4 +1,4 @@
-// PTC 装配下 `describe_tool` 必须真的注册在工具注册表里——骨架（`renderSkeleton`）在 system 里
+// PTC 装配下 `describe_tool` 必须真的注册在工具注册表里——骨架（`PTC_SDK_SKELETON`）在 system 里
 // 承诺了它，模型在程序里一定会调；没注册时上游把调用当未知工具拒掉，模型只能瞎猜参数。
 import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";

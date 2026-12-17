@@ -33,4 +33,25 @@ describe("右栏 tab 的两段式注册", { timeout: 60_000 }, () => {
       await app.dispose();
     }
   });
+
+  test("行卸载时调 tabs.register 的注销函数（不保存就会残留、重挂重复注册）", async () => {
+    const app = await bootstrapApplication({
+      providers: [
+        ConfigFormsInMemory,
+        ...provideClientChain(),
+        SessionModeLocales,
+        SessionModePanelTab,
+      ],
+      timeoutMs: 60_000,
+    });
+    try {
+      const tabs = app.get(SidebarRightTabs);
+      expect(tabs.entries().map((entry) => entry.id)).toContain(PANEL_ID);
+      // 行卸载时装配器调的就是这个钩子：不保存 disposer 时它什么也不做，注册还留在注册表里。
+      app.get(SessionModePanelTab).onDispose();
+      expect(tabs.entries().map((entry) => entry.id)).not.toContain(PANEL_ID);
+    } finally {
+      await app.dispose();
+    }
+  });
 });

@@ -88,10 +88,27 @@ const CONFIG = {
 };
 
 // 只为本包用例服务的最小 `modelSelection` 投影：真实那份由上游 session-controller 注册。
-function fixtureTool(toolName: string) {
+// 共享 section 的工具（组内 > 1 件）是按需组：默认不进目录，`describe_tool({ group })` 才放行。
+const ON_DEMAND_SECTIONS: Readonly<Record<string, string>> = {
+  web_search: "tool:web_search",
+  web_fetch: "tool:web_search",
+  send_message: "tool:subagent",
+  list_agents: "tool:subagent",
+};
+
+function fixtureTool(toolName: string, section = ON_DEMAND_SECTIONS[toolName]) {
   return defineTool({
     name: toolName,
     description: `上游对 ${toolName} 的说明。`,
+    ...(section === undefined
+      ? {}
+      : {
+          guidance: {
+            section,
+            order: section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_WEB_SEARCH" as const),
+            text: `上游对 ${toolName} 的用法说明。`,
+          },
+        }),
     parameters: {},
     output: {
       schema: { type: "string" },
@@ -135,7 +152,8 @@ async function mount(
     modes: config,
   });
   onTestFinished(() => app.dispose());
-  await mountHostPlane(ctx, ["read", "web_search", "send_message"]);
+  // web_search / send_message 与各自的同伴共享 section（按需组），read 是常驻组。
+  await mountHostPlane(ctx, ["read", "web_search", "web_fetch", "send_message", "list_agents"]);
   const handle = await ctx.agents.create({ sessionId });
   return { ctx, agent: handle.agent };
 }

@@ -16,7 +16,7 @@ import type {
   SessionModeDirectoryEntry,
   SessionModeTriState,
 } from "@morlay/session-mode/contract";
-import { groupRef } from "@morlay/session-mode/contract";
+import { compareGroupKeys, groupRef } from "@morlay/session-mode/contract";
 import { zh, type SessionModeLocaleKey } from "./locales.ts";
 import {
   SessionModeLocales,
@@ -335,6 +335,13 @@ export function SessionModePanelBody({
     if (list === undefined) toolGroups.set(group, [entry]);
     else list.push(entry);
   }
+  // 组内条目按工具名 A-Z 排：展开哪一组都按名走（不依赖服务端目录的到达顺序）。
+  for (const [group, list] of toolGroups) {
+    toolGroups.set(
+      group,
+      list.toSorted((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)),
+    );
+  }
 
   return (
     <div data-role="session-mode-panel" data-panel={panelId} style={PANEL_STYLE}>
@@ -355,8 +362,14 @@ export function SessionModePanelBody({
                 ["instructions", "instructions", effective.instructions],
                 ["skills", "skillsCatalog", effective.skills],
                 ["runtimeContext", "runtimeContext", effective.runtimeContext],
+                // 语言提醒的生效值由服务端收口成布尔（模式覆盖 ?? 部署默认）；没带这一项就不渲染，不在面板里猜默认。
+                ["languageReminder", "languageReminder", effective.languageReminder],
               ] as const
-            ).map(([key, labelKey, value]) => (
+            )
+              .flatMap(([key, labelKey, value]) =>
+                value === undefined ? [] : [{ key, labelKey, value }],
+              )
+              .map(({ key, labelKey, value }) => (
               <Row key={key} gap={6} align="center" justify="between">
                 <Stack gap={2}>
                   <Text size="md">{t(labelKey)}</Text>
@@ -456,7 +469,9 @@ export function SessionModePanelBody({
                 {t("empty")}
               </Text>
             ) : null}
-            {[...toolGroups].map(([group, entries]) => {
+            {[...toolGroups]
+              .toSorted(([left], [right]) => compareGroupKeys(left, right))
+              .map(([group, entries]) => {
               const groupDraft = draft.items.tools[groupRef(group)];
               const values =
                 groupDraft !== undefined

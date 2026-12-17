@@ -140,8 +140,8 @@ async function preStep(
 describe("系统提示词裁剪", () => {
   test("只保留部署 persona 与覆盖规则，降级 section 不进系统提示词", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
-    await toolSection(standing, "tool:read", 1100, "Use the read tool.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:read", 1100, "Use the read tool.");
 
     const rendered = renderPrompt(await assemble(ctx, agent));
 
@@ -155,7 +155,7 @@ describe("系统提示词裁剪", () => {
   test("空文本 section 不降级也不进 reminder", async () => {
     const { ctx, standing, agent } = await mount();
     await toolSection(standing, "plan:policy", 500, "");
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const assembly = await assemble(ctx, agent);
     expect(
@@ -163,13 +163,13 @@ describe("系统提示词裁剪", () => {
     ).toContain("plan:policy");
 
     const messages = await preStep(ctx, agent, [prompt("任务")]);
-    expect(reminderIds(messages)).toEqual(["section:tool:bash"]);
-    expect(bodyOf(messages, "section:tool:bash")).toContain("exit code");
+    expect(reminderIds(messages)).toEqual(["section:guide:bash"]);
+    expect(bodyOf(messages, "section:guide:bash")).toContain("exit code");
   });
 
   test("keep 名单决定保留哪些 section", async () => {
     const { ctx, standing, agent } = await mount({ keep: [PERSONA_PREFIX_SECTION] });
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const rendered = renderPrompt(await assemble(ctx, agent));
 
@@ -178,7 +178,19 @@ describe("系统提示词裁剪", () => {
 
     const messages = await preStep(ctx, agent, [prompt("任务")]);
     expect(bodyOf(messages, "section:deployment:persona-suffix")).toContain("交付前自检。");
-    expect(bodyOf(messages, "section:tool:bash")).toContain("exit code");
+    expect(bodyOf(messages, "section:guide:bash")).toContain("exit code");
+  });
+
+  test("`tool:*` section 不再按步注入；其它降级 section 照旧", async () => {
+    const { ctx, standing, agent } = await mount();
+    await toolSection(standing, "tool:write", 1200, "WRITE_GUIDE");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
+
+    const messages = await preStep(ctx, agent, [prompt("任务")]);
+    expect(reminderIds(messages)).toEqual(["section:guide:bash"]);
+    expect(bodyOf(messages, "section:guide:bash")).toContain("exit code");
+    const rendered = renderPrompt(await assemble(ctx, agent));
+    expect(rendered).not.toContain("WRITE_GUIDE");
   });
 
   test("agent scope 上的 persona（子 agent 形态）按同名保留", async () => {
@@ -189,7 +201,7 @@ describe("系统提示词裁剪", () => {
       ctx.systemPrompt.getSectionOrder("DEPLOYMENT_PERSONA_PREFIX"),
       "You are a subagent.",
     );
-    await toolSection({ ctx: agent.ctx }, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection({ ctx: agent.ctx }, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const rendered = renderPrompt(await assemble(ctx, agent));
 
@@ -202,31 +214,31 @@ describe("系统提示词裁剪", () => {
 describe("注入通道", () => {
   test("replaceSection 改写文本、suppressSection 直接丢弃", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:read", 1000, "READ_GUIDE");
-    await toolSection(standing, "tool:bash", 1100, "BASH_GUIDE");
-    ctx.contextAssembler.replaceSection("tool:read", "中文读取说明");
-    ctx.contextAssembler.suppressSection("tool:bash");
+    await toolSection(standing, "guide:read", 1000, "READ_GUIDE");
+    await toolSection(standing, "guide:bash", 1100, "BASH_GUIDE");
+    ctx.contextAssembler.replaceSection("guide:read", "中文读取说明");
+    ctx.contextAssembler.suppressSection("guide:bash");
 
     const names = (await assemble(ctx, agent)).sections.map(
       (section: { name: string; text: string }) => section.name,
     );
-    expect(names).not.toContain("tool:read");
-    expect(names).not.toContain("tool:bash");
+    expect(names).not.toContain("guide:read");
+    expect(names).not.toContain("guide:bash");
 
     const messages = await preStep(ctx, agent, [prompt("任务")]);
-    expect(bodyOf(messages, "section:tool:read")).toContain("中文读取说明");
-    expect(bodyOf(messages, "section:tool:read")).not.toContain("READ_GUIDE");
-    expect(reminderIds(messages)).not.toContain("section:tool:bash");
+    expect(bodyOf(messages, "section:guide:read")).toContain("中文读取说明");
+    expect(bodyOf(messages, "section:guide:read")).not.toContain("READ_GUIDE");
+    expect(reminderIds(messages)).not.toContain("section:guide:bash");
   });
 });
 
 describe("reminder 注入", () => {
   test("首步把降级文本紧随用户消息之后送达", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const messages = await preStep(ctx, agent, [prompt("任务")]);
-    const reminder = messages.find((message) => idOf(message) === "section:tool:bash");
+    const reminder = messages.find((message) => idOf(message) === "section:guide:bash");
 
     expect(messages[0]?.source.kind).toBe("user");
     expect(reminder?.source.kind).toBe("context-assembler");
@@ -237,10 +249,10 @@ describe("reminder 注入", () => {
 
   test("文本未变化时不重复注入（loop 落库后 surface 上已有同 id 同文本）", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const first = await preStep(ctx, agent, [prompt("任务")]);
-    expect(reminderIds(first)).toEqual(["section:tool:bash"]);
+    expect(reminderIds(first)).toEqual(["section:guide:bash"]);
 
     agent.session.append("user/message", first[1]!, { surfaceOp: "append" });
     expect(reminderIds(await preStep(ctx, agent, [prompt("继续")]))).toEqual([]);
@@ -250,10 +262,10 @@ describe("reminder 注入", () => {
     const { ctx, standing, agent } = await mount();
     const state = { plan: false };
     await toolSection(standing, "plan:policy", 500, () => (state.plan ? "Plan mode rules." : ""));
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const first = await preStep(ctx, agent, [prompt("任务")]);
-    expect(reminderIds(first)).toEqual(["section:tool:bash"]);
+    expect(reminderIds(first)).toEqual(["section:guide:bash"]);
     for (const reminder of first.filter((message) => entryIdOf(message) !== undefined)) {
       agent.session.append("user/message", reminder, { surfaceOp: "append" });
     }
@@ -267,33 +279,33 @@ describe("reminder 注入", () => {
 
   test("没有进入模型的消息时不注入，下一轮补上", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     expect(await preStep(ctx, agent, [])).toEqual([]);
-    expect(reminderIds(await preStep(ctx, agent, [prompt("任务")]))).toEqual(["section:tool:bash"]);
+    expect(reminderIds(await preStep(ctx, agent, [prompt("任务")]))).toEqual(["section:guide:bash"]);
   });
 
   test("surface 上已有相同 reminder 时（重启 / 恢复）不重复注入", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
     const reminder = (await preStep(ctx, agent, [prompt("任务")]))[1]!;
 
     agent.session.append("user/message", reminder, { surfaceOp: "append" });
 
-    expect(latestReminderText(agent, "section:tool:bash")).toBe(textOf(reminder));
+    expect(latestReminderText(agent, "section:guide:bash")).toBe(textOf(reminder));
     expect(reminderIds(await preStep(ctx, agent, [prompt("继续")]))).toEqual([]);
   });
 
   test("rewind 掉本轮的 reminder 后（首 msg retry）重放同文本仍补发", async () => {
     const { ctx, standing, agent } = await mount();
-    await toolSection(standing, "tool:bash", 1000, "Check the [exit code: N] marker.");
+    await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     const first = await preStep(ctx, agent, [prompt("任务")]);
-    expect(reminderIds(first)).toEqual(["section:tool:bash"]);
+    expect(reminderIds(first)).toEqual(["section:guide:bash"]);
     agent.session.append("user/message", first[1]!, { surfaceOp: "append" });
 
     truncateLiveSession(agent.session, 0);
-    expect(latestReminderText(agent, "section:tool:bash")).toBeUndefined();
+    expect(latestReminderText(agent, "section:guide:bash")).toBeUndefined();
 
     const replay = await preStep(ctx, agent, [prompt("任务")]);
     expect(replay.map((message) => message.source.kind)).toEqual(["user", "context-assembler"]);
@@ -432,7 +444,7 @@ describe("压缩后的首次请求", () => {
     });
 
     ctx.systemPrompt.section({
-      name: "tool:bash",
+      name: "guide:bash",
       order: 1000,
       text: "Check the [exit code: N] marker.",
     });

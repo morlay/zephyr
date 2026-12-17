@@ -1,4 +1,4 @@
-// 宿主半的**唯一装配入口**：上下文装配 + 模式本体 + 工具/子代理说明 + REST 端点行（`/api/session-mode/v1`）。
+// 宿主半的**唯一装配入口**：上下文装配 + 模式本体 + 工具说明 + REST 端点行（`/api/session-mode/v1`）。
 //
 // 只做 headless（不对外暴露 wire）的部署用 `provideSessionMode(without(SessionModeEndpointDefault))` 剔掉端点行。
 //
@@ -9,13 +9,13 @@ import { provide } from "@morlay/zephyr";
 import { provideContextAssembler } from "./context-assembler.provide.ts";
 import { SessionModeDefault } from "./session-mode.service.ts";
 import { SessionScopeDefault } from "./session-scope.service.ts";
-import { SubagentGuidance } from "./subagent/subagent-guidance.service.ts";
 import { SessionModeEndpointDefault } from "@morlay/session-mode/server";
 import { ToolGuidance } from "./tool-guidance.service.ts";
-import { ScopedAgentRequest, ScopedToolGuidance } from "./per-agent-rows.ts";
+import { LanguageReminderDefault } from "./language-reminder.service.ts";
+import { ScopedAgentRequest } from "./per-agent-rows.ts";
 
 /**
- * 通道 → 收口 → 工具说明 → 模式本体 → `/api/session-mode/v1` 的 REST 端点行。
+ * 通道 → 收口 → 工具说明 → 语言提醒 → 模式本体 → `/api/session-mode/v1` 的 REST 端点行。
  *
  * 端点行实现契约（`SessionModeEndpoint` 的 `@ApiGroup`）并在自己的 `onInit` 里 `ApiRouter.attach`：
  * 于是装配里要有 `provideApiGroups()`（`provideFrameworkHost()` 与 dsh bundle 的 `providers()` 都带上了）。
@@ -27,12 +27,12 @@ import { ScopedAgentRequest, ScopedToolGuidance } from "./per-agent-rows.ts";
 export const provideSessionMode = provide([
   ...provideContextAssembler(),
   SessionScopeDefault,
-  // 工具说明汉化：改的是工具定义对象本身（模型面由执行器的 describe() 读定义算出来）。
+  // 常驻签名块：一条幂等的按步 `<system-reminder>`（常驻组 TS 签名 + 按需组清单）。
   ToolGuidance,
-  SubagentGuidance,
+  // 语言提醒：上一步输出非中文时下一步注入一条提醒（开关由模式生效值推给它）。
+  LanguageReminderDefault,
   SessionModeDefault,
-  // 按 agent 装配的两行（每个 agent 的 scope 各一份）：这个 agent 的工具投影与默认模型兜底。
-  ScopedToolGuidance,
+  // 按 agent 装配的那一行（每个 agent 的 scope 各一份）：这个 agent 的默认模型兜底。
   ScopedAgentRequest,
   // `/api/session-mode/v1` 的 REST 端点行在最后：它读上面那几行提供的面。
   SessionModeEndpointDefault,

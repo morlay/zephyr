@@ -37,6 +37,7 @@ const FIELD_SHAPES: Readonly<
   skills: "boolean",
   dropSections: "strings",
   runtimeContext: "boolean",
+  languageReminder: "boolean",
   defaultModel: "model",
 };
 

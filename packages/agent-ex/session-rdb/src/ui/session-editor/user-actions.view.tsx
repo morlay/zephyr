@@ -1,142 +1,157 @@
-// 「编辑 / 重试」两个动作：注册在**上游给独立插件的那一格** `conversation.chat.user-actions`。
+// 消息动作的展示面：一个动作（编辑或重试）画成按钮 + 确认框；失败与提示走顶部横幅（`Toast`），不占消息行。
 //
-// 这一格只交一条消息的**身份**（`UserActionOwnerProps.messageId`）——与上游 `client-ui-rewind` 的撤回动作
-// 同一种说法。所以这里：不渲染消息内容、不换渲染、不碰样式；切点与「回撤后要写回什么」都由宿主从日志算，
-// 连内容也由宿主交回来（`retracted`：编辑用它回填输入框，重试用它重放）。
+// 动作与 wire 归 `SessionEditorFace`（`SessionEditorStore`），在途 / 失败 / 提示的状态转移走共享的
+// `useActionFeedback`（与对话管理页同一条路），组件里不再各存一份。
 import {
   Button,
   IconButton,
   IconEditOutlineRegular,
   IconRefreshOutlineRegular,
+  IconWarningOutlineRegular,
   Modal,
   Row,
+  Toast,
   Tooltip,
 } from "@morlay/zephyr-ui";
-import type { InjectFace } from "@morlay/zephyr-ui/contract";
-import { memo, useState } from "react";
+import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
-import { Feedback } from "../shared/feedback.tsx";
+import { useActionFeedback } from "../shared/action-feedback.ts";
+import type { SessionEditorTranslate } from "./locales.ts";
 import type { MessageAnchor, SessionEditorFace } from "./session-editor.face.ts";
 
-/** 这一行真正读的那几格（其余席位由渲染器注入）。 */
-type Props = { readonly messageId: string } & InjectFace<
-  Pick<SessionEditorFace, "recall" | "retry" | "lastFailure" | "lastNotice" | "editorT">
+/** 一个动作的两种形态：编辑（撤回并回填）与重试（撤回并重放）。 */
+export type UserActionMode = "edit" | "retry";
+
+/** 这一行真正用的那几格动作面（其余席位由座位注入）。 */
+export type UserActionsFace = Pick<
+  SessionEditorFace,
+  "recall" | "retry" | "lastFailure" | "lastNotice"
 >;
 
+export interface UserMessageActionProps {
+  readonly messageId: string;
+  readonly face: UserActionsFace;
+  readonly mode: UserActionMode;
+  /** 动作的文案：字典归本包（`locales.ts`），渲染面不写中文。 */
+  readonly t: SessionEditorTranslate;
+}
+
+// 动作的图标与文案键（两态只差这两组字面量）。
+function lookOf(mode: UserActionMode): {
+  readonly icon: ReactNode;
+  readonly button: "edit" | "retry";
+  readonly title: "edit.title" | "retry.title";
+  readonly description: "edit.description" | "retry.description";
+  readonly confirm: "edit.confirm" | "retry.confirm";
+} {
+  return mode === "edit"
+    ? {
+        icon: <IconEditOutlineRegular />,
+        button: "edit",
+        title: "edit.title",
+        description: "edit.description",
+        confirm: "edit.confirm",
+      }
+    : {
+        icon: <IconRefreshOutlineRegular />,
+        button: "retry",
+        title: "retry.title",
+        description: "retry.description",
+        confirm: "retry.confirm",
+      };
+}
+
 /**
- * 用户消息的动作行：编辑（撤回并回填）与重试（撤回并重放）。
- * @param props - 消息身份与编辑动作面。
- * @returns 动作行（两个按钮 + 确认框 + 失败提示）。
+ * 用户消息的一个动作：编辑（撤回并回填）或重试（撤回并重放）。
+ * @param props - 消息身份、动作面、动作形态与文案座。
+ * @returns 一个动作按钮 + 确认框 + 失败 / 提示。
  */
-export const UserActionsView = memo(function UserActionsView({
-  messageId,
-  recall,
-  retry,
-  lastFailure,
-  lastNotice,
-  editorT,
-}: Props): ReactNode {
-  const [confirming, setConfirming] = useState<"edit" | "retry" | undefined>(undefined);
-  const [failure, setFailure] = useState<string | undefined>(undefined);
-  // 动作**生效了**但还要补一句话（今天只有「附件没能回填输入框」）：与失败分两条通道，语义不混。
-  const [notice, setNotice] = useState<string | undefined>(undefined);
-  const [acting, setActing] = useState(false);
+export function UserMessageAction({ messageId, face, mode, t }: UserMessageActionProps): ReactNode {
+  const [confirming, setConfirming] = useState(false);
+  // 失败文案由调用方给：域码 + 服务端那句（它带诊断：目标是哪种事件、附近有哪些事件）；空就是通用失败。
+  const describeFailure = useCallback(
+    (error: unknown): string => {
+      const reason = error instanceof Error ? error.message : String(error);
+      return reason === "" ? t("action.failed") : t("action.failedWith", { reason });
+    },
+    [t],
+  );
+  const feedback = useActionFeedback(describeFailure);
   const anchor: MessageAnchor = { messageId };
+  const look = lookOf(mode);
+  // 失败优先：失败与"生效但还要补一句"的提示共用一条顶部横幅。
+  const toastText = feedback.failure ?? feedback.notice;
 
   const close = (): void => {
-    if (acting) return;
-    setConfirming(undefined);
+    if (feedback.busy) return;
+    setConfirming(false);
   };
 
-  const confirm = (mode: "edit" | "retry"): void => {
-    setFailure(undefined);
-    setNotice(undefined);
-    setActing(true);
-    void (async () => {
-      try {
-        const applied = mode === "edit" ? await recall(anchor) : await retry(anchor);
+  const confirm = (): void => {
+    feedback.run(
+      (async () => {
+        const applied = mode === "edit" ? await face.recall(anchor) : await face.retry(anchor);
         if (!applied) {
-          const failed = lastFailure();
-          // 码 + 服务端那句（它带诊断：目标是哪种事件、附近有哪些事件）。失败必须可见。
-          setFailure(
+          const failed = face.lastFailure();
+          throw new Error(
             failed === undefined
               ? ""
               : failed.code + (failed.message === "" ? "" : ": " + failed.message),
           );
-        } else {
-          setNotice(lastNotice());
         }
-      } finally {
-        setActing(false);
-        setConfirming(undefined);
-      }
-    })();
+        // 动作生效但还要补一句话（今天只有「附件没能回填输入框」）：与失败分两条通道，语义不混。
+        const notice = face.lastNotice();
+        if (notice !== undefined) feedback.notify(notice);
+      })(),
+      { onSettled: () => setConfirming(false) },
+    );
   };
 
   return (
     <>
-      <Row gap={2} align="center">
-        <Tooltip label={editorT("edit")} side="bottom">
-          <IconButton
-            label={editorT("edit")}
-            disabled={acting}
-            onClick={() => {
-              setConfirming("edit");
-            }}
-          >
-            <IconEditOutlineRegular />
-          </IconButton>
-        </Tooltip>
-        <Tooltip label={editorT("retry")} side="bottom">
-          <IconButton
-            label={editorT("retry")}
-            disabled={acting}
-            onClick={() => {
-              setConfirming("retry");
-            }}
-          >
-            <IconRefreshOutlineRegular />
-          </IconButton>
-        </Tooltip>
-      </Row>
-      {confirming === undefined ? null : (
+      <Tooltip label={t(look.button)} side="bottom">
+        <IconButton
+          label={t(look.button)}
+          disabled={feedback.busy}
+          onClick={() => setConfirming(true)}
+        >
+          {look.icon}
+        </IconButton>
+      </Tooltip>
+      {!confirming ? null : (
         <Modal
           open
           onClose={close}
-          title={editorT(confirming === "edit" ? "edit.title" : "retry.title")}
-          closeLabel={editorT("cancel")}
-          description={editorT(confirming === "edit" ? "edit.description" : "retry.description")}
+          title={t(look.title)}
+          closeLabel={t("cancel")}
+          description={t(look.description)}
           footer={
             <Row gap={8} justify="end">
-              <Button variant="outline" disabled={acting} onClick={close}>
-                {editorT("cancel")}
+              <Button variant="outline" disabled={feedback.busy} onClick={close}>
+                {t("cancel")}
               </Button>
               <Button
                 variant="primary"
-                disabled={acting}
-                aria-busy={acting}
-                onClick={() => {
-                  confirm(confirming);
-                }}
+                disabled={feedback.busy}
+                aria-busy={feedback.busy}
+                onClick={confirm}
               >
-                {editorT(confirming === "edit" ? "edit.confirm" : "retry.confirm")}
+                {t(look.confirm)}
               </Button>
             </Row>
           }
         />
       )}
-      {failure === undefined ? null : (
-        <Feedback
-          tone="failure"
-          source="action"
-          text={
-            failure === ""
-              ? editorT("action.failed")
-              : editorT("action.failedWith", { reason: failure })
-          }
+      {toastText === null ? null : (
+        // 失败文案可能带码与诊断，给长一点的保持时长；每次提示换 key 重启计时。
+        <Toast
+          key={feedback.seq}
+          text={toastText}
+          icon={<IconWarningOutlineRegular />}
+          holdMs={feedback.failure === null ? undefined : 6000}
+          onDone={feedback.dismiss}
         />
       )}
-      {notice === undefined ? null : <Feedback tone="notice" source="action" text={notice} />}
     </>
   );
-});
+}

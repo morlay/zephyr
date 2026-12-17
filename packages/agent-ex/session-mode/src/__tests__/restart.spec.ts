@@ -50,9 +50,9 @@ async function mountRuntime(root: string): Promise<Runtime> {
     if (!isRecord(resolved)) throw new Error("agent/request 的默认值不是对象");
     return { ...resolved, provider: "mock", model: "mock" };
   });
-  // 一条非 keep section：降级成 `section:tool:bash` 规则块，用来数注入次数。
+  // 一条非 keep section：降级成 `section:guide:bash` 规则块，用来数注入次数（`tool:*` 不再降级，见通道）。
   ctx.systemPrompt.section({
-    name: "tool:bash",
+    name: "guide:bash",
     order: 1000,
     text: "Check the [exit code: N] marker.",
   });

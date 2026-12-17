@@ -104,11 +104,11 @@ describe("降级与按步条目", () => {
       suppress: [],
       replace: {},
     });
-    prompt.section({ name: "tool:read", order: 1100, text: "read 的用法。" });
+    prompt.section({ name: "guide:read", order: 1100, text: "read 的用法。" });
     await prompt.assemble(assembleContextFor(agent));
     const entries = assembler.collect(agent);
     // 工具说明不在 keep 清单里，于是按步送达；persona 前缀留着（空文本的 section 也不降级）。
-    expect(typeof entries.get("section:tool:read")).toBe("string");
+    expect(typeof entries.get("section:guide:read")).toBe("string");
     expect(entries.has("section:deployment:persona-prefix")).toBe(false);
     await app.dispose();
   });
@@ -116,9 +116,35 @@ describe("降级与按步条目", () => {
   test("`keep` 里的 section 留在提示词里，`keep` 留空 = 全部保留", async () => {
     const { app, prompt, agent } = await boot({ keep: [], suppress: [], replace: {} });
     const prompt2 = prompt;
-    prompt2.section({ name: "tool:read", order: 1100, text: "read 的用法。" });
+    prompt2.section({ name: "guide:read", order: 1100, text: "read 的用法。" });
     const names = (await prompt2.assemble(assembleContextFor(agent))).sections.map((s) => s.name);
-    expect(names).toContain("tool:read");
+    expect(names).toContain("guide:read");
+    await app.dispose();
+  });
+
+  test("`tool:*` section 直接丢弃：不进提示词、也不降级成按步条目；其它降级照旧", async () => {
+    const { app, assembler, prompt, agent } = await boot({
+      keep: ["deployment:persona-prefix"],
+      suppress: [],
+      replace: {},
+    });
+    prompt.section({ name: "tool:write", order: 1200, text: "write 的用法。" });
+    prompt.section({ name: "guide:note", order: 1300, text: "note 的用法。" });
+    const names = (await prompt.assemble(assembleContextFor(agent))).sections.map((s) => s.name);
+    expect(names).not.toContain("tool:write");
+    const entries = assembler.collect(agent);
+    expect(entries.has("section:tool:write")).toBe(false);
+    expect(typeof entries.get("section:guide:note")).toBe("string");
+    await app.dispose();
+  });
+
+  test("`tool:*` section 在 keep 留空时也不留（工具说明改由常驻签名块送达）", async () => {
+    const { app, prompt, agent } = await boot({ keep: [], suppress: [], replace: {} });
+    prompt.section({ name: "tool:write", order: 1200, text: "write 的用法。" });
+    prompt.section({ name: "guide:note", order: 1300, text: "note 的用法。" });
+    const names = (await prompt.assemble(assembleContextFor(agent))).sections.map((s) => s.name);
+    expect(names).not.toContain("tool:write");
+    expect(names).toContain("guide:note");
     await app.dispose();
   });
 
@@ -128,7 +154,7 @@ describe("降级与按步条目", () => {
       suppress: [],
       replace: {},
     });
-    prompt.section({ name: "tool:read", order: 1100, text: "read 的用法。" });
+    prompt.section({ name: "guide:read", order: 1100, text: "read 的用法。" });
     await prompt.assemble(assembleContextFor(agent));
     expect(assembler.collect(agent).size).toBeGreaterThan(0);
     assembler.setInstructions(agent, false);
@@ -168,15 +194,16 @@ describe("reminder 信封", () => {
     expect(text).toContain("<\\/system-reminder>");
   });
 
-  test("常驻正文也是同一个信封，身份由 `skill-invocation` + 组名给", async () => {
-    const { renderReminder, constantMessage } = await import("@morlay/session-mode");
+  test("按步条目（通道 / 签名块 / 语言提醒）同一套身份：`context-assembler` + id", async () => {
+    const { renderReminder, reminderMessage } = await import("@morlay/session-mode");
     const text = renderReminder("## 工具");
     expect(text.startsWith("<system-reminder>\n")).toBe(true);
     expect(text.endsWith("\n</system-reminder>")).toBe(true);
     expect(text).not.toContain("id=");
-    expect(constantMessage("tool-group-baseline", text).source).toMatchObject({
-      kind: "skill-invocation",
-      name: "tool-group-baseline",
+    expect(reminderMessage("tool-signatures", text).source).toMatchObject({
+      kind: "context-assembler",
+      form: "instructions",
+      id: "tool-signatures",
     });
   });
 });

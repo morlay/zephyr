@@ -84,7 +84,11 @@ const signal = new AbortController().signal;
  * 起一套带团队两行的真栈（假 LLM）。
  * @returns 应用、团队服务与循环服务。
  */
-async function boot(appEnv: TestingAppEnv, adapter: LlmAdapter = new FakeLlmAdapter("队友收到。")) {
+async function boot(
+  appEnv: TestingAppEnv,
+  adapter: LlmAdapter = new FakeLlmAdapter("队友收到。"),
+  options: { readonly defaultEnabled?: boolean } = {},
+) {
   const app = await bootstrapApplication({
     providers: [
       { provide: AppEnv, useValue: appEnv },
@@ -104,7 +108,11 @@ async function boot(appEnv: TestingAppEnv, adapter: LlmAdapter = new FakeLlmAdap
       ...provide([WorkingDirectoryDefault])(),
       RemoteHandlersDefault,
       ...provideAgentLoop(),
-      ...provideAgentTeam(),
+      ...provideAgentTeam(
+        ...(options.defaultEnabled === true
+          ? [configure(TeamServiceDefault, { defaultEnabled: true })]
+          : []),
+      ),
     ],
     timeoutMs: 60_000,
   });
@@ -188,6 +196,32 @@ describe("teammate（Agent Teams）端到端", () => {
         expect(enabledOf(), "启用后投影跟着翻").toBe(true);
         await setEnabled(false);
         expect(enabledOf(), "关闭后投影跟着翻").toBe(false);
+      } finally {
+        await app.dispose();
+      }
+    },
+  );
+
+  test(
+    "defaultEnabled: true → 新会话自动开团队模式（写 team/mode 事件、团队工具可见）",
+    { timeout: 60_000 },
+    async ({ appEnv }) => {
+      const { app } = await boot(appEnv, undefined, { defaultEnabled: true });
+      try {
+        const loop = app.get(AgentLoop);
+        const lead = await loop.create(SessionId("team-default-on"), {
+          provider: "mock",
+          model: "mock",
+        });
+        const values = app.get(SessionProjections).snapshot(lead.session).values;
+        expect(values["agentTeam"]?.enabled, "默认开：新会话自动写 team/mode").toBe(true);
+        const names = await toolNames(app, lead);
+        expect(names.filter((name) => name.startsWith("team_task_"))).toEqual([
+          "team_task_create",
+          "team_task_get",
+          "team_task_list",
+          "team_task_update",
+        ]);
       } finally {
         await app.dispose();
       }

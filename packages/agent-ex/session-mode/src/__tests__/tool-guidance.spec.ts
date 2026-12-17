@@ -1,25 +1,22 @@
-// 工具说明的汉化与用法分组：模型看到的**工具描述**必须是一行中文，
-// 而不是上游那几段英文（源包 `tool-guidance` 的运行时干的就是这件事）。
-//
-// 这条钉两件事：
-// 1. 工具定义上的 `description` 被换成 `SHORT_TOOL_DESCRIPTIONS` 里的中文；
-// 2. 参数 schema 被精简（剥掉 `description` / `title` 这类说明性字段，语义在组正文里讲一次）。
+// 上游提示词与工具描述**不汉化**：工具定义的 description / parameters / guidance 与上游注册的一模一样
+// （不改写描述、不剥参数里的说明性字段、不替换 `guidance.text`）。
 import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { defineTool } from "@morlay/dsh-agent";
 import { bootstrapApplication } from "@morlay/zephyr";
 import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
-import { eventBusOf } from "./support/events.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
-import type { UserMessage } from "@morlay/dsh-agent/contract";
 
-/** 一条带英文描述与参数说明的工具：汉化之后这两处都不该留原样。 */
+const READ_DESCRIPTION = "Read a UTF-8 text file and return line-numbered content.\nNEVER use sed/cat.";
+const READ_GUIDANCE_TEXT = "Use the read tool — not shell commands like cat, sed, head, or tail.";
+
 function readTool() {
   return defineTool({
     name: "read",
-    description: "Read text files. NEVER use sed/cat.",
+    description: READ_DESCRIPTION,
+    guidance: { order: "TOOL_READ", text: READ_GUIDANCE_TEXT },
     parameters: {
       file_path: { type: "string", description: "Path to the file", title: "File path" },
     },
@@ -28,70 +25,35 @@ function readTool() {
   });
 }
 
-describe("工具说明的汉化", () => {
-  test("会话里的工具描述换成一行中文，参数说明被剥掉", async () => {
+describe("工具说明不汉化", () => {
+  test("工具描述、参数说明与 guidance 原文都保持上游原样", async () => {
     const app = await bootstrapApplication({
-      // headless 装配清单（不装 wire：端点行要 remote-handlers）。
       providers: [...sessionModeTestProviders()],
       timeoutMs: 30_000,
     });
     onTestFinished(() => app.dispose().catch(() => {}));
-    const tools = app.get(Tools);
-    tools.register(readTool());
-    await app.get(AgentLoop).create(SessionId(`guidance-${String(Math.random())}`), {
-      provider: "deepseek-official",
-      model: "deepseek-flash",
-    });
+    app.get(Tools).register(readTool());
+    const agent = await app
+      .get(AgentLoop)
+      .create(SessionId(`guidance-${String(Math.random())}`), {
+        provider: "deepseek-official",
+        model: "deepseek-flash",
+      });
 
     const definition = app
       .get(ToolRegistrations)
-      .getAll()
+      .getAll(agent)
       .find((tool) => tool.name === "read");
     expect(definition).toBeDefined();
-    // 中文描述（`SHORT_TOOL_DESCRIPTIONS.read`），不是上游那句英文。
-    expect(definition?.description).toContain("读文件内容");
-    // 参数的说明性字段被剥掉（约束保留）：`defineTool` 会把参数包成 JSON Schema 的 `properties`。
+    expect(definition?.description).toBe(READ_DESCRIPTION);
+    expect(definition?.guidance?.text).toBe(READ_GUIDANCE_TEXT);
+    // 参数的说明性字段原样留着（只剥说明是旧行为，已退场）。
     const params = definition?.parameters as
       | { properties?: { file_path?: Record<string, unknown> } }
       | undefined;
     const filePath = params?.properties?.file_path;
     expect(filePath?.["type"]).toBe("string");
-    expect(filePath?.["description"]).toBeUndefined();
-    expect(filePath?.["title"]).toBeUndefined();
-  });
-
-  test("`init` 组的用法正文随本步注入（一条 reminder，幂等键固定）", async () => {
-    const app = await bootstrapApplication({
-      // headless 装配清单（不装 wire：端点行要 remote-handlers）。
-      providers: [...sessionModeTestProviders()],
-      timeoutMs: 30_000,
-    });
-    onTestFinished(() => app.dispose().catch(() => {}));
-    const tools = app.get(Tools);
-    tools.register(readTool());
-    const agent = await app
-      .get(AgentLoop)
-      .create(SessionId(`guidance-body-${String(Math.random())}`), {
-        provider: "deepseek-official",
-        model: "deepseek-flash",
-      });
-
-    // 走一步：`agent/pre-step` 的瀑布把 `init` 组的正文作为一条 user 消息追加。
-    // 瀑布的最后一参是 `next`（本行之外没有别的监听者，原样放行）。
-    const decision = await eventBusOf(agent.ctx).waterfall<
-      Promise<{ kind: "enter"; messages: readonly UserMessage[] }>
-    >(
-      "agent/pre-step",
-      { agent, messages: [], turn: 1, step: 1, signal: new AbortController().signal },
-      () => Promise.resolve({ kind: "enter", messages: [] }),
-    );
-    const text = decision.messages
-      .map((message) =>
-        message.content.map((block) => (block.type === "text" ? block.text : "")).join(""),
-      )
-      .join("\n");
-    // `fs` 组（`injection: "init"`）的正文，带组标签的信封。
-    expect(text).toContain('group="fs"');
-    expect(text).toContain("read：读文本文件");
+    expect(filePath?.["description"]).toBe("Path to the file");
+    expect(filePath?.["title"]).toBe("File path");
   });
 });

@@ -7,12 +7,12 @@
 - **样式一律走上游那套 CSS Modules，本包是唯一写样式的地方**：每件组件一个 `X.module.css`（lightningcss 在构建期编译并内联，实现在 `packages/zephyr/zephyr-dev/src/cordis-assets/styles.ts`），token 直接写 `var(--dsw-*)`。**业务插件只组合、不写样式**：不定义 `.module.css`、不写 `.styles.ts`、不写 inline `style`，间距 / 内距 / 文本档位一律从本包的布局原语（`Stack` / `Row` / `Text`）与控件 props 里选。缺档位就在本包补一件或补一档。
   - 判据：同一份视觉在两个页面上长得一样；改视觉只改本包一处。取舍见 [ADR-样式走上游的 CSS Modules](../adrs/20261003-样式改用上游的CSS-Modules.md)。
   - 反例：业务包里 `.styles.ts` / `.module.css` / `style={…}`；业务给上游组件传 `contentClassName` 这类「覆盖用」的类。
-- **公共 UI 组件住在本包（`src/components/`），业务包只做组合**：`Button` / `Input` / `Switch` / `SegmentedControl` / `Tag` / `Tooltip` / `Modal` / `Menu`（+ `MenuItemButton`）/ 图标（`src/components/icons/`）由 `src/index.ts` 显式转出（星号导出之间同名的项会被判成歧义、两边都不导出）。
+- **公共 UI 组件住在本包（`src/components/`），业务包只做组合**：`Button` / `Input` / `Switch` / `SegmentedControl` / `Tag` / `Tooltip` / `Toast` / `Modal` / `Menu`（+ `MenuItemButton`）/ 图标（`src/components/icons/`）由 `src/index.ts` 显式转出（星号导出之间同名的项会被判成歧义、两边都不导出）。
   - **行为走 `@ui-sdk/core`（经 `@ui-sdk/react` 的 parts 绑定），视觉直接吃上游 `ui-primitives` 的同名 `*.module.css`**（`import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/<Name>.module.css"`），DOM 结构与 class 键名照上游那个组件对齐；本包只写**差异**在 `<Name>.extra.module.css`（top layer 定位、`aria-checked` vs `aria-selected`、ui-sdk 默认层漏出来的属性复位）。**不抄整份样式**；真对不上（如 `Tooltip` 的定位模型不同）那一件才写本包样式并说明差在哪。
   - **框架无关的行为函数住 `src/components/behavior/`**（node 用例）：`relativeTime`、`menuRowsOf`；渲染层的 `data-role` 与交互在 `src/components/components/__tests__/*.spec.dom.tsx` 里断言。
   - **同一个控件被第二个页面需要时上提到本包**：业务包之间不互相 import 组件。
-- **按钮只从 `Button` / `IconButton` / `SeatButton` 三件里选，业务不写裸 `<button>`**：`Button` 是有文字的（危险动作给 `tone="danger"`）；`IconButton` 只有图标、只有一种形态（对话动作行那一个：几何与色阶照上游 ui-chat 的 `.action`，见它的 `.module.css`）；`SeatButton` 是工具行里的「座位」。
-- **每个内容组件带一个稳定的 `data-role`**：`button` / `icon-button` / `input` / `switch` / `segmented-control` / `tag` / `tooltip` / `modal` / `menu` / `menu-item` / `menu-anchor` / `multiline-field` ——它是「这是个什么控件」的身份，供样式、测试与自动化定位。业务自己的标记另起专名（如 `data-mode-role`）。
+- **按钮只从 `Button` / `IconButton` / `SeatButton` 三件里选，业务不写裸 `<button>`**：`Button` 是有文字的（危险动作给 `tone="danger"`）；`IconButton` 只有图标、只有一种形态（对话动作行那一个：几何与色阶照上游 ui-chat 的 `.action`，见它的 `.module.css`）；`SeatButton` 是工具行里的「座位」（窄 composer 行 ≤620px 时文字先让位：图标与箭头留着，标签视觉隐藏但仍在可访问性树里）。
+- **每个内容组件带一个稳定的 `data-role`**：`button` / `icon-button` / `input` / `switch` / `segmented-control` / `tag` / `tooltip` / `toast` / `modal` / `menu` / `menu-item` / `menu-anchor` / `multiline-field` ——它是「这是个什么控件」的身份，供样式、测试与自动化定位。业务自己的标记另起专名（如 `data-mode-role`）。
 
 ## 包面与 client 半
 

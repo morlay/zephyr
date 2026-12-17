@@ -1,7 +1,7 @@
 # @morlay/session-mode
 
 会话模式：模式是一份数据（人格 + 工具 / 技能 / policy 名单 + 注入开关），按会话在宿主侧收口。
-工具说明分组、提示词通道与子代理文案也归本包；宿主半、REST 端点、浏览器半三块可分开装。
+工具说明面（分组推导、常驻签名块、`describe_tool`）与提示词通道也归本包；宿主半、REST 端点、浏览器半三块可分开装。
 
 ## 安装
 
@@ -29,15 +29,18 @@ wire 面是 REST（`@ApiGroup("session-mode", "v1")`，基路径 `/api/session-m
 - **`default`** _string_：缺省模式 id。
 - **`modes`** _Record<string, ModeInput>_：模式清单；不写就用自带的那份。
 - **`preset`** _string_：本部署唯一的 agent preset id；缺省 `"ptc"`。
+- **`languageReminder`** _boolean_：语言提醒的部署默认（缺省 `true`）；模式字段 `languageReminder` 可覆盖。
 
-改一行用 `configure(SessionModeDefault, patch)`；`configure(SubagentGuidance, { localizedReturnGuidancePresets })`
-只把子代理文案收窄到名单内的会话。模式清单还可用 `<AppEnv.dataDir>/modes/*.toml` 覆盖；
+改一行用 `configure(SessionModeDefault, patch)`。模式清单还可用 `<AppEnv.dataDir>/modes/*.toml` 覆盖；
 「应用到会话」是字段级覆盖，落在 `session_mode` 存储域里，按会话一条。
+
+工具说明不汉化上游提示词与工具描述：常驻组的签名与说明、按需组清单随同一条按步消息送达，按需组由 `describe_tool({ group })` 取签名并放行；PTC 的 `tools:sdk` 是常量骨架。
+模型输出非中文时，下一步注入一条语言提醒（开关 = 模式字段 `languageReminder` ?? 部署默认）。
 
 ## 出口
 
-- **`.`** _包根_：契约与共享形状、默认实现（模式 / 收口 / 通道 / 工具说明 / 子代理文案）、模式源数据、PTC 纯函数、工具分组表（`TOOL_GROUPS` / `SHORT_TOOL_DESCRIPTIONS` / `groupOfTool` / `groupSkillBody`）、装配函数。没有 `./groups` 子路径。
-- **`./contract`**：契约聚合（模式配置、作用域、`ContextAssembler`、工具组引用）。
+- **`.`** _包根_：契约与共享形状、默认实现（模式 / 收口 / 通道 / 工具说明 / 语言提醒）、模式源数据、PTC 骨架与 `describe_tool` 渲染、工具分组推导与签名渲染、装配函数。没有 `./groups` 子路径。
+- **`./contract`**：契约聚合（模式配置、作用域、`ContextAssembler`、语言提醒、工具组引用）。
 - **`./endpoint`**：两端共用的形状、业务错误（`SessionNotFound` / `ModeNotFound` / `SessionModeNotEditable` / `ModeNotDeletable`）与 `session-mode` 组的 REST 契约（`@ApiGroup` / `@ApiRoute`；转出 `./contract`）。
 - **`./server`**：宿主端 REST 端点实现 `SessionModeEndpointDefault`。
 - **`./ui`**：浏览器半装配、REST 调用面 `SessionModeApi`、读面 store、chip 与面板视图、`locales`。

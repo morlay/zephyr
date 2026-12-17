@@ -19,7 +19,7 @@ import { provideAgentServer } from "@morlay/dsh-agent/server";
 import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { ToolExecutorNative } from "@morlay/dsh-agent-loop/server";
-import { provideAgentTeam } from "@morlay/dsh-agent-team/server";
+import { provideAgentTeam, TeamServiceDefault } from "@morlay/dsh-agent-team/server";
 import { provideAgentUse } from "@morlay/agent-use";
 import { provideAttachment } from "@morlay/dsh-attachment";
 import { provideAuth } from "@morlay/dsh-auth/server";
@@ -203,7 +203,8 @@ function agentProviders(): ProviderEntry[] {
     ...provideAgentLoop(without(ToolExecutorNative)),
     // Agent Teams：团队服务（`agentTeams`）+ 那套工具（`team_task_*` / `send_message` / `list_agents` …）。
     // 派生队友用上游 `subagent` / `subagent_fork`；上游那两行**不禁**——两套并存是本部署的选择。
-    ...provideAgentTeam(),
+    // 上游开关 `defaultEnabled` 打开：新会话自动写 `team/mode { enabled: true }`（团队模式默认开）。
+    ...provideAgentTeam(configure(TeamServiceDefault, { defaultEnabled: true })),
   ];
 }
 

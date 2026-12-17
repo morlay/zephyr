@@ -30,7 +30,10 @@ export {
   type ConversationManagerKey,
 } from "./conversation-manager/locales.ts";
 export { formatCount, formatPercent, formatTokens } from "./conversation-manager/format.ts";
-export { UserActionsContribution } from "./session-editor/user-actions.contribution.ts";
+export {
+  EditMessageActionSeat,
+  RetryTurnActionSeat,
+} from "./session-editor/user-actions.seat.tsx";
 export {
   NS as SESSION_EDITOR_NS,
   SessionEditorLocales,
@@ -42,4 +45,8 @@ export {
 export { SessionEditorStore } from "./session-editor/session-editor.store.ts";
 export { BetterSessionApi } from "./better-session.api.ts";
 export type { SessionEditorFace } from "./session-editor/session-editor.face.ts";
-export { UserActionsView } from "./session-editor/user-actions.view.tsx";
+export {
+  UserMessageAction,
+  type UserActionMode,
+  type UserMessageActionProps,
+} from "./session-editor/user-actions.view.tsx";

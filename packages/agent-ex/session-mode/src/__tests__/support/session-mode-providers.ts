@@ -35,8 +35,8 @@ type PatchOf<C extends new (...args: never[]) => unknown> = Parameters<typeof co
 export interface SessionModeTestOptions {
   /** 通道配置（`keep` / `suppress` / `replace`）；`false` 表示不装通道那一行。 */
   readonly channel?: PatchOf<typeof ContextChannel> | false;
-  /** 工具说明的配置；`false` 表示不装那一行。 */
-  readonly guidance?: PatchOf<typeof ToolGuidance> | false;
+  /** `false` 表示不装工具说明那一行（常驻签名块）。 */
+  readonly guidance?: false;
   /** 模式本体的配置；`false` 表示不装那一行。 */
   readonly modes?: PatchOf<typeof SessionModeDefault> | false;
   /** 通道本体：`false` 表示不装，也可以给一个自己的实现类替掉默认那份（spec 用记录器时）。 */
@@ -112,9 +112,7 @@ export function sessionModeTestProviders(options: SessionModeTestOptions = {}): 
     options.channel === false
       ? without(ContextChannel)
       : configure(ContextChannel, options.channel ?? {}),
-    options.guidance === false
-      ? without(ToolGuidance)
-      : configure(ToolGuidance, options.guidance ?? {}),
+    ...(options.guidance === false ? [without(ToolGuidance)] : []),
     ...(options.modes === false
       ? [without(SessionModeDefault), without(SessionModeEndpointDefault)]
       : [configure(SessionModeDefault, options.modes ?? {})]),

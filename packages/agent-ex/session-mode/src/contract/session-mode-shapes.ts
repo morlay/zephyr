@@ -31,7 +31,11 @@ export interface SessionModeRoster {
   readonly modes: readonly SessionModeRow[];
 }
 
-export type SessionModeSwitchKey = "instructions" | "skills" | "runtimeContext";
+export type SessionModeSwitchKey =
+  | "instructions"
+  | "skills"
+  | "runtimeContext"
+  | "languageReminder";
 
 export type SessionModeTriState = "allow" | "deny";
 

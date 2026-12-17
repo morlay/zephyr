@@ -42,10 +42,20 @@ function modeOf(name: string, overrides: Partial<ModeConfig> = {}): ModeConfig {
   };
 }
 
-function tool(name: string) {
+// 共享 section 的工具（组内 > 1 件）是按需组；没写 section 的工具自己一组（常驻组）。
+function tool(name: string, section?: string) {
   return defineTool({
     name,
     description: `${name} 的说明。`,
+    ...(section === undefined
+      ? {}
+      : {
+          guidance: {
+            section,
+            order: section === "tool:fs" ? ("TOOL_READ" as const) : ("TOOL_WEB_SEARCH" as const),
+            text: `上游对 ${name} 的用法说明。`,
+          },
+        }),
     parameters: {},
     output: {
       schema: { type: "string" },
@@ -63,7 +73,7 @@ async function mount(): Promise<{ ctx: TestContext; agent: Agent }> {
   await ctx.plugin(
     Object.assign(
       (inner: TestContext) => {
-        for (const name of ["read", "bash", "send_message"]) inner.tools.register(tool(name));
+        for (const name of ["read", "bash"]) inner.tools.register(tool(name));
       },
       { inject: ["tools"] },
     ),
@@ -104,14 +114,16 @@ describe("会话级三态改的是真实工具面", () => {
       systemPrompt: { includeHarnessIdentity: false, personaPrefix: "部署级提示词。" },
       modes: {
         default: "coding",
-        modes: { coding: modeOf("编码模式", { denyTools: ["group:fs"] }) },
+        modes: { coding: modeOf("编码模式", { denyTools: ["group:base"] }) },
       },
     });
     onTestFinished(() => app.dispose());
     await ctx.plugin(
       Object.assign(
         (inner: TestContext) => {
-          for (const name of ["read", "bash"]) inner.tools.register(tool(name));
+          // 落单工具（`read` 的单工具 section、`bash` 的兜底）都并进 `base` 常驻组：名单写 `group:base` 就命中它们。
+          inner.tools.register(tool("read", "tool:fs"));
+          inner.tools.register(tool("bash"));
         },
         { inject: ["tools"] },
       ),
@@ -119,7 +131,7 @@ describe("会话级三态改的是真实工具面", () => {
     const { agent } = await ctx.agents.create({ sessionId: SessionId("item-state-2") });
     ctx.sessionModes.applyTo(agent, "coding", { record: false });
 
-    expect(visibleTools(ctx, agent)).toEqual(["bash"]);
+    expect(visibleTools(ctx, agent)).toEqual([]);
 
     await ctx.sessionModes.applyConfig(agent.session.id, {
       ...asModeConfig(ctx.sessionModes.modeOfSession(agent.session), true),
@@ -307,9 +319,11 @@ async function mountPtc(): Promise<{ ctx: TestContext; agent: Agent }> {
   await ctx.plugin(
     Object.assign(
       (inner: TestContext) => {
-        for (const name of ["read", "bash", "send_message", "mcp__agent-browser__open"]) {
-          inner.tools.register(tool(name));
-        }
+        // `read` / `bash` 共享 section `tool:fs`（组内 2 件 → 按需组）；MCP 工具按 server 归组（也按需）。
+        inner.tools.register(tool("read", "tool:fs"));
+        inner.tools.register(tool("bash", "tool:fs"));
+        inner.tools.register(tool("send_message"));
+        inner.tools.register(tool("mcp__agent-browser__open"));
       },
       { inject: ["tools"] },
     ),
@@ -376,5 +390,43 @@ describe("tools_describe：PTC 程序里现取某组 d.ts", () => {
     });
     const text = JSON.stringify(batch.results[0]?.result ?? {});
     expect(text).toContain("fs");
+    expect(text).toContain("mcp:*");
+    expect(text).not.toContain("按需：先 describe_tool");
+  });
+});
+
+describe("面板目录：名单里点名但没注册的工具也要显示（禁止 / 允许），不是消失", () => {
+  test("未注册的 denyTools 进目录，按名字归组（subagent / base），状态是禁止", async () => {
+    const { app, ctx } = await mountSessionModeApp({
+      systemPrompt: { includeHarnessIdentity: false, personaPrefix: "部署级提示词。" },
+      modes: {
+        default: "coding",
+        modes: {
+          coding: modeOf("编码模式", { denyTools: ["team_task_create", "not_registered_tool"] }),
+        },
+      },
+    });
+    onTestFinished(() => app.dispose());
+    await ctx.plugin(
+      Object.assign(
+        (inner: TestContext) => {
+          inner.tools.register(tool("read"));
+        },
+        { inject: ["tools"] },
+      ),
+    );
+    const { agent } = await ctx.agents.create({ sessionId: SessionId("named-unregistered") });
+    ctx.sessionModes.applyTo(agent, "coding", { record: false });
+
+    const state = await ctx.sessionModes.activeState(agent.session.id);
+    const listed = (state?.catalog.tools ?? [])
+      .filter((entry) => entry.id === "team_task_create" || entry.id === "not_registered_tool")
+      .map((entry) => [entry.id, entry.group, entry.groupLabel, entry.fallback]);
+    expect(listed).toEqual([
+      ["not_registered_tool", "base", "base", "deny"],
+      ["team_task_create", "subagent", "subagent", "deny"],
+    ]);
+    // 已注册的 read 也在目录里（base 组）。
+    expect((state?.catalog.tools ?? []).some((entry) => entry.id === "read")).toBe(true);
   });
 });
