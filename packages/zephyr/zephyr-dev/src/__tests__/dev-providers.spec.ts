@@ -8,7 +8,7 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { devProviders } from "../dev/provide.ts";
 import { FederationDefault } from "../federation/federation.service.ts";
 import { ServerHmr } from "../internal/server-hmr.ts";
-import { propertyOf, stringListOf } from "../shape.ts";
+import { propertyOf, stringListOf, stringOf } from "../shape.ts";
 import { ViteClientAssets } from "../client-assets/vite-client-assets.service.ts";
 import { ViteHandoffDefault } from "../vite-handoff/vite-handoff.service.ts";
 import { ServeDefault } from "../http/serve.service.ts";
@@ -52,6 +52,18 @@ function includeOf(mode: Parameters<typeof devProviders>[0]): readonly string[] 
   return stringListOf(propertyOf(config, "dev"), "include") ?? [];
 }
 
+/**
+ * 从清单里取出形态对应的 `nodeEnv`（预打包产物与页面模块的 `process.env.NODE_ENV`）。
+ * @param mode - `devProviders` 的形态。
+ * @returns `nodeEnv`。
+ */
+function nodeEnvOf(mode: Parameters<typeof devProviders>[0]): string | undefined {
+  const entry = devProviders(mode).find(
+    (item: ProviderEntry) => implOf(item) === FederationDefault,
+  );
+  return stringOf(propertyOf(entry, "config"), "nodeEnv");
+}
+
 describe("devProviders", () => {
   test("打包形态：名单清空（全部预编译）", () => {
     expect(includeOf({ packaged: true })).toEqual([]);
@@ -63,6 +75,15 @@ describe("devProviders", () => {
 
   test("缺省等于非打包（调用方不必写 `{ packaged: false }`）", () => {
     expect(includeOf(undefined)).toEqual(["@morlay/*"]);
+  });
+
+  test("打包形态用 production（预打包与页面模块都是 production React）", () => {
+    expect(nodeEnvOf({ packaged: true })).toBe("production");
+  });
+
+  test("非打包形态保持 development（缺省也是 development）", () => {
+    expect(nodeEnvOf({ packaged: false })).toBe("development");
+    expect(nodeEnvOf(undefined)).toBe("development");
   });
 
   test("服务端 HMR 关掉：清单里没有换树行（`DevHmr` 没人提供，CLI 的 `tryGet` 就是空）", () => {

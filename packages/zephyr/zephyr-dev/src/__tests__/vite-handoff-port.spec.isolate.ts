@@ -57,7 +57,7 @@ class FakeWebServer extends WebServerDefault {
  */
 @Injectable()
 class FederationInMemory extends Federation {
-  readonly config = { dev: { include: [] } };
+  readonly config = { dev: { include: [] }, nodeEnv: "development" as const };
 
   async serve(): Promise<boolean> {
     return false;

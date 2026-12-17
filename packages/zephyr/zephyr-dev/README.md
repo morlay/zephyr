@@ -26,7 +26,7 @@ const session = await startDev({ app, repoRoot, cacheDir, appRoot, dataDir });
 
 ## 配置
 
-1. **`mode.packaged`** _boolean_：打包形态，清空 `dev.include`（全部预编译）；缺省非打包，`@morlay/*` 当文件走 vite。
+1. **`mode.packaged`** _boolean_：打包形态，清空 `dev.include`（全部预编译），预打包产物与页面模块按 production 编译（`process.env.NODE_ENV=production`，React 用 production 构建）；缺省非打包，`@morlay/*` 当文件走 vite，保持 development。
 2. **`mode.hmr.client`** _boolean_：客户端 HMR（vite 热更），缺省开。
 3. **`mode.hmr.server`** _boolean_：服务端 HMR（等空闲后换树），缺省开。
 

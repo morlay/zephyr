@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Context } from "@morlay/zephyr";
 import { traceOf } from "./trace.ts";
 import { createServer, type ServerOptions, type ViteDevServer } from "vite";
-import { clientModulesAlias } from "../federation/bundle.ts";
+import { clientModulesAlias, type NodeEnv } from "../federation/bundle.ts";
 import { dshClientPlugin } from "./vite-plugin.ts";
 import { packageRootOf } from "./resolve.ts";
 import { nodeStubEsmPathOf } from "./package-root.ts";
@@ -71,6 +71,11 @@ export interface ViteDevOptions {
    * （见 {@link ClientPluginOptions.devFiles}）。
    */
   devFiles?: readonly string[];
+  /**
+   * 页面模块里的 `process.env.NODE_ENV`（vite 的 `define`）：与预打包产物同一份
+   * （`Federation.config.nodeEnv`：打包形态 `production`、dev 形态 `development`）。
+   */
+  nodeEnv?: NodeEnv;
   /** 裸说明符 → 联邦地址（三方与"非开发模块"都由它接管，见 `ClientPluginOptions.depsUrl`）。 */
   depsUrl: (specifier: string, importer?: string) => Promise<string | undefined>;
   /**
@@ -123,7 +128,9 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
     base: "/",
     // 浏览器没有 `process`：客户端半常读 `process.env.NODE_ENV`（上游 client 打包也做同样的替换）。
     define: {
-      "process.env.NODE_ENV": JSON.stringify(process.env["NODE_ENV"] ?? "development"),
+      "process.env.NODE_ENV": JSON.stringify(
+        options.nodeEnv ?? process.env["NODE_ENV"] ?? "development",
+      ),
       "process.env": "{ env: {} }",
       // 裸 `process` 同样要给空壳（逐文件服务的源码里也会读它）。
       process: "{ env: {} }",

@@ -614,7 +614,10 @@ describe("地址末段 = 磁盘产物文件名", () => {
     // 逐文件服务的源码 `import css from "…/x.module.css"` 在浏览器里报 does not provide an export named 'default'。
     expect(moduleCode).toMatch(/export\s*\{[^}]*default[^}]*\}|export default/u);
     expect(moduleCode).toContain("btn");
-    const globalCode = await readFile(join(cacheRoot, bundled.get("client/base.css") ?? ""), "utf8");
+    const globalCode = await readFile(
+      join(cacheRoot, bundled.get("client/base.css") ?? ""),
+      "utf8",
+    );
     expect(globalCode).not.toMatch(/export\s*\{[^}]*default[^}]*\}|export default/u);
   });
 
@@ -917,5 +920,96 @@ describe("CSS 的 @import 在构建期展开", () => {
     );
     expect(css, "小文件内联成 data URI").toContain("data:image/png;base64,");
     expect(css, "相对路径不再留在产物里").not.toContain("url(./fonts/big-font.woff2)");
+  });
+});
+// ── 产物里的 `process.env.NODE_ENV` 由形态决定 ────────────────────────────────────────────────────
+//
+// 生产 / 打包形态必须是 `production`：React 19 的 `index.js` / `jsx-runtime.js` / `react-dom/client.js`
+// 都按 `process.env.NODE_ENV === "production"` 在 CJS 的 dev / production 两份构建之间二选一
+// （dev 那份带 DevTools 与整套开发期校验，体积大几倍）。dev 形态保持 `development`：报错信息与
+// Fast Refresh 依赖它。
+describe("产物里的 NODE_ENV（形态）", () => {
+  /**
+   * 建一个「react 形状」的包：入口按 `process.env.NODE_ENV` 在两个 CJS 构建之间 require 二选一。
+   * @returns 缓存根与「形态 → 打包选项」的构造函数。
+   */
+  async function fixtureOf(): Promise<{
+    readonly cacheRoot: string;
+    readonly options: (
+      nodeEnv?: "development" | "production",
+    ) => Parameters<typeof bundlePackage>[0];
+  }> {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "dsh-bundle-node-env-")));
+    onTestFinished(() => rm(work, { recursive: true, force: true }));
+    const cacheRoot = join(work, ".cache");
+    const dir = join(work, "env-fixture");
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, "package.json"),
+      `${JSON.stringify({ name: "env-fixture", version: "1.0.0", main: "index.js" })}\n`,
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "index.js"),
+      [
+        'if (process.env.NODE_ENV === "production") {',
+        '  module.exports = require("./prod.js");',
+        "} else {",
+        '  module.exports = require("./dev.js");',
+        "}",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "prod.js"),
+      'module.exports = { marker: "PRODUCTION_BUILD" };\n',
+      "utf8",
+    );
+    await writeFile(
+      join(dir, "dev.js"),
+      'module.exports = { marker: "DEVELOPMENT_BUILD" };\n',
+      "utf8",
+    );
+    const options = (nodeEnv?: "development" | "production") => ({
+      nodeStub: join(dirname(fileURLToPath(import.meta.url)), "..", "node-stub", "node-stub.cjs"),
+      cacheRoot,
+      repoRoot: work,
+      alias: [],
+      name: "env-fixture",
+      version: "1.0.0",
+      input: { index: join(dir, "index.js") },
+      watch: [dir],
+      ...(nodeEnv === undefined ? {} : { nodeEnv }),
+    });
+    return { cacheRoot, options };
+  }
+
+  test("dev（缺省）摇掉 production 分支；production 只留 production 分支", async () => {
+    const { cacheRoot, options } = await fixtureOf();
+    const dev = await bundlePackage(options());
+    const devCode = await readFile(join(cacheRoot, dev?.files.get("index") ?? ""), "utf8");
+    expect(devCode).toContain("DEVELOPMENT_BUILD");
+    expect(devCode).not.toContain("PRODUCTION_BUILD");
+
+    const prod = await bundlePackage(options("production"));
+    const prodCode = await readFile(join(cacheRoot, prod?.files.get("index") ?? ""), "utf8");
+    expect(prodCode).toContain("PRODUCTION_BUILD");
+    expect(prodCode, "production 下 dev 分支要被摇掉（不是只换常量）").not.toContain(
+      "DEVELOPMENT_BUILD",
+    );
+  });
+
+  test("形态进缓存指纹：同一个缓存根里 dev 与 production 不互相命中", async () => {
+    const { cacheRoot, options } = await fixtureOf();
+    const dev = await bundlePackage(options("development"));
+    const prod = await bundlePackage(options("production"));
+    expect(prod?.rev).not.toBe(dev?.rev);
+    // 再要回 dev：缓存目录还是同一个，但指纹对不上 → 重打回 dev 构建（不是拿 production 的产物）。
+    const devAgain = await bundlePackage(options("development"));
+    expect(devAgain?.rev).toBe(dev?.rev);
+    const code = await readFile(join(cacheRoot, devAgain?.files.get("index") ?? ""), "utf8");
+    expect(code).toContain("DEVELOPMENT_BUILD");
+    expect(code).not.toContain("PRODUCTION_BUILD");
   });
 });

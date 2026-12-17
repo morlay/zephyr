@@ -30,12 +30,14 @@ export interface DevFixture {
 }
 
 /**
- * dev 行树的开关（`devProviders` 的参数去掉 `packaged` 之后的形状）。
+ * dev 行树的开关（`devProviders` 的入参与缺省值：非打包、HMR 全开）。
  *
  * 显式声明这一面而不是 `Omit<Parameters<…>[0], "packaged">`：后者在 `devProviders` 的入参是索引签名时
  * 会退化成 `{}`（空对象类型），夹具的默认值 `{}` 就说不清「省了哪些开关」。
  */
 interface DevSwitches {
+  /** 打包形态（`true` 时全部预编译，且页面模块按 production 出）。 */
+  readonly packaged?: boolean;
   /** 两半 HMR 的开关。 */
   readonly hmr?: { readonly client?: boolean; readonly server?: boolean };
 }

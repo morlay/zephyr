@@ -27,6 +27,7 @@ import {
   dependencyEntry,
   depsUrlOf,
   productFileNameOf,
+  type NodeEnv,
 } from "../federation/bundle.ts";
 import {
   groupTargetsByPackage,
@@ -178,6 +179,8 @@ export async function compile(options: CompileOptions): Promise<CompileResult> {
     repoRoot: options.workspace,
     nodeStub: nodeStubPathOf(),
     appManifest,
+    // 构建 / 打包形态是生产形态：预打包模块（React 等）与页面入口都用 production。
+    nodeEnv: "production",
   });
   const failures: PrebundleFailure[] = [...result.failures];
   // 入口产物是**构建自身的前提**：先确认它在盘上，再谈可达缺口（入口不进缺口判据，见 reachableModulesOf）。
@@ -208,6 +211,7 @@ export async function compile(options: CompileOptions): Promise<CompileResult> {
       repoRoot: options.workspace,
       nodeStub: nodeStubPathOf(),
       appManifest,
+      nodeEnv: "production",
     });
     failures.push(...again.failures);
     targets.push(...extra);
@@ -223,6 +227,7 @@ export async function compile(options: CompileOptions): Promise<CompileResult> {
     appManifest,
     repoRoot: options.workspace,
     nodeStub: nodeStubPathOf(),
+    nodeEnv: "production",
   });
   // 构建中间物不进静态目录：CSS 入口的 shim（`*.css-shim.mjs`）与改写过的 `*.imports.css`
   // 只在这条链内部被 rolldown 读一次，留着就破坏「目录里每个文件都有一个可达地址」。
@@ -690,6 +695,8 @@ export interface FallbackOptions {
   readonly repoRoot: string;
   /** `node:*` 的浏览器替身。 */
   readonly nodeStub: string;
+  /** 产物里的 `process.env.NODE_ENV`（缺省 `development`；构建形态传 `production`）。 */
+  readonly nodeEnv?: NodeEnv;
 }
 
 /**
@@ -840,6 +847,7 @@ async function buildSharedRuntime(
       repoRoot: options.repoRoot,
       nodeStub: options.nodeStub,
       appManifest: options.appManifest,
+      ...(options.nodeEnv === undefined ? {} : { nodeEnv: options.nodeEnv }),
     });
     const [failure] = result.failures;
     if (failure !== undefined) throw new Error(`共享运行时聚合产物编不出来：${failure.reason}`);
