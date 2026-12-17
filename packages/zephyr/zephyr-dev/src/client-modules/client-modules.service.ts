@@ -9,7 +9,6 @@ import { WebServe } from "../http/serve.contract.ts";
 import { FEDERATION_PREFIX, HMR_PATH } from "../internal/hmr-path.ts";
 import { Federation } from "../federation/federation.contract.ts";
 import { ClientModules } from "./client-modules.contract.ts";
-import { ViteHandoff } from "../vite-handoff/vite-handoff.contract.ts";
 
 /** 联邦地址的前缀（`/_zephyr/@modules/<pkg>@<ver>/<file>`）。 */
 
@@ -18,8 +17,6 @@ export class ClientModulesDefault extends ClientModules {
   private readonly federation = inject(Federation);
 
   private readonly serve = inject(WebServe);
-
-  private readonly vite = inject(ViteHandoff);
 
   private readonly logger = inject(Logger);
 

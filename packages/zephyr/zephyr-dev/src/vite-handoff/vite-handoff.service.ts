@@ -79,6 +79,8 @@ export class ViteHandoffDefault extends ViteHandoff {
       base: "/",
       // **只收窄"当文件"的范围**：`include: []` 时全部预构建，页面仍由 vite 服务。
       devFiles: this.federation.config.dev.include,
+      // 页面模块的 `process.env.NODE_ENV` 与产物同一个来源（打包形态 production、dev 形态 development）。
+      nodeEnv: this.federation.config.nodeEnv,
       // 客户端 HMR 的手动开关：关掉时 vite 不建 ws，页面也不注入客户端（排查问题时页面不再自己变）。
       hmr: this.options.hmr !== false,
       // HMR 的 WebSocket 挂在宿主的 http server 上（同源同端口）；vite 只读它的 `on('upgrade')`。

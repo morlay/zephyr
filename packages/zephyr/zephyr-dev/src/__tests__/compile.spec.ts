@@ -86,6 +86,103 @@ describe("compile（判据）", () => {
   });
 });
 
+// `compile()` 是**构建 / 打包形态**：预打包模块与页面入口都得按 `production` 编——React 19 按
+// `process.env.NODE_ENV` 选 CJS 的 dev / production 两套构建之一，development 编出来的 react-dom
+// 会带整套开发期校验（体积大几倍）。这一条必须**真打包**才判得出产物字节里的值。
+describe("compile（生产形态）", () => {
+  /**
+   * 铺一个满足 `REQUIRED_PREBUNDLE` 的最小工作区：三个已知包 + 一个「react 形状」的包
+   * （入口按 NODE_ENV 在两个构建之间 require 二选一）。
+   * @returns `compile()` 的输入与产物目录。
+   */
+  async function productionWorkspaceOf(): Promise<{
+    readonly options: Parameters<typeof compile>[0];
+    readonly outDir: string;
+  }> {
+    const root = await mkdtemp(join(tmpdir(), "zephyr-compile-prod-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const workspace = join(root, "workspace");
+    const outDir = join(root, "out");
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({
+        name: "fx-app",
+        version: "0.1.0",
+        dependencies: {
+          "@morlay/zephyr-app": "1.0.0",
+          "@morlay/dsh-conversation": "1.0.0",
+          shiki: "1.0.0",
+          "env-fixture": "1.0.0",
+        },
+      }),
+      "src/client/app-boot.ts": [
+        'import "@morlay/zephyr-app/client";',
+        'import "@morlay/dsh-conversation/client";',
+        'import "shiki/core";',
+        'import "env-fixture";',
+        "export const boot = true;",
+        "",
+      ].join("\n"),
+      "src/client/index.html": [
+        "<!doctype html>",
+        '<html><body><script type="module" src="./app-boot.ts"></script></body></html>',
+        "",
+      ].join("\n"),
+      "node_modules/@morlay/zephyr-app/package.json": JSON.stringify({
+        name: "@morlay/zephyr-app",
+        version: "1.0.0",
+        exports: { "./client": "./client.js" },
+      }),
+      "node_modules/@morlay/zephyr-app/client.js": "export const appClient = 1;\n",
+      "node_modules/@morlay/dsh-conversation/package.json": JSON.stringify({
+        name: "@morlay/dsh-conversation",
+        version: "1.0.0",
+        exports: { "./client": "./client.js" },
+      }),
+      "node_modules/@morlay/dsh-conversation/client.js": "export const conversationClient = 1;\n",
+      "node_modules/shiki/package.json": JSON.stringify({
+        name: "shiki",
+        version: "1.0.0",
+        exports: { "./core": "./core.js" },
+      }),
+      "node_modules/shiki/core.js": "export const shikiCore = 1;\n",
+      "node_modules/env-fixture/package.json": JSON.stringify({
+        name: "env-fixture",
+        version: "1.0.0",
+        main: "index.js",
+      }),
+      "node_modules/env-fixture/index.js": [
+        'if (process.env.NODE_ENV === "production") {',
+        '  module.exports = require("./prod.js");',
+        "} else {",
+        '  module.exports = require("./dev.js");',
+        "}",
+        "",
+      ].join("\n"),
+      "node_modules/env-fixture/prod.js": 'module.exports = { marker: "PRODUCTION_BUILD" };\n',
+      "node_modules/env-fixture/dev.js": 'module.exports = { marker: "DEVELOPMENT_BUILD" };\n',
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const file = join(workspace, relative);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, content, "utf8");
+    }
+    return { options: { workspace, appName: "fx-app", outDir }, outDir };
+  }
+
+  test(
+    "预打包模块按 production 打包（React 的 production 分支，dev 分支被摇掉）",
+    { timeout: 30_000 },
+    async () => {
+      const { options, outDir } = await productionWorkspaceOf();
+      const result = await compile(options);
+      expect(result.failures).toEqual([]);
+      const code = await readFile(join(outDir, "env-fixture@1.0.0", "index.js"), "utf8");
+      expect(code).toContain("PRODUCTION_BUILD");
+      expect(code, "production 下 dev 分支要被摇掉").not.toContain("DEVELOPMENT_BUILD");
+    },
+  );
+});
+
 /** 联邦地址前缀（与 `hmr-path.ts` 的 `FEDERATION_PREFIX` 同一个值，这里写字面量当独立真值）。 */
 const PREFIX = "/_zephyr/@modules";
 

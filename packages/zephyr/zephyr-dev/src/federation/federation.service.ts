@@ -129,7 +129,10 @@ export class FederationDefault extends Federation {
    */
   constructor(config: Partial<FederationConfig> = {}) {
     super();
-    this.config = { dev: { include: config.dev?.include ?? ["@morlay/*"] } };
+    this.config = {
+      dev: { include: config.dev?.include ?? ["@morlay/*"] },
+      nodeEnv: config.nodeEnv ?? "development",
+    };
   }
 
   private readonly appEnv = inject(AppEnv);
@@ -191,7 +194,8 @@ export class FederationDefault extends Federation {
       root === undefined || entry === undefined
         ? undefined
         : [...new Set(Object.values(entries).flatMap((each) => watchOf(root, each)))];
-    const expectedRev = watch === undefined ? undefined : await contentRev(watch);
+    const expectedRev =
+      watch === undefined ? undefined : await contentRev(watch, this.config.nodeEnv);
     // **缓存优先**：prebundle 已经产出过这个出口（`<cache>/client-modules/<pkg>@<ver>/.files.json`）就直接回文件。
     const hit = await this.cachedManifest(key, exportName, expectedRev);
     if (hit !== undefined) {
@@ -236,6 +240,7 @@ export class FederationDefault extends Federation {
       version,
       input: entries,
       watch: watch ?? watchOf(root, entry),
+      nodeEnv: this.config.nodeEnv,
       appManifest: this.appEnv.profileManifest,
       log: (message) => this.logger.debug(message),
       ...(root === undefined ? {} : { manifestOf: join(root, "package.json") }),

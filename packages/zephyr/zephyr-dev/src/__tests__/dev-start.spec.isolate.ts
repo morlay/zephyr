@@ -136,6 +136,24 @@ describe("startDev", () => {
     },
     DEV_TIMEOUT,
   );
+
+  test(
+    "形态决定页面模块的 process.env.NODE_ENV：打包形态 production、dev 形态 development",
+    async () => {
+      // 两半在同一夹具上对照：替换值只能由「形态」解释，不能由夹具差异解释。
+      const devFixture = await mountDev({ packaged: false });
+      const devSession = await startOf(devFixture);
+      onTestFinished(() => devSession.close());
+      expect(await moduleEnvOf(devSession), "dev 形态保持 development").toBe("development");
+      await devSession.close();
+
+      const packagedFixture = await mountDev({ packaged: true });
+      const packagedSession = await startOf(packagedFixture);
+      onTestFinished(() => packagedSession.close());
+      expect(await moduleEnvOf(packagedSession), "打包形态用 production").toBe("production");
+    },
+    DEV_TIMEOUT,
+  );
 });
 
 /**
@@ -162,6 +180,24 @@ async function startOf(fixture: DevFixture): Promise<DevSession> {
  */
 async function pageOf(session: DevSession): Promise<number> {
   return (await fetch(session.url)).status;
+}
+
+/**
+ * 取页面入口模块里 `process.env.NODE_ENV` 被 vite 换成的值（经真 vite 转译）。
+ * @param session - 会话。
+ * @returns `development` 或 `production`。
+ */
+async function moduleEnvOf(session: DevSession): Promise<string> {
+  const html = await (await fetch(session.url)).text();
+  // 页面里除了入口还有 vite 的 `/@vite/client`：按「指向 /@fs/ 源文件」挑入口那一条。
+  const src = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gu)]
+    .map((match) => match[1])
+    .find((value) => value?.includes("/@fs/") === true);
+  if (src === undefined) throw new Error(`页面骨架里找不到入口 script：${html}`);
+  const code = await (await fetch(new URL(src, session.url))).text();
+  const env = /nodeEnv\s*=\s*"([^"]+)"/u.exec(code)?.[1];
+  if (env === undefined) throw new Error(`入口模块里找不到 nodeEnv：${code.slice(0, 400)}`);
+  return env;
 }
 
 /**

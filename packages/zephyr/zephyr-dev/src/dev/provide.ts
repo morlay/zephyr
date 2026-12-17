@@ -34,10 +34,13 @@ export interface DevProviderMode {
  * @returns provider 清单。
  */
 export function devProviders(mode: DevProviderMode = {}): ProviderList {
+  const packaged = mode.packaged === true;
   return [
     ...provideClientModules(
       configure(FederationDefault, {
-        dev: { include: mode.packaged === true ? [] : ["@morlay/*"] },
+        dev: { include: packaged ? [] : ["@morlay/*"] },
+        // 生产 / 打包形态用 production React（预打包与页面模块同一份）；dev 形态保持 development。
+        nodeEnv: packaged ? "production" : "development",
       }),
       // 客户端 HMR 关掉：vite 不建 ws、页面不注入客户端（页面仍由 vite 出，只是不再自己热更）。
       ...(mode.hmr?.client === false ? [configure(ViteHandoffDefault, { hmr: false })] : []),

@@ -102,6 +102,7 @@ export class ServerHmr extends DevHmr implements OnInit, OnDispose {
 
   private unsubscribe: (() => void) | undefined;
 
+  // oxlint-disable-next-line eslint/no-unused-private-class-members -- 误报：`schedule()` 的 `??=` 与 `.finally` 里对 `running` 有读有写（oxlint 1.98 的漏计）
   private running: Promise<void> | undefined;
 
   private timer: ReturnType<typeof setTimeout> | undefined;

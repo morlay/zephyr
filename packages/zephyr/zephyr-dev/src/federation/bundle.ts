@@ -144,6 +144,14 @@ import { federationTsconfigPath } from "../internal/package-root.ts";
 export const CLIENT_MODULES_PREFIX = FEDERATION_PREFIX;
 
 /**
+ * 产物里的 `process.env.NODE_ENV`：dev 形态 `development`（React 的开发构建），
+ * 生产 / 打包形态 `production`（React 的 production 构建）。
+ *
+ * 它进缓存指纹（{@link contentRev}）：两种形态的产物不能互相命中。
+ */
+export type NodeEnv = "development" | "production";
+
+/**
  * 联邦缓存的**命名空间**（`<AppEnv.cacheDir>/client-modules`）：预编译产物与清单都落在这里，
  * 缓存根下不再直接散落 `<pkg>@<ver>` 目录。
  */
@@ -213,6 +221,12 @@ export interface BundleOptions {
   readonly onResolved?: (name: string, version: string, root: string) => void;
   /** 缓存根：由调用方给（通常是 `AppEnv.cacheDirOf(CLIENT_MODULES_CACHE_NAMESPACE)`）。 */
   cacheRoot: string;
+  /**
+   * 产物里的 `process.env.NODE_ENV`（缺省 `development`）：dev 形态保持开发构建，
+   * 生产 / 打包形态传 `production`（React 的 `index.js` / `jsx-runtime.js` / `react-dom/client.js`
+   * 按它二选一，开发分支在 production 下被摇掉）。
+   */
+  nodeEnv?: NodeEnv;
   /** 仓库根（vite 的 root）。 */
   repoRoot: string;
   /** 与 dev 共用的解析配置（alias）。 */
@@ -287,8 +301,11 @@ const fingerprints = new Map<string, { stamp: string; rev: string }>();
  * @param watch - 指纹的输入文件集（见 `watchOf`）。
  * @returns 指纹串。
  */
-export async function contentRev(watch: readonly string[]): Promise<string> {
-  return `${BUNDLER_REV}:${await fingerprint(watch)}`;
+export async function contentRev(
+  watch: readonly string[],
+  nodeEnv: NodeEnv = "development",
+): Promise<string> {
+  return `${BUNDLER_REV}:${nodeEnv}:${await fingerprint(watch)}`;
 }
 
 async function fingerprint(paths: readonly string[]): Promise<string> {
@@ -550,10 +567,10 @@ export function urlOf(
  * **只替换 `process.env` 系列**：裸的 `process` 不能碰——它可能只是个普通标识符（`zod` 里就有一个叫
  * `process` 的函数，替换掉直接把源码变成语法错误）。
  */
-function browserProcessPlugin(): PluginOption {
+function browserProcessPlugin(nodeEnv: NodeEnv): PluginOption {
   const replace = (code: string): string =>
     code
-      .replaceAll(/\bprocess\.env\.NODE_ENV\b/gu, JSON.stringify("development"))
+      .replaceAll(/\bprocess\.env\.NODE_ENV\b/gu, JSON.stringify(nodeEnv))
       .replaceAll(/\bprocess\.env\b/gu, "({ env: {} })");
   return {
     name: "dsh-browser-process",
@@ -933,8 +950,9 @@ async function bundlePackageOnce(
   if (wanted.length === 0) return undefined;
   const outDir = join(options.cacheRoot, key);
   const manifestPath = join(outDir, ".files.json");
+  const nodeEnv = options.nodeEnv ?? "development";
   options.log?.(`[bundle-rev] ${options.name}: hash-start watch=${options.watch.join(",")}\n`);
-  const rev = await contentRev(options.watch);
+  const rev = await contentRev(options.watch, nodeEnv);
   options.log?.(`[bundle-rev] ${options.name}: hash=${rev}\n`);
   const cached = await jsonFileOf(manifestPath);
   const fresh = stringOf(cached, "rev") === rev;
@@ -990,7 +1008,7 @@ async function bundlePackageOnce(
         return undefined;
       },
     },
-    browserProcessPlugin(),
+    browserProcessPlugin(nodeEnv),
     cssInlinePlugins({
       name: key,
       assets: "threshold",

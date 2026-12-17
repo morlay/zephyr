@@ -3,7 +3,7 @@
 // 无 ctx：这是纯函数（目标清单 + 布局 + 版本表 → 产物），build 阶段没有运行期装配，也不该有。
 // 与 dev 期同一条算法（`bundlePackage`），差异只在「什么时候跑」——dev 按请求跑，build 一次跑完。
 import type { ProviderList } from "@morlay/zephyr";
-import { bundlePackage, clientModulesAlias } from "./bundle.ts";
+import { bundlePackage, clientModulesAlias, type NodeEnv } from "./bundle.ts";
 
 /** 一条待预编译的模块。 */
 export interface PrebundleTarget {
@@ -74,6 +74,8 @@ export async function prebundleAll(options: {
   readonly nodeStub: string;
   /** 应用清单（`<workspace>/package.json`）：它的 dependencies 也进 external 表（共享运行时）。 */
   readonly appManifest?: string;
+  /** 产物里的 `process.env.NODE_ENV`（缺省 `development`；生产 / 打包形态传 `production`）。 */
+  readonly nodeEnv?: NodeEnv;
   readonly log?: (message: string) => void;
 }): Promise<PrebundleResult> {
   const failures: PrebundleFailure[] = [];
@@ -95,6 +97,7 @@ export async function prebundleAll(options: {
         watch: group.targets.map((target) => target.entry),
         ...(first.manifestOf === undefined ? {} : { manifestOf: first.manifestOf }),
         ...(options.appManifest === undefined ? {} : { appManifest: options.appManifest }),
+        ...(options.nodeEnv === undefined ? {} : { nodeEnv: options.nodeEnv }),
         ...(options.log === undefined ? {} : { log: options.log }),
       });
       if (result === undefined) throw new Error("产物为空（入口解析或打包失败）");

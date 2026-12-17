@@ -1,6 +1,7 @@
 // 联邦产物契约：按 URL 命中「已产出 / 按需产出」的 client 产物。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Injectable } from "@morlay/zephyr";
+import type { NodeEnv } from "./bundle.ts";
 
 /** 预构建的范围（**只影响"哪些包当文件走 vite"，不影响功能**）。 */
 export interface FederationConfig {
@@ -8,6 +9,11 @@ export interface FederationConfig {
     /** 当文件的包名（glob）。**空数组 = 全部预构建**。 */
     readonly include: readonly string[];
   };
+  /**
+   * 预打包产物与页面模块里的 `process.env.NODE_ENV`：dev 形态 `development`，
+   * 生产 / 打包形态 `production`（两处同源，见 `devProviders`）。
+   */
+  readonly nodeEnv: NodeEnv;
 }
 
 @Injectable()
