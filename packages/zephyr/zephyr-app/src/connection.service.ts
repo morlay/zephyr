@@ -26,6 +26,7 @@ import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
 import { WebServer } from "@morlay/zephyr-app/contract";
 import { Connection } from "@morlay/zephyr-app/contract";
 import { ApiRouter } from "./api/api-router.ts";
+import { nodeRequestOf, writeRouterResponse } from "./api/node-bridge.ts";
 
 /**
  * 值的形状判据：本行 mount 出来的上游连接面。
@@ -111,13 +112,6 @@ interface RpcRegistry {
     matches: ConnectionRpcEndpointMatcher,
     handler: ConnectionRpcHandler,
   ) => () => Promise<void>;
-}
-
-/**
- * `new Request` 的初始化面：node 的 fetch 对**流式**请求体要求声明 `duplex`，而 `RequestInit` 里没有这一项。
- */
-interface RequestInitWithDuplex extends RequestInit {
-  readonly duplex?: "half";
 }
 
 /** 共享通道上的一个拦截项：认领哪些端点、认领之后怎么处理。 */
@@ -279,7 +273,9 @@ export class ConnectionDefault
           const apiRouter = this.apiRouter;
           const handled = apiRouter === undefined ? undefined : await apiRouter.handle(request);
           if (handled !== undefined) {
-            await this.writeRouterResponse(res, request.method, handled);
+            await writeRouterResponse(res, request.method, handled, (error) => {
+              this.logger.error("[connection] /api 的流式写回失败：%s", String(error));
+            });
             return;
           }
           await bridgeFetch(request, res, face, peer);
@@ -297,52 +293,6 @@ export class ConnectionDefault
     this.disposeApi?.();
     this.disposeApi = undefined;
   }
-
-  /**
-   * 把 api-group载体的响应流式写回 node 响应（逐 chunk，SSE 不缓冲）。
-   * @param res - node 响应。
-   * @param method - 请求方法（`HEAD` 不写正文）。
-   * @param response - 载体给出的 `Response`。
-   */
-  private async writeRouterResponse(
-    res: ServerResponse,
-    method: string,
-    response: Response,
-  ): Promise<void> {
-    const headers: Record<string, string> = {};
-    response.headers.forEach((value, name) => {
-      headers[name] = value;
-    });
-    res.writeHead(response.status, headers);
-    if (method === "HEAD" || response.body === null) {
-      res.end();
-      return;
-    }
-    const reader = response.body.getReader();
-    const cancel = (): void => {
-      void reader.cancel().catch(() => {});
-    };
-    res.on("close", cancel);
-    try {
-      for (;;) {
-        const next = await reader.read();
-        if (next.done) break;
-        if (res.destroyed) {
-          await reader.cancel().catch(() => {});
-          break;
-        }
-        res.write(next.value);
-      }
-    } catch (error) {
-      // 流中途失败（迭代器抛错或连接断开）：头已发出，记日志后结束响应，不往正文里补字。
-      this.logger.error("[connection] /api 的流式写回失败：%s", String(error));
-      await reader.cancel().catch(() => {});
-    } finally {
-      res.off("close", cancel);
-      reader.releaseLock();
-    }
-    if (!res.writableEnded) res.end();
-  }
 }
 
 /**
@@ -352,31 +302,6 @@ export class ConnectionDefault
  */
 export function trustRequestOf(req: IncomingMessage): ConnectionTrustRequest {
   return { headers: req.headers, method: req.method, url: req.url, socket: req.socket };
-}
-
-/**
- * node:http 请求 → WHATWG `Request`（请求体整份缓冲成 `Uint8Array`，`GET` / `HEAD` 无体）。
- *
- * 请求体只读一次：api-group载体与上游 `connection.fetch` 共用这一个 `Request`。
- * @param req - node 请求。
- * @returns 造好的 `Request`。
- */
-async function nodeRequestOf(req: IncomingMessage): Promise<Request> {
-  const method = req.method ?? "GET";
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (value === undefined) continue;
-    if (Array.isArray(value)) for (const item of value) headers.append(name, item);
-    else headers.set(name, value);
-  }
-  const body = method === "GET" || method === "HEAD" ? undefined : await readAll(req);
-  const url = "http://" + (req.headers.host ?? "127.0.0.1") + (req.url ?? "/");
-  const init: RequestInitWithDuplex = {
-    method,
-    headers,
-    ...(body === undefined ? {} : { body, duplex: "half" }),
-  };
-  return new Request(url, init);
 }
 
 /**
@@ -406,23 +331,6 @@ async function bridgeFetch(
     return;
   }
   res.end(Buffer.from(await response.arrayBuffer()));
-}
-
-/**
- * 读完请求体（`buffered` 路由要的形态）。
- *
- * 返回 `Uint8Array<ArrayBuffer>` 而不是 `Buffer`：`Buffer<ArrayBufferLike>` 与 `BodyInit` 里的
- * `BufferSource`（`ArrayBufferView<ArrayBuffer>`）对不上，`new Request(url, { body })` 会编不过。
- * 代价是拼完再拷一次（请求体是 API 负载，量级很小）。
- * @param req - 原始请求。
- * @returns 请求体字节。
- */
-async function readAll(req: IncomingMessage): Promise<Uint8Array<ArrayBuffer>> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return new Uint8Array(Buffer.concat(chunks));
 }
 
 /**

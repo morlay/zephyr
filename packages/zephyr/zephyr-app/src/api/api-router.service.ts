@@ -1,6 +1,14 @@
 // api-group的载体实现：路由表、严格输入解析、middleware 顺序执行、响应编码（含 SSE）、
 // 每组 `openapi.json` 现算与统一错误体。
-import { inject, Injectable, Logger } from "@morlay/zephyr";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import {
+  inject,
+  Injectable,
+  Logger,
+  type Context,
+  type OnDispose,
+  type OnInit,
+} from "@morlay/zephyr";
 import { z } from "zod";
 import { classNameOf, isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { apiContractOf } from "./api-annotation.ts";
@@ -9,6 +17,7 @@ import type { ApiBodyMeta, ApiParamMeta, ApiRouteMeta, ApiSchema, HttpMethod } f
 import { ApiRouter, type AttachedRoute } from "./api-router.ts";
 import { responseStatusOf } from "./content.ts";
 import type { ApiMiddleware } from "./middleware.ts";
+import { nodeRequestOf, writeRouterResponse } from "./node-bridge.ts";
 import { openApiDocumentOf, type OpenApiDocument } from "./openapi.ts";
 import { callbacksOf } from "./outbound.ts";
 import { resultKindOf } from "./result.ts";
@@ -72,9 +81,14 @@ interface MatchedRoute {
 
 /**
  * 默认载体：路由表 + 严格解析 + middleware + 响应编码 + 每组 `openapi.json` 现算。
+ *
+ * 两个宿主形态共用同一份载体：
+ * - 本仓 `ConnectionDefault`（自己形态）：在 `/api` 前缀 handler 里直接问 {@link handle}；
+ * - dsh 宿主形态（没有 `ConnectionDefault` 行）：上游 `client-connection` 的 `/api` 前缀行把请求
+ *   经 `connection/request` waterfall 递过来，本行在 {@link onInit} 里监听并结算认领的路径。
  */
 @Injectable()
-export class ApiRouterDefault extends ApiRouter {
+export class ApiRouterDefault extends ApiRouter implements OnInit, OnDispose {
   private readonly logger = inject(Logger);
 
   private readonly entries: RouteRecord[] = [];
@@ -93,6 +107,9 @@ export class ApiRouterDefault extends ApiRouter {
 
   /** `/api/{group}/{version}/openapi.json` → 组键。 */
   private readonly openapiPaths = new Map<string, string>();
+
+  /** `connection/request` waterfall 的注销函数（`onDispose` 里调）。 */
+  private unsubscribe: (() => boolean) | undefined;
 
   private readonly logError = (error: unknown): void => {
     this.logger.error(
@@ -175,6 +192,33 @@ export class ApiRouterDefault extends ApiRouter {
         }
       }
     };
+  }
+
+  /**
+   * 监听 dsh 宿主形态的 `connection/request` waterfall。
+   *
+   * 准入由宿主 webserver 的 `auth: "required"`（`webserver/authorize`）完成，这里不再调 `admit`。
+   * 不认领的路径直接 `next()` 放行，**不读请求体**：`next()` 之后上游 bridge 还要从同一个 `req` 读体。
+   * @param ctx - 本行的 ctx。
+   */
+  onInit(ctx: Context): void {
+    this.unsubscribe = ctx.on("connection/request", (req, res, next) =>
+      this.dispatchNodeRequest(req, res, next),
+    );
+  }
+
+  onDispose(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = undefined;
+  }
+
+  /**
+   * 这条路径是否由本载体认领（已注册路由或某组 `openapi.json`）。
+   * @param pathname - 请求路径（不含查询串）。
+   * @returns 认领时 `true`。
+   */
+  claims(pathname: string): boolean {
+    return this.openapiPaths.has(pathname) || this.matchPath(pathname).length > 0;
   }
 
   async handle(request: Request): Promise<Response | undefined> {
@@ -372,6 +416,49 @@ export class ApiRouterDefault extends ApiRouter {
     }
     return args;
   }
+
+  /**
+   * dsh 宿主形态的一条 `/api` 请求：认领就结算并写回，不认领原样放行。
+   * @param req - node 请求。
+   * @param res - node 响应。
+   * @param next - waterfall 的下一层（上游 bridge）。
+   */
+  private async dispatchNodeRequest(
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => Promise<void>,
+  ): Promise<void> {
+    // **先判路径再读体**：不认领的路径连错误处理都不介入，原样交回上游。
+    if (!this.claims(pathnameOf(req))) {
+      await next();
+      return;
+    }
+    try {
+      const request = await nodeRequestOf(req);
+      const response = await this.handle(request);
+      if (response === undefined) {
+        await next();
+        return;
+      }
+      await writeRouterResponse(res, request.method, response, (error) => {
+        this.logger.error("[api] /api 的流式写回失败：%s", String(error));
+      });
+    } catch (error) {
+      // 单条请求失败不该把宿主带走：头未发时补 500，记一条日志。
+      this.logger.error("[api] /api 请求处理失败：%s", String(error));
+      if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+      if (!res.writableEnded) res.end("api-group 处理失败\n");
+    }
+  }
+}
+
+/**
+ * 请求路径（不含查询串）。
+ * @param req - node 请求。
+ * @returns 路径部分（无查询串）。
+ */
+function pathnameOf(req: IncomingMessage): string {
+  return (req.url ?? "/").split("?")[0] ?? "/";
 }
 
 /** 组级 middleware 的实例匹配：按声明顺序逐个 `instanceof` 找到实参里的那一个。 */
