@@ -27,6 +27,7 @@ zephyr desktop bundle    # 打包形态：启动器算好部署值再加载壳�
 - 快捷键配置存在 `<userData>/shortcuts.json`，页面侧存储存在 `<userData>/storage.json`。
 - `userData` 的位置**不归壳算**：由 bundle 一处算出、经 `ZEPHYR_DESKTOP_USER_DATA` 递进来。
 - 开发者模式可在视图菜单里切换（`⌘⇧D` / `Ctrl+Shift+D`），打开后视图菜单多出 Reload / DevTools / 主进程 Inspector 两项。
+- 渲染进程的远程调试（CDP）默认不开：开发者模式下视图菜单的「打开远程调试端口」会带 `--remote-debugging-port=0` 重启（再点一次关掉）；也可用 `ZEPHYR_DESKTOP_REMOTE_DEBUGGING_PORT=<端口>` 或命令行 `--remote-debugging-port=<端口>` 显式开（Chromium 只绑回环地址）。「复制远程调试地址」给出 `http://127.0.0.1:<端口>`（`0` 时实际端口读 `<userData>/DevToolsActivePort`），给 Chrome DevTools 或 `chrome-devtools-mcp --browserUrl=…` 接。
 
 ## 对外入口
 

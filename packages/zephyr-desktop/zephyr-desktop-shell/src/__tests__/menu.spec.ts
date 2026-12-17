@@ -85,6 +85,8 @@ describe("产品菜单（裁剪 Electron 的默认菜单）", () => {
       toggleDevMode: () => clicks.push("dev"),
       toggleInspector: () => clicks.push("inspector"),
       copyInspectorAddress: () => clicks.push("copy"),
+      toggleRemoteDebugging: () => clicks.push("remote-debugging"),
+      copyRemoteDebuggingAddress: () => clicks.push("copy-remote-debugging"),
     };
     for (const platform of PLATFORMS) {
       const item = devModeItemOf(menuTemplateOf({ platform, appName: APP, debug: false, on }));
@@ -107,8 +109,57 @@ describe("产品菜单（裁剪 Electron 的默认菜单）", () => {
       ).toEqual(["开发者模式"]);
       expect(
         customItemsOf(menuTemplateOf({ platform, appName: APP, debug: true })).map((i) => i.label),
-      ).toEqual(["打开主进程 Inspector", "复制 Inspector 地址", "开发者模式"]);
+      ).toEqual([
+        "打开主进程 Inspector",
+        "复制 Inspector 地址",
+        "打开远程调试端口",
+        "复制远程调试地址",
+        "开发者模式",
+      ]);
     }
+  });
+
+  test("开发者模式关：没有远程调试两项（默认不开）", () => {
+    for (const platform of PLATFORMS) {
+      const labels = labelsOf(menuTemplateOf({ platform, appName: APP, debug: false }));
+      expect(labels).not.toContain("打开远程调试端口");
+      expect(labels).not.toContain("复制远程调试地址");
+    }
+  });
+
+  test("远程调试：勾选跟随本次是否已开，复制项只在开着时可点", () => {
+    const clicks: string[] = [];
+    const on: MenuActions = {
+      toggleDevMode: () => clicks.push("dev"),
+      toggleInspector: () => clicks.push("inspector"),
+      copyInspectorAddress: () => clicks.push("copy"),
+      toggleRemoteDebugging: () => clicks.push("remote-debugging"),
+      copyRemoteDebuggingAddress: () => clicks.push("copy-remote-debugging"),
+    };
+    const closed = viewMenuOf(
+      menuTemplateOf({ platform: "darwin", appName: APP, debug: true, on }),
+    );
+    const toggleClosed = closed.find((item) => item.label === "打开远程调试端口");
+    const copyClosed = closed.find((item) => item.label === "复制远程调试地址");
+    expect(toggleClosed?.type).toBe("checkbox");
+    expect(toggleClosed?.checked).toBe(false);
+    expect(copyClosed?.enabled).toBe(false);
+    toggleClosed?.click?.();
+    const opened = viewMenuOf(
+      menuTemplateOf({
+        platform: "darwin",
+        appName: APP,
+        debug: true,
+        remoteDebugging: { opened: true },
+        on,
+      }),
+    );
+    const toggleOpened = opened.find((item) => item.label === "打开远程调试端口");
+    const copyOpened = opened.find((item) => item.label === "复制远程调试地址");
+    expect(toggleOpened?.checked).toBe(true);
+    expect(copyOpened?.enabled).toBe(true);
+    copyOpened?.click?.();
+    expect(clicks).toEqual(["remote-debugging", "copy-remote-debugging"]);
   });
 
   test("编辑项覆盖复制粘贴与全选，关窗项挂在窗口菜单下", () => {

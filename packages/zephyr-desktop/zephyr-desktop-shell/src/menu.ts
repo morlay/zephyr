@@ -31,6 +31,12 @@ export interface InspectorMenuState {
   readonly failed?: boolean;
 }
 
+/** 渲染进程远程调试（CDP 端口）在菜单里的样子。 */
+export interface RemoteDebuggingMenuState {
+  /** 本次进程已带远程调试端口（勾选态；点它按重启切换）。 */
+  readonly opened: boolean;
+}
+
 /** 自造项的点击回调（纯函数只画菜单，动作由装配方注入）。 */
 export interface MenuActions {
   /** 「开发者模式」：切一次并持久化。 */
@@ -39,6 +45,10 @@ export interface MenuActions {
   readonly toggleInspector: () => void;
   /** 「复制 Inspector 地址」：把地址放进剪贴板。 */
   readonly copyInspectorAddress: () => void;
+  /** 「打开远程调试端口」：按重启切换（带 / 不带 `--remote-debugging-port` 重启）。 */
+  readonly toggleRemoteDebugging: () => void;
+  /** 「复制远程调试地址」：把 CDP 端点放进剪贴板。 */
+  readonly copyRemoteDebuggingAddress: () => void;
 }
 
 /** 造菜单要的部署值。 */
@@ -51,6 +61,8 @@ export interface MenuTemplateInput {
   readonly debug: boolean;
   /** 主进程 Inspector 的状态（缺省当作关着：没接适配器时也画得出菜单）。 */
   readonly inspector?: InspectorMenuState;
+  /** 渲染进程远程调试的状态（缺省当作关着）。 */
+  readonly remoteDebugging?: RemoteDebuggingMenuState;
   /** 点击回调（缺省时这些项仍在，只是不挂动作——便于测试断言）。 */
   readonly on?: MenuActions;
 }
@@ -123,6 +135,7 @@ function viewMenu(input: MenuTemplateInput): readonly MenuItemSpec[] {
         { role: "toggleDevTools" },
         SEPARATOR,
         ...inspectorMenu(input.inspector ?? { opened: false }, input.on),
+        ...remoteDebuggingMenu(input.remoteDebugging ?? { opened: false }, input.on),
         SEPARATOR,
       ]
     : [];
@@ -167,6 +180,30 @@ function inspectorMenu(
       label: "复制 Inspector 地址",
       enabled: !failed && inspector.address !== undefined,
       ...(on === undefined ? {} : { click: on.copyInspectorAddress }),
+    },
+  ];
+}
+
+/**
+ * @param state - 远程调试的状态（勾选 = 本次已开）。
+ * @param on - 点击回调。
+ * @returns 开发项里与远程调试有关的两项（开关要重启才生效）。
+ */
+function remoteDebuggingMenu(
+  state: RemoteDebuggingMenuState,
+  on: MenuActions | undefined,
+): readonly MenuItemSpec[] {
+  return [
+    {
+      label: "打开远程调试端口",
+      type: "checkbox",
+      checked: state.opened,
+      ...(on === undefined ? {} : { click: on.toggleRemoteDebugging }),
+    },
+    {
+      label: "复制远程调试地址",
+      enabled: state.opened,
+      ...(on === undefined ? {} : { click: on.copyRemoteDebuggingAddress }),
     },
   ];
 }

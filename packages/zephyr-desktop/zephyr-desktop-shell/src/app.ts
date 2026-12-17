@@ -24,6 +24,13 @@ import { reportEvent, reportFailure } from "./failure.ts";
 import { nodeInspectorOf } from "./inspector.ts";
 import { applyJsFlags } from "./js-flags.ts";
 import {
+  activeRemoteDebuggingPortOf,
+  DEVTOOLS_ACTIVE_PORT_FILE,
+  relaunchArgsWithRemoteDebuggingOf,
+  REMOTE_DEBUGGING_PORT_ENV,
+  remoteDebuggingAddressOf,
+} from "./remote-debugging.ts";
+import {
   BrowserLeases,
   hardenGuest,
   installBrowserBridge,
@@ -169,6 +176,25 @@ const userData = await requireUserData();
 electron.app.setPath("userData", userData);
 // V8 上限要在 ready 之前挂：读历史时的高堆水位会直接变成活动监视器里的 footprint（理由见 `js-flags.ts`）。
 applyJsFlags(electron.app.commandLine);
+// 渲染进程的远程调试（CDP）端口：只在显式开关下开（默认不开），供本机接 Chrome DevTools /
+// chrome-devtools-mcp 排查前端性能；Chromium 只把它绑在回环地址上。来源两条：
+// 命令行直传（打包形态 `--remote-debugging-port=…`）或 env（`desktop dev` 透传）。
+const remoteDebuggingRaw = process.env[REMOTE_DEBUGGING_PORT_ENV];
+const remoteDebuggingPort = activeRemoteDebuggingPortOf(
+  electron.app.commandLine,
+  remoteDebuggingRaw,
+  process.argv,
+);
+if (remoteDebuggingPort !== undefined) {
+  await reportEvent(
+    "远程调试端口",
+    remoteDebuggingPort === 0
+      ? "0（自动选端口，实际端口见 <userData>/DevToolsActivePort）"
+      : `http://127.0.0.1:${String(remoteDebuggingPort)}`,
+  );
+} else if (remoteDebuggingRaw !== undefined && remoteDebuggingRaw !== "") {
+  await reportEvent("远程调试端口：忽略非法值", remoteDebuggingRaw);
+}
 
 // 开发者模式：环境变量 / `--zephyr-debug` / userData 下的 `debug` 标记文件（任一条成立就开）。
 // 三源合并与持久化都在 `dev-mode.ts`——菜单是它唯一的运行期写口；打包形态从 Finder 启动既没有环境
@@ -323,11 +349,18 @@ function installMenu(): void {
     appName: desktopIdentity?.name ?? electron.app.getName(),
     debug: devTools.enabled,
     inspector: devTools.inspector,
+    remoteDebugging: { opened: remoteDebuggingPort !== undefined },
     on: {
       toggleDevMode: () => void devTools.toggleDevMode(),
       toggleInspector: () => void devTools.toggleInspector(),
       copyInspectorAddress: () => {
         copyInspectorAddress();
+      },
+      toggleRemoteDebugging: () => {
+        toggleRemoteDebugging();
+      },
+      copyRemoteDebuggingAddress: () => {
+        void copyRemoteDebuggingAddress();
       } } });
   electron.Menu.setApplicationMenu(electron.Menu.buildFromTemplate(template));
 }
@@ -340,6 +373,40 @@ function copyInspectorAddress(): void {
   if (address === undefined) return;
   electron.clipboard.writeText(address);
   void reportEvent("已复制主进程 Inspector 地址", address);
+}
+
+/**
+ * 点「打开远程调试端口」：带 / 不带 `--remote-debugging-port` 重启（开关只在这一次重启带，不常开）。
+ * 端口用 `0`（Chromium 自动选，见 `<userData>/DevToolsActivePort`）：不抢固定端口，也不撞主进程 Inspector。
+ */
+function toggleRemoteDebugging(): void {
+  const next = remoteDebuggingPort === undefined ? 0 : undefined;
+  electron.app.relaunch({
+    args: relaunchArgsWithRemoteDebuggingOf(process.argv.slice(1), next),
+  });
+  // 走正常收尾（关窗 → window-all-closed → quit() 收宿主再退出）；relaunch 在当前实例退出后生效。
+  if (primaryWindow === undefined || primaryWindow.isDestroyed()) {
+    electron.app.quit();
+    return;
+  }
+  primaryWindow.close();
+}
+
+/**
+ * 点「复制远程调试地址」：端口 `0` 时实际端口从 `<userData>/DevToolsActivePort` 现读。
+ */
+async function copyRemoteDebuggingAddress(): Promise<void> {
+  if (remoteDebuggingPort === undefined) return;
+  const address = await remoteDebuggingAddressOf(userData, remoteDebuggingPort);
+  if (address === undefined) {
+    await reportEvent(
+      "远程调试地址不可用",
+      `<userData>/${DEVTOOLS_ACTIVE_PORT_FILE} 没读到端口`,
+    );
+    return;
+  }
+  electron.clipboard.writeText(address);
+  await reportEvent("已复制远程调试地址", address);
 }
 
 /**

@@ -1,18 +1,20 @@
 import { bootstrapApplication, Logger } from "@morlay/zephyr";
 import {
   BuildSteps,
+  CliError,
   CliLogger,
   CliMode,
   Command,
   flagOf,
   Workspace,
   type CliModeValues,
+  type CommandInput,
 } from "@morlay/zephyr-cli";
 import { fakeBuildSteps, resolvedFor } from "@morlay/zephyr-cli/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { BundleCommand } from "../commands/bundle.ts";
 import { DesktopCommand } from "../commands/desktop.ts";
-import { DesktopDevCommand } from "../commands/dev.ts";
+import { DesktopDevCommand, explicitRemoteDebuggingPort } from "../commands/dev.ts";
 import { PackagerDefault } from "../packager.ts";
 import { provideDesktopBundle } from "../provide.ts";
 
@@ -57,6 +59,26 @@ describe("桌面插件的命令面", () => {
     const dev = desktopDevParamsOf();
     expect(flagOf("userDataDir")).toBe("user-data-dir");
     expect(dev["userDataDir"]).toMatchObject({ kind: "string" });
+  });
+
+  test("desktop dev 声明 --remote-debugging-port（显式开渲染进程 CDP 端口）", () => {
+    const dev = desktopDevParamsOf();
+    expect(flagOf("remoteDebuggingPort")).toBe("remote-debugging-port");
+    expect(dev["remoteDebuggingPort"]).toMatchObject({ kind: "string" });
+  });
+
+  test("--remote-debugging-port 的值转成端口；没给不开，非法值算用法错误", () => {
+    const inputOf = (value: string | undefined): CommandInput => ({
+      params: { remoteDebuggingPort: value },
+      rest: [],
+      mode: MODE,
+    });
+    expect(explicitRemoteDebuggingPort(inputOf(undefined))).toBeUndefined();
+    expect(explicitRemoteDebuggingPort(inputOf(""))).toBeUndefined();
+    expect(explicitRemoteDebuggingPort(inputOf("9333"))).toBe(9333);
+    expect(explicitRemoteDebuggingPort(inputOf("0"))).toBe(0);
+    expect(() => explicitRemoteDebuggingPort(inputOf("abc"))).toThrow(CliError);
+    expect(() => explicitRemoteDebuggingPort(inputOf("70000"))).toThrow(/0\.\.65535/u);
   });
 });
 

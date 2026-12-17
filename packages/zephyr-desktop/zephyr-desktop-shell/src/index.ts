@@ -21,4 +21,9 @@ export { navigationPlanOf, type NavigationPlan } from "./navigation.ts";
 export { focusWindowOf, type FocusOutcome, type FocusTarget } from "./single-instance.ts";
 export { shellDebugOf, type ShellDebug } from "./debug.ts";
 export { deploymentLineOf, type DeploymentLineInput } from "./deployment-line.ts";
+export {
+  applyRemoteDebuggingPort,
+  REMOTE_DEBUGGING_PORT_ENV,
+  remoteDebuggingPortOf,
+} from "./remote-debugging.ts";
 export type { ElectronLike, ElectronWebContents, ElectronWindow } from "./electron-like.ts";
