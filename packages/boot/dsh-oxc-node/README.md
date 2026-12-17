@@ -29,7 +29,7 @@ node --import <本包>/register.mjs <入口>
 ## 兼容性与要求
 
 - Node ≥ 24.11.0；只处理 ESM，按 ESM 交回 Node（不看包自己的 `type`）。
-- 依赖线：`oxc-transform` 与 `@oxc-project/runtime` 同一条 minor（当前 `0.154.x`）；降级或升级要同笔改 `register.mjs`。
+- 依赖线：`oxc-transform` 与 `@oxc-project/runtime` 同一条 minor（版本只在 `pnpm-workspace.yaml` 的 catalog）；降级或升级要同笔改 `register.mjs`。
 - 装饰器按 legacy 转译（`decorator: { legacy: true }`），`target: "es2022"`。
 
 ## 深入

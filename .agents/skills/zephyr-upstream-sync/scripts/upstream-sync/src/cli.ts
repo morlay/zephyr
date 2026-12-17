@@ -3,13 +3,13 @@
 // 上游同步链的 CLI：`sync` / `patch` / `prebuild` 三条子命令，对应「日常同步 = sync → patch → prebuild」。
 //
 // 为什么是包：这里要解析依赖（AST 探查用 `oxc-parser`）。做成包之后依赖写在清单里，`node_modules` 就在它旁边，
-// `pnpm dlx @oxc-node/cli .agents/skills/zephyr-upstream-sync/.agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/cli.ts patch` 一跑就能解析到。
+// `pnpm dlx @oxc-node/cli scripts/upstream-sync/src/cli.ts patch`（相对技能目录）一跑就能解析到。
 // 包跟着技能走，技能因此自带执行器；项目特化的步骤清单与补丁仍留在 `vendor/`。
 //
 // 用法（可从任意目录执行——`DEEPSEEK_HARNESS_DIR` 相对 workspace 根解析，不相对 cwd）：
-//   pnpm dlx @oxc-node/cli .agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/cli.ts sync      # 1. 对齐到目标提交
-//   pnpm dlx @oxc-node/cli .agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/cli.ts patch     # 2. steps.ts 的 patch 阶段
-//   pnpm dlx @oxc-node/cli .agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/cli.ts prebuild  # 3. steps.ts 的 prebuild 阶段
+//   pnpm dlx @oxc-node/cli scripts/upstream-sync/src/cli.ts sync      # 1. 对齐到目标提交（在技能目录里跑）
+//   pnpm dlx @oxc-node/cli scripts/upstream-sync/src/cli.ts patch     # 2. steps.ts 的 patch 阶段
+//   pnpm dlx @oxc-node/cli scripts/upstream-sync/src/cli.ts prebuild  # 3. steps.ts 的 prebuild 阶段
 import { runPatch } from "./patch.ts";
 import { runPrebuild } from "./prebuild.ts";
 import { runSync } from "./sync.ts";

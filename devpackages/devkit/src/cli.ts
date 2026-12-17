@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const USAGE = `devkit <build|audit|publish|verify-release|version|clean> [选项]
 
   devkit build [--filter <包>]        逐包构建并写回清单（包列表由 pnpm 的递归给出）
-  devkit audit [--write] [--assembly] 逐包判据 + 根上汇总（含全仓文档引用）；--write 删未用依赖，
+  devkit audit [--write] [--assembly] 逐包判据 + 根上汇总（含全仓文档判据）；--write 删未用依赖，
                                       --assembly 出上游装配差集的完整报告（信息，不进退出码）
   devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]
                                       发布；--github 走 GitHub Packages（只许在 CI 里跑）
@@ -97,7 +97,7 @@ async function scanPackages(
   return { lines, failed };
 }
 
-/** 审计：逐包判据 + 根上汇总（含全仓文档引用）；`--write` 原样交给汇总器。 */
+/** 审计：逐包判据 + 根上汇总（含全仓文档判据）；`--write` 原样交给汇总器。 */
 async function audit(args: readonly string[]): Promise<number> {
   const scan = await scanPackages(await workspacePackages(process.cwd()));
   const report = spawn("node", [join(here, "audit/summarize.ts"), ...args], {

@@ -18,12 +18,12 @@ const rules = docRulesOf(DOC_RULES);
 
 // 一份 md 都没扫到 = 判据没跑起来：**不能当通过**（`summarize.ts` 的空输入也是这个口径）。
 if (files === 0) {
-  console.error("✗ 文档引用：一份 md 都没扫到（判据没跑起来，别当通过）");
+  console.error("✗ 文档判据：一份 md 都没扫到（判据没跑起来，别当通过）");
   process.exit(1);
 }
 
 const errors = violations.filter((violation) => DOC_RULES[violation.rule].mode === "error");
-console.log((errors.length === 0 ? "✓ " : "✗ ") + "文档引用（" + String(files) + " 份 md）");
+console.log((errors.length === 0 ? "✓ " : "✗ ") + "文档判据（" + String(files) + " 份 md）");
 for (const rule of rules) {
   const list = violations.filter((violation) => violation.rule === rule);
   const meta = DOC_RULES[rule];

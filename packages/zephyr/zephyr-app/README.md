@@ -23,14 +23,7 @@ const app = await bootstrapApplication({
   ],
 });
 
-// 浏览器：ConfigFormsInMemory 是测试替身，真实应用换成 Host 那份
-// client 能力（连接 / 远端 / 资源 / 存储）从 `@morlay/zephyr-app/ui` 取，UI 机制（slots / 主题 / 布局）从 `@morlay/zephyr-ui` 取
-import * as ui from "@morlay/zephyr-app/ui";
-import { provideLayout, provideTheme } from "@morlay/zephyr-ui";
-
-await ui.bootstrapClient({
-  providers: [ui.ConfigFormsInMemory, ...ui.provideClientChain(), ...provideTheme(), ...provideLayout()],
-});
+// 浏览器半：顺序是硬要求（`ConfigForms` → `provideClientChain()` → `provideTheme()` → `provideLayout()`），完整例子见装配清单所在的应用
 ```
 
 ## 配置
@@ -57,6 +50,4 @@ await ui.bootstrapClient({
 
 ## 深入
 
-- 归属与上游白名单：[层能力清单](./.agents/designs/20261124-层能力清单.md)
-
-维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。
+- 归属与上游白名单：[层能力清单](./.agents/designs/20261124-层能力清单.md)；维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

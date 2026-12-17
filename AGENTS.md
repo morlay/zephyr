@@ -11,21 +11,24 @@
 - 术语与上下文边界：[定义权地图](./.agents/GLOSSARY-MAP.md)
 - 规范（如何写 / 如何验证）：本层 `.agents/standards/`
 - 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`
+- 流程与技能：`.agents/skills/`（设计 / 实现 / 审查随任务自动加载；沉淀 `zephyr-retro` 与上游同步 `zephyr-upstream-sync` 要点名调用）
 - 带队友干活：[派活与交接的判据](./TEAMMATES.md)
 
 ## 域与 owner
 
 **一个 `AGENTS.md` 就是一个域，一个域只有一个 owner。** 没有 `AGENTS.md` 的目录不算域 —— 要么并入某个域，要么先立一份。
 
-| 域        | 由哪份 `AGENTS.md` 定义         | 管什么                                                                                                                                                            |
-| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 根        | 本文件                          | 全仓红线、记录与 home 规则                                                                                                                                        |
-| 框架层    | `packages/zephyr/AGENTS.md`     | `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log` · `zephyr-desktop-*` · `dsh-oxc-node`（引导：TS 运行时 loader） |
-| 能力层    | `packages/agent/AGENTS.md`      | `packages/agent/**`（上游 harness 的核心依赖）                                                                                                                    |
-| 扩展层    | `packages/agent-ex/AGENTS.md`   | `packages/agent-ex/**`（同一令牌的第二实现与追加行）                                                                                                              |
-| bundle 层 | `packages/dsh-bundle/AGENTS.md` | `packages/dsh-bundle/**`（把扩展反向转换成 dsh 的插件声明）                                                                                                       |
-| 装配层    | `apps/AGENTS.md`                | `apps/**`（工作区配置、装配清单、部署值）                                                                                                                         |
-| 工具链层  | `devpackages/AGENTS.md`         | `devpackages/**`（判据、生成物、构建期清单写回）                                                                                                                  |
+| 域        | 由哪份 `AGENTS.md` 定义             | 管什么                                                                                            |
+| --------- | ----------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 根        | 本文件                              | 全仓红线、记录与 home 规则                                                                        |
+| 框架层    | `packages/zephyr/AGENTS.md`         | `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log` |
+| 桌面层    | `packages/zephyr-desktop/AGENTS.md` | `packages/zephyr-desktop/**`（桌面命令与打包插件 + Electron 壳）                                  |
+| 引导层    | `packages/boot/AGENTS.md`           | `packages/boot/**`（`dsh-oxc-node`：TS 运行时 loader）                                            |
+| 能力层    | `packages/agent/AGENTS.md`          | `packages/agent/**`（上游 harness 的核心依赖）                                                    |
+| 扩展层    | `packages/agent-ex/AGENTS.md`       | `packages/agent-ex/**`（同一令牌的第二实现与追加行）                                              |
+| bundle 层 | `packages/dsh-bundle/AGENTS.md`     | `packages/dsh-bundle/**`（把扩展反向转换成 dsh 的插件声明）                                       |
+| 装配层    | `apps/AGENTS.md`                    | `apps/**`（工作区配置、装配清单、部署值）                                                         |
+| 工具链层  | `devpackages/AGENTS.md`             | `devpackages/**`（判据、生成物、构建期清单写回）                                                  |
 
 - **改动先找域**：改哪个包就看它归哪份 `AGENTS.md`；那份文件里的红线与判据是这一域的唯一权威，别处不重复。
 - **跨域只报不改**：在 A 域发现属于 B 域的问题，报给 B 的 owner —— 自己横跨两个域去改，就是「按 ticket 派活」的病根。

@@ -1,4 +1,4 @@
-// 文档引用三条判据的自测：规则与边界**唯一**的 home 是 `../docs-links.ts`，这里按判据逐条断言。
+// 文档判据六条的自测：规则与边界**唯一**的 home 是 `../docs-links.ts`，这里按判据逐条断言。
 //
 // 用例都造**真的临时 md 树**（不去假 fs）：死链判的是「目标在不在盘上」，假出来的存在性会把
 // 解析（相对路径 / 锚点 / 目录）这一层一起假掉——那正是这条判据最容易错的地方。
@@ -7,7 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
-import { DOC_RULES, formatViolation, isScannedDoc, scanDocs } from "../docs-links.ts";
+import {
+  DOC_RULES,
+  formatViolation,
+  historyTenseAppliesTo,
+  isScannedDoc,
+  lineCapOf,
+  scanDocs,
+  skillRootOf,
+} from "../docs-links.ts";
 
 /**
  * 造一棵临时 md 树。
@@ -161,5 +169,96 @@ describe("失败输出", () => {
     expect(lines[0]).toBe(".agents/standards/x.md:3  dead-link");
     expect(lines[1]).toBe("    原文 | 见 [没有的那份](./missing.md)。");
     expect(lines[2]).toContain("问题 | 目标不存在：`./missing.md`");
+  });
+});
+
+describe("④ 篇幅上限", () => {
+  test("上限按文档类型判；刚好到上限不红，多一行就红", async () => {
+    const body = (lines: number): string => Array.from({ length: lines }, () => "一行").join("\n");
+    const root = await makeTree({
+      "AGENTS.md": body(60),
+      "packages/zephyr/AGENTS.md": body(61),
+      ".agents/standards/RECORD_FORMAT.md": body(81),
+      ".agents/adrs/20260101-一条决策.md": body(41),
+      ".agents/debts/20260101-一笔债.md": body(40),
+      ".agents/designs/20260101-一份设计.md": body(151),
+    });
+    const { violations } = await scanDocs(root);
+    const caps = violations.filter((violation) => violation.rule === "line-cap");
+    expect(caps.map((violation) => violation.file)).toEqual([
+      ".agents/adrs/20260101-一条决策.md",
+      ".agents/designs/20260101-一份设计.md",
+      ".agents/standards/RECORD_FORMAT.md",
+      "packages/zephyr/AGENTS.md",
+    ]);
+    const agents = caps.find((violation) => violation.file === "packages/zephyr/AGENTS.md");
+    expect(agents?.why).toContain("共 61 行");
+    expect(agents?.why).toContain("60");
+    expect(lineCapOf(".agents/README.md")).toEqual({ cap: 60, kind: "AGENTS / README" });
+    expect(lineCapOf(".agents/standards/x.md")).toEqual({ cap: 80, kind: "规范" });
+    expect(lineCapOf(".agents/skills/zephyr-design/SKILL.md")).toBeUndefined();
+  });
+});
+
+describe("⑤ 带圈数字", () => {
+  test("正文里的带圈数字红；行内代码与代码块里的不红", async () => {
+    const root = await makeTree({
+      ".agents/standards/x.md": [
+        "# 判据",
+        "",
+        "1. 先①再②。",
+        "2. 写法 `①` 是示例。",
+        "```",
+        "①",
+        "```",
+        "",
+      ].join("\n"),
+    });
+    const { violations } = await scanDocs(root);
+    const circled = violations.filter((violation) => violation.rule === "circled-number");
+    expect(circled.map((violation) => violation.line)).toEqual([3]);
+    expect(circled[0]?.why).toContain("①");
+  });
+});
+
+describe("⑥ 只描述现状", () => {
+  test("记录与入口文档写演变措辞红；规范与技能是规则文本的家，不红", async () => {
+    const root = await makeTree({
+      ".agents/designs/20260101-一份设计.md": "# 设计\n\n迁移自旧实现。\n",
+      ".agents/standards/x.md": "# 规范\n\n不写「已废弃」。\n",
+      ".agents/skills/x/SKILL.md": "# 技能\n\n不写「被 X 取代」。\n",
+    });
+    const { violations } = await scanDocs(root);
+    const tense = violations.filter((violation) => violation.rule === "history-tense");
+    expect(tense.map((violation) => violation.file)).toEqual([
+      ".agents/designs/20260101-一份设计.md",
+    ]);
+    expect(historyTenseAppliesTo(".agents/standards/x.md")).toBe(false);
+    expect(historyTenseAppliesTo("packages/zephyr/AGENTS.md")).toBe(true);
+  });
+});
+
+describe("⑦ 技能目录自足", () => {
+  test("技能内引用技能外的相对路径或项目路径就红；技能内的路径与项目约定措辞不红", async () => {
+    const root = await makeTree({
+      ".agents/skills/demo/SKILL.md": [
+        "# 演示",
+        "",
+        "见[骨架的写法](./templates/spec.md) 与 `references/x.md`。",
+        "见[项目规范](../../standards/HOW_TO_VERIFY.md)。",
+        "命令写 `.agents/skills/demo/scripts/run.ts` 还在技能目录里，不越界。",
+        "项目约定的记录格式规范（不写路径）不红。",
+        "",
+      ].join("\n"),
+      ".agents/skills/demo/templates/spec.md": "# 骨架\n",
+      ".agents/skills/demo/references/x.md": "# 参考\n",
+      ".agents/standards/HOW_TO_VERIFY.md": "# 怎么验证\n",
+    });
+    const { violations } = await scanDocs(root);
+    const escapes = violations.filter((violation) => violation.rule === "skill-escape");
+    expect(escapes.map((violation) => violation.line)).toEqual([4]);
+    expect(escapes[0]?.why).toContain("../../standards/HOW_TO_VERIFY.md");
+    expect(skillRootOf(".agents/skills/demo/SKILL.md")).toBe(".agents/skills/demo");
+    expect(skillRootOf(".agents/standards/RECORD_FORMAT.md")).toBeUndefined();
   });
 });

@@ -36,7 +36,9 @@
 12. **端点认领差集**：扫应用的装配清单 × 客户端会调的组；违规是浏览器会调的组在宿主侧没有装进清单的认领者。
 13. **测试夹具全部入库**：扫 `packages/**/__tests__/**/fixtures/**`；违规是夹具没进 git。
 14. **catalog 归属**：扫 `pnpm-workspace.yaml` 的 `catalog`；违规是键里出现 workspace 内的包名。
-15. **文档引用**：扫全仓 `.agents/**` 与每份 `AGENTS.md` / `README.md`；违规是死链、label 重写目标名、正文里裸着仓库内路径。
+15. **文档判据**：扫全仓 `.agents/**` 与每份 `AGENTS.md` / `README.md`；违规是死链、label 重写目标名、正文里裸着仓库内路径、
+    篇幅超上限（AGENTS / README 60 · standards 80 · adr / 债 40 · design 150）、正文带圈数字、记录与入口文档写演变措辞、
+    `skills/` 内的文档引用技能目录之外的路径。
 16. **上游装配差集（信息行）**：扫上游每个 bundle 的 `cordis.patch.yml` × 应用的装配清单；只打 `·` 候选行，不进退出码，红只留给「基准一行都没读到」。
 
 ## 三条口径

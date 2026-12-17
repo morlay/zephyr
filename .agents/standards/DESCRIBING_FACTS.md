@@ -3,7 +3,7 @@
 **描述**是任何声称事实的文本：`README.md`、记录树、manifest 文案、schema 的字段说明、给模型看的文案。这一层管两件事：
 **承载描述的地方必须与真源一致**；**引用代码必须写成人能核对的形式**。
 
-- 相对链接必须可达、label 不重写文件名、正文不留裸路径 —— `just audit` 的「文档引用」（规则在
+- 相对链接必须可达、label 不重写文件名、正文不留裸路径 —— `just audit` 的「文档判据」（规则在
   [三条判据的实现](../../devpackages/devkit/src/audit/docs-links.ts)）；
 - `just <recipe>` 必须在根[命令入口](../../justfile)里 —— 评审人工。
 

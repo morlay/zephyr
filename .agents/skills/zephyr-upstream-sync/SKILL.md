@@ -6,18 +6,15 @@ disable-model-invocation: true
 
 # 上游同步（upstream-sync）
 
-以 **side workspace** 形态跟随上游源码：上游以完整 git 仓库放在 `vendor/<name>/`（保留 `.git`），
-用 git 同步锁定到指定提交，本仓库的包以 `workspace:` 协议引用它的**源码面**。上游只读；
-本地 patch 是唯一例外（只改工作树，不提交进上游 git）。
+以 **side workspace** 形态跟随上游源码：上游以完整 git 仓库放在 `vendor/<name>/`（保留 `.git`），用 git 同步锁定到指定提交；
+本仓的包以 `workspace:` 协议引用它的**源码面**。上游只读，本地 patch 是唯一例外（只改工作树，不提交进上游 git）。
 
-本技能只定义 SOP 与执行器。**项目特化的东西在 `vendor/`**：步骤清单 `vendor/steps.ts`、补丁
-`vendor/patches/`、命令入口 `vendor/justfile`。为什么这样分工，见项目的决策记录（side-workspace 版本锁定、
-源码面消费、第三方补丁纳入根工作区）。
+本技能只定义 SOP 与执行器；**项目特化的东西在 `vendor/`**：步骤清单 `vendor/steps.ts`、补丁 `vendor/patches/`、命令入口 `vendor/justfile`。
+为什么这样分工见项目的决策记录（side-workspace 版本锁定、源码面消费、第三方补丁纳入根工作区）。
 
 ## 一、执行器与命令
 
-同步链是技能自带的包：`.agents/skills/zephyr-upstream-sync/scripts/upstream-sync`（独立工作区、自带依赖，
-不在根 workspace 里）。五个子命令都经 `vendor/justfile` 调用，不要绕过它散调：
+同步链是技能自带的包：`scripts/upstream-sync`（相对技能目录；独立工作区、自带依赖，不在根 workspace 里）。五个子命令都经 `vendor/justfile` 调用，不要绕过它散调：
 
 ```sh
 just vendor sync          # 1. 对齐到目标提交
@@ -27,9 +24,9 @@ just vendor prebuild      # 4. steps.ts 的 prebuild 阶段（生成物 + native
 just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 ```
 
-- 依赖由入口现装（`_deps`）；`pnx` 只认绝对路径或已安装的包名，给相对路径会被当成 git 依赖。
-  `pnx` 读不了本仓 `pnpm-workspace.yaml`（在 `catalog.entries` 处报 `unexpected event`），所以五个子命令直调执行器 CLI。
-- 不要用 `pnpm exec <脚本>`（`node_modules` 缺失时会触发隐式 install），也不要引入 `tsx`。
+1. 依赖由入口现装（`_deps`）；`pnx` 只认绝对路径或已安装的包名，给相对路径会被当成 git 依赖。
+2. `pnx` 读不了本仓 `pnpm-workspace.yaml`（在 `catalog.entries` 处报 `unexpected event`），所以五个子命令直调执行器 CLI。
+3. 不要用 `pnpm exec <脚本>`（`node_modules` 缺失时会触发隐式 install），也不要引入 `tsx`。
 
 ## 二、环境变量
 
@@ -44,8 +41,7 @@ just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 
 ## 三、两阶段：patch 与 prebuild
 
-顺序固定，**重跑一律从 sync 开始**：`patch` 的 `text` / `git` 步骤要的是未打过补丁的干净基线；
-`prebuild` 的生成物要的是 patch 改写后的源码面出口表。
+顺序固定，**重跑一律从 sync 开始**：`patch` 的 `text` / `git` 步骤要的是未打过补丁的干净基线；`prebuild` 的生成物要的是 patch 改写后的源码面出口表。
 
 `patch`（改上游工作树）：
 
@@ -57,11 +53,10 @@ just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 | `git`     | 打 `vendor/patches/*.patch`               | `git apply` 失败：上游改到这些行，是同步信号                 |
 | `exports` | 生成式改写出口（指到源码面、补 `files`）  | 找不到源码的出口会打印清单后保持原样——那是上游新增出口的信号 |
 
-`json` 目前只用来删上游各包 `package.json` 的 `devDependencies`（`{ type: "json", glob: "**/package.json",
-drop: ["devDependencies"] }`）：上游包被纳进 workspace，它们自带的 devDeps 会参与 install（循环 / peer 警告
-的主源），而我们**从不跑上游的 lint / test**。删之前先把**源码 import 到**的条目并进 `dependencies`（上游把
-client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`peerDependencies` 一字不动。幂等：字段不存在即跳过、
-不写盘。
+`json` 只用来删上游各包 `package.json` 的 `devDependencies`（`{ type: "json", glob: "**/package.json", drop: ["devDependencies"] }`）：
+上游包被纳进 workspace 后，它们自带的 devDeps 会参与 install（循环 / peer 警告的主源），而我们**从不跑上游的 lint / test**。
+删之前先把**源码 import 到**的条目并进 `dependencies`（上游把 client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`peerDependencies` 一字不动。
+幂等：字段不存在即跳过、不写盘。
 
 `prebuild`（生成物与 native）：
 
@@ -74,36 +69,36 @@ client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`
 
 ## 四、按需 vendored 的内部文件
 
-要用上游的**内部**实现文件时，先看它有没有**源码出口**：`@deepseek-ai/<包>/src/*` 在多数上游包的 `exports`
-里（`ui-chat` / `ui-conversation` 都有），直接 import 即可——纯函数、hook 都走得通，跨包 `.module.css` 也过得了
-构建（实测）。**「上游没 export 那个符号」不等于「只能复制」**（见[怎么测](../../standards/HOW_TO_TEST.md) 的「弱证据不能替代强判据」）。
-真要复制时：把这些文件放进自己包的 `src/vendor/<短名>/…`，import 走包内相对路径；清单与递归补闭包在
-`.agents/skills/zephyr-upstream-sync/scripts/upstream-sync/src/vendored.ts`，`vendor-check` 是 CI 上的漂移判据。
-当前清单为空，仓里也**没有**任何上游组件快照（`session-rdb` 那 4 个 `ui-chat` 文件的薄壳 fork 已删，改成自己的组件）。
+要用上游的**内部**实现文件时，先看它有没有**源码出口**：`@deepseek-ai/<包>/src/*` 在多数上游包的 `exports` 里
+（`ui-chat` / `ui-conversation` 都有），直接 import 即可——纯函数、hook 都走得通，跨包 `.module.css` 也过得了构建（实测）。
+**「上游没 export 那个符号」不等于「只能复制」**（见项目「怎么测」规范的「弱证据不能替代强判据」）。
+
+真要复制时：
+
+1. 把这些文件放进自己包的 `src/vendor/<短名>/…`，import 走包内相对路径。
+2. 清单与递归补闭包在 `scripts/upstream-sync/src/vendored.ts`（相对技能目录），`vendor-check` 是 CI 上的漂移判据。
+
+当前清单为空，仓里也没有任何上游组件快照。
 
 ## 五、升级
 
 1. 改版本或修订（`DEEPSEEK_HARNESS_VERSION` / `REVISION`）。
-2. 记旧 HEAD（`git -C <dir> log -1`），升级后 `git diff` / `git log` 对比。
-3. **残留由 `sync` 清掉**（`git clean -fdx`）：`reset --hard` 不碰未跟踪与被忽略的东西，上一版的 `lib/typert.*.ts`、上游已删 / 已挪走的包目录、`node_modules` 会留在盘上被解析到（双副本类型错误），或让用例读到旧产物假绿（上游换了目录、测试还读着残留的 `lib/`）。清完与干净 clone 同态，装依赖由 `just prepare` 里的 `just dep` 补。
-4. `sync → patch → vendor → prebuild`；步骤失效即信号，逐条评估删除 / 更新 / 保留。
-5. **先重建声明树，再生成契约面**：`just dts` 要排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；
-   契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
+2. 记旧 HEAD（`git -C <dir> log -1`）；升级后 `git diff` / `git log` 对比。
+3. **残留由 `sync` 清掉**（`git clean -fdx`）：`reset --hard` 不碰未跟踪与被忽略的东西——上一版的 `lib/typert.*.ts`、上游已删 / 挪走的包目录、`node_modules` 会留在盘上被解析到（双副本类型错误），或让用例读到旧产物假绿。清完与干净 clone 同态，装依赖由 `just prepare` 的 `just dep` 补。
+4. 按序跑 `sync → patch → vendor → prebuild`；步骤失效即信号，逐条评估删除 / 更新 / 保留。
+5. **先重建声明树，再生成契约面**：`just dts` 排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
 6. **重跑生成物与 lockfile**：上游包与主题一变就漂移，门禁只在重跑后才可信。
 7. 门禁：按项目证据矩阵跑测试 / lint / 构建。
-8. **适配评估（必做）**：对照扩展面逐面核对变化；结论落成规范、决策或债。一次性的实施登记（这次同步改了哪些文件、
-   跑出什么证据）写进临时产物目录，**不立设计**——记录树只装现状事实与取舍，不装任务流水。
+8. **适配评估（必做）**：对照扩展面逐面核对变化；结论落成规范、决策或债。一次性的实施登记（这次同步改了哪些文件、跑出什么证据）写进临时产物目录，**不立设计**。
 9. **dev 形态吃产物**：`just custom dev` 的页面模块来自各包 `dist/` 与 client-modules 缓存，改完源码要重新构建并让缓存失效。
 
 ## 六、本地 patch 纪律
 
-- **最小必要**：能走配置 / 插件层 / settings 解决的不打 patch；整包裁剪写成 `rm` 步骤。
-- **同步期裁剪**：上游清单的 `devDependencies` 由 `json` 步骤整段删（只留 `dependencies` / `peerDependencies` /
-  `optionalDependencies` / `scripts`）——用户明确批准的同步期裁剪，与 `rm` / `text` 同类；不手工改上游清单，
-  否则下次同步就丢了。
-- **集中登记**：步骤清单在 `vendor/steps.ts`，补丁文件在 `vendor/patches/`；每一步为什么存在就地写在步骤旁边。
-- **升级时评估失效**：`git apply` 失败、`text` 不匹配、`rm` 目标不存在即信号。
-- **不进上游 git**：patch 只改工作树，`sync` 的 `reset --hard` 负责抹掉——任何「改完要留下」的东西都得写进 `steps.ts`。
+1. **最小必要**：能走配置 / 插件层 / settings 解决的不打 patch；整包裁剪写成 `rm` 步骤。
+2. **同步期裁剪**：上游清单的 `devDependencies` 由 `json` 步骤整段删（只留 `dependencies` / `peerDependencies` / `optionalDependencies` / `scripts`）——用户明确批准的同步期裁剪，与 `rm` / `text` 同类；不手工改上游清单，否则下次同步就丢了。
+3. **集中登记**：步骤清单在 `vendor/steps.ts`，补丁文件在 `vendor/patches/`；每一步为什么存在就地写在步骤旁边。
+4. **升级时评估失效**：`git apply` 失败、`text` 不匹配、`rm` 目标不存在即信号。
+5. **不进上游 git**：patch 只改工作树，`sync` 的 `reset --hard` 负责抹掉——任何「改完要留下」的东西都得写进 `steps.ts`。
 
 ## 七、排查上游行为
 
@@ -114,5 +109,5 @@ client 半的运行期依赖写在 devDeps 里，靠自己的打包内联），`
 
 ## 八、验证与交接
 
-- 验证证据按项目证据矩阵；同步后至少覆盖测试、lint、构建。
-- 适配改动落地 → `zephyr-implement`；适配决策落哪个 home → `zephyr-design`；改完审查 → `zephyr-review`。
+1. 验证证据按项目证据矩阵；同步后至少覆盖测试、lint、构建。
+2. 适配改动落地 → `zephyr-implement`；适配决策落哪个 home → `zephyr-design`；改完审查 → `zephyr-review`。
