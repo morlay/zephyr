@@ -25,6 +25,7 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { isObjectLike, propertyOf } from "@morlay/zephyr-app/contract";
 import { WebServer } from "@morlay/zephyr-app/contract";
 import { Connection } from "@morlay/zephyr-app/contract";
+import { ApiRouter } from "./api/api-router.ts";
 
 /**
  * 值的形状判据：本行 mount 出来的上游连接面。
@@ -164,6 +165,11 @@ export class ConnectionDefault
 
   private readonly webServer = inject(WebServer);
 
+  /**
+   * api-group的载体（可选）：装了 `provideApiGroups()` 才有。`/api` 前缀内先问它，命中就本地结算。
+   */
+  private readonly apiRouter = inject.optional(ApiRouter);
+
   /** `/api` 前缀的注销函数（`onDispose` 里调）。 */
   private disposeApi: (() => void) | undefined;
 
@@ -268,7 +274,15 @@ export class ConnectionDefault
         }
         const peer = admission.peer;
         try {
-          await bridgeFetch(req, res, face, peer);
+          // 请求体**只读一次**：node 请求先整份读成 `Request`，api-group载体与上游分派共用同一个。
+          const request = await nodeRequestOf(req);
+          const apiRouter = this.apiRouter;
+          const handled = apiRouter === undefined ? undefined : await apiRouter.handle(request);
+          if (handled !== undefined) {
+            await this.writeRouterResponse(res, request.method, handled);
+            return;
+          }
+          await bridgeFetch(request, res, face, peer);
         } catch (error) {
           // 单条请求失败不该把宿主带走：与 vite 那条转发同一个口径。
           this.logger.error("[connection] /api 的 fetch 分派失败：%s", String(error));
@@ -283,17 +297,54 @@ export class ConnectionDefault
     this.disposeApi?.();
     this.disposeApi = undefined;
   }
+
+  /**
+   * 把 api-group载体的响应流式写回 node 响应（逐 chunk，SSE 不缓冲）。
+   * @param res - node 响应。
+   * @param method - 请求方法（`HEAD` 不写正文）。
+   * @param response - 载体给出的 `Response`。
+   */
+  private async writeRouterResponse(
+    res: ServerResponse,
+    method: string,
+    response: Response,
+  ): Promise<void> {
+    const headers: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      headers[name] = value;
+    });
+    res.writeHead(response.status, headers);
+    if (method === "HEAD" || response.body === null) {
+      res.end();
+      return;
+    }
+    const reader = response.body.getReader();
+    const cancel = (): void => {
+      void reader.cancel().catch(() => {});
+    };
+    res.on("close", cancel);
+    try {
+      for (;;) {
+        const next = await reader.read();
+        if (next.done) break;
+        if (res.destroyed) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
+        res.write(next.value);
+      }
+    } catch (error) {
+      // 流中途失败（迭代器抛错或连接断开）：头已发出，记日志后结束响应，不往正文里补字。
+      this.logger.error("[connection] /api 的流式写回失败：%s", String(error));
+      await reader.cancel().catch(() => {});
+    } finally {
+      res.off("close", cancel);
+      reader.releaseLock();
+    }
+    if (!res.writableEnded) res.end();
+  }
 }
 
-/**
- * 一条 node:http 请求 → WHATWG `Request` → `connection.fetch` → 写回 node 响应。
- *
- * 请求体**整份缓冲**：上游登记的 fetch 路由都是 `requestBody: "buffered"`；流式那条走的是
- * `/api/remote.mux` 的 upgrade，不经过这里。
- * @param req - node 请求。
- * @param res - node 响应。
- * @param face - 上游 fetch 面。
- */
 /**
  * node 请求（HTTP 或 upgrade）→ 上游的信任请求面（`admit` 的入参）：载体原样，header 表 / 方法 / 目标 / socket。
  * @param req - node 请求。
@@ -303,12 +354,14 @@ export function trustRequestOf(req: IncomingMessage): ConnectionTrustRequest {
   return { headers: req.headers, method: req.method, url: req.url, socket: req.socket };
 }
 
-async function bridgeFetch(
-  req: IncomingMessage,
-  res: ServerResponse,
-  face: HostFetchHandler,
-  peer: unknown,
-): Promise<void> {
+/**
+ * node:http 请求 → WHATWG `Request`（请求体整份缓冲成 `Uint8Array`，`GET` / `HEAD` 无体）。
+ *
+ * 请求体只读一次：api-group载体与上游 `connection.fetch` 共用这一个 `Request`。
+ * @param req - node 请求。
+ * @returns 造好的 `Request`。
+ */
+async function nodeRequestOf(req: IncomingMessage): Promise<Request> {
   const method = req.method ?? "GET";
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
@@ -323,14 +376,32 @@ async function bridgeFetch(
     headers,
     ...(body === undefined ? {} : { body, duplex: "half" }),
   };
-  const request = new Request(url, init);
+  return new Request(url, init);
+}
+
+/**
+ * `Request` → `connection.fetch` → 写回 node 响应。
+ *
+ * 上游响应**整份缓冲**（设计的已知债）：上游登记的 fetch 路由都是 `requestBody: "buffered"`；
+ * 流式那条走的是 `/api/remote.mux` 的 upgrade，不经过这里。
+ * @param request - 原始请求。
+ * @param res - node 响应。
+ * @param face - 上游 fetch 面。
+ * @param peer - 准入放行的 peer。
+ */
+async function bridgeFetch(
+  request: Request,
+  res: ServerResponse,
+  face: HostFetchHandler,
+  peer: unknown,
+): Promise<void> {
   const response = await face.fetch(request, peer);
   const outHeaders: Record<string, string> = {};
   response.headers.forEach((value, name) => {
     outHeaders[name] = value;
   });
   res.writeHead(response.status, outHeaders);
-  if (method === "HEAD" || response.body === null) {
+  if (request.method === "HEAD" || response.body === null) {
     res.end();
     return;
   }

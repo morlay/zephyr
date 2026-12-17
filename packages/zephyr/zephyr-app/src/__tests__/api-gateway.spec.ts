@@ -12,14 +12,24 @@
  */
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import type { InvokeRemoteRequest } from "@deepseek-ai/dsh-api-gateway/types";
+import { z } from "zod";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import { peerIdOf } from "./support/stand-ins.ts";
 import { AppEnv } from "@morlay/zephyr-app";
+import {
+  ApiGroup,
+  ApiRoute,
+  ApiRouter,
+  Content,
+  ok,
+  type ApiResult,
+} from "@morlay/zephyr-app/api";
 import { describe, expect, test as base } from "@morlay/zephyr-app/testing";
 import {
   configureWebStartup,
   CredentialsInMemory,
   WebServer,
+  provideApiGroups,
   provideApiGateway,
   provideConnection,
   provideRemoteAccess,
@@ -48,6 +58,8 @@ const test = base.extend<GatewayFixtures>({
         ...provideRemoteAccess(),
         ...provideConnection(),
         ...provideApiGateway(),
+        // api-group 载体：`/api` 前缀内先问它（未挂载任何契约时始终交回上游）。
+        ...provideApiGroups(),
         CredentialsInMemory,
         { provide: AppEnv, useValue: appEnv },
       ],
@@ -73,6 +85,20 @@ function ownerPeer(app: App): InvokeRemoteRequest["peer"] {
     signal: new AbortController().signal,
     dispose: async (): Promise<void> => {},
   };
+}
+
+/** 一份带 openapi 文档的最小 api-group 契约（判据只用它的 `openapi.json` 路由）。 */
+@ApiGroup("probe", "v1")
+abstract class ProbeContract {
+  @ApiRoute({
+    method: "GET",
+    path: "/hello",
+    input: {},
+    output: Content.Json(z.object({ ok: z.boolean() })),
+  })
+  hello(_params: {}): Promise<ApiResult<{ ok: boolean }>> {
+    return Promise.resolve(ok({ ok: true }));
+  }
 }
 
 describe("api-gateway 装配面", { timeout: 20_000 }, () => {
@@ -160,5 +186,25 @@ describe("api-gateway 装配面", { timeout: 20_000 }, () => {
     // 判据：进的是上游那条答复路径（`remoteEventClients` 查不到），而不是当成方法去找。
     expect(text).toContain("no active event stream");
     expect(text).not.toContain("no active Remote method exports this endpoint");
+  });
+  test("`/api/{group}/{version}/openapi.json` 走同一准入（跨站 Origin 拿 403，本机拿文档）", async ({ app }) => {
+    app.get(ApiRouter).attach(ProbeContract, { hello: () => Promise.resolve(ok({ ok: true })) });
+    const webServer = app.get(WebServer);
+    const origin = `http://127.0.0.1:${String(webServer.port)}`;
+    const url = `${origin}/api/probe/v1/openapi.json`;
+
+    const crossSite = await fetch(url, { headers: { origin: "http://evil.example" } });
+    expect(crossSite.status, "跨站 Origin 必须被挡在文档之前").toBe(403);
+    const rejected = await crossSite.text();
+    expect(rejected, "被拒的响应不能是 OpenAPI 文档").not.toContain("openapi");
+    expect(rejected, "拒绝口径与 `/api` 其它路径一致").toBe("forbidden");
+
+    const local = await fetch(url, { headers: { origin } });
+    expect(local.status, "本机请求拿到文档").toBe(200);
+    const raw: unknown = await local.json();
+    const document = z
+      .object({ openapi: z.string().startsWith("3.1"), paths: z.record(z.string(), z.unknown()) })
+      .parse(raw);
+    expect(Object.keys(document.paths)).toContain("/api/probe/v1/hello");
   });
 });

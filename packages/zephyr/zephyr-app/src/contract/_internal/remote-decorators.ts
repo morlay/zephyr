@@ -274,12 +274,12 @@ export const PASS_THROUGH_CODEC: PassThroughCodec = {
 /**
  * `$mount` 吃的一份 descriptor：上游 `InvocationDescriptor` 的**字段子集**（`Pick`）+ 我们的直通 codec。
  *
- * 类型链接的意义：上游改了 `id` / `service` / `namespace` / `method` / `mode` 的字段名或类型，我们这里跟着红，
+ * 类型链接的意义：上游改了 `id` / `service` / `namespace` / `method` / `mode` / `cancellation` 的字段名或类型，我们这里跟着红，
  * 不用靠人记得去看。codec 那一格故意用 {@link PassThroughCodec}（见上）。
  */
 export type RemoteDescriptor = Pick<
   InvocationDescriptor,
-  "id" | "service" | "namespace" | "method" | "mode"
+  "id" | "service" | "namespace" | "method" | "mode" | "cancellation"
 > & {
   /** 接收者选择方式：我们的组都是直调（没有 Context 投影）。 */
   readonly invocation: { readonly kind: "direct" };
@@ -295,6 +295,21 @@ export type RemoteDescriptor = Pick<
 };
 
 /**
+ * 一个方法在 wire 上的**业务参数**个数（取消信号不算）。
+ *
+ * 流式方法的最后一个形参是取消信号（descriptor 的 `cancellation.parameter`），所以减掉一个；
+ * 减完可以是 0——`control(signal)` 这类没有业务参数的流式方法，wire 上就是一个参数都没有。
+ * unary 没有这个约定（信号可有可无），至少留 1 个：宿主 `requestOf(args)` 会把整份 args 当请求。
+ * @param handler - 契约类原型上的方法（`length` 是它声明的形参个数）。
+ * @param streamed - 这个方法是不是流式（`@RemoteMethod({ mode: "stream" })`）。
+ * @returns 业务参数个数。
+ */
+function businessArityOf(handler: unknown, streamed: boolean): number {
+  const declared = typeof handler === "function" ? handler.length : 1;
+  return streamed ? Math.max(declared - 1, 0) : Math.max(declared, 1);
+}
+
+/**
  * 把一份 `@RemoteGroup` 契约编译成 `$mount` 要的 descriptors（**上游形状**，两边都能挂）。
  *
  * 我们自己声明的组（`commands` 这类）不在上游 `TYPERT_REMOTE` 里，客户端因此没有
@@ -302,7 +317,8 @@ export type RemoteDescriptor = Pick<
  * 成对（同一份声明，两个方向）。
  *
  * 参数名统一叫 `request`：宿主侧 `registerRemoteGroup` 的 `requestOf(args)` 读的就是 `args.request`，
- * 两边是同一个约定。流式方法的最后一个形参是取消信号，不进 wire 参数。
+ * 两边是同一个约定。流式方法的最后一个形参是取消信号，不进 wire 参数：它记在 `cancellation` 上，
+ * 上游客户端与我们的 `RemoteDefault` 都按它把调用方多给的那一个 `AbortSignal` 从实参里认出来。
  *
  * **`package` 用组名，不用 npm 包名**：上游 registry 拿它当**去重键**（`typert: Remote package "X"
  * is already registered`），上游 codegen 每包产一份 `TYPERT_REMOTE`，所以「一个包只注册一次」在那边
@@ -330,15 +346,16 @@ export function remoteDescriptorsOf(cls: unknown): {
     const handler = prototype[method];
     // 参数名：契约上显式声明优先；否则按形参个数全叫 `request`（宿主 `requestOf(args)` 的约定）。
     const explicit = declaredParameters[method];
-    const arity =
-      typeof handler === "function" ? Math.max(handler.length - (streamed ? 1 : 0), 1) : 1;
-    const names = explicit ?? Array.from({ length: arity }, () => "request");
+    const names =
+      explicit ?? Array.from({ length: businessArityOf(handler, streamed) }, () => "request");
     return {
       id: `${namespace}/${method}`,
       service: namespace,
       namespace,
       method,
-      ...(streamed ? { mode: "stream" as const } : {}),
+      ...(streamed
+        ? { mode: "stream" as const, cancellation: { parameter: "signal" as const } }
+        : {}),
       invocation: { kind: "direct" as const },
       parameters: names.map((name) => ({
         name,

@@ -69,6 +69,8 @@ export {
 // remote 组的**唯一消费入口**：一个 `@RemoteGroup` 声明就够（执行面 + API 面各按自己那一半）。
 export { RemoteGroupsHost } from "./remote-groups.host.ts";
 export { provideRemoteGroups } from "./remote-groups.provide.ts";
+// api-group 的装配行（`/api` 前缀内的 REST 分派 + 每组 openapi.json）；声明层与纯函数走 `@morlay/zephyr-app/api`。
+export { provideApiGroups } from "./api/provide.ts";
 // 宿主面的**一条入口**：8 条框架行的顺序是框架层的事实，不该由装配面抄一遍（细粒度入口仍在，给测试用）。
 export { provideFrameworkHost } from "./framework.provide.ts";
 // unary 的 wire 结果形状从契约面取（`@morlay/zephyr-app/contract`）：它两端共用，不是宿主装配的面。
