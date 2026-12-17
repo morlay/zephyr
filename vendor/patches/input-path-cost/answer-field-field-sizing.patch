@@ -114,29 +114,3 @@ index 1e60dbad67..b86eb6f190 100644
        <textarea
          autoFocus={props.autoFocus}
          className={css.fieldInput}
-diff --git a/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx b/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
-index 5d2810f7d9..08846a5aed 100644
---- a/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
-+++ b/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
-@@ -558,9 +558,9 @@ describe('QuestionComposer', () => {
- 
-     const multiline = '第一行\n第二行'
-     fireEvent.change(inline, { target: { value: multiline } })
--    // The hidden height ruler carries the draft plus the trailing newline the
--    // textarea's own last line needs, so the box is as tall as the answer.
--    expect(inline.previousElementSibling?.textContent).toBe(`${multiline}\n`)
-+    // The control owns its own height (`field-sizing: content`), so the draft is
-+    // the only place the answer text renders.
-+    expect(inline.value).toBe(multiline)
-     // Shift+Enter belongs to the field, never to the flow.
-     fireEvent.keyDown(inline, { key: 'Enter', shiftKey: true })
-     expect(screen.getByText('1 / 3')).toBeTruthy()
-@@ -569,7 +569,7 @@ describe('QuestionComposer', () => {
-     const optionless = screen.getByPlaceholderText('输入你的答案')
-     expect(optionless.tagName).toBe('TEXTAREA')
-     fireEvent.change(optionless, { target: { value: multiline } })
--    expect(optionless.previousElementSibling?.textContent).toBe(`${multiline}\n`)
-+    expect(optionless.value).toBe(multiline)
-     fireEvent.keyDown(optionless, { key: 'Enter', shiftKey: true })
-     expect(screen.getByText('2 / 3')).toBeTruthy()
- 
