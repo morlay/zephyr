@@ -1,0 +1,31 @@
+diff --git a/packages/client/ui-settings-general/src/client/GeneralSection.module.css b/packages/client/ui-settings-general/src/client/GeneralSection.module.css
+index 0b184be7f0..d76f754323 100644
+--- a/packages/client/ui-settings-general/src/client/GeneralSection.module.css
++++ b/packages/client/ui-settings-general/src/client/GeneralSection.module.css
+@@ -52,7 +52,11 @@
+ }
+ 
+ /* css-selector-gate: Only sibling output in this settings outlet determines the final registration; null entries retain empty wrappers. */
+-.card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-item]:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *))) > :last-child,
+-.card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-error]:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *))) {
++/* 本地补丁：`nth-last-child(1 of …)` 替换 `:has(~ …)` 前瞻（vendor/patches/style-invalidation-scope/）。
++   带兄弟组合符的 `:has()` 让 Blink 在 scrollport 内任何 DOM 变更时重新失效该规则命中集：
++   实测 composer 每次按键 6788 → 470 个元素重算（34ms → 6ms）。空注册仍是空 `[data-slot-item]`，
++   所以只有渲染出子节点的注册计入「最后一条」。 */
++.card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-item]:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty)) > :last-child,
++.card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-error]:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty)) {
+   border-bottom: none;
+ }
+diff --git a/packages/client/ui-settings-general/tests/components.client.spec.tsx b/packages/client/ui-settings-general/tests/components.client.spec.tsx
+index 7bab45e503..535b656cb8 100644
+--- a/packages/client/ui-settings-general/tests/components.client.spec.tsx
++++ b/packages/client/ui-settings-general/tests/components.client.spec.tsx
+@@ -205,7 +205,7 @@ describe('GeneralSection', () => {
+       resolve(import.meta.dirname, '../src/client/GeneralSection.module.css'), 'utf8',
+     )
+     expect(css).toContain(".card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-item] > :last-child,")
+-    expect(css).toContain('[data-slot-item]:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *))) > :last-child,')
++    expect(css).toContain('[data-slot-item]:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty)) > :last-child,')
+     expect(css).not.toContain(".section > [data-slot='settings.general.item']")
+     expect(css).not.toContain(':global(')
+   })

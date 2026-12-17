@@ -32,6 +32,36 @@
 | --- | --- | --- | --- |
 | `session-payload-memory/session-log-string-flatten` | 持久化（`session-persistence`）的 `snapshotJsonValue` 保留字符串原值会钉住父 buffer；追加时再 `structuredClone` 一次，代价是每次 append 多一遍复制，换的是长会话有界 | 上游自己 flatten 字符串时删 | —（未立债：上游缺陷，已本地绕过） |
 
+## `input-path-cost/` —— 输入路径上「每键一次」的成本（提问弹窗）
+
+在提问弹窗里打字时，每敲一个字都有三处固定开销：隐藏 mirror 把草稿再渲染一遍、草稿 store 同步序列化并落盘一次、
+以及在布局是脏的时候逼一次同步样式+布局（trace 里 `Blink.ForcedStyleAndLayout`）。三处都只改时机 / 取用方式，
+不改写入语义与交互契约。
+
+| 补丁 | 做什么 | 销账条件 | 关联债 |
+| --- | --- | --- | --- |
+| `input-path-cost/answer-field-field-sizing` | `ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror div（原来每键渲染 `${value}\n` 当高度标尺），改成 textarea 自带 `field-sizing: content` 按内容定高；6 行上限改成 `max-height: 144px`（block 变体 `calc(144px + 16px)` 把竖向内边距加回，保持「上限按文字行数算」）；不支持 `field-sizing` 的引擎退回「一行高 + 自己滚」。上游断言 mirror 文本的用例同步改两行 | 上游把答案框改成自撑高时删 | —（未立债：上游输入路径开销，已本地绕过） |
+| `input-path-cost/store-persist-debounced` | `store` 的 `attachPersistence` 原来每个状态变化都同步 `JSON.stringify` + `localStorage.setItem`（提问草稿 store 每键一次 `replace`）。加**显式 opt-in** 的 `persistDebounceMs`（`defineStore` / `createSnapshotStore` 的可选字段），只有提问草稿声明 200ms：一串写入并成尾沿一次 + `pagehide` 补写，仍是「最新快照全量覆盖」。**默认仍然同步写**——本仓 `session-editor` 的草稿交接依赖同步语义（`createConversationStore().create(id).actions.setDraft()` 后立刻读 `localStorage`，实测对默认 store 去抖会让 `session-editor.store.spec.dom.ts` 红）。上游 `tests/store.client.spec.ts` 断言同步写，本仓不跑上游 tests、未改 | 上游把落盘去抖（或给 store 显式的去抖选项）时删 | —（未立债：上游输入路径开销，已本地绕过） |
+| `input-path-cost/selection-and-scroll-reads` | `ui-chat` 三处同步强制布局：`pointerdown`（文档级捕获）里那次 `readTextSelection` 碰 `Selection.isCollapsed` → Blink 先 `UpdateStyleAndLayoutTree`，改成不读（`previousRange` 由 `updateSelection` 维护）；`selectionchange` 被输入框 / textarea 自己的选区变化冒泡触发却读 `document.getSelection()`，改成只认 `event.target === document`；`scrollToBottom` 在 `reclaimBelow()` 之后无条件再 `scrollMetrics` 一次（读 `clientHeight`/`scrollHeight`），改成留白没变就复用已量好的 metrics | 上游去掉这三处同步读时删 | —（未立债：上游输入路径开销，已本地绕过） |
+## `style-invalidation-scope/` —— 收窄样式失效范围（`:has()` / 兄弟选择器）
+
+一条带**兄弟组合符**的 `:has()`（`:has(~ X)`）在 Blink 里把该规则的命中集挂成「任何后代变更都要重验」：scrollport 内
+任何一次 DOM 变更（在 composer 里敲一个字、插一个文本节点）都会把整片命中集重新失效。实测（本机 headless Chrome 159、
+开发态、14995 元素的长会话）：主输入框一次 DOM 变更 → `UpdateLayoutTree` 6788 个元素 / 34ms，其中 93% 来自
+`ui-settings-general` 卡片分隔线那一条 `:has(~ …)`；只删它 → 470 个元素 / 6ms；连删全部 94 条 `:has()` 规则 → 42 个元素。
+改成 `:nth-last-child(1 of …)` 后命中集不变（在真实设置页 DOM 上比对：旧 3 个 / 新 3 个，另一个分支两边都是 0）。
+
+同族但**实测无贡献**、故**未改**（各自单独去掉后 470 不降）：`ui-chat` ChatView 的 `~` 兄弟规则与 `:has()` 主体、
+`ui-conversation` 的 `.scrollBody:has(…)` / `.root:has(…)`、`ui-chat` MessageIconActions 的 `:has(~ …)`。
+`.column[data-chat-motion] > :not([data-chat-motion]) { transition: … }`（ChatView / ChatGroupSeat）每次 fold 切换重算
+5181 个元素——那是「每行的 `transition` 必须变」，属该规则的固有成本，不改行为。
+`--dsh-composer-height` / `--dsh-conversation-viewport-height` 写 scrollBody 实测只重算 3–4 个元素（继承的自定义属性只在
+子树里有人用它时才全子树重算），不是放大器，故不动。
+
+| 补丁 | 做什么 | 销账条件 | 关联债 |
+| --- | --- | --- | --- |
+| `style-invalidation-scope/settings-divider-selector` | `ui-settings-general` 的卡片分隔线「最后一条注册」前瞻由 `:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))` 改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`（两条规则各一处，命中集不变；上游断言该 CSS 文本的用例同步改一行）——拿掉带兄弟组合符的 `:has()` 后，composer 每次 DOM 变更的整片重算从 6788 元素 / 34ms 降到 470 元素 / 6ms | 上游把这条前瞻改成不依赖兄弟 `:has()`（或上游自己收窄该 `:has()` 的失效范围）时删 | —（未立债：上游选择器缺陷，已本地绕过） |
+
 ## `react-render-writes/` —— React 渲染期同步写 store / 初始化时机 / 无依赖数组的 effect
 
 上游有三处会在 React **渲染期间**同步写 store（`publishRetention`、`ui-model-selection` 的 inject 工厂），或让一条「每次 render 都重跑」的 effect 反复 `setState`；本仓自己的订阅者（如 `DocumentTitle`）因此撞上「渲染中快照变化」，或直接撞上 `Maximum update depth exceeded`。三条都只挪时机 / 补依赖声明，不改写入语义。

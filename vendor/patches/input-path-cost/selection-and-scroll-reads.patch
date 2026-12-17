@@ -1,0 +1,60 @@
+diff --git a/packages/client/ui-chat/src/client/chat/text-interaction.ts b/packages/client/ui-chat/src/client/chat/text-interaction.ts
+index 0b5b556880..018e940b26 100644
+--- a/packages/client/ui-chat/src/client/chat/text-interaction.ts
++++ b/packages/client/ui-chat/src/client/chat/text-interaction.ts
+@@ -219,7 +219,10 @@ export function useTextInteraction(
+     const insideSurface = (event: Event): boolean => event.composedPath().includes(surface)
+     const pointerDown = (event: PointerEvent): void => {
+       if (insideSurface(event)) return
+-      previousRange = readTextSelection(root, document.getSelection())?.range.cloneRange() ?? null
++      // 本地补丁（vendor/patches/input-path-cost/selection-and-scroll-reads）：不再在 pointerdown 里同步读一次
++      // 选区快照。`readTextSelection` 碰 `Selection.isCollapsed`，Blink 会先 `UpdateStyleAndLayoutTree`
++      // ——每次 pointerdown（文档级捕获）都逼一次同步样式+布局。`previousRange` 由 `updateSelection`（选区真正
++      // 变化时）维护就够：手势期间的选区变化由 `selectionChangedDuringGesture` 记着，不靠这份快照。
+       dismiss()
+       selectionChangedDuringGesture = false
+       pointerSelecting = event.button === 0 && root.contains(event.target as Node)
+@@ -263,7 +266,10 @@ export function useTextInteraction(
+         },
+       }, event)
+     }
+-    document.addEventListener('selectionchange', updateSelection)
++    // 文本控件（输入框 / textarea）自己的选区变化也会冒泡到 document，但它们跟 document 选区无关：
++    // 不过滤的话，每敲一个字都会读一次 `document.getSelection()` 并逼一次同步布局。
++    const selectionChanged = (event: Event): void => { if (event.target === document) updateSelection(event) }
++    document.addEventListener('selectionchange', selectionChanged)
+     document.addEventListener('pointerdown', pointerDown, true)
+     document.addEventListener('pointerup', pointerUp)
+     document.addEventListener('pointercancel', cancel)
+@@ -274,7 +280,7 @@ export function useTextInteraction(
+     view.addEventListener('resize', schedulePlacement)
+     view.addEventListener('blur', cancel)
+     return () => {
+-      document.removeEventListener('selectionchange', updateSelection)
++      document.removeEventListener('selectionchange', selectionChanged)
+       document.removeEventListener('pointerdown', pointerDown, true)
+       document.removeEventListener('pointerup', pointerUp)
+       document.removeEventListener('pointercancel', cancel)
+diff --git a/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts b/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
+index 1a9f404595..c3f0fdf64d 100644
+--- a/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
++++ b/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
+@@ -941,9 +941,17 @@ export class ChatViewport {
+     const metrics = this.metrics()
+     if (metrics === null || this.elements === null) return null
+     this.observation = { top: metrics.top, landing: null }
++    const spacerBefore = this.spacerHeight()
+     this.reclaimBelow()
++    // 本地补丁（vendor/patches/input-path-cost/selection-and-scroll-reads）：`reclaimBelow` 只在回收折叠留白时改
++    // DOM；没改就不必再量一次。`scrollMetrics` 读 `clientHeight`/`scrollHeight`，而在布局脏的时候（React 刚改过
++    // DOM，比如输入框长高）这次读会逼一整次同步布局（`Document::UpdateStyleAndLayout`）。
+     const landing: ViewportLanding = {
+-      metrics: follow.toBottom(this.elements.scroller, scrollMetrics(this.elements.scroller), behavior),
++      metrics: follow.toBottom(
++        this.elements.scroller,
++        this.spacerHeight() === spacerBefore ? metrics : scrollMetrics(this.elements.scroller),
++        behavior,
++      ),
+       position: null,
+       turn: this.latestTurn,
+     }
