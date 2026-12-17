@@ -34,6 +34,23 @@ function methodOf(face: unknown, name: string): (...args: readonly unknown[]) =>
 }
 
 /**
+ * 调一次上游 `remote.<组>` 的流式方法并立刻收尾。
+ *
+ * 夹具的 `connection` 没有流载体（`openWebSocket` 直接抛），所以这里只要「调用本身不被参数个数挡住」
+ * 这一条；返回的流句柄立刻 `dispose()`，别把在途那一代挂着。
+ * @param face - `remote.<组>` 的面。
+ * @param method - 方法名。
+ * @param args - 传给方法的实参（业务实参 + 末尾可选的 AbortSignal）。
+ * @throws 方法没返回带 `dispose` 的流句柄（调用被参数个数挡住时先在这里抛）。
+ */
+function callStream(face: unknown, method: string, args: readonly unknown[]): void {
+  const handle = methodOf(face, method)(...args);
+  const dispose = callableOf(handle, "dispose");
+  if (dispose === undefined) throw new TypeError(`[spec] ${method} 的返回值没有 dispose`);
+  dispose();
+}
+
+/**
  * 一份**上游形状**的 descriptor（`remoteDescriptorsOf` 要产出的就是它）。
  *
  * `codec` 是直通占位：上游挂载期只读 `mode`，调用期不读别的字段。
@@ -158,6 +175,50 @@ describe("一份 descriptor 两边都能挂", () => {
       expect(upstream.calls).toEqual([
         { endpoint: "specGroup/roster", payload: { args: { request: { sessionId: "s1" } } } },
       ]);
+    } finally {
+      await upstream.dispose();
+    }
+  });
+
+  test("⑥ 流式 descriptor：上游 `$mount` 吃 `cancellation`，`(request, signal)` / `(signal)` 的调法不被参数个数挡住", async () => {
+    const upstream = await mountUpstreamRemote();
+    try {
+      // 与 ⑤ 同一件事：判的是 `remoteDescriptorsOf` 的产出，不是某个业务组。
+      @RemoteGroup({ name: "specStream" })
+      class SpecStreamEndpoint {
+        @RemoteMethod({ mode: "stream" })
+        control(_signal?: AbortSignal): AsyncIterable<{ readonly seq: number }> {
+          throw new Error("契约类未实现");
+        }
+
+        @RemoteMethod({ mode: "stream" })
+        follow(
+          _request: { readonly id: string },
+          _signal?: AbortSignal,
+        ): AsyncIterable<{ readonly seq: number }> {
+          throw new Error("契约类未实现");
+        }
+      }
+      await upstream.mount(remoteDescriptorsOf(SpecStreamEndpoint));
+      const face = upstream.ctx.get("remote.specStream");
+      const controller = new AbortController();
+
+      // 上游 `prepareInvocation` 按 descriptor 的 `parameters.length` + `cancellation` 数实参：
+      // 旧形状（没有 `cancellation`、没有业务参数的那条还被凑成 1 个）在这里就抛 `expected N argument(s)`。
+      expect(
+        () => callStream(face, "follow", [{ id: "s1" }, controller.signal]),
+        "带业务参数的流式方法：业务实参 + 一个可选 AbortSignal",
+      ).not.toThrow();
+      expect(
+        () => callStream(face, "control", [controller.signal]),
+        "没有业务参数的流式方法：只给 AbortSignal",
+      ).not.toThrow();
+      expect(() => callStream(face, "control", []), "不给信号也要能调").not.toThrow();
+
+      // 多给一个实参仍然被拒：允许的是「多一个可选 AbortSignal」，不是「随便几个」。
+      expect(() => callStream(face, "follow", [{ id: "s1" }, controller.signal, "extra"])).toThrow(
+        /expected 1 business argument\(s\) plus an optional AbortSignal/u,
+      );
     } finally {
       await upstream.dispose();
     }

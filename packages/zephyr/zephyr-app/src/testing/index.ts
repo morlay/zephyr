@@ -7,6 +7,8 @@
 // 有的名字在装配期变成 `undefined`。清单 = 测试实际用到的那些（`grep` 生成，不手写猜测）。
 export { ApiGatewayDefault } from "../api-gateway.service.ts";
 export { provideApiGateway } from "../api-gateway.provide.ts";
+export { ApiRouterDefault } from "../api/api-router.service.ts";
+export { provideApiGroups } from "../api/provide.ts";
 export { RemoteGroupsHost } from "../remote-groups.host.ts";
 export { provideRemoteGroups } from "../remote-groups.provide.ts";
 export { RemoteGroupsClient } from "../ui/remote-groups.client.ts";

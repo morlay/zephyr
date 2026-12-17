@@ -1,6 +1,6 @@
-// **宿主面的一条入口**：web → connection → typert → remote-access → api-gateway → remote-groups → mux → logger。
+// **宿主面的一条入口**：web → connection → api-groups → typert → remote-access → api-gateway → remote-groups → mux → logger。
 //
-// 为什么要有它：这 8 条的顺序是**事实**（谁依赖谁、谁必须在谁之后），原来写成装配面里 8 行手拼 +
+// 为什么要有它：这 9 条的顺序是**事实**（谁依赖谁、谁必须在谁之后），原来写成装配面里 8 行手拼 +
 // 注释维持顺序（`apps/zephyr-custom` 的 `frameworkProviders()`）——每个装配面都要抄一遍，抄错的表现是
 // 「端点一个都不在表里」这种运行期空实现。顺序属于框架层，不该由消费方记。
 //
@@ -10,6 +10,7 @@
 // 部署值不在这里：`provideAppEnv` 要启动器给的数据根/装配根，由装配面 `configure` 后自己装。
 import { provide } from "@morlay/zephyr";
 import { provideApiGateway, provideMuxServer } from "./api-gateway.provide.ts";
+import { provideApiGroups } from "./api/provide.ts";
 import { provideConnection } from "./connection.provide.ts";
 import { provideLoggerExporter } from "./logger-exporter.provide.ts";
 import { provideRemoteAccess } from "./remote-access.provide.ts";
@@ -20,6 +21,10 @@ import { provideWeb } from "./web.provide.ts";
 export const provideFrameworkHost = provide([
   ...provideWeb(),
   ...provideConnection(),
+  // api-group 的载体（`/api` 前缀内的 REST 路由表 + 每组 `openapi.json` 现算）：
+  // `ConnectionDefault` 以 `inject.optional(ApiRouter)` 读它，端点实现行（如 `SessionModeEndpointDefault`）
+  // 在自己的 `onInit` 里 `ApiRouter.attach`。不装这一行时 `/api/{group}/{version}/*` 交回上游 404。
+  ...provideApiGroups(),
   ...provideTypert(),
   ...provideRemoteAccess(),
   ...provideApiGateway(),

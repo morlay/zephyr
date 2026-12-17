@@ -18,6 +18,9 @@
     ".": "./src/index.ts",
     "./package.json": "./package.json",
     "./contract": "./src/contract/index.ts",
+    "./api": "./src/api/index.ts",
+    "./api/client": "./src/api/client.ts",
+    "./api/openapi": "./src/api/openapi.ts",
     "./endpoint": "./src/endpoint/index.ts",
     "./testing": "./src/testing/index.ts",
     "./ui": "./src/ui/index.ts",
@@ -34,6 +37,18 @@
       "./contract": {
         "types": "./dist/contract.d.mts",
         "default": "./dist/contract.mjs"
+      },
+      "./api": {
+        "types": "./dist/api.d.mts",
+        "default": "./dist/api.mjs"
+      },
+      "./api/client": {
+        "types": "./dist/api/client.d.mts",
+        "default": "./dist/api/client.mjs"
+      },
+      "./api/openapi": {
+        "types": "./dist/api/openapi.d.mts",
+        "default": "./dist/api/openapi.mjs"
       },
       "./endpoint": {
         "types": "./dist/endpoint.d.mts",
