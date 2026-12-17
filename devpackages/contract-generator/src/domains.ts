@@ -331,6 +331,15 @@ export const DOMAINS: readonly DomainEntry[] = [
   { upstream: "@deepseek-ai/dsh-storage-domain", owner: "@morlay/dsh-storage" },
   // @morlay/dsh-subprocess —— 1 个上游包
   { upstream: "@deepseek-ai/dsh-subprocess", owner: "@morlay/dsh-subprocess" },
+  // @morlay/dsh-terminal —— 1 个上游包
+  //
+  // `noBrand`：上游的 `TerminalSessionId` 铸造器住在**包根**（`src/index.ts` 里 `value as TerminalSessionId`，
+  // 类型在 `src/types.ts`，而 `./types` 不在包 `exports` 里）——生成器只能退成
+  // `export { TerminalSessionId } from "@deepseek-ai/dsh-terminal"`：那是契约面上一条**按值**到上游包根的
+  // 运行期边（`just audit` 的「契约 / 端点面上游值边」判的正是它）。本仓的等价替代品是手写的
+  // `src/contract/_internal/terminal-session-id.ts`（类型 `import type` + 同形铸造器），与 `dsh-workspace`
+  // 的 `WorkspaceId` 同一处置。
+  { upstream: "@deepseek-ai/dsh-terminal", owner: "@morlay/dsh-terminal", noBrand: true },
   // @morlay/dsh-timeline —— 1 个上游包
   { upstream: "@deepseek-ai/dsh-timeline", owner: "@morlay/dsh-timeline" },
   // @morlay/dsh-upload —— 1 个上游包

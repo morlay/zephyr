@@ -49,15 +49,14 @@ const UNASSEMBLED_TOOLS: readonly string[] = [
   "office_convert",
   "office_recalculate",
   "office_render",
-  // 终端面板（`experimental/terminal-panel`）：本部署不装那条实验行。
-  "user_terminal_list",
-  "user_terminal_read",
   // 0.3.0 新增：执行主机（`experimental/tool-exec-host`，上游 environment 族的后继）的 `list_host`。
   // 本部署不装 exec-host 族（多主机切换由 `dsh-sandbox` / `dsh-permission` 自己管），工具说明留上游原文。
   "list_host",
   // 0.2.3 新增：cordis 内省（`tool-cordis`）、worktree（`tool-worktree`）、会话与工作区列表
   // （`tool-session-list`）、会话内推送（`tool-session-control`）。这些行本部署不装，工具说明留上游原文。
   // 时间线（`tool-timeline`）不在这张表里：本部署装了它，五条工具由 `timeline` 组回收。
+  // 用户终端两件（`experimental/terminal-panel` 的 `user_terminal_list` / `user_terminal_read`）也不在这张表里：
+  // 本部署经 `dsh-terminal` 装了终端面板，两件由 `shell` 组回收。
   "cordis_inspect",
   "enter_worktree",
   "exit_worktree",
@@ -91,8 +90,8 @@ const UNGATED_SECTIONS: readonly string[] = [
   // computer-use / browser-use 两条实验行的说明：本部署不装它们。
   "browser-use:stagehand-native",
   "computer-use:cua-driver-native",
-  // 终端面板（`experimental/terminal-panel`）的说明：本部署不装那条实验行。
-  "tool:pty-panel",
+  // 终端面板（`experimental/terminal-panel`）的说明（`tool:pty-panel`）不在这张表里：本部署经 `dsh-terminal` 装了它，
+  // 上游原文归 `DEFAULT_SUPPRESS`（要点已吸收进 `shell` 组中文正文，见 `guidance/packs/shell.ts`）。
   // 0.2.3 新增的部署级提示：plan 规则的状态行（`tool-plan`）。本部署不装那条行，提示段归部署级、不归模式通道管。
   // 时间线的规划说明（`timeline:planning`）归 `DEFAULT_REPLACE`：本部署装了 timeline，提示段改写成中文。
   "plan:status",

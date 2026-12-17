@@ -118,4 +118,15 @@ describe("真机宿主半清单（customProvidersOf）", () => {
     expect(booted.tools.filter((name) => name.startsWith("timeline_")).length).toBeGreaterThan(0);
     expect(booted.rows).toBeGreaterThan(100);
   }, 300_000);
+
+  // 上游实验包 terminal（持久终端）**随本部署装配**：注册表 / 侧栏终端后端 + 用户终端工具 / 六个 PTY 工具三条行都在。
+  // 判据钉住两件事：①PTY 工具行的 `terminal_open` 与面板行的 `user_terminal_list` 真的注册上（两条行都在跑）；
+  // ②装配仍绿（它们按名字注入的 terminals / terminalController / sandboxPolicy / tools / systemPrompt /
+  // workingDirectory 六个面都到位）。谁把它从清单里撤掉，这条就红。
+  test("terminal 随本部署装配：terminal_open 与 user_terminal_list 在，装配仍绿", async () => {
+    const booted = await bootOnce("有 terminal");
+    expect(booted.failed, `装配失败的行：\n${booted.failed.join("\n")}`).toEqual([]);
+    expect(booted.tools).toEqual(expect.arrayContaining(["terminal_open", "user_terminal_list"]));
+    expect(booted.rows).toBeGreaterThan(100);
+  }, 300_000);
 });
