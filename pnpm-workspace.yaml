@@ -93,8 +93,8 @@ catalog:
   entries:
     "@testing-library/dom": "^10.4.2"
     "@testing-library/react": "^16.3.3"
-    "@ui-sdk/core": "0.1.0-beta.25"
-    "@ui-sdk/react": "0.1.0-beta.25"
+    "@ui-sdk/core": "^0.1.0-beta.25"
+    "@ui-sdk/react": "^0.1.0-beta.25"
     # OTel 的版本**以本仓为准**（同一条 2.x 线，单一 core）：
     # logs 已转正到 3.x，但 trace 的 3.x 未发布，混代会在运行时并存两份 core。
     "@opentelemetry/api": "1.9.1"
@@ -104,12 +104,12 @@ catalog:
     "@opentelemetry/resources": "2.12.1"
     "@opentelemetry/sdk-logs": "0.223.2"
     "@opentelemetry/sdk-trace-node": "2.12.1"
-    "@types/node": "^26.6.11"
+    "@types/node": ^26.6.12
     "@oxc-node/core": ^1.0.4
     "@oxc-project/runtime": ^0.162.0
     "@types/pg": ^8.23.1
     "@types/pg-cursor": ^2.7.2
-    "@types/react": ~19.3.3
+    "@types/react": ~19.3.4
     "@types/react-dom": ~19.3.0
     chokidar: ^6.0.1
     electron: ">=45.6.2"
@@ -119,7 +119,7 @@ catalog:
     lightningcss: ^1.33.0
     oxc-transform: ^0.162.0
     oxfmt: ^0.82.0
-    oxlint: ^1.97.0
+    oxlint: ^1.98.0
     pg: ^8.23.1
     pg-cursor: ^2.22.1
     react: ^19.3.1
@@ -127,8 +127,8 @@ catalog:
     rolldown-plugin-dts: 0.28.x
     sharp: ^0.35.6
     smol-toml: ^1.9.1
-    tsdown: 0.23.x
-    tsrs: ^7.1.0-rc.4
+    tsdown: 0.23.10
+    tsrs: ^7.1.0-rc.5
     zx: ^8.8.5
     # 对齐上游：vendor 里 80 处声明全部精确钉在 4.6.6，范围收成同一个串才不会并存两份实例。
     # 上游 `@deepseek-ai/dsh-storage-domain` 的 ZodType 类型面认的是 4.6.6 那份，「拿自己的 zod 造 schema
@@ -141,8 +141,8 @@ catalog:
     # （三个用例中两个红）。那是上游回归，不是我们的打包配置问题；升级前先跑那三个用例。
     rolldown: 1.4.0
     "oxc-parser": "^0.162.0"
-    "vite": "8.x"
-    "vitest": "5.x"
+    "vite": ~8.4.4
+    "vitest": ~5.1.2
 
 # 只写 `catalog:`：版本本身钉在 catalog 里（连同为什么钉那个版本的注释），这里不出现第二份范围。
 overrides:
