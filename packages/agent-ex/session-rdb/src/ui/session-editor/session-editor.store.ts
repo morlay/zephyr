@@ -1,6 +1,6 @@
 // 会话编辑的浏览器半状态：按会话懒建一个控制器，界面只拿它的那几个动作。
 //
-// 编辑 / 重试 = **一次就地截断 + N 次重放**（`sessionEdit/rewind` + `session/prompt`）：
+// 编辑 / 重试 = **一次就地截断 + N 次重放**（`POST /sessions/{sessionId}/rewind` + `session/prompt`）：
 // 会话原地退回到切点之前，子代理的血缘天然还在（见 ADR「rewind 走就地截断与软删」）。
 // 分叉是另一支：不截断、不重放，只走客户端面 `sessions.fork` 复制前缀成新会话。
 //
@@ -23,8 +23,9 @@ import { SessionId } from "@morlay/dsh-session/endpoint";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
 import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
+import { ResponseError } from "@morlay/zephyr-app/api";
 import { toPromptParts } from "@morlay/session-rdb/endpoint";
-import { SessionEditEndpoint } from "@morlay/session-rdb/endpoint";
+import { BetterSessionApi } from "../better-session.api.ts";
 import type { MessageAnchor, SessionEditorFace } from "./session-editor.face.ts";
 import {
   createConversationStore,
@@ -130,8 +131,18 @@ class RewindError extends Error {
   }
 }
 
-// wire 上的错误体 → `RewindFailure`（码认不出来时保留原文案，别把码弄丢）。
+// 一次失败 → `RewindFailure`（码认不出来时保留原文案，别把码弄丢）。
+//
+// 两条来源：`apiClient` 的 `ResponseError`（统一错误体在 `.errors` 上，域码在第一条），
+// 与上游 `session/prompt` 那份 wire 结果（`{ ok: false, error: { code, message } }`）。
 function rewindFailureOf(error: unknown): RewindFailure {
+  if (error instanceof ResponseError) {
+    const descriptor = error.errors[0];
+    return {
+      code: descriptor?.code ?? "SESSION_REWIND_FAILED",
+      message: descriptor?.message ?? error.message,
+    };
+  }
   const body = recordView(error);
   const code = body?.["code"];
   const message = body?.["message"];
@@ -172,9 +183,8 @@ export class SessionEditorStore {
   // `Locale.bind(ns)` 给的是 `(key: string) => string`，对得上本包的 `SessionEditorTranslate`（键更窄即可）。
   private readonly locale = inject(Locale);
 
-  // 这一组自己的契约实例（客户端行 `session-edit.endpoint.client.ts` 发布 `remote.sessionEdit`）：
-  // 注入令牌而不是按名字拼 wire——名字拼错只会在运行期变成「面不存在」。
-  private readonly sessionEdit = inject(SessionEditEndpoint);
+  // 这一组的 REST 调用面（`apiClient(BetterSessionEndpoint)`）：就地截断走它，不按名字拼 wire。
+  private readonly api = inject(BetterSessionApi);
 
   // 可选：附件读回（`imageUrl`）由上游 ui-conversation 提供；精简装配里没有它就只回填文本。
   private readonly images = inject.optional(UiConversationClient);
@@ -195,7 +205,7 @@ export class SessionEditorStore {
       this.sessions,
       this.workspace,
       this.remote,
-      this.sessionEdit,
+      this.api,
       this.images,
       this.logger,
       this.locale.bind(NS),
@@ -221,8 +231,8 @@ class SessionEditorController {
     /** 分叉成功后切到子会话：那一支的落点在**新**会话，不是被分叉的那个。 */
     private readonly workspace: UiWorkspace,
     private readonly remote: RemoteClient,
-    /** `sessionEdit` 组的契约实例：就地截断走它。 */
-    private readonly sessionEdit: SessionEditEndpoint,
+    /** REST 调用面：就地截断（`POST /sessions/{sessionId}/rewind`）走它。 */
+    private readonly api: BetterSessionApi,
     /** 可选的附件读回面：撤回之后用它把图片重建成草稿附件（没有就只回填文本）。 */
     private readonly images: UiConversationClient | undefined,
     private readonly logger: Logger,
@@ -291,8 +301,8 @@ class SessionEditorController {
   /**
    * 就地截断到**这条消息之前**（切点由宿主从日志算）。
    *
-   * 调的是**这一组自己的契约实例**（`SessionEditEndpoint` 的客户端行发布 `remote.sessionEdit`），不按名字拼 wire：
-   * 名字拼错只会在运行期变成「面不存在」，而注入的令牌错会在装配期就炸。
+   * 调的是**这一组自己的 REST 调用面**（`BetterSessionApi`），不按名字拼 wire：名字拼错只会在运行期
+   * 变成「面不存在」，而注入的令牌错会在装配期就炸。
    *
    * 交的是**消息锚点**（身份优先；没有身份时用消息自身的 seq）**而不是** `atSeq`（切点）：客户端拿不到
    * 「本轮第几条用户消息」，在浏览器半算切点就会与库里漂（设计：编辑动作的切点与重放）。
@@ -304,20 +314,24 @@ class SessionEditorController {
     anchor: MessageAnchor,
     mode: "retry" | "recall",
   ): Promise<{ readonly text?: string; readonly content?: readonly unknown[] }> {
-    const result = await this.sessionEdit.rewind({
-      sessionId: String(this.sessionId),
-      // 重放意图**必须**随请求交上去：宿主拿它把「内容投不回 wire」判在截断之前（判在之后就丢消息）。
-      ...(mode === "retry" ? { replay: true } : {}),
-      ...("messageId" in anchor
-        ? { retractedUserMessageId: anchor.messageId }
-        : { eventSeq: anchor.eventSeq }),
-    });
-    const outcome = recordView(result);
-    if (outcome?.["ok"] === false) {
-      throw new RewindError(rewindFailureOf(outcome["error"]));
+    let outcome: unknown;
+    try {
+      const result = await this.api.rewindSession({
+        sessionId: String(this.sessionId),
+        body: {
+          // 重放意图**必须**随请求交上去：宿主拿它把「内容投不回 wire」判在截断之前（判在之后就丢消息）。
+          ...(mode === "retry" ? { replay: true } : {}),
+          ...("messageId" in anchor
+            ? { retractedUserMessageId: anchor.messageId }
+            : { eventSeq: anchor.eventSeq }),
+        },
+      });
+      outcome = result.body;
+    } catch (error: unknown) {
+      throw new RewindError(rewindFailureOf(error));
     }
     // 宿主交回来的那条消息：编辑用它回填、重试用它重放（动作自己也带不了内容）。
-    const retracted = recordView(recordView(outcome?.["value"])?.["retracted"]);
+    const retracted = recordView(recordView(outcome)?.["retracted"]);
     const text = retracted?.["text"];
     const content = retracted?.["content"];
     return {

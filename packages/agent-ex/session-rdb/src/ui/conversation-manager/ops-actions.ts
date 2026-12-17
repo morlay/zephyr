@@ -26,7 +26,7 @@ export interface OpsActions {
 
 /**
  * 由库状态算出运维动作区的渲染决定。
- * @param status - `sessionAdmin/libraryStatus` 的结果（还没读到就是 undefined）。
+ * @param status - `GET /library` 的结果（还没读到就是 undefined）。
  * @returns banner 与压缩按钮的决定。
  */
 export function opsActionsOf(status: LibraryStatus | undefined): OpsActions {

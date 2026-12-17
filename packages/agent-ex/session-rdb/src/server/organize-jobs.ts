@@ -1,9 +1,9 @@
 // 整理作业的**内存**作业表：一个端点实例一份，重启即失（用户重按即可，不为它造持久化）。
 //
 // 为什么需要它：6 GB 库上整理是十几分钟的动作，同步跑完才返回的话页面整段卡死、也不知道在干什么。
-// 现在 `sessionAdmin/organize` 只**登记**作业并立即返回 `jobId`，进度由 `sessionAdmin/organizeStatus` 轮询。
+// 现在 `POST /maintenance-jobs` 只**登记**作业并立即返回 `jobId`，进度由 `GET /maintenance-jobs/{jobId}` 轮询。
 // 同一时刻只允许一个整理作业（`begin` 遇到在跑的就把它的 id 交回去，重复提交等于订阅）。
-// 取消仍走 `sessionAdmin/cancel`（`SessionAdminJobs` 的 AbortController）：这里只镜像状态。
+// 取消仍走 `POST /jobs/{jobId}/cancel`（`SessionAdminJobs` 的 AbortController）：这里只镜像状态。
 //
 // 状态与阶段直接用 wire 形状（从 `@morlay/session-rdb/endpoint` 取）：宿主产出、页面消费的是同一份。
 import type {

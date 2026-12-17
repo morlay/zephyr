@@ -1,11 +1,12 @@
-// `sessionAdmin` 这一组的**载荷形状**（列表 / 定位 / 修复）：wire、进程内端口与界面的读口共用同一份。
+// 会话管理 REST 面的**载荷形状**（列表 / 定位 / 修复 / 库状态）：wire、进程内端口与界面的读口共用同一份。
 //
 // 为什么在契约面：这些形状既是端点面的 wire 载荷，也是能力面（`session-rdb-store.contract.ts` 的
 // `locateEvents` / `repairSession` / 行查询）的签名。契约面引端点面（`contract→endpoint`）在面矩阵里是红，
 // 端点面引契约面才是允许的那条边——所以形状的 home 在这里，端点面反过来从契约面取。
+import { z } from "zod";
 
 /**
- * 库层面的状态（`sessionAdmin/libraryStatus`）：页面据此显示「待迁移」banner 与压缩入口。
+ * 库层面的状态（`GET /library`）：页面据此显示「待迁移」banner 与压缩入口。
  *
  * 家的理由：它既是 wire 载荷，也是能力面（`session-rdb-store.contract.ts`）的返回值——
  * 端点面引契约面才是允许的那条边。
@@ -20,7 +21,7 @@ export interface SessionLibraryStatusValue {
   /** 有事件、但回合表为空的会话数（= 「历史会话还没建索引」）。 */
   readonly unmigratedSessions: number;
   /** 可回收字节（`freelist_count × page_size`）：只有 SQLite 给，PG 省略。 */
-  readonly reclaimableBytes?: number;
+  readonly reclaimableBytes?: number | undefined;
   /** 服务端按阈值算好的「值不值得压缩」：客户端只消费，不自己判。 */
   readonly vacuumRecommended: boolean;
 }
@@ -104,3 +105,62 @@ export interface SessionRepairValue {
   readonly keptEvents: number;
   readonly droppedEvents: number;
 }
+
+// —— wire 形状（zod）——
+
+/** `SessionLibraryStatusValue` 的 schema（`GET /library` 的 200 响应）。 */
+export const SessionLibraryStatusValueSchema = z.object({
+  schemaVersion: z.number(),
+  expectedSchemaVersion: z.number(),
+  pendingMigrations: z.number(),
+  unmigratedSessions: z.number(),
+  reclaimableBytes: z.number().optional(),
+  vacuumRecommended: z.boolean(),
+});
+
+/** `SessionVacuumResult` 的 schema。 */
+export const SessionVacuumResultSchema = z.object({
+  reclaimedBytes: z.number(),
+  durations: z.record(z.string(), z.number()).readonly(),
+});
+
+/** `SessionRowsItem` 的 schema（`GET /sessions` 的 items 元素）。 */
+export const SessionRowsItemSchema = z.object({
+  sessionId: z.string(),
+  title: z.string().nullable(),
+  origin: z.string().nullable(),
+  cwd: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  archived: z.boolean(),
+  workspace: z.string().nullable(),
+});
+
+/** `SessionLocateItem` 的 schema。 */
+export const SessionLocateItemSchema = z.object({
+  seq: z.number(),
+  type: z.string(),
+  role: z.string().nullable(),
+  name: z.string().nullable(),
+  time: z.number(),
+  snippet: z.string(),
+});
+
+/** `SessionLocateValue` 的 schema（`GET /sessions/{sessionId}/events` 的 200 响应）。 */
+export const SessionLocateValueSchema = z.object({
+  sessionId: z.string(),
+  items: z.array(SessionLocateItemSchema).readonly(),
+  total: z.number(),
+  window: z.object({ fromSeq: z.number(), toSeq: z.number() }),
+});
+
+/** `SessionRepairAction` 的 schema。 */
+export const SessionRepairActionSchema = z.enum(["drop-tail", "rewrite", "delete"]);
+
+/** `SessionRepairValue` 的 schema（`POST /sessions/{sessionId}/repairs` 的 200 响应）。 */
+export const SessionRepairValueSchema = z.object({
+  sessionId: z.string(),
+  action: SessionRepairActionSchema,
+  keptEvents: z.number(),
+  droppedEvents: z.number(),
+});

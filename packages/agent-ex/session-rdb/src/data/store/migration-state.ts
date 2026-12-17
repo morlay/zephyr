@@ -116,7 +116,7 @@ export function vacuumRecommendedOf(values: {
   return values.freelistCount / values.pageCount >= VACUUM_MIN_FREELIST_RATIO;
 }
 
-/** 库层面的状态（`sessionAdmin/libraryStatus` 的返回值）：页面据此显示 banner 与压缩入口。 */
+/** 库层面的状态（`GET /library` 的返回值）：页面据此显示 banner 与压缩入口。 */
 export interface LibraryStatus {
   readonly schemaVersion: number;
   readonly expectedSchemaVersion: number;

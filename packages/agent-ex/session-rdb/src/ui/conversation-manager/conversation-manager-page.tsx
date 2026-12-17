@@ -125,7 +125,7 @@ export function ConversationManagerPage({
   const [usage, setUsage] = useState<SessionUsageValue | null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState<string | null>(null);
-  // 数据整理：确认弹窗、在途标记与取消信号（整理是长任务，取消走 `sessionAdmin/cancel`）。
+  // 数据整理：确认弹窗、在途标记与取消信号（整理是长任务，取消走 `POST /jobs/{jobId}/cancel`）。
   const [organizeConfirming, setOrganizeConfirming] = useState(false);
   // 整理作业的进度（异步作业：阶段 + 已用时由宿主回报，页面只渲染）。
   const [organizeStatus, setOrganizeStatus] = useState<OrganizeStatus | undefined>(undefined);
@@ -384,7 +384,7 @@ export function ConversationManagerPage({
     );
   };
 
-  // 批量导入：多个 zip 一次交给宿主（`sessionAdmin/importMany`），逐条结果聚合成一条提示；
+  // 批量导入：多个 zip 一次交给宿主（`POST /session-imports/batch`），逐条结果聚合成一条提示；
   // 失败的条目按**选中的文件名**给原因（宿主只回 package 里的 artifact 名，认不回用户选的是哪一个）。
   const importFiles = (files: readonly File[]): void => {
     const controller = new AbortController();

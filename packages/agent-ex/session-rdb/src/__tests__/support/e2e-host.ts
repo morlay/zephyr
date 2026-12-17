@@ -39,17 +39,15 @@ import {
   RemoteHandlers,
   RemoteHandlersDefault,
   provideApiGateway,
+  provideApiGroups,
   provideRemoteGroups,
   provideTypert,
 } from "@morlay/zephyr-app";
+import { ApiRouter } from "@morlay/zephyr-app/api";
 import { RemoteAccess } from "@morlay/zephyr-app/contract";
 import { FakeConnectionHost } from "@morlay/zephyr-app/testing";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
-import {
-  SessionAdminEndpointDefault,
-  SessionAgentControlDefault,
-  SessionEditEndpointDefault,
-} from "@morlay/session-rdb/server";
+import { BetterSessionEndpointDefault, SessionAgentControlDefault } from "@morlay/session-rdb/server";
 import { SessionAgentControl } from "@morlay/session-rdb/contract";
 import type { App } from "@morlay/zephyr";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
@@ -295,8 +293,10 @@ export interface Host {
   readonly root: string;
   readonly dbPath: string;
   readonly persistence: SessionPersistenceRdb;
-  /** 真 wire 路由表：端点行就是往它注册的。 */
+  /** 真 wire 路由表：上游 remote 组的端点行就是往它注册的。 */
   readonly handlers: RemoteHandlers;
+  /** REST 面的载体：`/api/better-session/v1` 的调用经它。 */
+  readonly router: ApiRouter;
   /** `agents` 替身（模型 / agent 环的响应）。 */
   readonly agentDirectory: AgentDirectoryStub;
   /** 本包的控制面：它的目录来自**契约令牌**注入（不是按服务名现读）。 */
@@ -328,15 +328,17 @@ export interface HostOptions {
 }
 
 // 端点与编辑编排的那几行：清单在这里，装配在 base（`mountRows`）。
+//
+// `RemoteHandlersDefault` 与 `provideRemoteGroups()` 仍在：本包自己不再声明 remote 组，但上游那两组
+// （`session` / `workspace`，由 `provideApiSession()` 与 workspace 行给出）要经它们登记。
 const endpointRows: readonly RowEntry[] = [
   SessionAgentControlDefault,
   RemoteHandlersDefault,
-  // 对话管理页的动作面也走真 wire：L3 的批量删除 / 过滤 / 搜索都经它到真库。
-  SessionAdminEndpointDefault,
-  // 编辑 / 重试改成就地截断之后，`sessionEdit/rewind` 也得是可调的（否则客户端拿到 invocation-unavailable）。
-  SessionEditEndpointDefault,
-  // 端点行的执行面由装载入口按 `@RemoteGroup` 的声明注册（`sessionAdmin/*` 就这么可调）。
   ...provideRemoteGroups(),
+  // REST 面的载体：本包的端点行在 `onInit` 里 `attach` 它（对话管理页与编辑动作走这条 wire）。
+  ...provideApiGroups(),
+  // 对话管理页的动作面与就地截断都走 REST（`/api/better-session/v1`）：真 wire 落到真库。
+  BetterSessionEndpointDefault,
 ];
 
 /**
@@ -382,6 +384,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
   );
   // 面的取法与消费方一致：按契约令牌拿，不按行的构造面拿。
   const handlers = wired.get(RemoteHandlers);
+  const router = wired.get(ApiRouter);
   const control = wired.get(SessionAgentControl);
 
   const persistence = fiber.persistence;
@@ -392,6 +395,7 @@ export async function startHost(options: HostOptions = {}): Promise<Host> {
     dbPath,
     persistence,
     handlers,
+    router,
     agentDirectory,
     control,
     workspaces,

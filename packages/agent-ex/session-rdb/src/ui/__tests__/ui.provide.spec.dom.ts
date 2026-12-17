@@ -9,6 +9,8 @@ import { ConfigFormsInMemory, provideClientRemoteGroups } from "@morlay/zephyr-a
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
 import { RemoteClient, RemoteTransport } from "@morlay/zephyr-app/ui";
+import { ClientConnection } from "@morlay/zephyr-app/contract";
+import { clientConnectionStub } from "../../__tests__/support/api.ts";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { provideBetterSessionUi } from "../better-session.provide.ts";
 import { LayoutDefault, LocaleDefault, provideUi } from "@morlay/zephyr-ui/ui";
@@ -149,6 +151,7 @@ describe("浏览器半的装配面", () => {
         ...provideClientRemoteGroups(),
         ...provideUi(without(LocaleDefault), without(LayoutDefault)),
         ConfigFormsInMemory,
+        { provide: ClientConnection, useValue: clientConnectionStub },
         { provide: RemoteClient, useValue: remoteStub },
         // 转发走 `transport`（我们的组不注册进上游 `remote`）；这里的调用面与上面同形。
         { provide: RemoteTransport, useValue: remoteStub },
@@ -193,9 +196,9 @@ describe("浏览器半的装配面", () => {
       expect([...new Set(registered)]).toEqual(
         expect.arrayContaining(["conversationManager", "sessionEditor"]),
       );
-      // 两个组各挂一份 contribution、各占一个键：写成同一个 npm 包名时，上游 registry 在第二行就抛
-      // （`typert: Remote package "@morlay/session-rdb" is already registered`）。
-      expect([...mountedPackages].sort()).toEqual(["sessionAdmin", "sessionEdit"]);
+      // 本包的 wire 面已迁到 REST（`@ApiGroup("better-session", "v1")`）：不再有 remote 组的客户端行，
+      // 因此一个 `$mount` 键都不该留下（上面的自检已把那一个 probe 键撤掉）。
+      expect([...mountedPackages]).toEqual([]);
       // 机制行（主题 / 右键菜单 / 文件拖拽 / 右栏）的字典由 `LocaleRegistrar` 按生成物清单自动注册，
       // 所以这里只钉本包那两格（各自两档），不列机制的 ns。
       expect(liveDictionaries()).toMatchObject({

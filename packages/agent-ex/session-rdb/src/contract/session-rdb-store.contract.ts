@@ -4,6 +4,7 @@
 // 所以这一面在契约上声明成普通接口，由 `sessionPersistence` 的实现提供，消费方在边界处探测一次。
 import type { SessionEvent, SessionHeader } from "@morlay/dsh-session/contract";
 import type { Condition } from "@morlay/zephyr-rdb";
+import { z } from "zod";
 import type { BatchItemResult } from "./batch-result.contract.ts";
 import type { EventRow, ReadModel, SessionRow } from "./data-shapes.contract.ts";
 import type { EventFilterColumns, SessionFilterColumns } from "./data-shapes.contract.ts";
@@ -21,7 +22,7 @@ import type { SessionRowsFilterArgs } from "./data-shapes.contract.ts";
 
 import type { SessionLibraryStatusValue, SessionVacuumResult } from "./session-admin.contract.ts";
 
-// rewind（就地截断 / 恢复）的结果：端点契约（`sessionEdit/rewind`）与写口共用同一份。
+// rewind（就地截断 / 恢复）的结果：端点（`POST /sessions/{sessionId}/rewind`）与写口共用同一份。
 export interface RewindOutcome {
   /** 保留的事件条数，**配平之后**的实际值（悬空的 `step/start` 会被一并丢掉）。 */
   readonly keptLength: number;
@@ -42,6 +43,15 @@ export interface RewindOutcome {
    */
   readonly suffixLength?: number;
 }
+
+/** `RewindOutcome` 的 schema（rewind 的 200 响应里那几格）。 */
+export const RewindOutcomeSchema = z.object({
+  keptLength: z.number(),
+  softDeletedEvents: z.number(),
+  softDeletedSessions: z.array(z.string()).readonly(),
+  lastTurn: z.number().optional(),
+  suffixLength: z.number().optional(),
+});
 
 /**
  * 一条要写回保留前缀之后的**重放范围事件**：带上原事件的内容，不带 `seq` / `time`。

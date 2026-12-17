@@ -13,16 +13,21 @@
 ```ts
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { SessionPersistenceRdb, type RdbConfig } from "@morlay/session-rdb";
-import { provideBetterSession } from "@morlay/session-rdb/server";
+import { provideBetterSessionServer } from "@morlay/session-rdb/server";
+import { provideApiGroups } from "@morlay/zephyr-app";
 
 const config: RdbConfig = { type: "sqlite" }; // 或 { type: "postgres", connectionString }
 await bootstrapApplication({
-  providers: [...provideBetterSession(configure(SessionPersistenceRdb, config))],
+  providers: [
+    ...provideApiGroups(), // REST 面的载体（`/api` 内分派 + 每组 openapi.json）；`provideFrameworkHost()` 里已含这一行
+    ...provideBetterSessionServer(configure(SessionPersistenceRdb, config)),
+  ],
 });
 ```
 
-浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页；
-用量统计端点另装 `provideSessionBalance()`（`./server`）。
+浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页；它们的 wire 面是 REST
+（`/api/better-session/v1`，见下节的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用。
+日志配平的注入面另装 `SessionBalance`（`./server`）。
 
 ## 配置
 
@@ -39,12 +44,13 @@ await bootstrapApplication({
 
 - **`.`** _包根_：契约与默认实现（`SessionPersistenceRdb` / `SessionDerivedStateRdb`）。
 - **`./contract`**：契约面，进程内端口与各面共用的形状；面内引用一律走它。
-- **`./endpoint`**：remote 契约（`sessionAdmin` / `sessionEdit`）、两端共用的类型、切点与配平算法。
-- **`./server`**：宿主面装配（`provideBetterSession` / `provideSessionBalance`）与端点实现。
-- **`./ui`**：浏览器面的装配（`provideBetterSessionUi`）与实现。
-- **`./testing`**：测试夹具（真 `Session`、落库形状的断言助手、wire 助手）。
+- **`./endpoint`**：REST 契约（`@ApiGroup("better-session", "v1")` 的 `BetterSessionEndpoint`，十六条操作）、两端共用的类型与四档业务错误（400 / 404 / 409 / 422）、切点与配平算法。
+- **`./server`**：宿主面装配（`provideBetterSessionServer`，含 REST 端点行 `BetterSessionEndpointDefault`）与 `SessionBalance`。
+- **`./ui`**：浏览器面的装配（`provideBetterSessionUi`，含 `BetterSessionApi`）与实现。
+- **`./testing`**：测试夹具（真 `Session`、落库形状的断言助手）。
 
-端点每个方法的请求与返回见 `src/endpoint/session-admin.endpoint.ts` 与 `src/endpoint/session-edit.endpoint.ts` 的 JSDoc。
+每条路由的方法、路径、参数与状态码见 `src/endpoint/better-session.endpoint.ts`（契约即文档）；运行时文档是
+`GET /api/better-session/v1/openapi.json`。
 
 ## 兼容性与要求
 

@@ -2,7 +2,7 @@
 //
 // 判据的四条，前三条各自先红（它们是「删多了」的那一侧，删多了就是丢用户的东西）：
 //
-// 1. 新建空会话切走 -> `sessionAdmin/delete` 恰好一次；
+// 1. 新建空会话切走 -> `DELETE /sessions/{sessionId}`（经 `BetterSessionApi`）恰好一次；
 // 2. 写了草稿切走 -> 一个请求都不发；
 // 3. 打开**有回合**的老会话切走 -> 一个请求都不发（不是「发了被拒」：`blank` 已经挡住了）；
 // 4. 发出去但还没落成 `turn/start` -> 不发（这一条防的是「发完立刻切走，消息被吞」）。
@@ -11,10 +11,11 @@
 // 宿主回 `SESSION_LIVE` 时重试一次，回 `SESSION_NOT_ARCHIVED` 时**不**重试（那是结论，不是时序）。
 import { bootstrapApplication } from "@morlay/zephyr";
 import { SessionController } from "@morlay/dsh-conversation/contract";
-import { SessionAdminEndpoint } from "@morlay/session-rdb/endpoint";
+import { ResponseError } from "@morlay/zephyr-app/api";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi } from "vitest";
 import { EmptySessionReaper } from "../empty-session-reaper.ts";
+import { BetterSessionApi } from "../better-session.api.ts";
 
 // 目录行：本用例只关心判据用到的两格（`blank` 与谁拿着主视图）。
 interface Row {
@@ -82,19 +83,18 @@ interface DeleteCall {
   readonly sessionId: string;
 }
 
-// 宿主的应答序列（最后一个一直用到结束）：缺省是「删掉了」。
-function fakeAdmin(codes: readonly string[] = []): {
-  face: { delete(request: DeleteCall): Promise<unknown> };
+// 宿主的应答序列（最后一个一直用到结束）：缺省是「删掉了」；给了域码就按 `apiClient` 的失败形态抛。
+function fakeApi(codes: readonly string[] = []): {
+  face: { deleteSession(params: DeleteCall): Promise<unknown> };
   calls: DeleteCall[];
 } {
   const calls: DeleteCall[] = [];
   const face = {
-    delete: async (request: DeleteCall): Promise<unknown> => {
-      calls.push(request);
+    deleteSession: async (params: DeleteCall): Promise<unknown> => {
+      calls.push(params);
       const code = codes[Math.min(calls.length - 1, codes.length - 1)];
-      return code === undefined
-        ? { ok: true, value: { deleted: request.sessionId } }
-        : { ok: false, error: { code, message: code } };
+      if (code === undefined) return { body: { deleted: params.sessionId }, status: 200, headers: {} };
+      throw new ResponseError(409, "Conflict", {}, { code: 409, msg: code, errors: [{ code, message: code }] });
     },
   };
   return { face, calls };
@@ -128,11 +128,11 @@ async function reapWith(
     );
   }
   const catalog = fakeCatalog(initial);
-  const admin = fakeAdmin(options.codes);
+  const admin = fakeApi(options.codes);
   const app = await bootstrapApplication({
     providers: [
       { provide: SessionController, useValue: fakeSessions(catalog, options.snapshots) },
-      { provide: SessionAdminEndpoint, useValue: admin.face },
+      { provide: BetterSessionApi, useValue: admin.face },
       EmptySessionReaper,
     ],
     timeoutMs: 8_000,

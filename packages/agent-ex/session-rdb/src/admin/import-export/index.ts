@@ -42,7 +42,7 @@ export interface ImportHandle {
  * @param host - 落库的宿主面。
  * @param imported - 解析出来的导入件。
  * @param targetId - 覆盖导入的目标；省略即新建。
- * @param signal - 取消信号（`sessionAdmin/cancel` 置位）。
+ * @param signal - 取消信号（`POST /jobs/{jobId}/cancel` 置位）。
  * @returns 落成的会话 id。
  */
 export async function persistImport(

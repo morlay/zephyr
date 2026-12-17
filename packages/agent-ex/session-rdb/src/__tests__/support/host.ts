@@ -1,7 +1,7 @@
 // 整包宿主半的**清单**与两个入口（薄封装）：装配在 `base.ts` 的 `mountRows`，清单只在这里写一份。
 //
 // 三处 spec 原来各抄一份同样的清单（整包整装 / 同一根重开实例 / 端点 wire），这里一个 home：
-// 会话存储 → 投影面 → wire 路由表 → 本包的行（不含 storage 接管：这些用例不装 hub）。
+// 会话存储 → 投影面 → api-group 载体（`/api` 内的 REST 分派）→ 本包的行（不含 storage 接管：这些用例不装 hub）。
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import type { Session } from "@morlay/dsh-session";
 import { createSessionOf, type CreateSessionOptions } from "@morlay/session-rdb/testing";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-import { RemoteHandlersDefault, provideRemoteGroups } from "@morlay/zephyr-app";
+import { provideApiGroups } from "@morlay/zephyr-app";
 import { StorageTakeoverDefault } from "@morlay/session-rdb";
 import { provideBetterSessionServer } from "@morlay/session-rdb/server";
 import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
@@ -22,11 +22,10 @@ import { mountRows, type MountedRows, type RowEntry } from "./base.ts";
 export const rows = [
   ...provideSession(),
   ...provideSessionProjection(),
-  RemoteHandlersDefault,
+  // REST 面的载体（`ApiRouter`）：端点行在 `onInit` 里 `attach` 它，没这一行装配期就报「没有提供者：ApiRouter」。
+  ...provideApiGroups(),
   // `without` 只是清单变换（剔掉 storage 接管那一行），装配照旧只有 `mountRows` 一处。
   ...provideBetterSessionServer(without(StorageTakeoverDefault)),
-  // 端点行的执行面由装载入口按它的 `@RemoteGroup` 声明注册（`sessionAdmin/*` 就这么可调）。
-  ...provideRemoteGroups(),
 ] as readonly RowEntry[];
 
 /** 一份整包装配（自己开的临时根，`dispose` 连根删掉）。 */

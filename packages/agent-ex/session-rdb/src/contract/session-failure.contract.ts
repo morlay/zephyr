@@ -33,7 +33,7 @@ export type SessionStoreFailure =
   | "SESSION_IMPORT_MALFORMED_LOG"
   | "SESSION_IMPORT_INCOMPLETE"
   | "SESSION_IMPORT_INVALID_PACKAGE"
-  // 取消：sessionAdmin/cancel 给在飞的作业置位，导入与整理都在起手之前退出（库里一行没动）。
+  // 取消：POST /jobs/{jobId}/cancel 给在飞的作业置位，导入与整理都在起手之前退出（库里一行没动）。
   | "SESSION_IMPORT_CANCELLED"
   | "SESSION_ORGANIZE_CANCELLED"
   // 管理面：删除的三条拒绝理由、整理、修法、列表与用量的入参。

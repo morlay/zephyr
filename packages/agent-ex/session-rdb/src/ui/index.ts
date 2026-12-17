@@ -40,6 +40,6 @@ export {
   type SessionEditorTranslate,
 } from "./session-editor/locales.ts";
 export { SessionEditorStore } from "./session-editor/session-editor.store.ts";
-export { SessionAdminEndpointClient } from "./conversation-manager/session-admin.endpoint.client.ts";
+export { BetterSessionApi } from "./better-session.api.ts";
 export type { SessionEditorFace } from "./session-editor/session-editor.face.ts";
 export { UserActionsView } from "./session-editor/user-actions.view.tsx";

@@ -23,8 +23,8 @@ flowchart LR
 ```
 
 1. **必须** L1：纯函数与 SQL 渲染断言，直接调函数或 `render()`；不碰装配。
-2. **必须** L2：真装配 + 真库 + 真接口（`handlers.invoke` 或契约面入口），不渲染 UI；设施是 `support/host.ts` 的 `startHarness` / `startAt`。
-3. **应当** L3：真装配 + 真库 + 真 remote + 真页面，只 mock 模型；设施是 `support/e2e-{host,client,render}` 与 `support/manager-flow`。L3 不 mock 服务端与数据层。
+2. **必须** L2：真装配 + 真库 + 真接口（REST 走 `support/api.ts` 的 `apiCall` 交给 `ApiRouter`；契约面入口直调服务），不渲染 UI；设施是 `support/host.ts` 的 `startHarness` / `startAt`。
+3. **应当** L3：真装配 + 真库 + 真 wire（REST 端点经 `localApiFetchOf` 打到宿主那份 `ApiRouter`；上游 remote 组走真传输）+ 真页面，只 mock 模型；设施是 `support/e2e-{host,client,render}` 与 `support/manager-flow`。L3 不 mock 服务端与数据层。
 4. **必须** L4：真 PostgreSQL，容器不在时整组 skip；设施是 `packages/zephyr/zephyr-rdb/tool/pg` 的 compose 与 `createPostgresTestDatabase`。
 
 **应当**：业务改动同时要 L2（接口与库）与 L3（用户看得见的那条链）；只改了一侧就在评审里说一句为什么。
@@ -43,7 +43,8 @@ find packages/agent-ex/session-rdb/src -name '*.spec.*' | sort
 - `data/`：落盘与写、迁移与结构漂移、继承与截断——`data/__tests__/{persistence,write-guard,migration-state,schema-drift,session-inheritance,rewind}.spec.ts`。
 - `admin/`：查询与搜索、管理动作、一致性——`admin/__tests__/{session-query,search-filter,admin,organize-batches,consistency}.spec.ts`。
 - `storage/`：接管与投影检查点——`storage/__tests__/{storage-takeover,projection-cache,domain-storage-shape,workspace-registry}.spec.ts`。
-- `endpoint/`：端点与纯函数（切点、配平、重放内容）——`endpoint/__tests__/{endpoint,session-edit,cut,balance,replay-content}.spec.ts`。
+- 根 `__tests__/` 另有契约声明守卫：`__tests__/api-contract.spec.ts`（`@ApiGroup` / 十六条路由表 / operationId 唯一 / 旧 `@RemoteGroup` 零残留）。
+- `endpoint/`：REST 面的行为与契约（真实 HTTP）、纯函数（切点、配平、重放内容）——`endpoint/__tests__/{endpoint,session-edit,cancellation,better-session,cut,balance,replay-content}.spec.ts`。
 - `ui/`：消息动作与分叉、对话管理页（含 L3 全链路）——`ui/session-editor/__tests__/session-editor.store.spec.dom.ts`、`ui/conversation-manager/__tests__/conversation-manager-flow{,.archive,.import,.time}.spec.dom.tsx`。
 
 ## 纪律
