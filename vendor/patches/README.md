@@ -40,7 +40,7 @@
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `input-path-cost/answer-field-field-sizing` | `ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror div（原来每键渲染 `${value}\n` 当高度标尺），改成 textarea 自带 `field-sizing: content` 按内容定高；6 行上限改成 `max-height: 144px`（block 变体 `calc(144px + 16px)` 把竖向内边距加回，保持「上限按文字行数算」）；不支持 `field-sizing` 的引擎退回「一行高 + 自己滚」。上游断言 mirror 文本的用例同步改两行 | 上游把答案框改成自撑高时删 | —（未立债：上游输入路径开销，已本地绕过） |
+| `input-path-cost/answer-field-field-sizing` | `ui-user-questions` 的 `AnswerField` 去掉隐藏 mirror div（原来每键渲染 `${value}\n` 当高度标尺），改成 textarea 自带 `field-sizing: content` 按内容定高；6 行上限改成 `max-height: 144px`（block 变体 `calc(144px + 16px)` 把竖向内边距加回，保持「上限按文字行数算」）；不支持 `field-sizing` 的引擎退回「一行高 + 自己滚」（本仓不跑上游 tests，不改上游测试） | 上游把答案框改成自撑高时删 | —（未立债：上游输入路径开销，已本地绕过） |
 | `input-path-cost/store-persist-debounced` | `store` 的 `attachPersistence` 原来每个状态变化都同步 `JSON.stringify` + `localStorage.setItem`（提问草稿 store 每键一次 `replace`）。加**显式 opt-in** 的 `persistDebounceMs`（`defineStore` / `createSnapshotStore` 的可选字段），只有提问草稿声明 200ms：一串写入并成尾沿一次 + `pagehide` 补写，仍是「最新快照全量覆盖」。**默认仍然同步写**——本仓 `session-editor` 的草稿交接依赖同步语义（`createConversationStore().create(id).actions.setDraft()` 后立刻读 `localStorage`，实测对默认 store 去抖会让 `session-editor.store.spec.dom.ts` 红）。上游 `tests/store.client.spec.ts` 断言同步写，本仓不跑上游 tests、未改 | 上游把落盘去抖（或给 store 显式的去抖选项）时删 | —（未立债：上游输入路径开销，已本地绕过） |
 | `input-path-cost/selection-and-scroll-reads` | `ui-chat` 三处同步强制布局：`pointerdown`（文档级捕获）里那次 `readTextSelection` 碰 `Selection.isCollapsed` → Blink 先 `UpdateStyleAndLayoutTree`，改成不读（`previousRange` 由 `updateSelection` 维护）；`selectionchange` 被输入框 / textarea 自己的选区变化冒泡触发却读 `document.getSelection()`，改成只认 `event.target === document`；`scrollToBottom` 在 `reclaimBelow()` 之后无条件再 `scrollMetrics` 一次（读 `clientHeight`/`scrollHeight`），改成留白没变就复用已量好的 metrics | 上游去掉这三处同步读时删 | —（未立债：上游输入路径开销，已本地绕过） |
 ## `style-invalidation-scope/` —— 收窄样式失效范围（`:has()` / 兄弟选择器）
@@ -60,7 +60,7 @@
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `style-invalidation-scope/settings-divider-selector` | `ui-settings-general` 的卡片分隔线「最后一条注册」前瞻由 `:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))` 改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`（两条规则各一处，命中集不变；上游断言该 CSS 文本的用例同步改一行）——拿掉带兄弟组合符的 `:has()` 后，composer 每次 DOM 变更的整片重算从 6788 元素 / 34ms 降到 470 元素 / 6ms | 上游把这条前瞻改成不依赖兄弟 `:has()`（或上游自己收窄该 `:has()` 的失效范围）时删 | —（未立债：上游选择器缺陷，已本地绕过） |
+| `style-invalidation-scope/settings-divider-selector` | `ui-settings-general` 的卡片分隔线「最后一条注册」前瞻由 `:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *)))` 改成 `:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty))`（两条规则各一处，命中集不变；本仓不跑上游 tests，不改上游测试）——拿掉带兄弟组合符的 `:has()` 后，composer 每次 DOM 变更的整片重算从 6788 元素 / 34ms 降到 470 元素 / 6ms | 上游把这条前瞻改成不依赖兄弟 `:has()`（或上游自己收窄该 `:has()` 的失效范围）时删 | —（未立债：上游选择器缺陷，已本地绕过） |
 
 ## `react-render-writes/` —— React 渲染期同步写 store / 初始化时机 / 无依赖数组的 effect
 
@@ -101,6 +101,7 @@
 
 ## 分组规则
 
+- **不改上游测试。** 本仓门禁不跑 `vendor/**` 的 tests（`just test` 排除）；补丁只改产品源码 / 样式，不顺手上游测试保持绿——上游测试该红是同步信号，改它会把信号抹掉。
 - **一个目录 = 一件事。** 目录名是「这组解决什么」的主题短语，不是域、不是包、不是层。
 - 新增补丁**先决定它属于哪件事**：同一件事的补丁放同一目录，哪怕它们改的是不同包、不同层（如 `session-window-read/` 的查询面与能力层两半）。
 - **没有归属就新建目录**，目录名写成一句它解决什么，并在本 README 里为它加一节，同样写一句「这组解决什么」再列表。

@@ -16,16 +16,3 @@ index 0b184be7f0..d76f754323 100644
 +.card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-error]:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty)) {
    border-bottom: none;
  }
-diff --git a/packages/client/ui-settings-general/tests/components.client.spec.tsx b/packages/client/ui-settings-general/tests/components.client.spec.tsx
-index 7bab45e503..535b656cb8 100644
---- a/packages/client/ui-settings-general/tests/components.client.spec.tsx
-+++ b/packages/client/ui-settings-general/tests/components.client.spec.tsx
-@@ -205,7 +205,7 @@ describe('GeneralSection', () => {
-       resolve(import.meta.dirname, '../src/client/GeneralSection.module.css'), 'utf8',
-     )
-     expect(css).toContain(".card > [data-slot='settings.general.group'] > [data-slot-item] > [data-slot] > [data-slot-item] > :last-child,")
--    expect(css).toContain('[data-slot-item]:where(:not(:has(~ [data-slot-error], ~ [data-slot-item] > *))) > :last-child,')
-+    expect(css).toContain('[data-slot-item]:nth-last-child(1 of [data-slot-error], [data-slot-item]:not(:empty)) > :last-child,')
-     expect(css).not.toContain(".section > [data-slot='settings.general.item']")
-     expect(css).not.toContain(':global(')
-   })
