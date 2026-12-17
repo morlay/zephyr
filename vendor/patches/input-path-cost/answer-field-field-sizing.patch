@@ -1,0 +1,142 @@
+diff --git a/packages/client/ui-user-questions/src/client/QuestionComposer.module.css b/packages/client/ui-user-questions/src/client/QuestionComposer.module.css
+index 4df2d81b29..cdddca0770 100644
+--- a/packages/client/ui-user-questions/src/client/QuestionComposer.module.css
++++ b/packages/client/ui-user-questions/src/client/QuestionComposer.module.css
+@@ -503,18 +503,23 @@
+   border-color: var(--dsw-alias-border-l2);
+ }
+ 
+-/* Auto-growing free-text answer (see AnswerField): mirror and textarea share
+-   one grid cell, the mirror sizes it, and the textarea stretches to it. The
+-   two layers MUST keep identical type, padding and wrapping — a mismatch
+-   makes the box the wrong height for the text the user is typing. */
++/* Auto-growing free-text answer (see AnswerField): the control sizes itself
++   from its content (`field-sizing: content`) — no hidden mirror renders the
++   draft a second time on every keystroke. Growth stops at 6 lines: the card
++   body is capped at 520px and still owes that budget to the title, the option
++   rows and the footer actions, so a long answer scrolls in the textarea
++   instead of pushing the choices it belongs to out of view. Under border-box
++   the cap has to include the block variant's 16px of vertical padding, or the
++   sixth line arrives as an 8px sliver. */
+ .field {
+-  display: grid;
+   min-width: 0;
+   --dsh-answer-field-padding: 0;
+ }
+ 
+-.field > * {
+-  grid-area: 1 / 1;
++.fieldInput {
++  display: block;
++  box-sizing: border-box;
++  width: 100%;
+   min-width: 0;
+   padding: var(--dsh-answer-field-padding);
+   font: inherit;
+@@ -523,28 +528,11 @@
+   white-space: pre-wrap;
+   word-break: break-word;
+   overflow-wrap: anywhere;
+-}
+-
+-/* The height ruler, never painted. Growth stops at 6 lines: the card body is
+-   capped at 520px and still owes that budget to the title, the option rows and
+-   the footer actions, so a long answer scrolls in the textarea instead of
+-   pushing the choices it belongs to out of view.
+-   content-box overrides the card-wide border-box so the cap counts TEXT lines
+-   in both variants: under border-box the block variant's 16px of vertical
+-   padding eats two thirds of a line and the sixth one arrives as an 8px sliver.
+-   Width is unaffected — a stretched grid item's used width comes from the
+-   track, not from this box-sizing. */
+-.fieldMirror {
+-  box-sizing: content-box;
++  field-sizing: content;
+   max-height: 144px;
+-  overflow: hidden;
+-  visibility: hidden;
+-}
+-
+-.fieldInput {
+   resize: none;
+-  /* The stack's only scrollport: past the mirror's cap the field stops growing
+-     and this scrolls. */
++  /* The stack's only scrollport: past the cap the field stops growing and this
++     scrolls. */
+   overflow-y: auto;
+   border: none;
+   outline: none;
+@@ -553,6 +541,11 @@
+   caret-color: var(--dsw-alias-state-business-primary);
+ }
+ 
++/* The block variant's 8px top and bottom padding sit outside the six-line cap. */
++.customBlock .fieldInput {
++  max-height: calc(144px + 16px);
++}
++
+ .fieldInput::placeholder {
+   color: var(--dsw-alias-label-caption);
+ }
+diff --git a/packages/client/ui-user-questions/src/client/QuestionComposer.tsx b/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
+index 1e60dbad67..b86eb6f190 100644
+--- a/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
++++ b/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
+@@ -155,24 +155,21 @@ function CustomAnswerField({ index, answered, ...field }: Omit<AnswerFieldProps,
+ 
+ /**
+  * Auto-growing free-text answer: a textarea, so a long answer soft-wraps and
+- * Shift+Enter breaks a line, over a hidden mirror that owns the height.
++ * Shift+Enter breaks a line.
+  *
+- * The mirror renders the draft plus a trailing newline in normal flow and so
+- * sizes the grid row (counting rows by '\n' cannot see soft wraps); the
+- * textarea shares that one cell and stretches to it, and `rows={1}` keeps the
+- * control's own intrinsic height out of the row sizing so the mirror alone
+- * decides. Past the mirror's cap the textarea scrolls itself — it is the only
+- * scrollport in the stack, there being no second glyph layer to keep aligned.
+- * Mirror and textarea MUST share font, line-height, padding and wrapping rules
+- * or the two heights diverge.
++ * The control sizes itself from its content (`field-sizing: content` in the
++ * stylesheet): no hidden mirror layer renders the draft a second time on every
++ * keystroke, and no second glyph layer has to stay aligned. `rows={1}` keeps
++ * the resting height at one line; past the cap the textarea scrolls itself —
++ * it is the only scrollport in the stack. Engines without `field-sizing` keep
++ * that one-row control and scroll it.
+  *
+  * @param props - visual variant, draft text, and the field's event handlers.
+- * @returns The mirrored auto-growing field.
++ * @returns The auto-growing field.
+  */
+ function AnswerField(props: AnswerFieldProps) {
+   return (
+     <div className={clsx(css.field, props.variant === 'inline' ? css.customInline : css.customBlock)}>
+-      <div aria-hidden className={css.fieldMirror}>{`${props.value}\n`}</div>
+       <textarea
+         autoFocus={props.autoFocus}
+         className={css.fieldInput}
+diff --git a/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx b/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
+index 5d2810f7d9..08846a5aed 100644
+--- a/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
++++ b/packages/client/ui-user-questions/tests/user-questions-composer.client.spec.tsx
+@@ -558,9 +558,9 @@ describe('QuestionComposer', () => {
+ 
+     const multiline = '第一行\n第二行'
+     fireEvent.change(inline, { target: { value: multiline } })
+-    // The hidden height ruler carries the draft plus the trailing newline the
+-    // textarea's own last line needs, so the box is as tall as the answer.
+-    expect(inline.previousElementSibling?.textContent).toBe(`${multiline}\n`)
++    // The control owns its own height (`field-sizing: content`), so the draft is
++    // the only place the answer text renders.
++    expect(inline.value).toBe(multiline)
+     // Shift+Enter belongs to the field, never to the flow.
+     fireEvent.keyDown(inline, { key: 'Enter', shiftKey: true })
+     expect(screen.getByText('1 / 3')).toBeTruthy()
+@@ -569,7 +569,7 @@ describe('QuestionComposer', () => {
+     const optionless = screen.getByPlaceholderText('输入你的答案')
+     expect(optionless.tagName).toBe('TEXTAREA')
+     fireEvent.change(optionless, { target: { value: multiline } })
+-    expect(optionless.previousElementSibling?.textContent).toBe(`${multiline}\n`)
++    expect(optionless.value).toBe(multiline)
+     fireEvent.keyDown(optionless, { key: 'Enter', shiftKey: true })
+     expect(screen.getByText('2 / 3')).toBeTruthy()
+ 
