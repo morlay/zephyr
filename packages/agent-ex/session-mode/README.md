@@ -1,7 +1,7 @@
 # @morlay/session-mode
 
 会话模式：模式是一份数据（人格 + 工具 / 技能 / policy 名单 + 注入开关），按会话在宿主侧收口。
-工具说明分组、提示词通道与子代理文案也归本包；宿主半、wire 端点、浏览器半三块可分开装。
+工具说明分组、提示词通道与子代理文案也归本包；宿主半、REST 端点、浏览器半三块可分开装。
 
 ## 安装
 
@@ -12,13 +12,17 @@
 
 ```ts
 import { bootstrapApplication } from "@morlay/zephyr";
+import { provideApiGroups } from "@morlay/zephyr-app";
 import { provideSessionMode } from "@morlay/session-mode";
 
-await bootstrapApplication({ providers: [...provideSessionMode()] });
+await bootstrapApplication({ providers: [...provideApiGroups(), ...provideSessionMode()] });
 ```
 
-三块分开装：宿主半 `provideSessionMode()`（包根）、wire 端点 `provideSessionModeEndpoints()`（包根），
-端点要落到 wire 上靠装配清单里的 `provideRemoteGroups()`；浏览器半 `provideSessionModeUi()`（`./ui`）。
+wire 面是 REST（`@ApiGroup("session-mode", "v1")`，基路径 `/api/session-mode/v1`）：宿主半
+`provideSessionMode()`（包根，含端点实现行 `SessionModeEndpointDefault`）要配装配清单里的
+`provideApiGroups()`（api-group 的载体：端点行在 `onInit` 里把十条路由挂到 `ApiRouter` 上，没有它装配期报
+「没有提供者」）；浏览器半 `provideSessionModeUi()`（`./ui`，经 `SessionModeApi` 的 `apiClient` 调它）。
+只做 headless 的部署用 `provideSessionMode(without(SessionModeEndpointDefault))` 剔掉端点行（那时不需要载体）。
 
 ## 配置
 
@@ -34,9 +38,9 @@ await bootstrapApplication({ providers: [...provideSessionMode()] });
 
 - **`.`** _包根_：契约与共享形状、默认实现（模式 / 收口 / 通道 / 工具说明 / 子代理文案）、模式源数据、PTC 纯函数、工具分组表（`TOOL_GROUPS` / `SHORT_TOOL_DESCRIPTIONS` / `groupOfTool` / `groupSkillBody`）、装配函数。没有 `./groups` 子路径。
 - **`./contract`**：契约聚合（模式配置、作用域、`ContextAssembler`、工具组引用）。
-- **`./endpoint`**：两端共用的形状与 `sessionMode` 组契约（转出 `./contract`）。
-- **`./server`**：宿主端端点实现 `SessionModeEndpointDefault`。
-- **`./ui`**：浏览器半装配、chip 与面板视图、`locales`。
+- **`./endpoint`**：两端共用的形状、业务错误（`SessionNotFound` / `ModeNotFound` / `SessionModeNotEditable` / `ModeNotDeletable`）与 `session-mode` 组的 REST 契约（`@ApiGroup` / `@ApiRoute`；转出 `./contract`）。
+- **`./server`**：宿主端 REST 端点实现 `SessionModeEndpointDefault`。
+- **`./ui`**：浏览器半装配、REST 调用面 `SessionModeApi`、读面 store、chip 与面板视图、`locales`。
 - **`./testing`**：包内 spec 的夹具（`describe` / `expect` / `test`）。
 
 ## 兼容性与要求

@@ -53,7 +53,7 @@ export * from "./subagent/return-guidance.ts";
 
 // 本包订阅的上游事件（`agent/*` / `system-prompt/assemble` / `tools/change`）：不是会话域事件，留本地。
 export * as Events from "./events.ts";
-// 宿主半的**唯一装配入口**：通道 / 收口 / 工具说明 / 模式本体 / `sessionMode/*` 端点行。
+// 宿主半的**唯一装配入口**：通道 / 收口 / 工具说明 / 模式本体 / REST 端点行。
 // 细分行（`provideContextAssembler` / `provideSubagentGuidance`）只在 `provideSessionMode()` 内部组合，不转出；
 // 只做 headless 的部署用 `provideSessionMode(without(SessionModeEndpointDefault))`。
 export { provideSessionMode } from "./session-mode.provide.ts";

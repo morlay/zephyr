@@ -37,7 +37,7 @@ export abstract class SessionMode {
   // 同 `idsFor`，给的是定义——「指定 mode」那条接缝要拿候选集。
   abstract modesFor(role: SessionModeRole): { id: string; mode: ModeConfig }[];
 
-  // 清单 + 默认模式（wire 的 `sessionMode/roster`）。
+  // 清单 + 默认模式（REST 的 `GET /modes`）。
   abstract roster(): SessionModeRoster;
 
   // 按 id 取定义；未知 id 抛。
@@ -64,7 +64,7 @@ export abstract class SessionMode {
   // 默认模型兜底：会话尚无任何模型事实时按模式配置接管这一请求的路由（按 agent 那一行读它）。
   abstract applyDefaultModel(agent: Agent, resolved: LlmCallConfig): LlmCallConfig;
 
-  // 把某个空白会话切到某个模式（wire 的 `sessionMode/select`）。
+  // 把某个空白会话切到某个模式（REST 的 `PUT /sessions/{sessionId}/mode`）。
   abstract select(sessionId: SessionId, mode: string): Promise<string>;
 
   // 把某个活着的 agent 切到某个模式（子代理继承走这里）。

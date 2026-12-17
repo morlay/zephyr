@@ -9,7 +9,7 @@ import { loopTestProviders } from "@morlay/dsh-agent-loop/testing";
 import { SystemPromptDefault } from "@morlay/dsh-agent";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
-import { AppEnv } from "@morlay/zephyr-app";
+import { AppEnv, provideApiGroups } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { RULES_TEXT } from "@morlay/session-mode";
 import { provideSessionMode } from "@morlay/session-mode";
@@ -25,6 +25,8 @@ async function mount(config: { readonly suppress?: readonly string[] } = {}) {
       }),
       // 数据根是部署值：模式行**必需**注入 `AppEnv`（用户模式定义落在它下面），headless 也一样。
       { provide: AppEnv, useValue: createTestingAppEnv({ root: tempDataRoot() }) },
+      // api-group 的载体：`provideSessionMode()` 里的端点行在 `onInit` 里 `ApiRouter.attach`。
+      ...provideApiGroups(),
       // 装配行那一行：通道的 config 就是 `keep` / `suppress` / `replace`。
       ...provideSessionMode(configure(ContextChannel, config)),
     ],

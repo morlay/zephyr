@@ -9,7 +9,7 @@ import { inject } from "@morlay/zephyr";
 import { Button, IconChevronDownOutlineRegular, Menu, MenuItemButton, Modal, MultilineField, Row, SegmentedControl, Stack, Switch, Text } from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { SidebarRightPaneTabSlot } from "@morlay/zephyr-ui/ui";
-import { applyDraft, type ModeDraft } from "@morlay/session-mode/contract";
+import { applyDraft, effectiveConfigOf, type ModeDraft } from "@morlay/session-mode/contract";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import type {
   SessionModeActiveState,
@@ -201,8 +201,7 @@ export function SessionModePanelBody({
     );
   }
 
-  const effective =
-    active.session === undefined ? active.config : { ...active.config, ...active.session };
+  const effective = effectiveConfigOf(active.config, active.session);
   const overridden = new Set(active.overriddenFields);
   const source = (field: string): string =>
     overridden.has(field) ? t("fromSession") : t("fromMode");

@@ -21,7 +21,7 @@ import {
   type App,
   type OnInit,
 } from "@morlay/zephyr";
-import { AppEnv, RemoteHandlersDefault } from "@morlay/zephyr-app";
+import { AppEnv, provideApiGroups } from "@morlay/zephyr-app";
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { tempDataRoot } from "./support/session-mode-providers.ts";
 import { ToolGuidance } from "@morlay/session-mode";
@@ -71,7 +71,8 @@ async function boot(groups?: boolean): Promise<App> {
       // 真注册表（上游 `SkillRegistry` 的接管行）：注册/快照语义照真跑。
       SkillDefault,
       SeedTools,
-      RemoteHandlersDefault,
+      // api-group 的载体：`provideSessionMode()` 里的端点行在 `onInit` 里 `ApiRouter.attach`。
+      ...provideApiGroups(),
       // 数据根是部署值：模式行**必需**注入 `AppEnv`，headless 装配也一样要装一条。
       { provide: AppEnv, useValue: createTestingAppEnv({ root: tempDataRoot() }) },
       ...(groups === undefined
