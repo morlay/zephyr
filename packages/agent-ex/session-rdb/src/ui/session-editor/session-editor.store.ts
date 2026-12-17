@@ -20,9 +20,6 @@ import {
   UiWorkspace,
 } from "@morlay/dsh-conversation/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { RemoteClient } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import type { PromptContentPart } from "@morlay/dsh-session/endpoint";
 import { ResponseError } from "@morlay/zephyr-app/api";
 import { toPromptParts } from "@morlay/session-rdb/endpoint";
 import { BetterSessionApi } from "../better-session.api.ts";
@@ -90,31 +87,6 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set([
   "image/gif",
 ]);
 
-// `remote.session` 那一面（上游 controller）：本包只用这一个方法（重放那一跳）。
-interface SessionNamespaceFace {
-  prompt(request: {
-    readonly requestId: string;
-    readonly sessionId: SessionId;
-    readonly mode: "queue";
-    readonly content: readonly PromptContentPart[];
-  }): Promise<unknown>;
-}
-
-/**
- * 方法表里取一个方法并调用（与 `remoteMethodOf` 同一口径：没登记就抛）。
- * @param face - `remote.<namespace>` 的方法表。
- * @param method - 方法名。
- * @param request - 该方法的请求体。
- * @returns 上游方法的应答（未解析）。
- */
-function callOf(face: Record<string, unknown>, method: string, request: unknown): Promise<unknown> {
-  const handler = face[method];
-  if (typeof handler !== "function") {
-    throw new Error(`remote.session.${method} 还没有登记（$mount 没跑？）`);
-  }
-  return Promise.resolve(Reflect.apply(handler, face, [request]));
-}
-
 // 截断失败时的可读文案：**不吞码**（`code` 原样带出去，文案按码本地化）。
 interface RewindFailure {
   readonly code: string;
@@ -175,9 +147,6 @@ export class SessionEditorStore {
   /** 会话导航（`uiWorkspace.openSession`）：分叉出来的子会话要成为用户的当前会话。 */
   private readonly workspace = inject(UiWorkspace);
 
-  /** 上游 `remote`：重放那一跳走它的 namespace 面（`session`）。 */
-  private readonly remote = inject(RemoteClient);
-
   private readonly logger = inject(Logger);
 
   // `Locale.bind(ns)` 给的是 `(key: string) => string`，对得上本包的 `SessionEditorTranslate`（键更窄即可）。
@@ -204,7 +173,6 @@ export class SessionEditorStore {
     return new SessionEditorController(
       this.sessions,
       this.workspace,
-      this.remote,
       this.api,
       this.images,
       this.logger,
@@ -230,7 +198,6 @@ class SessionEditorController {
     private readonly sessions: SessionController,
     /** 分叉成功后切到子会话：那一支的落点在**新**会话，不是被分叉的那个。 */
     private readonly workspace: UiWorkspace,
-    private readonly remote: RemoteClient,
     /** REST 调用面：就地截断（`POST /sessions/{sessionId}/rewind`）走它。 */
     private readonly api: BetterSessionApi,
     /** 可选的附件读回面：撤回之后用它把图片重建成草稿附件（没有就只回填文本）。 */
@@ -252,27 +219,6 @@ class SessionEditorController {
       lastFailure: () => this.failure,
       lastNotice: () => this.notice,
       editorT: this.t,
-    };
-  }
-
-  /**
-   * `remote.session` 那一面（上游 controller）：重放那一跳（`prompt`）在它上面。
-   *
-   * **`fork` 不在这里**：它走客户端面 `sessions.fork`（见 {@link forkChild}）。缺面**不静默**：没挂上就抛在
-   * 调用处（那一面由 `SessionEndpointClient` 的 `$mount` 发布）。
-   * @returns 上游 `session` namespace 的调用面。
-   */
-  private sessionFace(): SessionNamespaceFace {
-    const face = remoteNamespaceOf(this.remote, "session");
-    if (face === undefined) {
-      throw new Error(
-        "remote.session 还没有挂载：装配里要装 `SessionEndpointClient`（它 $mount 上游那份）",
-      );
-    }
-    // 方法表是 Proxy 回落出来的 `Record<string, unknown>`：每个方法按名字取、包一层带签名的适配，
-    // 缺了就抛在调用处（缺面不静默）；`Reflect.apply` 保证 `this` 还是那个面。
-    return {
-      prompt: async (request) => await callOf(face, "prompt", request),
     };
   }
 

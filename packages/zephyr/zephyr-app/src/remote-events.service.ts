@@ -15,7 +15,7 @@ import type { TypertRemoteEventDispatch } from "@deepseek-ai/dsh-api-gateway/typ
 // 框架侧复用上游走**源码子路径**（不引公开实现、不引上层包）：这两个纯函数只在这里用到。
 import { carrierKeyOf, scopeTarget } from "@deepseek-ai/dsh-scope/src/index.ts";
 import { homedir } from "node:os";
-import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
+import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { isObjectLike, isRecord, propertyOf } from "@morlay/zephyr-app/contract";
 import { TypertGateway } from "@morlay/zephyr-app/contract";
 import { RemoteQuestions, type ScopedAgentRef } from "@morlay/zephyr-app/contract";
@@ -147,8 +147,6 @@ class ForwardQueue<Frame> {
 @Injectable()
 export class RemoteEventsSource extends RemoteQuestions {
   private readonly gateway = inject(TypertGateway);
-
-  private readonly logger = inject(Logger);
 
   /** 行 ctx：没有客户端时用它在进程内派发事件（应答者可能就在本进程里）。 */
   private ctx: Context | undefined;

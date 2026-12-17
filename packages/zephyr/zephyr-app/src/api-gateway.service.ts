@@ -2,7 +2,7 @@
 // 依赖按我们的规范显式 `inject`，随 `mount` 传给上游（上游构造里读 `ctx.connection` 也能拿到）。
 import ApiGatewayPlugin from "@deepseek-ai/dsh-api-gateway";
 import type { ConnectionRpcResult } from "@deepseek-ai/dsh-client-connection";
-import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
+import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Connection } from "@morlay/zephyr-app/contract";
 import { isObjectLike } from "@morlay/zephyr-app/contract";
@@ -71,7 +71,6 @@ export class ApiGatewayDefault extends fromCordis(TypertGateway, ApiGatewayPlugi
    * 准入：**可选**。上游分派前按资源判定；只装数据面的装配（纯端点测试）没有它也能起来。
    */
   remoteAccess = inject.optional(RemoteAccess);
-  private readonly logger = inject(Logger);
   /** 交给上游 gateway 的 `webServer` 面：upgrade 归自研 `MuxServer` 行，见 `onInit` 的注释。 */
   private readonly noUpgrade = NO_UPGRADE;
   override async onInit(ctx: Context): Promise<void> {
