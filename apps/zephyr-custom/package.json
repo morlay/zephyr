@@ -181,6 +181,7 @@
     "@morlay/dsh-skill": "workspace:^",
     "@morlay/dsh-storage": "workspace:^",
     "@morlay/dsh-subprocess": "workspace:^",
+    "@morlay/dsh-terminal": "workspace:^",
     "@morlay/dsh-timeline": "workspace:^",
     "@morlay/dsh-upload": "workspace:^",
     "@morlay/dsh-web-access": "workspace:^",

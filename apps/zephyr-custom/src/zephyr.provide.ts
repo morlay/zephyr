@@ -35,6 +35,7 @@ import { provideSessionMode } from "@morlay/session-mode";
 import { provideShellServer } from "@morlay/dsh-shell/server";
 import { provideSkill, SkillCatalogRow } from "@morlay/dsh-skill/server";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
+import { provideTerminal } from "@morlay/dsh-terminal";
 import { provideTimeline } from "@morlay/dsh-timeline";
 import { provideUpload } from "@morlay/dsh-upload/server";
 import { provideWebAccessServer } from "@morlay/dsh-web-access/server";
@@ -293,7 +294,11 @@ function runtimeProviders(): ProviderEntry[] {
     ...provideSubprocess(),
     ...provideSandbox(without(SandboxDefault), without(FsSandbox)),
     ...provideConfigurableSandbox(),
+    // 终端三条宿主行（注册表 / 侧栏终端后端 + 用户终端工具 / 六个 PTY 工具）：注册表发布 `terminals` 服务，
+    // 面板行要 `provideShellServer()` 的 `terminalController` 面，所以排它后面；浏览器半（右栏终端标签）
+    // 归 `@morlay/dsh-shell/ui` 的 `SidebarTerminalSlots`，在 client 清单里。
     ...provideShellServer(),
+    ...provideTerminal(),
     ...providePermission(),
     ...provideWebAccessServer(),
   ];

@@ -894,6 +894,9 @@ importers:
       '@morlay/dsh-subprocess':
         specifier: workspace:^
         version: link:../../packages/agent/dsh-subprocess
+      '@morlay/dsh-terminal':
+        specifier: workspace:^
+        version: link:../../packages/agent/dsh-terminal
       '@morlay/dsh-timeline':
         specifier: workspace:^
         version: link:../../packages/agent/dsh-timeline
@@ -2213,6 +2216,40 @@ importers:
       '@morlay/zephyr':
         specifier: workspace:^
         version: link:../../zephyr/zephyr
+
+  packages/agent/dsh-terminal:
+    dependencies:
+      '@deepseek-ai/dsh-terminal':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/terminal/terminal
+      '@deepseek-ai/dsh-terminal-panel':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/experimental/terminal-panel
+      '@deepseek-ai/dsh-tool-terminal':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/experimental/tool-terminal
+      '@morlay/dsh-agent':
+        specifier: workspace:^
+        version: link:../dsh-agent
+      '@morlay/dsh-sandbox':
+        specifier: workspace:^
+        version: link:../dsh-sandbox
+      '@morlay/dsh-shell':
+        specifier: workspace:^
+        version: link:../dsh-shell
+      '@morlay/zephyr':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr
+    devDependencies:
+      '@morlay/dsh-session':
+        specifier: workspace:^
+        version: link:../dsh-session
+      '@morlay/dsh-session-persistence':
+        specifier: workspace:^
+        version: link:../dsh-session-persistence
+      '@morlay/zephyr-app':
+        specifier: workspace:^
+        version: link:../../zephyr/zephyr-app
 
   packages/agent/dsh-timeline:
     dependencies:

@@ -27,6 +27,7 @@ describe("默认的 keep / suppress", () => {
       "app:web-surface",
       "tool:lsp",
       "tool:pty",
+      "tool:pty-panel",
       "tool:session-query",
       "tool:cordis",
       "tool:ralph",

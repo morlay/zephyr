@@ -13,13 +13,15 @@ export const DEFAULT_KEEP: readonly string[] = [
   "tools:ptc-only",
 ];
 
-// 不进提示词的 section：harness 自带的开场白与平台运维说明、本部署不装配的工具说明、平台外壳说明。
+// 不进提示词的 section：harness 自带的开场白与平台运维说明、本部署不装配的工具说明、平台外壳说明；
+// `tool:pty-panel` 的要点已吸收进 shell 组正文（终端在用户侧栏可见、control 交接、close 语义等），原文不再进提示词。
 export const DEFAULT_SUPPRESS: readonly string[] = [
   "harness:identity",
   "harness:source",
   "app:web-surface",
   "tool:lsp",
   "tool:pty",
+  "tool:pty-panel",
   "tool:session-query",
   "tool:cordis",
   "tool:ralph",
