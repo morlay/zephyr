@@ -10,7 +10,7 @@
 1. **另起一套，与 RemoteGroup 并存**：新声明层用 `@ApiGroup(group, version, options)` / `@ApiRoute(options)` / `@ApiMiddleware`，与 `@RemoteGroup` 不共用装饰器与路由表；基路径 `/api/{group}/{version}`，group 名与 version 显式写在 `@ApiGroup` 上。理由：两套的 wire 形态（REST 资源 vs `<ns>/<method>` RPC）不同，靠基路径隔离。
 2. **从 spike 移植**：移植声明层、载体、openapi 导出与浏览器 `apiClient`（去掉 hono、静态挂载点与 tooling）。理由：声明形态与 OpenAPI 3.1 的对齐已在 spike 定过一轮，重写只会走样。
 3. **schema 用 zod（catalog 4.6.6）**：契约里的 schema 是 zod schema；OpenAPI 导出用 `z.toJSONSchema`（Draft 2020-12），带 `id` 的命名 schema 用 `z.globalRegistry` 提升到 `components.schemas` 并重写 `$ref`。理由：本仓已有 zod，`toJSONSchema` 内置。
-4. **载体挂在 `/api` 前缀 handler 内**：`ConnectionDefault` 的 `/api` handler 在 `admit` 之后先问可选的 `ApiRouter`：命中已注册的 api-group 路由（或 `openapi.json`）就本地结算并流式写回；未命中原样交上游 shared handler（exact → rpc → 404 语义不变）。理由：REST 需要 PUT/DELETE/PATCH 与路径参数，上游 exact 路由（只 GET/HEAD/POST、整路径精确）装不下。
+4. **载体挂两个宿主形态的接缝**：自装形态（`apps/zephyr-custom`，有 `ConnectionDefault` 行）在 `ConnectionDefault` 的 `/api` 前缀 handler 里、`admit` 之后先问可选的 `ApiRouter`：命中已注册的 api-group 路由（或 `openapi.json`）就本地结算并流式写回；未命中原样交上游 shared handler（exact → rpc → 404 语义不变）。dsh 宿主形态（dsh 容器 / dsh bundle，没有 `ConnectionDefault` 行）的 `/api` 前缀是上游 `client-connection` 的 `apply` 挂的（`auth: 'required'`），它的 handler 只 `webCtx.waterfall('connection/request', req, res, next)`；`ApiRouterDefault` 在 `onInit` 里监听这个 waterfall：**先按路径判认领（`claims(pathname)`）再决定读不读体**，认领就造 `Request` → `handle` → 流式写回，未命中直接 `await next()` 放行（不先读 `req` 的 body，上游 bridge 还要从同一个 `req` 读体）。两处共用 `src/api/node-bridge.ts` 的 node 请求 / 响应桥。理由：REST 需要 PUT/DELETE/PATCH 与路径参数，上游 exact 路由（只 GET/HEAD/POST、整路径精确）装不下；dsh 形态没有我们的 `ConnectionDefault`，上游专为此留的 `connection/request` waterfall 是唯一接缝。
 5. **每个组一份 `openapi.json`**：`GET /api/{group}/{version}/openapi.json`，运行时由该组已挂载的契约现算，`paths` 的键带 `/api/{group}/{version}` 前缀，与业务路由同一准入；不做汇总文档。理由：多 bundle 装配下组会晚到，静态产物覆盖不全。
 6. **callbacks 做到运行时发送器**：`@ApiRoute({ callbacks: { <name>: { expression, method, summary?, body?, output?, errors? } } })`；carrier 解析输入后按 expression 从这次请求解出目标 URL，把 `callbacks.<name>(body, { signal? })` 作为 handler 的第二参数；解不出目标就抛错，不静默。理由：callbacks 的目标地址属于这次请求（expression 就是 OpenAPI callbacks 的 PathItem 键）。
 7. **webhooks 做到声明、导出与发送器**：`@ApiGroup(..., { webhooks: { <name>: { method, summary?, body?, output?, errors? } } })` 导出为顶层 `webhooks`；运行时 `apiWebhooks(Contract).<name>(targetUrl, body, { signal? })`，目标由调用方给，不建注册表。callbacks 与 webhooks 共用同一个出站发送器（一次 fetch、按声明 body / response schema 校验）。
@@ -40,7 +40,7 @@ flowchart TD
 
 1. **声明层**（`src/api/declaration/`）拥有：装饰器与工厂产出的元数据（`ApiGroupMeta` / `ApiRouteMeta` / `ApiParamMeta` / `ApiBodyMeta` / `ApiCallbackMeta` / `ApiWebhookMeta`）、编译期签名守卫、装配期校验；不拥有：运行时解析与文档格式。浏览器与宿主共用（不引 node 面）。
 2. **`ApiRouter`**（契约，`src/api/api-router.ts`）拥有：`attach(contract, provider, middleware?)`、`handle(request): Promise<Response | undefined>`、`openApiOf(group, version)`；不拥有：准入、`/api` 前缀与写回 node 响应。
-3. **`ApiRouterDefault`**（`src/api/api-router.service.ts`）拥有：路由匹配（路径模板 `{name}`）、输入解析（path / query / header / cookie / body，严格类型、补默认值）、middleware 顺序执行、错误转统一 `ErrorResponse`、响应编码含 SSE、`openapi.json` 路由。
+3. **`ApiRouterDefault`**（`src/api/api-router.service.ts`）拥有：路由匹配（路径模板 `{name}`）、输入解析（path / query / header / cookie / body，严格类型、补默认值）、middleware 顺序执行、错误转统一 `ErrorResponse`、响应编码含 SSE、`openapi.json` 路由；`onInit` / `onDispose` 维护 `connection/request` waterfall 监听器（dsh 宿主形态），`claims(pathname)` 判认领。node 请求 / 响应桥在 `src/api/node-bridge.ts`（`nodeRequestOf` / `writeRouterResponse`），由它与 `ConnectionDefault` 共用。
 4. **`ConnectionDefault`** 拥有 `/api` 前缀与准入；本设计只加一处：`admit` 之后 `inject.optional(ApiRouter)?.handle(request)`，命中时把 `Response` 流式写回（逐 chunk `res.write`，SSE 不缓冲），未命中走 `bridgeFetch`。
 5. **openapi 导出**（`src/api/openapi.ts`）是纯函数 `openApiDocumentOf(contracts, options)`；运行时按组取契约现算，也可单独导入做工具链。
 6. **出站发送器**（`src/api/outbound.ts`）拥有：expression 解析（`{$request.body#/x}` / `{$request.query#/x}` / `{$request.header#/x}` / `{$request.path#/x}`）、一次 fetch、请求体与响应按 schema 校验；不拥有：重试、签名、目标注册表。
@@ -73,6 +73,7 @@ GET /api/{group}/{version}/openapi.json
 7. 出站发送器：一次 fetch，request body 按 input schema 校验、响应按 output schema 校验；非 2xx 抛错并带 status。
 8. 装配期失败：`method + path` 重复、同组 `operationId` 重复、路径模板变量与 `Param.Path` 的名字对不上、`errors` 元素不是 `StatusError` 子类、保留路径 `/api/{group}/{version}/openapi.json` 被业务路由占用 → `attach` 立即抛，不留半提交路由。
 9. 生命周期：`attach` 返回注销函数；实现行 dispose 时注销自己的路由。openapi.json 现算，晚到的组立刻可见。
+10. 双宿主形态：自装形态经 `ConnectionDefault` 的 `/api` 前缀 handler 分派；dsh 宿主形态经上游 `client-connection` 的 `connection/request` waterfall 分派（`ApiRouterDefault.onInit` 注册、`onDispose` 注销）。dsh 形态里上游对 `/api` 只是**前缀匹配的网关**（不做也不支持 `{param}` 路径参数匹配）：`claims(pathname)` 用完整 pathname（含 `/api` 前缀）判「是否可能归本 router」（`openapiPaths.has(pathname) || matchPath(pathname).length > 0`，不简单 `startsWith('/api/')`——上游自己的 `/api/session.export`、rpc 端点仍归上游）；命中后走 `ApiRouter.handle` 的完整形态匹配（含 `{param}` 解码）并短路写回。准入由宿主 webserver 的 `auth: 'required'`（`webserver/authorize`）完成，监听器里不再调 `admit`；**先判路径再读体**，未命中的请求原样 `next()` 交回上游（上游读到完整请求体）；命中路径处理抛错时写 500（头未发时）并记日志，不把宿主带崩。
 
 ## 五、验收判据
 
@@ -83,6 +84,7 @@ GET /api/{group}/{version}/openapi.json
 5. 兼容上游：`/api` 下上游 exact 与 rpc 认领不变、未命中组路径仍交回上游 404：`src/__tests__/api-gateway.spec.ts` 加一条 + 既有 `connection-*` 用例保持绿。
 6. client：URL 拼接、参数序列化、`ResponseError`、SSE `AsyncIterable`：`src/api/__tests__/api-client.spec.ts`。
 7. 回归：`pnpm exec vitest run packages/zephyr/zephyr-app` + `just audit` + `just lint`。
+8. dsh 宿主形态：装上游 `client-connection` 的 `/api` 前缀行（走 `connection/request` waterfall）+ `provideApiGroups()` + 测试契约，真实 HTTP 断言命中带 `{id}` 路径参数（含解码）的 GET / `openapi.json` / 带体 POST、未命中交回上游 404（含上游自有的 `/api/session.export`）与上游 exact 路由（读到的 body 完整）：`src/api/__tests__/api-dsh-host.spec.ts`。
 
 ## 六、取舍
 
