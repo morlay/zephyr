@@ -15,7 +15,16 @@ import {
 import { createRequire, isBuiltin, registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { callableOf, jsonRecordOf, propertyOf, recordOrEmpty, stringOf } from "../shape.ts";
+import {
+  callableOf,
+  jsonRecordOf,
+  propertyOf,
+  recordOfOrUndefined,
+  recordOrEmpty,
+  stringListOf,
+  stringOf,
+  stringRecordOf,
+} from "../shape.ts";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { workspacePackages } from "../workspace/packages.ts";
 import {
@@ -23,6 +32,7 @@ import {
   exportPatternRegExp,
   isExportPattern,
   targetFiles,
+  type ExportTarget,
   type ExportsMap,
 } from "./manifest-coverage.ts";
 import { DEFAULT_REGISTRY } from "./publish.ts";
@@ -121,7 +131,56 @@ function manifestOf(source: Record<string, unknown>): Manifest {
   if (name === undefined || version === undefined) {
     throw new TypeError("[devkit] package.json 缺 name / version");
   }
-  return { name, version };
+  const files = stringListOf(source, "files");
+  const type = stringOf(source, "type");
+  const exports = exportsOf(propertyOf(source, "exports"));
+  const publishExports = exportsOf(propertyOf(propertyOf(source, "publishConfig"), "exports"));
+  const enginesDsh = stringOf(propertyOf(source, "engines"), "dsh");
+  const dshRecord = recordOfOrUndefined(propertyOf(source, "dsh"));
+  const bundle = recordOfOrUndefined(propertyOf(dshRecord, "bundle"));
+  const patch = stringOf(bundle, "patch");
+  const dsh =
+    dshRecord === undefined
+      ? undefined
+      : bundle === undefined
+        ? {}
+        : { bundle: patch === undefined ? {} : { patch } };
+  return {
+    name,
+    version,
+    ...(source["private"] === true ? { private: true } : {}),
+    ...(files === undefined ? {} : { files }),
+    ...(type === undefined ? {} : { type }),
+    ...(exports === undefined ? {} : { exports }),
+    ...(publishExports === undefined ? {} : { publishConfig: { exports: publishExports } }),
+    ...(enginesDsh === undefined ? {} : { engines: { dsh: enginesDsh } }),
+    ...(dsh === undefined ? {} : { dsh }),
+    dependencies: stringRecordOf(propertyOf(source, "dependencies")),
+    peerDependencies: stringRecordOf(propertyOf(source, "peerDependencies")),
+    optionalDependencies: stringRecordOf(propertyOf(source, "optionalDependencies")),
+  };
+}
+
+/** 一张 `exports` 表：值不是字符串或表就跳过（判据只读 `types` / `default` 两个条件）。 */
+function exportsOf(value: unknown): ExportsMap | undefined {
+  const record = recordOfOrUndefined(value);
+  if (record === undefined) return undefined;
+  const out: Record<string, string | ExportTarget> = {};
+  for (const [key, item] of Object.entries(record)) {
+    if (typeof item === "string") {
+      out[key] = item;
+      continue;
+    }
+    const target = recordOfOrUndefined(item);
+    if (target === undefined) continue;
+    const types = stringOf(target, "types");
+    const fallback = stringOf(target, "default");
+    out[key] = {
+      ...(types === undefined ? {} : { types }),
+      ...(fallback === undefined ? {} : { default: fallback }),
+    };
+  }
+  return out;
 }
 /** 工作区里每个包的目录与清单（包列表由 pnpm 的递归给出）。 */
 const loadPackages = async (root: string): Promise<Pkg[]> => {
@@ -421,27 +480,26 @@ const buildNodeModules = async (
   return unresolved;
 };
 
-/**
- * `loose()` 的返回值当构造出来的实例用（Proxy 恒以对象为目标，这里判一次）。
- * @param value - `loose()` 的结果。
- * @returns 同一个值（按对象看）。
- * @throws 它不是对象（不该发生）。
- */
-function looseObjectOf(value: unknown): object {
-  if (typeof value !== "object" || value === null) {
-    throw new TypeError("[devkit] 宽松替身不是对象");
-  }
-  return value;
-}
 /** 给 client 工厂用的宽松替身：任何属性与调用都返回新的替身。 */
-const loose = (): unknown => {
+const loose = (): object => {
   const target = function looseTarget(): void {};
-  return new Proxy(target, {
+  return new Proxy<() => void>(target, {
     get: (_target, prop) =>
       prop === "then" ? undefined : prop === Symbol.toPrimitive ? () => "" : loose(),
     apply: () => loose(),
-    // 构造出来的实例就是下一个宽松替身（`loose()` 返回 `unknown`：这里只要求是对象）。
-    construct: (): object => looseObjectOf(loose()),
+    // 构造出来的实例就是下一个宽松替身。
+    construct: () => loose(),
+    // 产物里的 `__toESM(react)` 用 `Object.create(Object.getPrototypeOf(模块))` 造互操作对象，属性是沿
+    // 原型链找的：替身的原型也必须是替身，链上的属性才拿得到（否则 `ce.createContext` 是 undefined）。
+    getPrototypeOf: () => loose(),
+    // 替身自己的属性（函数自带的 `prototype` 这类）照抄 target 的描述符：Proxy 不许改它的形状。
+    getOwnPropertyDescriptor: (self, prop) => {
+      const own = Reflect.getOwnPropertyDescriptor(self, prop);
+      if (own !== undefined) return own;
+      return prop === "then"
+        ? undefined
+        : { value: loose(), writable: true, enumerable: true, configurable: true };
+    },
   });
 };
 

@@ -1,6 +1,6 @@
 {
   "name": "@morlay/zephyr-ui",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": false,
   "description": "UI 机制与呈现：插槽注册与渲染、组件与布局原语、布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，以及它们的装配函数（provideUi 一族）。普通库，不是装配行。",
   "keywords": [
