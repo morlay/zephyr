@@ -2,7 +2,7 @@
 //
 // 它把终端注册成「Agent 终端长在会话侧栏里」的后端（`ctx.terminals.registerBackend`），并注册
 // 系统提示段 `tool:pty-panel` 与用户终端的两个只读工具（`user_terminal_list` / `user_terminal_read`，
-// 由 `readUserTerminals` 开关控制，默认开）。上游 `inject` 的五个名字按名字交进 `mount` 的 deps，
+// 由 `readUserTerminals` 开关控制，默认开）。上游 `inject` 的五个名字由依赖表按上游名交给上游，
 // 装配器据此排依赖边：`terminals`（注册表行）/ `terminalController`（`@morlay/dsh-shell` 的终端行）
 // / `sandboxPolicy`（沙箱策略）/ `tools` / `systemPrompt`。
 //
@@ -15,7 +15,7 @@
 // 配置走上游 schema 默认值；`defaultConfig` 只补上游 terminal-bundle 在 cordis.patch.yml 里给的平台值
 // （Windows 上优先 `pwsh` / `powershell`）。
 import * as TerminalPanelPlugin from "@deepseek-ai/dsh-terminal-panel";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
 import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
@@ -24,29 +24,17 @@ import { Terminals } from "@morlay/dsh-terminal/contract";
 
 /** 侧栏终端后端行。 */
 @Injectable()
-export class TerminalPanelDefault extends fromCordis(TerminalPanelPlugin) {
+export class TerminalPanelDefault extends fromCordis(TerminalPanelPlugin, {
+  deps: {
+    terminals: Terminals,
+    terminalController: TerminalEndpoint,
+    sandboxPolicy: SandboxPolicy,
+    tools: Tools,
+    systemPrompt: SystemPrompt,
+  },
+}) {
   /** 上游 terminal-bundle 的 patch 值：Windows 上优先 pwsh / powershell，其它平台交给执行环境默认 shell。 */
   static readonly defaultConfig = {
     preferredShells: process.platform === "win32" ? ["pwsh", "powershell"] : [],
   };
-
-  private readonly terminals = inject(Terminals);
-
-  private readonly terminalController = inject(TerminalEndpoint);
-
-  private readonly sandboxPolicy = inject(SandboxPolicy);
-
-  private readonly tools = inject(Tools);
-
-  private readonly systemPrompt = inject(SystemPrompt);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      terminals: this.terminals,
-      terminalController: this.terminalController,
-      sandboxPolicy: this.sandboxPolicy,
-      tools: this.tools,
-      systemPrompt: this.systemPrompt,
-    });
-  }
 }

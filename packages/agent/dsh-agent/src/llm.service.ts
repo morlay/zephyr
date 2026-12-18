@@ -5,13 +5,9 @@
 //
 // **这里不注册 remote**：端点调用描述的登记归 server 面的装配清单（`server/llm.endpoint.ts`）。
 import { LlmRuntime } from "@deepseek-ai/dsh-llm";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Llm } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class LlmDefault extends fromCordis(Llm, LlmRuntime) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class LlmDefault extends fromCordis(Llm, LlmRuntime) {}

@@ -81,13 +81,11 @@ function isInstallContext(value: object): value is Context {
 }
 
 @Injectable()
-export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
-  agents = inject(Agents);
-  sessions = inject(Sessions);
-  llm = inject(Llm);
+export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService, {
+  deps: { agents: Agents, sessions: Sessions, llm: Llm, sessionProjections: SessionProjections },
+}) {
   tools = inject(Tools);
   systemPrompt = inject(SystemPrompt);
-  sessionProjections = inject(SessionProjections);
   /** per-agent 装配的装行能力：声明了 scope 的行（`@AgentScoped()`）由它在每个 agent 的 scope 里装。 */
   private readonly scopedRows = inject(AgentScopedRows);
   override async onInit(ctx: Context): Promise<void> {
@@ -96,12 +94,7 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
     // `agent.ctx.inject(['systemPrompt','tools'], …)` 注册 per-agent 段落，一旦这两个名字走了
     // deps 短路，回调里拿到的是**我们的契约实例**，调用方 ctx 变成行 ctx（没有 scope 标记），
     // 段落于是掉进 global 层，第二个 agent 再注册同名段落就撞。
-    await this.mount(ctx, undefined, {
-      agents: this.agents,
-      sessions: this.sessions,
-      llm: this.llm,
-      sessionProjections: this.sessionProjections,
-    });
+    await this.mount(ctx);
     this.installAgentRowsOnCreate(ctx, this.agents);
   }
   /**
@@ -111,7 +104,7 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService) {
    * `resume` / `createFromData` 收成 private，对外入口只剩注册表（`ctx.agents`）；
    * `agents.setFactory` 又是独占的（重复注册直接抛 `an agent factory is already registered`），
    * `setup` 由各调用方（`api/session-controller`、`session/fork`）传进来——我们唯一的缝就是注册表的
-   * 这三个方法本身。手法与 `ApiSessionControllerHost.attachWorkspaceOnCreate` 相同：就地包装，不改 vendor。
+   * 这三个方法本身。手法是就地包装（不改 vendor）。
    *
    * 为什么三个都包：新建走 `create`，冷恢复走 `resume`，**fork 走 `createFromData`**
    * （上游 `commands.fork` 把源会话切出的子会话数据直接交给它）。只包前两个时，fork 出来的

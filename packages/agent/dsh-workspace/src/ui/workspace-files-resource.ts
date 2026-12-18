@@ -6,21 +6,11 @@
 // 装配清单里 `WorkspaceFilesEndpointClient` 排在本行之前（本行不注入它的实现类——实现只出现在清单里），
 // 组名按契约取（`workspaceFilesGroupName()`，home 在 `@RemoteGroup`）。
 import * as UiWorkspaceFilesPlugin from "@deepseek-ai/dsh-api-workspace-files/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient, ResourcesClient } from "@morlay/zephyr-app/ui";
 
 @Injectable()
-export class WorkspaceFilesResource extends fromCordis(UiWorkspaceFilesPlugin) {
-  private readonly resources = inject(ResourcesClient);
-
-  private readonly remote = inject(RemoteClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      resources: this.resources,
-      remote: this.remote,
-      // 带点的名字按字面键给（`withDeps` 只按 `Object.hasOwn` 替换）。
-    });
-  }
-}
+export class WorkspaceFilesResource extends fromCordis(UiWorkspaceFilesPlugin, {
+  deps: { resources: ResourcesClient, remote: RemoteClient },
+}) {}

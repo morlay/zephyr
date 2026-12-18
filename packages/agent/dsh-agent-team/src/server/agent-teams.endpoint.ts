@@ -11,7 +11,7 @@ import { TeamService } from "@deepseek-ai/dsh-agent-team";
 import { Agents, Subagents } from "@morlay/dsh-agent/contract";
 import { Sessions, SessionProjections } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteGroup } from "@morlay/zephyr-app/contract";
 import { AgentTeamsEndpoint } from "@morlay/dsh-agent-team/endpoint";
@@ -24,7 +24,15 @@ import { AgentTeamsEndpoint } from "@morlay/dsh-agent-team/endpoint";
  */
 @RemoteGroup()
 @Injectable()
-export class TeamServiceDefault extends fromCordis(AgentTeamsEndpoint, TeamService) {
+export class TeamServiceDefault extends fromCordis(AgentTeamsEndpoint, TeamService, {
+  deps: {
+    agents: Agents,
+    sessions: Sessions,
+    sessionPersistence: SessionPersistence,
+    sessionProjections: SessionProjections,
+    subagents: Subagents,
+  },
+}) {
   /**
    * 行配置：`configure(TeamServiceDefault, { defaultEnabled: true })` 让每个新会话自动写
    * `team/mode { enabled: true }`（透传给上游 `TeamService` 的同名配置；缺省 false，与上游一致）。
@@ -33,25 +41,5 @@ export class TeamServiceDefault extends fromCordis(AgentTeamsEndpoint, TeamServi
     readonly defaultEnabled: boolean;
   } {
     return { defaultEnabled: input?.defaultEnabled ?? false };
-  }
-
-  private readonly agents = inject(Agents);
-
-  private readonly sessions = inject(Sessions);
-
-  private readonly persistence = inject(SessionPersistence);
-
-  private readonly projections = inject(SessionProjections);
-
-  private readonly subagents = inject(Subagents);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      agents: this.agents,
-      sessions: this.sessions,
-      sessionPersistence: this.persistence,
-      sessionProjections: this.projections,
-      subagents: this.subagents,
-    });
   }
 }

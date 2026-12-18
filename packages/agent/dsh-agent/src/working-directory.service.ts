@@ -20,13 +20,9 @@ export interface WorkingDirectoryConfig {
 }
 
 @Injectable()
-export class WorkingDirectoryDefault extends fromCordis(WorkingDirectory, WorkingDirectoryService) {
-  fs = inject(Fs);
-
-  sessionProjections = inject(SessionProjections);
-
-  systemPrompt = inject(SystemPrompt);
-
+export class WorkingDirectoryDefault extends fromCordis(WorkingDirectory, WorkingDirectoryService, {
+  deps: { fs: Fs, sessionProjections: SessionProjections, systemPrompt: SystemPrompt },
+}) {
   /**
    * 起始目录的缺省来源；注入而不是模块级常量（见 `WorkingDirectoryConfig.defaultDirectory`）。
    * 可选注入：显式 `configure` 了目录的行不需要它。
@@ -43,14 +39,6 @@ export class WorkingDirectoryDefault extends fromCordis(WorkingDirectory, Workin
           "configure(WorkingDirectoryDefault, { defaultDirectory })（不拿进程 cwd 兜底）",
       );
     }
-    await this.mount(
-      ctx,
-      { ...config, defaultDirectory },
-      {
-        fs: this.fs,
-        sessionProjections: this.sessionProjections,
-        systemPrompt: this.systemPrompt,
-      },
-    );
+    await this.mount(ctx, { ...config, defaultDirectory });
   }
 }

@@ -23,7 +23,7 @@ export interface AttachRecord {
  */
 export function workspaceOf(path: string, onAttach?: (sessionId: string) => void): FakeWorkspace {
   // 上游 `attachSession` 会把 id 收进 `sessionIds`（并据此判「谁在哪个工作区」）：替身照做，
-  // 否则读成员归属的代码路径在替身上永远读不到东西（`attachDerived` 这类按成员找组的动作会静默空转）。
+  // 否则读成员归属的代码路径在替身上永远读不到东西（侧栏分组按 `sessionIds` 筛）。
   const sessionIds: FakeWorkspace["sessionIds"][number][] = [];
   return {
     id: WorkspaceId(`w-${path}`),
@@ -50,7 +50,7 @@ export function workspaceOf(path: string, onAttach?: (sessionId: string) => void
 export class FakeWorkspaceRegistry extends WorkspaceRegistry {
   readonly rows: FakeWorkspace[] = [];
 
-  /** workspaceId → 那一行的挂载动作（供 `SessionWorkspace` 的用例断言）。 */
+  /** 挂载记录（供 `SessionWorkspace` 的用例断言）。 */
   readonly attached: AttachRecord[] = [];
 
   readonly archivedSessionIds: WorkspaceRegistry["archivedSessionIds"] = [];

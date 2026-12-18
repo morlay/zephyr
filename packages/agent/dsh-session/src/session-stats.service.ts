@@ -3,16 +3,13 @@
 // 客户端的 `ui-chat` 用它渲染输入区下方那两枚统计 pills（`activity` / `usage`）；
 // 没有这个投影单元时它会退回「窗口内节点」的估算，翻页与压缩之后就只统计到一段。
 import * as SessionStatsPlugin from "@deepseek-ai/dsh-session-stats";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionProjections } from "@morlay/dsh-session/contract";
 
 @Injectable()
-export class SessionStatsDefault extends fromCordis(SessionStatsPlugin) {
-  private readonly projections = inject(SessionProjections);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // 上游按 `ctx.sessionProjections` 读；`register` 走的是同一个注册表，这里直接给契约面。
-    await this.mount(ctx, undefined, { sessionProjections: this.projections });
-  }
+export class SessionStatsDefault extends fromCordis(SessionStatsPlugin, {
+  deps: { sessionProjections: SessionProjections },
+}) {
+  // 上游按 `ctx.sessionProjections` 读；`register` 走的是同一个注册表，这里直接给契约面。
 }

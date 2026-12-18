@@ -1,14 +1,10 @@
 // 同进程 spawn provider（纯实现行，不声明契约）。
 import * as SubagentSpawnInProcessPlugin from "@deepseek-ai/dsh-subagent-spawn-in-process";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class SubagentSpawnInProcess extends fromCordis(SubagentSpawnInProcessPlugin) {
-  subagents = inject(Subagents);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { subagents: this.subagents });
-  }
-}
+export class SubagentSpawnInProcess extends fromCordis(SubagentSpawnInProcessPlugin, {
+  deps: { subagents: Subagents },
+}) {}

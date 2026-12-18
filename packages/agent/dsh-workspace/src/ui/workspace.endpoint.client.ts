@@ -11,7 +11,7 @@
 // 而契约被宿主侧共用，宿主没有 `remote` 这个服务）。
 import type { WorkspaceRemote } from "@deepseek-ai/dsh-api-workspace-controller/client";
 
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { requireGroupFace } from "@morlay/zephyr-app/ui";
 import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
 
@@ -44,15 +44,8 @@ export class WorkspaceEndpointClient extends remoteClientOf(WorkspaceEndpoint) {
    * @returns 这一组的方法面（与上游 `WorkspaceRemote` 同形）。
    */
   private face(): WorkspaceRemote {
-    // `remote.<组名>` 交回的是 `Record<string, unknown>`（我们这一组的 descriptor 生成的调用面）：
-    // 按「整面都是方法」收窄成上游面，缺了在下面抛。
-    const face = remoteNamespaceOf(this.remote, this.groupName());
-    if (!isWorkspaceRemote(face)) {
-      throw new Error(
-        `remote.${this.groupName()} 还没有挂载（或方法面不完整）：等装载行（RemoteGroupsClient）挂上之后再调用`,
-      );
-    }
-    return face;
+    // 读口把「组面就位」与「整面都是方法」的收窄收在一处：未就位 / 面不完整抛统一错误面。
+    return requireGroupFace(this.remote, WorkspaceEndpoint, workspaceRemoteOf);
   }
 
   /**
@@ -79,11 +72,20 @@ export class WorkspaceEndpointClient extends remoteClientOf(WorkspaceEndpoint) {
  *
  * `WorkspaceRemote` 是这一组的方法表：判据是**整面都是方法**（缺一个方法就会在调用处炸，而缺哪个
  * 只有运行期知道）；空面也算缺——装载行挂上之前读到的就是它。
- * @param value - `remoteNamespaceOf` 的读数。
+ * @param value - 读口给的方法表。
  * @returns 是这一面为 `true`。
  */
 function isWorkspaceRemote(value: unknown): value is WorkspaceRemote {
   if (typeof value !== "object" || value === null) return false;
   const methods = Object.values(value);
   return methods.length > 0 && methods.every((method) => typeof method === "function");
+}
+
+/**
+ * 读口的窄化（`requireGroupFace` / `requireNow` 的 `narrow`）：整面都是方法才算这一型面。
+ * @param face - 读口给的方法表。
+ * @returns 窄化后的面；面不完整 `undefined`。
+ */
+export function workspaceRemoteOf(face: Record<string, unknown>): WorkspaceRemote | undefined {
+  return isWorkspaceRemote(face) ? face : undefined;
 }

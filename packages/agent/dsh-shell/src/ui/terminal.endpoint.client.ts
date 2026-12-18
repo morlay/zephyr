@@ -14,8 +14,8 @@
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
+import { groupFaceOf } from "@morlay/zephyr-app/ui";
+import { remoteClientOf } from "@morlay/zephyr-app/contract";
 import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
 /** `terminal` 组的客户端契约实例（`ClientTerminals` 的 `remote` 参数就是它）。 */
@@ -29,14 +29,6 @@ export class TerminalEndpointClient extends remoteClientOf(TerminalEndpoint) {
    * @returns 有面时 `true`。
    */
   get mounted(): boolean {
-    return remoteNamespaceOf(this.remote, this.groupName()) !== undefined;
-  }
-
-  /**
-   * 组名。唯一 home 是契约上的 `@RemoteGroup({ name })`——这里从契约读，不另写一份字符串。
-   * @returns wire 上的组名（`terminal`）。
-   */
-  private groupName(): string {
-    return groupNameOf(this.constructor);
+    return groupFaceOf(this.remote, TerminalEndpoint) !== undefined;
   }
 }

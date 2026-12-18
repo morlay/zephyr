@@ -1,16 +1,24 @@
-// `SessionWorkspace` 的 workspace 侧实现：把「建会话」解析到目录并挂到 workspace 上；
-// 把「派生出的会话」挂到源会话所在的那一个（fork / 编辑 / 重试 / 重生成共用的归属口径）。
-import { WorkspaceId } from "@deepseek-ai/dsh-workspace";
+// `SessionWorkspace` 的 workspace 侧实现：把一条新建的会话（`session/created`）归属到已注册的工作区并广播
+// （侧栏的会话树按 `workspace.sessionIds` 渲染，没有 upsert 帧页面上看不到新会话行）。
+//
+// 归属判定先看会话**已经在哪个工作区**（`WorkspaceRegistry` 的 `sessionIds`）：已在就保持原归属、只补广播；
+// 未归属才按会话 cwd 找已注册工作区挂上——这样 `session/create` 指名 `workspaceId` 的会话不会被 cwd 改挂。
 import { inject, Injectable } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
-import {
-  SessionWorkspace,
-  SessionWorkspaceNotFoundError,
-  type SessionId,
-  type SessionWorkspaceTarget,
-} from "@morlay/dsh-session/contract";
+import { SessionWorkspace, type SessionWorkspaceCreated } from "@morlay/dsh-session/contract";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
+
+/**
+ * 目录解析失败的那两档错误码：路径不存在 / 中间不是目录。
+ * @param error - `resolveByPath` 抛出的值。
+ * @returns 是不是「这个 cwd 解析不出目录」（按不归属任何工作区算）。
+ */
+function isUnresolvablePath(error: unknown): boolean {
+  const code: unknown =
+    typeof error === "object" && error !== null ? Reflect.get(error, "code") : undefined;
+  return code === "ENOENT" || code === "ENOTDIR";
+}
 
 @Injectable()
 export class SessionWorkspaceHost extends SessionWorkspace {
@@ -18,80 +26,58 @@ export class SessionWorkspaceHost extends SessionWorkspace {
 
   private readonly stream = inject(WorkspaceBroadcaster);
 
-  /** 请求没带 cwd 时的落点来源：`AppEnv` 的起始目录（与默认工作区同一个值）。 */
+  /** 会话没带 cwd 时的落点来源：`AppEnv` 的起始目录（与默认工作区同一个值）。 */
   private readonly appEnv = inject.optional(AppEnv);
 
-  async resolve(request: {
-    readonly workspaceId?: string;
-    readonly cwd?: string;
-  }): Promise<SessionWorkspaceTarget> {
-    if (request.workspaceId !== undefined && request.cwd !== undefined) {
-      throw new Error("session.create accepts workspaceId or cwd, not both");
-    }
-    if (request.workspaceId === undefined) {
-      // 请求带的 cwd 优先；没带才问 `AppEnv`（环境事实只有一个来源，不在别处猜 cwd）。
-      const cwd = request.cwd ?? this.appEnv?.defaultWorkingDirectory;
-      if (cwd === undefined) {
-        throw new Error(
-          "session.create 需要 cwd：请求里没带，装配里也没有 AppEnv（起始目录的唯一来源）",
-        );
-      }
-      // **只认已注册的工作区**：默认工作区是"起始目录"，由装配面在启动时登记一次
-      // （`DefaultWorkspace`），这里**不按 cwd 自动创建**——请求带了陌生目录就明确失败，
-      // 免得用户的工作区列表被一堆"跑过一遍的目录"塞满。
-      const target = await this.registry.resolveByPath(cwd);
-      if (target === undefined) {
-        throw new SessionWorkspaceNotFoundError(
-          `workspace: "${cwd}" 不是已注册的工作区（默认工作区是起始目录，不会按 cwd 自动创建）`,
-        );
-      }
-      return {
-        cwd: target.path,
-        attach: async (sessionId): Promise<void> => {
-          await target.attachSession(sessionId);
-          this.stream.broadcastUpsert(String(target.id));
-        },
-      };
-    }
-    const workspaceId = request.workspaceId;
-    // 品牌在工作区边界铸造一次：wire 上进来的是裸字符串，注册表按 `WorkspaceId` 索引。
-    const workspace = this.registry.get(WorkspaceId(workspaceId));
-    if (workspace === undefined) {
-      throw new SessionWorkspaceNotFoundError(`workspace "${workspaceId}" not found`);
-    }
-    return {
-      cwd: workspace.path,
-      attach: async (sessionId): Promise<void> => {
-        // 上游 `attachSession` 会按会话 header 的 cwd 校验它确实属于这个 workspace 的目录。
-        // 身份是调用方铸好的 `SessionId`（契约的不变量），这里原样透传、不重复铸牌。
-        await workspace.attachSession(sessionId);
-        // attach 之后 `sessionIds` 变了，但这条路不走 workspace 命令：不广播的话页面上看不到新会话行。
-        this.stream.broadcastUpsert(workspaceId);
-      },
-    };
-  }
-
   /**
-   * 把派生出的子会话挂到源会话所在的工作区，并广播这次归属。
+   * 归属一条新建的会话并广播这次归属。
    *
-   * 上游 `session/fork` 已经 attach 过子会话（按 header cwd 校验），但 attach 不推帧：侧栏的分组
-   * 读 `workspace/follow`，没有 upsert 帧子会话就停在「未分组」。所以这里补的是**广播**；
-   * attach 本身是幂等的（已 accounted 时上游不写、不 bump updatedAt），再调一次只是为了覆盖
-   * 「上游没 attach 上」的情形（源会话在子会话的血缘祖先里、或上游改了策略）。
-   * @param sessionId - 派生出来的子会话。
-   * @param sourceSessionId - 被派生的源会话。
+   * 三种情形：
+   * 1. 会话**已在某个工作区**（`session/create` 指名 `workspaceId` 时上游会挂；复用的 blank 会话本就归属）：
+   *    保持原归属，只补一次 `upsert` 广播——不按 cwd 另挂（会把用户选的工作区换成"cwd 碰巧对应的那个"，
+   *    还会让一个会话落进两个工作区）；
+   * 2. 未归属：按会话 cwd 找**已注册**的工作区（默认工作区是"起始目录"，由装配面登记一次；
+   *    这里**不按 cwd 自动创建**——陌生目录就不归属），`attachSession` 后广播 `upsert`；
+   * 3. cwd 不是已注册工作区（或目录不可解析）：正常空操作。
+   *
+   * `attachSession` 失败（上游抛）向上抛给调用方。
+   * @param session - 新会话的身份与 cwd。
+   * @returns 归属与广播完成（或空操作）时 resolve。
    */
-  async attachDerived(sessionId: SessionId, sourceSessionId: SessionId): Promise<void> {
-    // 先认源会话的分组（子会话跟着父走）；源会话本来就不分组时退到「上游把它挂到了哪」。
-    const workspace = this.workspaceOf(sourceSessionId) ?? this.workspaceOf(sessionId);
-    // 两边都不在任何工作区：源不分组、子跟着不分组，这是正常的空操作，不是失败。
+  async attachCreated(session: SessionWorkspaceCreated): Promise<void> {
+    // 会话已在哪个工作区：保持原归属、只补广播（不改挂到 cwd 对应的那个）。
+    const existing = this.registry
+      .list()
+      .find((workspace) => workspace.sessionIds.includes(session.sessionId));
+    if (existing !== undefined) {
+      this.stream.broadcastUpsert(String(existing.id));
+      return;
+    }
+    // 未归属：会话带 cwd 优先；没带才问 `AppEnv`（环境事实只有一个来源，不在别处猜 cwd）。
+    const cwd = session.cwd ?? this.appEnv?.defaultWorkingDirectory;
+    if (cwd === undefined) return;
+    const workspace = await this.workspaceOfPath(cwd);
     if (workspace === undefined) return;
-    await workspace.attachSession(sessionId);
+    // 上游 `attachSession` 会按会话 header 的 cwd 校验它确实属于这个 workspace 的目录（幂等：已 accounted 不写）。
+    await workspace.attachSession(session.sessionId);
+    // attach 之后 `sessionIds` 变了，但这条路不走 workspace 命令：不广播的话页面上看不到新会话行。
     this.stream.broadcastUpsert(String(workspace.id));
   }
 
-  /** 注册表里哪个工作区把这条会话算进去了（侧栏分组的唯一依据就是它）。 */
-  private workspaceOf(sessionId: SessionId): ReturnType<WorkspaceRegistry["get"]> {
-    return this.registry.list().find((workspace) => workspace.sessionIds.includes(sessionId));
+  /**
+   * 按目录找已注册的工作区。
+   *
+   * `resolveByPath` 在目录不可解析时 reject（`realpath` 失败）：按「不归属任何工作区」算；
+   * 其它错误原样抛给调用方，不吞。
+   * @param cwd - 会话的 cwd。
+   * @returns 该目录的工作区，或 `undefined`。
+   */
+  private async workspaceOfPath(cwd: string): Promise<ReturnType<WorkspaceRegistry["get"]>> {
+    try {
+      return await this.registry.resolveByPath(cwd);
+    } catch (error) {
+      if (!isUnresolvablePath(error)) throw error;
+      return undefined;
+    }
   }
 }

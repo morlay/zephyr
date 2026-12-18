@@ -1,8 +1,9 @@
 // 「会话归属到哪个目录 / 哪个 workspace」的接缝（host 侧）。
 //
-// 为什么单独一条接缝：会话创建需要 workspace 的路径，并在建好后把会话挂到 workspace 上（更新 `sessionIds`），
+// 为什么单独一条接缝：新会话进入存储之后要挂到 workspace 上（更新 `sessionIds` 并广播），
 // 而 `@morlay/dsh-session` **不能**依赖 `@morlay/dsh-workspace`（后者已依赖前者，反向会成环）。
-// 这里声明「解析目标 + 事后挂载 + 派生后归组」三件事，实现由 workspace 那一侧提供，装配层把它们接起来。
+// 这里声明「一条新会话归属到已注册的工作区并广播」一件事，实现由 workspace 那一侧提供，
+// 装配层把它们接起来。
 //
 // 契约归属：本仓自造 —— 上游没有这个服务面（`contextServices` 的 206 个键里没有会话归属/工作区挂载这一条；
 // 这一面存在的原因是**依赖方向**：本包不能依赖 `@morlay/dsh-workspace`，反向会成环）。
@@ -11,57 +12,27 @@
 import type { SessionId } from "@deepseek-ai/dsh-session";
 import { Injectable } from "@morlay/zephyr";
 
-/** 一次会话创建的目标。 */
-export interface SessionWorkspaceTarget {
-  /** 会话的 cwd（workspace 的路径，或调用方显式给的目录）。 */
-  readonly cwd: string;
-  /**
-   * 把刚建好的会话挂到目标上（有 workspace 时更新它的 `sessionIds`）。
-   *
-   * 不变量：**收品牌 `SessionId`**，不是裸字符串——身份在 `dsh-session` 这一侧已经铸好
-   * （`SessionControllerHost.createForRemote` 建 header 时铸的那一个），实现方原样转给上游
-   * `Workspace.attachSession`，两侧不各自再铸一次。
-   * @param sessionId - 新建会话的身份。
-   */
-  attach(sessionId: SessionId): Promise<void>;
-}
-
-/**
- * 目标工作区不在注册表里：`resolve` 的**可判定失败**。
- *
- * 为什么要一个类：「这个工作区不存在」与「解析本身失败」不能混成一条——建会话的调用方要能
- * 按 `instanceof` 分开处理（前者是用户可选的输入问题，后者是装配问题），不解析文案。
- */
-export class SessionWorkspaceNotFoundError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "SessionWorkspaceNotFoundError";
-  }
+/** 一条刚进入存储的会话（`session/created` 的归属输入）。 */
+export interface SessionWorkspaceCreated {
+  /** 新会话的身份。 */
+  readonly sessionId: SessionId;
+  /** 会话 header 的 cwd；没给时实现按环境事实（`AppEnv` 的起始目录）回落，两样都没有时是空操作。 */
+  readonly cwd?: string;
 }
 
 @Injectable()
 export abstract class SessionWorkspace {
   /**
-   * 解析这次创建落在哪个目录、事后挂到哪个 workspace。
-   * @param request - `workspaceId` 与 `cwd` 互斥（与上游 `session/create` 一致）。
-   * @returns 目标目录与挂载动作。
-   */
-  abstract resolve(request: {
-    readonly workspaceId?: string;
-    readonly cwd?: string;
-  }): Promise<SessionWorkspaceTarget>;
-
-  /**
-   * 把派生出来的子会话挂到**源会话所在的那个工作区**，并把这次归属广播出去。
+   * 把一条新建的会话归属到已注册的工作区，并广播这次归属（`attach` 幂等 + `upsert` 帧）。
    *
-   * 为什么不能只靠上游：`session/fork` 自己会把子会话 attach 到源会话的工作区（按 header cwd 校验，
-   * fork 的子会话 cwd = 源 cwd，所以校验通过），但它**不广播**——侧栏的分组读 `workspace/follow`
-   * 的帧，没有帧这一行就永远停在「未分组」。建会话那条路（`resolve` + `attach`）已经在 attach 后广播，
-   * 派生这条路同样要，所以在这里补一个动作，而不是让每个派生调用方各自广播。
-   *
-   * 不变量：源会话与子会话都不在任何工作区时是**正常的空操作**（源不分组，子跟着不分组），不是失败。
-   * @param sessionId - 派生出来的子会话。
-   * @param sourceSessionId - 被派生的源会话。
+   * 不变量：
+   * - **会话已在某个工作区**（`session/create` 指名 `workspaceId` 时上游会挂、复用的 blank 会话本就归属）：
+   *   保持原归属、只补广播——**不按 cwd 改挂**（不改写用户选的工作区，也不让一个会话落两个工作区）；
+   * - 未归属：按会话 cwd 归属，**只认已注册的工作区**（不按 cwd 懒创建）；cwd 不是已注册工作区
+   *   （或目录不可解析）时是**正常空操作**，不抛；
+   * - `attachSession` 失败（上游抛）**向上抛**给调用方记录/处置。
+   * @param session - 新会话的身份与 cwd。
+   * @returns 归属动作完成（或空操作）时 resolve。
    */
-  abstract attachDerived(sessionId: SessionId, sourceSessionId: SessionId): Promise<void>;
+  abstract attachCreated(session: SessionWorkspaceCreated): Promise<void>;
 }

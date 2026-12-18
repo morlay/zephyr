@@ -6,7 +6,7 @@
 //
 // 判别两条行的是**类身份**、不是名字：两者的服务名都取上游插件名（`tool-subagent`，适配类的既有口径）。
 import * as ToolSubagentPlugin from "@deepseek-ai/dsh-tool-subagent";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SystemPrompt } from "@morlay/dsh-agent/contract";
 import { Tools } from "@morlay/dsh-agent/contract";
@@ -14,21 +14,11 @@ import { SessionProjections } from "@morlay/dsh-session/contract";
 import { Subagents } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class ToolSubagent extends fromCordis(ToolSubagentPlugin) {
-  tools = inject(Tools);
-
-  subagents = inject(Subagents);
-
-  systemPrompt = inject(SystemPrompt);
-
-  sessionProjections = inject(SessionProjections);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      tools: this.tools,
-      subagents: this.subagents,
-      systemPrompt: this.systemPrompt,
-      sessionProjections: this.sessionProjections,
-    });
-  }
-}
+export class ToolSubagent extends fromCordis(ToolSubagentPlugin, {
+  deps: {
+    tools: Tools,
+    subagents: Subagents,
+    systemPrompt: SystemPrompt,
+    sessionProjections: SessionProjections,
+  },
+}) {}

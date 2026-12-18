@@ -23,9 +23,9 @@ export interface SandboxConfig {
 }
 
 @Injectable()
-export class SandboxPolicyDefault extends fromCordis(SandboxPolicy, UpstreamSandboxPolicyService) {
-  sessionProjections = inject(SessionProjections);
-
+export class SandboxPolicyDefault extends fromCordis(SandboxPolicy, UpstreamSandboxPolicyService, {
+  deps: { sessionProjections: SessionProjections },
+}) {
   /**
    * 兜底根的缺省来源。
    *
@@ -44,10 +44,6 @@ export class SandboxPolicyDefault extends fromCordis(SandboxPolicy, UpstreamSand
           "configure(SandboxPolicyDefault, { workspaceRoot })（不拿进程 cwd 兜底）",
       );
     }
-    await this.mount(
-      ctx,
-      { ...config, workspaceRoot },
-      { sessionProjections: this.sessionProjections },
-    );
+    await this.mount(ctx, { ...config, workspaceRoot });
   }
 }

@@ -5,7 +5,7 @@ import {
   SessionTitleService,
   type Config as SessionTitleConfig,
 } from "@deepseek-ai/dsh-session-title";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionTitle } from "@morlay/dsh-conversation/contract";
 import { plainRecordOf } from "./row-config.ts";
@@ -18,13 +18,9 @@ const DEFAULT_CONFIG: SessionTitleConfig = {
 };
 
 @Injectable()
-export class SessionTitleDefault extends fromCordis(SessionTitle, SessionTitleService) {
-  sessions = inject(Sessions);
-
-  sessionProjections = inject(SessionProjections);
-
-  agents = inject(Agents);
-
+export class SessionTitleDefault extends fromCordis(SessionTitle, SessionTitleService, {
+  deps: { sessions: Sessions, sessionProjections: SessionProjections, agents: Agents },
+}) {
   /**
    * 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。
    *
@@ -38,10 +34,6 @@ export class SessionTitleDefault extends fromCordis(SessionTitle, SessionTitleSe
   }
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, this.rowOptions, {
-      sessions: this.sessions,
-      sessionProjections: this.sessionProjections,
-      agents: this.agents,
-    });
+    await this.mount(ctx, this.rowOptions);
   }
 }

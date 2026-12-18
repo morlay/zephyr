@@ -22,7 +22,7 @@ import {
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { FileReferencesEndpointClient } from "../file-references.endpoint.client.ts";
-import { hasNamespaceMembers, namespaceOf } from "../../remote-namespace.ts";
+import { groupFaceOf, hasGroupMembers } from "@morlay/zephyr-app/ui";
 import { arrayFieldOf, stringFieldOf } from "../../../__tests__/support/wire.ts";
 
 /** `remote.fileReferences` 的调用面（namespace 在契约上是动态面：按运行期形状收窄一次）。 */
@@ -60,12 +60,12 @@ describe("客户端 @ 文件候选的 remote 绑定", { timeout: 15_000 }, () =>
         },
       }),
     );
-    const face = namespaceOf(remote, "fileReferences");
+    const face = groupFaceOf(remote, "fileReferences");
     expect(
       face,
       "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）",
     ).toBeDefined();
-    if (!hasNamespaceMembers<FileReferencesFace>(face, ["list"])) {
+    if (!hasGroupMembers<FileReferencesFace>(face, ["list"])) {
       throw new Error("remote.fileReferences 面缺 `list`：$mount 没跑？");
     }
     const result: unknown = await face.list("s1", "hello");

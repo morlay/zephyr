@@ -1,5 +1,5 @@
 // 上游 `SessionManager` 要的三组面：`session` 以**会话域的 `SessionEndpointClient`** 为主，
-// `commands` / `subagents` 接 `RemoteClient` 的 namespace。
+// `subagents` 接组面就位读口（`RemoteGroupFaces.faceOf`），`commands` 接我们的 `CommandRunner` 契约。
 //
 // 为什么一元方法不走 namespace：`RemoteClient.session` 要 `$mount` 之后才存在，而 `SessionRemote`
 // 是装配时就有的契约服务（所有 spec 的替身都实现它）。接 namespace 会让测试替身失效
@@ -13,10 +13,9 @@ import { carrierFailure, RemoteStream, type RemoteStreamOptions } from "@morlay/
 import type { SessionRemotes } from "@deepseek-ai/dsh-api-session-controller/src/client/sessions/remotes.ts";
 import type { CommandRunner } from "@morlay/dsh-command/contract";
 import { splitCommandLine } from "@morlay/dsh-command/endpoint";
-import type { ClientConnection, RemoteClient } from "@morlay/zephyr-app/ui";
+import type { ClientConnection } from "@morlay/zephyr-app/ui";
 import { failureOf } from "@morlay/zephyr-app/contract";
 import { isForwardedFace } from "./forwarded-face.ts";
-import { namespaceOf } from "./remote-namespace.ts";
 
 /**
  * 没有连接面时的单代 generation：纯数据面测试按一代跑，重连等待永不触发。
@@ -53,13 +52,13 @@ export class LiveSessionRemotes implements SessionRemotes {
   /**
    * @param sessionRemoteOf - 取 `session` 组的调用面（`remote.session`；那一组还没 `$mount` 时 `undefined`）。
    * @param commandRunnerOf - 取我们的 `CommandRunner` 契约服务（上游 `commands.execute` 映射到它）。
-   * @param remoteOf - 取 `RemoteClient` 面（`subagents` 这个 namespace 从这里来）。
+   * @param faceOf - 取一个已就位的组面（读口；`subagents` 这一组从这里来）。
    * @param connectionOf - 取连接面：上游 `RemoteStream` 用它跟连接代换代（没装就给单代）。
    */
   constructor(
     private readonly sessionRemoteOf: () => SessionFace | undefined,
     private readonly commandRunnerOf: () => CommandRunner,
-    private readonly remoteOf: () => RemoteClient,
+    private readonly faceOf: (key: "session" | "subagents") => Record<string, unknown> | undefined,
     private readonly connectionOf: () => ClientConnection | undefined,
   ) {}
 
@@ -169,12 +168,12 @@ export class LiveSessionRemotes implements SessionRemotes {
   }
 
   /**
-   * `RemoteClient` 上的一个 namespace 原始面：`$mount` 之前读不到，给 `undefined`。
+   * 读口给出的一个组面：`$mount` 之前读不到，给 `undefined`。
    * @param key - `session` / `subagents`。
    * @returns 当前面，或 `undefined`。
    */
   private rawOf(key: "session" | "subagents"): Record<string, unknown> | undefined {
-    return namespaceOf(this.remoteOf(), key);
+    return this.faceOf(key);
   }
 }
 

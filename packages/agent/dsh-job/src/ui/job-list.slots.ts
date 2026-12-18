@@ -10,7 +10,7 @@
 //
 // 它按名字读 `jobs` / `slots` / `locale`，所以装配上必须排在 `JobsClient` 之后——`inject(Jobs)` 就是这条边。
 import * as ClientUiJobs from "@deepseek-ai/dsh-client-ui-jobs/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 import { Jobs } from "@morlay/dsh-job/contract";
@@ -18,18 +18,6 @@ import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 /** 会话头部的后台任务列表（浏览器半）。 */
 @Injectable()
-export class JobListSlots extends fromCordis(ClientUiJobs) {
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly jobs = inject(Jobs);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      slots: this.slots,
-      locale: this.locale,
-      jobs: this.jobs,
-    });
-  }
-}
+export class JobListSlots extends fromCordis(ClientUiJobs, {
+  deps: { slots: Slots, locale: Locale, jobs: Jobs },
+}) {}

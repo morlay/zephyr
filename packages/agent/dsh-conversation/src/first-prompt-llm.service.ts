@@ -3,7 +3,7 @@ import {
   Config as SessionTitleLlmConfigSchema,
   type Config as SessionTitleLlmConfig,
 } from "@deepseek-ai/dsh-session-title-first-prompt-llm";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Llm } from "@morlay/dsh-agent/contract";
 import { Sessions } from "@morlay/dsh-session/contract";
@@ -20,13 +20,9 @@ const DEFAULT_CONFIG: SessionTitleLlmConfig = {
 };
 
 @Injectable()
-export class SessionTitleLlm extends fromCordis(SessionTitleLlmPlugin) {
-  sessionTitle = inject(SessionTitle);
-
-  llm = inject(Llm);
-
-  sessions = inject(Sessions);
-
+export class SessionTitleLlm extends fromCordis(SessionTitleLlmPlugin, {
+  deps: { sessionTitle: SessionTitle, llm: Llm, sessions: Sessions },
+}) {
   /**
    * 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。
    *
@@ -40,10 +36,6 @@ export class SessionTitleLlm extends fromCordis(SessionTitleLlmPlugin) {
   }
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, this.rowOptions, {
-      sessionTitle: this.sessionTitle,
-      llm: this.llm,
-      sessions: this.sessions,
-    });
+    await this.mount(ctx, this.rowOptions);
   }
 }

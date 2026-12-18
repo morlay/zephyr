@@ -4,12 +4,8 @@
 // 这一条没有契约（`apply` 只碰 `ctx.effect` / `ctx.on`，不发布服务），所以用单参形态，
 // 并按约定自己写 `onInit` 调 `mount`（没有契约就没有 autoMount）。
 import * as FsObservationPolicyPlugin from "@deepseek-ai/dsh-fs-observation-policy";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 @Injectable()
-export class FsObservationPolicy extends fromCordis(FsObservationPolicyPlugin) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class FsObservationPolicy extends fromCordis(FsObservationPolicyPlugin) {}

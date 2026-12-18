@@ -9,7 +9,7 @@
 // 这条 deps 只作用在本行的 `apply` 内：它**不会**让 `connection` 那一行拿到 `webServer`，
 // 因此**不会**触发上游 `/api` 的 rpc 分派注册（那条路我们仍然自己走 `ConnectionDefault` 的委托）。
 import * as HostOpenInAppPlugin from "@deepseek-ai/dsh-host-open-in-app";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Connection, WebServer } from "@morlay/zephyr-app";
 import { Subprocess } from "@morlay/dsh-subprocess/contract";
@@ -23,7 +23,9 @@ import { Subprocess } from "@morlay/dsh-subprocess/contract";
 export abstract class OpenInAppHost {}
 
 @Injectable()
-export class OpenInAppHostRow extends fromCordis(OpenInAppHost, HostOpenInAppPlugin) {
+export class OpenInAppHostRow extends fromCordis(OpenInAppHost, HostOpenInAppPlugin, {
+  deps: { webServer: WebServer, connection: Connection, subprocess: Subprocess },
+}) {
   /**
    * 上游 `Config` 三个字段都是 `required()`（没有 schema 默认值）：不给就抛。
    *
@@ -35,18 +37,4 @@ export class OpenInAppHostRow extends fromCordis(OpenInAppHost, HostOpenInAppPlu
     iconTimeoutMs: 10_000,
     launchWatchMs: 1_500,
   };
-
-  private readonly webServer = inject(WebServer);
-
-  private readonly connection = inject(Connection);
-
-  private readonly subprocess = inject(Subprocess);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      webServer: this.webServer,
-      connection: this.connection,
-      subprocess: this.subprocess,
-    });
-  }
 }

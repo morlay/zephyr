@@ -26,17 +26,16 @@ export interface PermissionConfig {
 export class PermissionDefault extends fromCordis(
   PermissionPresets,
   PermissionPresetServiceUpstream,
+  {
+    deps: {
+      shell: Shell,
+      approval: Approval,
+      sessions: Sessions,
+      sessionProjections: SessionProjections,
+      agents: Agents,
+    },
+  },
 ) {
-  shell = inject(Shell);
-
-  approval = inject(Approval);
-
-  sessions = inject(Sessions);
-
-  sessionProjections = inject(SessionProjections);
-
-  agents = inject(Agents);
-
   /**
    * 设置文档的**用户层**：用户选过的默认档位落在这里（只含相对下沿的差异）。
    * optional：只有权限域的装配（spec）没有设置模块，那时只用装配给的默认档位。
@@ -83,13 +82,7 @@ export class PermissionDefault extends fromCordis(
       accepted !== configured && accepted !== undefined
         ? { ...this.rowOptions, defaultPreset: accepted }
         : this.rowOptions;
-    await this.mount(ctx, mountConfig, {
-      shell: this.shell,
-      approval: this.approval,
-      sessions: this.sessions,
-      sessionProjections: this.sessionProjections,
-      agents: this.agents,
-    });
+    await this.mount(ctx, mountConfig);
   }
 
   /** 设置文档里持久化的默认档位；没有（或不是非空字符串）就是 `undefined`。 */

@@ -13,7 +13,7 @@ import { provideSessionsStore } from "../sessions.provide.ts";
 import { SessionController } from "@morlay/dsh-conversation/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { closeMux, serveMux } from "./support/mux-serve.ts";
-import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
+import { groupFaceOf, hasGroupMembers } from "@morlay/zephyr-app/ui";
 
 /** `session` namespace 面里本 spec 用到的两个方法（挂载后才存在）。 */
 interface SessionFace {
@@ -87,8 +87,8 @@ describe("会话链路（纯 node：真 WebSocket）", { timeout: 15_000 }, () =
       await remote.whenNamespace("session");
 
       // `session` 是挂载之后才有的 namespace 面（契约不列）：与本包业务代码同一个读法。
-      const face = namespaceOf(remote, "session");
-      if (!hasNamespaceMembers<SessionFace>(face, ["list", "create"])) {
+      const face = groupFaceOf(remote, "session");
+      if (!hasGroupMembers<SessionFace>(face, ["list", "create"])) {
         throw new Error("`$mount` 之后 remote.session 必须答得出 `list` / `create`");
       }
       // wire 层统一给 `RemoteResult`（上游客户端按 `result.ok` 分流）。

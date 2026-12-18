@@ -1,6 +1,6 @@
 // 技能（上游 `ui-skill`）：输入区 `/` 的技能源 + 会话里的技能行 + 右侧技能面板。
 import * as UiSkillPlugin from "@deepseek-ai/dsh-client-ui-skill/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/contract";
 
@@ -9,31 +9,15 @@ import { SessionController } from "@morlay/dsh-session/endpoint";
 import { Locale, SidebarRight, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class SkillSlots extends fromCordis(UiSkillPlugin) {
-  private readonly inputTriggers = inject(InputTriggers);
-
-  // 会话目录：别的域只认会话域的契约（`sessions`），不反向依赖对话聚合层。
-  private readonly sessions = inject(SessionController);
-
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly sidebarRight = inject(SidebarRight);
-
-  private readonly uiConversation = inject(UiConversation);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      inputTriggers: this.inputTriggers,
-      sessions: this.sessions,
-      slots: this.slots,
-      locale: this.locale,
-      remote: this.remote,
-      sidebarRight: this.sidebarRight,
-      uiConversation: this.uiConversation,
-    });
-  }
-}
+export class SkillSlots extends fromCordis(UiSkillPlugin, {
+  deps: {
+    inputTriggers: InputTriggers,
+    // 会话目录：别的域只认会话域的契约（`sessions`），不反向依赖对话聚合层。
+    sessions: SessionController,
+    slots: Slots,
+    locale: Locale,
+    remote: RemoteClient,
+    sidebarRight: SidebarRight,
+    uiConversation: UiConversation,
+  },
+}) {}

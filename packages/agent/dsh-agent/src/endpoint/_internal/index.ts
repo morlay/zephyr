@@ -7,5 +7,5 @@
 //   别名是给宿主实现与 spec 读的，改掉它要连 wire 文档与消费方一起动；形状仍逐字取上游 `control-types`。
 //
 // 组名不在这里：组名的 home 是契约类上的 `@RemoteGroup`，按名字等 / 读面时**直接传契约类**
-// （`whenNamespaceOf(remote, SubagentsEndpoint)`），不再有 `xxxGroupName()` 这层转发。
+// （读口 `RemoteGroupFaces`：`faces.faceOf(SubagentsEndpoint)` / `require(...)`），不再有 `xxxGroupName()` 这层转发。
 export * from "./subagents-wire.ts";

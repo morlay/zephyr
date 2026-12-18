@@ -30,27 +30,18 @@ function isConfigLike(value: unknown): value is SqliteQueryConfig {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 @Injectable()
-export class SessionQuerySqlite extends fromCordis(SessionQuery, SqliteSessionQuerySqliteEngine) {
-  sessions = inject(Sessions);
-
-  /**
-   * 上游引擎在 `observeSession` 里用 `ctx.get('sessionProjections')?.snapshot(session)` 算投影快照——
-   * **可选**能力（上游 `inject` 不声明它）。所以这里按 optional 注入、随 mount 交出：装了投影行就给到
-   * 它的契约面，没装就与上游同语义地缺省（症状对照：看不到它时 `requires a projected Session observation`）。
-   */
-  sessionProjections = inject.optional(SessionProjections);
-
+export class SessionQuerySqlite extends fromCordis(SessionQuery, SqliteSessionQuerySqliteEngine, {
+  // 上游引擎在 `observeSession` 里用 `ctx.get('sessionProjections')?.snapshot(session)` 算投影快照——
+  // **可选**能力（上游 `inject` 不声明它）。所以这里按 optional 注入、随 mount 交出：装了投影行就给到
+  // 它的契约面，没装就与上游同语义地缺省（症状对照：看不到它时 `requires a projected Session observation`）。
+  deps: { sessions: Sessions, sessionProjections: inject.optional(SessionProjections) },
+}) {
   /** 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。 */
   private get rowOptions(): SqliteQueryConfig {
     return rowConfigOf(this.rowConfig ?? DEFAULT_CONFIG);
   }
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, this.rowOptions, {
-      sessions: this.sessions,
-      ...(this.sessionProjections === undefined
-        ? {}
-        : { sessionProjections: this.sessionProjections }),
-    });
+    await this.mount(ctx, this.rowOptions);
   }
 }

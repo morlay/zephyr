@@ -11,7 +11,7 @@
 // 令牌绑在本仓契约上（`fromCordis(<契约>, <上游>)`）：消费方 `inject(DirectoryPickerController)`，
 // 实现类只出现在装配清单里。上游那一行自己的注册名也是 `directoryPickerController`，名字不变。
 import { DirectoryPickerController as UpstreamDirectoryPickerController } from "@deepseek-ai/dsh-api-workspace-controller";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { DirectoryPicker, DirectoryPickerController } from "@morlay/dsh-workspace/contract";
 
@@ -53,10 +53,9 @@ export function isDirectoryPickerHostFace(value: unknown): value is DirectoryPic
 export class DirectoryPickerControllerRow extends fromCordis(
   DirectoryPickerController,
   UpstreamDirectoryPickerController,
+  { deps: { directoryPicker: DirectoryPicker } },
 ) {
-  private readonly directoryPicker = inject(DirectoryPicker);
-
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, {}, { directoryPicker: this.directoryPicker });
+    await this.mount(ctx, {});
   }
 }

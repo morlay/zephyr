@@ -4,14 +4,10 @@
 // （`@Injectable({ name: "terminals" })`），所以后面 `terminal-panel` / `tool-terminal` 两行注入的是同一份实例。
 // 真正的终端后端由下一条 `terminal-panel` 行 `registerBackend` 注册进来。
 import { TerminalSessionService } from "@deepseek-ai/dsh-terminal";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Terminals } from "@morlay/dsh-terminal/contract";
 
 /** 终端注册表行（上游 `terminals` 服务）。 */
 @Injectable()
-export class TerminalRegistryDefault extends fromCordis(Terminals, TerminalSessionService) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class TerminalRegistryDefault extends fromCordis(Terminals, TerminalSessionService) {}

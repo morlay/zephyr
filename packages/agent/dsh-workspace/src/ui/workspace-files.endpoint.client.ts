@@ -24,7 +24,7 @@ import type {
 } from "@deepseek-ai/dsh-api-workspace-files";
 import type { SessionId } from "@morlay/dsh-session/contract";
 
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { requireGroupFace } from "@morlay/zephyr-app/ui";
 import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
 import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 
@@ -109,11 +109,20 @@ function isSearchResult(value: unknown): value is WorkspaceFileSearchResult {
 
 /**
  * `remote.<组名>` 上有没有变更流那一个方法。
- * @param value - `remoteNamespaceOf` 的读数。
+ * @param value - 读口给的方法表。
  * @returns 有它为 `true`。
  */
 function isChangesFace(value: unknown): value is ChangesFace {
   return isRecord(value) && typeof Reflect.get(value, "changes") === "function";
+}
+
+/**
+ * 读口的窄化：面上有 `changes` 才算变更流面。
+ * @param face - 读口给的方法表。
+ * @returns 窄化后的面；缺方法 `undefined`。
+ */
+function changesFaceOf(face: Record<string, unknown>): ChangesFace | undefined {
+  return isChangesFace(face) ? face : undefined;
 }
 
 /** `workspaceFiles` 组的客户端契约实例。 */
@@ -222,10 +231,8 @@ export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesE
     path: string,
     signal: AbortSignal,
   ): AsyncIterable<WorkspaceFileWatchFrame> {
-    const face = remoteNamespaceOf(this.remote, this.name);
-    if (!isChangesFace(face)) {
-      throw new Error(`remote.${this.name} 还没有挂载：流式方法要等 $mount 之后才能调`);
-    }
+    // 组面就位与「方法在不在」的收窄由读口统一（未就位 / 缺方法都是 `RemoteGroupNotReadyError`）。
+    const face = requireGroupFace(this.remote, WorkspaceFilesEndpoint, changesFaceOf);
     return face.changes(sessionId, path, signal);
   }
 

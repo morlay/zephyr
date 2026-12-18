@@ -4,7 +4,7 @@ import { SessionSkillCatalog } from "@morlay/dsh-conversation";
 import { Agents, WorkingDirectory } from "@morlay/dsh-agent/contract";
 import { SessionQuery } from "@morlay/dsh-session/contract";
 import { Skills } from "@morlay/dsh-skill/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
 
@@ -15,27 +15,15 @@ export abstract class SkillCatalogHost {
   abstract readonly typertRemote: unknown;
 }
 
-/** 适配行：`fromCordis(契约, 上游类)`，deps 随 `mount` 交出。 */
+/** 适配行：`fromCordis(契约, 上游类, { deps })`，依赖表随装配交出。 */
 @Injectable()
-export class SkillCatalogRow extends fromCordis(SkillCatalogHost, SessionSkillCatalog) {
-  private readonly agents = inject(Agents);
-
-  private readonly sessionQuery = inject(SessionQuery);
-
-  private readonly typert = inject(Typert);
-
-  private readonly workingDirectory = inject(WorkingDirectory);
-
-  /** `skills`：上游服务用 `ctx.get('skills')` 取技能注册表（可选读）。 */
-  private readonly skills = inject(Skills);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      agents: this.agents,
-      sessionQuery: this.sessionQuery,
-      typert: this.typert,
-      workingDirectory: this.workingDirectory,
-      skills: this.skills,
-    });
-  }
-}
+export class SkillCatalogRow extends fromCordis(SkillCatalogHost, SessionSkillCatalog, {
+  deps: {
+    agents: Agents,
+    sessionQuery: SessionQuery,
+    typert: Typert,
+    workingDirectory: WorkingDirectory,
+    // `skills`：上游服务用 `ctx.get('skills')` 取技能注册表（可选读）。
+    skills: Skills,
+  },
+}) {}

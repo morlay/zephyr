@@ -9,15 +9,9 @@ import { resolveHeaderReferences } from "./llm-pi-ai-headers.ts";
 
 @Injectable()
 @Setting({ ns: "llm-pi-ai", config: LlmPiAiPlugin.Config })
-export class LlmPiAi extends settingRow(fromCordis(LlmPiAiPlugin)) {
-  llm = inject(Llm);
-
+export class LlmPiAi extends settingRow(fromCordis(LlmPiAiPlugin, { deps: { llm: Llm } })) {
   /** 启动环境快照：装配里 `providers[*].headers` 的 `${NAME}` 引用按它解析。 */
   private readonly launchEnvironment = inject.optional(LaunchEnvironment);
-
-  protected settingDeps(): Record<string, unknown> {
-    return { llm: this.llm };
-  }
 
   /**
    * 挂载前把 header 里的环境引用解析成真值。

@@ -13,8 +13,8 @@
 // `remote` 字段在这里显式声明：契约类不继承 `RemoteClientBase`（那个基类带 `inject(Remote)`，
 // 而契约被宿主侧共用，宿主没有 `Remote` 这个服务）。
 
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { groupNameOf, remoteClientOf } from "@morlay/zephyr-app/contract";
+import { groupFaceOf, requireGroupFace } from "@morlay/zephyr-app/ui";
+import { remoteClientOf } from "@morlay/zephyr-app/contract";
 import { SessionEndpoint } from "@morlay/dsh-session/endpoint";
 import type {
   SessionControlFrame,
@@ -57,7 +57,7 @@ export class SessionEndpointClient extends remoteClientOf(SessionEndpoint) {
    * @returns 有面时 `true`。
    */
   get mounted(): boolean {
-    return remoteNamespaceOf(this.remote, this.groupName()) !== undefined;
+    return groupFaceOf(this.remote, SessionEndpoint) !== undefined;
   }
 
   // 流式方法同步返回逐帧面（与上游 `RemoteStreamHandle` 同形，多出 `send` / `end` / `dispose`）。
@@ -93,22 +93,7 @@ export class SessionEndpointClient extends remoteClientOf(SessionEndpoint) {
    * @returns 这一组的流式方法面。
    */
   private face(): SessionStreamFace {
-    // 一次断言：`remote.<组名>` 的方法表就是这一面（`Record<string, unknown>` → 契约面）；
-    // 缺了在下面抛，不收窄成双断言。
-    const face = streamFaceOf(remoteNamespaceOf(this.remote, this.groupName()));
-    if (face === undefined) {
-      throw new Error(
-        `remote.${this.groupName()} 还没有挂载：等 remote.whenNamespace("${this.groupName()}") 之后再调用`,
-      );
-    }
-    return face;
-  }
-
-  /**
-   * 组名。唯一 home 是契约上的 `@RemoteGroup({ name })`——这里从契约读，不另写一份字符串。
-   * @returns wire 上的组名（`session`）。
-   */
-  private groupName(): string {
-    return groupNameOf(this.constructor);
+    // 读口统一「组面就位」与「两条流在不在」的收窄：未就位 / 面不完整抛 `RemoteGroupNotReadyError`。
+    return requireGroupFace(this.remote, SessionEndpoint, streamFaceOf);
   }
 }

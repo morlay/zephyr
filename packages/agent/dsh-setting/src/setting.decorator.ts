@@ -103,14 +103,12 @@ function isSettingOptions(value: unknown): value is SettingOptions {
 /**
  * 给上游适配行套上「读持久化 → mount → 注册 schema」的模板。
  *
- * 实现类只需要覆写 `settingDeps()`（把上游插件要的服务交出去），并在类上写 `@Setting({...})`。
+ * 实现类只写 `@Setting({...})`：交给上游的依赖走适配行的依赖表（`fromCordis(契约/上游, { deps })`），
+ * 注入字段与 `mount` 的 deps 都由那张表派生。
  *
  * 返回 `T` 而不是"新类"：TS 的 mixin 无法把 `class extends Base` 的实例归约到 `T`（`Base` 是泛型构造器），
  * 所以这里不新建类型，而是把模板**并回** `Base`（`Object.assign` 的返回值类型是 `typeof SettingRow & T`，
  * 可赋给 `T`，模板成员仍在）。静态面本来就是同一份（`SettingRow extends Base`），并一次没有运行期差异。
- *
- * `settingDeps()` 的默认实现抛错而不是 `abstract`：非抽象类才拿得到具体构造签名（`abstract new` 不能
- * 赋给 `T`）。漏写的实现类会在装配期 `onInit` 当场报，报错文案说清该写什么。
  * @param Base - `fromCordis(...)` 得到的类。
  * @returns 套好模板的类。
  */
@@ -122,19 +120,6 @@ export function settingRow<T extends new (...args: any[]) => object>(Base: T): T
 
     private readonly schemas = inject(SettingSchema);
 
-    /**
-     * 交给上游插件的服务依赖（子类覆写）。
-     * @returns 依赖表。
-     * @throws Error 没有覆写时抛。
-     */
-    protected settingDeps(): Record<string, unknown> {
-      throw new Error(
-        `[setting] ${this.constructor.name} 没有实现 ` +
-          "settingRow 模板要求的 protected settingDeps(): Record<string, unknown>——" +
-          "它要把上游插件要的服务交出去（返回一个依赖表，key 是上游读的服务名）",
-      );
-    }
-
     async onInit(ctx: Context): Promise<void> {
       const options = settingOptionsOf(this.constructor);
       // 先应用**持久化**的配置：`settings.toml` 里的值在启动时就该生效。
@@ -144,7 +129,7 @@ export function settingRow<T extends new (...args: any[]) => object>(Base: T): T
       // **深合并而不是浅合并**：用户层只剩差异，浅合并会把 `providers` 这类整段换掉——装配层配好、
       // 用户没碰过的 provider 会从**运行期**消失（设置页里还在，模型实际不可用）。
       const config = isSettingDocument(persisted) ? mergeTree(rowConfig, persisted) : rowConfig;
-      await mountOf(this).call(this, ctx, config, this.settingDeps());
+      await mountOf(this).call(this, ctx, config);
       if (options?.config !== undefined) {
         // 注册**活 schema** + **行 config**（装配层）：设置页的视图按「schema 默认 → base → 用户层」
         // 算生效值。少了 base，装配里 `configure` 配好的 provider 在页面上永远是「未配置」。

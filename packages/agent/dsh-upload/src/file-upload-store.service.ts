@@ -7,26 +7,11 @@ import { Agents } from "@morlay/dsh-agent/contract";
 import { Attachments } from "@morlay/dsh-attachment/contract";
 import { Commands } from "@morlay/dsh-command/contract";
 import { Connection } from "@morlay/zephyr-app";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { FileUploads } from "@morlay/dsh-upload/contract";
 
 @Injectable()
-export class FileUploadStoreDefault extends fromCordis(FileUploads, FileUploadsUpstream) {
-  private readonly agents = inject(Agents);
-
-  private readonly attachments = inject(Attachments);
-
-  private readonly commands = inject(Commands);
-
-  private readonly connection = inject(Connection);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      agents: this.agents,
-      attachments: this.attachments,
-      commands: this.commands,
-      connection: this.connection,
-    });
-  }
-}
+export class FileUploadStoreDefault extends fromCordis(FileUploads, FileUploadsUpstream, {
+  deps: { agents: Agents, attachments: Attachments, commands: Commands, connection: Connection },
+}) {}

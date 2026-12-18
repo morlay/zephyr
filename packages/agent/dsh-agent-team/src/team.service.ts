@@ -10,7 +10,7 @@
 import * as ToolAgentTeamPlugin from "@deepseek-ai/dsh-tool-agent-team";
 import { Agents, SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
 import { AgentTeamsEndpoint } from "@morlay/dsh-agent-team/endpoint";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 /**
@@ -20,21 +20,11 @@ import { fromCordis } from "@morlay/zephyr/compat";
  * 它已经 mount 过，注入拿到的是上游实例而不是适配行空壳）；`tools` / `systemPrompt` 是本仓契约。
  */
 @Injectable()
-export class ToolAgentTeam extends fromCordis(ToolAgentTeamPlugin) {
-  private readonly agents = inject(Agents);
-
-  private readonly teams = inject(AgentTeamsEndpoint);
-
-  private readonly tools = inject(Tools);
-
-  private readonly systemPrompt = inject(SystemPrompt);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      agents: this.agents,
-      agentTeams: this.teams,
-      tools: this.tools,
-      systemPrompt: this.systemPrompt,
-    });
-  }
-}
+export class ToolAgentTeam extends fromCordis(ToolAgentTeamPlugin, {
+  deps: {
+    agents: Agents,
+    agentTeams: AgentTeamsEndpoint,
+    tools: Tools,
+    systemPrompt: SystemPrompt,
+  },
+}) {}

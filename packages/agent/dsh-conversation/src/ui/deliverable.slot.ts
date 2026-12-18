@@ -5,7 +5,7 @@
 // 标签类型注册到独立实例上，因此**不会出现在右侧面板的标签条里**（面板读的是它自己那一份），
 // 交付物卡片本身照常渲染。
 import * as UiDeliverablesPlugin from "@deepseek-ai/dsh-client-ui-deliverables/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 // 交付物行住在 deliverables 域（上游 `ui-deliverables` 归这里）；它注册进的是**会话界面**的槽位，
@@ -15,30 +15,14 @@ import { UiConversation } from "./conversation/conversation.token.ts";
 import { ConfigForms, Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class DeliverablesSlots extends fromCordis(UiDeliverablesPlugin) {
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly uiConversation = inject(UiConversation);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly sidebarRightTabs = inject(SidebarRightTabs);
-
-  private readonly sidebarRight = inject(SidebarRight);
-
-  private readonly configForms = inject(ConfigForms);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      slots: this.slots,
-      locale: this.locale,
-      uiConversation: this.uiConversation,
-      remote: this.remote,
-      sidebarRightTabs: this.sidebarRightTabs,
-      sidebarRight: this.sidebarRight,
-      configForms: this.configForms,
-    });
-  }
-}
+export class DeliverablesSlots extends fromCordis(UiDeliverablesPlugin, {
+  deps: {
+    slots: Slots,
+    locale: Locale,
+    uiConversation: UiConversation,
+    remote: RemoteClient,
+    sidebarRightTabs: SidebarRightTabs,
+    sidebarRight: SidebarRight,
+    configForms: ConfigForms,
+  },
+}) {}

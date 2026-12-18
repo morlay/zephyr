@@ -19,7 +19,7 @@ import {
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
 import { SessionReferenceEndpointClient } from "../../session-reference-resolver.endpoint.client.ts";
-import { hasNamespaceMembers, namespaceOf } from "../../remote-namespace.ts";
+import { groupFaceOf, hasGroupMembers } from "@morlay/zephyr-app/ui";
 import { arrayFieldOf, booleanFieldOf, stringFieldOf } from "../../../__tests__/support/wire.ts";
 
 /** `remote.sessionReferenceResolver` 的调用面（namespace 在契约上是动态面：按运行期形状收窄一次）。 */
@@ -59,12 +59,12 @@ describe("客户端 @ 会话候选的 remote 绑定", { timeout: 15_000 }, () =>
         },
       }),
     );
-    const face = namespaceOf(remote, "sessionReferenceResolver");
+    const face = groupFaceOf(remote, "sessionReferenceResolver");
     expect(
       face,
       "descriptor 没挂上时这里就是 undefined（ui-reference 的 TypeError 来源）",
     ).toBeDefined();
-    if (!hasNamespaceMembers<SessionReferenceFace>(face, ["candidates"])) {
+    if (!hasGroupMembers<SessionReferenceFace>(face, ["candidates"])) {
       throw new Error("remote.sessionReferenceResolver 面缺 `candidates`：$mount 没跑？");
     }
     const result: unknown = await face.candidates("s1", "hello");

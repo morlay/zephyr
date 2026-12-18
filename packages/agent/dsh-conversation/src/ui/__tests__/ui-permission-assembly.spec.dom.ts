@@ -27,7 +27,7 @@ import { PermissionPresets } from "@morlay/dsh-permission/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { providePermissionUi } from "../permission-ui.provide.ts";
 import { provideSettingHost } from "../setting-ui.provide.ts";
-import { hasNamespaceMembers, namespaceOf } from "../remote-namespace.ts";
+import { groupFaceOf, hasGroupMembers } from "@morlay/zephyr-app/ui";
 import {
   arrayFieldOf,
   booleanFieldOf,
@@ -156,11 +156,11 @@ describe("UiPermission 的装配", () => {
       // `$mount` 之后命名空间必须在：上游 `PermissionCatalogDirectory` 的构造里直接读它。
       const remote = app.get(RemoteClient);
       expect(
-        namespaceOf(remote, "permissionPresets"),
+        groupFaceOf(remote, "permissionPresets"),
         "`$mount` 之后 remote.permissionPresets 必须存在",
       ).toBeDefined();
-      const face = namespaceOf(remote, "permissionPresets");
-      if (!hasNamespaceMembers<PermissionPresetsFace>(face, ["catalog"])) {
+      const face = groupFaceOf(remote, "permissionPresets");
+      if (!hasGroupMembers<PermissionPresetsFace>(face, ["catalog"])) {
         throw new Error("remote.permissionPresets 面缺 `catalog`：`$mount` 没跑？");
       }
       const result: unknown = await face.catalog();
@@ -178,10 +178,10 @@ describe("UiPermission 的装配", () => {
     const remote = app.get(RemoteClient);
     // 装配没抛错本身也是一条判据：`fromCordis` 会逐条核对 `'remote.permissionPresets'` /
     // `'remote.settings'`，缺一个当场失败。
-    expect(namespaceOf(remote, "permissionPresets")).toBeDefined();
+    expect(groupFaceOf(remote, "permissionPresets")).toBeDefined();
     // `settings` 组由同一条装配里的 `SettingsHost` 挂（不在 `UiPermission` 里重复挂）。
     expect(
-      namespaceOf(remote, "settings"),
+      groupFaceOf(remote, "settings"),
       "`settings` 组要有唯一的挂载者（SettingsHost）",
     ).toBeDefined();
   });

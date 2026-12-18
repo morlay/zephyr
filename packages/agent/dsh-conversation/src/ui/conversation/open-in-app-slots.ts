@@ -5,9 +5,9 @@
 //   2. `target: 'session'` 的菜单项（`open-in-app.reveal`，在访达中显示）；
 //   3. 会话标题栏的 Open In… 分体按钮（注册在 `conversation.session.header.utilities`）。
 //
-// 上游的 `export const inject` 是 11 个**服务名**：全部由装配面按字面键交进去。
+// 上游的 `export const inject` 是 11 个**服务名**：全部由依赖表按上游名交进去。
 import * as UiOpenInAppPlugin from "@deepseek-ai/dsh-client-ui-open-in-app/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
@@ -30,37 +30,16 @@ import {
 export abstract class OpenInApp {}
 
 @Injectable()
-export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin) {
-  private readonly contextMenus = inject(ContextMenusClient);
-
-  private readonly sidebarRight = inject(SidebarRight);
-
-  private readonly sidebarRightTabs = inject(SidebarRightTabs);
-
-  private readonly sessions = inject(SessionController);
-
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly shortcuts = inject(ShortcutsClient);
-
-  private readonly layout = inject(LayoutClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      contextMenus: this.contextMenus,
-      sidebarRight: this.sidebarRight,
-      sidebarRightTabs: this.sidebarRightTabs,
-      sessions: this.sessions,
-      slots: this.slots,
-      locale: this.locale,
-      remote: this.remote,
-      // 带点的名字是**字面键**：点号在名字里，不是两级属性。
-      shortcuts: this.shortcuts,
-      layout: this.layout,
-    });
-  }
-}
+export class OpenInAppSlots extends fromCordis(OpenInApp, UiOpenInAppPlugin, {
+  deps: {
+    contextMenus: ContextMenusClient,
+    sidebarRight: SidebarRight,
+    sidebarRightTabs: SidebarRightTabs,
+    sessions: SessionController,
+    slots: Slots,
+    locale: Locale,
+    remote: RemoteClient,
+    shortcuts: ShortcutsClient,
+    layout: LayoutClient,
+  },
+}) {}

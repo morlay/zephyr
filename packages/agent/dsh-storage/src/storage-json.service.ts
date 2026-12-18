@@ -15,9 +15,9 @@ export interface StorageJsonConfig {
 }
 
 @Injectable()
-export class StorageJsonDefault extends fromCordis(StorageJsonPlugin) {
-  storage = inject(Storage);
-
+export class StorageJsonDefault extends fromCordis(StorageJsonPlugin, {
+  deps: { storage: Storage },
+}) {
   /**
    * 运行环境：**存储根跟着 `dataDir`**。
    *
@@ -40,8 +40,6 @@ export class StorageJsonDefault extends fromCordis(StorageJsonPlugin) {
       configured === undefined || configured === "."
         ? (this.appEnv?.values.dataDir ?? configured)
         : configured;
-    await this.mount(ctx, root === undefined ? undefined : { ...this.rowOptions, root }, {
-      storage: this.storage,
-    });
+    await this.mount(ctx, root === undefined ? undefined : { ...this.rowOptions, root });
   }
 }

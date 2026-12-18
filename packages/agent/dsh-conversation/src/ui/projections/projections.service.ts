@@ -11,10 +11,8 @@
 //
 // 少了这一层，每个消费方都要自己 for-await 一条流、自己写 seq 比较——就会各自写出"偶尔回退"的时序 bug。
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { ClientConnection, RemoteClient } from "@morlay/zephyr-app/contract";
-import { ProjectionValueStore, type ProjectionFace } from "@morlay/zephyr-app/ui";
-import { remoteNamespaceOf } from "@morlay/zephyr-app/ui";
-import { whenNamespaceOf } from "../remote-namespace.ts";
+import { ClientConnection } from "@morlay/zephyr-app/contract";
+import { ProjectionValueStore, RemoteGroupFaces, type ProjectionFace } from "@morlay/zephyr-app/ui";
 
 /** 本层读的那一组 namespace（`session/control` 那条流）：等挂载与读方法都按它来，不各写一次字面量。 */
 const SESSION_NAMESPACE = "session";
@@ -77,7 +75,8 @@ export abstract class Projections {
 /** 默认实现：订阅 `remote.session.control`，把帧分发给对应会话的 store。 */
 @Injectable()
 export class ProjectionsDefault extends Projections implements OnInit, OnDispose {
-  private readonly remote = inject(RemoteClient);
+  /** 组面就位的读口：注入它就把本行排到装载行之后（装配期的依赖边），不再自己轮询。 */
+  private readonly faces = inject(RemoteGroupFaces);
 
   /**
    * 连接面：**可选**。有它才跟连接代换代（换连接 = 旧值作废）；
@@ -105,9 +104,9 @@ export class ProjectionsDefault extends Projections implements OnInit, OnDispose
         this.open();
       });
     }
-    // **等这一组挂上再开流**：本行的 `onInit` 是同步的，而挂载行是异步的（装配器到那一行才 `await $mount`）。
-    // 等不到就作罢（最小装配 / 替身换掉了挂载行）：`open()` 打一条告警就返回，与旧口径一致。
-    void whenNamespaceOf(this.remote, SESSION_NAMESPACE).then(() => {
+    // **等这一组挂上再开流**：读口的 `when` 等一轮挂载完成（已就位即刻兑现）；等不到就作罢
+    // （最小装配 / 替身换掉了挂载行）：`open()` 打一条告警就返回，与旧口径一致。
+    void this.faces.when(SESSION_NAMESPACE).then(() => {
       if (!this.disposed) this.open();
       return undefined;
     });
@@ -158,7 +157,7 @@ export class ProjectionsDefault extends Projections implements OnInit, OnDispose
   /** 开一条 `session/control` 流（幂等：先停旧的）。 */
   private open(): void {
     this.stopStream?.();
-    const namespace = remoteNamespaceOf(this.remote, SESSION_NAMESPACE);
+    const namespace = this.faces.faceOf(SESSION_NAMESPACE);
     const control: unknown = namespace === undefined ? undefined : namespace.control;
     if (namespace === undefined || !isCallable(control)) {
       // 走到这里说明**组挂上了、端点却不在**（服务端版本不配对），是真装配问题：

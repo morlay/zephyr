@@ -15,7 +15,7 @@
 // 同一层装 `directoryPicker` 组（`static inject = ['directoryPicker']` 指向本仓的 backend 契约）。
 // 我们那条 `DirectoryPickerControllerRow` 因此从装配里退出——两行装同一个上游类会撞同名服务。
 import { WorkspaceController } from "@deepseek-ai/dsh-api-workspace-controller";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { inject, Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteAccess, Typert } from "@morlay/zephyr-app/contract";
 // 兄弟面的契约走包出口：`../contract/` 会让契约类在两个子出口产物里各内联一份。
@@ -23,29 +23,20 @@ import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 
 /** 上游 `WorkspaceController` 的宿主行：`workspace` 组的全部端点。 */
 @Injectable()
-export class WorkspaceRemoteHost extends fromCordis(WorkspaceController) {
-  /**
-   * 准入：`follow` 逐帧按 `allows()` 过滤资源（本机部署那一档永远放行）。
-   *
-   * **可选**：只装数据面的装配（纯端点测试）没有 wire 面；上游 `static inject` 仍需要这个键存在，
-   * 所以 deps 里照样给（`undefined`），只是本行不因为缺它而装不上。
-   */
-  private readonly depRemoteAccess = inject.optional(RemoteAccess);
-
-  /** 类型化 Remote 注册表：上游构造里 `typert.resources.register('workspace', …)`。 */
-  private readonly depTypert = inject(Typert);
-
-  /** 工作区注册表：命令与 `follow` 的 baseline 都读它。 */
-  private readonly depWorkspaces = inject(WorkspaceRegistry);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // 上游 `static inject` 是三个**上游注册名**，这里逐条按名字交给 `mount` 的 deps
-    // （`fromCordis` 的 deps 就是「上游按名字读」的通道，不向容器发布别名）。
-    // config 不给：`documentsDirectory` 缺省、`documentsLookupTimeoutMs` 取 schema 默认（10s）。
-    await this.mount(ctx, undefined, {
-      remoteAccess: this.depRemoteAccess,
-      typert: this.depTypert,
-      workspaceRegistry: this.depWorkspaces,
-    });
-  }
+export class WorkspaceRemoteHost extends fromCordis(WorkspaceController, {
+  deps: {
+    // 准入：`follow` 逐帧按 `allows()` 过滤资源（本机部署那一档永远放行）。
+    //
+    // **可选**：只装数据面的装配（纯端点测试）没有 wire 面；表里的声明满足 `fromCordis` 的 inject 预检，
+    // 缺值的键在交给上游时省掉（按名字回落 store），本行不因为缺它而装不上。
+    remoteAccess: inject.optional(RemoteAccess),
+    // 类型化 Remote 注册表：上游构造里 `typert.resources.register('workspace', …)`。
+    typert: Typert,
+    // 工作区注册表：命令与 `follow` 的 baseline 都读它。
+    workspaceRegistry: WorkspaceRegistry,
+  },
+}) {
+  // 上游 `static inject` 是三个**上游注册名**，由依赖表按名字交给上游
+  // （`fromCordis` 的依赖表就是「上游按名字读」的通道，不向容器发布别名）。
+  // config 不给：`documentsDirectory` 缺省、`documentsLookupTimeoutMs` 取 schema 默认（10s）。
 }

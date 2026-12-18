@@ -136,15 +136,7 @@ class FakeUpstream {
  */
 @Injectable()
 @SettingDeclaration({ ns: NS, config: SCHEMA })
-class FakeMountedRow extends settingRow(FakeUpstream) {
-  protected settingDeps(): Record<string, unknown> {
-    return {};
-  }
-}
-
-/** 没有覆写 `settingDeps()` 的设置项：装配期就该当场报，报错里点出缺的那个成员。 */
-@Injectable()
-class BareMountedRow extends settingRow(FakeUpstream) {}
+class FakeMountedRow extends settingRow(FakeUpstream) {}
 
 /**
  * 本用例专属的数据根（用完删）。
@@ -434,16 +426,5 @@ describe("`diffTree` 是 `mergeTree` 的逆运算", () => {
   test("`diffTree` 只留差异：与 lower 逐字相同的叶子不进结果", () => {
     expect(diffTree({ a: 1, b: { c: 2 } }, { a: 1, b: { c: 2 } })).toEqual({});
     expect(diffTree({ a: { b: 1, c: 2 } }, { a: { b: 1, c: 3 } })).toEqual({ a: { c: 3 } });
-  });
-});
-
-describe("`settingRow` 模板的默认实现", () => {
-  test("没有覆写 `settingDeps()` 时装配期当场报，文案点出模板与缺的成员", async () => {
-    // 编译期不再强制（`abstract` 会让返回类型无法落到 `T`），所以这条钉住「漏写一定在装配期炸」。
-    const root = await makeRoot();
-    const failure: unknown = await boot(root, [BareMountedRow]).catch((error: unknown) => error);
-    expect(String(failure), "装配期必须当场报").toMatch(/没有实现/u);
-    expect(String(failure), "文案要点出模板").toMatch(/settingRow/u);
-    expect(String(failure), "文案要点出缺的成员").toMatch(/settingDeps\(\)/u);
   });
 });

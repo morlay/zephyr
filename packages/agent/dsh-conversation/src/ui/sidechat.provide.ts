@@ -57,6 +57,9 @@ export class SidechatSlots extends fromCordis(SidechatPlugin) {
    * `conversation`（输入区面：搬草稿、取消、翻旧）**按名字取，不是令牌依赖**：那个名字归上游
    * `ConversationController`（会话主视图行自行注册），本仓再立一条同名契约行会把名字占掉、把控制器挤掉
    * （见 `conversation/conversation.controller.ts`）。顺序由 `inject(UiConversation)` 保证——那是发布它的那一行。
+   *
+   * 这一项走 `mount` 的第三参逃生口：它**运行期才拿得到**（从行 ctx 按名字取控制器），而依赖表在类声明处
+   * 求值、读不到 ctx——表里能表达的令牌一律进表。
    * @param ctx - 行 ctx。
    */
   override async onInit(ctx: Context): Promise<void> {

@@ -13,7 +13,7 @@ import { WorkspaceFilesPlugin } from "./workspace-files.face.ts";
 import { Sessions } from "@morlay/dsh-session/contract";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
 import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
@@ -46,23 +46,8 @@ export function isWorkspaceFilesFace(value: unknown): value is WorkspaceFilesFac
  * （它挂上来的那一面），wire 端点行因此直接调五个方法。
  */
 @Injectable()
-export class WorkspaceFilesDefault extends fromCordis(WorkspaceFiles, WorkspaceFilesPlugin) {
-  private readonly fs = inject(Fs);
-
-  private readonly sandboxPolicy = inject(SandboxPolicy);
-
-  private readonly sessions = inject(Sessions);
-
-  private readonly typert = inject(Typert);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      fs: this.fs,
-      sandboxPolicy: this.sandboxPolicy,
-      sessions: this.sessions,
-      typert: this.typert,
-    });
-  }
-}
+export class WorkspaceFilesDefault extends fromCordis(WorkspaceFiles, WorkspaceFilesPlugin, {
+  deps: { fs: Fs, sandboxPolicy: SandboxPolicy, sessions: Sessions, typert: Typert },
+}) {}
 
 export type { WorkspaceByteRange, WorkspaceFileWatchFrame } from "./workspace-files.face.ts";

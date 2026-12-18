@@ -3,7 +3,7 @@
 // 上游 `export const inject = []`，真正的依赖在 `apply` 里的 `ctx.inject([...])`：
 // `contextMenus` / `slots` / `locale` / `remote` / `remote.workspaceFiles` / `remote.session`。
 import * as UiFileActionsPlugin from "@deepseek-ai/dsh-client-ui-file-actions/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { ContextMenusClient, Locale, Slots } from "@morlay/zephyr-ui/contract";
@@ -15,22 +15,6 @@ import { ContextMenusClient, Locale, Slots } from "@morlay/zephyr-ui/contract";
 export abstract class FileActions {}
 
 @Injectable()
-export class FileActionsSlots extends fromCordis(FileActions, UiFileActionsPlugin) {
-  private readonly contextMenus = inject(ContextMenusClient);
-
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly remote = inject(RemoteClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      contextMenus: this.contextMenus,
-      slots: this.slots,
-      locale: this.locale,
-      remote: this.remote,
-      // 带点的名字是**字面键**。
-    });
-  }
-}
+export class FileActionsSlots extends fromCordis(FileActions, UiFileActionsPlugin, {
+  deps: { contextMenus: ContextMenusClient, slots: Slots, locale: Locale, remote: RemoteClient },
+}) {}
