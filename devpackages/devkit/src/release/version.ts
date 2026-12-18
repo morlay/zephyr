@@ -1,7 +1,7 @@
 // `devkit version <x.y.z|patch|minor|major> [--dry-run]`：把发布集合 bump 到目标版本。
 // 包列表由 pnpm 递归给出；`@morlay/dsh-oxc-node` 走独立版本线、private 包不在发布集合，两者都跳过。
 import { spawn } from "node:child_process";
-import { workspacePackages } from "../workspace/packages.ts";
+import { manifestFacadeOf, workspacePackages } from "../workspace/packages.ts";
 
 /** 独立版本线的包：不跟随家族版本（设计「npm 发布线」决定 8）。 */
 export const INDEPENDENT_VERSION_PACKAGE = "@morlay/dsh-oxc-node";
@@ -34,9 +34,9 @@ export async function run(root: string, args: readonly string[]): Promise<number
   const wanted = args[0] ?? "";
   const exact = EXACT_VERSION.test(wanted) ? wanted : undefined;
   for (const pkg of await workspacePackages(root)) {
-    const name = String(pkg.manifest["name"]);
-    if (pkg.manifest["private"] === true || name === INDEPENDENT_VERSION_PACKAGE) continue;
-    if (exact !== undefined && pkg.manifest["version"] === exact) continue;
+    const manifest = manifestFacadeOf(pkg.manifest);
+    if (!manifest.releaseMember || manifest.name === INDEPENDENT_VERSION_PACKAGE) continue;
+    if (exact !== undefined && manifest.version === exact) continue;
     const code = await bump(pkg.dir, args);
     if (code !== 0) return code;
   }

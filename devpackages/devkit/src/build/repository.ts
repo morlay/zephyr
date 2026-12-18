@@ -12,6 +12,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isRecord, jsonRecordOf, stringOf } from "../shape.ts";
+import { manifestFacadeOf } from "../workspace/manifest.ts";
 
 /** 一个发布包要写的 `repository`。 */
 export interface RepositoryField {
@@ -95,7 +96,7 @@ export async function writeRepositoryField(
   if (repository === undefined) return;
   const path = join(cwd, "package.json");
   const manifest = jsonRecordOf(await readFile(path, "utf8"), "package.json");
-  if (manifest["private"] === true) return;
+  if (manifestFacadeOf(manifest).isPrivate) return;
   if (isRepositoryField(manifest["repository"], repository)) return;
   manifest["repository"] = repository;
   await writeFile(path, `${JSON.stringify(manifest, null, 2)}\n`);

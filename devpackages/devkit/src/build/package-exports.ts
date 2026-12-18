@@ -14,6 +14,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 // 运行时才算得出的值以**表达式节点**声明（`!!js` 不是 `!js`），造与渲染都在 `patch-expr.ts`。
 import { jsonRecordOf, recordOfOrUndefined, recordOrEmpty } from "../shape.ts";
+import { manifestFacadeOf } from "../workspace/manifest.ts";
 import { renderPatchField, type JsExpr } from "./patch-expr.ts";
 import type { RepositoryField } from "./repository.ts";
 
@@ -174,7 +175,7 @@ async function writeManifest(
   const path = join(cwd, "package.json");
   const source = await readFile(path, "utf8");
   const manifest = jsonRecordOf(source, "package.json");
-  const isPrivate = manifest["private"] === true;
+  const isPrivate = manifestFacadeOf(manifest).isPrivate;
   const name = typeof manifest["name"] === "string" ? manifest["name"] : "package";
   const hidden = new Set(options.hidden ?? []);
   // bundle 包（dsh 行入口）：顶层 `exports` 保持空，发布态出口按固定形状写。

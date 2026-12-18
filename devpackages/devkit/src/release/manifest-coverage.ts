@@ -1,34 +1,24 @@
 // 清单覆盖判据（设计「验收判据」第 2 条）：发布包的 `publishConfig.exports` 覆盖顶层 `exports` 每个键，
 // 且每个出口目标文件都存在。两个调用方共用这一份：`just publish-npm`（发之前守门）与
 // `just verify-release`（验收报告），两处的口径不能各自漂移。
+// 「缺哪些键」读清单面的 {@link missingPublishedExports}（审计的同一条实现）；这里只加「目标文件存在」。
 // 带 `*` 的出口（`./locale/*.json` 这类资源模式）不指某一个文件，判据是「至少一个实际文件匹配」。
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { missingPublishedExports, type PackageManifest } from "../workspace/manifest.ts";
 
-/** 一个出口目标：`types` 与 `default` 都是包内相对路径。 */
-export interface ExportTarget {
-  readonly types?: string;
-  readonly default?: string;
-}
-
-/** `exports` 的一份映射：字符串（单一条件）或带 `types` / `default` 的对象。 */
-export type ExportsMap = Readonly<Record<string, string | ExportTarget>>;
-
-/** 判据要读的清单字段。 */
-export interface CoverageManifest {
-  readonly name: string;
-  readonly exports?: ExportsMap;
-  readonly publishConfig?: { readonly exports?: ExportsMap };
-}
+export type { ExportTarget, ExportsMap } from "../workspace/manifest.ts";
 
 /** 一个待判的包：目录用来 `stat` 目标文件。 */
 export interface CoveragePackage {
   readonly dir: string;
-  readonly manifest: CoverageManifest;
+  readonly manifest: PackageManifest;
 }
 
 /** 一个出口目标里的文件路径（字符串目标就是它自己）。 */
-export function targetFiles(target: string | ExportTarget | undefined): string[] {
+export function targetFiles(
+  target: string | { readonly types?: string; readonly default?: string } | undefined,
+): string[] {
   if (target === undefined) return [];
   if (typeof target === "string") return [target];
   return [target.types, target.default].filter((each): each is string => each !== undefined);
@@ -79,22 +69,21 @@ async function anyFileMatching(dir: string, pattern: string): Promise<boolean> {
  */
 export async function coverageProblems(pkg: CoveragePackage): Promise<string[]> {
   const problems: string[] = [];
-  const top = Object.keys(pkg.manifest.exports ?? {});
-  const published = pkg.manifest.publishConfig?.exports ?? {};
-  const missing = top.filter((key) => !(key in published));
+  const name = pkg.manifest.name ?? pkg.dir;
+  const missing = missingPublishedExports(pkg.manifest);
   if (missing.length > 0) {
-    problems.push(pkg.manifest.name + ": publishConfig.exports 缺键 " + missing.join(", "));
+    problems.push(name + ": publishConfig.exports 缺键 " + missing.join(", "));
   }
-  for (const [key, target] of Object.entries(published)) {
+  for (const [key, target] of Object.entries(pkg.manifest.publishedExports ?? {})) {
     for (const file of targetFiles(target)) {
       if (isExportPattern(file)) {
         if (!(await anyFileMatching(pkg.dir, file))) {
-          problems.push(pkg.manifest.name + ": " + key + " → " + file + " 没有文件匹配");
+          problems.push(name + ": " + key + " → " + file + " 没有文件匹配");
         }
         continue;
       }
       if (!(await exists(join(pkg.dir, file)))) {
-        problems.push(pkg.manifest.name + ": " + key + " → " + file + " 不存在");
+        problems.push(name + ": " + key + " → " + file + " 不存在");
       }
     }
   }

@@ -200,3 +200,115 @@ describe("`remote.<组>` 的读 ↔ 挂闭合", () => {
     expect(report.violations.map((item) => item.kind)).toEqual(["mount-without-reader"]);
   });
 });
+
+/** 一处新读口（`RemoteGroupFaces` 读口或 `requireGroupFace` / `groupFaceOf`）的消费方。 */
+function newReaderFile(source: string): RemoteMountSource {
+  return { file: "packages/agent/dsh-probe/src/ui/new-reader.ts", source };
+}
+
+describe("⑩ 新读口（`RemoteGroupFaces` / `requireGroupFace` / `groupFaceOf`）同样算按名字读", () => {
+  test("读口方法（require / requireNow / faceOf / when）的契约类实参经 @RemoteGroup 解析成组名", async () => {
+    const report = await findRemoteMountViolations([
+      contractFile("SessionEndpoint", "session"),
+      mountFile("SessionEndpoint"),
+      newReaderFile(
+        [
+          "export async function read(faces: RemoteGroupFaces): Promise<void> {",
+          "  await faces.require(SessionEndpoint);",
+          "  await faces.requireNow(SessionEndpoint, (face) => face);",
+          "  const current = faces.faceOf(SessionEndpoint);",
+          "  await faces.when(SessionEndpoint);",
+          "  void current;",
+          "}",
+        ].join("\n"),
+      ),
+    ]);
+    expect(report.readers).toEqual(["session"]);
+    expect(report.violations).toEqual([]);
+  });
+
+  test("requireGroupFace / groupFaceOf 的第二参（契约类）同样解析成组名", async () => {
+    const report = await findRemoteMountViolations([
+      contractFile("TerminalEndpoint", "terminal"),
+      mountFile("TerminalEndpoint"),
+      newReaderFile(
+        [
+          "export function read(remote: RemoteClient, narrow: (face: unknown) => unknown): unknown {",
+          "  const a = groupFaceOf(remote, TerminalEndpoint);",
+          "  const b = requireGroupFace(remote, TerminalEndpoint, narrow);",
+          "  return [a, b];",
+          "}",
+        ].join("\n"),
+      ),
+    ]);
+    expect(report.readers).toEqual(["terminal"]);
+    expect(report.violations).toEqual([]);
+  });
+
+  test('同文件字符串常量作组名：`const SESSION_NAMESPACE = "session"` 被 `faces.when(SESSION_NAMESPACE)` 解析到 session', async () => {
+    const report = await findRemoteMountViolations([
+      contractFile("SessionEndpoint", "session"),
+      mountFile("SessionEndpoint"),
+      newReaderFile(
+        [
+          'const SESSION_NAMESPACE = "session";',
+          "export async function read(faces: RemoteGroupFaces): Promise<void> {",
+          "  await faces.when(SESSION_NAMESPACE);",
+          "  const current = faces.faceOf(SESSION_NAMESPACE);",
+          "  void current;",
+          "}",
+        ].join("\n"),
+      ),
+    ]);
+    expect(report.readers).toEqual(["session"]);
+    expect(report.violations).toEqual([]);
+  });
+
+  test("字符串字面量作组名也算读：漏挂载仍红", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      newReaderFile(
+        'export const read = (faces: RemoteGroupFaces) => faces.require("nobodyMountsMe");',
+      ),
+    ]);
+    expect(report.readers).toEqual(["nobodyMountsMe"]);
+    expect(report.violations.map((violation) => violation.kind + ":" + violation.group)).toEqual([
+      "read-without-mount:nobodyMountsMe",
+    ]);
+  });
+
+  test("新读法读了一个有契约、没人挂的组：read-without-mount 红（强度不打折）", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      contractFile("OrphanEndpoint", "orphanGroup"),
+      newReaderFile(
+        "export const read = (faces: RemoteGroupFaces) => faces.require(OrphanEndpoint);",
+      ),
+    ]);
+    expect(report.readers).toEqual(["orphanGroup"]);
+    expect(report.violations.map((violation) => violation.kind + ":" + violation.group)).toEqual([
+      "read-without-mount:orphanGroup",
+    ]);
+  });
+
+  test("静态解析不出的实参（形参 / 无参 / 别的类同名方法 / CJS require）不算读者（不误报）", async () => {
+    const report = await findRemoteMountViolations([
+      ...MOUNTED_JOB,
+      newReaderFile(
+        [
+          "export function read(faces, key, namespace, storeOf, remote): unknown {",
+          '  const mod = require("electron");',
+          "  faces.faceOf(key);",
+          "  faces.when(namespace);",
+          "  const a = storeOf(key).faceOf(key);",
+          "  this.faceOf();",
+          "  const b = remote.faceOf(namespace);",
+          "  return [mod, a, b];",
+          "}",
+        ].join("\n"),
+      ),
+    ]);
+    expect(report.readers).toEqual([]);
+    expect(report.violations).toEqual([]);
+  });
+});
