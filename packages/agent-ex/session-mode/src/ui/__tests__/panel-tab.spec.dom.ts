@@ -18,7 +18,8 @@ describe("右栏 tab 的两段式注册", { timeout: 60_000 }, () => {
         SessionModeLocales,
         SessionModePanelTab,
       ],
-      timeoutMs: 60_000 });
+      timeoutMs: 60_000,
+    });
     try {
       const tabs = app.get(SidebarRightTabs);
       expect(

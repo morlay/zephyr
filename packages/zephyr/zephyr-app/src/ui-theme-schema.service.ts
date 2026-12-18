@@ -9,7 +9,8 @@
 // 缺字段。补齐只能发生在**拥有 schema 的这一侧**：消费方的归一化不再收 `undefined`（上游原签名 `value: string`）。
 import {
   THEME_SETTINGS_NAMESPACE,
-  ThemeSettingsSchema } from "@deepseek-ai/dsh-client-ui-theme/src/theme-settings.ts";
+  ThemeSettingsSchema,
+} from "@deepseek-ai/dsh-client-ui-theme/src/theme-settings.ts";
 import { inject, Injectable, type OnInit } from "@morlay/zephyr";
 import { SettingSchema } from "./setting-schema.service.ts";
 

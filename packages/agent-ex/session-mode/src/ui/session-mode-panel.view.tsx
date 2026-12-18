@@ -6,7 +6,19 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
 
-import { Button, IconChevronDownOutlineRegular, Menu, MenuItemButton, Modal, MultilineField, Row, SegmentedControl, Stack, Switch, Text } from "@morlay/zephyr-ui";
+import {
+  Button,
+  IconChevronDownOutlineRegular,
+  Menu,
+  MenuItemButton,
+  Modal,
+  MultilineField,
+  Row,
+  SegmentedControl,
+  Stack,
+  Switch,
+  Text,
+} from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { SidebarRightPaneTabSlot } from "@morlay/zephyr-ui/ui";
 import { applyDraft, effectiveConfigOf, type ModeDraft } from "@morlay/session-mode/contract";
@@ -370,30 +382,33 @@ export function SessionModePanelBody({
                 value === undefined ? [] : [{ key, labelKey, value }],
               )
               .map(({ key, labelKey, value }) => (
-              <Row key={key} gap={6} align="center" justify="between">
-                <Stack gap={2}>
-                  <Text size="md">{t(labelKey)}</Text>
-                  <SourceLine
-                    source={source(key)}
-                    restoreLabel={t("restoreDefault")}
-                    onRestore={
-                      overridden.has(key)
-                        ? () => {
-                            restore([key]);
-                          }
-                        : undefined
-                    }
+                <Row key={key} gap={6} align="center" justify="between">
+                  <Stack gap={2}>
+                    <Text size="md">{t(labelKey)}</Text>
+                    <SourceLine
+                      source={source(key)}
+                      restoreLabel={t("restoreDefault")}
+                      onRestore={
+                        overridden.has(key)
+                          ? () => {
+                              restore([key]);
+                            }
+                          : undefined
+                      }
+                    />
+                  </Stack>
+                  <Switch
+                    checked={draft.switches[key] ?? value}
+                    label={t(labelKey)}
+                    onChange={(next) => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        switches: { ...prev.switches, [key]: next },
+                      }));
+                    }}
                   />
-                </Stack>
-                <Switch
-                  checked={draft.switches[key] ?? value}
-                  label={t(labelKey)}
-                  onChange={(next) => {
-                    setDraft((prev) => ({ ...prev, switches: { ...prev.switches, [key]: next } }));
-                  }}
-                />
-              </Row>
-            ))}
+                </Row>
+              ))}
           </Stack>,
         )}
 
@@ -472,94 +487,94 @@ export function SessionModePanelBody({
             {[...toolGroups]
               .toSorted(([left], [right]) => compareGroupKeys(left, right))
               .map(([group, entries]) => {
-              const groupDraft = draft.items.tools[groupRef(group)];
-              const values =
-                groupDraft !== undefined
-                  ? entries.map(() => groupDraft)
-                  : entries.map(
-                      (entry) =>
-                        draft.items.tools[entry.id] ?? entry.override ?? configValue(entry),
-                    );
-              const uniform = values.every((value) => value === values[0]);
-              const groupValue: TriValue = uniform ? (values[0] ?? "unset") : "mixed";
-              // 组这一层的来源：把每条的模式默认档（目录给的 `fallback`）与生效档比一遍，
-              // 有一处不同就是这个会话盖过——不另加字段，也不用猜名单。
-              const groupOverridden = entries.some((entry) => {
-                const fallback =
-                  entry.fallback === undefined || entry.fallback === "default"
-                    ? "unset"
-                    : entry.fallback;
-                return (entry.override ?? configValue(entry)) !== fallback;
-              });
-              return (
-                <Stack key={group} gap={2}>
-                  <TriStateRow
-                    id={`${entries[0]?.groupLabel ?? group} (${String(entries.length)})`}
-                    value={groupValue}
-                    onChange={(next) => {
-                      setDraft((prev) => ({
-                        ...prev,
-                        items: {
-                          ...prev.items,
-                          tools: { ...prev.items.tools, [groupRef(group)]: next },
-                        },
-                      }));
-                    }}
-                    onLabelClick={() => {
-                      setOpenGroups((current) => {
-                        const next = new Set(current);
-                        if (next.has(group)) next.delete(group);
-                        else next.add(group);
-                        return next;
-                      });
-                    }}
-                    t={t}
-                    source={groupOverridden ? t("fromSession") : t("fromMode")}
-                    restoreLabel={t("restoreDefault")}
-                    onRestore={
-                      groupOverridden
-                        ? () => {
-                            // 组引用只是名单里的一项：清覆盖 = 把这对名单回退给模式默认。
-                            restore([LIST_FIELDS.tools.allow, LIST_FIELDS.tools.deny]);
-                          }
-                        : undefined
-                    }
-                  />
-                  {openGroups.has(group)
-                    ? entries.map((entry) => (
-                        <TriStateRow
-                          key={entry.id}
-                          id={entry.id}
-                          description={entry.description}
-                          indent={16}
-                          value={
-                            draft.items.tools[entry.id] ?? entry.override ?? configValue(entry)
-                          }
-                          onChange={(next) => {
-                            setDraft((prev) => ({
-                              ...prev,
-                              items: {
-                                ...prev.items,
-                                tools: { ...prev.items.tools, [entry.id]: next },
-                              },
-                            }));
-                          }}
-                          t={t}
-                          source={entryOverridden(entry) ? t("fromSession") : t("fromMode")}
-                          restoreLabel={t("restoreDefault")}
-                          onRestore={
-                            entryOverridden(entry)
-                              ? () => {
-                                  restore([LIST_FIELDS.tools.allow, LIST_FIELDS.tools.deny]);
-                                }
-                              : undefined
-                          }
-                        />
-                      ))
-                    : null}
-                </Stack>
-              );
-            })}
+                const groupDraft = draft.items.tools[groupRef(group)];
+                const values =
+                  groupDraft !== undefined
+                    ? entries.map(() => groupDraft)
+                    : entries.map(
+                        (entry) =>
+                          draft.items.tools[entry.id] ?? entry.override ?? configValue(entry),
+                      );
+                const uniform = values.every((value) => value === values[0]);
+                const groupValue: TriValue = uniform ? (values[0] ?? "unset") : "mixed";
+                // 组这一层的来源：把每条的模式默认档（目录给的 `fallback`）与生效档比一遍，
+                // 有一处不同就是这个会话盖过——不另加字段，也不用猜名单。
+                const groupOverridden = entries.some((entry) => {
+                  const fallback =
+                    entry.fallback === undefined || entry.fallback === "default"
+                      ? "unset"
+                      : entry.fallback;
+                  return (entry.override ?? configValue(entry)) !== fallback;
+                });
+                return (
+                  <Stack key={group} gap={2}>
+                    <TriStateRow
+                      id={`${entries[0]?.groupLabel ?? group} (${String(entries.length)})`}
+                      value={groupValue}
+                      onChange={(next) => {
+                        setDraft((prev) => ({
+                          ...prev,
+                          items: {
+                            ...prev.items,
+                            tools: { ...prev.items.tools, [groupRef(group)]: next },
+                          },
+                        }));
+                      }}
+                      onLabelClick={() => {
+                        setOpenGroups((current) => {
+                          const next = new Set(current);
+                          if (next.has(group)) next.delete(group);
+                          else next.add(group);
+                          return next;
+                        });
+                      }}
+                      t={t}
+                      source={groupOverridden ? t("fromSession") : t("fromMode")}
+                      restoreLabel={t("restoreDefault")}
+                      onRestore={
+                        groupOverridden
+                          ? () => {
+                              // 组引用只是名单里的一项：清覆盖 = 把这对名单回退给模式默认。
+                              restore([LIST_FIELDS.tools.allow, LIST_FIELDS.tools.deny]);
+                            }
+                          : undefined
+                      }
+                    />
+                    {openGroups.has(group)
+                      ? entries.map((entry) => (
+                          <TriStateRow
+                            key={entry.id}
+                            id={entry.id}
+                            description={entry.description}
+                            indent={16}
+                            value={
+                              draft.items.tools[entry.id] ?? entry.override ?? configValue(entry)
+                            }
+                            onChange={(next) => {
+                              setDraft((prev) => ({
+                                ...prev,
+                                items: {
+                                  ...prev.items,
+                                  tools: { ...prev.items.tools, [entry.id]: next },
+                                },
+                              }));
+                            }}
+                            t={t}
+                            source={entryOverridden(entry) ? t("fromSession") : t("fromMode")}
+                            restoreLabel={t("restoreDefault")}
+                            onRestore={
+                              entryOverridden(entry)
+                                ? () => {
+                                    restore([LIST_FIELDS.tools.allow, LIST_FIELDS.tools.deny]);
+                                  }
+                                : undefined
+                            }
+                          />
+                        ))
+                      : null}
+                  </Stack>
+                );
+              })}
           </Stack>,
         )}
 

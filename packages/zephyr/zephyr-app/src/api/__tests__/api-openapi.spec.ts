@@ -149,14 +149,19 @@ class DemoContract {
       id: Param.Path(ItemId, { description: "条目 id" }),
       verbose: Param.Query.Optional(z.boolean(), { description: "详细模式" }),
       tags: Param.Query.Optional(z.array(z.string())),
-      filter: Param.Query.Optional(z.object({ owner: z.string(), state: z.enum(["open", "closed"]) })),
+      filter: Param.Query.Optional(
+        z.object({ owner: z.string(), state: z.enum(["open", "closed"]) }),
+      ),
       trace: Param.Header.Optional(z.string(), { name: "x-trace", deprecated: true }),
       session: Param.Cookie.Optional(z.string()),
     },
     output: Content.Json(Item, "条目详情"),
     errors: [statusErrors.NotFound, DemoConflict],
   })
-  async readItem(params: ReadParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof Item>>> {
+  async readItem(
+    params: ReadParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof Item>>> {
     if (callbacks === undefined) throw new Error("测试契约：callbacks 不会缺");
     return ok({ id: params.id, title: "标题" });
   }
@@ -174,7 +179,10 @@ class DemoContract {
     },
     errors: [statusErrors.BadRequest, DemoBadInput],
   })
-  async createItem(params: CreateParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof Item>>> {
+  async createItem(
+    params: CreateParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof Item>>> {
     if (callbacks === undefined) throw new Error("测试契约：callbacks 不会缺");
     return ok({ id: "item-1", title: params.body.title }, { status: 201 });
   }
@@ -186,7 +194,10 @@ class DemoContract {
     output: Content.Sse(ItemEvent, "帧是 ItemEvent"),
     errors: [statusErrors.Unauthorized],
   })
-  async watchItems(params: NoParams, callbacks: NoCallbacks): Promise<ApiResult<AsyncIterable<z.output<typeof ItemEvent>>>> {
+  async watchItems(
+    params: NoParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<AsyncIterable<z.output<typeof ItemEvent>>>> {
     if (params === undefined || callbacks === undefined) throw new Error("测试契约：参数不会缺");
     return stream(itemFrames());
   }
@@ -236,7 +247,8 @@ class DemoContract {
     },
   })
   async removeItem(params: ItemParams, callbacks: RemoveCallbacks): Promise<ApiResult<void>> {
-    if (params.id === "" || callbacks.onRemoved === undefined) throw new Error("测试契约：id 不能为空");
+    if (params.id === "" || callbacks.onRemoved === undefined)
+      throw new Error("测试契约：id 不能为空");
     return noContent();
   }
 }
@@ -265,13 +277,19 @@ const ClashACopy = z.object({ a: z.string() }).meta({ id: "Clash" });
 @ApiGroup("clash", "v1")
 class ClashContract {
   @ApiRoute({ method: "GET", path: "/a", output: Content.Json(ClashA) })
-  async getA(params: NoParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof ClashA>>> {
+  async getA(
+    params: NoParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof ClashA>>> {
     if (params === undefined || callbacks === undefined) throw new Error("测试契约：参数不会缺");
     return ok({ a: "1" });
   }
 
   @ApiRoute({ method: "GET", path: "/c", output: Content.Json(ClashACopy) })
-  async getC(params: NoParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof ClashACopy>>> {
+  async getC(
+    params: NoParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof ClashACopy>>> {
     if (params === undefined || callbacks === undefined) throw new Error("测试契约：参数不会缺");
     return ok({ a: "1" });
   }
@@ -280,7 +298,10 @@ class ClashContract {
 @ApiGroup("clash", "v1")
 class ClashDiffContract {
   @ApiRoute({ method: "GET", path: "/b", output: Content.Json(ClashB) })
-  async getB(params: NoParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof ClashB>>> {
+  async getB(
+    params: NoParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof ClashB>>> {
     if (params === undefined || callbacks === undefined) throw new Error("测试契约：参数不会缺");
     return ok({ b: 1 });
   }
@@ -383,7 +404,10 @@ describe("openapi 导出", () => {
     expect(operation.tags).toEqual(["items"]);
     expect(operation.deprecated).toBe(true);
     expect(operation.security).toEqual([{ bearer: [] }]);
-    expect(operation.externalDocs).toEqual({ url: "https://example.com/items", description: "条目文档" });
+    expect(operation.externalDocs).toEqual({
+      url: "https://example.com/items",
+      description: "条目文档",
+    });
     expect(operation.requestBody).toBeUndefined();
     expect((operation.parameters ?? []).map((p) => p.in + ":" + p.name)).toEqual([
       "header:x-tenant",
@@ -570,13 +594,17 @@ describe("openapi 导出", () => {
             summary: "通知回调",
             requestBody: {
               required: true,
-              content: { "application/json": { schema: { $ref: "#/components/schemas/ItemEvent" } } },
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/ItemEvent" } },
+              },
             },
             responses: {
               "204": { description: "No Content" },
               "500": {
                 description: "内部错误",
-                content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+                content: {
+                  "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+                },
               },
             },
           },
@@ -601,7 +629,9 @@ describe("openapi 导出", () => {
             "204": { description: "No Content" },
             "500": {
               description: "内部错误",
-              content: { "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } } },
+              content: {
+                "application/json": { schema: { $ref: "#/components/schemas/ErrorResponse" } },
+              },
             },
           },
         },
@@ -656,18 +686,22 @@ describe("openapi 导出", () => {
   });
 
   test("重复的 method + path 且 operationId 不同：导出抛错，不静默覆盖", () => {
-    expect(() => openApiDocumentOf([DemoContract, DuplicateContract])).toThrow(
-      /被声明了两次/,
-    );
+    expect(() => openApiDocumentOf([DemoContract, DuplicateContract])).toThrow(/被声明了两次/);
   });
 
   test("同名 schema 内容不同：导出抛错", () => {
-    expect(() => openApiDocumentOf([ClashContract, ClashDiffContract])).toThrow(/内容不同的 schema 都叫 "Clash"/);
+    expect(() => openApiDocumentOf([ClashContract, ClashDiffContract])).toThrow(
+      /内容不同的 schema 都叫 "Clash"/,
+    );
   });
 
   test("同名 schema 内容相同：只留一份", () => {
     const doc = openApiDocumentOf([ClashContract]);
-    expect(Object.keys(doc.components.schemas).sort()).toEqual(["Clash", "ErrorResponse", "StatusErrorDescriptor"]);
+    expect(Object.keys(doc.components.schemas).sort()).toEqual([
+      "Clash",
+      "ErrorResponse",
+      "StatusErrorDescriptor",
+    ]);
   });
 
   test("选项：basePath / info / servers 覆盖契约上的声明", () => {

@@ -99,9 +99,9 @@ describe("api 声明层：元数据", () => {
     expect(route?.operationId).toBe("hello");
     expect(route?.method).toBe("GET");
     expect(route?.path).toBe("/hello");
-    expect(route?.params.map((param) => `${param.location}:${param.name}:${String(param.required)}`)).toEqual([
-      "query:name:false",
-    ]);
+    expect(
+      route?.params.map((param) => `${param.location}:${param.name}:${String(param.required)}`),
+    ).toEqual(["query:name:false"]);
     expect(route?.response).toMatchObject({
       kind: "json",
       contentType: "application/json",
@@ -115,7 +115,12 @@ describe("api 声明层：元数据", () => {
   });
 
   test("编译期守卫的反证类照常声明（错误只在类型层）", () => {
-    for (const contract of [MissingKeyContract, ExtraKeyContract, MismatchTypeContract, MismatchOutputContract]) {
+    for (const contract of [
+      MissingKeyContract,
+      ExtraKeyContract,
+      MismatchTypeContract,
+      MismatchOutputContract,
+    ]) {
       expect(apiContractOf(contract).routes).toHaveLength(1);
     }
   });

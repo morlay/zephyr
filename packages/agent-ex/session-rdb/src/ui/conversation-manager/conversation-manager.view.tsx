@@ -32,7 +32,9 @@ function ConversationManagerIcon({ size }: { size?: number }): ReactNode {
 
 // nav 行：与主面板用同一个 id 成对注册（点击 nav 行时 layout 校验 main 里已有该 id）。
 @Seat(SidebarPanellistSlot, { entry: { id: PANEL_ID, order: PANEL_ORDER } })
-export class ConversationManagerPanellistContribution extends SlotSeat<typeof SidebarPanellistSlot> {
+export class ConversationManagerPanellistContribution extends SlotSeat<
+  typeof SidebarPanellistSlot
+> {
   private readonly locales = inject(ConversationManagerLocales);
 
   protected override seatComponent() {

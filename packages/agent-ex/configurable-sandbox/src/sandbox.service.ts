@@ -95,7 +95,10 @@ function requiredRulesOf(ctx: unknown, name: string): SandboxRules {
  * @param platform - 宿主平台（生产传 `process.platform`）。
  * @returns 要打出来的 warn 文案；没有降级项时为空。
  */
-export function degradedRuleWarnings(rules: RuleSource, platform: NodeJS.Platform): readonly string[] {
+export function degradedRuleWarnings(
+  rules: RuleSource,
+  platform: NodeJS.Platform,
+): readonly string[] {
   const grants = rules.allowWrite.length > 0;
   const readOnly = rules.readOnly.length > 0;
   const denials = rules.deny.length > 0;

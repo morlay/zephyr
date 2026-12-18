@@ -216,7 +216,13 @@ export function openApiDocumentOf(
       const takenBy = occupied.get(slot);
       if (takenBy !== undefined && takenBy !== by) {
         throw new Error(
-          'openapi: "' + slot + '" 被声明了两次（"' + takenBy + '" 与 "' + by + '"）；删掉或改名其中一个',
+          'openapi: "' +
+            slot +
+            '" 被声明了两次（"' +
+            takenBy +
+            '" 与 "' +
+            by +
+            '"）；删掉或改名其中一个',
         );
       }
       occupied.set(slot, by);
@@ -229,7 +235,15 @@ export function openApiDocumentOf(
       const takenBy = webhooksOccupied.get(slot);
       if (takenBy !== undefined && takenBy !== by) {
         throw new Error(
-          'openapi: webhook "' + webhook.name + '"（' + webhook.method + '）被声明了两次（"' + takenBy + '" 与 "' + by + '"）',
+          'openapi: webhook "' +
+            webhook.name +
+            '"（' +
+            webhook.method +
+            '）被声明了两次（"' +
+            takenBy +
+            '" 与 "' +
+            by +
+            '"）',
         );
       }
       webhooksOccupied.set(slot, by);
@@ -272,7 +286,8 @@ interface OperationParts {
 
 function routeOperationOf(route: ApiRouteMeta, schemas: SchemaTable): OpenApiOperation {
   const parameters = route.params.map((param) => parameterOf(param, schemas));
-  const requestBody = route.request === undefined ? undefined : requestBodyOf(route.request, schemas);
+  const requestBody =
+    route.request === undefined ? undefined : requestBodyOf(route.request, schemas);
   const callbacks = callbacksOf(route, schemas);
   return {
     operationId: route.operationId,
@@ -294,7 +309,8 @@ function bareOperationOf(
   parts: OperationParts,
   schemas: SchemaTable,
 ): OpenApiOperation {
-  const requestBody = parts.request === undefined ? undefined : requestBodyOf(parts.request, schemas);
+  const requestBody =
+    parts.request === undefined ? undefined : requestBodyOf(parts.request, schemas);
   return {
     operationId,
     ...(parts.summary === undefined ? {} : { summary: parts.summary }),
@@ -382,7 +398,9 @@ function responseOf(body: ApiBodyMeta, status: number, schemas: SchemaTable): Op
   return {
     description: body.description ?? statusPhraseOf(status),
     ...(headers === undefined ? {} : { headers }),
-    ...(body.kind === "empty" ? {} : { content: { [body.contentType]: mediaTypeOf(body, schemas) } }),
+    ...(body.kind === "empty"
+      ? {}
+      : { content: { [body.contentType]: mediaTypeOf(body, schemas) } }),
   };
 }
 
@@ -450,7 +468,7 @@ function hoist(value: unknown, schemas: SchemaTable): unknown {
 function hoistDefs(defs: unknown, schemas: SchemaTable): void {
   const record = recordOf(defs, "schema 的 $defs");
   for (const [name, definition] of Object.entries(record)) {
-    defineOnce(schemas, name, recordOf(hoist(definition, schemas), "schema \"" + name + "\""));
+    defineOnce(schemas, name, recordOf(hoist(definition, schemas), 'schema "' + name + '"'));
   }
 }
 
@@ -469,21 +487,24 @@ function defineOnce(schemas: SchemaTable, name: string, definition: JsonSchema):
   }
   if (canonicalOf(existing) !== canonicalOf(definition)) {
     throw new Error(
-      'openapi: 有两个内容不同的 schema 都叫 "' + name + '"；它们会被提升到同一个 components.schemas 键，改掉其中一个的 id',
+      'openapi: 有两个内容不同的 schema 都叫 "' +
+        name +
+        '"；它们会被提升到同一个 components.schemas 键，改掉其中一个的 id',
     );
   }
 }
 
 /** 键序无关的规范化文本（比「同名 schema 的内容是不是同一份」）。 */
 function canonicalOf(value: unknown): string {
-  if (Array.isArray(value)) return "[" + value.map((entry: unknown) => canonicalOf(entry)).join(",") + "]";
+  if (Array.isArray(value))
+    return "[" + value.map((entry: unknown) => canonicalOf(entry)).join(",") + "]";
   if (!isRecord(value)) return JSON.stringify(value) ?? "undefined";
-  const entries = Object.entries(value).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  const entries = Object.entries(value).sort(([left], [right]) =>
+    left < right ? -1 : left > right ? 1 : 0,
+  );
   return (
     "{" +
-    entries
-      .map(([key, entry]) => JSON.stringify(key) + ":" + canonicalOf(entry))
-      .join(",") +
+    entries.map(([key, entry]) => JSON.stringify(key) + ":" + canonicalOf(entry)).join(",") +
     "}"
   );
 }

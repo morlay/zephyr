@@ -18,7 +18,12 @@ import {
 } from "@morlay/session-rdb/contract";
 import { inject, Injectable, type Context, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { ApiRouter, StatusError, ok, type ApiResult } from "@morlay/zephyr-app/api";
-import { failureCodeOf, parseUsageRange, resolveUsageSince, throwIfCancelled } from "@morlay/session-rdb";
+import {
+  failureCodeOf,
+  parseUsageRange,
+  resolveUsageSince,
+  throwIfCancelled,
+} from "@morlay/session-rdb";
 import { MAX_IMPORT_ZIP_BYTES } from "@morlay/session-rdb";
 import {
   BetterSessionEndpoint,
@@ -164,8 +169,7 @@ export class BetterSessionEndpointDefault
 
   override async listSessions(params: SessionRowsRequest): Promise<ApiResult<SessionRowsValue>> {
     return await wired(async () => {
-      const page =
-        Number.isSafeInteger(params.page) && (params.page ?? 0) > 0 ? params.page! : 1;
+      const page = Number.isSafeInteger(params.page) && (params.page ?? 0) > 0 ? params.page! : 1;
       if (page > MAX_PAGE) {
         throw new SessionStoreError(
           "SESSION_ROWS_INVALID_PAGE",
@@ -199,7 +203,9 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async deleteSession(params: { sessionId: string }): Promise<ApiResult<SessionDeleteValue>> {
+  override async deleteSession(params: {
+    sessionId: string;
+  }): Promise<ApiResult<SessionDeleteValue>> {
     return await wired(async () => {
       // 三条拒绝理由的码原样带到 wire 上（客户端按它分派，不解析文案）。
       await asRdbStore(this.persistence).deleteSession(params.sessionId);
@@ -217,9 +223,9 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async createSessionImport(
-    params: { body: SessionImportRequest },
-  ): Promise<ApiResult<SessionImportValue>> {
+  override async createSessionImport(params: {
+    body: SessionImportRequest;
+  }): Promise<ApiResult<SessionImportValue>> {
     return await wired(async () => {
       const request = params.body;
       const job = this.jobs.begin(request.jobId);
@@ -251,9 +257,9 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async createSessionImportsBatch(
-    params: { body: SessionImportManyRequest },
-  ): Promise<ApiResult<SessionImportManyValue>> {
+  override async createSessionImportsBatch(params: {
+    body: SessionImportManyRequest;
+  }): Promise<ApiResult<SessionImportManyValue>> {
     return await wired(async () => {
       const request = params.body;
       const job = this.jobs.begin(request.jobId);
@@ -268,25 +274,22 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async exportSession(
-    params: { sessionId: string },
-  ): Promise<ApiResult<SessionExportValue>> {
+  override async exportSession(params: {
+    sessionId: string;
+  }): Promise<ApiResult<SessionExportValue>> {
     return await wired(async () => {
       const raw = await asRdbStore(this.persistence).readRaw(params.sessionId);
       if (raw === undefined) {
-        throw new SessionStoreError(
-          "SESSION_NOT_FOUND",
-          `session "${params.sessionId}" not found`,
-        );
+        throw new SessionStoreError("SESSION_NOT_FOUND", `session "${params.sessionId}" not found`);
       }
       const zip = await zipSingleFile(raw.filename, raw.content);
       return ok({ filename: `${params.sessionId}.zip`, zip: toBase64(zip) });
     });
   }
 
-  override async exportSessions(
-    params: { body: { readonly sessionIds: readonly string[] } },
-  ): Promise<ApiResult<SessionExportManyValue>> {
+  override async exportSessions(params: {
+    body: { readonly sessionIds: readonly string[] };
+  }): Promise<ApiResult<SessionExportManyValue>> {
     return await wired(async () => {
       // 逐条结算：存储面已经按条折好结果，这里只把每条的内容打成一份单文件 zip。
       const result = await asRdbStore(this.persistence).exportMany([...params.body.sessionIds]);
@@ -314,9 +317,9 @@ export class BetterSessionEndpointDefault
 
   // 维护作业（整理 / 压缩）：**异步**，提交即返回 jobId（6 GB 库上十几分钟，同步等它等于把页面卡死），
   // 进度与报告由 `GET /maintenance-jobs/{jobId}` 轮询。同一个库同一时刻只有一个整理（重复提交拿回同一个 jobId）。
-  override async createMaintenanceJob(
-    params: { body: MaintenanceJobRequest },
-  ): Promise<ApiResult<SessionOrganizeValue>> {
+  override async createMaintenanceJob(params: {
+    body: MaintenanceJobRequest;
+  }): Promise<ApiResult<SessionOrganizeValue>> {
     return await wired(async () => {
       const request = params.body;
       const jobId = this.organizeJobs.begin(request.jobId ?? nextJobId());
@@ -336,9 +339,9 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async getMaintenanceJob(
-    params: { jobId: string },
-  ): Promise<ApiResult<SessionOrganizeStatusValue>> {
+  override async getMaintenanceJob(params: {
+    jobId: string;
+  }): Promise<ApiResult<SessionOrganizeStatusValue>> {
     return await wired(async () => {
       const status = this.organizeJobs.status(params.jobId);
       if (status === undefined) {
@@ -352,9 +355,7 @@ export class BetterSessionEndpointDefault
     return await wired(async () => ok({ cancelled: this.jobs.cancel(params.jobId) }));
   }
 
-  override async getLibraryStatus(): Promise<
-    ApiResult<SessionLibraryStatusValue>
-  > {
+  override async getLibraryStatus(): Promise<ApiResult<SessionLibraryStatusValue>> {
     // 计数与阈值都在能力面上算（端点只转发）——面边界不允许 server 直穿 data。
     return await wired(async () => ok(await asRdbStore(this.persistence).libraryStatus()));
   }
@@ -367,9 +368,10 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async repairSession(
-    params: { sessionId: string; body: SessionRepairBody },
-  ): Promise<ApiResult<SessionRepairValue>> {
+  override async repairSession(params: {
+    sessionId: string;
+    body: SessionRepairBody;
+  }): Promise<ApiResult<SessionRepairValue>> {
     return await wired(async () => {
       // 三个修法各自带码：删除走既有守卫（未归档 / 运行中），定位类错误由存储面给。
       return ok(
@@ -403,9 +405,10 @@ export class BetterSessionEndpointDefault
     });
   }
 
-  override async rewindSession(
-    params: { sessionId: string; body: SessionRewindBody },
-  ): Promise<ApiResult<SessionRewindValue>> {
+  override async rewindSession(params: {
+    sessionId: string;
+    body: SessionRewindBody;
+  }): Promise<ApiResult<SessionRewindValue>> {
     return await wired(async () => {
       const target = targetOf(params.body);
       await this.stopAgent(params.sessionId);
@@ -427,10 +430,7 @@ export class BetterSessionEndpointDefault
   }
 
   // 整理作业的后台跑：阶段回报进作业表，报告 / 失败码也落在那里。
-  private async runOrganize(
-    jobId: string,
-    request: MaintenanceJobRequest,
-  ): Promise<void> {
+  private async runOrganize(jobId: string, request: MaintenanceJobRequest): Promise<void> {
     const job = this.jobs.begin(jobId);
     try {
       // 取消点在**停 agent 之前**：取消整理不该留下「被我们停掉的那几个 turn」。

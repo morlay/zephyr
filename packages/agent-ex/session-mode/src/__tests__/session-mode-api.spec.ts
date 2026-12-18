@@ -11,7 +11,10 @@ import {
   provideWeb,
   WebServer,
 } from "@morlay/zephyr-app/testing";
-import { SessionModeActiveStateSchema, SessionModeRosterSchema } from "@morlay/session-mode/contract";
+import {
+  SessionModeActiveStateSchema,
+  SessionModeRosterSchema,
+} from "@morlay/session-mode/contract";
 import type { ModeConfig } from "@morlay/session-mode/contract";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
@@ -23,7 +26,9 @@ import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
 const FailureSchema = z.object({
   code: z.number(),
   msg: z.string(),
-  errors: z.array(z.object({ code: z.string(), message: z.string(), description: z.string().optional() })),
+  errors: z.array(
+    z.object({ code: z.string(), message: z.string(), description: z.string().optional() }),
+  ),
 });
 
 const BASE = "/api/session-mode/v1";
@@ -114,7 +119,9 @@ describe("session-mode 的 REST 面", { timeout: 60_000 }, () => {
     const host = await boot();
     const response = await call(host, "/catalog");
     expect(response.status).toBe(200);
-    const catalog = z.object({ tools: z.array(z.string()), skills: z.array(z.string()) }).parse(await response.json());
+    const catalog = z
+      .object({ tools: z.array(z.string()), skills: z.array(z.string()) })
+      .parse(await response.json());
     expect(Array.isArray(catalog.tools)).toBe(true);
     expect(Array.isArray(catalog.skills)).toBe(true);
   });
@@ -131,12 +138,16 @@ describe("session-mode 的 REST 面", { timeout: 60_000 }, () => {
     expect(state.editable).toBe(true);
 
     // 字段级覆盖：`instructions: false`，再 `null` 清回去。
-    const patched = await write(host, `/sessions/${id}/mode/overrides`, "PATCH", { instructions: false });
+    const patched = await write(host, `/sessions/${id}/mode/overrides`, "PATCH", {
+      instructions: false,
+    });
     expect(patched.status).toBe(200);
     const afterPatch = SessionModeActiveStateSchema.parse(await patched.json());
     expect(afterPatch.config.instructions).toBe(false);
     expect(afterPatch.overriddenFields).toEqual(["instructions"]);
-    const cleared = await write(host, `/sessions/${id}/mode/overrides`, "PATCH", { instructions: null });
+    const cleared = await write(host, `/sessions/${id}/mode/overrides`, "PATCH", {
+      instructions: null,
+    });
     expect(cleared.status).toBe(200);
     expect(SessionModeActiveStateSchema.parse(await cleared.json()).overriddenFields).toEqual([]);
 
@@ -203,10 +214,15 @@ describe("session-mode 的 REST 面", { timeout: 60_000 }, () => {
     // 不合法 code → 400。
     const invalid = await write(host, "/modes", "POST", { sessionId: id, code: "bad code!" });
     expect(invalid.status).toBe(400);
-    expect(await failureOf(invalid)).toMatchObject({ code: 400, errors: [{ code: "BAD_REQUEST" }] });
+    expect(await failureOf(invalid)).toMatchObject({
+      code: 400,
+      errors: [{ code: "BAD_REQUEST" }],
+    });
 
     // 切到新模式再删它：会话回落到部署默认 `coding`。
-    expect((await write(host, `/sessions/${id}/mode`, "PUT", { mode: "custom-a" })).status).toBe(200);
+    expect((await write(host, `/sessions/${id}/mode`, "PUT", { mode: "custom-a" })).status).toBe(
+      200,
+    );
     const removed = await call(host, `/modes/custom-a?sessionId=${id}`, { method: "DELETE" });
     expect(removed.status).toBe(200);
     expect(await removed.json()).toEqual({ mode: "coding" });
@@ -220,10 +236,18 @@ describe("session-mode 的 REST 面", { timeout: 60_000 }, () => {
     });
     const unknown = await call(host, `/modes/no-such-mode?sessionId=${id}`, { method: "DELETE" });
     expect(unknown.status).toBe(404);
-    expect(await failureOf(unknown)).toMatchObject({ code: 404, errors: [{ code: "MODE_NOT_FOUND" }] });
-    const noSession = await call(host, "/modes/coding?sessionId=no-such-session", { method: "DELETE" });
+    expect(await failureOf(unknown)).toMatchObject({
+      code: 404,
+      errors: [{ code: "MODE_NOT_FOUND" }],
+    });
+    const noSession = await call(host, "/modes/coding?sessionId=no-such-session", {
+      method: "DELETE",
+    });
     expect(noSession.status).toBe(404);
-    expect(await failureOf(noSession)).toMatchObject({ code: 404, errors: [{ code: "SESSION_NOT_FOUND" }] });
+    expect(await failureOf(noSession)).toMatchObject({
+      code: 404,
+      errors: [{ code: "SESSION_NOT_FOUND" }],
+    });
   });
 
   test("写默认：PUT .../defaults 与 POST .../defaults 都 200 生效态", async () => {

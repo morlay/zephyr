@@ -12,9 +12,7 @@ const SECTIONS = [
 
 describe("tools:sdk 是常量骨架", () => {
   test("工具集变了，重新装配出来的正文逐字节相同", () => {
-    const first = ptcSections(SECTIONS, [
-      { name: "read", guidance: { section: "tool:read" } },
-    ]);
+    const first = ptcSections(SECTIONS, [{ name: "read", guidance: { section: "tool:read" } }]);
     const second = ptcSections(SECTIONS, [
       { name: "read", guidance: { section: "tool:read" } },
       { name: "subagent", guidance: { section: "tool:subagent" } },

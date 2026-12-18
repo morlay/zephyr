@@ -28,7 +28,9 @@ async function boot(root: string): Promise<App> {
   const app = await bootstrapApplication({
     providers: [
       // hub + 这一行（root 换成本用例的临时目录）：后端是可选集成行，装配面自己拼进清单。
-      ...provide([StorageDefault, StorageJsonDefault])(configure(StorageJsonDefault, { root: root })),
+      ...provide([StorageDefault, StorageJsonDefault])(
+        configure(StorageJsonDefault, { root: root }),
+      ),
     ],
     timeoutMs: 10_000,
   });

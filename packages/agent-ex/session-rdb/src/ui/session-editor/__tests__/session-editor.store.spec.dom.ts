@@ -56,11 +56,16 @@ function fakeSessionEdit(
       await options.gate;
       if (options.failWith !== undefined) {
         // `apiClient` 非 2xx 抛 `ResponseError`：域码在错误链第一条（与宿主同一份统一错误体）。
-        throw new ResponseError(422, "Unprocessable Content", {}, {
-          code: 422,
-          msg: "截断被拒",
-          errors: [{ code: options.failWith, message: "截断被拒" }],
-        });
+        throw new ResponseError(
+          422,
+          "Unprocessable Content",
+          {},
+          {
+            code: 422,
+            msg: "截断被拒",
+            errors: [{ code: options.failWith, message: "截断被拒" }],
+          },
+        );
       }
       // 宿主交回被撤回那条消息：编辑用它回填、重试用它重放（动作只带消息身份，内容由宿主给）。
       return {

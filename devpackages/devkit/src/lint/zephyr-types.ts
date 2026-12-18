@@ -82,7 +82,7 @@ export default {
                 "上游加 / 删成员时它不会红，读的人还以为成员住在它声明的地方。\n" +
                 "  自己需要的形状在本文件显式声明（`type X = …` / 局部 `interface`），别合并进别人的接口；" +
                 "要贴着上游的面写就用双向守卫（`AssertCovered<上游面, 契约>`）。\n" +
-                "  唯一例外是通配模块声明（`declare module \"*.css\"` 这类）：那声明的是一类文件的形状。" +
+                '  唯一例外是通配模块声明（`declare module "*.css"` 这类）：那声明的是一类文件的形状。' +
                 "（判据：`.agents/standards/TYPES_AND_TOKENS.md` 的「类型」）",
             });
           },

@@ -13,7 +13,8 @@ import { LayoutDefault } from "@morlay/zephyr-ui/ui";
 import {
   ClientConnectionDefault,
   ConfigFormsInMemory,
-  provideClientChain } from "@morlay/zephyr-app/ui";
+  provideClientChain,
+} from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished } from "vitest";
@@ -55,10 +56,13 @@ async function boot(withRow: boolean): Promise<Slots> {
         provide: UiConversation,
         useFactory: () => ({
           userText: { register: () => () => {} },
-          interactions: { register: () => () => {} } }) },
+          interactions: { register: () => () => {} },
+        }),
+      },
       ...(withRow ? [MessageQuotesSlot] : []),
     ],
-    timeoutMs: 10_000 });
+    timeoutMs: 10_000,
+  });
   onTestFinished(() => app.dispose().catch(() => {}));
   const slots = app.get(Slots);
   // 两处位置的形状照抄声明方（`ui-chat` 的 chat 视图 children / `ui-conversation` 的 user.text.node）。
@@ -67,7 +71,9 @@ async function boot(withRow: boolean): Promise<Slots> {
       name: "root",
       children: {
         "conversation.chat.text-interaction": { kind: "keyed", scope: "session" },
-        "conversation.user.text.node": { kind: "keyed", scope: "session", inline: true } } },
+        "conversation.user.text.node": { kind: "keyed", scope: "session", inline: true },
+      },
+    },
     probeRoot,
   );
   return slots;
@@ -87,7 +93,8 @@ function probeRoot(
     trigger: "selection",
     dismiss: () => {},
     readText: () => null,
-    clearSelection: () => {} });
+    clearSelection: () => {},
+  });
 }
 
 /**

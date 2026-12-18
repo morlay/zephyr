@@ -20,7 +20,8 @@ import { SettingsEndpoint } from "../endpoint/settings.endpoint.ts";
  */
 async function upstreamDescriptors(): Promise<readonly Record<string, unknown>[]> {
   const loaded: unknown = await remoteGroupBindingOf(SettingsEndpoint)?.loadTypertRemote?.();
-  const contribution = isRecord(loaded) && loaded["default"] !== undefined ? loaded["default"] : loaded;
+  const contribution =
+    isRecord(loaded) && loaded["default"] !== undefined ? loaded["default"] : loaded;
   const descriptors = isRecord(contribution) ? contribution["descriptors"] : undefined;
   if (!Array.isArray(descriptors)) {
     throw new Error("SettingsEndpoint.loadTypertRemote 的产物不是 { descriptors: [...] }");
@@ -62,9 +63,7 @@ describe("settings 组的方法名", () => {
     expect(methods).not.toContain("set");
     expect(methods).not.toContain("unset");
     // 反向核对：这两个名字确实在 descriptor 的**别的** namespace 里。
-    const others = (
-      await upstreamDescriptors()
-    )
+    const others = (await upstreamDescriptors())
       .filter((descriptor) => descriptor["namespace"] !== "settings")
       .map((descriptor) => descriptor["method"]);
     expect(others).toContain("set");

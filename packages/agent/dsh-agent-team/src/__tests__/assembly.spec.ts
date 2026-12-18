@@ -39,7 +39,9 @@ function providers(): ProviderList {
     ...provideSandbox(
       configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: cwd }),
     ),
-    ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: cwd })),
+    ...provide([WorkingDirectoryDefault])(
+      configure(WorkingDirectoryDefault, { defaultDirectory: cwd }),
+    ),
     RemoteHandlersDefault,
     // 子代理那几行由 loop 的整入口给（provideSubagent 是它的内部细分行，不再转出）。
     ...provideAgentLoop(),

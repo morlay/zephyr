@@ -16,7 +16,9 @@ describe("图标渲染层", () => {
     expect(svg?.getAttribute("width")).toBe("20");
     expect(svg?.getAttribute("height")).toBe("20");
     expect(svg?.getAttribute("aria-hidden")).toBe("true");
-    expect(svg?.querySelector("use")?.getAttribute("href")).toBe("#dsw-icon-archive-outline-regular");
+    expect(svg?.querySelector("use")?.getAttribute("href")).toBe(
+      "#dsw-icon-archive-outline-regular",
+    );
   });
 
   test("size 覆盖默认尺寸；className 落在 svg 上", () => {

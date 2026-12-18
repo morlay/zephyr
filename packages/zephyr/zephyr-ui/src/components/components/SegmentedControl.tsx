@@ -59,7 +59,8 @@ export function SegmentedControl<Value extends string>({
   // 上游的指示器按这两个变量算位置（段数与选中下标）：`@ui-sdk/react` 那套按量出来的像素变量走，
   // 这里把上游那条算式要的两个数喂给它——样式就能整份用上游的。
   const selected = options.findIndex((option) => option.value === value);
-  const indicatorVars: CSSProperties & Record<"--dsh-segment-count" | "--dsh-segment-index", string> = {
+  const indicatorVars: CSSProperties &
+    Record<"--dsh-segment-count" | "--dsh-segment-index", string> = {
     "--dsh-segment-count": String(options.length),
     "--dsh-segment-index": String(selected),
   };

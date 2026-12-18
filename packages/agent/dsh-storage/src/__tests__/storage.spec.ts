@@ -21,7 +21,14 @@ import {
   DomainFacility as DomainFacilityImpl,
 } from "@deepseek-ai/dsh-storage-domain";
 import * as StorageJsonPlugin from "@deepseek-ai/dsh-storage-json";
-import { configure, provide, bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
+import {
+  configure,
+  provide,
+  bootstrapApplication,
+  inject,
+  Injectable,
+  type Context,
+} from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";

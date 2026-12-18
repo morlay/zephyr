@@ -90,18 +90,22 @@ function toolNamesOf(app: App): readonly string[] {
 }
 
 describe("终端的宿主半", () => {
-  test("装得起来：注册表在、面板行注册了后端、工具行与面板行的工具都在", { timeout: 120_000 }, async () => {
-    const { app } = await boot();
-    // 注册表行发布的是上游自己的服务名 `terminals`，面板行与工具行都注它：缺它两行装配期就点名。
-    const terminals = app.get(Terminals);
-    expect(terminals).toBeDefined();
-    // 面板行的产物：后端注册（`registerBackend`）。没有一个后端，注册表就是一个永远开不出终端的空壳。
-    expect(terminals.listBackends().length, "面板行没把侧栏终端后端挂上来").toBeGreaterThan(0);
-    // 工具行的六个 PTY 工具 + 面板行的两个用户终端只读工具：缺一个就是模型少一件能力。
-    expect(toolNamesOf(app)).toEqual(
-      expect.arrayContaining([...PTY_TOOLS, ...USER_TERMINAL_TOOLS]),
-    );
-  });
+  test(
+    "装得起来：注册表在、面板行注册了后端、工具行与面板行的工具都在",
+    { timeout: 120_000 },
+    async () => {
+      const { app } = await boot();
+      // 注册表行发布的是上游自己的服务名 `terminals`，面板行与工具行都注它：缺它两行装配期就点名。
+      const terminals = app.get(Terminals);
+      expect(terminals).toBeDefined();
+      // 面板行的产物：后端注册（`registerBackend`）。没有一个后端，注册表就是一个永远开不出终端的空壳。
+      expect(terminals.listBackends().length, "面板行没把侧栏终端后端挂上来").toBeGreaterThan(0);
+      // 工具行的六个 PTY 工具 + 面板行的两个用户终端只读工具：缺一个就是模型少一件能力。
+      expect(toolNamesOf(app)).toEqual(
+        expect.arrayContaining([...PTY_TOOLS, ...USER_TERMINAL_TOOLS]),
+      );
+    },
+  );
 
   test(
     "卸载干净：第一次 dispose 撤销了注册，第二次装起来后端与工具仍在",

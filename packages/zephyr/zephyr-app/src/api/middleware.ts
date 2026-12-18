@@ -54,5 +54,10 @@ function nameOf(token: Function): string {
 }
 
 function isMiddlewareMeta(value: unknown): value is ApiMiddlewareMeta {
-  return typeof value === "object" && value !== null && Array.isArray(Reflect.get(value, "input")) && Array.isArray(Reflect.get(value, "errors"));
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray(Reflect.get(value, "input")) &&
+    Array.isArray(Reflect.get(value, "errors"))
+  );
 }

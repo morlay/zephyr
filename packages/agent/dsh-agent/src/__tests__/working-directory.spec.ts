@@ -46,7 +46,14 @@ import { sessionDataBindingOf } from "@morlay/dsh-session";
 import { SessionData, Sessions } from "@morlay/dsh-session/contract";
 import { WorkingDirectory } from "../contract/index.ts";
 import { WorkingDirectoryDefault } from "../index.ts";
-import { provide, bootstrapApplication, Injectable, type App, type Context, configure } from "@morlay/zephyr";
+import {
+  provide,
+  bootstrapApplication,
+  Injectable,
+  type App,
+  type Context,
+  configure,
+} from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -71,7 +78,9 @@ async function boot(): Promise<{ app: App; root: string }> {
 
       LocalFs,
       SystemPromptDefault,
-      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(
+        configure(WorkingDirectoryDefault, { defaultDirectory: root }),
+      ),
     ],
     timeoutMs: 10_000,
   });

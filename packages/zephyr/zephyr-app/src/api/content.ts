@@ -56,7 +56,10 @@ export function isOutputFull(output: OutputDecl): output is OutputFull {
  */
 export function HeaderDecl(
   schema: z.ZodType,
-  options: { readonly description?: string | undefined; readonly deprecated?: boolean | undefined } = {},
+  options: {
+    readonly description?: string | undefined;
+    readonly deprecated?: boolean | undefined;
+  } = {},
 ): ApiHeaderMeta {
   return {
     schema,
@@ -82,7 +85,10 @@ export const Content = {
     return bodyDecl("text", resolved.contentType ?? "text/plain", z.string(), resolved);
   },
   /** 任意二进制（`Uint8Array`）。 */
-  Bytes: (contentType: string, options?: ContentOptionsInput): BodyDecl<"bytes", typeof bytesSchema> => {
+  Bytes: (
+    contentType: string,
+    options?: ContentOptionsInput,
+  ): BodyDecl<"bytes", typeof bytesSchema> => {
     const resolved = optionsOf(options);
     return bodyDecl("bytes", resolved.contentType ?? contentType, bytesSchema, resolved);
   },

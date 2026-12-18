@@ -44,11 +44,7 @@ function slotMapOf(key: string): string {
 }
 
 /** 一个位置的 owner 出处（渲染用例的输入）。 */
-function declarationOf(
-  upstream: string,
-  file: string,
-  fromClient: boolean,
-): OwnerDeclaration {
+function declarationOf(upstream: string, file: string, fromClient: boolean): OwnerDeclaration {
   return { upstream, file, fromClient };
 }
 
@@ -135,7 +131,9 @@ describe("位置事实读取：键 / kind / scope / owner", () => {
     expect(facts.find((fact) => fact.key === "sidebar.toggle.badge")?.ownerType).toBeUndefined();
     expect(facts.find((fact) => fact.key === "contextMenu.icon")?.ownerType).toBeUndefined();
     // 内联类型原样记下来（渲染时写进泛型实参），引用的具名类型另记。
-    expect(facts.find((fact) => fact.key === "contextMenu.icon")?.ownerInline).toBe("{ icon: string }");
+    expect(facts.find((fact) => fact.key === "contextMenu.icon")?.ownerInline).toBe(
+      "{ icon: string }",
+    );
   });
 });
 
@@ -320,7 +318,9 @@ describe("owner 出处解析：哪个包、哪个文件、`/client` 转不转出
           "}",
         ].join("\n"),
         // owner 声明在**另一个包**（ui-primitives），且它的 `/client` 有转出。
-        "packages/client/ui-primitives/package.json": packageJsonOf("@deepseek-ai/dsh-client-ui-primitives"),
+        "packages/client/ui-primitives/package.json": packageJsonOf(
+          "@deepseek-ai/dsh-client-ui-primitives",
+        ),
         "packages/client/ui-primitives/src/client/index.ts": [
           "export type { MarkdownDelegateFenceInfo } from './markdown/MarkdownDelegate.tsx'",
         ].join("\n"),
@@ -376,8 +376,11 @@ describe("owner 出处解析：哪个包、哪个文件、`/client` 转不转出
           "  }",
           "}",
         ].join("\n"),
-        "packages/session/message-quotes/package.json": packageJsonOf("@deepseek-ai/dsh-message-quotes"),
-        "packages/session/message-quotes/src/client/index.ts": "export type {} from './QuoteSelection.tsx'\n",
+        "packages/session/message-quotes/package.json": packageJsonOf(
+          "@deepseek-ai/dsh-message-quotes",
+        ),
+        "packages/session/message-quotes/src/client/index.ts":
+          "export type {} from './QuoteSelection.tsx'\n",
         "packages/session/message-quotes/src/client/QuoteSelection.tsx": [
           "export interface SelectionActionOwnerProps { readonly text: string }",
         ].join("\n"),
@@ -400,8 +403,11 @@ describe("owner 出处解析：哪个包、哪个文件、`/client` 转不转出
   test("解析不到（泛型 / 内联 / 上游没有声明）→ 记 undefined，不写 import", async () => {
     await withUpstream(
       {
-        "packages/client/ui-sidebar/package.json": packageJsonOf("@deepseek-ai/dsh-client-ui-sidebar"),
-        "packages/client/ui-sidebar/src/client/index.ts": "export type {} from './contract/slots.ts'\n",
+        "packages/client/ui-sidebar/package.json": packageJsonOf(
+          "@deepseek-ai/dsh-client-ui-sidebar",
+        ),
+        "packages/client/ui-sidebar/src/client/index.ts":
+          "export type {} from './contract/slots.ts'\n",
         "packages/client/ui-sidebar/src/client/contract/slots.ts": [
           'declare module "@deepseek-ai/dsh-client-ui-slots/client" {',
           "  interface SlotMap {",
@@ -418,8 +424,16 @@ describe("owner 出处解析：哪个包、哪个文件、`/client` 转不转出
         const packages = { "@deepseek-ai/dsh-client-ui-sidebar": "packages/client/ui-sidebar" };
         const [sidebarPackage] = await readSlotFacts(upstreamRoot, packages, packages);
         const facts = sidebarPackage?.slots ?? [];
-        expect(facts.map((slot) => slot.ownerType)).toEqual([undefined, undefined, "MissingOwnerProps"]);
-        expect(facts.map((slot) => slot.ownerDeclaration)).toEqual([undefined, undefined, undefined]);
+        expect(facts.map((slot) => slot.ownerType)).toEqual([
+          undefined,
+          undefined,
+          "MissingOwnerProps",
+        ]);
+        expect(facts.map((slot) => slot.ownerDeclaration)).toEqual([
+          undefined,
+          undefined,
+          undefined,
+        ]);
         const text = renderSlotDefinitions({
           upstream: "@deepseek-ai/dsh-client-ui-sidebar",
           owner: "@morlay/dsh-conversation",

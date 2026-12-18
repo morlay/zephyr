@@ -129,7 +129,9 @@ function declaredOf(files: Record<string, string>): Record<string, string> {
     }
   }
   return Object.fromEntries(
-    [...names].sort().map((name) => [name, name.startsWith("@morlay/") ? "workspace:^" : "catalog:"]),
+    [...names]
+      .sort()
+      .map((name) => [name, name.startsWith("@morlay/") ? "workspace:^" : "catalog:"]),
   );
 }
 

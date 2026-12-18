@@ -17,7 +17,13 @@ import {
 } from "@morlay/dsh-agent";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { providePtc } from "@morlay/dsh-ptc";
-import { provideSandbox, SandboxPolicyDefault, ToolBash, ToolFs, ToolFsSearch } from "@morlay/dsh-sandbox";
+import {
+  provideSandbox,
+  SandboxPolicyDefault,
+  ToolBash,
+  ToolFs,
+  ToolFsSearch,
+} from "@morlay/dsh-sandbox";
 import { SessionDataDefault } from "@morlay/dsh-session";
 import { provideSessionProjection } from "@morlay/dsh-session/server";
 import { Subprocess } from "@morlay/dsh-subprocess/contract";

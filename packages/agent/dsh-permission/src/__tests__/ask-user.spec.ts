@@ -52,9 +52,9 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       ),
       ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-            ...providePermission(),
+      ...providePermission(),
       // 被考察的那一行：模型面向的 `ask_user_question`。
-          ],
+    ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。
@@ -87,8 +87,8 @@ async function bootWithGateway(appEnv: AppEnvFixture): Promise<App> {
       ),
       ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-            ...providePermission(),
-          ],
+      ...providePermission(),
+    ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。

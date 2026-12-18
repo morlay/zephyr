@@ -79,19 +79,16 @@ describe("手写冲突闸：按面判", () => {
   });
 
   test("位置定义面：zephyr-ui 的 `src/client/slots/definitions` 同样按传入目录判", async () => {
-    await withHandwritten(
-      { "client/slots/definitions": ["orphan.slots.ts"] },
-      async (root) => {
-        expect(
-          await handwrittenConflicts(
-            root,
-            LAYER,
-            ["probe.slots.ts"],
-            "slots",
-            "src/client/slots/definitions",
-          ),
-        ).toEqual(["orphan.slots.ts"]);
-      },
-    );
+    await withHandwritten({ "client/slots/definitions": ["orphan.slots.ts"] }, async (root) => {
+      expect(
+        await handwrittenConflicts(
+          root,
+          LAYER,
+          ["probe.slots.ts"],
+          "slots",
+          "src/client/slots/definitions",
+        ),
+      ).toEqual(["orphan.slots.ts"]);
+    });
   });
 });

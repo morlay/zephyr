@@ -20,6 +20,8 @@ export function policyOf(workspaceRoot: string): readonly ProviderEntry[] {
     SessionDataDefault,
     // 策略要会话投影：会话级覆盖是它的一部分语义（以前那条语义被替身整个吃掉）。
     ...provideSessionProjection(),
-    ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot })),
+    ...provide([SandboxPolicyDefault])(
+      configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot }),
+    ),
   ];
 }

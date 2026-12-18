@@ -240,7 +240,10 @@ describe("对话管理动作面", () => {
       });
       expect(await face.importZip(file)).toBe("session-imported");
       expect(calls).toHaveLength(1);
-      expect(calls[0]).toMatchObject({ method: "POST", path: "/api/better-session/v1/session-imports" });
+      expect(calls[0]).toMatchObject({
+        method: "POST",
+        path: "/api/better-session/v1/session-imports",
+      });
       const zip = calls[0]?.body?.["zip"];
       expect(typeof zip).toBe("string");
       expect(String(zip)).not.toContain(",");
@@ -297,7 +300,10 @@ describe("对话管理动作面", () => {
         expect(calls.some((call) => call.path.endsWith("/cancel"))).toBe(true);
       });
       const cancel = calls.find((call) => call.path.endsWith("/cancel"));
-      expect(cancel).toMatchObject({ method: "POST", path: "/api/better-session/v1/jobs/" + String(jobId) + "/cancel" });
+      expect(cancel).toMatchObject({
+        method: "POST",
+        path: "/api/better-session/v1/jobs/" + String(jobId) + "/cancel",
+      });
     } finally {
       await dispose();
     }
@@ -460,9 +466,7 @@ describe("对话管理动作面", () => {
     }));
     try {
       const report = await face.loadUsage("week");
-      expect(calls).toMatchObject([
-        { method: "GET", path: "/api/better-session/v1/usage" },
-      ]);
+      expect(calls).toMatchObject([{ method: "GET", path: "/api/better-session/v1/usage" }]);
       expect(Object.fromEntries(calls[0]?.query ?? [])).toEqual({ range: "week" });
       expect(report.totals.totalTokens).toBe(165);
     } finally {
@@ -486,6 +490,7 @@ describe("对话管理动作面", () => {
 function numberQuery(call: FetchCall, name: string): number {
   const raw = call.query.get(name);
   const value = raw === null ? Number.NaN : Number(raw);
-  if (!Number.isInteger(value)) throw new TypeError("[controller spec] 查询串里的 " + name + " 不是整数");
+  if (!Number.isInteger(value))
+    throw new TypeError("[controller spec] 查询串里的 " + name + " 不是整数");
   return value;
 }

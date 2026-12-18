@@ -330,8 +330,22 @@ describe("会话模式面板", () => {
     const value = state({
       catalog: {
         tools: [
-          { id: "read", description: "读文件", group: "base", groupLabel: "base", fallback: "default", override: null },
-          { id: "bash", description: "执行命令", group: "base", groupLabel: "base", fallback: "default", override: null },
+          {
+            id: "read",
+            description: "读文件",
+            group: "base",
+            groupLabel: "base",
+            fallback: "default",
+            override: null,
+          },
+          {
+            id: "bash",
+            description: "执行命令",
+            group: "base",
+            groupLabel: "base",
+            fallback: "default",
+            override: null,
+          },
         ],
         skills: [],
         policies: [],

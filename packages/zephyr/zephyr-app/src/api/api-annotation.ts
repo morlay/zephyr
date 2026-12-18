@@ -65,21 +65,32 @@ type SameValues<Params, Decl extends InputDecls> = {
 
 type OutputContentOf<Out> = Out extends { readonly content: infer C } ? C : Out;
 
-type DeclaredReturn<Out> = OutputContentOf<Out> extends BodyDecl<infer K, infer S>
-  ? K extends "sse"
-    ? S extends z.ZodType
-      ? Promise<ApiResult<AsyncIterable<z.output<S>>>>
-      : never
-    : S extends z.ZodType
-      ? Promise<ApiResult<z.output<S>>>
-      : Promise<ApiResult<void>>
-  : never;
+type DeclaredReturn<Out> =
+  OutputContentOf<Out> extends BodyDecl<infer K, infer S>
+    ? K extends "sse"
+      ? S extends z.ZodType
+        ? Promise<ApiResult<AsyncIterable<z.output<S>>>>
+        : never
+      : S extends z.ZodType
+        ? Promise<ApiResult<z.output<S>>>
+        : Promise<ApiResult<void>>
+    : never;
 
 type OutputGuard<Out, Ret> = [Ret] extends [DeclaredReturn<Out>]
   ? [DeclaredReturn<Out>] extends [Ret]
     ? unknown
-    : { readonly __output_does_not_match_declared_body__: { expected: DeclaredReturn<Out>; returned: Ret } }
-  : { readonly __output_does_not_match_declared_body__: { expected: DeclaredReturn<Out>; returned: Ret } };
+    : {
+        readonly __output_does_not_match_declared_body__: {
+          expected: DeclaredReturn<Out>;
+          returned: Ret;
+        };
+      }
+  : {
+      readonly __output_does_not_match_declared_body__: {
+        expected: DeclaredReturn<Out>;
+        returned: Ret;
+      };
+    };
 
 type RouteGuard<Params, Decl extends InputDecls, Out, Ret> = ExactKeys<Params, Decl> &
   SameValues<Params, Decl> &
@@ -110,11 +121,8 @@ export interface ApiWebhookOptions<B extends BodyDecl | undefined = BodyDecl | u
   readonly errors?: readonly StatusErrorClass[] | undefined;
 }
 
-type CallbackBodyValue<B> = B extends BodyDecl<infer _K, infer S>
-  ? S extends z.ZodType
-    ? z.output<S>
-    : unknown
-  : void;
+type CallbackBodyValue<B> =
+  B extends BodyDecl<infer _K, infer S> ? (S extends z.ZodType ? z.output<S> : unknown) : void;
 
 /** 一个 callback 发送器：`callbacks.onDone(body, { signal? })`。 */
 export type ApiCallbackSender<B> = (
@@ -149,7 +157,9 @@ export interface ApiRouteOptions<
 }
 
 /** `@ApiGroup` 的选项。 */
-export interface ApiGroupOptions<W extends Record<string, ApiWebhookOptions> = Record<string, ApiWebhookOptions>> {
+export interface ApiGroupOptions<
+  W extends Record<string, ApiWebhookOptions> = Record<string, ApiWebhookOptions>,
+> {
   readonly summary?: string | undefined;
   readonly description?: string | undefined;
   readonly info?: ApiInfo | undefined;
@@ -194,11 +204,9 @@ function nameOf(target: Function): string {
  * @param options - 组的文档面、middleware 与 webhooks。
  * @returns 类装饰器。
  */
-export function ApiGroup<W extends Record<string, ApiWebhookOptions> = Record<string, ApiWebhookOptions>>(
-  group: string,
-  version: string,
-  options: ApiGroupOptions<W> = {},
-): ClassDecorator {
+export function ApiGroup<
+  W extends Record<string, ApiWebhookOptions> = Record<string, ApiWebhookOptions>,
+>(group: string, version: string, options: ApiGroupOptions<W> = {}): ClassDecorator {
   const ref: ApiGroupRef = apiGroupRefOf(group, version);
   return (target) => {
     const label = "@ApiGroup " + group + "/" + version + " (" + nameOf(target) + ")";
@@ -274,8 +282,9 @@ export type ApiRouteDecorator<
   propertyKey: string | symbol,
   // 第三参只声明 `value`（不用 `TypedPropertyDescriptor`）：旧式方法装饰器的描述符类型对 `set` 做逆变检查，
   // 而契约方法可以只写一参 `(params)`，两者对不上；`value` 的协变位置让 1 参与 2 参签名都成立。
-  descriptor: { readonly value?: (params: Params, callbacks: CallbackSendersOf<Cb>) => Ret } &
-    RouteGuard<Params, Decl, Out, Ret>,
+  descriptor: {
+    readonly value?: (params: Params, callbacks: CallbackSendersOf<Cb>) => Ret;
+  } & RouteGuard<Params, Decl, Out, Ret>,
 ) => void;
 
 /**
@@ -288,7 +297,7 @@ export function ApiRoute<
   const Out extends OutputDecl = OutputDecl,
   const Cb extends Record<string, ApiCallbackOptions> = {},
 >(route: ApiRouteOptions<Decl, Out, Cb>): ApiRouteDecorator<Decl, Out, Cb> {
-  const label = "@ApiRoute \"" + route.method + " " + route.path + "\"";
+  const label = '@ApiRoute "' + route.method + " " + route.path + '"';
   const compiled = compileRoute(route, label);
   return (target, propertyKey, descriptor) => {
     const member: unknown = descriptor.value ?? Reflect.get(target, propertyKey);
@@ -304,10 +313,11 @@ export function ApiRoute<
   };
 }
 
-function compileRoute<Decl extends InputDecls, Out extends OutputDecl, Cb extends Record<string, ApiCallbackOptions>>(
-  route: ApiRouteOptions<Decl, Out, Cb>,
-  label: string,
-): RouteMark {
+function compileRoute<
+  Decl extends InputDecls,
+  Out extends OutputDecl,
+  Cb extends Record<string, ApiCallbackOptions>,
+>(route: ApiRouteOptions<Decl, Out, Cb>, label: string): RouteMark {
   const params: ApiParamMeta[] = [];
   const ownParamKeys: string[] = [];
   let request: ApiBodyMeta | undefined;
@@ -318,11 +328,12 @@ function compileRoute<Decl extends InputDecls, Out extends OutputDecl, Cb extend
       continue;
     }
     if (key !== "body") {
-      throw new Error(label + ": body 参数的键必须是 \"body\"，拿到 \"" + key + "\"");
+      throw new Error(label + ': body 参数的键必须是 "body"，拿到 "' + key + '"');
     }
     if (decl.kind === "sse") {
       throw new Error(
-        label + ": input.body 不能用 Content.Sse；请求体是单段体，用 Content.Json / Content.Text / Content.Bytes",
+        label +
+          ": input.body 不能用 Content.Sse；请求体是单段体，用 Content.Json / Content.Text / Content.Bytes",
       );
     }
     if (decl.kind === "empty") {
@@ -415,8 +426,8 @@ function requestBodyOf(decl: BodyDecl, label: string): ApiBodyMeta {
 }
 
 function normalizePath(path: string, label: string): string {
-  if (!path.startsWith("/")) throw new Error(label + ": path 必须以 / 开头（拿到 \"" + path + "\"）");
-  if (path.includes("?")) throw new Error(label + ": path 不能带查询串（拿到 \"" + path + "\"）");
+  if (!path.startsWith("/")) throw new Error(label + ': path 必须以 / 开头（拿到 "' + path + '"）');
+  if (path.includes("?")) throw new Error(label + ': path 不能带查询串（拿到 "' + path + '"）');
   return path;
 }
 
@@ -438,11 +449,16 @@ function assertPathParams(label: string, mark: RouteMark): void {
   const variables = templateVariablesOf(mark.path);
   const declared = mark.params.filter((p) => p.location === "path").map((p) => p.name);
   const same =
-    variables.length === declared.length && variables.every((name, index) => name === declared[index]);
+    variables.length === declared.length &&
+    variables.every((name, index) => name === declared[index]);
   if (!same) {
     throw new Error(
       label +
-        ": 路径模板变量 [" + variables.join(", ") + "] 与 Param.Path 的名字 [" + declared.join(", ") + "] 不一致（数量与顺序都要对齐）",
+        ": 路径模板变量 [" +
+        variables.join(", ") +
+        "] 与 Param.Path 的名字 [" +
+        declared.join(", ") +
+        "] 不一致（数量与顺序都要对齐）",
     );
   }
 }
@@ -451,11 +467,13 @@ function assertUniqueParams(label: string, params: readonly ApiParamMeta[]): voi
   const keys = new Set<string>();
   const wire = new Set<string>();
   for (const param of params) {
-    if (keys.has(param.key)) throw new Error(label + ": 参数键 \"" + param.key + "\" 声明了两次");
+    if (keys.has(param.key)) throw new Error(label + ': 参数键 "' + param.key + '" 声明了两次');
     keys.add(param.key);
     const slot = param.location + ":" + param.name;
     if (wire.has(slot)) {
-      throw new Error(label + ": " + param.location + " 位置的参数 \"" + param.name + "\" 声明了两次");
+      throw new Error(
+        label + ": " + param.location + ' 位置的参数 "' + param.name + '" 声明了两次',
+      );
     }
     wire.add(slot);
   }

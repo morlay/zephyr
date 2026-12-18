@@ -61,7 +61,8 @@ async function boot(): Promise<App> {
         ConfigFormsInMemory,
         // 生产入口：`agentTeams` 组的客户端形态 + 上游行。形态行给装载行一个挂载点。
         ...provideAgentTeamUi(),
-      ]) });
+      ]),
+  });
   if (two.client === undefined) throw new Error("client 没装上");
   const slots = two.client.get(Slots);
   // 位置由上游 `ui-model-selection` 声明（`conversation.input.model.options`，list/session）；
@@ -79,7 +80,9 @@ async function boot(): Promise<App> {
       children: {
         "shell.overlay": { kind: "list", scope: "root" },
         "conversation.input.model.options": { kind: "list", scope: "session" },
-        "conversation.session.header.actions.subagent.footer": { kind: "list", scope: "session" } } },
+        "conversation.session.header.actions.subagent.footer": { kind: "list", scope: "session" },
+      },
+    },
     RootShell,
   );
   return two.client;

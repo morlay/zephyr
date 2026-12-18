@@ -23,7 +23,12 @@ export const DIALECT_CAPABILITIES: Record<SandboxDialect, DialectCapabilities> =
   seatbelt: { allowWrite: true, readOnly: true, denyReadWrite: true, subpathPatterns: true },
   bwrap: { allowWrite: true, readOnly: true, denyReadWrite: true, subpathPatterns: false },
   landlock: { allowWrite: true, readOnly: false, denyReadWrite: false, subpathPatterns: false },
-  "windows-acl": { allowWrite: false, readOnly: false, denyReadWrite: false, subpathPatterns: false },
+  "windows-acl": {
+    allowWrite: false,
+    readOnly: false,
+    denyReadWrite: false,
+    subpathPatterns: false,
+  },
 };
 
 /** 当前方言表达不了的条目（调用方据此点名告警——规则不许静默失效）。 */

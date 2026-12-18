@@ -62,7 +62,9 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
 
       { provide: AppEnv, useValue: createTestingAppEnv({ root: root }) },
       SessionPersistenceDefault,
-      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root })),
+      ...provide([SandboxPolicyDefault])(
+        configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
+      ),
       FsSandbox,
       // 真会话存储：会话的 header.cwd 指向这次用例的目录，作用域解析把它当 workspace 根。
       ...provideSessionProjection(),

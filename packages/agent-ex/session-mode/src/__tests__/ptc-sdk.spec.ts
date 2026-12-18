@@ -6,8 +6,10 @@ describe("system 骨架", () => {
   test("只声明 describe_tool，没有组名联合与具体工具", () => {
     expect(PTC_SDK_SKELETON).toContain("declare global {");
     expect(PTC_SDK_SKELETON).toContain("```ts");
-    expect(PTC_SDK_SKELETON).toContain("describe_tool(args: { group?: string }): Promise<{ text?: string }>");
-    expect(PTC_SDK_SKELETON).not.toContain("group?: \"");
+    expect(PTC_SDK_SKELETON).toContain(
+      "describe_tool(args: { group?: string }): Promise<{ text?: string }>",
+    );
+    expect(PTC_SDK_SKELETON).not.toContain('group?: "');
     expect(PTC_SDK_SKELETON).not.toContain("JsonValue");
     expect(PTC_SDK_SKELETON).not.toContain("function read");
   });

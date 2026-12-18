@@ -12,7 +12,10 @@ const ENTRIES: readonly DescribeEntry[] = [
 
 describe("describe_tool 的契约", () => {
   test("描述留空：正文随 describe 结果返回", () => {
-    const definition = describeToolDefinition({ entries: () => ENTRIES, sectionOf: () => undefined });
+    const definition = describeToolDefinition({
+      entries: () => ENTRIES,
+      sectionOf: () => undefined,
+    });
     expect(definition.name).toBe("describe_tool");
     expect(definition.description).toBe("");
     expect(Object.keys(definition.parameters)).toEqual(["group"]);
@@ -21,9 +24,7 @@ describe("describe_tool 的契约", () => {
   });
 
   test("不带 group 给按需组清单（与签名块同源）", () => {
-    expect(describeTools(ENTRIES)).toBe(
-      ["- `fs` — 读文件", "- `subagent` — 子代理"].join("\n"),
-    );
+    expect(describeTools(ENTRIES)).toBe(["- `fs` — 读文件", "- `subagent` — 子代理"].join("\n"));
   });
 
   test("带 group 给该组声明与上游 section 原文", () => {

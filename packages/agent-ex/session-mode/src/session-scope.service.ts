@@ -89,7 +89,10 @@ function onDemandGroupsOf(definitions: readonly ToolDefinition[]): Map<string, s
   const groups = new Map<string, string[]>();
   for (const group of groupsOf(definitions).values()) {
     if (group.demand !== "on-demand") continue;
-    groups.set(groupRef(group.key), group.tools.map((tool) => tool.name));
+    groups.set(
+      groupRef(group.key),
+      group.tools.map((tool) => tool.name),
+    );
   }
   return groups;
 }
@@ -391,9 +394,7 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     const gate = applied.gate;
     return gate === undefined
       ? names
-      : names.filter(
-          (tool) => denialOf(gate, tool, applied.face.groupOf.get(tool)) === undefined,
-        );
+      : names.filter((tool) => denialOf(gate, tool, applied.face.groupOf.get(tool)) === undefined);
   }
 
   catalogOf(agent: Agent): readonly ScopedToolEntry[] {

@@ -46,13 +46,13 @@ async function boot(headless: boolean): Promise<App> {
 }
 
 describe("session-mode 组：一个契约面、一处挂载点", () => {
-  test("契约是 @ApiGroup(\"session-mode\", \"v1\")：十条路由与资源表逐条相等", () => {
+  test('契约是 @ApiGroup("session-mode", "v1")：十条路由与资源表逐条相等', () => {
     expect(isApiContract(SessionModeEndpoint)).toBe(true);
     const meta = apiContractOf(SessionModeEndpoint);
     expect(meta.group).toEqual({ group: "session-mode", version: "v1" });
-    expect(meta.routes.map((route) => `${route.method} ${route.path} ${route.operationId}`)).toEqual([
-      ...ROUTES,
-    ]);
+    expect(
+      meta.routes.map((route) => `${route.method} ${route.path} ${route.operationId}`),
+    ).toEqual([...ROUTES]);
   });
 
   test("契约不再声明 remote 组（旧的 remote 面已删）", () => {
@@ -61,7 +61,10 @@ describe("session-mode 组：一个契约面、一处挂载点", () => {
 
   test("装装配行时十条路由挂在 /api/session-mode/v1 下", async () => {
     const app = await boot(false);
-    const routes = app.get(ApiRouter).routes().map((route) => `${route.method} ${route.path}`);
+    const routes = app
+      .get(ApiRouter)
+      .routes()
+      .map((route) => `${route.method} ${route.path}`);
     expect(routes).toEqual([...MOUNTED]);
   });
 

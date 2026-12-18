@@ -6,7 +6,14 @@ import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 import { WebTerminalsClient } from "@morlay/dsh-shell/contract";
-import { Locale, ShortcutsClient, SidebarRight, SidebarRightTabs, Slots, ThemeClient } from "@morlay/zephyr-ui/contract";
+import {
+  Locale,
+  ShortcutsClient,
+  SidebarRight,
+  SidebarRightTabs,
+  Slots,
+  ThemeClient,
+} from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SidebarTerminalSlots extends fromCordis(UiSidebarTerminalPlugin) {

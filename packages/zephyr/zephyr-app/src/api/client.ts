@@ -31,14 +31,17 @@ export interface ApiClientCallOptions {
 }
 
 /** 契约类（构造面）的实例类型：调用面的键与签名从它的方法推出来。 */
-type ContractInstance<C extends Function> =
-  C extends abstract new (...args: never[]) => infer I ? I : never;
+type ContractInstance<C extends Function> = C extends abstract new (...args: never[]) => infer I
+  ? I
+  : never;
 
 /** 方法的一参类型（契约方法的入参对象）。 */
 type ClientParamsOf<F> = F extends (params: infer P, ...rest: never[]) => unknown ? P : never;
 
 /** 方法的返回类型（契约方法返回 `Promise<ApiResult<X>>`，这里取 `ApiResult<X>`）。 */
-type ClientResultOf<F> = F extends (params: never, ...rest: never[]) => Promise<infer R> ? R : never;
+type ClientResultOf<F> = F extends (params: never, ...rest: never[]) => Promise<infer R>
+  ? R
+  : never;
 
 /** 契约实例上的函数键（被 `@ApiRoute` 装饰的方法）。 */
 type ClientMethodKeys<C> = {
@@ -88,7 +91,10 @@ export class ResponseError extends Error {
 }
 
 /** 运行期的一个发送函数（`params` 交给调用点契约类型检查，这里只认形状）。 */
-type ClientMethod = (params: unknown, options?: ApiClientCallOptions) => Promise<ApiResult<unknown>>;
+type ClientMethod = (
+  params: unknown,
+  options?: ApiClientCallOptions,
+) => Promise<ApiResult<unknown>>;
 
 /**
  * 建一个浏览器侧的 api 客户端。
@@ -109,7 +115,11 @@ export function apiClient<C extends Function>(
   const methods: Record<string, ClientMethod> = {};
   for (const route of meta.routes) {
     if (methods[route.operationId] !== undefined) {
-      throw new Error("apiClient: operationId \"" + route.operationId + "\" 声明了两次（同一 api-group 内方法名必须唯一）");
+      throw new Error(
+        'apiClient: operationId "' +
+          route.operationId +
+          '" 声明了两次（同一 api-group 内方法名必须唯一）',
+      );
     }
     const endpoint = baseURL + endpointPathOf(basePath, meta.group, route.path);
     methods[route.operationId] = async (params, call) =>
@@ -165,7 +175,11 @@ async function send(
     if (param.location === "cookie") {
       if (value === undefined) continue;
       throw new Error(
-        '"' + route.operationId + '": 参数 "' + param.name + '" 在 cookie 位置；浏览器不能设置 Cookie 头',
+        '"' +
+          route.operationId +
+          '": 参数 "' +
+          param.name +
+          '" 在 cookie 位置；浏览器不能设置 Cookie 头',
       );
     }
     if (value === undefined) {
@@ -177,7 +191,10 @@ async function send(
 
   if (missing.length > 0) {
     throw new Error(
-      '"' + route.operationId + '" 缺少必填的路径参数：' + missing.map((name) => '"' + name + '"').join("、") +
+      '"' +
+        route.operationId +
+        '" 缺少必填的路径参数：' +
+        missing.map((name) => '"' + name + '"').join("、") +
         "（Param.Path 的值填不进 URL 模板，请求会打到带占位符的地址上）",
     );
   }
@@ -188,7 +205,9 @@ async function send(
   if (request !== undefined) {
     const body = values["body"];
     if (body === undefined) {
-      throw new Error('"' + route.operationId + '" 需要请求体（input.body），但 params.body 是 undefined');
+      throw new Error(
+        '"' + route.operationId + '" 需要请求体（input.body），但 params.body 是 undefined',
+      );
     }
     if (!headers.has("content-type")) headers.set("content-type", request.contentType);
     init.body = encodeBody(request, body, route.operationId);

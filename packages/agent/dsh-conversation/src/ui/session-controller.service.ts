@@ -392,7 +392,9 @@ function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknow
   }
   const opened: unknown = control.call(face, signal);
   if (!isAsyncIterable(opened)) {
-    throw new Error(`${remoteNamespaceKey(SessionEndpoint)}.control 没有返回逐帧面：服务端版本不配对？`);
+    throw new Error(
+      `${remoteNamespaceKey(SessionEndpoint)}.control 没有返回逐帧面：服务端版本不配对？`,
+    );
   }
   return opened;
 }

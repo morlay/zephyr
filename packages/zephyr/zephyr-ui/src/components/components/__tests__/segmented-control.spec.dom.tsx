@@ -26,9 +26,9 @@ describe("分段控件渲染层", () => {
     // 上游的指示器按段数与选中下标定位：这两个变量落在 root 上。
     expect(group.style.getPropertyValue("--dsh-segment-count")).toBe("3");
     expect(group.style.getPropertyValue("--dsh-segment-index")).toBe("0");
-    expect(container.querySelector(`[data-slot='segmented-control-indicator']`)?.className).toContain(
-      uiCss.indicator,
-    );
+    expect(
+      container.querySelector(`[data-slot='segmented-control-indicator']`)?.className,
+    ).toContain(uiCss.indicator);
   });
 
   test("点击另一段请求那个值；点已选中的段不回调", () => {

@@ -91,7 +91,13 @@ describe("session scope 的兜底", { timeout: 20_000 }, () => {
 
   test("已有真实 adapter：兜底不装（不撞 already has an adapter）", async () => {
     const app = await bootstrapApplication({
-      providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, AdapterOnlyRow, SessionScopeContribution],
+      providers: [
+        ...provideUi(),
+        ConfigFormsInMemory,
+        RemoteStub,
+        AdapterOnlyRow,
+        SessionScopeContribution,
+      ],
     });
     try {
       expect(
@@ -107,7 +113,13 @@ describe("session scope 的兜底", { timeout: 20_000 }, () => {
     const app = await bootstrapApplication({
       // 顺序是**故意反的**：没有排序边时这一份清单会在 `RealSessionRow.onInit` 撞
       // `slot scope 'session' already has an adapter`（兜底先占了 scope）。
-      providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, SessionScopeContribution, RealSessionRow],
+      providers: [
+        ...provideUi(),
+        ConfigFormsInMemory,
+        RemoteStub,
+        SessionScopeContribution,
+        RealSessionRow,
+      ],
     });
     try {
       expect(
@@ -129,7 +141,13 @@ describe("session scope 的兜底：台账漏记时 fail loud", { timeout: 20_00
     let error: unknown;
     try {
       const app = await bootstrapApplication({
-        providers: [...provideUi(), ConfigFormsInMemory, RemoteStub, SessionScopeContribution, TokenOnlyRow],
+        providers: [
+          ...provideUi(),
+          ConfigFormsInMemory,
+          RemoteStub,
+          SessionScopeContribution,
+          TokenOnlyRow,
+        ],
       });
       await app.dispose();
     } catch (caught) {

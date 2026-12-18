@@ -70,9 +70,7 @@ describe("better-session 的行配置", () => {
     expect(rows.slice(groupsAt, groupsAt + groups.length)).toEqual(groups);
     const extensionAt = groupsAt + groups.length;
     // 扩展那两段与它自己的清单逐项相同：没有多叠任何 feature。
-    expect(rows.slice(extensionAt)).toEqual([
-      ...provideBetterSessionServer(),
-    ]);
+    expect(rows.slice(extensionAt)).toEqual([...provideBetterSessionServer()]);
     // rdb 行还是裸的实现类（没有 `config` 条目）= 构造函数走默认值（sqlite）。
     expect(rows.at(extensionAt)).toBe(SessionPersistenceRdb);
   });

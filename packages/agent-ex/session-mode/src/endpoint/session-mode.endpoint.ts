@@ -73,12 +73,16 @@ export abstract class SessionModeEndpoint {
     output: {
       content: Content.Json(SessionModeCreatedSchema, { status: 201 }),
       headers: {
-        Location: HeaderDecl(z.string(), { description: "新模式的位置（`/api/session-mode/v1/modes/{id}`）" }),
+        Location: HeaderDecl(z.string(), {
+          description: "新模式的位置（`/api/session-mode/v1/modes/{id}`）",
+        }),
       },
     },
     errors: [SessionNotFound, BadRequest, Conflict],
   })
-  async createMode(_params: { body: SessionModeCreateBody }): Promise<ApiResult<SessionModeCreated>> {
+  async createMode(_params: {
+    body: SessionModeCreateBody;
+  }): Promise<ApiResult<SessionModeCreated>> {
     throw new Error("POST /modes：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -91,7 +95,10 @@ export abstract class SessionModeEndpoint {
     output: Content.Json(SessionModeSelectionSchema),
     errors: [SessionNotFound, ModeNotFound, ModeNotDeletable],
   })
-  async deleteMode(_params: { modeId: string; sessionId: string }): Promise<ApiResult<SessionModeSelection>> {
+  async deleteMode(_params: {
+    modeId: string;
+    sessionId: string;
+  }): Promise<ApiResult<SessionModeSelection>> {
     throw new Error("DELETE /modes/{modeId}：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -133,9 +140,10 @@ export abstract class SessionModeEndpoint {
     output: Content.Json(SessionModeSelectionSchema),
     errors: [SessionNotFound, ModeNotFound, SessionModeNotEditable],
   })
-  async selectMode(
-    _params: { sessionId: string; body: SessionModeSelection },
-  ): Promise<ApiResult<SessionModeSelection>> {
+  async selectMode(_params: {
+    sessionId: string;
+    body: SessionModeSelection;
+  }): Promise<ApiResult<SessionModeSelection>> {
     throw new Error("PUT /sessions/{sessionId}/mode：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -150,10 +158,13 @@ export abstract class SessionModeEndpoint {
     output: Content.Json(SessionModeActiveStateSchema),
     errors: SESSION_NOT_FOUND,
   })
-  async patchOverrides(
-    _params: { sessionId: string; body: SessionModePatch },
-  ): Promise<ApiResult<SessionModeActiveState>> {
-    throw new Error("PATCH /sessions/{sessionId}/mode/overrides：契约类未实现（宿主侧要在子类里实现它）");
+  async patchOverrides(_params: {
+    sessionId: string;
+    body: SessionModePatch;
+  }): Promise<ApiResult<SessionModeActiveState>> {
+    throw new Error(
+      "PATCH /sessions/{sessionId}/mode/overrides：契约类未实现（宿主侧要在子类里实现它）",
+    );
   }
 
   // 一次性应用整份会话覆盖。
@@ -165,10 +176,13 @@ export abstract class SessionModeEndpoint {
     output: Content.Json(SessionModeActiveStateSchema),
     errors: SESSION_NOT_FOUND,
   })
-  async applyConfig(
-    _params: { sessionId: string; body: ModeConfig },
-  ): Promise<ApiResult<SessionModeActiveState>> {
-    throw new Error("PUT /sessions/{sessionId}/mode/overrides：契约类未实现（宿主侧要在子类里实现它）");
+  async applyConfig(_params: {
+    sessionId: string;
+    body: ModeConfig;
+  }): Promise<ApiResult<SessionModeActiveState>> {
+    throw new Error(
+      "PUT /sessions/{sessionId}/mode/overrides：契约类未实现（宿主侧要在子类里实现它）",
+    );
   }
 
   // 把草稿写回模式配置（对新会话生效）。
@@ -180,10 +194,13 @@ export abstract class SessionModeEndpoint {
     output: Content.Json(SessionModeActiveStateSchema),
     errors: SESSION_NOT_FOUND,
   })
-  async saveConfig(
-    _params: { sessionId: string; body: ModeConfig },
-  ): Promise<ApiResult<SessionModeActiveState>> {
-    throw new Error("PUT /sessions/{sessionId}/mode/defaults：契约类未实现（宿主侧要在子类里实现它）");
+  async saveConfig(_params: {
+    sessionId: string;
+    body: ModeConfig;
+  }): Promise<ApiResult<SessionModeActiveState>> {
+    throw new Error(
+      "PUT /sessions/{sessionId}/mode/defaults：契约类未实现（宿主侧要在子类里实现它）",
+    );
   }
 
   // 把当前会话的覆盖提升为模式默认。
@@ -196,6 +213,8 @@ export abstract class SessionModeEndpoint {
     errors: SESSION_NOT_FOUND,
   })
   async saveAsDefault(_params: { sessionId: string }): Promise<ApiResult<SessionModeActiveState>> {
-    throw new Error("POST /sessions/{sessionId}/mode/defaults：契约类未实现（宿主侧要在子类里实现它）");
+    throw new Error(
+      "POST /sessions/{sessionId}/mode/defaults：契约类未实现（宿主侧要在子类里实现它）",
+    );
   }
 }

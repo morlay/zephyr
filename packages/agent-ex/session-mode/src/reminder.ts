@@ -95,4 +95,3 @@ function isUserMessage(value: unknown): value is UserMessage {
 export function reminderMessage(key: string, text: string): UserMessage {
   return userMessageOf({ kind: "context-assembler", form: "instructions", id: key }, text);
 }
-

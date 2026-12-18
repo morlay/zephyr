@@ -6,8 +6,10 @@ import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
 import css from "./SeatButton.module.css";
 
-export interface SeatButtonProps
-  extends Omit<ComponentProps<typeof UiButton>, "children" | "className"> {
+export interface SeatButtonProps extends Omit<
+  ComponentProps<typeof UiButton>,
+  "children" | "className"
+> {
   // 座位上的图标（16px 那一档）。
   icon: ReactNode;
   // 座位上的文本；放不下就以省略号收窄。

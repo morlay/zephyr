@@ -4,12 +4,12 @@ import { deniedByList, isProtectedTool } from "@morlay/session-mode";
 
 describe("名单里的组引用", () => {
   test("写组引用等于命中组内每一个工具", () => {
-    expect(deniedByList(["mcp:agent-browser"], "mcp__agent-browser__open", "mcp:agent-browser")).toBe(
-      true,
-    );
-    expect(deniedByList(["mcp:agent-browser"], "mcp__agent-desktop__snapshot", "mcp:agent-desktop")).toBe(
-      false,
-    );
+    expect(
+      deniedByList(["mcp:agent-browser"], "mcp__agent-browser__open", "mcp:agent-browser"),
+    ).toBe(true);
+    expect(
+      deniedByList(["mcp:agent-browser"], "mcp__agent-desktop__snapshot", "mcp:agent-desktop"),
+    ).toBe(false);
     expect(deniedByList(["group:subagent"], "send_message", "subagent")).toBe(true);
     expect(deniedByList(["group:subagent"], "read", "read")).toBe(false);
   });

@@ -429,7 +429,11 @@ export async function mountOnto(
     ctx,
     ...(options.config === undefined
       ? {}
-      : { config: [...rowsOf([SessionPersistenceRdb])(configure(SessionPersistenceRdb, options.config))] }),
+      : {
+          config: [
+            ...rowsOf([SessionPersistenceRdb])(configure(SessionPersistenceRdb, options.config)),
+          ],
+        }),
     ...(options.services === undefined ? {} : { services: options.services }),
   });
 

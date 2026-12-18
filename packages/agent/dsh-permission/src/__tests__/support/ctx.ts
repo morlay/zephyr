@@ -10,9 +10,7 @@ import type { Context } from "@morlay/zephyr";
  */
 export function contextOf(ctx: unknown): Context {
   if (isContext(ctx)) return ctx;
-  throw new Error(
-    "spec：ctx 缺 cordis 的方法面（get / provide / on / effect / extend / plugin）",
-  );
+  throw new Error("spec：ctx 缺 cordis 的方法面（get / provide / on / effect / extend / plugin）");
 }
 
 /**

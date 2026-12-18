@@ -63,7 +63,7 @@ export async function mountDeliverablesHost(dataDir: string): Promise<FullApp> {
       ...provide([WorkingDirectoryDefault])(),
       ...provideWorkspaceServer(),
       ...provideSandbox(),
-            ...provideSubprocess(),
+      ...provideSubprocess(),
       ...provideShellServer(without(TerminalDefault)),
       ...provideApiSession(),
       ...provideDeliverables(),

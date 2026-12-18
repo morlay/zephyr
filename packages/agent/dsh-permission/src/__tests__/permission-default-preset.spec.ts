@@ -68,7 +68,10 @@ async function boot(
       ...(options.mode === undefined || options.mode === "workspace-write"
         ? providePermission()
         : providePermission(
-            configure(PermissionDefault, { presets: PERMISSION_PRESETS, defaultPreset: options.mode }),
+            configure(PermissionDefault, {
+              presets: PERMISSION_PRESETS,
+              defaultPreset: options.mode,
+            }),
           )),
       RemoteHandlersDefault,
       ...provideRemoteGroups(),
