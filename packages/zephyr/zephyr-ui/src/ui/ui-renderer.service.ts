@@ -7,7 +7,7 @@
 //
 // `UiRenderer.mount` 还会读 `ctx.modules`（文档级模块样式加载器）：本仓装配没有上游的模块表，给一个空实现。
 import { UiRenderer } from "@deepseek-ai/dsh-client-ui-renderer/src/client/renderer.ts";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SlotsClient as Slots, UiRendererClient } from "@morlay/zephyr-ui/contract";
 
@@ -35,10 +35,7 @@ const UiRendererPlugin = {
 
 /** 渲染器行：上游 `UiRenderer` 的接管（契约面取它发布的 `uiRenderer` 服务）。 */
 @Injectable()
-export class UiRendererDefault extends fromCordis(UiRendererClient, UiRendererPlugin) {
-  private readonly slots = inject(Slots);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { slots: this.slots, modules: emptyClientModules });
-  }
-}
+export class UiRendererDefault extends fromCordis(UiRendererClient, UiRendererPlugin, {
+  // `modules` 不是令牌：表里的非令牌值原样交出（本仓装配没有上游的模块表，给空实现）。
+  deps: { slots: Slots, modules: emptyClientModules },
+}) {}

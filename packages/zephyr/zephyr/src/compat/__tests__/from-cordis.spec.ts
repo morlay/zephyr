@@ -9,7 +9,7 @@ import {
   rootContextKey,
   type Context,
 } from "../../index.ts";
-import { fromCordis } from "../index.ts";
+import { derivedDep, fromCordis } from "../index.ts";
 import { callableOf, isObjectLike, propertyOf } from "../shape.ts";
 
 /** cordis ctx 在用例里的那三个口（`get` / `provide` / `inject`）。 */
@@ -94,6 +94,150 @@ describe("fromCordis", () => {
       expect(app.get<Greeter>(Greeter).greet(), "契约面就是上游发布的服务").toBe("你好");
       const stored = app.ctx.get("locale", false);
       expect(stored, "deps 不进 cordis store").toBeUndefined();
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("deps 表：上游名就是注入字段，交给上游的 deps 与字段同源", async () => {
+    /** 上游插件：读一个依赖，发布一个服务。 */
+    const upstream = {
+      name: "upstream-deps-table",
+      inject: ["locale"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        const locale = propertyOf(cordis.get("locale"), "hello");
+        cordis.provide("greeter", { greet: () => locale });
+      },
+    };
+
+    /** 装配期从派生字段读到的值（表里那一格就是交给上游的那一份）。 */
+    let seen = "";
+
+    /** 适配行：依赖只声明一次——`locale` 既是上游名也是派生字段名。 */
+    @Injectable()
+    class GreeterRow extends fromCordis(Greeter, upstream, { deps: { locale: LocaleRow } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+        seen = this.locale.hello;
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [LocaleRow, GreeterRow] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "上游读到的是表里令牌的实例").toBe("你好");
+      expect(seen, "派生字段与交给上游的是同一份").toBe("你好");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("无契约适配行：`fromCordis(上游, { deps })` 走同一张依赖表", async () => {
+    /** 上游 apply 读到的依赖值。 */
+    let seen = "";
+
+    /** 上游插件：无契约形态（令牌从插件名派生）。 */
+    const upstream = {
+      name: "plain-upstream",
+      inject: ["locale"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        seen = String(propertyOf(cordis.get("locale"), "hello"));
+        cordis.provide("plain-upstream", { greet: () => seen });
+      },
+    };
+
+    /** 适配行：没有契约时依赖表落在第二个入参位。 */
+    @Injectable()
+    class Row extends fromCordis(upstream, { deps: { locale: LocaleRow } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [LocaleRow, Row] });
+    try {
+      expect(seen, "依赖表对无契约形态同样生效").toBe("你好");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("deps 表声明的令牌没有提供者：装配期就报「没有提供者」", async () => {
+    /** 上游插件。 */
+    const upstream = {
+      name: "needs-locale",
+      inject: ["locale"],
+      apply: () => {},
+    };
+
+    /** 适配行：表里声明了 `locale`，装配清单里没有它的提供者。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { locale: LocaleRow } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+      }
+    }
+
+    await expect(bootstrapApplication({ providers: [Row] })).rejects.toThrow(/没有提供者/u);
+  });
+
+  test("deps 表没覆盖上游 inject 声明的名字：装配期就失败", async () => {
+    /** 上游插件：声明了两个依赖。 */
+    const upstream = {
+      name: "needs-two",
+      inject: ["locale", "missing-service"],
+      apply: () => {},
+    };
+
+    /** 适配行：表里只交了 `locale`。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { locale: LocaleRow } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+      }
+    }
+
+    await expect(bootstrapApplication({ providers: [LocaleRow, Row] })).rejects.toThrow(
+      /missing-service/u,
+    );
+  });
+
+  test("deps 表里的可选依赖缺提供者：装配通过，键不交出去（上游按名字等它）", async () => {
+    /** 上游 `ctx.inject` 的回调有没有被回调。 */
+    let fired = false;
+
+    /** 上游插件：按名字等 `extra`。 */
+    const upstream = {
+      name: "optional-dep-upstream",
+      inject: ["extra"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        cordis.inject(["extra"], () => {
+          fired = true;
+        });
+        cordis.provide("greeter", { greet: () => "ok" });
+      },
+    };
+
+    /** 可选依赖的契约。 */
+    @Injectable()
+    abstract class Extra {
+      abstract extra(): string;
+    }
+
+    /** 适配行：`extra` 是可选依赖，本装配没有它的提供者。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { extra: inject.optional(Extra) } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet()).toBe("ok");
+      expect(fired, "缺值的可选依赖不交出去：交一个 undefined 键会让上游立刻拿到空值").toBe(false);
     } finally {
       await app.dispose();
     }
@@ -792,7 +936,7 @@ describe("fromCordis", () => {
     }
   });
 
-  test("适配行忘了 mount：装配期就报错，不把空壳留给消费方", async () => {
+  test("override 了 onInit 却没调 mount / super.onInit：装配期就报错，不把空壳留给消费方", async () => {
     /** 上游插件。 */
     const upstream = {
       name: "unmounted-upstream",
@@ -803,13 +947,18 @@ describe("fromCordis", () => {
       },
     };
 
-    /** 忘了 `mount` 的适配行。 */
+    /** override 了 `onInit` 却既不 `mount` 也不 `super.onInit` 的行。 */
     @Injectable()
     class ForgotRow extends fromCordis(Greeter, upstream) {
       override async onInit(): Promise<void> {}
     }
 
     await expect(bootstrapApplication({ providers: [ForgotRow] })).rejects.toThrow(/mount/);
+    // 文案教两种写法：自己 mount，或调基类默认的 `onInit`；依赖写在依赖表里。
+    await expect(bootstrapApplication({ providers: [ForgotRow] })).rejects.toThrow(
+      /super\.onInit/u,
+    );
+    await expect(bootstrapApplication({ providers: [ForgotRow] })).rejects.toThrow(/依赖表/u);
   });
 
   test("上游 inject 声明的名字既没交 deps、也不在 store 里：装配期就失败", async () => {
@@ -921,5 +1070,167 @@ describe("fromCordis", () => {
     const app = await bootstrapApplication({ providers: [Row] });
     await app.dispose();
     expect(calls).toEqual(["upstream-disposed"]);
+  });
+
+  test("deps 表：带点的上游名按字面键写（字段名就是那个带点名字）", async () => {
+    /** 子服务面的令牌。 */
+    @Injectable()
+    class ChildFace {
+      readonly value = "from-table";
+    }
+
+    /** 上游插件：按全名（带点）读一个依赖。 */
+    const upstream = {
+      name: "dotted-dep-upstream",
+      inject: ["parent.child"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        const child = cordis.get("parent.child");
+        cordis.provide("greeter", { greet: () => String(propertyOf(child, "value")) });
+      },
+    };
+
+    /** 装配期从派生字段读到的值。 */
+    let field = "";
+
+    /** 适配行：带点键直接写在依赖表里。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { "parent.child": ChildFace } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+        field = this["parent.child"].value;
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [ChildFace, Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "带点名字逐字命中").toBe("from-table");
+      expect(field, "字段名就是那个带点名字").toBe("from-table");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("deps 表：`derivedDep` 把面留在字段上，交给上游的是从它算出来的值", async () => {
+    /** 面：整面留在字段上，只有一格交给上游。 */
+    @Injectable()
+    class TerminalsFace {
+      readonly whole = "whole-face";
+      readonly terminals = "picked-terminals";
+    }
+
+    /** 上游插件：按名字读要的那一格。 */
+    const upstream = {
+      name: "derived-dep-upstream",
+      inject: ["terminals"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        cordis.provide("greeter", { greet: () => String(cordis.get("terminals")) });
+      },
+    };
+
+    /** 装配期从派生字段读到的值。 */
+    let field = "";
+
+    /** 适配行：取属性后交给上游。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, {
+      deps: { terminals: derivedDep(TerminalsFace, (face) => face.terminals) },
+    }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+        field = this.terminals.whole;
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [TerminalsFace, Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "交给上游的是取出来的那一格").toBe(
+        "picked-terminals",
+      );
+      expect(field, "字段上留的是注入的面").toBe("whole-face");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("逃生口：显式第三参优先于依赖表（表表达不了的值才走它）", async () => {
+    /** 上游插件：按名字读 `locale`。 */
+    const upstream = {
+      name: "escape-hatch-upstream",
+      inject: ["locale"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        cordis.provide("greeter", { greet: () => String(cordis.get("locale")) });
+      },
+    };
+
+    /** 适配行：表里有 `locale`，`mount` 的手写值覆盖它（运行期才拿得到的值走这条路）。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { locale: LocaleRow } }) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx, undefined, { locale: "runtime-value" });
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [LocaleRow, Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "显式第三参优先于依赖表").toBe("runtime-value");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("不写 onInit：基类默认的 `onInit` 就是 `await this.mount(ctx)`", async () => {
+    /** 上游插件：读一个依赖，发布一个服务。 */
+    const upstream = {
+      name: "default-oninit-upstream",
+      inject: ["locale"],
+      apply: (ctx: unknown) => {
+        const cordis = cordisOf(ctx);
+        const locale = propertyOf(cordis.get("locale"), "hello");
+        cordis.provide("greeter", { greet: () => locale });
+      },
+    };
+
+    /** 适配行：只有依赖表，**不写 onInit**。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream, { deps: { locale: LocaleRow } }) {}
+
+    const app = await bootstrapApplication({ providers: [LocaleRow, Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "基类默认的 onInit 把上游装上了").toBe("你好");
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("override 了 onInit 也可以 `await super.onInit(ctx)`：基类默认 mount 照样跑", async () => {
+    const started: string[] = [];
+
+    /** 上游插件。 */
+    const upstream = {
+      name: "super-oninit-upstream",
+      apply: (ctx: unknown) => {
+        cordisOf(ctx).provide("greeter", { greet: () => "hi" });
+      },
+    };
+
+    /** 适配行：mount 之后还有自己的动作（所以 override），但靠 `super.onInit` 去 mount。 */
+    @Injectable()
+    class Row extends fromCordis(Greeter, upstream) {
+      override async onInit(ctx: Context): Promise<void> {
+        await super.onInit(ctx);
+        started.push("after-mount");
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [Row] });
+    try {
+      expect(app.get<Greeter>(Greeter).greet(), "super.onInit 把上游装上了").toBe("hi");
+      expect(started, "super.onInit 之后才跑本行的动作").toEqual(["after-mount"]);
+    } finally {
+      await app.dispose();
+    }
   });
 });

@@ -6,6 +6,7 @@ import { symbols } from "@deepseek-ai/cordis/src/utils.ts";
 import type { Awaitable, Context, TokenClass } from "@morlay/zephyr";
 import {
   hasTokenMeta,
+  inject,
   Injectable,
   InjectionToken,
   kAdapted,
@@ -133,7 +134,10 @@ function withDeps(
     const get = getOf(ctx);
     const read = (name: string, fallback?: unknown): unknown =>
       Object.hasOwn(deps ?? {}, name) ? (deps ?? {})[name] : get(name, fallback);
-    const inject = (names: readonly string[], callback?: (scoped: unknown) => unknown): unknown => {
+    const injectFn = (
+      names: readonly string[],
+      callback?: (scoped: unknown) => unknown,
+    ): unknown => {
       // 两个"已经齐了"的判据都当场执行回调，不排队：
       // - deps 里有（本仓清单给的替换值）；
       // - 服务已经注册在 cordis 的 store 里（上游常见 `ctx.inject(['x'], cb)` 等本行刚 `new` 的服务）。
@@ -214,7 +218,7 @@ function withDeps(
         }
         if (property === "fiber" && fiberOf !== undefined) return propertyOf(fiberOf, "fiber");
         if (property === "get") return read;
-        if (property === "inject") return inject;
+        if (property === "inject") return injectFn;
         if (property === "provide") return provide;
         if (property === "reflect") return reflectShell;
         if (property === "plugin") {
@@ -454,25 +458,27 @@ function pickFace(
 }
 
 /**
- * 上游 `inject` 声明里的每个名字，要么在 deps 里（本行显式交），要么已在 store 里（装配顺序保证）。
+ * 上游 `inject` 声明里的每个名字，要么本行显式交过（deps 的键，或依赖表里的名字），要么已在 store 里（装配顺序保证）。
  *
  * 都不满足时上游会在运行期按名字严格读时抛 `cannot get property "x" without inject`，症状是浏览器白屏；
  * 这里把它变成装配期的一条明确失败，连同行名与缺的名字一起报出来。
+ *
+ * 判据看**声明过的名字**而不是「交出值的键」：依赖表里 `inject.optional(令牌)` 的缺值是一条明确的决定
+ * （本装配没有它），不是漏写。
  * @param upstream - 上游插件（函数插件或 `Service` 子类）。
  * @param ctx - 装这一行的 ctx。
- * @param deps - 本行交给上游的依赖表。
+ * @param declaredNames - 本行显式交过的名字（legacy 的 deps 键，或依赖表的键）。
  */
 function assertInjectedDepsSatisfied(
   upstream: unknown,
   ctx: CordisContext,
-  deps: Record<string, unknown> | undefined,
+  declaredNames: readonly string[] | undefined,
 ): void {
   const declared = propertyOf(upstream, "inject");
   if (!isStringList(declared) || declared.length === 0) return;
   const get = getOf(ctx);
-  const missing = declared.filter(
-    (name) => !Object.hasOwn(deps ?? {}, name) && get(name, false) === undefined,
-  );
+  const handed = new Set(declaredNames ?? []);
+  const missing = declared.filter((name) => !handed.has(name) && get(name, false) === undefined);
   if (missing.length === 0) return;
   const rowName = propertyOf(propertyOf(ctx, "fiber"), "name");
   const row = typeof rowName === "string" ? rowName : "?";
@@ -511,7 +517,9 @@ export interface AdaptedRow {
    * 装上游插件，并把它发布的服务作为契约面记下来。
    * @param ctx - 行 ctx。
    * @param config - 上游插件的 config。
-   * @param deps - 上游 `inject` 声明要的依赖（名字 → 值）。
+   * @param deps - **逃生口**：上游 `inject` 声明要的依赖（名字 → 值）。新写法一律走依赖表
+   *   （`fromCordis(契约, 上游, { deps })`）；只有表表达不了的值——运行期才拿得到的，如从 ctx 按名字取的面——
+   *   才在这里手写（显式给的优先于依赖表）。
    */
   mount(ctx: Context, config?: unknown, deps?: Record<string, unknown>): Promise<unknown>;
 }
@@ -520,15 +528,155 @@ export interface AdaptedRow {
 type UpstreamInstance<U> = U extends abstract new (...args: never[]) => infer I ? I : unknown;
 
 /**
+ * 交给上游的依赖表：上游名 → 声明。
+ *
+ * 一份声明就是一份事实，派生出两样东西：行实例上的**字段**（字段名 = 上游名，带点的上游名就是带点的键）
+ * 与交给上游的 deps。四种写法：令牌（必填注入）、`inject.optional(令牌)` 占位（可选注入；缺值的键不交出去）、
+ * `derivedDep(令牌, 取法)`（字段留注入的面，交出去的是从它算出来的值）、直接给的值（不注入，原样交出）。
+ * 表表达不了的只有「运行期才拿得到的值」（如从 ctx 按名字取的面）——那类走 `mount` 的第三参逃生口。
+ */
+export type AdaptedDeps = Readonly<Record<string, unknown>>;
+
+/** 依赖表派生的注入字段：类型从声明取（令牌给实例类型，`inject.optional(令牌)` 给 `T | undefined`，派生给令牌的面，值原样）。 */
+type DepFields<D> = {
+  readonly [K in keyof D]: D[K] extends abstract new (...args: never[]) => infer T
+    ? T
+    : D[K] extends DerivedDep<infer T>
+      ? T
+      : D[K];
+};
+
+/** 派生声明的标记键：与其余令牌标记同口径（`Symbol.for`）。 */
+const kDerivedDep = Symbol.for("morlay.zephyr.derived-dep");
+
+/**
+ * 依赖表里的**派生**声明：令牌注入进来（字段上留的是面），交给上游的是从它算出来的值。
+ *
+ * 给「取属性 / 包一层」的行用（`derivedDep(TerminalsFace, (face) => face.terminals)`）。
+ */
+export interface DerivedDep<T = unknown> {
+  readonly [kDerivedDep]: { readonly token: TokenClass<T>; readonly derive: (value: T) => unknown };
+}
+
+/**
+ * 造一条派生依赖：字段名仍是上游名（字段类型是这个令牌的面），交给上游的是 `derive(面)`。
+ * @param token - 注入的令牌。
+ * @param derive - 从面算出交给上游的那个值。
+ * @returns 表里的一格声明。
+ */
+export function derivedDep<T>(token: TokenClass<T>, derive: (value: T) => unknown): DerivedDep<T> {
+  return { [kDerivedDep]: { token, derive } };
+}
+
+/** 派生声明的运行期形状（`derivedDep` 造的就是它）。 */
+interface DerivedDepDecl {
+  readonly token: TokenClass<unknown>;
+  readonly derive: (face: unknown) => unknown;
+}
+
+/**
+ * 依赖表里的一格是派生声明时给出它的令牌与取法。
+ * @param value - 表里的一格。
+ * @returns 令牌与取法；不是派生声明给 `undefined`。
+ */
+function derivedDeclOf(value: unknown): DerivedDepDecl | undefined {
+  if (!isRecord(value)) return undefined;
+  const decl = propertyOf(value, kDerivedDep);
+  if (!isRecord(decl)) return undefined;
+  const token = propertyOf(decl, "token");
+  const derive = callableOf(decl, "derive");
+  if (!isTokenClass(token) || derive === undefined) return undefined;
+  return { token, derive: (face: unknown) => derive(face) };
+}
+
+/** `fromCordis` 的第二段入参：交给上游的依赖表。 */
+export interface AdaptedOptions<D extends AdaptedDeps = AdaptedDeps> {
+  /** 上游名 → 声明（见 {@link AdaptedDeps}）。 */
+  readonly deps?: D;
+}
+
+/**
+ * 第二个入参是依赖表还是上游插件：依赖表只长 `{ deps }` 一格——没有 `apply`、没有 `inject`。
+ *
+ * 无契约形态是单参的，依赖表只能落在第二个位置；函数插件与 `{ name, apply }` 对象插件都不满足这条判据。
+ * @param value - 第二个入参。
+ * @returns 依赖表，或 `undefined`（那它就是上游插件）。
+ */
+function optionsOf(value: unknown): AdaptedOptions | undefined {
+  if (!isRecord(value)) return undefined;
+  const keys = Object.keys(value);
+  if (keys.length !== 1 || keys[0] !== "deps") return undefined;
+  const deps = propertyOf(value, "deps");
+  return { deps: isRecord(deps) ? deps : {} };
+}
+
+/**
+ * 判据：依赖表里的一格是令牌（带元数据的构造面）。不是令牌的就是原样交出的值
+ * （`inject.optional(令牌)` 的占位也落在这一档：占位挂在字段上，注入归装配器填）。
+ * @param value - 表里的一格。
+ * @returns 是不是令牌。
+ */
+function isDepToken(value: unknown): value is TokenClass<unknown> {
+  return typeof value === "function" && hasTokenMeta(value);
+}
+
+/**
+ * 把依赖表的声明变成行实例上的字段：上游名就是字段名。
+ * @param instance - 行实例。
+ * @param table - 依赖表（没声明就什么都不做）。
+ */
+function attachDepFields(instance: object, table: AdaptedDeps | undefined): void {
+  if (table === undefined) return;
+  for (const [name, declaration] of Object.entries(table)) {
+    // 派生声明挂的是**声明里那个令牌**的注入占位（字段上留面，交出去的是算出来的值）。
+    const derived = derivedDeclOf(declaration);
+    if (derived !== undefined) {
+      Reflect.set(instance, name, inject(derived.token));
+      continue;
+    }
+    // 令牌 → 注入占位（装配器按占位填注入）；`inject.optional(令牌)` 的占位与值原样挂上。
+    Reflect.set(instance, name, isDepToken(declaration) ? inject(declaration) : declaration);
+  }
+}
+
+/**
+ * 从行实例的派生字段读出交给上游的 deps。
+ *
+ * **缺值的键不交出去**：交一个 `undefined` 键会让上游的 `ctx.inject([名字], …)` 立刻回调却拿到空值；
+ * 省略键则按名字回落 store / 等它就位。
+ * @param instance - 行实例。
+ * @param table - 依赖表（没声明就给 `undefined`：不包 deps 代理）。
+ * @returns 上游名 → 值。
+ */
+function derivedDepsOf(
+  instance: object,
+  table: AdaptedDeps | undefined,
+): Record<string, unknown> | undefined {
+  if (table === undefined) return undefined;
+  const deps: Record<string, unknown> = {};
+  for (const [name, declaration] of Object.entries(table)) {
+    const face = propertyOf(instance, name);
+    if (face === undefined) continue;
+    // 派生声明：交出去的是从面算出来的值（缺面就整条键不交，与缺值的可选依赖同一个口径）。
+    const derived = derivedDeclOf(declaration);
+    deps[name] = derived === undefined ? face : derived.derive(face);
+  }
+  return deps;
+}
+
+/**
  * 适配行基类：`extends` 它拿到 `mount`，并带一个 `token` 静态成员。
  *
  * 实例类型里并了**上游实例类型**：宿主侧的行会注入实现类来拿上游才有的成员
  * （`inject(CommandRegistryDefault)` 后调 `list()`），类型上得给到，否则只剩 `as` 断言。
  */
-export type AdaptedClass<K extends TokenClass<unknown> = TokenClass<unknown>, U = unknown> = (new (
-  config?: unknown,
-) => AdaptedRow &
-  UpstreamInstance<U> & {
+export type AdaptedClass<
+  K extends TokenClass<unknown> = TokenClass<unknown>,
+  U = unknown,
+  D extends AdaptedDeps = AdaptedDeps,
+> = (new (config?: unknown) => AdaptedRow &
+  UpstreamInstance<U> &
+  DepFields<D> & {
     onInit(ctx: Context): Awaitable<void>;
     onDispose(): Awaitable<void>;
     /**
@@ -557,26 +705,40 @@ function isAdaptedClass(value: unknown): value is AdaptedClass {
 /**
  * 把上游插件包成 Provider。三种形态：
  *
- * - `fromCordis(contract, upstream)`：契约 + 上游，契约面取上游发布的服务；
+ * - `fromCordis(contract, upstream, { deps })`：契约 + 上游，契约面取上游发布的服务；`deps` 是交给上游的
+ *   依赖表（上游名 → 声明：令牌 / `inject.optional(令牌)` / `derivedDep(令牌, 取法)` / 值，带点名字照字面写），
+ *   注入字段与交给上游的 deps 都由这一处派生；表表达不了的值走 `mount` 的第三参逃生口；
  * - `fromCordis(upstream)`：**无契约**，令牌从上游插件名派生（`Adapted.token`）；
  * - `fromCordis(contract)`：**纯实现**，没有上游可装，子类自己实现契约方法。
  * @param contractOrUpstream - 契约，或（无契约时）上游插件本身。
  * @param maybeUpstream - 上游插件（函数或 `{ apply }` 对象）。
+ * @param options - 依赖表（见 {@link AdaptedDeps}）。
  * @returns 可以 `extends` 的基类。
  */
 
-export function fromCordis<K extends TokenClass<unknown>, U>(
+export function fromCordis<K extends TokenClass<unknown>, U, D extends AdaptedDeps = AdaptedDeps>(
   contract: K,
   upstream: U,
-): AdaptedClass<K, U>;
+  options?: AdaptedOptions<D>,
+): AdaptedClass<K, U, D>;
+// 无契约形态（单参）的依赖表：第二个位置本来是"上游"那一格，依赖表只能落在这里。
+export function fromCordis<U extends object, D extends AdaptedDeps = AdaptedDeps>(
+  upstream: U,
+  options: AdaptedOptions<D>,
+): AdaptedClass<TokenClass<unknown>, U, D>;
 // 单参：参数是契约时是纯实现行，是上游类时是无契约适配行。两者都要带上参数本身的实例类型，
 // 否则 `inject(实现类)` 拿不到上游成员。
 export function fromCordis<U extends object>(upstream: U): AdaptedClass<TokenClass<unknown>, U>;
 export function fromCordis(
   contractOrUpstream: TokenClass<unknown> | object,
   maybeUpstream?: unknown,
+  maybeOptions?: AdaptedOptions,
 ): AdaptedClass {
-  const withContract = maybeUpstream !== undefined || hasTokenMeta(contractOrUpstream);
+  // `fromCordis(上游, { deps })`：第二个入参可能是依赖表，那时上游就是第一个入参。
+  const options = maybeOptions ?? optionsOf(maybeUpstream);
+  const upstreamArg =
+    maybeOptions === undefined && options !== undefined ? undefined : maybeUpstream;
+  const withContract = upstreamArg !== undefined || hasTokenMeta(contractOrUpstream);
   const contract =
     withContract && isTokenClass(contractOrUpstream) ? contractOrUpstream : undefined;
   if (withContract && contract === undefined) {
@@ -584,8 +746,8 @@ export function fromCordis(
   }
   // 无契约时单参就是上游插件本身；有契约时没给上游就是「纯实现行」。
   const upstream =
-    maybeUpstream !== undefined
-      ? maybeUpstream
+    upstreamArg !== undefined
+      ? upstreamArg
       : contract === undefined
         ? contractOrUpstream
         : undefined;
@@ -598,6 +760,9 @@ export function fromCordis(
   const token =
     contract ?? InjectionToken(typeof upstreamName === "string" ? upstreamName : "upstream");
   const adapted = upstream !== undefined;
+  // 依赖表：上游名既是派生字段名，也是交给上游的 deps 键（名字只写一次）。
+  const depsTable = options?.deps;
+  const depsNames = depsTable === undefined ? undefined : Object.keys(depsTable);
 
   // 适配行**继承契约**（`extends` 是唯一写法）：令牌与名字都从继承的元数据来，不再手工指定。
   // `InjectionToken` 造出来的也是类，所以两条来源（契约类 / 纯令牌）走同一条路。
@@ -607,6 +772,8 @@ export function fromCordis(
      */
     constructor(readonly rowConfig?: unknown) {
       super();
+      // 依赖表 → 派生字段：装配器按字段上的注入占位填，`mount` 再把字段值交回上游。
+      attachDepFields(this, depsTable);
     }
 
     /**
@@ -624,8 +791,17 @@ export function fromCordis(
      */
     readonly [kUpstreamInjects]: readonly string[] = upstreamInjectNames;
 
-    /** 让子类可以 `override`：基类声明这两条生命周期（默认什么都不做）。 */
-    onInit(_ctx: Context): Awaitable<void> {}
+    /**
+     * 适配行的默认生命周期：`await this.mount(ctx)`（config 缺省 `this.rowConfig`）。
+     *
+     * 依赖写在依赖表里之后，纯装上游的行**不用写 `onInit`**；只有要传 config、用 `mount` 第三参逃生口、
+     * 或 `mount` 前后还有动作的行才 `override`——override 了就得自己 `await this.mount(ctx)` 或
+     * `await super.onInit(ctx)`（否则装配期报「契约面为空」）。
+     * @param ctx - 本行的 cordis ctx。
+     */
+    async onInit(ctx: Context): Promise<void> {
+      await this.mount(ctx);
+    }
 
     onDispose(): Awaitable<void> {}
 
@@ -653,10 +829,16 @@ export function fromCordis(
       );
       const normalizer = callableOf(upstream, "Config");
       const effective = normalizer === undefined ? merged : normalizer(merged ?? {});
-      // **上游 `inject` 声明是装配契约**：声明了却既没交 deps、也不在 store 里的名字，上游会在运行期
+      // 交给上游的 deps：显式给的逃生口值优先，否则由依赖表与派生字段算出来（表里缺值的键不交出去）。
+      const handing = deps ?? derivedDepsOf(this, depsTable);
+      // **上游 `inject` 声明是装配契约**：声明了却既没交、也不在 store 里的名字，上游会在运行期
       // 按名字严格读时抛 `cannot get property "x" without inject`（症状是浏览器白屏，离装配点很远）。
       // 这里装配期就 fail loud，把缺的名字连同行名一起报出来。
-      assertInjectedDepsSatisfied(upstream, ctx, deps);
+      assertInjectedDepsSatisfied(
+        upstream,
+        ctx,
+        deps !== undefined ? Object.keys(deps) : depsNames,
+      );
       // **应用根的行建在 root ctx 上**：cordis 的 `reflect.props` 是**每个 ctx 一张表**，属性读
       // （`ctx.a` 与子服务 `ctx.a.b`）按"定义处 ctx"查那张表。行 ctx 各自一张时，A 行注册的名字
       // B 行按属性读不到（`uiSession.sessionStatus` 就是这样挂的），store 里明明有。
@@ -685,9 +867,9 @@ export function fromCordis(
         // 上游按调用方 ctx 设计的撤销语义（`this.ctx.effect(...)`）就挂错 fiber（`registrant` 也变成行名）。
         // 有 deps 才需要代理（替换读面）。
         usedDeps =
-          deps === undefined
+          handing === undefined
             ? upstreamCtx
-            : withDeps(upstreamCtx, scopedDeps(owner, deps), () => {}, undefined, cordis);
+            : withDeps(upstreamCtx, scopedDeps(owner, handing), () => {}, undefined, cordis);
         const instance = new upstream(usedDeps, effective);
         // 有的上游把注册放在 `[Service.init]()` 里（异步）：等它结束，`mount` 之后拿到的才是可用实例。
         await runServiceInit(upstream, instance);
@@ -707,7 +889,7 @@ export function fromCordis(
       const owner = rowOwnerOf(cordis);
       usedDeps = withDeps(
         upstreamCtx,
-        deps === undefined ? undefined : scopedDeps(owner, deps),
+        handing === undefined ? undefined : scopedDeps(owner, handing),
         (name, value) => provided.push({ name, value }),
         (fiber) => childFibers.push(fiber),
         cordis,

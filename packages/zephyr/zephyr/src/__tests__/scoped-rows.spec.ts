@@ -11,7 +11,9 @@
 import { Context as CordisContext } from "@deepseek-ai/cordis/src/context.ts";
 import {
   bootstrapApplication,
+  Debugger,
   EventEmitter,
+  inject,
   Injectable,
   mountRow,
   ScopedRows,
@@ -59,6 +61,9 @@ function emitOf(ctx: object, name: keyof SpecEvents): void {
 
 /** 声明方定的分类键（装配器只认 symbol，不解释它的含义）。 */
 const ScopeDemo = Symbol.for("test.scope.demo");
+
+/** 另一个 scope：用来放「清单里有、这一层没有」的提供者。 */
+const ScopeOther = Symbol.for("test.scope.other");
 
 /**
  * 本 spec 用到的**事件表**：`test/ping` 无参。
@@ -175,5 +180,70 @@ describe("按 scope 装配", () => {
     // 运行期它就是同一个对象——按「有 emit 的形状」收窄一次。
     emitOf(scopedCtx, "test/ping");
     expect(scopedSeen, "本 scope 的派发收得到").toEqual(["scoped"]);
+  });
+
+  test("带 scope 的行进入诊断快照：install 之后 Debugger 看得到行与令牌", async () => {
+    const installed: string[] = [];
+    const app = await bootstrapApplication({ providers: [rootlessRowOf(installed), RootRow] });
+    onTestFinished(() => app.dispose());
+    const before = app.get(Debugger).diagnostics();
+    expect(
+      before.rows.map((row) => row.name),
+      "装配期不装它，诊断里也就没有",
+    ).not.toContain("rootless-row");
+    expect(before.tokens, "装配期的令牌里也没有").not.toContain("RootlessRow");
+
+    await app.get(ScopedRows).install(ScopeDemo, freshContext());
+    const after = app.get(Debugger).diagnostics();
+    expect(
+      after.rows.map((row) => row.name),
+      "装完之后诊断里有这一行",
+    ).toContain("rootless-row");
+    expect(after.rows.find((row) => row.name === "rootless-row")?.state).toBe("started");
+    expect(after.tokens, "令牌也进了诊断").toContain("RootlessRow");
+  });
+
+  test("install 前缺依赖就报错：与应用根预检同一文案，同层的行都还没起", async () => {
+    /** 契约：这一层里没有提供者的依赖目标。 */
+    @Injectable()
+    abstract class MissingDep {
+      abstract readonly ok: boolean;
+    }
+
+    const started: string[] = [];
+
+    /** 提供者在**另一个** scope 里：清单里有它（编译期覆盖过），这一层却没有。 */
+    @Injectable({ scope: ScopeOther })
+    class MissingDepRow extends MissingDep {
+      readonly ok = true;
+    }
+
+    /** 同层的另一行：在清单里排在前面，install 若先装它就留下半层。 */
+    @Injectable({ scope: ScopeDemo })
+    class OkRow {
+      onInit(): void {
+        started.push("ok");
+      }
+    }
+
+    /** 缺必需依赖的 scope 行。 */
+    @Injectable({ scope: ScopeDemo })
+    class NeedsMissing {
+      readonly missing = inject(MissingDep);
+
+      onInit(): void {
+        started.push("needs-missing");
+      }
+    }
+
+    // 装配期不装这几行（它们都不在应用根），所以装配本身照常成功。
+    const app = await bootstrapApplication({ providers: [MissingDepRow, OkRow, NeedsMissing] });
+    onTestFinished(() => app.dispose());
+    const rows = app.get(ScopedRows);
+
+    await expect(rows.install(ScopeDemo, freshContext())).rejects.toThrow(
+      /没有提供者：.*（NeedsMissing 需要它）/u,
+    );
+    expect(started, "预检在装这一层的任何一行之前").toEqual([]);
   });
 });

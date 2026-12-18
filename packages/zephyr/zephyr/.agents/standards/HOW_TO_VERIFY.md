@@ -20,7 +20,7 @@
 | `bootstrapApplication` / `App` | 注入回填、依赖序、预检、卸载顺序、诊断快照、别名                                   | `src/__tests__/assembly.spec.ts`                                 |
 | `inject.optional` 的依赖序     | 可选注入也排在提供者之后（否则拿到适配行空壳）                                     | `src/__tests__/optional-inject-order.spec.ts`                    |
 | `EventEmitter`                 | 参数表逐事件独立、退订、未装配即抛、参数不符编不过                                 | `src/__tests__/event-emitter.spec.ts`                            |
-| `fromCordis` / `mount`         | 契约面来源、deps 读取替换、配置三层、`Service` 子类、忘 `mount`                    | `src/compat/__tests__/from-cordis.spec.ts`                       |
+| `fromCordis` / `mount`         | 契约面来源、不写 `onInit` 也能装（基类默认 `mount`）、override 了 `onInit` 却没 `mount` / `super.onInit` 报错、deps 依赖表（字段与 deps 同源、缺依赖装配期报错）、deps 读取替换、配置三层、`Service` 子类 | `src/compat/__tests__/from-cordis.spec.ts`                       |
 | `assertDslEntry`               | 插件对象形状：清单只收 DSL 形态，裸 cordis 插件必须经 `fromCordis()` 包成 Provider | `src/__tests__/assembly.spec.ts`「裸 cordis 插件不能直接进装配」 |
 
 ## 两条纪律

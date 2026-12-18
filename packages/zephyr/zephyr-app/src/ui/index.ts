@@ -19,6 +19,9 @@ export * from "./remote-transport.ts";
 // 上游 `remote.<ns>` 那一面的**读口**（`remoteNamespaceOf` / `remoteMethodOf` / `remoteNamespaceKey`）。
 // 业务包的客户端形态与装配观测都用它：类型面没有这些成员，读法收在这里，调用方不必各写一次断言。
 export * from "./dynamic-face.ts";
+// 组面就位的**读口**：消费方注入 `RemoteGroupFaces` 只声明要哪一组（`faceOf` / `when` / `require`）；
+// 客户端形态类用纯函数 `groupFaceOf` / `requireGroupFace`。未就位是同一个 `RemoteGroupNotReadyError`。
+export * from "./remote-group-faces.ts";
 // 流面的**词汇**（`RemoteStream` / `RemoteStreamOptions` / `carrierFailure`）：承载者是本包的 `./contract`
 // 与 `remote.service.ts`（上游 gateway 的 client 面）。上层（各域 ui 行）取它就走这里。
 export {

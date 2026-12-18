@@ -174,7 +174,6 @@ import {
   rowNameOf,
   hasTokenMeta,
   tokenMetaOf,
-  tokenNamed,
 } from "./token.ts";
 
 /**
@@ -252,6 +251,47 @@ export interface App {
   dispose(): Promise<void>;
 }
 
+/** 诊断里一行的一次装配：行名、起没起得来、失败的原文。 */
+interface RowState {
+  readonly name: string;
+  state: "started" | "failed";
+  reason?: string;
+}
+
+/** 装配里的一行（已构造）：诊断名字、令牌、实例。 */
+interface AssemblyRow {
+  readonly name: string;
+  readonly token: object;
+  readonly instance: Lifecycle & object;
+}
+
+/**
+ * 几个装配层共用的状态：应用根与每个按 scope 的层往同一份里记——
+ * 诊断快照（`Debugger`）与按名采纳的「是不是我们自己构造的」判据因此对两者一视同仁。
+ */
+interface AssemblyShared {
+  /** 装配器自己构造出来的实例（`instantiate` / `createRow` 的产物）。 */
+  readonly constructed: Set<object>;
+  /** 每行的一次装配（应用根的行 + 每次按 scope 装的行）。 */
+  readonly rowState: RowState[];
+  /** 装配里出现过的单值令牌（应用根 + 各 scope 层；诊断快照用）。 */
+  readonly tokens: Set<object>;
+}
+
+/**
+ * 一层装配读写的那些东西：应用根与按 scope 的层各一份，形状相同（{@link mountRows}）。
+ */
+interface AssemblyLayer {
+  /** 这一层的令牌表（单值 / 多值）：per-scope 是从应用根拷一份再装这一层的行。 */
+  readonly instances: Map<object, unknown>;
+  readonly multi: Map<object, unknown[]>;
+  /** 这一层的名字表：上游 `inject` 名字 → 令牌（按这一层的声明翻译）。 */
+  readonly nameTokens: ReadonlyMap<string, Function | object>;
+  /** 这一层的卸载面：调用方决定谁持有撤销。 */
+  readonly fibers: Array<{ dispose(): Promise<void> }>;
+  readonly shared: AssemblyShared;
+}
+
 /**
  * 按清单装配一个应用。
  * @param options - 清单与启动上限。
@@ -274,8 +314,19 @@ export async function bootstrapApplication<const L extends ProviderList>(
     return reader.get(meta.name, false);
   };
   const hosted = (meta: { readonly name: string }): boolean => hostedValue(meta) !== undefined;
-  // 诊断快照：装配过程一直在写，`app.get(Debugger).diagnostics()` 读到的就是最终结果。
-  let snapshot: DebugSnapshot = { rows: [], names: [], tokens: [] };
+  // 层间共用的状态：诊断快照与按名采纳的「是不是我们自己构造的」判据，对**应用根与每个按 scope
+  // 的层**一视同仁（见 `mountRows`）。
+  const shared: AssemblyShared = {
+    constructed: new Set<object>(),
+    rowState: [],
+    tokens: new Set<object>(),
+  };
+  // 诊断快照**按当前状态现算**：装配期记应用根的行，之后每次按 scope 装行也往同一份里记。
+  const snapshotOf = (): DebugSnapshot => ({
+    rows: [...shared.rowState],
+    names: [...shared.tokens].map(nameOf),
+    tokens: [...shared.tokens].map(tokenNameOf),
+  });
   // 令牌表：单值 / 多值。per-agent 的装行能力要能在装每一行时读它（应用根的服务对它可见）。
   const instances = new Map<object, unknown>();
   const multi = new Map<object, unknown[]>();
@@ -301,13 +352,13 @@ export async function bootstrapApplication<const L extends ProviderList>(
       : [
           {
             provide: ScopedRows,
-            useValue: new ScopedRowsDefault(scoped, instances, multi),
+            useValue: new ScopedRowsDefault(scoped, instances, multi, shared),
           },
         ]),
     // 默认条目只在清单里**没有**该令牌时追加：装配面要替换（测试替身、`without`）时以清单为准。
     ...(declared.includes(Debugger)
       ? []
-      : [{ provide: Debugger, useValue: new DebuggerDefault(() => snapshot) }]),
+      : [{ provide: Debugger, useValue: new DebuggerDefault(() => snapshotOf()) }]),
     // cordis 的 logger 是原生属性，不是可构造的上游类：直接把它接到契约上。
     ...(declared.includes(Logger)
       ? []
@@ -315,13 +366,8 @@ export async function bootstrapApplication<const L extends ProviderList>(
   ];
   // 装配器**自己构造**出来的实例（`instantiate` 的产物）：按名字采纳服务时要靠它区分
   // 「上游发布的对象」与「我们某一行的面」（见 `adoptNamedServices`）。
-  const constructed = new Set<object>();
-  const rowState: { name: string; state: "started" | "failed"; reason?: string }[] = [];
-  const rows: Array<{
-    readonly name: string;
-    readonly token: object;
-    readonly instance: Lifecycle & object;
-  }> = [];
+  const constructed = shared.constructed;
+  const rows: AssemblyRow[] = [];
 
   // 一、构造实例并登记。依赖此刻还是占位，不读。
   for (const [index, entry] of entries.entries()) {
@@ -354,6 +400,7 @@ export async function bootstrapApplication<const L extends ProviderList>(
       multi.set(meta.token, list);
     } else {
       instances.set(meta.token, instance);
+      shared.tokens.add(meta.token);
       // 适配行的契约面由上游插件发布（`mount` 之后才拿到），此刻不抢先注册。
       const adapted = propertyOf(instance, kAdapted) === true;
       if (!adapted) {
@@ -370,6 +417,29 @@ export async function bootstrapApplication<const L extends ProviderList>(
       instance: lifecycleOf(instance),
     });
   }
+
+  // 名字表：这次装配声明过的「服务名 → 令牌」。上游按名发布的服务（`adoptNamedServices`）与上游
+  // `inject` 名字的翻译（`requiredTokensOf`）都从它读——**不是**从装饰器在模块求值时写下的全局表，
+  // 所以「认出一个令牌」不再取决于哪个模块被求值过、先后如何。
+  const nameTokens = nameTokensOf(instances, rows);
+
+  /**
+   * 按令牌**自己的名字**采纳（同名即采纳）：名字表没扫到、只被 `app.get` 问到的那一档（没有行、
+   * 也没人注入过的令牌）在这里按 `tokenMetaOf(令牌).name` 去 store 读一次。名字写在令牌元数据上，
+   * 不需要进程级的全局表。
+   * @param meta - 令牌元数据。
+   * @returns 采纳到的值；没有同名服务（或那是我们自己的行发布的）给 `undefined`。
+   */
+  const adoptByName = (meta: ReturnType<typeof tokenMetaOf>): unknown => {
+    // 多值令牌用 `inject.all`，没有按名字读的说法。
+    if (meta.multi) return undefined;
+    const value = reader.get(meta.name, false);
+    if (value === undefined) return undefined;
+    // 我们某一行的面不按别的名字再采纳一遍（见 `adoptNamedServices`）。
+    if (isObjectLike(value) && constructed.has(value)) return undefined;
+    instances.set(meta.token, value);
+    return value;
+  };
 
   // 一·五、预检：所有必需注入必须都有提供者。放在任何 onInit 之前——失败时不留半个应用。
   for (const instance of [...instances.values(), ...[...multi.values()].flat()]) {
@@ -391,63 +461,35 @@ export async function bootstrapApplication<const L extends ProviderList>(
   }
   const fibers: Array<{ dispose(): Promise<void> }> = [];
   try {
-    for (const row of orderByDependencies(rows)) {
-      const { instance } = row;
-      const state: { name: string; state: "started" | "failed"; reason?: string } = {
-        name: row.name,
-        state: "started",
-      };
-      rowState.push(state);
-      try {
-        // 「装一行」：填充注入（查令牌表）→ 包 fiber → 事件字段绑本行 ctx → `onInit`。
-        fibers.push(
-          await mountInstance(ctx, row.name, instance, (meta, mode) =>
-            mode === "all"
-              ? (multi.get(meta.token) ?? [])
-              : (instances.get(meta.token) ?? hostedValue(meta)),
-          ),
-        );
-      } catch (error) {
-        if (error instanceof Error) state.reason = error.message;
-        throw error;
-      }
-      bindFace(row, instances);
-      // 这一行可能在 mount 里按名字发布了服务（`ctx.reflect.provide`）：立刻采纳，
-      // 后面几行的注入才拿得到。
-      adoptNamedServices(ctx, instances, constructed);
-    }
+    // 应用根的行：与按 scope 的层走同一个 `mountRows`（注入查这一层的令牌表；根还回落宿主树）。
+    await mountRows(ctx, { instances, multi, nameTokens, fibers, shared }, rows, (meta, mode) =>
+      mode === "all"
+        ? (multi.get(meta.token) ?? [])
+        : (instances.get(meta.token) ?? hostedValue(meta)),
+    );
   } catch (error) {
-    const failed = rowState.at(-1);
-    if (failed !== undefined) failed.state = "failed";
-    snapshot = {
-      rows: rowState,
-      names: [...instances.keys()].map(nameOf),
-      tokens: [...instances.keys()].map(tokenNameOf),
-    };
     for (const fiber of [...fibers].toReversed()) await fiber.dispose();
     throw error;
   }
-  // 上游行按名字发布的服务（没有对应行、只有令牌的，如 `sidebarRightTabs`）在这里补进令牌表。
-  adoptNamedServices(ctx, instances, constructed);
-  snapshot = {
-    rows: rowState,
-    names: [...instances.keys()].map(nameOf),
-    tokens: [...instances.keys()].map(tokenNameOf),
-  };
+  // 上游行按名字发布的服务（没有对应行、只有令牌的，如 `sidebarRightTabs`）在这里按名字表补进令牌表。
+  adoptNamedServices(ctx, instances, constructed, nameTokens);
 
   return {
     ctx,
     get<T>(token: TokenClass<T>): T {
       // 按**令牌的元数据**查：契约与实现类指向同一个 `meta.token`（显式 `InjectionToken` 时是那个
-      // 令牌对象，不是契约类本身）。
-      const found = instances.get(tokenMetaOf(token).token);
+      // 令牌对象，不是契约类本身）。名字表没扫到的（没人声明过、只被 `app.get` 问到），
+      // 按令牌自己的名字去 store 采纳一次。
+      const meta = tokenMetaOf(token);
+      const found = instances.get(meta.token) ?? adoptByName(meta);
       if (found === undefined) {
-        throw new Error(`没有提供者：${tokenMetaOf(token).name}（装配清单里没有它）`);
+        throw new Error(`没有提供者：${meta.name}（装配清单里没有它）`);
       }
       return tokenValueOf(found, token);
     },
     tryGet<T>(token: TokenClass<T>): T | undefined {
-      const found = instances.get(tokenMetaOf(token).token);
+      const meta = tokenMetaOf(token);
+      const found = instances.get(meta.token) ?? adoptByName(meta);
       return isTokenValueOf(found, token) ? found : undefined;
     },
     getAll<T>(token: TokenClass<T>): T[] {
@@ -520,6 +562,40 @@ type RowResolver = (
   meta: ReturnType<typeof tokenMetaOf>,
   mode: "one" | "optional" | "all",
 ) => unknown;
+
+/**
+ * 装一层的行：按依赖序逐行 `mountInstance` → `bindFace` → 按名字表采纳上游按名发布的服务。
+ *
+ * **应用根与按 scope 的行走同一处**：注入查这一层的令牌表、事件绑这一层的 ctx、诊断记进同一张
+ * 行快照、按名采纳读这一层的名字表。差别只在调用方给的两样——`resolve`（根的行还回落宿主树）
+ * 与名字表（上游 `inject` 名字按这一层的声明翻译）。
+ * @param ctx - 装到哪个 ctx（行 ctx 的父）。
+ * @param layer - 这一层的令牌表、名字表与共用状态。
+ * @param rows - 这一层的行（已构造、已登记令牌）。
+ * @param resolve - 注入解析。
+ */
+async function mountRows(
+  ctx: RowHost,
+  layer: AssemblyLayer,
+  rows: readonly AssemblyRow[],
+  resolve: RowResolver,
+): Promise<void> {
+  for (const row of orderByDependencies(rows, layer.nameTokens)) {
+    const state: RowState = { name: row.name, state: "started" };
+    layer.shared.rowState.push(state);
+    try {
+      // 「装一行」：填充注入（查这一层的令牌表）→ 包 fiber → 事件字段绑本行 ctx → `onInit`。
+      layer.fibers.push(await mountInstance(ctx, row.name, row.instance, resolve));
+    } catch (error) {
+      if (error instanceof Error) state.reason = error.message;
+      throw error;
+    }
+    bindFace(row, layer.instances);
+    // 这一行可能在 mount 里按名字发布了服务（`ctx.reflect.provide`）：立刻采纳，
+    // 后面几行的注入才拿得到。
+    adoptNamedServices(ctx, layer.instances, layer.shared.constructed, layer.nameTokens);
+  }
+}
 
 /**
  * 装一行的**唯一实现**：填充注入 → 包一个 fiber → 事件字段绑本行 ctx → `onInit`。
@@ -628,6 +704,7 @@ function bindEvents(instance: unknown, ctx: Context): void {
  */
 function orderByDependencies<Row extends { readonly token: object; readonly instance: object }>(
   rows: readonly Row[],
+  nameTokens: ReadonlyMap<string, Function | object>,
 ): Row[] {
   const byToken = new Map<object, Row>();
   for (const row of rows) byToken.set(row.token, row);
@@ -640,7 +717,7 @@ function orderByDependencies<Row extends { readonly token: object; readonly inst
     // 环：保持原序（不报错），由运行期暴露。
     if (current === "visiting") return;
     state.set(row, "visiting");
-    for (const token of requiredTokensOf(row.instance)) {
+    for (const token of requiredTokensOf(row.instance, nameTokens)) {
       const provider = byToken.get(token);
       if (provider !== undefined && provider !== row) visit(provider);
     }
@@ -669,18 +746,22 @@ function orderByDependencies<Row extends { readonly token: object; readonly inst
  * 于是运行期 `xxx.list is not a function`（真机上 `skill.list` 就这么炸过）。
  * 没有提供者时不产生依赖边（`byToken` 里找不到），所以"可以没有"这条语义不受影响。
  * @param instance - Provider 实例。
+ * @param nameTokens - 这次装配的名字表（上游 `inject` 名字 → 令牌）。
  * @returns 令牌列表。
  */
-function requiredTokensOf(instance: object): object[] {
+function requiredTokensOf(
+  instance: object,
+  nameTokens: ReadonlyMap<string, Function | object>,
+): object[] {
   const tokens: object[] = [];
-  // 适配行从上游继承的 `inject` 服务名：翻成令牌排进拓扑。没有这一步，这类边只能靠清单顺序
-  // （`fromCordis` 在 mount 时会当场校验它们，顺序错就是装配期报「缺依赖」）。
+  // 适配行从上游继承的 `inject` 服务名：按这次装配的名字表翻成令牌排进拓扑。没有这一步，这类边
+  // 只能靠清单顺序（`fromCordis` 在 mount 时会当场校验它们，顺序错就是装配期报「缺依赖」）。
   const upstreamNames = propertyOf(instance, kUpstreamInjects);
   if (Array.isArray(upstreamNames)) {
     for (const name of upstreamNames) {
       if (typeof name !== "string") continue;
-      const token = tokenNamed(name);
-      if (token !== undefined) tokens.push(tokenMetaOf(token).token);
+      const token = nameTokens.get(name);
+      if (token !== undefined) tokens.push(token);
     }
   }
   for (const key of Object.keys(instance)) {
@@ -707,12 +788,15 @@ function bindFace(
   // 两个标记与契约面都挂在实例的 symbol 键上（`fromCordis` 写的）：按名字读，判过再用。
   const adapted = propertyOf(row.instance, kAdapted);
   const mounted = propertyOf(row.instance, kMounted);
-  // 适配行忘了 `mount`：契约面一直是空壳，报错会漂到消费方（`undefined is not a function`）。
+  // 适配行 override 了 `onInit` 却没 `mount`（也没 `super.onInit`）：契约面一直是空壳，报错会漂到消费方
+  // （`undefined is not a function`）。
   // 与"上游本来就不发布服务"（副作用插件）区分开：后者 mount 过，只是 `kFace` 为空。
   if (adapted === true && mounted !== true) {
     throw new Error(
       `适配行 ${row.name} 没有 mount 上游插件：契约面为空。` +
-        "`onInit(ctx)` 里要 `await this.mount(ctx, config, deps)`",
+        "基类默认的 `onInit(ctx)` 就是 `await this.mount(ctx)`——override 了它就得在里 " +
+        "`await this.mount(ctx)` 或 `await super.onInit(ctx)`；交给上游的依赖写在 " +
+        "`fromCordis(契约, 上游, { deps })` 的依赖表里",
     );
   }
   const face = propertyOf(row.instance, kFace);
@@ -720,6 +804,38 @@ function bindFace(
   // 只更新令牌表，**不**按契约名补注册：上游已经用它自己的名字发布过这个服务，
   // 同一个实例挂两个名字会让按名字枚举的消费方（typert gateway）看到"不一致的绑定"。
   instances.set(row.token, face);
+}
+
+/**
+ * 名字表：这次装配声明过的「服务名 → 令牌」。
+ *
+ * 名字**不靠**装饰器在模块求值时登记（那会让「认出一个令牌」取决于哪个模块被求值过、先后如何）：
+ * 它从这次装配的声明建立，来源只有两处——清单条目装上的单值令牌（`instances` 的键），以及装配行
+ * 字段上的注入占位（`inject(令牌)`：没有对应行、由上游按名字发布的那一档靠它进表）。名字本身由
+ * 令牌元数据给（`tokenMetaOf(令牌).name`），令牌取归一后的那个（`meta.token`）。
+ * @param instances - 令牌表（单值）。
+ * @param rows - 这次装配的行。
+ * @returns 服务名 → 令牌。
+ */
+function nameTokensOf(
+  instances: ReadonlyMap<object, unknown>,
+  rows: readonly { readonly instance: object }[],
+): Map<string, Function | object> {
+  const byName = new Map<string, Function | object>();
+  const declare = (token: Function | object): void => {
+    const meta = tokenMetaOf(token);
+    // 多值令牌不占名字：注入端用 `inject.all`，没有按名字读的说法。
+    if (meta.multi) return;
+    byName.set(meta.name, meta.token);
+  };
+  for (const token of instances.keys()) declare(token);
+  for (const row of rows) {
+    for (const key of Object.keys(row.instance)) {
+      const placeholder = injectPlaceholderOf(propertyOf(row.instance, key));
+      if (placeholder !== undefined) declare(placeholder.token);
+    }
+  }
+  return byName;
 }
 
 /**
@@ -735,14 +851,19 @@ function bindFace(
  *
  * 判据用「实例是不是装配器构造的」而不是「值是不是某个令牌的面」：适配行的面**就是**上游发布的对象，
  * 那份对象本来就该被按名字采纳给同名令牌（`assembly.spec` 那一条验的就是它）。
- * @param ctx - 根 ctx。
+ *
+ * 名字表由这次装配在装配期建立（{@link nameTokensOf}）：只有这次装配声明过的名字才参与采纳——
+ * 进程里别处被求值过的同名令牌与这次装配无关。
+ * @param ctx - 装这一层的 ctx（只读它的 `reflect.store`：根与按 scope 的层都传这一份）。
  * @param instances - 令牌值表。
  * @param constructed - 装配器构造出来的实例（`instantiate` 的产物）。
+ * @param nameTokens - 这次装配的名字表（服务名 → 令牌）。
  */
 function adoptNamedServices(
-  ctx: CordisContext,
+  ctx: object,
   instances: Map<object, unknown>,
   constructed: ReadonlySet<object>,
+  nameTokens: ReadonlyMap<string, Function | object>,
 ): void {
   const store = propertyOf(reflectOf(ctx), "store");
   if (!isObjectLike(store)) return;
@@ -750,7 +871,7 @@ function adoptNamedServices(
   const entries = Reflect.ownKeys(store).map((key) => recordOrUndefined(propertyOf(store, key)));
   for (const impl of entries) {
     if (impl === undefined || typeof impl.name !== "string") continue;
-    const token = tokenNamed(impl.name);
+    const token = nameTokens.get(impl.name);
     if (token === undefined || instances.has(token)) continue;
     // 我们某一行的面不按别的名字再采纳一遍（见函数头注）。
     if (isObjectLike(impl.value) && constructed.has(impl.value)) continue;
@@ -898,6 +1019,9 @@ function assertShape(meta: ReturnType<typeof tokenMetaOf>, mode: string, instanc
  * **注入查的是「这一层」的令牌表**（应用根现有条目 + 这一层已经装上的行）：按名字读不到适配行的
  * 服务（上游自己注册的名字与契约派生名不同），也读不到兄弟行刚装上的那一份——这正是多行装配
  * 一直用令牌表的原因。同一个 ctx 上后装的行读得到先装的行的服务，与清单顺序同义。
+ *
+ * 装行本身走 `mountRows`——与应用根**同一份流程**：依赖序、按名采纳、诊断快照对两者一视同仁；
+ * 应用根装的时候查不到这些行（那时这一层还不存在），所以预检放在 `install` 里、装任何一行之前。
  */
 class ScopedRowsDefault extends ScopedRows {
   private readonly byScope = new Map<symbol, Array<{ provider: ProviderImpl; config?: unknown }>>();
@@ -911,6 +1035,8 @@ class ScopedRowsDefault extends ScopedRows {
     /** 应用根的令牌表（per-agent 行读得到根上的服务）。 */
     private readonly appInstances: ReadonlyMap<object, unknown>,
     private readonly appMulti: ReadonlyMap<object, unknown[]>,
+    /** 几个装配层共用的状态：诊断快照与按名采纳（与应用根同一份）。 */
+    private readonly shared: AssemblyShared,
   ) {
     super();
     for (const { scope, provider, config } of rows) {
@@ -925,10 +1051,13 @@ class ScopedRowsDefault extends ScopedRows {
   }
 
   async install(scope: symbol, ctx: Context): Promise<void> {
+    // 这一层 = 应用根那份令牌表 + 这一层的行；名字表按这一层的声明建（{@link nameTokensOf}）。
     const instances = new Map<object, unknown>(this.appInstances);
     const multi = new Map<object, unknown[]>(this.appMulti);
+    const rows: AssemblyRow[] = [];
     for (const plan of this.byScope.get(scope) ?? []) {
       const instance = createRow(plan.provider, plan.config);
+      if (isObjectLike(instance)) this.shared.constructed.add(instance);
       const meta = tokenMetaOf(plan.provider);
       if (meta.multi) {
         const list = multi.get(meta.token) ?? [];
@@ -936,17 +1065,29 @@ class ScopedRowsDefault extends ScopedRows {
         multi.set(meta.token, list);
       } else {
         instances.set(meta.token, instance);
+        this.shared.tokens.add(meta.token);
       }
-      const row = {
+      rows.push({
         name: rowNameOf(plan.provider),
         token: tokenObjectOf(meta.token),
         instance: lifecycleOf(instance),
-      };
-      await mountInstance(ctx, row.name, instance, (target, mode) =>
-        mode === "all" ? (multi.get(target.token) ?? []) : instances.get(target.token),
-      );
-      // 适配行的契约面在 `onInit` 之后才有：立刻换进这一层的表，后面的行才拿得到。
-      bindFace(row, instances);
+      });
     }
+    // 缺依赖在装这一层的**任何一行**之前就报：与应用根预检同一个判据、同一句文案。
+    // 应用根装的时候查不到这些行——那一层（`agentCtx`）那时还不存在。
+    for (const row of rows) assertResolvable(row.instance, instances);
+    await mountRows(
+      ctx,
+      {
+        instances,
+        multi,
+        nameTokens: nameTokensOf(instances, rows),
+        fibers: [],
+        shared: this.shared,
+      },
+      rows,
+      (target, mode) =>
+        mode === "all" ? (multi.get(target.token) ?? []) : instances.get(target.token),
+    );
   }
 }
