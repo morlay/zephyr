@@ -583,6 +583,36 @@ function browserProcessPlugin(nodeEnv: NodeEnv): PluginOption {
 }
 
 /**
+ * 第三方模块的 RSC 指令 `"use client"`。
+ *
+ * 上游 React 组件库（`@ui-sdk/react`）的 dist 每个文件首行都带它——那是 React Server Components 的
+ * 标记。federation 产物是 `platform: "browser"` 的浏览器 ES chunk，没有 RSC 语义，合并进 chunk
+ * 后指令本来就会丢；rolldown 对非入口模块的模块级指令会报 `[MODULE_LEVEL_DIRECTIVE]`（「打包时
+ * 可能不被保留」），一条组件库就把构建日志刷成上百条。
+ *
+ * 在 transform 阶段把这一行剥掉（保留前置空白与注释）：告警消失，产物与之前一致。
+ * **只剥 `"use client"`**：`"use server"` 出现在浏览器产物里说明构建错了，仍要告警。
+ */
+const USE_CLIENT_DIRECTIVE =
+  /^((?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*)(["'])use client\2;?[ \t]*(?:\r?\n|$)/u;
+
+/**
+ * 剥掉第三方模块的 `"use client"` 指令（见 {@link USE_CLIENT_DIRECTIVE}）。
+ * @returns 一个 transform 插件。
+ */
+function useClientDirectivePlugin(): PluginOption {
+  return {
+    name: "dsh-strip-use-client",
+    enforce: "pre",
+    transform(code: string) {
+      if (!code.includes("use client")) return null;
+      const stripped = code.replace(USE_CLIENT_DIRECTIVE, "$1");
+      return stripped === code ? null : { code: stripped, map: null };
+    },
+  };
+}
+
+/**
  * `export const <名>` 用不了的键：JS 的保留字（`zod@4` 的 CJS 面有 `function` / `void` / `null`
  * 这些键，原样拼出去就是 `SyntaxError`）。
  */
@@ -1009,6 +1039,7 @@ async function bundlePackageOnce(
       },
     },
     browserProcessPlugin(nodeEnv),
+    useClientDirectivePlugin(),
     cssInlinePlugins({
       name: key,
       assets: "threshold",
