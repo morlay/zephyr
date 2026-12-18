@@ -18,7 +18,7 @@ import { LocalFileSystem } from "@morlay/dsh-fs";
 import type { SandboxExecutionPolicy, SandboxMode } from "@morlay/dsh-sandbox/contract";
 import { SandboxPolicy } from "@morlay/dsh-sandbox/contract";
 import { Fs } from "@morlay/dsh-fs/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
 import { isPathUnder } from "./containment.ts";
@@ -231,16 +231,12 @@ export class ConfigurableFileSystem extends LocalFileSystem {
 }
 
 @Injectable()
-export class ConfigurableFsSandbox extends fromCordis(Fs, ConfigurableFileSystem) {
-  // 注入字段必须是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
-  private readonly rulesSource = inject(SandboxRules);
-
-  private readonly sandboxPolicyFace = inject(SandboxPolicy);
-
+export class ConfigurableFsSandbox extends fromCordis(Fs, ConfigurableFileSystem, {
+  // 上游名 → 令牌：派生字段名就是上游名，`mount` 从派生字段算 deps。
+  deps: { [RULES_DEP]: SandboxRules, [POLICY_DEP]: SandboxPolicy },
+}) {
+  // 派生字段是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, upstreamFsConfigOf(this.rulesSource.settings()), {
-      [RULES_DEP]: this.rulesSource,
-      [POLICY_DEP]: this.sandboxPolicyFace,
-    });
+    await this.mount(ctx, upstreamFsConfigOf(this.sandboxRules.settings()));
   }
 }
