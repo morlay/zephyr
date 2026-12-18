@@ -47,7 +47,7 @@ rg -n '^class |@Injectable|implements ' apps -g '*.ts' | grep -v __tests__      
 6. **发布线：容器里装的是不是刚发的**：`docker exec dsh-dsh-web-1 sh -c 'grep -h "\"version\"" /dsh/profiles/web/node_modules/@morlay/*/package.json'` 的四个版本必须全是 `ZEPHYR_VERSION`；同版本覆盖发布时版本号看不出内容差，再比内容 —— 两边聚合 `sha256` 相同 = 容器装的就是刚发的，不同 = `just dsh up` 重装（只重装包，不动会话库）：
 
 ```sh
-PKG=dsh-session-mode-profile; VER=${ZEPHYR_VERSION:-0.2.3}; curl -s -o /tmp/p.tgz "http://127.0.0.1:7677/@morlay/$PKG/-/$PKG-$VER.tgz" && tar xzf /tmp/p.tgz -C /tmp
+PKG=dsh-session-mode-profile; VER=${ZEPHYR_VERSION:-0.2.4}; curl -s -o /tmp/p.tgz "http://127.0.0.1:7677/@morlay/$PKG/-/$PKG-$VER.tgz" && tar xzf /tmp/p.tgz -C /tmp
 (cd /tmp/package && find . -type f | sort | xargs shasum -a 256 | shasum -a 256) && docker exec dsh-dsh-web-1 sh -c "cd /dsh/profiles/web/node_modules/@morlay/$PKG && find . -type f | sort | xargs sha256sum | sha256sum"
 ```
 
