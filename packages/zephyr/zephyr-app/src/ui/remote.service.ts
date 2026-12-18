@@ -206,11 +206,9 @@ export class RemoteDefault extends RemoteClient {
    */
   onInit(ctx: Context): void {
     const root = ctx[rootContextKey];
-    // **按上游的服务名发布这一行**：投影契约 `RemoteClient`（`@Injectable({ name: "remote" })`）的令牌
-    // 由装配器扫上游名字补上（`adoptNamedServices`），而一个实现类只能 `extends` 一个契约——
-    // 本行的契约是本仓自造的 `RemoteClient`（无注册名），"上游那个 `remote` 服务"用这一行按名字发布。
-    // `satisfies` 不是装饰：它让 `RemoteClient`（投影契约）在这里**被求值**——令牌表按装饰器注册名字，
-    // 类没被任何模块求值时 `tokenNamed("remote")` 就找不到它，`adoptNamedServices` 也就补不上这个令牌。
+    // 服务名就是契约的名字：`RemoteClient` 写的是 `@Injectable({ name: "remote" })`，装配按这个
+    // 名字把本行发布进 cordis store——上游行按 `remote` 读得到，消费方按令牌注入拿到的是同一份。
+    // 名字由契约自己的元数据给（装配期从这次装配的声明建名字表），不靠哪个模块被求值过才登记。
 
     this.rootCtx = root;
     this.rowCtx = ctx;

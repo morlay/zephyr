@@ -1,11 +1,7 @@
 import RemoteAccessPlugin from "@deepseek-ai/dsh-api-remote-access";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteAccess } from "@morlay/zephyr-app/contract";
 
 @Injectable()
-export class RemoteAccessDefault extends fromCordis(RemoteAccess, RemoteAccessPlugin) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class RemoteAccessDefault extends fromCordis(RemoteAccess, RemoteAccessPlugin) {}

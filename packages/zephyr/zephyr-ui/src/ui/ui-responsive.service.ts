@@ -10,16 +10,12 @@
 // 上游这个 client 半是**默认导出的 `Service` 子类**（不是 `name/inject/apply` 的函数插件）：按类交给 `fromCordis`
 // 才会走 `new upstream(ctx, config)` 那条路（`apply` 形态找不到 `apply`）。
 import UiResponsivePlugin from "@deepseek-ai/dsh-client-ui-responsive/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { UiResponsiveClient } from "@morlay/zephyr-ui/contract";
 import { SlotsClient as Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class UiResponsiveDefault extends fromCordis(UiResponsiveClient, UiResponsivePlugin) {
-  private readonly slots = inject(Slots);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { slots: this.slots });
-  }
-}
+export class UiResponsiveDefault extends fromCordis(UiResponsiveClient, UiResponsivePlugin, {
+  deps: { slots: Slots },
+}) {}

@@ -152,12 +152,14 @@ class HostConnection extends HostConnectionService {
 
 @Injectable()
 export class ConnectionDefault
-  extends fromCordis(Connection, HostConnection)
+  extends fromCordis(Connection, HostConnection, {
+    // 上游名 → 令牌：`webServer` 既是派生字段名（本行自己读它注册路由），也是交给上游的 deps 键
+    // （上游按这个名字读 carrier，信任围栏拿 host / protocol）。
+    deps: { webServer: WebServer },
+  })
   implements OnInit, OnDispose
 {
   private readonly logger = inject(Logger);
-
-  private readonly webServer = inject(WebServer);
 
   /**
    * api-group的载体（可选）：装了 `provideApiGroups()` 才有。`/api` 前缀内先问它，命中就本地结算。
@@ -221,11 +223,7 @@ export class ConnectionDefault
    * 所以作为 deps 交进去。
    */
   async onInit(ctx: Context): Promise<void> {
-    const connection = hostConnectionOf(
-      await this.mount(ctx, undefined, {
-        webServer: this.webServer,
-      }),
-    );
+    const connection = hostConnectionOf(await this.mount(ctx));
     // 壳转发里只有 `browserPeer` 不走 `face` 那个 getter：上游 `HostConnection` 把它声明成**字段**，
     // 类内既不能 accessor 覆写（TS2611）也不能重声明（TS2612）——直接在 mount 之后拷过来。
     Reflect.set(this, "browserPeer", connection.browserPeer);

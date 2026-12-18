@@ -67,18 +67,6 @@ function attachMeta(target: object, meta: TokenMeta): void {
   Object.defineProperty(target, tokenSymbol, { value: meta, configurable: true });
 }
 
-/** 名字 → 令牌。多值令牌不占单值名字。 */
-const byName = new Map<string, Function | object>();
-
-/**
- * 按名字取令牌（装配前检查用）。
- * @param name - 服务名。
- * @returns 令牌，或 `undefined`。
- */
-export function tokenNamed(name: string): Function | object | undefined {
-  return byName.get(name);
-}
-
 /**
  * 运行期的替身 → 契约面：**本文件唯一一处**收窄。
  *
@@ -177,9 +165,6 @@ export function Injectable(options: InjectableOptions = {}): ClassDecorator {
       options.scope ?? inherited?.scope,
     );
     attachMeta(target, meta);
-    if (!meta.multi) {
-      byName.set(meta.name, meta.token);
-    }
   };
 }
 
@@ -215,7 +200,6 @@ function injectionTokenOf<T>(
   const token = asContractFace<TokenClass<T>>(function InjectionTokenRow() {});
   const meta: TokenMeta = { token, name, label: name, multi: options.multi === true, value: true };
   attachMeta(token, meta);
-  if (!meta.multi) byName.set(name, token);
   return token;
 }
 
@@ -347,7 +331,7 @@ export const kFace = Symbol.for("morlay.zephyr.contract-face");
 /** 标记：这个实例是适配行，契约面来自上游插件而不是它自己。 */
 export const kAdapted = Symbol.for("morlay.zephyr.adapted");
 
-/** 标记：适配行已经 `mount` 过（用来区分"忘了 mount"与"上游本来就不发布服务"）。 */
+/** 标记：适配行已经 `mount` 过（用来区分「override 了 onInit 却没 mount」与「上游本来就不发布服务」）。 */
 export const kMounted = Symbol.for("morlay.zephyr.mounted");
 
 /**

@@ -29,9 +29,9 @@ export {
   // `inject()` 的返回类型是 `T & Required<T>`；`Required` 是那份 phantom 品牌。生成 `.d.ts` 时要把
   // 它写成具名引用，所以它必须在公开面上（否则 `tsc` 报「inferred type cannot be named」）。
   type Required,
-  // **令牌表的内部符号**：`compat` 面要用同一张表（它若是自己打包一份 `token.ts`，就有两张表——
-  // `fromCordis` 注册的令牌与 `inject` 查的令牌对不上，直接表现是「没有提供者」）。这些不是
-  // 设计给用户的新出口，只是让两个入口共用同一份模块级状态。
+  // **令牌元数据的读口**：元数据挂在类与令牌对象的 symbol 键上（没有模块级表），`compat` 面与包根
+  // 要读同一份——`fromCordis` 认的令牌与 `inject` 查的令牌必须是同一个对象，否则直接表现是
+  // 「没有提供者」。这些不是设计给用户的新出口。
   hasTokenMeta,
   injectPlaceholderOf,
   stub,

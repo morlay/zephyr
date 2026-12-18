@@ -172,6 +172,78 @@ describe("装配的最小闭环", () => {
     }
   });
 
+  test("名字表由这次装配的声明建立：同名令牌只认清单里声明的那一个", async () => {
+    /** 声明了这个名字的契约：消费行按令牌注入它，名字因此进了这次装配的名字表。 */
+    @Injectable({ name: "spec-shared-name" })
+    abstract class Shared {
+      abstract readonly ok: boolean;
+    }
+
+    /** 同名的另一个令牌：只是被求值过（旧实现按全局表认它，采纳就挂错了令牌）。 */
+    const Shadow = InjectionTokenFromIndex<{ readonly ok: boolean }>("spec-shared-name");
+
+    /** 上游行：按名字发布服务（行自己不声明那个名字的令牌）。 */
+    @Injectable()
+    class PublisherRow {
+      onInit(ctx: Context): void {
+        ctx.provide("spec-shared-name", { ok: true });
+      }
+    }
+
+    /** 消费行：清单里的声明就是它。 */
+    @Injectable()
+    class Watcher {
+      readonly shared = inject.optional(Shared);
+    }
+
+    // 提供者写在消费行前面：采纳发生在提供者的 onInit 之后、消费行的注入之前。
+    const app = await bootstrapApplication({ providers: [PublisherRow, Watcher] });
+    try {
+      expect(app.get(Shared).ok, "按声明里的名字采纳到 Shared 令牌").toBe(true);
+      expect(app.get<Watcher>(Watcher).shared?.ok, "消费行按令牌拿到的是同一份").toBe(true);
+      expect(app.tryGet(Shadow)?.ok, "同名即采纳：别的令牌按自己的名字也读得到那份服务").toBe(true);
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test("上游 `inject` 名字翻令牌：只认这次装配声明过的名字（排依赖序用）", async () => {
+    const order: string[] = [];
+
+    /** 上游插件：声明要一个上游名（不是我们的令牌）。 */
+    const upstream = {
+      name: "needs-named-dep",
+      inject: ["spec-late-dep"],
+      apply: () => {
+        order.push("adapted");
+      },
+    };
+
+    /** 声明了那个名字的契约行。 */
+    @Injectable({ name: "spec-late-dep" })
+    class LateDep {
+      onInit(): void {
+        order.push("dep");
+      }
+    }
+
+    /** 适配行：不带 deps（这条边只可能来自上游声明的那份名单）。 */
+    @Injectable()
+    class AdaptedRow extends fromCordis(Greeter, upstream) {
+      override async onInit(ctx: Context): Promise<void> {
+        await this.mount(ctx);
+      }
+    }
+
+    // 清单把适配行写在前面：顺序要由「上游 inject 名字 → 令牌」这条边把它排到提供者之后。
+    const app = await bootstrapApplication({ providers: [AdaptedRow, LateDep] });
+    try {
+      expect(order, "上游 inject 名字翻成令牌后排进依赖序").toEqual(["dep", "adapted"]);
+    } finally {
+      await app.dispose();
+    }
+  });
+
   test("自己行的面不按别的名字采纳给同名令牌（两个契约共用一个 cordis 名）", async () => {
     /** 宿主面令牌：名字就是上游那个共享名（`Connection` 与上游 `connection` 的关系）。 */
     const SharedFace = InjectionTokenFromIndex<{ host: string }>("spec-shared-face");

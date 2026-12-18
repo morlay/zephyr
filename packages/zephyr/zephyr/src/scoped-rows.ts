@@ -12,6 +12,10 @@ import { Injectable } from "./token.ts";
  * 一个事实一个 home：哪些行按 scope 装配由 **Provider 自己**说了算（`@Injectable({ scope })`），
  * 装配器只负责挑出来、分组；什么时候装、装到哪个 ctx 由宿主决定（agent 域就是「每个 agent 的
  * `agentCtx`」）。
+ *
+ * `install` 走的是与应用根**同一份装配流程**（`bootstrap.ts` 的 `mountRows`）：依赖序、按名采纳、
+ * 诊断快照对两者一视同仁；缺依赖在装这一层的任何一行之前就报，文案与应用根预检同一句。行清单在
+ * 装配期就固定，但依赖要到这一层的 ctx 在了才查得出来（应用根装的时候还不存在这一层）。
  */
 @Injectable()
 export abstract class ScopedRows {

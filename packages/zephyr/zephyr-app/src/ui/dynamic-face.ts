@@ -12,14 +12,14 @@
 import { groupNameOf, isRecord, type RemoteClient } from "@morlay/zephyr-app/contract";
 
 /** 组的两种给法：契约类（`@RemoteGroup` 装饰的类），或已经算好的组名。 */
-type RemoteGroupSubject = string | object;
+export type RemoteGroupSubject = string | object;
 
 /**
  * 组名：契约类按 `@RemoteGroup` 读（取不到当场抛，不把空组名带下去），字符串原样用。
  * @param subject - 契约类，或组名。
  * @returns wire 上的组名（`session`）。
  */
-function groupNameOfSubject(subject: RemoteGroupSubject): string {
+export function groupNameOfSubject(subject: RemoteGroupSubject): string {
   return typeof subject === "string" ? subject : groupNameOf(subject);
 }
 

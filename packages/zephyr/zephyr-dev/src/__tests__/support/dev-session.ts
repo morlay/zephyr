@@ -6,7 +6,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
-import { bootstrapApplication, Injectable, type App, without } from "@morlay/zephyr";
+import {
+  bootstrapApplication,
+  configure,
+  Injectable,
+  Logger,
+  type App,
+  without,
+} from "@morlay/zephyr";
 import { AppEnvBase, type AppEnvValues, WebStartup } from "@morlay/zephyr-app";
 import {
   provideApiGateway,
@@ -14,19 +21,43 @@ import {
   provideWeb,
   WebStartupDefault,
 } from "@morlay/zephyr-app/testing";
-import { appBootDirOf } from "../../internal/package-root.ts";
 import { devProviders } from "../../dev/provide.ts";
+import { FederationDefault } from "../../federation/federation.service.ts";
 
 /** 夹具应用目录（`src/client/index.html` + `index.ts`）。 */
 export const DEV_FIXTURE = new URL("../fixtures/dev-app/", import.meta.url).pathname;
 
-/** 一次装配好、但还没起来的 dev 环境。 */
+/** 一次装配好、但还没起来的 dev 环境（树里已经带了全部部署事实，用例不用再给第二份）。 */
 export interface DevFixture {
   readonly app: App;
-  readonly dataDir: string;
+  /** 装配根（`AppEnv.values.profileDir`：页面根由它的 `src/client` 派生）。 */
   readonly repoRoot: string;
-  readonly appRoot: string;
-  readonly cacheDir: string;
+  /** 这次装配里 `Logger` 收到的每一行（`dev` 会话报出来的事实，用例据它判）。 */
+  readonly logs: readonly string[];
+}
+
+/**
+ * 收集日志的 `Logger` 值行（装配面提供，不替任何内部协作者）：`format` 与参数按一行拼起来。
+ */
+@Injectable()
+class RecordingLogger extends Logger {
+  readonly lines: string[] = [];
+
+  error(format: unknown, ...params: unknown[]): void {
+    this.lines.push(`${String(format)} ${params.map(String).join(" ")}`);
+  }
+
+  warn(format: unknown, ...params: unknown[]): void {
+    this.lines.push(`${String(format)} ${params.map(String).join(" ")}`);
+  }
+
+  info(format: unknown, ...params: unknown[]): void {
+    this.lines.push(`${String(format)} ${params.map(String).join(" ")}`);
+  }
+
+  debug(format: unknown, ...params: unknown[]): void {
+    this.lines.push(`${String(format)} ${params.map(String).join(" ")}`);
+  }
 }
 
 /**
@@ -40,18 +71,25 @@ interface DevSwitches {
   readonly packaged?: boolean;
   /** 两半 HMR 的开关。 */
   readonly hmr?: { readonly client?: boolean; readonly server?: boolean };
+  /** 装配根（缺省仓库里的夹具应用）：换成另一份页面骨架就是另一棵树。 */
+  readonly profileDir?: string;
+  /**
+   * 当文件名单（`Federation.dev.include`）：显式给一组不同的，覆盖 `devProviders()` 的缺省。
+   *
+   * 它进的是**树里的那一行配置**（`configure(FederationDefault, …)`），不是 `startDev` 的入参。
+   */
+  readonly devInclude?: readonly string[];
 }
 /**
  * 装配一棵 dev 行树：端口取 0（并行 spec 不抢端口），数据根在 tmpdir。
- * @param mode - `devProviders` 的开关（形态与两半 HMR；缺省非打包、HMR 全开）。
- * @returns 行树与四个部署事实。
+ * @param mode - `devProviders` 的开关（形态与两半 HMR；缺省非打包、HMR 全开）与装配根。
+ * @returns 行树与装配根。
  */
 export async function mountDev(mode: DevSwitches = {}): Promise<DevFixture> {
   const dataDir = await mkdtemp(join(tmpdir(), "zephyr-dev-start-"));
   // 紧跟着就登记清理：用例中途失败也不留（测试根目录在项目的 `.tmp/` 下）。
   onTestFinished(() => rm(dataDir, { recursive: true, force: true }));
-  const repoRoot = DEV_FIXTURE;
-  const cacheDir = join(dataDir, "cache", "vite");
+  const repoRoot = mode.profileDir ?? DEV_FIXTURE;
   @Injectable()
   class Env extends AppEnvBase {
     readonly values: AppEnvValues = {
@@ -64,9 +102,15 @@ export async function mountDev(mode: DevSwitches = {}): Promise<DevFixture> {
 
     readonly profileManifest = join(repoRoot, "package.json");
   }
+  const logger = new RecordingLogger();
+  const devRows = devProviders({
+    packaged: mode.packaged ?? false,
+    ...(mode.hmr === undefined ? {} : { hmr: mode.hmr }),
+  });
   const app = await bootstrapApplication({
     providers: [
       Env,
+      { provide: Logger, useValue: logger },
       // 端口/地址写在值行里（不碰 `WebStartupDefault` 的缺省 3080：并行用例会互相抢；
       // 换成自定义实现同时验证「`WebStartup` 契约可替换」）。
       ...provideWeb(without(WebStartupDefault)),
@@ -74,9 +118,11 @@ export async function mountDev(mode: DevSwitches = {}): Promise<DevFixture> {
       // 宿主运行时：dev 行要 WebServer（端口）；wire 载体由上游 api-gateway 注册（要 webServer）。
       ...provideTypert(),
       ...provideApiGateway(),
-      ...devProviders({ packaged: false, ...mode }),
+      ...(mode.devInclude === undefined
+        ? devRows
+        : configure(FederationDefault, { dev: { include: mode.devInclude } }).apply(devRows)),
     ],
     timeoutMs: 60_000,
   });
-  return { app, dataDir, repoRoot, appRoot: appBootDirOf(repoRoot), cacheDir };
+  return { app, repoRoot, logs: logger.lines };
 }

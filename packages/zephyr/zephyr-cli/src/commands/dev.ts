@@ -4,7 +4,6 @@
 // 三件事各归各家：装配归 CLI（它知道清单从哪个文件来）、启动与收尾归 `@morlay/zephyr-dev` 的
 // `startDev()`（端口、地址、幂等 close 是开发运行时的事实）、换树护栏归 CLI（「先拆后起、卡住就退出」
 // 是流程事实，不该每个应用抄一遍）。
-import { join } from "node:path";
 import { bootstrapApplication, inject, Injectable, Logger, type App } from "@morlay/zephyr";
 import { devProviders, startDev, type DevSession } from "@morlay/zephyr-dev/node";
 import { configureWebStartup, DevHmr } from "@morlay/zephyr-app";
@@ -114,28 +113,14 @@ export class DevCommand extends Command {
       providers.length,
       providers.length - declared.length,
     );
+    // 部署事实（装配根、页面根、vite 缓存、数据根、当文件名单）都在树里——`startDev()` 只接树，
+    // CLI 只递交命令行那两格（`--port` / `--host`），不再算第二份去核对。
     const session = await startDev({
       app,
-      repoRoot: this.mode.workspace,
-      cacheDir: this.cacheDirOf(),
-      appRoot: join(this.mode.profileDir, "src", "client"),
-      dataDir: this.mode.dataDir,
       ...(this.mode.port === undefined ? {} : { port: this.mode.port }),
       ...(this.mode.host === undefined ? {} : { host: this.mode.host }),
     });
     return { app, session };
-  }
-
-  /**
-   * vite 的缓存目录：与树里的 `AppEnv.cacheDirOf("vite")` 是同一个地方。
-   *
-   * 这里重算一次是因为 `startDev()` 要拿它**核对**装配根（两个值对不上就当场报错）——
-   * 不重算就等于「核对自己」，那一步永远绿。规则只有一条（`<dataDir>/cache/<namespace>`），
-   * 漂移由 `startDev()` 的 `assertFacts` 兜住。
-   * @returns 绝对路径。
-   */
-  private cacheDirOf(): string {
-    return join(this.mode.dataDir, "cache", "vite");
   }
 }
 

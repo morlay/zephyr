@@ -8,7 +8,7 @@
 //
 // 所以这里用**适配行**：`fromCordis` 的产物标记为 adapted，装配不抢先注册；`mount` 之后按契约名从
 // store 取上游实例（`fromCordis` 的 `faceFromStore`），7 个成员由它转发。
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { inject, Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 // 契约取**生成物**（'src/contract/*.contract.client.ts'，由 '@local/contract-generator' 按上游
 // 'contextServices' 投影出来）：手写那两份已随本轮基线删掉，成员面已逐条核过（生成物 ⊇ 手写面）。
@@ -22,18 +22,13 @@ const NoPlugin = { name: "settings-schema-host", apply(): void {} };
 
 /** `ctx.settingsSchema` 的实现：上游服务实例的契约面。 */
 @Injectable()
-export class SettingsSchemaDefault extends fromCordis(SettingsSchemaClient, NoPlugin) {
+export class SettingsSchemaDefault extends fromCordis(SettingsSchemaClient, NoPlugin, {
+  // 空表：本行没有要替换的依赖，交一份空 deps（与原来手写 `{}` 同义——包代理、收上游发布的名字）。
+  deps: {},
+}) {
   /**
    * 顺序边：`configForms` 由 `SettingsHost` 提供，它的 `mount` 里才注册 `settingsSchema`。
-   * 声明依赖（不读值）就够——拓扑排序据此把本行排在它之后。
+   * 声明依赖（不读值）就够——拓扑排序据此把本行排在它之后。它**不交给上游**，所以不进依赖表。
    */
   protected readonly configForms = inject(ConfigFormsClient);
-
-  /**
-   * 取面：`mount` 之后本行的契约面就是上游那个实例。
-   * @param ctx - 本行的上下文。
-   */
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {});
-  }
 }

@@ -19,10 +19,10 @@
 ## 二、现状事实
 
 1. 三个出口：`.` → `src/index.ts`；`./compat` → `src/compat/index.ts`；`./testing` → `src/testing/index.ts`，与 `package.json` 的 `exports` 逐一对应（构建走 devkit，包内没有 `tsdown.config.ts`）。
-2. 令牌表在模块里：`src/token.ts` 用模块级 `Map`（`registered` / `byName`）。同一进程里存在两份 zephyr 就是两张表——`tokenMetaOf` 对未登记的类只按类名派生，`multi` / `alias` 丢失。
+2. 元数据挂在类上（`token.ts` 的 `Symbol.for` 键），没有模块级名字表：「名字 → 令牌」由装配内核在装配期从这次装配的声明建立（`nameTokensOf`：清单条目装上的单值令牌 + 装配行字段上的注入占位），`adoptNamedServices` 与上游 `inject` 名字的翻译读它；只被 `app.get` 问到的令牌按令牌自己的名字去 store 采纳（`adoptByName`）。同一进程里两份 zephyr 读的是同一份类上的元数据。
 3. 名字有两套：服务名 = 契约类名连字符（`SessionStore` → `session-store`）；行名 = 实现类名连字符（`SessionStoreDefault` → `session-store-default`，见 `rowNameOf`）。`@Injectable({ name })` 额外给一个上游别名，装配时按别名再发布一份。
 4. 服务注册在 `bootstrapApplication` 里直接用 `ctx.reflect.provide`（派生名 + 别名）；适配行不自己注册，它的契约面来自上游。
-5. 装配流水（`src/bootstrap.ts`）：逐条实例化并登记 → `assertResolvable` 预检 → 拓扑排序 → 逐行 `ctx.plugin` 里跑 `onInit` → `bindFace` 换契约面 → `adoptNamedServices` 采纳上游按名发布的服务。
+5. 装配流水（`src/bootstrap.ts`）：逐条实例化并登记 → 建名字表（`nameTokensOf`）→ `assertResolvable` 预检 → 拓扑排序 → 逐行 `ctx.plugin` 里跑 `onInit` → `bindFace` 换契约面 → `adoptNamedServices` 按名字表采纳上游按名发布的服务。
 6. 默认条目按缺省补：清单里没有 `Logger` / `Debugger` 时，`bootstrapApplication` 追加 `{ provide, useValue }`（`ctx.logger` 本体与 `DebuggerDefault`）。
 7. `BootstrapOptions.timeoutMs` 只声明不消费：`src/bootstrap.ts` 里没有任何读取点。
 
@@ -43,7 +43,7 @@ flowchart TD
 1. **令牌与注入**（`src/token.ts`）拥有类即令牌、名字派生、上游别名、注入占位与形态标记；不拥有服务的注册与解析（cordis store）与令牌的领域语义；不 import 任何域包。
 2. **装配清单**（`src/provider.ts`）拥有条目形态（类 / `{provide}` / 值 / 工厂 / 带 `kProvider` 标记的 cordis 插件对象）、feature 变换、深合并规则；不拥有条目的执行顺序与插件生命周期。
 3. **装配内核**（`src/bootstrap.ts`）拥有实例化、注入回填、拓扑排序、逐行 fiber、逆序卸载、诊断快照；不拥有 cordis 的服务名表与 fiber 语义、上游 `apply` 内部、dsh loader / patch。
-4. **上游适配**（`src/compat/from-cordis.ts`）拥有三种形态（契约 + 上游 / 只有上游 / 只有契约）、`mount`、deps 读取替换、配置三层合并；不拥有上游插件的生命周期语义与行 id（patch / 构建给）。
+4. **上游适配**（`src/compat/from-cordis.ts`）拥有三种形态（契约 + 上游 / 只有上游 / 只有契约）、默认 `onInit` 就是 `mount`、`mount`、依赖表（`{ deps }`：令牌 / `inject.optional` / `derivedDep` / 值，带点名字照字面写）、`mount` 第三参逃生口、deps 读取替换、配置三层合并；不拥有上游插件的生命周期语义与行 id（patch / 构建给）。
 5. **插件条目**（`PluginProviderEntry`，`src/provider.ts`）拥有「清单里能放带 `kProvider` 标记的普通 cordis 插件对象」这一形态，`assertDslEntry` 据此放行；不拥有生产行入口工厂（本包没有 `toCordis()`）与行配置持久化。
 6. **事件**（`src/event-emitter.ts`）拥有事件的类型面与七种分发调用；不拥有事件名表、监听者顺序与派发时机（cordis events）。
 7. **诊断与日志**（`src/debugger.ts`、`src/logger.ts`）拥有 `DebugSnapshot` 形状、两个契约与默认实现；不拥有日志级别与落盘、诊断的呈现。
@@ -65,7 +65,8 @@ without(impl): ProviderFeature
 bootstrapApplication<const L>({ providers: L, timeoutMs? } & ProvidersCoverage<L>): Promise<App>
 
 // ./compat
-fromCordis(contract, upstream) | fromCordis(upstream) | fromCordis(contract)
+fromCordis(contract, upstream, { deps }?) | fromCordis(upstream, { deps }?) | fromCordis(upstream) | fromCordis(contract)
+derivedDep(token, derive): DerivedDep
 ```
 
 1. 不变量：`inject` 的形态必须与令牌的 `multi` 一致（装配前校验）；`inject(Token)` 的必需性进入编译期检查，`optional` / `all` 不参与；`provide` 的返回类型保留清单字面量（feature 之后仍按原字面量算，属保守方向）。
@@ -74,7 +75,7 @@ fromCordis(contract, upstream) | fromCordis(upstream) | fromCordis(contract)
 ## 四、行为与边界
 
 1. 正常：清单按依赖序逐行激活；`app.get(Token)` 按令牌元数据的 `token` 取实例，缺失即抛。
-2. 错误：必需依赖缺提供者 → 预检阶段抛（任何 `onInit` 之前，报「谁需要哪个令牌」）；清单里出现裸 cordis 插件 → 抛；适配行忘了 `mount` → `bindFace` 抛（与「上游本来就不发布服务」区分）。
+2. 错误：必需依赖缺提供者 → 预检阶段抛（任何 `onInit` 之前，报「谁需要哪个令牌」）；清单里出现裸 cordis 插件 → 抛；适配行 override 了 `onInit` 却没调 `mount` / `super.onInit` → `bindFace` 抛（基类默认 `onInit` 就是 `await this.mount(ctx)`；与「上游本来就不发布服务」区分）。
 3. 生命周期：某行 `onInit` 抛错 → 应用不返回，已启动的行逆序卸载；`dispose()` 逆序跑 `onDispose`，此时依赖仍可读。
 4. 顺序：同层沿用清单顺序；环依赖不报错（保持原序），因为上游按名字读服务的那条边框架看不见。
 5. 并发：装配是串行的（逐行 `await` fiber）；`App` 本身不加锁，并发调用由各行的实现负责。
@@ -91,9 +92,9 @@ fromCordis(contract, upstream) | fromCordis(upstream) | fromCordis(contract)
 7. 别名：派生名与 `@Injectable({ name })` 的别名读同一个实例，没写别名不凭空多发：`assembly.spec.ts` 的别名那组用例。
 8. 卸载逆序、`onDispose` 时依赖仍可读：`assembly.spec.ts` 的两条同名用例。
 9. 事件参数表逐事件独立、退订生效、未装配即报错、参数不符编译不过：`event-emitter.spec.ts`（5 条）。
-10. 适配行：契约面来自上游、deps 只替换读取、`Service` 子类要 `new`、忘 `mount` 装配期报错：`compat/__tests__/from-cordis.spec.ts`。
+10. 适配行：契约面来自上游、不写 `onInit`（基类默认 `mount`）与 `super.onInit` 两条、依赖表（令牌 / 可选 / 带点键 / `derivedDep` / 显式第三参优先）、deps 只替换读取、`Service` 子类要 `new`、override 了 `onInit` 却没 `mount` / `super.onInit` 装配期报错：`compat/__tests__/from-cordis.spec.ts`。
 11. 清单只收 DSL 形态：裸 cordis 插件必须经 `fromCordis()` 包成 Provider——`assembly.spec.ts`「裸 cordis 插件不能直接进装配」。
-12. 上游按名字发布的服务能按同名令牌取到：`assembly.spec.ts` 的 `adoptNamedServices` 用例。
+12. 上游按名字发布的服务能按同名令牌取到、名字表由这次装配的声明建立（同名令牌只认清单里声明的那一个）：`assembly.spec.ts` 的「上游按名字发布的服务能按同名令牌取到」与「名字表由这次装配的声明建立」两条用例。
 
 ```sh
 pnpm exec vitest run packages/zephyr/zephyr

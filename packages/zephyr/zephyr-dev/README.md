@@ -18,11 +18,11 @@ import { devProviders, startDev } from "@morlay/zephyr-dev/node";
 const providers = [...devProviders({ hmr: { client: true, server: true } }), ...appProviders(mode)];
 const app = await bootstrapApplication({ providers });
 
-// 起会话：交进已装配的树与会话事实，回 { port, url, close() }；close() 幂等
-const session = await startDev({ app, repoRoot, cacheDir, appRoot, dataDir });
+// 起会话：交进已装配的树，回 { port, url, close() }；close() 幂等
+const session = await startDev({ app });
 ```
 
-`startDev` 只核对交进来的部署事实与树里的一致、报真实端口、幂等收尾；监听地址与端口已由启动器下发给树。
+`startDev` 只接已装配的树：装配根、页面根、vite 缓存、数据根与当文件名单都从树里的 `AppEnv` / `Federation` 读，它报真实端口、幂等收尾；命令行给的 `--port` / `--host`（可选）只用来提示宿主顺延，监听地址与端口已由启动器下发给树。
 
 ## 配置
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { runCli } from "../run.ts";
+import { GLOBAL_PARAMS, runCli } from "../run.ts";
 import { memoryStream, tempWorkspace } from "../testing/index.ts";
 
 /**
@@ -93,5 +93,77 @@ describe("CLI 内核", () => {
     });
     expect(code).toBe(1);
     expect(stderr.lines.join("\n")).toContain("zephyr build");
+  });
+});
+
+describe("全局参数只有 GLOBAL_PARAMS 一张表", () => {
+  test("根帮助列出全局参数表里的每个 flag", async () => {
+    const workspace = await workspaceWithEcho();
+    const stdout = memoryStream();
+    await runCli([], { cwd: workspace, stdout: stdout.write, stderr: () => {} });
+    const text = stdout.lines.join("\n");
+    for (const flag of ["--config", "--data-dir", "--port", "--host", "--log-level"]) {
+      expect(text, flag).toContain(flag);
+    }
+  });
+
+  test("临时新增一个全局参数：解析、转换与根帮助同时认得它", async () => {
+    const workspace = await workspaceWithEcho();
+    Object.assign(GLOBAL_PARAMS, { probe: { kind: "number", description: "临时探针" } });
+    try {
+      const rootOut = memoryStream();
+      await runCli([], { cwd: workspace, stdout: rootOut.write, stderr: () => {} });
+      expect(rootOut.lines.join("\n")).toContain("--probe <n>");
+
+      const helpOut = memoryStream();
+      await runCli(["echo", "--help"], {
+        cwd: workspace,
+        stdout: helpOut.write,
+        stderr: () => {},
+      });
+      expect(helpOut.lines.join("\n")).toContain("--probe <n>");
+
+      // 值恰好等于命令名：第一段扫描必须按声明认出「--probe 带值」，值才不会被当作命令段剥掉。
+      const wrong = memoryStream();
+      const code = await runCli(["echo", "--probe", "echo"], {
+        cwd: workspace,
+        stdout: () => {},
+        stderr: wrong.write,
+      });
+      expect(code).toBe(2);
+      expect(wrong.lines.join("\n")).toContain("--probe 需要一个数字，收到 echo");
+
+      const right = await runCli(["echo", "--probe", "7"], {
+        cwd: workspace,
+        stdout: () => {},
+        stderr: () => {},
+      });
+      expect(right).toBe(7);
+    } finally {
+      Reflect.deleteProperty(GLOBAL_PARAMS, "probe");
+    }
+  });
+
+  test("每个带值的全局 flag 的值等于命令名时，值仍归该 flag（不被当作命令段剥掉）", async () => {
+    const workspace = await workspaceWithEcho();
+    const cases: readonly { argv: readonly string[]; code: number; mention?: string }[] = [
+      { argv: ["echo", "--host", "echo"], code: 7 },
+      { argv: ["echo", "--port", "echo"], code: 2, mention: "--port 需要一个数字" },
+      { argv: ["echo", "--data-dir", "echo"], code: 2, mention: "--data-dir 只接受" },
+      { argv: ["echo", "--log-level", "echo"], code: 2, mention: "--log-level 只接受" },
+      { argv: ["echo", "--config", "echo"], code: 1, mention: "没有找到 zephyr.config.ts" },
+    ];
+    for (const item of cases) {
+      const stderr = memoryStream();
+      const code = await runCli(item.argv, {
+        cwd: workspace,
+        stdout: () => {},
+        stderr: stderr.write,
+      });
+      expect(code, item.argv.join(" ")).toBe(item.code);
+      if (item.mention !== undefined) {
+        expect(stderr.lines.join("\n"), item.argv.join(" ")).toContain(item.mention);
+      }
+    }
   });
 });

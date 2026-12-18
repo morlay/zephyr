@@ -22,6 +22,8 @@ import type {
   TypertRemoteContribution,
 } from "@deepseek-ai/dsh-typert-protocol/types";
 import { provide } from "@morlay/zephyr";
+import { groupNameOfSubject, remoteNamespaceOf } from "./dynamic-face.ts";
+import { RemoteGroupFaces, type RemoteGroupSubject } from "./remote-group-faces.ts";
 
 /**
  * 一份绑定是不是 `$mount` 能吃的（有一张 `descriptors` 表）。
@@ -113,10 +115,13 @@ async function contributionOf(face: unknown): Promise<RemoteGroupContribution> {
 /**
  * 客户端半的装载行：把已装配的每个组（宿主实现与 `@RemoteClient()` 的消费形态）挂上 API 面。
  *
+ * 它同时是**组面就位读口**（`extends RemoteGroupFaces`）：消费方注入读口并只声明要哪一组，
+ * 未就位的统一错误面与等待都在这里；不再各自 `remoteNamespaceOf` + 轮询。
+ *
  * `RemoteClient` 是必需注入：装配方没有它时该在装配期响，而不是静默地一个组都不挂。
  */
 @Injectable()
-export class RemoteGroupsClient implements OnInit, OnDispose {
+export class RemoteGroupsClient extends RemoteGroupFaces implements OnInit, OnDispose {
   //
   // **必需**而不是 optional：`optional` 在 dsh 形态（`remote` 是上游实现、令牌由装配末尾的
   // `adoptNamedServices` 补）下会在 `onInit` 读到 `undefined`，于是整行静默不做事——组一个都不挂，
@@ -131,6 +136,12 @@ export class RemoteGroupsClient implements OnInit, OnDispose {
   /** 订阅服务面变化的退订（见 `onInit`）。 */
   private unsubscribe: (() => unknown) | undefined;
 
+  /** 在飞的一轮挂载（`when` 的等待者等它结束再判）。 */
+  private round: Promise<void> | undefined;
+
+  /** 等一轮挂载的等待者（`when` 的兑现）：每次轮次结束（或一个宏任务兜底 / 卸载）时清空。 */
+  private waiters: Array<() => void> = [];
+
   /**
    * 首扫 + 订阅服务面变化：业务行的实例可能晚于本行出现（本行只 optional 依赖 `RemoteClient`，
    * 拓扑排序排不到业务行后面），dsh 形态里更是每个 bundle 各自装配、共用宿主 ctx。
@@ -138,17 +149,60 @@ export class RemoteGroupsClient implements OnInit, OnDispose {
    */
   async onInit(ctx: Context): Promise<void> {
     const remote = this.remote;
-    await this.mountNew(ctx, remote);
+    await this.runRound(ctx, remote);
     // **与宿主半同一个事实来源**：上游 gateway 也靠 `internal/service` 失效它的 SRC 缓存
     // （`dsh-api-gateway/src/index.ts:252-254`），补挂与它不会分叉。
     this.unsubscribe = ctx.on("internal/service", () => {
-      void this.mountNew(ctx, remote).catch((error: unknown) => {
+      void this.runRound(ctx, remote).catch((error: unknown) => {
         console.error("[remote] 补挂晚出现的 remote 组失败：", error);
       });
     });
   }
 
+  /**
+   * 已就位的组面（同步读）：装载行成功挂过这一组、且 `remote.<组>` 那一面读得出来。
+   * @param group - 契约类或组名。
+   * @returns 方法表；未就位 `undefined`。
+   */
+  faceOf(group: RemoteGroupSubject): Record<string, unknown> | undefined {
+    const name = groupNameOfSubject(group);
+    if (!this.mountedNames.has(name)) return undefined;
+    return remoteNamespaceOf(this.remote, name);
+  }
+
+  /**
+   * 等这一组就位：已就位即刻兑现；否则等一轮挂载完成（没有后续轮次时一个宏任务后兑现）。
+   *
+   * **不是轮询**：挂载轮次由装载行驱动（`internal/service` 补挂），轮次结束就兑现等待者；
+   * 装配里没有这一组时最多等一次宏任务让出，消费方随即拿到统一错误面或走降级。
+   * @param group - 契约类或组名。
+   * @returns 就位（或本轮挂载结束）时兑现。
+   */
+  when(group: RemoteGroupSubject): Promise<void> {
+    if (this.faceOf(group) !== undefined) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const settle = (): void => {
+        if (settled) return;
+        settled = true;
+        this.waiters = this.waiters.filter((waiter) => waiter !== settle);
+        resolve();
+      };
+      this.waiters.push(settle);
+      setTimeout(() => {
+        if (settled) return;
+        if (this.round !== undefined) {
+          void this.round.finally(settle);
+          return;
+        }
+        settle();
+      }, 0);
+    });
+  }
+
   async onDispose(): Promise<void> {
+    // 等待者在卸载时兑现（调用方随即读不到面、判缺），不挂在未兑现的 promise 上。
+    this.flushWaiters();
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.mountedNames.clear();
@@ -161,6 +215,27 @@ export class RemoteGroupsClient implements OnInit, OnDispose {
    * @param ctx - 读组实例的根 ctx。
    * @param remote - 挂载目标（上游或本仓的实现，两处同形）。
    */
+  /**
+   * 跑一轮挂载并登记为「在飞」：`when` 的等待者等这一轮结束；结束即兑现所有等待者。
+   * @param ctx - 读组实例的根 ctx。
+   * @param remote - 挂载目标。
+   * @returns 这一轮结束。
+   */
+  private runRound(ctx: Context, remote: RemoteClient): Promise<void> {
+    const round = this.mountNew(ctx, remote).finally(() => {
+      if (this.round === round) this.round = undefined;
+      this.flushWaiters();
+    });
+    this.round = round;
+    return round;
+  }
+
+  /** 兑现全部等待者（轮次结束 / 卸载）。 */
+  private flushWaiters(): void {
+    // `settle` 会重赋 `this.waiters`（filter 出新数组），不改旧数组：直接遍历安全。
+    for (const waiter of this.waiters) waiter();
+  }
+
   private async mountNew(ctx: Context, remote: RemoteClient): Promise<void> {
     for (const instance of remoteGroupInstancesOf(ctx)) {
       const face = propertyOf(instance, "constructor");

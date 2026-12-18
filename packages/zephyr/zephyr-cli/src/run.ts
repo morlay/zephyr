@@ -8,10 +8,19 @@ import { bootstrapApplication, type ProviderList } from "@morlay/zephyr";
 import { Command } from "./command.ts";
 import { loadConfig } from "./config/load.ts";
 import { CliError } from "./errors.ts";
-import { isLogLevel, LOG_LEVELS, type LogLevel } from "./logger.ts";
+import { isLogLevel, LOG_LEVELS } from "./logger.ts";
 import { resolveDataDir } from "./data-dir.ts";
 import type { CliModeValues } from "./mode.ts";
-import { helpOf, parseParams, type ParamSpecs } from "./params.ts";
+import {
+  flagSpecOf,
+  flagValueOf,
+  helpOf,
+  optionLinesOf,
+  parseParams,
+  valueFlagsOf,
+  type ParamSpecs,
+  type ParamValue,
+} from "./params.ts";
 import { provideCli } from "./provide.ts";
 import { installSourceLoaderEnv } from "./source-loader.ts";
 import { buildCommandTree, childNamesOf, resolveCommand, type CommandNode } from "./tree.ts";
@@ -37,6 +46,9 @@ export const GLOBAL_PARAMS: ParamSpecs = {
   logLevel: { kind: "enum", values: LOG_LEVELS, description: "日志阈值（缺省 info）" },
   workspace: { kind: "position", description: "工作区目录（缺省当前目录）" },
 };
+
+/** 带值的全局 flag（`--port` 这类）：`stripCommand` 据此不把「flag 的值」当成命令名剥掉。 */
+const GLOBAL_VALUE_FLAGS = valueFlagsOf(GLOBAL_PARAMS);
 
 /** 两个输出流（测试里换成数组收集）。 */
 export interface CliStreams {
@@ -92,14 +104,16 @@ async function execute(
   // 这一个进程里注入一次，所有派生进程继承。
   installSourceLoaderEnv();
   const scanned = scanGlobals(argv);
+  const configArg = stringValueOf(scanned.values, "config");
   const workspaceArg = await workspaceOf(scanned.positionals, io.cwd);
   const resolved = await loadConfig({
     cwd: workspaceArg ?? io.cwd,
-    ...(scanned.config === undefined ? {} : { configFile: resolve(io.cwd, scanned.config) }),
+    ...(configArg === undefined ? {} : { configFile: resolve(io.cwd, configArg) }),
   });
   const commandTokens =
     workspaceArg === undefined ? scanned.positionals : scanned.positionals.slice(0, -1);
-  const dataDirSpec = scanned.dataDir ?? resolved.config.dataDir ?? "workspace";
+  const dataDirSpec =
+    stringValueOf(scanned.values, "dataDir") ?? resolved.config.dataDir ?? "workspace";
   // 形态决定装配根：build/preview 跑在产物上（`<outputDir>`），dev（以及插件自己的命令）跑在源码树上。
   const profileDir =
     commandTokens[0] === "build" || commandTokens[0] === "preview"
@@ -112,8 +126,9 @@ async function execute(
   // **环境变量是启动器给的默认值**（容器里改端口就靠它）：`--port` / `--host` 优先，其次 `PORT` / `HOST`，
   // 都没有就交给框架缺省（`127.0.0.1:3080`）。折叠只在这里做一次——框架层不读环境变量，装配面拿这个值
   // 去 `configureWebStartup({ host, port })`。
-  const port = scanned.port ?? portFromEnv(process.env.PORT);
-  const host = scanned.host ?? hostFromEnv(process.env.HOST);
+  const port = numberValueOf(scanned.values, "port") ?? portFromEnv(process.env.PORT);
+  const host = stringValueOf(scanned.values, "host") ?? hostFromEnv(process.env.HOST);
+  const logLevelArg = stringValueOf(scanned.values, "logLevel");
   const mode: CliModeValues = {
     command: commandTokens,
     workspace: resolved.workspace,
@@ -135,7 +150,7 @@ async function execute(
       mode,
       resolved,
       streams: { stdout: io.stdout, stderr: io.stderr },
-      ...(scanned.logLevel === undefined ? {} : { logLevel: scanned.logLevel }),
+      ...(logLevelArg === undefined || !isLogLevel(logLevelArg) ? {} : { logLevel: logLevelArg }),
     }),
   ];
   const app = await bootstrapApplication({ providers, timeoutMs: BOOTSTRAP_TIMEOUT_MS });
@@ -172,14 +187,38 @@ async function execute(
   }
 }
 
-/** 第一段扫描的结果。 */
+/** 第一段扫描的结果：位置参数与按 `GLOBAL_PARAMS` 声明收到的取值（键就是声明里的键）。 */
 interface ScannedGlobals {
   readonly positionals: readonly string[];
-  readonly config?: string;
-  readonly dataDir?: string;
-  readonly port?: number;
-  readonly host?: string;
-  readonly logLevel?: LogLevel;
+  readonly values: Readonly<Record<string, ParamValue>>;
+}
+
+/**
+ * 扫描结果里的字符串取值（类型不对当没给）。
+ * @param values - 扫描收到的取值。
+ * @param key - `GLOBAL_PARAMS` 里的键。
+ * @returns 字符串，或 `undefined`。
+ */
+function stringValueOf(
+  values: Readonly<Record<string, ParamValue>>,
+  key: string,
+): string | undefined {
+  const value = values[key];
+  return typeof value === "string" ? value : undefined;
+}
+
+/**
+ * 扫描结果里的数字取值（类型不对当没给）。
+ * @param values - 扫描收到的取值。
+ * @param key - `GLOBAL_PARAMS` 里的键。
+ * @returns 数字，或 `undefined`。
+ */
+function numberValueOf(
+  values: Readonly<Record<string, ParamValue>>,
+  key: string,
+): number | undefined {
+  const value = values[key];
+  return typeof value === "number" ? value : undefined;
 }
 
 /**
@@ -204,18 +243,15 @@ function hostFromEnv(value: string | undefined): string | undefined {
 
 /**
  * 只认全局 flag 的扫描：**不消费位置参数**（此时还不知道命令名有几段）。
+ *
+ * 名单、有值/无值与取值转换都来自 `GLOBAL_PARAMS`——新增一个全局参数不用改这里。取值转不了就当
+ * 没给（例如 `--port abc`）：完整解析时会以用法错误报出是哪个参数。
  * @param argv - 实参。
- * @returns 位置参数与各全局 flag。
+ * @returns 位置参数与各全局参数的取值。
  */
 function scanGlobals(argv: readonly string[]): ScannedGlobals {
   const positionals: string[] = [];
-  const found: {
-    config?: string;
-    dataDir?: string;
-    port?: number;
-    host?: string;
-    logLevel?: LogLevel;
-  } = {};
+  const values: Record<string, ParamValue> = {};
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index] ?? "";
     if (!arg.startsWith("-")) {
@@ -223,6 +259,13 @@ function scanGlobals(argv: readonly string[]): ScannedGlobals {
       continue;
     }
     const [name, inline] = splitFlag(arg);
+    const found = flagSpecOf(GLOBAL_PARAMS, name);
+    // 未知 flag：不消费下一个 token（它可能是布尔开关）。完整解析时会报用法错误。
+    if (found === undefined) continue;
+    if (found.spec.kind === "boolean") {
+      values[found.key] = true;
+      continue;
+    }
     const take = (): string | undefined => {
       if (inline !== undefined) return inline;
       const next = argv[index + 1];
@@ -230,39 +273,12 @@ function scanGlobals(argv: readonly string[]): ScannedGlobals {
       index += 1;
       return next;
     };
-    switch (name) {
-      case "config": {
-        const value = take();
-        if (value !== undefined) found.config = value;
-        break;
-      }
-      case "data-dir": {
-        const value = take();
-        if (value !== undefined) found.dataDir = value;
-        break;
-      }
-      case "port": {
-        const value = take();
-        const parsed = Number(value);
-        if (value !== undefined && Number.isFinite(parsed)) found.port = parsed;
-        break;
-      }
-      case "host": {
-        const value = take();
-        if (value !== undefined) found.host = value;
-        break;
-      }
-      case "log-level": {
-        const value = take();
-        if (value !== undefined && isLogLevel(value)) found.logLevel = value;
-        break;
-      }
-      default:
-        // 未知 flag：不消费下一个 token（它可能是布尔开关）。完整解析时会报用法错误。
-        break;
-    }
+    const raw = take();
+    if (raw === undefined) continue;
+    const value = flagValueOf(found.spec, raw);
+    if (value !== undefined) values[found.key] = value;
   }
-  return { positionals, ...found };
+  return { positionals, values };
 }
 
 /**
@@ -309,13 +325,10 @@ function stripCommand(argv: readonly string[], path: readonly string[]): readonl
       continue;
     }
     out.push(arg);
-    previousWasValueFlag = VALUE_GLOBAL_FLAGS.has(arg);
+    previousWasValueFlag = GLOBAL_VALUE_FLAGS.has(arg);
   }
   return out;
 }
-
-/** 带值的全局 flag（用于区分「flag 的值」与「位置参数」）。 */
-const VALUE_GLOBAL_FLAGS = new Set(["--config", "--data-dir", "--port", "--host", "--log-level"]);
 
 /**
  * `--name=值` 切成名字与值。
@@ -338,13 +351,6 @@ function rootHelpOf(tree: CommandNode): string {
   for (const child of tree.children) {
     lines.push(`  ${child.path.join(" ")}  ${child.command?.description ?? ""}`.trimEnd());
   }
-  lines.push(
-    "",
-    "全局选项:",
-    "  --config <路径>  工作区配置（缺省 <工作区>/zephyr.config.ts）",
-    "  --data-dir <workspace|xdg|路径>  $DSH_HOME",
-    "  --port <n> / --host <h>  监听端口与地址",
-    "  --log-level <debug|info|warn|error|silent>",
-  );
+  lines.push("", "全局选项:", ...optionLinesOf(GLOBAL_PARAMS));
   return lines.join("\n");
 }

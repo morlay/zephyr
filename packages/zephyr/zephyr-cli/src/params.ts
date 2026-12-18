@@ -115,7 +115,7 @@ export function parseParams(specs: ParamSpecs, argv: readonly string[]): ParsedP
     const trimmed = arg.replace(/^--/u, "");
     const [rawName, inline] = splitOnce(trimmed, "=");
     if (rawName.startsWith("no-")) {
-      const negated = nameOf(specs, rawName.slice(3));
+      const negated = flagSpecOf(specs, rawName.slice(3));
       if (negated === undefined || negated.spec.kind !== "boolean") {
         throw usageError(`未知参数 ${arg}`);
       }
@@ -123,7 +123,7 @@ export function parseParams(specs: ParamSpecs, argv: readonly string[]): ParsedP
       values[negated.key] = false;
       continue;
     }
-    const found = nameOf(specs, rawName);
+    const found = flagSpecOf(specs, rawName);
     if (found === undefined) throw usageError(`未知参数 ${arg}`);
     const { key, spec } = found;
     if (spec.kind === "boolean") {
@@ -151,27 +151,33 @@ export function parseParams(specs: ParamSpecs, argv: readonly string[]): ParsedP
 }
 
 /**
- * 按声明把一个字符串值转成目标类型，越界即用法错误。
- * @param flag - 原始 flag 文本（错误信息用）。
- * @param spec - 参数声明。
- * @param raw - 原始字符串。
- * @returns 转换后的值。
+ * 判据：原文写的是绝对路径（`/` 开头，或 Windows 盘符）。
+ * @param raw - 实参给的原样字符串。
+ * @returns 是不是绝对路径。
  */
-function coerce(flag: string, spec: ParamSpec, raw: string): string | number {
+function absolutePathLike(raw: string): boolean {
+  return raw.startsWith("/") || /^[A-Za-z]:[\\/]/u.test(raw);
+}
+
+/**
+ * 一条 flag 的值按声明转换；转不了给 `undefined`。
+ *
+ * 两段解析共用这一条转换：第一段（内核扫描全局 flag）转不了就当没给——完整解析时会报用法错误；
+ * 第二段（{@link parseParams}）转不了由 {@link coerce} 抛用法错误。
+ * @param spec - 参数声明。
+ * @param raw - 实参里读到的原文。
+ * @returns 转换后的值，或 `undefined`（这个 kind 不接受它）。
+ */
+export function flagValueOf(spec: ParamSpec, raw: string): string | number | undefined {
   switch (spec.kind) {
     case "number": {
       const parsed = Number(raw);
-      if (!Number.isFinite(parsed)) throw usageError(`${flag} 需要一个数字，收到 ${raw}`);
-      return parsed;
+      return Number.isFinite(parsed) ? parsed : undefined;
     }
     case "enum": {
       if (spec.values.includes(raw)) return raw;
-      if (spec.allowPath === true && (raw.startsWith("/") || /^[A-Za-z]:[\\/]/u.test(raw))) {
-        return raw;
-      }
-      throw usageError(
-        `${flag} 只接受 ${[...spec.values, spec.allowPath === true ? "<绝对路径>" : ""].filter(Boolean).join(" | ")}，收到 ${raw}`,
-      );
+      if (spec.allowPath === true && absolutePathLike(raw)) return raw;
+      return undefined;
     }
     // 其余三种（`boolean` / `position` / `string`）都按原样交出去：显式列出是为了让「新增 kind」
     // 在这张 switch 上编译期就红（`default` 兜底会让新 kind 静默走同一条路）。
@@ -185,12 +191,66 @@ function coerce(flag: string, spec: ParamSpec, raw: string): string | number {
 }
 
 /**
- * 按 flag 名找声明。
+ * 枚举参数的合法取值（`allowPath` 时带上一项绝对路径），错误信息用。
+ * @param values - 声明的取值表。
+ * @param allowPath - 是否额外接受绝对路径。
+ * @returns 一段可读文本。
+ */
+function acceptedValuesOf(values: readonly string[], allowPath: boolean | undefined): string {
+  return [...values, allowPath === true ? "<绝对路径>" : ""].filter(Boolean).join(" | ");
+}
+
+/**
+ * 按声明把一个字符串值转成目标类型，越界即用法错误。
+ * @param flag - 原始 flag 文本（错误信息用）。
+ * @param spec - 参数声明。
+ * @param raw - 原始字符串。
+ * @returns 转换后的值。
+ */
+function coerce(flag: string, spec: ParamSpec, raw: string): string | number {
+  const value = flagValueOf(spec, raw);
+  if (value !== undefined) return value;
+  switch (spec.kind) {
+    case "number":
+      throw usageError(`${flag} 需要一个数字，收到 ${raw}`);
+    case "enum":
+      throw usageError(
+        `${flag} 只接受 ${acceptedValuesOf(spec.values, spec.allowPath)}，收到 ${raw}`,
+      );
+    // 其余三种（`boolean` / `position` / `string`）上面已原样返回，走不到这里：显式列出是为了让
+    // 「新增 kind」在这张 switch 上编译期就红（`default` 兜底会让新 kind 静默走同一条路）。
+    case "boolean":
+    case "position":
+    case "string":
+      return raw;
+  }
+  // `ParamSpec["kind"]` 是开放的 `string`（声明来自清单）：未知 kind 按原样交出，与上面三种同一口径。
+  return raw;
+}
+
+/**
+ * 带值的 flag 名（`--port` 这类，含前导 `--`）：扫描阶段据此把「flag 的值」与位置参数分开。
+ *
+ * 位置参数不是 flag、布尔参数不吃值，都不算在内。
+ * @param specs - 参数声明。
+ * @returns flag 名集合。
+ */
+export function valueFlagsOf(specs: ParamSpecs): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const [key, spec] of Object.entries(specs)) {
+    if (spec.kind === "position" || spec.kind === "boolean") continue;
+    names.add(`--${flagOf(key)}`);
+  }
+  return names;
+}
+
+/**
+ * 按 flag 名找声明（位置参数不是 flag，跳过）。
  * @param specs - 参数声明。
  * @param flag - 去掉前导 `--` 的名字。
  * @returns 键与声明，或 `undefined`。
  */
-function nameOf(
+export function flagSpecOf(
   specs: ParamSpecs,
   flag: string,
 ): { readonly key: string; readonly spec: ParamSpec } | undefined {
@@ -230,6 +290,17 @@ export function usageOf(path: readonly string[], specs: ParamSpecs): string {
 }
 
 /**
+ * 每个选项一行（`--help` 与根帮助同一套渲染；位置参数不是选项，跳过）。
+ * @param specs - 参数声明。
+ * @returns 每行一条，已带缩进。
+ */
+export function optionLinesOf(specs: ParamSpecs): readonly string[] {
+  return Object.entries(specs)
+    .filter(([, spec]) => spec.kind !== "position")
+    .map(([key, spec]) => `  ${flagUsage(key, spec)}`);
+}
+
+/**
  * 生成 `--help` 正文。
  * @param input - 命令路径、说明与参数声明。
  * @returns 多行文本。
@@ -240,12 +311,9 @@ export function helpOf(input: {
   readonly params: ParamSpecs;
 }): string {
   const lines = [`用法: ${usageOf(input.path, input.params)}`, "", input.description];
-  const options = Object.entries(input.params).filter(([, spec]) => spec.kind !== "position");
+  const options = optionLinesOf(input.params);
   if (options.length > 0) {
-    lines.push("", "选项:");
-    for (const [key, spec] of options) {
-      lines.push(`  ${flagUsage(key, spec)}`);
-    }
+    lines.push("", "选项:", ...options);
   }
   const positions = positionsOf(input.params);
   if (positions.length > 0) {

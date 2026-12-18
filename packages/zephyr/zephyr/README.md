@@ -43,7 +43,7 @@ await app.dispose();
 ## 对外入口
 
 1. **`.`**：令牌与注入（`@Injectable` / `inject` / `inject.all` / `inject.optional`）、清单（`provide` / `configure` / `without`）、`bootstrapApplication` / `App` / `mountRow` / `ScopedRows`、`EventEmitter`、`Logger` / `Debugger`。
-2. **`./compat`**：`fromCordis` 与适配行的类型。写适配行时在 `onInit(ctx)` 里 `await this.mount(ctx, config, deps)`，`deps` 由本类的 `inject(...)` 字段显式传入。
+2. **`./compat`**：`fromCordis` 与适配行的类型。写适配行时用依赖表 `fromCordis(契约, 上游, { deps })` 声明交给上游的依赖（令牌 / `inject.optional(令牌)` / `derivedDep(令牌, 取法)` / 值，带点名字照字面写）；纯装上游的行不写 `onInit`（基类默认就是 `await this.mount(ctx)`），要传 config 或表表达不了的值（运行期才拿得到的）才 `override onInit`，用 `mount(ctx, config, deps)` 那三参。
 3. **`./testing`**：`describe` / `test` / `expect`，以及读 `@RemoteGroup` 声明的解析与比对。
 
 ## 兼容性与要求

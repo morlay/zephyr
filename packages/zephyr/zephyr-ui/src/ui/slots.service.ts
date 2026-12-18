@@ -11,15 +11,11 @@
 //
 // 接管层实例（`SlotsWithScopeLedger`，见 `slots.provide.ts`）只多一笔 scope adapter 台账——理由在那边写；
 // 这里只负责把上游 `SlotRegistry` 装成 `slots` 这个契约面。
-import { Injectable, type Context, type OnInit } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SlotsClient as Slots } from "@morlay/zephyr-ui/contract";
 import { SlotsWithScopeLedger } from "./slots.provide.ts";
 
 /** `slots` 的实现：上游 `SlotRegistry` 的接管（`SlotsWithScopeLedger`）；无 deps，保留调用方 ctx 的撤销语义。 */
 @Injectable()
-export class SlotsDefault extends fromCordis(Slots, SlotsWithScopeLedger) implements OnInit {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class SlotsDefault extends fromCordis(Slots, SlotsWithScopeLedger) {}
