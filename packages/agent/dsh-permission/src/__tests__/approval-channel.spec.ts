@@ -45,7 +45,7 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       ),
       ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-            // 权限域：批准服务（`approval`）+ 预设 + 用户提问队列。
+      // 权限域：批准服务（`approval`）+ 预设 + 用户提问队列。
       ...providePermission(),
     ],
     timeoutMs: 30_000,

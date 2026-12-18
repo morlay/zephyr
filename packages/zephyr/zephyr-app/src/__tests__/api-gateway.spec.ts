@@ -16,14 +16,7 @@ import { z } from "zod";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import { peerIdOf } from "./support/stand-ins.ts";
 import { AppEnv } from "@morlay/zephyr-app";
-import {
-  ApiGroup,
-  ApiRoute,
-  ApiRouter,
-  Content,
-  ok,
-  type ApiResult,
-} from "@morlay/zephyr-app/api";
+import { ApiGroup, ApiRoute, ApiRouter, Content, ok, type ApiResult } from "@morlay/zephyr-app/api";
 import { describe, expect, test as base } from "@morlay/zephyr-app/testing";
 import {
   configureWebStartup,
@@ -187,7 +180,9 @@ describe("api-gateway 装配面", { timeout: 20_000 }, () => {
     expect(text).toContain("no active event stream");
     expect(text).not.toContain("no active Remote method exports this endpoint");
   });
-  test("`/api/{group}/{version}/openapi.json` 走同一准入（跨站 Origin 拿 403，本机拿文档）", async ({ app }) => {
+  test("`/api/{group}/{version}/openapi.json` 走同一准入（跨站 Origin 拿 403，本机拿文档）", async ({
+    app,
+  }) => {
     app.get(ApiRouter).attach(ProbeContract, { hello: () => Promise.resolve(ok({ ok: true })) });
     const webServer = app.get(WebServer);
     const origin = `http://127.0.0.1:${String(webServer.port)}`;

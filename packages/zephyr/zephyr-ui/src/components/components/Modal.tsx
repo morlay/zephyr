@@ -44,10 +44,7 @@ interface ModalBaseProps {
 }
 
 type ModalProps = ModalBaseProps &
-  (
-    | { headless: true; closeLabel?: never }
-    | { headless?: false; closeLabel: string }
-  );
+  ({ headless: true; closeLabel?: never } | { headless?: false; closeLabel: string });
 
 /**
  * 画一个居中的模态框（关闭时什么都不渲染）。
@@ -77,11 +74,7 @@ export function Modal({
       }}
     >
       <DialogBackdrop
-        className={classes(
-          uiCss.mask,
-          extraCss.mask,
-          backdropBlur ? undefined : extraCss.noBlur,
-        )}
+        className={classes(uiCss.mask, extraCss.mask, backdropBlur ? undefined : extraCss.noBlur)}
       />
       <DialogContent
         data-role="modal"
@@ -111,7 +104,9 @@ export function Modal({
                 </DialogClose>
               </div>
               {description !== undefined && description !== "" && (
-                <DialogDescription className={classes(uiCss.description)}>{description}</DialogDescription>
+                <DialogDescription className={classes(uiCss.description)}>
+                  {description}
+                </DialogDescription>
               )}
               {children !== undefined && <div className={uiCss.body}>{children}</div>}
             </div>

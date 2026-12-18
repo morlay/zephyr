@@ -282,7 +282,9 @@ describe("reminder 注入", () => {
     await toolSection(standing, "guide:bash", 1000, "Check the [exit code: N] marker.");
 
     expect(await preStep(ctx, agent, [])).toEqual([]);
-    expect(reminderIds(await preStep(ctx, agent, [prompt("任务")]))).toEqual(["section:guide:bash"]);
+    expect(reminderIds(await preStep(ctx, agent, [prompt("任务")]))).toEqual([
+      "section:guide:bash",
+    ]);
   });
 
   test("surface 上已有相同 reminder 时（重启 / 恢复）不重复注入", async () => {

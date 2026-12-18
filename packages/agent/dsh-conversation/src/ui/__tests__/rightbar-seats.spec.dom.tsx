@@ -49,7 +49,9 @@ async function mountRightbar(sessionShellFirst: boolean) {
       // 帧信封照桥的输出（`{ ok, value }`），行标识字段是上游的 `sessionId`。
       "session/list": () => ({
         ok: true,
-        value: { items: [{ sessionId: "s1", title: "会话一", updatedAt: 0 }] } }) },
+        value: { items: [{ sessionId: "s1", title: "会话一", updatedAt: 0 }] },
+      }),
+    },
     { "session/control": () => baselineFrames() },
   );
   const app = await bootstrapApplication({
@@ -66,7 +68,8 @@ async function mountRightbar(sessionShellFirst: boolean) {
       ...(sessionShellFirst ? [] : shell),
       RightbarSeats,
     ],
-    timeoutMs: 30_000 });
+    timeoutMs: 30_000,
+  });
   // 装配级判据**不需要**拉目录：`reconnect()` / `refresh()` 是为了「有会话在屏」（panel），
   // 而那条已移到真机验收（见 debts/20261126-SessionController缺当前会话读面.md）。
   // 这里只验「装配起来 + 渲染不崩」，所以不碰目录，也就不依赖 `remote.session` 的挂载时序。
@@ -84,7 +87,8 @@ async function mountRightbar(sessionShellFirst: boolean) {
       consoleError.mockRestore();
       consoleWarn.mockRestore();
       await app.dispose();
-    } };
+    },
+  };
 }
 
 describe("右栏端到端（装配级）", { timeout: 60_000 }, () => {

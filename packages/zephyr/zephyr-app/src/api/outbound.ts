@@ -29,16 +29,28 @@ export interface CallbackRequestContext {
 
 /** 回调目标解析不出（expression 取不到值 / 不是 URL）。 */
 export class CallbackTargetError extends StatusError {
-  override get status(): number { return 500; }
-  override get code(): string { return "CALLBACK_TARGET"; }
-  override get description(): string { return "回调目标无法解析"; }
+  override get status(): number {
+    return 500;
+  }
+  override get code(): string {
+    return "CALLBACK_TARGET";
+  }
+  override get description(): string {
+    return "回调目标无法解析";
+  }
 }
 
 /** 出站调用失败（网络错误或非 2xx）。 */
 export class OutboundFailed extends StatusError {
-  override get status(): number { return 502; }
-  override get code(): string { return "OUTBOUND_FAILED"; }
-  override get description(): string { return "出站调用失败"; }
+  override get status(): number {
+    return 502;
+  }
+  override get code(): string {
+    return "OUTBOUND_FAILED";
+  }
+  override get description(): string {
+    return "出站调用失败";
+  }
 }
 
 /**
@@ -152,7 +164,9 @@ export async function sendOutbound(
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
   } catch (error) {
-    throw new OutboundFailed("出站调用失败：" + (error instanceof Error ? error.message : String(error)));
+    throw new OutboundFailed(
+      "出站调用失败：" + (error instanceof Error ? error.message : String(error)),
+    );
   }
   if (!res.ok) {
     throw new OutboundFailed("出站调用返回 " + String(res.status) + "：" + target);
@@ -217,7 +231,14 @@ export function callbacksOf(
   for (const callback of callbacks) {
     senders[callback.name] = async (body: unknown, options?: OutboundCallOptions) => {
       const target = resolveCallbackTarget(callback.expression, context);
-      return await sendOutbound(target, callback.method, callback.request, callback.response, body, options);
+      return await sendOutbound(
+        target,
+        callback.method,
+        callback.request,
+        callback.response,
+        body,
+        options,
+      );
     };
   }
   return senders;
@@ -239,8 +260,19 @@ export function apiWebhooks(contract: Function): Readonly<Record<string, ApiWebh
   const meta = apiContractOf(contract);
   const senders: Record<string, ApiWebhookSender> = {};
   for (const webhook of meta.webhooks) {
-    senders[webhook.name] = async (targetUrl: string, body: unknown, options?: OutboundCallOptions) =>
-      await sendOutbound(targetUrl, webhook.method, webhook.request, webhook.response, body, options);
+    senders[webhook.name] = async (
+      targetUrl: string,
+      body: unknown,
+      options?: OutboundCallOptions,
+    ) =>
+      await sendOutbound(
+        targetUrl,
+        webhook.method,
+        webhook.request,
+        webhook.response,
+        body,
+        options,
+      );
   }
   return senders;
 }

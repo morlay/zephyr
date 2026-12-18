@@ -15,7 +15,8 @@ import { createSidebarRightStore } from "@deepseek-ai/dsh-client-ui-sidebar-righ
 import {
   ConfigFormsInMemory,
   installMemoryStorage,
-  provideClientChain } from "@morlay/zephyr-app/ui";
+  provideClientChain,
+} from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 // 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈，所以按相对路径取内部细分装配。
 import { ProjectionsDefault } from "../projections/projections.service.ts";
@@ -104,7 +105,9 @@ async function mount() {
       items: [
         { sessionId: A, title: "会话 A", updatedAt: 0 },
         { sessionId: B, title: "会话 B", updatedAt: 0 },
-      ] }) });
+      ],
+    }),
+  });
   const app = await bootstrapApplication({
     providers: [
       ConfigFormsInMemory,
@@ -116,7 +119,8 @@ async function mount() {
       ...provideSessionShell(),
       RightbarSeats,
     ],
-    timeoutMs: 60_000 });
+    timeoutMs: 60_000,
+  });
   // 会话目录是首帧请求拉回来的（微任务级）：切会话前等它落地，否则 `retain` 找不到那个会话。
   await new Promise((resolve) => setTimeout(resolve, 0));
   const row = app.get(SidebarRight);
@@ -133,7 +137,8 @@ async function mount() {
     logs,
     show: (id: string) => Reflect.apply(show, factory, [SessionId(id)]),
     // `surfaceOf` 是我们那层的扩展面（`SidebarRightSurfaces`），投影契约不列它：取出来判过再调。
-    surfaceOf: (id: string): SurfaceFace | undefined => surfaceFaceOf(surfaceOf, row, id) };
+    surfaceOf: (id: string): SurfaceFace | undefined => surfaceFaceOf(surfaceOf, row, id),
+  };
 }
 
 describe("右栏 tab 状态按会话", { timeout: 60_000 }, () => {

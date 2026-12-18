@@ -95,7 +95,10 @@ function fixtureTool(toolName: string, section = ON_DEMAND_SECTIONS[toolName]) {
       : {
           guidance: {
             section,
-            order: section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_WEB_SEARCH" as const),
+            order:
+              section === "tool:subagent"
+                ? ("TOOL_SUBAGENT" as const)
+                : ("TOOL_WEB_SEARCH" as const),
             text: `上游对 ${toolName} 的用法说明。`,
           },
         }),

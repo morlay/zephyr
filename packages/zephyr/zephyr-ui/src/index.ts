@@ -4,7 +4,11 @@
 // 业务包只从这里取控件：要用原语 / 行为定义自己的东西就取 `uiSdk`，但**不自己写 UI、不直接依赖 `@ui-sdk/*`**。
 // 机制（slots / 主题 / 字典 / 布局服务…）在 `@morlay/zephyr-ui/ui`，令牌与契约在 `@morlay/zephyr-ui/contract`。
 export * as uiSdk from "@ui-sdk/core";
-export { relativeTime, type RelativeTime, type RelativeTimeUnit } from "./components/behavior/relative-time.ts";
+export {
+  relativeTime,
+  type RelativeTime,
+  type RelativeTimeUnit,
+} from "./components/behavior/relative-time.ts";
 export * from "./components/components/index.ts";
 export * from "./components/icons/icons.tsx";
 export * from "./components/layouts/index.ts";

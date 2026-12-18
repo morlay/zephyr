@@ -37,7 +37,9 @@ describe("分组推导：组 key 来自上游 guidance.section", () => {
   test("tool:<x> → <x>；mcp:<server>:tools → mcp:<server>；无 guidance 兜底工具名", () => {
     expect(groupKeyOf({ name: "read" })).toBe("read");
     expect(groupKeyOf({ name: "read", guidance: { section: "tool:read" } })).toBe("read");
-    expect(groupKeyOf({ name: "subagent", guidance: { section: "tool:subagent" } })).toBe("subagent");
+    expect(groupKeyOf({ name: "subagent", guidance: { section: "tool:subagent" } })).toBe(
+      "subagent",
+    );
     expect(
       groupKeyOf({ name: "mcp__other__load_tools", guidance: { section: "mcp:other:tools" } }),
     ).toBe("mcp:other");
@@ -169,8 +171,16 @@ describe("按需组清单（describe_tool() 与签名块同源）", () => {
   test("一行一组：组名 + 组内首条工具 description 首行（不再逐行重复按需提示）", () => {
     const text = describeTools([
       { name: "read", description: "读文件。", guidance: { section: "tool:read" } },
-      { name: "send_message", description: "发消息。\n第二条", guidance: { section: "tool:subagent" } },
-      { name: "delegate", description: "启动子代理。\n更多", guidance: { section: "tool:subagent" } },
+      {
+        name: "send_message",
+        description: "发消息。\n第二条",
+        guidance: { section: "tool:subagent" },
+      },
+      {
+        name: "delegate",
+        description: "启动子代理。\n更多",
+        guidance: { section: "tool:subagent" },
+      },
     ]);
     expect(text.split("\n")).toEqual(["- `subagent` — 启动子代理。"]);
     expect(text).not.toContain("按需：先 describe_tool");
@@ -208,7 +218,9 @@ describe("按需组清单（describe_tool() 与签名块同源）", () => {
 
   test("没有按需组时清单是空串", () => {
     expect(
-      describeTools([{ name: "read", description: "读文件。", guidance: { section: "tool:read" } }]),
+      describeTools([
+        { name: "read", description: "读文件。", guidance: { section: "tool:read" } },
+      ]),
     ).toBe("");
   });
 });
@@ -222,12 +234,16 @@ function toolOf(name: string, description: string, section?: string) {
       : {
           guidance: {
             section,
-            order: section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_READ" as const),
+            order:
+              section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_READ" as const),
             text: `${name} 的上游说明。`,
           },
         }),
     parameters: {},
-    output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
+    output: {
+      schema: { type: "string" },
+      render: (_args, value) => [{ type: "text", text: value }],
+    },
     execute: async () => "ok",
   });
 }
@@ -278,7 +294,9 @@ describe("常驻签名块：常驻组 TS 签名 + 按需组清单，文本不变
       id: "tool-signatures",
     });
 
-    const text = first[1]!.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+    const text = first[1]!.content
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join("");
     expect(text).toMatch(/^<system-reminder>\n/);
     expect(text).toContain("interface ToolsSdk {");
     // `describe_tool` 的声明只在 system 骨架里，签名块不重复。
@@ -308,7 +326,9 @@ describe("常驻签名块：常驻组 TS 签名 + 按需组清单，文本不变
     tools.register(toolOf("write", "Create or replace a file.", "tool:write"));
     const third = await runStep([prompt("再继续")]);
     expect(third).toHaveLength(2);
-    const changed = third[1]!.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+    const changed = third[1]!.content
+      .map((block) => (block.type === "text" ? block.text : ""))
+      .join("");
     expect(changed).toContain("/** Create or replace a file. */");
     expect(changed).toContain("write(args:");
     expect(changed).toContain("- `write`：write 的上游说明。");

@@ -81,10 +81,13 @@ async function boot(
             register(activity: { readonly id: string }) {
               activities.push(activity);
               return () => {};
-            } } },
+            },
+          },
+        },
         { provide: UiSession, useValue: { whenAccess: () => () => {} } },
         ...providers,
-      ]) });
+      ]),
+  });
   if (two.client === undefined) throw new Error("client 没装上");
   return { app: two.client, activities };
 }
@@ -111,15 +114,18 @@ function declarePositions(slots: Slots): void {
       children: {
         "conversation.session.panel.section": { kind: "list", scope: "session" },
         // 指示点是**键式**位置（按 `sessionActivities` 的 source id 分格）：判据只读登记项，不渲染它。
-        "conversation.session.panel.activity.icon": { kind: "keyed", scope: "session" } },
-      inject: () => ({}) },
+        "conversation.session.panel.activity.icon": { kind: "keyed", scope: "session" },
+      },
+      inject: () => ({}),
+    },
     (owner) =>
       createElement(
         "div",
         null,
         owner.renderSlot("conversation.session.panel.section", {
           presentation: "docked",
-          dismissOverlay: () => {} }),
+          dismissOverlay: () => {},
+        }),
       ),
   );
 }

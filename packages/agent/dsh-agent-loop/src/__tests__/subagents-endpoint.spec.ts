@@ -61,7 +61,9 @@ async function boot(): Promise<App> {
       // 循环期：要真 agent 工厂。
       ToolExecutorNative,
       AgentLoopDefault,
-      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: ROOT })),
+      ...provide([SandboxPolicyDefault])(
+        configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: ROOT }),
+      ),
       FsSandbox,
       WorkingDirectoryDefault,
       ...provideSubagent(),

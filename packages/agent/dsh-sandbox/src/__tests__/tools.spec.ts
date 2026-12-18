@@ -49,7 +49,9 @@ async function boot(): Promise<{ app: App; root: string }> {
       ...provideSandbox(
         configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
       ),
-      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(
+        configure(WorkingDirectoryDefault, { defaultDirectory: root }),
+      ),
       // per-agent 行的装行能力：这四条工具行都声明了 `@AgentScoped()`（工具按 agent 注册）。
       AgentScopedRowsDefault,
       // 工具行按能力域分装：`bash` / 文件 / 检索都在 sandbox，随 `provideSandbox()` 一起装上。

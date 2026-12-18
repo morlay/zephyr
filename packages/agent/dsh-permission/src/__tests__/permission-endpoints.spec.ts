@@ -42,11 +42,12 @@ import { at } from "./support/wire.ts";
  */
 function endpointOf(method: string, mode?: "stream" | "invoke"): string {
   const descriptor = remoteDescriptorsOf(UserQuestionsEndpoint).descriptors.find(
-    (candidate) =>
-      candidate.method === method && (mode === undefined || candidate.mode === mode),
+    (candidate) => candidate.method === method && (mode === undefined || candidate.mode === mode),
   );
   if (descriptor === undefined) {
-    throw new Error(`契约上没有声明 ${method}（${mode ?? "invoke"}）：userQuestions 组少了一条端点`);
+    throw new Error(
+      `契约上没有声明 ${method}（${mode ?? "invoke"}）：userQuestions 组少了一条端点`,
+    );
   }
   return `${descriptor.namespace}/${descriptor.method}`;
 }

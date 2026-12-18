@@ -4,10 +4,7 @@
 // `ResponseError`（文案取自统一错误体）。
 import { bootstrapApplication, configure, type App } from "@morlay/zephyr";
 import { ResponseError } from "@morlay/zephyr-app/api";
-import {
-  ClientConnectionDefault,
-  provideClientConnection,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnectionDefault, provideClientConnection } from "@morlay/zephyr-app/ui";
 import type { ModeConfig, SessionModeActiveState } from "@morlay/session-mode/contract";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
@@ -61,7 +58,8 @@ function recorderOf(respond: (call: RecordedCall) => Response): {
 } {
   const calls: RecordedCall[] = [];
   const doFetch: typeof globalThis.fetch = (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const url =
+      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const request = init ?? {};
     const call: RecordedCall = {
       url,
@@ -76,7 +74,10 @@ function recorderOf(respond: (call: RecordedCall) => Response): {
 
 /** 把一个 JSON 体包成响应。 */
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
 /**
@@ -207,6 +208,8 @@ describe("SessionModeStore 走 SessionModeApi（REST）", () => {
     expect(removed?.url).toBe(BASE + "/modes/custom-a?sessionId=s1");
     // 删完清单作废：下一次 loadRoster 重新拉。
     await store.loadRoster();
-    expect(recorder.calls.filter((call) => call.method === "GET" && call.url.endsWith("/modes"))).toHaveLength(2);
+    expect(
+      recorder.calls.filter((call) => call.method === "GET" && call.url.endsWith("/modes")),
+    ).toHaveLength(2);
   });
 });

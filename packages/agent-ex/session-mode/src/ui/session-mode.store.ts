@@ -52,12 +52,18 @@ export class SessionModeStore {
     sessionId: string,
     patch: Readonly<Record<string, unknown>>,
   ): Promise<SessionModeActiveState> {
-    return await this.cache(sessionId, this.stateOf(this.api.patchOverrides({ sessionId, body: patch })));
+    return await this.cache(
+      sessionId,
+      this.stateOf(this.api.patchOverrides({ sessionId, body: patch })),
+    );
   }
 
   // 一次性应用整份会话覆盖。
   async applyConfig(sessionId: string, config: ModeConfig): Promise<SessionModeActiveState> {
-    return await this.cache(sessionId, this.stateOf(this.api.applyConfig({ sessionId, body: config })));
+    return await this.cache(
+      sessionId,
+      this.stateOf(this.api.applyConfig({ sessionId, body: config })),
+    );
   }
 
   // 把草稿写回模式配置（对新会话生效）。
@@ -90,7 +96,9 @@ export class SessionModeStore {
   }
 
   // 把一次写调用的结果取成生效态。
-  private stateOf(pending: Promise<{ readonly body: SessionModeActiveState }>): Promise<SessionModeActiveState> {
+  private stateOf(
+    pending: Promise<{ readonly body: SessionModeActiveState }>,
+  ): Promise<SessionModeActiveState> {
     return pending.then((result) => result.body);
   }
 

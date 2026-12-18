@@ -19,7 +19,8 @@ import {
   ClientConnection,
   ClientConnectionDefault,
   ConfigFormsInMemory,
-  provideClientChain } from "@morlay/zephyr-app/ui";
+  provideClientChain,
+} from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { ModelsEndpoint } from "@morlay/dsh-setting/endpoint";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -33,7 +34,8 @@ import {
   booleanFieldOf,
   isRecord,
   recordFieldOf,
-  stringFieldOf } from "../../__tests__/support/wire.ts";
+  stringFieldOf,
+} from "../../__tests__/support/wire.ts";
 
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
@@ -52,10 +54,12 @@ const CATALOG = {
       models: [
         { id: "m1", name: "M1" },
         { id: "m2", name: "M2" },
-      ] },
+      ],
+    },
     { id: "b", name: "Provider B", models: [{ id: "x1", name: "X1" }] },
   ],
-  failures: [] };
+  failures: [],
+};
 
 /** 一次 remote 调用的记录（断言「走的是哪条 wire」用）。 */
 interface Call {
@@ -103,7 +107,8 @@ class ControlHost {
     // 少了这个键，上游 `ModelDirectory.syncInputs` 会判 `projected === undefined` → 永远 `loading`。
     yield {
       type: "baseline",
-      value: { projections: { s1: { asOfSeq: -1, values: this.baselineOf() } } } };
+      value: { projections: { s1: { asOfSeq: -1, values: this.baselineOf() } } },
+    };
     while (!signal.aborted) {
       const frame = subscriber.pending.shift();
       if (frame !== undefined) {
@@ -152,7 +157,8 @@ class FakeConnection extends ClientConnection {
       return () => {
         this.listeners.delete(listener);
       };
-    } };
+    },
+  };
 
   /** 推进一代（模拟重连：旧 socket 上的流全断）。 */
   bump(): void {
@@ -217,8 +223,10 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
             running: false,
             retainedBy: {},
             blank: false,
-            updatedAt: 0 },
-        ] }),
+            updatedAt: 0,
+          },
+        ],
+      }),
       // 宿主给的目录（wire 上是裸值，`RemoteDefault` 自己包成 `{ ok, value }`）。
       // 模型目录组（`models`）由 `RemoteGroupsClient` 按上游 descriptor 挂上后从这里读。
       "models/catalog": () => CATALOG,
@@ -226,7 +234,8 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
       "session/selectModel": (payload) => {
         calls.push({ endpoint: "session/selectModel", payload });
         return { selected: { provider: "a", model: "m2" } };
-      } },
+      },
+    },
     streams,
   );
   const app = await bootstrapApplication({
@@ -248,7 +257,9 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
         useFactory: () => ({
           register: () => () => {},
           decorate: () => () => {},
-          dismiss: () => {} }) },
+          dismiss: () => {},
+        }),
+      },
       // 座位的目录服务（上游 `ModelDirectoryResolver`）inject `remote.subagents`（alpha.3 起：子代理也能换模型），
       // 而这个名字要靠 `SubagentsEndpointClient` 把组挂上——真装配里它在 `conversation-ui.provide.ts` 里。
       SubagentsEndpointClient,
@@ -257,7 +268,8 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
       { provide: ModelsEndpoint, useValue: new ModelsEndpoint() },
       ModelSelectionSlots,
     ],
-    timeoutMs: 8_000 });
+    timeoutMs: 8_000,
+  });
   // 座位是**按会话**注册的（`scope: 'session'`）：目录行要求会话有 scope 与 binding，
   // 所以先把这条会话拉进目录并 retain 物化 scope（与真机上侧栏选会话同一步）。
   const sessions = app.get(SessionController);
@@ -310,7 +322,8 @@ async function seatOf(slots: Slots): Promise<{ injected: SeatInjected; undo: () 
   const undo = slots.register(
     {
       name: "root",
-      children: { "conversation.input.model": { kind: "single", scope: "session" } } },
+      children: { "conversation.input.model": { kind: "single", scope: "session" } },
+    },
     probeRoot,
   );
   await until(() => slots.entries("conversation.input.model").length > 0);
@@ -354,7 +367,8 @@ function seatInjectedOf(face: unknown): SeatInjected {
     select: async (selection) => {
       const settled: unknown = await select(selection);
       return { ok: booleanFieldOf(settled, "ok") === true };
-    } };
+    },
+  };
 }
 
 /**
@@ -367,7 +381,9 @@ function directoryStateOf(value: unknown): ReturnType<SeatInjected["directory"][
   const groups = (arrayFieldOf(value, "groups") ?? []).map((group) => ({
     id: stringFieldOf(group, "id") ?? "",
     models: (arrayFieldOf(group, "models") ?? []).map((model) => ({
-      id: stringFieldOf(model, "id") ?? "" })) }));
+      id: stringFieldOf(model, "id") ?? "",
+    })),
+  }));
   const current = recordFieldOf(value, "current");
   return {
     status,
@@ -377,7 +393,9 @@ function directoryStateOf(value: unknown): ReturnType<SeatInjected["directory"][
         ? null
         : {
             provider: stringFieldOf(current, "provider") ?? "",
-            model: stringFieldOf(current, "model") ?? "" } };
+            model: stringFieldOf(current, "model") ?? "",
+          },
+  };
 }
 // 这一组的**被测面**是「数据一到，座位就跟」：
 //
@@ -397,7 +415,8 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
       const undo = slots.register(
         {
           name: "root",
-          children: { "conversation.input.model": { kind: "single", scope: "session" } } },
+          children: { "conversation.input.model": { kind: "single", scope: "session" } },
+        },
         probeRoot,
       );
       try {
@@ -438,7 +457,8 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
         expect(request).toMatchObject({
           sessionId: "s1",
           provider: "a",
-          model: "m2" });
+          model: "m2",
+        });
       } finally {
         undo();
       }
@@ -456,7 +476,8 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
         await until(() => injected.directory.getSnapshot().status === "ready");
         expect(injected.directory.getSnapshot().current, "帧之前显示的是目录默认").toMatchObject({
           provider: "a",
-          model: "m1" });
+          model: "m1",
+        });
         await until(() => control.subscriberCount > 0);
         // 宿主 `agent.model.select` 落的就是这一条事件 → `session/control` 的这一帧。
         control.pushFrame({
@@ -466,8 +487,10 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
           changes: [
             {
               key: "modelSelection",
-              val: { lastUsed: null, next: { provider: "b", model: "x1" } } },
-          ] });
+              val: { lastUsed: null, next: { provider: "b", model: "x1" } },
+            },
+          ],
+        });
         await until(() => injected.directory.getSnapshot().current?.model === "x1");
         expect(
           injected.directory.getSnapshot().current,
@@ -499,8 +522,10 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
           changes: [
             {
               key: "modelSelection",
-              val: { lastUsed: null, next: { provider: "b", model: "x1" } } },
-          ] });
+              val: { lastUsed: null, next: { provider: "b", model: "x1" } },
+            },
+          ],
+        });
         await until(() => injected.directory.getSnapshot().status === "ready");
         expect(
           injected.directory.getSnapshot().current,
@@ -539,8 +564,10 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
           changes: [
             {
               key: "modelSelection",
-              val: { lastUsed: null, next: { provider: "a", model: "m2" } } },
-          ] });
+              val: { lastUsed: null, next: { provider: "a", model: "m2" } },
+            },
+          ],
+        });
         await until(() => injected.directory.getSnapshot().current?.model === "m2");
         expect(
           injected.directory.getSnapshot().current,
@@ -564,7 +591,8 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
         const result = await injected.select({
           provider: "a",
           model: "m2",
-          reasoningEffort: "high" });
+          reasoningEffort: "high",
+        });
         expect(result.ok, "带强度的选中也必须被宿主接受").toBe(true);
         const select = calls.filter((call) => call.endpoint === "session/selectModel");
         expect(select, "强度走同一条 wire").toHaveLength(1);
@@ -574,7 +602,8 @@ describe("模型选择器那一行接上了没有", { timeout: 15_000 }, () => {
           sessionId: "s1",
           provider: "a",
           model: "m2",
-          reasoningEffort: "high" });
+          reasoningEffort: "high",
+        });
       } finally {
         undo();
       }

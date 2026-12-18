@@ -11,7 +11,13 @@ import * as UiSidebarFilesPlugin from "@deepseek-ai/dsh-client-ui-sidebar-files/
 import { inject, Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
-import { Locale, ShortcutsClient, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
+import {
+  Locale,
+  ShortcutsClient,
+  SidebarRight,
+  SidebarRightTabs,
+  Slots,
+} from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class SidebarFilesSlots extends fromCordis(UiSidebarFilesPlugin) {

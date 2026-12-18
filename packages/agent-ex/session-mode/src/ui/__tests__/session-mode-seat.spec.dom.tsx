@@ -26,10 +26,9 @@ const ROSTER = {
 /** 座位收到的平铺 props 里本用例只给 owner 那两格；其余席位由渲染器给。 */
 type SeatFace = { renderSeat(props: unknown): ReactNode };
 /** 装配一个 chip 容器：store 与字典都换成替身（装配里那两样由装配提供）。 */
-function seatView(options: {
-  readonly store: unknown;
-  readonly props?: Record<string, unknown>;
-}): { render(): ReactNode } {
+function seatView(options: { readonly store: unknown; readonly props?: Record<string, unknown> }): {
+  render(): ReactNode;
+} {
   const view = new SessionModeSeatView();
   Object.defineProperty(view, "store", { value: options.store });
   Object.defineProperty(view, "locales", {

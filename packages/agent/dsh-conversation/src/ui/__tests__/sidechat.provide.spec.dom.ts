@@ -13,12 +13,14 @@ import { onTestFinished } from "vitest";
 import {
   ConfigFormsInMemory,
   installMemoryStorage,
-  provideClientChain } from "@morlay/zephyr-app/ui";
+  provideClientChain,
+} from "@morlay/zephyr-app/ui";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
 import {
   ConversationClient,
   SessionController,
-  UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
+  UiWorkspaceClient,
+} from "@morlay/dsh-conversation/contract";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiConversation } from "../conversation/conversation.token.ts";
 import { SessionEndpointClient } from "@morlay/dsh-session/ui";
@@ -49,19 +51,25 @@ async function mount() {
             return () => {};
           },
           decorate: () => () => {},
-          dismiss: () => {} } },
+          dismiss: () => {},
+        },
+      },
       {
         provide: SessionController,
-        useValue: { list: { getSnapshot: () => ({ byId: {} }) }, fork: async () => ({}) } },
+        useValue: { list: { getSnapshot: () => ({ byId: {} }) }, fork: async () => ({}) },
+      },
       // 0.3.0 起上游这一行还要工作区列表面、工作区界面面与输入区面（归档判断、打开父会话、搬草稿）：
       // 本 spec 判的是注册面，三处都只给装配期够用的替身，回调本身不在这里跑。
       {
         provide: WorkspacesClient,
         useValue: {
-          list: { getSnapshot: () => ({ archivedSessionIds: [] }), subscribe: () => () => {} } } },
+          list: { getSnapshot: () => ({ archivedSessionIds: [] }), subscribe: () => () => {} },
+        },
+      },
       {
         provide: UiWorkspaceClient,
-        useValue: { openSession: () => {}, unarchiveSession: async () => {} } },
+        useValue: { openSession: () => {}, unarchiveSession: async () => {} },
+      },
       // 控制器的形状要**真**：本行装配时按名字取它，判据见 `conversationControllerOf`（契约成员之外还读
       // `fileUploads` 与 `createDrafts`——缺了它们下游拿到的是 `undefined` 当 observable 源用）。
       {
@@ -74,17 +82,21 @@ async function mount() {
           cancel: async () => {},
           loadOlder: async () => {},
           fileUploads: { getSnapshot: () => ({}), subscribe: () => () => {} },
-          createDrafts: () => [] } },
+          createDrafts: () => [],
+        },
+      },
       // 子会话资源打开时才用（本 spec 不解地址）：只要 `binding()` 给得出折叠开关就够。
       {
         provide: UiConversation,
-        useValue: { binding: () => ({ setInheritedHistoryFolded: () => {} }) } },
+        useValue: { binding: () => ({ setInheritedHistoryFolded: () => {} }) },
+      },
       // 上游这一行 `ctx.inject(['remote.sidechat', 'remote.session', …])`：`remote.session` 由会话组的客户端形态
       // 挂载（它只声明 descriptor，本 spec 不发请求），缺了它这一行会一直待激活、四件注册一件都不跑。
       SessionEndpointClient,
       ...provideSidechatUi(),
     ],
-    timeoutMs: 60_000 });
+    timeoutMs: 60_000,
+  });
   return { app, commands };
 }
 

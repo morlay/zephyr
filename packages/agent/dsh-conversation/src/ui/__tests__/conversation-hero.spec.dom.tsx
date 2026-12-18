@@ -18,11 +18,13 @@ import {
   ConfigFormsInMemory,
   provideClientConnection,
   provideClientRemote,
-  provideClientRemoteGroups } from "@morlay/zephyr-app/ui";
+  provideClientRemoteGroups,
+} from "@morlay/zephyr-app/ui";
 import type {
   PropsRenderSlots,
   ScopedStandardSourceBinding,
-  SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
+  SlotScopeAdapter,
+} from "@deepseek-ai/dsh-client-ui-slots/client";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { onTestFinished, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -52,7 +54,8 @@ function summaryOf(id: string, blank: boolean): Record<string, unknown> {
     running: false,
     agentAvailable: true,
     updatedAt: 1,
-    retainedBy: {} };
+    retainedBy: {},
+  };
 }
 
 /**
@@ -87,7 +90,9 @@ function sessionMaybeAdapterOf(
           const face = session?.projections.faceOf(key);
           const value = face?.getSnapshot();
           return selector === undefined ? value : selector(value);
-        } } };
+        },
+      },
+    };
   };
   // 绑定**只算一次**：`useSyncExternalStore` 按 `getSnapshot()` 的返回身份比较，每次新建对象会无限重渲染。
   const binding = bindingOf();
@@ -95,7 +100,8 @@ function sessionMaybeAdapterOf(
   return {
     current: source,
     bindingSource: () => source,
-    renderArea: (_binding, props) => props.children };
+    renderArea: (_binding, props) => props.children,
+  };
 }
 
 /**
@@ -147,7 +153,8 @@ async function boot(blank: boolean): Promise<{
   const host = new MockHost(
     {
       "session/list": () => ({ items: [{ sessionId: "s1", ...summaryOf("s1", blank) }] }),
-      "session/prompt": () => ({ ok: true }) },
+      "session/prompt": () => ({ ok: true }),
+    },
     { ...controlStreams, "session/follow": async function* () {} },
   );
   const app = await bootstrapApplication({
@@ -164,7 +171,8 @@ async function boot(blank: boolean): Promise<{
       ...provideUi(without(LayoutDefault)),
       ConfigFormsInMemory,
     ],
-    timeoutMs: 8_000 });
+    timeoutMs: 8_000,
+  });
   onTestFinished(() => app.dispose().catch(() => {}));
   const sessions = app.get(SessionController);
   // 装配时的那次目录拉取是 fire-and-forget：先等它落地，否则下面的 `ids[0]` 是空的（也就 retain 不到）。
@@ -218,7 +226,9 @@ function mountPanel(
       conversation: observableOf(EMPTY_CONVERSATION_SNAPSHOT),
       workspaces: observableOf({ phase: "ready", items: [] }),
       sessionStatus: observableOf(new Map()),
-      input: observableOf({ text: "", attachmentIds: [] }) } });
+      input: observableOf({ text: "", attachmentIds: [] }),
+    },
+  });
   const scopeCtx = sessions.binding(SessionId("s1"))?.ctx;
   if (scopeCtx === undefined) throw new Error("binding 没有 ctx：会话作用域没物化");
   // `session-maybe` 与 `session` 解析同一个 adapter（上游 `installScope` 只收 `session`）。
@@ -239,12 +249,15 @@ function mountPanel(
         "conversation.hero.brand.mark": { kind: "single", scope: "root" },
         "conversation.hero.workspace": { kind: "single", scope: "root" },
         "conversation.hero.agentPreset": { kind: "single", scope: "session-maybe" },
-        "conversation.hero.options": { kind: "list", scope: "session" } },
+        "conversation.hero.options": { kind: "list", scope: "session" },
+      },
       slots: { views: { scope: "session" }, widthControls: { scope: "root" } },
       // 注入面：本 spec 不读草稿块、不切会话，给最小面。
       inject: () => ({
         hooks: { composerBlock: { getSnapshot: () => undefined, subscribe: () => () => {} } },
-        moveDraft: () => {} }) },
+        moveDraft: () => {},
+      }),
+    },
     ContentHost,
   );
   slots.register({ name: "conversation.composer.bar" }, BarProbe);
@@ -255,7 +268,10 @@ function mountPanel(
         "main.conversation": {
           kind: "single",
           scope: "session-maybe",
-          inject: { openWorkspace: async () => {} } } } },
+          inject: { openWorkspace: async () => {} },
+        },
+      },
+    },
     RootShell,
   );
   // 被测的就这一行：上游会话主面板（它的 hero/active 分支决定两个席位的形态）。
@@ -263,7 +279,8 @@ function mountPanel(
     {
       name: "main.conversation",
       children: { "conversation.header": { kind: "single", scope: "session-maybe" } },
-      inject: () => ({ openWorkspace: async () => {} }) },
+      inject: () => ({ openWorkspace: async () => {} }),
+    },
     ConversationRoot,
   );
   return app.get(UiRendererClient).mount(container);

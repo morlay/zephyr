@@ -104,16 +104,26 @@ describe("参数类型走 parametersSchema 转换", () => {
 describe("guidanceLinesOf：常驻工具的说明", () => {
   test("一个工具一条 `- 名字：guidance.text 原文`；函数形态用该组可见工具名调它，没 guidance / text 空的不列", () => {
     const lines = guidanceLinesOf([
-      { name: "read", description: "读文件", guidance: { section: "tool:read", text: "Use read." } },
+      {
+        name: "read",
+        description: "读文件",
+        guidance: { section: "tool:read", text: "Use read." },
+      },
       {
         name: "subagent",
         description: "子代理",
-        guidance: { section: "tool:subagent", text: (available) => `Use ${available.join(" / ")}.` },
+        guidance: {
+          section: "tool:subagent",
+          text: (available) => `Use ${available.join(" / ")}.`,
+        },
       },
       {
         name: "delegate",
         description: "派活",
-        guidance: { section: "tool:subagent", text: (available) => `Use ${available.join(" / ")}.` },
+        guidance: {
+          section: "tool:subagent",
+          text: (available) => `Use ${available.join(" / ")}.`,
+        },
       },
       { name: "bash", description: "执行命令" },
       { name: "write", description: "写文件", guidance: { section: "tool:write", text: "   " } },

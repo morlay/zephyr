@@ -72,7 +72,9 @@ function storageProviders(option: SessionModeTestOptions["storage"]): ProviderEn
   return [
     ...provideStorage(),
     // json 后端是可选集成行：这里按用例的临时目录给它 root。
-    ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: `${option.root}/storages` })),
+    ...provide([StorageJsonDefault])(
+      configure(StorageJsonDefault, { root: `${option.root}/storages` }),
+    ),
   ];
 }
 

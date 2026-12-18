@@ -61,7 +61,8 @@ interface HandlerEntry {
  * `text/event-stream` **不压**：SSE 要靠逐 chunk 写出把帧立刻送到客户端，而 `createGzip()` 会缓冲，
  * 整份流结束才冲出——事件流（如 api-group 的 `Content.Sse`）会一帧都收不到。
  */
-const COMPRESSIBLE = /^(?:text\/(?!event-stream)|application\/(?:javascript|json|xml|wasm)|image\/svg)/u;
+const COMPRESSIBLE =
+  /^(?:text\/(?!event-stream)|application\/(?:javascript|json|xml|wasm)|image\/svg)/u;
 
 @Injectable()
 export class WebServerDefault extends WebServer implements OnInit, OnDispose {

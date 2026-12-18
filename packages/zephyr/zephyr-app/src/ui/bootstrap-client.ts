@@ -73,7 +73,8 @@ export async function bootstrapClient(options: BootstrapClientOptions): Promise<
   try {
     app = await bootstrapApplication({
       providers: options.providers,
-      timeoutMs: options.timeoutMs ?? 30_000 });
+      timeoutMs: options.timeoutMs ?? 30_000,
+    });
   } catch (error) {
     // 装配失败必须**可见**：启动页只显示一句话，真正的原因在 console（这是长期观测，不是临时探针）。
     console.error("[dsh] 客户端装配失败：", error);

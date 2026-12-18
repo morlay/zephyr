@@ -124,7 +124,9 @@ export function guidanceLinesOf(entries: readonly DescribeEntry[]): string[] {
 // （不逐个 server 列）；取签名仍按 `describe_tool({ group: "mcp:<server>" })` / `"mcp"`。
 export function groupListLines(entries: readonly DescribeEntry[]): string[] {
   // `groupEntries` 已经按 A-Z 排好（MCP 在最后）；MCP 组聚合成一行 `mcp:*` 也落在最后。
-  const groups = [...groupEntries(entries).values()].filter((group) => group.demand === "on-demand");
+  const groups = [...groupEntries(entries).values()].filter(
+    (group) => group.demand === "on-demand",
+  );
   const lines = groups.filter((group) => !isMcpToolGroup(group.key)).map(groupLineOf);
   if (groups.some((group) => isMcpToolGroup(group.key))) {
     lines.push("- `mcp:*` — MCP 资源（每个 server 一组）");

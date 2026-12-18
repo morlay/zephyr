@@ -22,7 +22,7 @@ async function untilDone(
   stage: string;
   done: boolean;
   error?: { code: string; message: string };
-  report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number }; 
+  report?: { vacuumed: boolean; stoppedAgents: number; rebuiltSessions: number };
 }> {
   for (let attempt = 0; attempt < 600; attempt += 1) {
     const response = await apiCall(harness.app, {
@@ -212,7 +212,9 @@ describe("better-session 的会话资源", () => {
     });
     const imported = await jsonOf<{ sessionId: string }>(response, 201);
     expect(response.headers.get("location")).toBe(API_BASE + "/sessions/" + imported.sessionId);
-    const reader = await harness.app.get(SessionPersistence).open(SessionId(imported.sessionId), "read");
+    const reader = await harness.app
+      .get(SessionPersistence)
+      .open(SessionId(imported.sessionId), "read");
     const events = (await reader.read()).events;
     await reader.close();
     expect(events).toHaveLength(6);
@@ -272,7 +274,9 @@ describe("better-session 的会话资源", () => {
     });
     expect(value.items[1]).toMatchObject({ ok: false, code: "SESSION_IMPORT_NO_ARTIFACT" });
     // 成功的那个读得出来（源会话 6 条事件）。
-    const reader = await harness.app.get(SessionPersistence).open(SessionId(value.items[0]?.sessionId ?? ""), "read");
+    const reader = await harness.app
+      .get(SessionPersistence)
+      .open(SessionId(value.items[0]?.sessionId ?? ""), "read");
     const events = (await reader.read()).events;
     await reader.close();
     expect(events).toHaveLength(6);

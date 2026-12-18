@@ -62,14 +62,19 @@ class DemoContract {
       id: Param.Path(z.string()),
       verbose: Param.Query.Optional(z.boolean()),
       tags: Param.Query.Optional(z.array(z.string())),
-      filter: Param.Query.Optional(z.object({ owner: z.string(), state: z.enum(["open", "closed"]) })),
+      filter: Param.Query.Optional(
+        z.object({ owner: z.string(), state: z.enum(["open", "closed"]) }),
+      ),
       trace: Param.Header.Optional(z.string(), { name: "x-trace" }),
       session: Param.Cookie.Optional(z.string()),
     },
     output: Content.Json(Item),
     errors: [statusErrors.NotFound],
   })
-  async readItem(params: ReadParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof Item>>> {
+  async readItem(
+    params: ReadParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof Item>>> {
     return notCalled(params, callbacks);
   }
 
@@ -80,7 +85,10 @@ class DemoContract {
     output: { content: Content.Json(Item), status: 201 },
     errors: [statusErrors.BadRequest],
   })
-  async createItem(params: CreateParams, callbacks: NoCallbacks): Promise<ApiResult<z.output<typeof Item>>> {
+  async createItem(
+    params: CreateParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<z.output<typeof Item>>> {
     return notCalled(params, callbacks);
   }
 
@@ -139,7 +147,10 @@ class DemoContract {
     path: "/items/events",
     output: Content.Sse(ItemEvent),
   })
-  async watchItems(params: NoParams, callbacks: NoCallbacks): Promise<ApiResult<AsyncIterable<z.output<typeof ItemEvent>>>> {
+  async watchItems(
+    params: NoParams,
+    callbacks: NoCallbacks,
+  ): Promise<ApiResult<AsyncIterable<z.output<typeof ItemEvent>>>> {
     return notCalled(params, callbacks);
   }
 }
@@ -161,7 +172,8 @@ function recorderOf(respond: (call: RecordedCall) => Response): {
 } {
   const calls: RecordedCall[] = [];
   const doFetch: typeof globalThis.fetch = (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const url =
+      typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const request = init ?? {};
     const call: RecordedCall = {
       url,
@@ -178,13 +190,17 @@ function recorderOf(respond: (call: RecordedCall) => Response): {
 /** 只发了一次请求的那一条（不是一次就抛，别让断言在空数组上静默通过）。 */
 function soleCall(calls: readonly RecordedCall[]): RecordedCall {
   const call = calls[0];
-  if (call === undefined || calls.length !== 1) throw new Error("期望恰好一次 fetch，实际 " + calls.length + " 次");
+  if (call === undefined || calls.length !== 1)
+    throw new Error("期望恰好一次 fetch，实际 " + calls.length + " 次");
   return call;
 }
 
 /** 把一个 JSON 体包成响应。 */
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
 /** 把若干段 SSE 文本包成响应。 */
@@ -230,7 +246,11 @@ describe("apiClient", () => {
 
   test("basePath 选项换掉缺省的 /api", async () => {
     const recorder = recorderOf(() => jsonResponse({ id: "1", title: "t" }));
-    const client = apiClient(DemoContract, { baseURL: BASE_URL, basePath: "/v2/api", fetch: recorder.fetch });
+    const client = apiClient(DemoContract, {
+      baseURL: BASE_URL,
+      basePath: "/v2/api",
+      fetch: recorder.fetch,
+    });
     await client.readItem({ id: "1" });
     expect(soleCall(recorder.calls).url).toBe(BASE_URL + "/v2/api/demo/v1/items/1");
   });
@@ -283,7 +303,9 @@ describe("apiClient", () => {
   });
 
   test("text 请求体与 text 响应", async () => {
-    const recorder = recorderOf(() => new Response("提示文本", { status: 200, headers: { "content-type": "text/plain" } }));
+    const recorder = recorderOf(
+      () => new Response("提示文本", { status: 200, headers: { "content-type": "text/plain" } }),
+    );
     const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorder.fetch });
     const result = await client.uploadNote({ body: "文本内容" });
     const call = soleCall(recorder.calls);
@@ -295,7 +317,13 @@ describe("apiClient", () => {
 
   test("bytes 请求体与 bytes 响应（Uint8Array 进出）", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
-    const recorder = recorderOf(() => new Response(bytes, { status: 200, headers: { "content-type": "application/octet-stream" } }));
+    const recorder = recorderOf(
+      () =>
+        new Response(bytes, {
+          status: 200,
+          headers: { "content-type": "application/octet-stream" },
+        }),
+    );
     const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorder.fetch });
     await client.uploadRaw({ body: bytes });
     const call = soleCall(recorder.calls);
@@ -343,12 +371,13 @@ describe("apiClient", () => {
       msg: "条目不存在",
       errors: [{ code: "NOT_FOUND", message: "条目不存在" }],
     };
-    const recorder = recorderOf(() =>
-      new Response(JSON.stringify(errorBody), {
-        status: 404,
-        statusText: "Not Found",
-        headers: { "content-type": "application/json", "x-request-id": "req-1" },
-      }),
+    const recorder = recorderOf(
+      () =>
+        new Response(JSON.stringify(errorBody), {
+          status: 404,
+          statusText: "Not Found",
+          headers: { "content-type": "application/json", "x-request-id": "req-1" },
+        }),
     );
     const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorder.fetch });
     let caught: unknown;
@@ -368,8 +397,13 @@ describe("apiClient", () => {
   });
 
   test("非 2xx 且响应体不是统一错误体：body 为 undefined，message 退回 statusText", async () => {
-    const recorder = recorderOf(() =>
-      new Response("boom", { status: 500, statusText: "Internal Server Error", headers: { "content-type": "text/plain" } }),
+    const recorder = recorderOf(
+      () =>
+        new Response("boom", {
+          status: 500,
+          statusText: "Internal Server Error",
+          headers: { "content-type": "text/plain" },
+        }),
     );
     const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorder.fetch });
     let caught: unknown;
@@ -396,7 +430,9 @@ describe("apiClient", () => {
   test("cookie 参数：本地抛错（浏览器不能设置 Cookie 头）", async () => {
     const recorder = recorderOf(() => jsonResponse({ id: "1", title: "t" }));
     const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorder.fetch });
-    await expect(callLoosely(client, "readItem", { id: "1", session: "s-1" })).rejects.toThrow(/cookie 位置/);
+    await expect(callLoosely(client, "readItem", { id: "1", session: "s-1" })).rejects.toThrow(
+      /cookie 位置/,
+    );
     expect(recorder.calls.length).toBe(0);
   });
 
@@ -408,8 +444,12 @@ describe("apiClient", () => {
   });
 
   test("调用面的类型来自契约方法签名：少必填键编译期红，返回类型是契约声明的 ApiResult", () => {
-    const client = apiClient(DemoContract, { baseURL: BASE_URL, fetch: recorderOf(() => jsonResponse({})).fetch });
-    const typed: (params: ReadParams) => Promise<ApiResult<z.output<typeof Item>>> = client.readItem;
+    const client = apiClient(DemoContract, {
+      baseURL: BASE_URL,
+      fetch: recorderOf(() => jsonResponse({})).fetch,
+    });
+    const typed: (params: ReadParams) => Promise<ApiResult<z.output<typeof Item>>> =
+      client.readItem;
     expect(typeof typed).toBe("function");
     // 编译期判据：`id` 必填，少了就编不过。
     // @ts-expect-error -- 少了必填的 path 参数 id

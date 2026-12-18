@@ -417,7 +417,6 @@ export const OUR_SCOPE = "@morlay";
 
 /** 一条映射支持的三个面。 */
 
-
 /**
  * 一个本仓包承载哪些上游包。
  * @param owner - 本仓包名（`@morlay/dsh-shell`）。

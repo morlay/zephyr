@@ -9,7 +9,8 @@ import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
 import { describe, expect, test } from "@morlay/session-mode/testing";
 import { onTestFinished } from "vitest";
 
-const READ_DESCRIPTION = "Read a UTF-8 text file and return line-numbered content.\nNEVER use sed/cat.";
+const READ_DESCRIPTION =
+  "Read a UTF-8 text file and return line-numbered content.\nNEVER use sed/cat.";
 const READ_GUIDANCE_TEXT = "Use the read tool — not shell commands like cat, sed, head, or tail.";
 
 function readTool() {
@@ -33,12 +34,10 @@ describe("工具说明不汉化", () => {
     });
     onTestFinished(() => app.dispose().catch(() => {}));
     app.get(Tools).register(readTool());
-    const agent = await app
-      .get(AgentLoop)
-      .create(SessionId(`guidance-${String(Math.random())}`), {
-        provider: "deepseek-official",
-        model: "deepseek-flash",
-      });
+    const agent = await app.get(AgentLoop).create(SessionId(`guidance-${String(Math.random())}`), {
+      provider: "deepseek-official",
+      model: "deepseek-flash",
+    });
 
     const definition = app
       .get(ToolRegistrations)

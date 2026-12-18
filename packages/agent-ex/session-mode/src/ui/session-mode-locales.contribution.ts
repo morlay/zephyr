@@ -27,7 +27,10 @@ export class SessionModeLocales implements OnInit, OnDispose {
 
   onInit(): void {
     // 单语言那一档（`register(ns, locale, dict)`）：键域由注册处给的字典对象定，不往全局命名空间表里合并。
-    this.release = [this.locale.register(LOCALE_NS, "zh", zh), this.locale.register(LOCALE_NS, "en", en)];
+    this.release = [
+      this.locale.register(LOCALE_NS, "zh", zh),
+      this.locale.register(LOCALE_NS, "en", en),
+    ];
   }
 
   onDispose(): void {

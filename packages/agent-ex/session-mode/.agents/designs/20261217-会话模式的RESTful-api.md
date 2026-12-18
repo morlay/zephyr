@@ -11,18 +11,18 @@
 2. **REST 是唯一 wire 面**：浏览器 UI 改走 `apiClient`（同源 baseURL），不并存两套实现。
 3. **资源映射**：
 
-| 现在的 Remote 方法 | RESTful 端点 | 语义 |
-| --- | --- | --- |
-| `roster()` | `GET /modes` | 模式清单 `{ default, modes }` |
-| `saveAs({sessionId,code,name?})` | `POST /modes` | 以某会话当前生效配置另存为新模式 → 201 + `Location` + `{ id }` |
-| `removeMode({sessionId})` | `DELETE /modes/{modeId}?sessionId=…` | 删除另存模式 → 200 `{ mode }`（会话回落模式）；不可删 → 409 |
-| `catalog()` | `GET /catalog` | 工具 / 技能候选 `{ tools, skills }` |
-| `active({sessionId})` | `GET /sessions/{sessionId}/mode` | 会话生效态；会话不存在 → 404 |
-| `select({sessionId,mode})` | `PUT /sessions/{sessionId}/mode` | 切换模式，体 `{ mode }` → 200 `{ mode }`；已有 turn → 409；未知模式 → 404 |
-| `patch({sessionId,patch})` | `PATCH /sessions/{sessionId}/mode/overrides` | 字段级覆盖（`null` 清字段）→ 200 生效态 |
-| `applyConfig({sessionId,config})` | `PUT /sessions/{sessionId}/mode/overrides` | 整份覆盖替换（体 `ModeConfig`）→ 200 生效态 |
-| `saveConfig({sessionId,config})` | `PUT /sessions/{sessionId}/mode/defaults` | 把草稿写回该模式默认（体 `ModeConfig`）→ 200 生效态 |
-| `saveAsDefault({sessionId})` | `POST /sessions/{sessionId}/mode/defaults` | 把当前会话覆盖提升为模式默认（无体）→ 200 生效态 |
+| 现在的 Remote 方法                | RESTful 端点                                 | 语义                                                                      |
+| --------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------- |
+| `roster()`                        | `GET /modes`                                 | 模式清单 `{ default, modes }`                                             |
+| `saveAs({sessionId,code,name?})`  | `POST /modes`                                | 以某会话当前生效配置另存为新模式 → 201 + `Location` + `{ id }`            |
+| `removeMode({sessionId})`         | `DELETE /modes/{modeId}?sessionId=…`         | 删除另存模式 → 200 `{ mode }`（会话回落模式）；不可删 → 409               |
+| `catalog()`                       | `GET /catalog`                               | 工具 / 技能候选 `{ tools, skills }`                                       |
+| `active({sessionId})`             | `GET /sessions/{sessionId}/mode`             | 会话生效态；会话不存在 → 404                                              |
+| `select({sessionId,mode})`        | `PUT /sessions/{sessionId}/mode`             | 切换模式，体 `{ mode }` → 200 `{ mode }`；已有 turn → 409；未知模式 → 404 |
+| `patch({sessionId,patch})`        | `PATCH /sessions/{sessionId}/mode/overrides` | 字段级覆盖（`null` 清字段）→ 200 生效态                                   |
+| `applyConfig({sessionId,config})` | `PUT /sessions/{sessionId}/mode/overrides`   | 整份覆盖替换（体 `ModeConfig`）→ 200 生效态                               |
+| `saveConfig({sessionId,config})`  | `PUT /sessions/{sessionId}/mode/defaults`    | 把草稿写回该模式默认（体 `ModeConfig`）→ 200 生效态                       |
+| `saveAsDefault({sessionId})`      | `POST /sessions/{sessionId}/mode/defaults`   | 把当前会话覆盖提升为模式默认（无体）→ 200 生效态                          |
 
 4. **错误映射**：会话不存在 → 404 `SessionNotFound`；模式不存在 → 404 `ModeNotFound`；已有 turn 不可切 → 409 `SessionModeNotEditable`；不可删模式 → 409 `ModeNotDeletable`。类型与形状仍在 `src/contract/session-mode-shapes.ts`（`./endpoint` 转出）。
 5. **契约与实现仍在原文件与出口**：契约 `src/endpoint/session-mode.endpoint.ts`（类名 `SessionModeEndpoint`，换 `@ApiGroup` / `@ApiRoute`）；宿主实现 `src/server/session-mode.endpoint.ts`（`SessionModeEndpointDefault`，`onInit` 里 `inject(ApiRouter).attach(...)`）；`./endpoint` 与 `./server` 出口不改名。

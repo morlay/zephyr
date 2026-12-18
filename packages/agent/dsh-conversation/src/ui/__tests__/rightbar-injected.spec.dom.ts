@@ -17,7 +17,8 @@ import { onTestFinished, vi } from "vitest";
 import {
   ConfigFormsInMemory,
   installMemoryStorage,
-  provideClientChain } from "@morlay/zephyr-app/ui";
+  provideClientChain,
+} from "@morlay/zephyr-app/ui";
 // 装配入口只出 `provideConversationUi()`；本 spec 要的是部分栈，所以按相对路径取内部细分装配。
 import { provideSessionShell, provideSessionStatusUi } from "../session-ui.provide.ts";
 import { provideSessions } from "../sessions.provide.ts";
@@ -54,7 +55,8 @@ async function mount() {
       ...provideSessionShell(),
       RightbarSeats,
     ],
-    timeoutMs: 60_000 });
+    timeoutMs: 60_000,
+  });
   const seats = app.get(RightbarSeats);
   const row = app.get(SidebarRight);
   return { app, seats, row, core: coreOf(row), injected: injectedOf(app, seats) };
@@ -144,7 +146,8 @@ function seatFaceOf(face: Record<string, unknown>): SeatFace {
     },
     measureRoom: (rule) => {
       measureRoom(rule);
-    } };
+    },
+  };
 }
 
 /** 一个命令目标（上游 `SidebarRightTarget`）：只造本判据读的两个字段，其余按类型给 `undefined`。 */
@@ -163,7 +166,8 @@ function targetOf(sessionId: string, paneId: string): SidebarRightTarget {
     host: "dock",
     tabId: undefined,
     occurrence: undefined,
-    navigationRevision: undefined };
+    navigationRevision: undefined,
+  };
 }
 
 describe("右栏座位的注入面", { timeout: 60_000 }, () => {

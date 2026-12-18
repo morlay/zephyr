@@ -12,7 +12,13 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { SidebarRight, SidebarRightTabs } from "../ports.ts";
-import { ContextMenusClient, LayoutClient, Locale, ShortcutsClient, Slots } from "@morlay/zephyr-ui/contract";
+import {
+  ContextMenusClient,
+  LayoutClient,
+  Locale,
+  ShortcutsClient,
+  Slots,
+} from "@morlay/zephyr-ui/contract";
 
 /**
  * \`openInApp\` 的契约：上游这一行**不提供任何服务**，只往槽位与菜单表里注册条目。

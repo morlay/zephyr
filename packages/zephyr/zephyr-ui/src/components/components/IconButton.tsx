@@ -6,8 +6,10 @@ import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
 import css from "./IconButton.module.css";
 
-export interface IconButtonProps
-  extends Omit<ComponentProps<typeof UiButton>, "children" | "aria-label" | "className"> {
+export interface IconButtonProps extends Omit<
+  ComponentProps<typeof UiButton>,
+  "children" | "aria-label" | "className"
+> {
   // 无障碍名（图标没有文字，这个名字是它唯一的标识）。
   label: string;
   // 图标。

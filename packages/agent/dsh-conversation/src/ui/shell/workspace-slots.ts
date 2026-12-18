@@ -13,7 +13,13 @@ import { SessionController } from "@morlay/dsh-session/endpoint";
 import { UiSession, UiSessionStatus } from "@morlay/dsh-conversation/contract";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { UiWorkspace } from "@morlay/dsh-conversation/contract";
-import { ContextMenusClient, LayoutClient, Locale, ShortcutsClient, Slots } from "@morlay/zephyr-ui/contract";
+import {
+  ContextMenusClient,
+  LayoutClient,
+  Locale,
+  ShortcutsClient,
+  Slots,
+} from "@morlay/zephyr-ui/contract";
 
 @Injectable()
 export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin) {

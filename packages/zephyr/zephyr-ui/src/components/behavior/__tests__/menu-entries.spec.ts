@@ -14,7 +14,14 @@ const ENTRIES: readonly MenuEntryData<string>[] = [
 describe("菜单条目落成行", () => {
   test("数据行带上禁用 / 破坏性档，未给选中时没有选中行", () => {
     expect(menuRowsOf(ENTRIES)).toEqual([
-      { kind: "item", id: "a", label: "保存为默认", disabled: false, danger: false, selected: false },
+      {
+        kind: "item",
+        id: "a",
+        label: "保存为默认",
+        disabled: false,
+        danger: false,
+        selected: false,
+      },
       { kind: "item", id: "b", label: "另存为", disabled: true, danger: false, selected: false },
       { kind: "separator", id: "sep" },
       { kind: "label", id: "group", text: "更多" },
@@ -36,6 +43,8 @@ describe("菜单条目落成行", () => {
 
   test("空清单落成空行；selectedId 对不上任何一行时没有选中行", () => {
     expect(menuRowsOf([])).toEqual([]);
-    expect(menuRowsOf(ENTRIES, "missing").every((row) => row.kind !== "item" || !row.selected)).toBe(true);
+    expect(
+      menuRowsOf(ENTRIES, "missing").every((row) => row.kind !== "item" || !row.selected),
+    ).toBe(true);
   });
 });

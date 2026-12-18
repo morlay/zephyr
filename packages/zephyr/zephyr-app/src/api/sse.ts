@@ -16,7 +16,10 @@ const DEFAULT_HEARTBEAT_MS = 15_000;
  * @param options - 状态码、响应头与心跳。
  * @returns 流式响应。
  */
-export function sseResponse<F>(frames: AsyncIterable<F>, options: SseResponseOptions = {}): Response {
+export function sseResponse<F>(
+  frames: AsyncIterable<F>,
+  options: SseResponseOptions = {},
+): Response {
   const encoder = new TextEncoder();
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
   const iterator = frames[Symbol.asyncIterator]();

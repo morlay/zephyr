@@ -208,7 +208,9 @@ abstract class HookContract {
     params: { body: { callbackUrl: string } },
     callbacks: { readonly onDone: (body: { ok: boolean }) => Promise<unknown> },
   ): Promise<ApiResult<Echo>> {
-    return Promise.resolve(ok({ echo: params.body.callbackUrl + String(callbacks.onDone !== undefined) }));
+    return Promise.resolve(
+      ok({ echo: params.body.callbackUrl + String(callbacks.onDone !== undefined) }),
+    );
   }
 }
 
@@ -292,7 +294,10 @@ async function bootRouter(): Promise<ApiRouter> {
   return app.get(ApiRouter);
 }
 
-async function bootHttp(): Promise<{ readonly app: Awaited<ReturnType<typeof bootstrapApplication>>; readonly origin: string }> {
+async function bootHttp(): Promise<{
+  readonly app: Awaited<ReturnType<typeof bootstrapApplication>>;
+  readonly origin: string;
+}> {
   const app = await bootstrapApplication({
     providers: [
       ...provideWeb(configureWebStartup({ port: 0 })),
@@ -389,7 +394,9 @@ describe("路由表与装配", () => {
   test("声明了 middleware 但没给实例时抛错且不占路由，补上实例重试即成功", async () => {
     const router = await bootRouter();
     const provider = { read: () => Promise.resolve(ok({ echo: "ok" })) };
-    expect(() => router.attach(GuardedContract, provider)).toThrow(/声明了 middleware "AuthMiddleware"/);
+    expect(() => router.attach(GuardedContract, provider)).toThrow(
+      /声明了 middleware "AuthMiddleware"/,
+    );
     expect(router.routes()).toEqual([]);
     router.attach(GuardedContract, provider, [new AuthMiddleware()]);
     expect(router.routes().map((route) => route.path)).toEqual(["/api/guarded/v1/guarded"]);
@@ -469,7 +476,11 @@ describe("输入解析", () => {
       const body = await failureOf(response);
       expect(body.code).toBe(400);
       expect(body.errors[0]).toMatchObject({ code: "VALIDATION_FAILED" });
-      expect(body.errors[1]).toMatchObject({ code: "INVALID_PARAMETER", location: "query", pointer });
+      expect(body.errors[1]).toMatchObject({
+        code: "INVALID_PARAMETER",
+        location: "query",
+        pointer,
+      });
     }
   });
 
@@ -655,11 +666,15 @@ describe("响应编码与业务错误", () => {
     expect(bytes.headers.get("content-type")).toBe("application/octet-stream");
     expect(new Uint8Array(await bytes.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
 
-    const gone = responseOf(await router.handle(requestOf("/api/demo/v1/gone", { method: "DELETE" })));
+    const gone = responseOf(
+      await router.handle(requestOf("/api/demo/v1/gone", { method: "DELETE" })),
+    );
     expect(gone.status).toBe(204);
     expect(await gone.text()).toBe("");
 
-    const created = responseOf(await router.handle(requestOf("/api/demo/v1/created", { method: "POST" })));
+    const created = responseOf(
+      await router.handle(requestOf("/api/demo/v1/created", { method: "POST" })),
+    );
     expect(created.status).toBe(201);
     expect(created.headers.get("location")).toBe("/sessions/s-1");
     expect(await jsonOf(created)).toEqual({ id: "s-1" });
@@ -711,7 +726,11 @@ describe("响应编码与业务错误", () => {
 
 describe("callbacks 第二参数", () => {
   test("按 declaration 的 expression 把出站请求打到目标 URL", async () => {
-    const received: Array<{ readonly method: string; readonly url: string; readonly body: string }> = [];
+    const received: Array<{
+      readonly method: string;
+      readonly url: string;
+      readonly body: string;
+    }> = [];
     const server = createServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -752,7 +771,9 @@ describe("callbacks 第二参数", () => {
     );
     expect(response.status).toBe(200);
     expect(await echoOf(response)).toEqual({ echo: callbackUrl });
-    expect(received).toEqual([{ method: "POST", url: "/done", body: JSON.stringify({ ok: true }) }]);
+    expect(received).toEqual([
+      { method: "POST", url: "/done", body: JSON.stringify({ ok: true }) },
+    ]);
   });
 });
 

@@ -134,7 +134,10 @@ export class ValidationError extends StatusError {
     return "输入不合法";
   }
 
-  constructor(message: string, private readonly children: readonly StatusErrorDescriptor[] = []) {
+  constructor(
+    message: string,
+    private readonly children: readonly StatusErrorDescriptor[] = [],
+  ) {
     super(message);
   }
 
@@ -145,63 +148,123 @@ export class ValidationError extends StatusError {
 
 /** 框架内置的通用错误类（业务错误请自定义子类）。 */
 export class BadRequest extends StatusError {
-  override get status(): number { return 400; }
-  override get description(): string { return "请求不合法"; }
-  constructor(message = "bad request") { super(message); }
+  override get status(): number {
+    return 400;
+  }
+  override get description(): string {
+    return "请求不合法";
+  }
+  constructor(message = "bad request") {
+    super(message);
+  }
 }
 
 export class Unauthorized extends StatusError {
-  override get status(): number { return 401; }
-  override get description(): string { return "未认证"; }
-  constructor(message = "unauthorized") { super(message); }
+  override get status(): number {
+    return 401;
+  }
+  override get description(): string {
+    return "未认证";
+  }
+  constructor(message = "unauthorized") {
+    super(message);
+  }
 }
 
 export class Forbidden extends StatusError {
-  override get status(): number { return 403; }
-  override get description(): string { return "无权限"; }
-  constructor(message = "forbidden") { super(message); }
+  override get status(): number {
+    return 403;
+  }
+  override get description(): string {
+    return "无权限";
+  }
+  constructor(message = "forbidden") {
+    super(message);
+  }
 }
 
 export class NotFound extends StatusError {
-  override get status(): number { return 404; }
-  override get description(): string { return "资源不存在"; }
-  constructor(message = "not found") { super(message); }
+  override get status(): number {
+    return 404;
+  }
+  override get description(): string {
+    return "资源不存在";
+  }
+  constructor(message = "not found") {
+    super(message);
+  }
 }
 
 export class MethodNotAllowed extends StatusError {
-  override get status(): number { return 405; }
-  override get description(): string { return "方法不允许"; }
-  constructor(message = "method not allowed") { super(message); }
+  override get status(): number {
+    return 405;
+  }
+  override get description(): string {
+    return "方法不允许";
+  }
+  constructor(message = "method not allowed") {
+    super(message);
+  }
 }
 
 export class Conflict extends StatusError {
-  override get status(): number { return 409; }
-  override get description(): string { return "冲突"; }
-  constructor(message = "conflict") { super(message); }
+  override get status(): number {
+    return 409;
+  }
+  override get description(): string {
+    return "冲突";
+  }
+  constructor(message = "conflict") {
+    super(message);
+  }
 }
 
 export class UnsupportedMediaType extends StatusError {
-  override get status(): number { return 415; }
-  override get description(): string { return "媒体类型不支持"; }
-  constructor(message = "unsupported media type") { super(message); }
+  override get status(): number {
+    return 415;
+  }
+  override get description(): string {
+    return "媒体类型不支持";
+  }
+  constructor(message = "unsupported media type") {
+    super(message);
+  }
 }
 
 export class Unprocessable extends StatusError {
-  override get status(): number { return 422; }
-  override get description(): string { return "无法处理的输入"; }
-  constructor(message = "unprocessable content") { super(message); }
+  override get status(): number {
+    return 422;
+  }
+  override get description(): string {
+    return "无法处理的输入";
+  }
+  constructor(message = "unprocessable content") {
+    super(message);
+  }
 }
 
 export class Internal extends StatusError {
-  override get status(): number { return 500; }
-  override get description(): string { return "内部错误"; }
-  constructor(message = "internal error") { super(message); }
+  override get status(): number {
+    return 500;
+  }
+  override get description(): string {
+    return "内部错误";
+  }
+  constructor(message = "internal error") {
+    super(message);
+  }
 }
 
 export class ServiceUnavailable extends StatusError {
-  override get status(): number { return 503; }
-  override get description(): string { return "服务不可用"; }
-  constructor(message = "service unavailable") { super(message); }
+  override get status(): number {
+    return 503;
+  }
+  override get description(): string {
+    return "服务不可用";
+  }
+  constructor(message = "service unavailable") {
+    super(message);
+  }
 }
 
 /** 内置通用错误类（`errors` 里也可以列它们）。 */
@@ -252,9 +315,18 @@ export function statusErrorDeclarationOf(cls: StatusErrorClass): StatusErrorDecl
   const proto = propertyOf(cls, "prototype");
   if (!isObjectLike(proto)) throw new Error("errors 里的元素必须是 StatusError 子类");
   const rawStatus = prototypeValueOf(proto, "status");
-  if (typeof rawStatus !== "number" || !Number.isInteger(rawStatus) || rawStatus < 400 || rawStatus > 599) {
+  if (
+    typeof rawStatus !== "number" ||
+    !Number.isInteger(rawStatus) ||
+    rawStatus < 400 ||
+    rawStatus > 599
+  ) {
     throw new Error(
-      "errors 里的 " + classNameOf(cls) + ": status 必须是 4xx/5xx 的整数（拿到 " + String(rawStatus) + "）",
+      "errors 里的 " +
+        classNameOf(cls) +
+        ": status 必须是 4xx/5xx 的整数（拿到 " +
+        String(rawStatus) +
+        "）",
     );
   }
   const rawCode = prototypeValueOf(proto, "code");
@@ -288,10 +360,7 @@ export function isStatusErrorClass(value: unknown): value is StatusErrorClass {
  * @param label - 报错前缀。
  * @throws 有元素不是 `StatusError` 子类或状态码越界。
  */
-export function assertStatusErrorClasses(
-  errors: readonly StatusErrorClass[],
-  label: string,
-): void {
+export function assertStatusErrorClasses(errors: readonly StatusErrorClass[], label: string): void {
   for (const cls of errors) {
     if (!isStatusErrorClass(cls)) {
       throw new Error(label + ": errors 里的元素必须是 StatusError 子类");

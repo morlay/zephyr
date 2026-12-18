@@ -4,7 +4,12 @@
  * 不依赖 api-router：这里只测「一次 fetch + 请求体与响应按 schema 校验 + 目标地址怎么来」。
  * 测试 server 起在随机端口（port 0），每条用例自己起停（`vitest/no-hooks` 不许用钩子）。
  */
-import { createServer, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { z } from "zod";
 import { ApiGroup } from "../api-annotation.ts";
@@ -142,7 +147,10 @@ function contextOf(): CallbackRequestContext {
 }
 
 /** 取一个 webhook 发送器（取不到就抛，别在 undefined 上静默失败）。 */
-function senderOf(contract: Function, name: string): (targetUrl: string, body: unknown) => Promise<unknown> {
+function senderOf(
+  contract: Function,
+  name: string,
+): (targetUrl: string, body: unknown) => Promise<unknown> {
   const sender = apiWebhooks(contract)[name];
   if (sender === undefined) throw new Error("没有 webhook 发送器：" + name);
   return sender;
@@ -159,14 +167,18 @@ describe("callback 目标解析（resolveCallbackTarget）", () => {
   });
 
   test("{$request.query.cb}：从查询串取", () => {
-    expect(resolveCallbackTarget("{$request.query.cb}", contextOf())).toBe("https://example.com/query-cb");
+    expect(resolveCallbackTarget("{$request.query.cb}", contextOf())).toBe(
+      "https://example.com/query-cb",
+    );
   });
 
   test("{$request.path.x}：同源路径按当前 origin 补齐；取到的不是 URL 就抛", () => {
     expect(resolveCallbackTarget("{$request.path.target}", contextOf())).toBe(
       "http://127.0.0.1:7331/hooks/7",
     );
-    expect(() => resolveCallbackTarget("{$request.path.id}", contextOf())).toThrow(CallbackTargetError);
+    expect(() => resolveCallbackTarget("{$request.path.id}", contextOf())).toThrow(
+      CallbackTargetError,
+    );
   });
 
   test("{$request.header.x-cb}：从请求头取", () => {
@@ -185,10 +197,18 @@ describe("callback 目标解析（resolveCallbackTarget）", () => {
   });
 
   test("解不出目标：一律抛 CallbackTargetError", () => {
-    expect(() => resolveCallbackTarget("{$request.body#/missing}", contextOf())).toThrow(CallbackTargetError);
-    expect(() => resolveCallbackTarget("{$request.header.x-missing}", contextOf())).toThrow(CallbackTargetError);
-    expect(() => resolveCallbackTarget("{$request.query.missing}", contextOf())).toThrow(CallbackTargetError);
-    expect(() => resolveCallbackTarget("{$request.cookie.session}", contextOf())).toThrow(CallbackTargetError);
+    expect(() => resolveCallbackTarget("{$request.body#/missing}", contextOf())).toThrow(
+      CallbackTargetError,
+    );
+    expect(() => resolveCallbackTarget("{$request.header.x-missing}", contextOf())).toThrow(
+      CallbackTargetError,
+    );
+    expect(() => resolveCallbackTarget("{$request.query.missing}", contextOf())).toThrow(
+      CallbackTargetError,
+    );
+    expect(() => resolveCallbackTarget("{$request.cookie.session}", contextOf())).toThrow(
+      CallbackTargetError,
+    );
     expect(() => resolveCallbackTarget("not-a-url", contextOf())).toThrow(CallbackTargetError);
   });
 });
@@ -230,7 +250,9 @@ describe("webhooks 发送器（apiWebhooks）", () => {
     const server = await startServer(() => ({ status: 204 }));
     try {
       const send = senderOf(OutboundContract, "itemChanged");
-      await expect(send(server.url + "/hook/item", { id: 1 })).rejects.toThrow(/出站请求体不符合声明/);
+      await expect(send(server.url + "/hook/item", { id: 1 })).rejects.toThrow(
+        /出站请求体不符合声明/,
+      );
       expect(server.requests.length).toBe(0);
     } finally {
       await server.close();
@@ -241,7 +263,9 @@ describe("webhooks 发送器（apiWebhooks）", () => {
     const server = await startServer(() => ({ status: 200, json: { ok: "yes" } }));
     try {
       const send = senderOf(OutboundContract, "itemAck");
-      await expect(send(server.url + "/ack", { id: "1", title: "条目" })).rejects.toThrow(OutboundFailed);
+      await expect(send(server.url + "/ack", { id: "1", title: "条目" })).rejects.toThrow(
+        OutboundFailed,
+      );
     } finally {
       await server.close();
     }
@@ -329,6 +353,8 @@ describe("callbacks 发送器（callbacksOf）", () => {
     };
     const sender = callbacksOf(callbacks, context)["onRemoved"];
     if (sender === undefined) throw new Error("callbacksOf 没给 onRemoved");
-    await expect(Reflect.apply(sender, undefined, [{ id: "1" }])).rejects.toThrow(CallbackTargetError);
+    await expect(Reflect.apply(sender, undefined, [{ id: "1" }])).rejects.toThrow(
+      CallbackTargetError,
+    );
   });
 });

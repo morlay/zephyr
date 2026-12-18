@@ -98,7 +98,9 @@ async function boot(
       ...provideUpload(),
       // 存储：hub 与 domain 在前、后端紧随（domain 惰性 open，后端在自己的 onInit 里注册进 hub）。
       ...provideStorage(),
-      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(
+        configure(StorageJsonDefault, { root: join(root, "storages") }),
+      ),
       // 会话持久化要排在 `provideWorkspace()` 之前：工作区注册表在 init 里 `listStoredHeaders()`（读它）。
       SessionPersistenceDefault,
       // 三份 root（store / 投影 / 查询）：agent 域要它们的面。数据面已在清单最前单列（见上），
@@ -107,7 +109,9 @@ async function boot(
       { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
       ...provideSubprocess(),
       SandboxDefault,
-      ...provide([SandboxPolicyDefault])(configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root })),
+      ...provide([SandboxPolicyDefault])(
+        configure(SandboxPolicyDefault, { mode: "workspace-write", workspaceRoot: root }),
+      ),
       FsSandbox,
       // agent 域要在工作区/技能之前：`working-directory` 的上游在 init 里读 `ctx.systemPrompt`，
       // `provideSkill()` 的 `ToolSkill` 在 apply 里就 `ctx.tools.register(...)`。
@@ -116,7 +120,9 @@ async function boot(
       ToolExecutorNative,
       AgentLoopDefault,
       // `session-skill-catalog` 行要 `working-directory`：真实现 + 临时目录。
-      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(
+        configure(WorkingDirectoryDefault, { defaultDirectory: root }),
+      ),
       // 工作区注册表（含 `SessionWorkspaceHost`；不另列同名条目）。
       ...provideWorkspaceServer(),
       // `session-skill-catalog` 行要 `skill` 注册表（真模块）。

@@ -403,9 +403,7 @@ export class ConversationManagerController {
     try {
       // 提交只回作业身份（6 GB 库上整理是十几分钟）：进度靠轮询，页面据此显示阶段与已用时。
       const submitted = organizeJobOf(
-        await this.call(() =>
-          this.api.createMaintenanceJob({ body: { kind: "organize", jobId } }),
-        ),
+        await this.call(() => this.api.createMaintenanceJob({ body: { kind: "organize", jobId } })),
       );
       if (submitted === undefined) return unusable("数据整理");
       const report = await this.awaitOrganize(submitted.jobId, options);
@@ -427,9 +425,7 @@ export class ConversationManagerController {
           "organize cancelled",
           "SESSION_ORGANIZE_CANCELLED",
         );
-      const status = organizeStatusOf(
-        await this.call(() => this.api.getMaintenanceJob({ jobId })),
-      );
+      const status = organizeStatusOf(await this.call(() => this.api.getMaintenanceJob({ jobId })));
       if (status === undefined) return unusable("数据整理");
       options.onStage?.(status);
       if (status.done) {
@@ -453,9 +449,7 @@ export class ConversationManagerController {
     if (options.signal?.aborted === true) abort();
     try {
       const submitted = organizeJobOf(
-        await this.call(() =>
-          this.api.createMaintenanceJob({ body: { kind: "vacuum", jobId } }),
-        ),
+        await this.call(() => this.api.createMaintenanceJob({ body: { kind: "vacuum", jobId } })),
       );
       if (submitted === undefined) return unusable("压缩数据库");
       return await this.awaitOrganize(submitted.jobId, options);

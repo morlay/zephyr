@@ -357,8 +357,7 @@ export function localeRegisterNamespacesOfFile(
   for (const statement of Array.isArray(program["body"]) ? program["body"] : []) {
     const node = nodeOf(statement);
     if (node === undefined) continue;
-    const declaration =
-      node["type"] === "VariableDeclaration" ? node : nodeOf(node["declaration"]);
+    const declaration = node["type"] === "VariableDeclaration" ? node : nodeOf(node["declaration"]);
     if (declaration === undefined || declaration["type"] !== "VariableDeclaration") continue;
     for (const declarator of listOf(declaration["declarations"])) {
       const name = nameOfNode(nodeOf(declarator["id"]));

@@ -30,7 +30,13 @@ export type {
 } from "./api-meta.ts";
 
 // —— 声明面（装饰器与工厂）——
-export { ApiGroup, ApiRoute, apiContractOf, isApiContract, templateVariablesOf } from "./api-annotation.ts";
+export {
+  ApiGroup,
+  ApiRoute,
+  apiContractOf,
+  isApiContract,
+  templateVariablesOf,
+} from "./api-annotation.ts";
 export type {
   ApiCallbackOptions,
   ApiCallbackSender,
@@ -45,8 +51,21 @@ export { ApiMiddleware, apiMiddlewareOf } from "./middleware.ts";
 export type { ApiMiddlewareOptions } from "./middleware.ts";
 export { Param, paramMetaOf, paramSerializationOf } from "./param.ts";
 export type { ParamDecl, ParamFactory, ParamOptions } from "./param.ts";
-export { Content, HeaderDecl, bodyMetaOf, isOutputFull, outputMetaOf, responseStatusOf } from "./content.ts";
-export type { BodyDecl, ContentOptions, ContentOptionsInput, OutputDecl, OutputFull } from "./content.ts";
+export {
+  Content,
+  HeaderDecl,
+  bodyMetaOf,
+  isOutputFull,
+  outputMetaOf,
+  responseStatusOf,
+} from "./content.ts";
+export type {
+  BodyDecl,
+  ContentOptions,
+  ContentOptionsInput,
+  OutputDecl,
+  OutputFull,
+} from "./content.ts";
 export { noContent, ok, resultKindOf, stream } from "./result.ts";
 export type { ApiResult, ApiResultKind, ApiResultOptions } from "./result.ts";
 export {

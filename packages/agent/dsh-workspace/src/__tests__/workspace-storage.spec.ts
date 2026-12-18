@@ -47,7 +47,9 @@ async function boot(): Promise<{ handlers: RemoteHandlers; dataDir: string }> {
 
       { provide: AppEnv, useValue: createTestingAppEnv({ root: dataDir }) },
       ...provideStorage(),
-      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(dataDir, "storages") })),
+      ...provide([StorageJsonDefault])(
+        configure(StorageJsonDefault, { root: join(dataDir, "storages") }),
+      ),
       SessionPersistenceDefault,
       Workspace,
       WorkspaceBroadcaster,

@@ -67,7 +67,8 @@ const localeStub = {
     entriesOrLocale: Readonly<Record<string, unknown>> | string,
     dict?: Readonly<Record<string, string>>,
   ) => {
-    const entries = typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
+    const entries =
+      typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
     const locales = dicts.get(ns) ?? new Set<string>();
     dicts.set(ns, locales);
     for (const locale of Object.keys(entries)) {

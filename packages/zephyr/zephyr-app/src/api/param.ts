@@ -40,10 +40,14 @@ export interface ParamFactory<L extends ParamLocation> {
 }
 
 function paramFactory<L extends ParamLocation>(location: L): ParamFactory<L> {
-  const required = <S extends z.ZodType>(schema: S, options?: ParamOptions): ParamDecl<L, S, true> =>
-    paramDecl(location, schema, true, options);
-  const optional = <S extends z.ZodType>(schema: S, options?: ParamOptions): ParamDecl<L, S, false> =>
-    paramDecl(location, schema, false, options);
+  const required = <S extends z.ZodType>(
+    schema: S,
+    options?: ParamOptions,
+  ): ParamDecl<L, S, true> => paramDecl(location, schema, true, options);
+  const optional = <S extends z.ZodType>(
+    schema: S,
+    options?: ParamOptions,
+  ): ParamDecl<L, S, false> => paramDecl(location, schema, false, options);
   return Object.assign(required, { Optional: optional });
 }
 

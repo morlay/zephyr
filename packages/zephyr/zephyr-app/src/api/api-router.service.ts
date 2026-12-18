@@ -143,14 +143,32 @@ export class ApiRouterDefault extends ApiRouter implements OnInit, OnDispose {
       const owner = occupied.get(key);
       if (owner !== undefined) {
         throw new Error(
-          '"' + label + '": 路由 "' + route.method + " " + path + '" 已被 "' + owner + '" 挂载（method + path 只能有一个实现）',
+          '"' +
+            label +
+            '": 路由 "' +
+            route.method +
+            " " +
+            path +
+            '" 已被 "' +
+            owner +
+            '" 挂载（method + path 只能有一个实现）',
         );
       }
       occupied.set(key, label);
       const used = owners.get(route.operationId);
       if (used !== undefined) {
         throw new Error(
-          '"' + label + '": operationId "' + route.operationId + '" 在组 "' + groupKey + '" 内重复（已被 "' + used.label + '" 用于 "' + used.route + '"）',
+          '"' +
+            label +
+            '": operationId "' +
+            route.operationId +
+            '" 在组 "' +
+            groupKey +
+            '" 内重复（已被 "' +
+            used.label +
+            '" 用于 "' +
+            used.route +
+            '"）',
         );
       }
       owners.set(route.operationId, { label, route: route.method + " " + route.path });
@@ -396,7 +414,7 @@ export class ApiRouterDefault extends ApiRouter implements OnInit, OnDispose {
         if (param.required) {
           descriptors.push({
             code: "MISSING_PARAMETER",
-            message: 'missing required ' + param.location + ' parameter "' + param.name + '"',
+            message: "missing required " + param.location + ' parameter "' + param.name + '"',
             location: param.location,
             pointer: "/" + param.name,
           });
@@ -472,7 +490,13 @@ function middlewareOf(
     if (instance === undefined) {
       const name = functionNameOf(token);
       throw new Error(
-        '"' + label + '": 声明了 middleware "' + name + '"，但 attach 的实例里没有它——传 attach(contract, provider, [inject(' + name + ')])',
+        '"' +
+          label +
+          '": 声明了 middleware "' +
+          name +
+          '"，但 attach 的实例里没有它——传 attach(contract, provider, [inject(' +
+          name +
+          ")])",
       );
     }
     return instance;
@@ -852,7 +876,7 @@ function invalidBodyDescriptor(reason: string, pointer: string | undefined): Sta
 function invalidParamDescriptor(param: ApiParamMeta, reason: string): StatusErrorDescriptor {
   return {
     code: "INVALID_PARAMETER",
-    message: 'invalid ' + param.location + ' parameter "' + param.name + '"',
+    message: "invalid " + param.location + ' parameter "' + param.name + '"',
     description: reason,
     location: param.location,
     pointer: "/" + param.name,
@@ -863,7 +887,10 @@ function encodeResponse(entry: RouteRecord, result: unknown): Response {
   const kind = resultKindOf(result);
   if (kind === undefined) {
     throw new Error(
-      '"' + entry.label + '" 必须返回 ok(...) / stream(...) / noContent(...) 的产物；拿到 ' + typeof result,
+      '"' +
+        entry.label +
+        '" 必须返回 ok(...) / stream(...) / noContent(...) 的产物；拿到 ' +
+        typeof result,
     );
   }
   const meta = entry.route.response;
@@ -889,7 +916,10 @@ function encodeResponse(entry: RouteRecord, result: unknown): Response {
   if (meta.kind === "text") {
     if (typeof body !== "string") {
       throw new Error(
-        '"' + entry.label + '" 声明 output: Content.Text()，body 必须是 string；拿到 ' + typeof body,
+        '"' +
+          entry.label +
+          '" 声明 output: Content.Text()，body 必须是 string；拿到 ' +
+          typeof body,
       );
     }
     return bodyResponse(body, meta.contentType, status, headers);
@@ -897,7 +927,10 @@ function encodeResponse(entry: RouteRecord, result: unknown): Response {
   if (meta.kind === "bytes") {
     if (!(body instanceof Uint8Array)) {
       throw new Error(
-        '"' + entry.label + '" 声明 output: Content.Bytes(...)，body 必须是 Uint8Array；拿到 ' + typeof body,
+        '"' +
+          entry.label +
+          '" 声明 output: Content.Bytes(...)，body 必须是 Uint8Array；拿到 ' +
+          typeof body,
       );
     }
     return bodyResponse(new Uint8Array(body), meta.contentType, status, headers);
@@ -906,7 +939,9 @@ function encodeResponse(entry: RouteRecord, result: unknown): Response {
   const text = JSON.stringify(validated);
   if (text === undefined) {
     throw new Error(
-      '"' + entry.label + '" 的响应体不是 JSON 可序列化的值；无体响应请声明 output: Content.Empty()',
+      '"' +
+        entry.label +
+        '" 的响应体不是 JSON 可序列化的值；无体响应请声明 output: Content.Empty()',
     );
   }
   return bodyResponse(text, meta.contentType, status, headers);
@@ -963,7 +998,5 @@ function stringRecordOf(value: unknown): Readonly<Record<string, string>> | unde
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
-  return (
-    isObjectLike(value) && typeof Reflect.get(value, Symbol.asyncIterator) === "function"
-  );
+  return isObjectLike(value) && typeof Reflect.get(value, Symbol.asyncIterator) === "function";
 }

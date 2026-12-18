@@ -52,7 +52,8 @@ const localeStub = {
     entriesOrLocale: Readonly<Record<string, unknown>> | string,
     dict?: Readonly<Record<string, string>>,
   ): (() => void) => {
-    const entries = typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
+    const entries =
+      typeof entriesOrLocale === "string" ? { [entriesOrLocale]: dict } : entriesOrLocale;
     const locales = dicts.get(ns) ?? new Set<string>();
     dicts.set(ns, locales);
     for (const locale of Object.keys(entries)) {
@@ -94,7 +95,12 @@ function sessionsStubOf(uid: string) {
     // 目录快照：本包的「空会话回收」在 onInit 里订阅它（ids 空 = 没有主视图，什么都不做）。
     // 替身要跟真面同形，否则重挂时会炸在 subscribe 上。
     list: {
-      getSnapshot: () => ({ ids: [], byId: {}, phase: "ready", projectionsBySession: {} }),
+      getSnapshot: () => ({
+        ids: [],
+        byId: {},
+        phase: "ready",
+        projectionsBySession: {},
+      }),
       subscribe: () => () => {},
     },
   };
@@ -104,7 +110,10 @@ function sessionsStubOf(uid: string) {
 const remoteStub = {
   // 本 bundle 的客户端行 `onInit` 会 `$mount` 自己那一组：替身给一个不记事的挂载口（重挂时也要能再挂一次）。
   $mount: async () => () => {},
-  invoke: async () => ({ ok: true, value: { sessionId: "s1", queuedTurns: 0 } }),
+  invoke: async () => ({
+    ok: true,
+    value: { sessionId: "s1", queuedTurns: 0 },
+  }),
 };
 
 /** `uiWorkspace` 的替身（上游 `ui-workspace` 的 client 行发布在根上）。 */
@@ -179,7 +188,7 @@ function bundleRegisters(): (readonly [string, number])[] {
 
 /** 本 bundle 三次挂载期应当留下的条目（顺序 = `provideBetterSessionUi()` 的清单顺序）。 */
 const EXPECTED_ENTRIES = {
-  "conversation.chat.user-actions": ["session-editor-actions"],
+  "conversation.chat.user-actions": ["session-editor-edit", "session-editor-retry"],
   main: ["conversations"],
   "sidebar.panellist": ["conversations"],
 };
@@ -250,7 +259,10 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
 
       // ③ 卸载归零：行没了，它注册的字典与槽条目都不许留在上游注册表里。
       await ours.dispose();
-      expect(liveDictionaries()).toMatchObject({ conversationManager: [], sessionEditor: [] });
+      expect(liveDictionaries()).toMatchObject({
+        conversationManager: [],
+        sessionEditor: [],
+      });
       expect(entriesByPosition(slots)).toEqual({
         "conversation.chat.user-actions": [],
         main: [],

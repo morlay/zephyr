@@ -40,7 +40,8 @@ describe("会话界面的声明链", { timeout: 60_000 }, () => {
         // 被测的那一行：上游 ui-conversation 的 apply（它把 composer.bar 与 inputBarChildren 一起声明）。
         ConversationSlots,
       ],
-      timeoutMs: 60_000 });
+      timeoutMs: 60_000,
+    });
     try {
       const slots = app.get(Slots);
       expect(

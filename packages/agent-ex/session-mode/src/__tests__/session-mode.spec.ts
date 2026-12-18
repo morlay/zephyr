@@ -105,7 +105,10 @@ function fixtureTool(toolName: string, section = ON_DEMAND_SECTIONS[toolName]) {
       : {
           guidance: {
             section,
-            order: section === "tool:subagent" ? ("TOOL_SUBAGENT" as const) : ("TOOL_WEB_SEARCH" as const),
+            order:
+              section === "tool:subagent"
+                ? ("TOOL_SUBAGENT" as const)
+                : ("TOOL_WEB_SEARCH" as const),
             text: `上游对 ${toolName} 的用法说明。`,
           },
         }),
@@ -594,7 +597,7 @@ describe("模式的角色与默认模型", () => {
 describe("默认模型住在模式定义里", () => {
   test("模式清单与默认模式同属一条行的 config：`default` 与 `modes` 都在它上面", () => {
     // 本仓这一行的 Config 是纯函数（`SessionModeDefault.Config`）：它把 `default` 与 `modes` 归一成完整形状。
-  // schemastery 那层 volatile 声明随源包的 schema 一起退场——配置页读的是 REST 的 `GET /api/session-mode/v1/modes`。
+    // schemastery 那层 volatile 声明随源包的 schema 一起退场——配置页读的是 REST 的 `GET /api/session-mode/v1/modes`。
     // 行 config 只带 `default` 时，内置默认三模式就位（`modes` 留空不掺模板）。
     const resolved = SessionModeDefault.Config?.({ default: "x", modes: {} }) as {
       default: string;

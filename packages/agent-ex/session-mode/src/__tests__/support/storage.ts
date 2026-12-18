@@ -27,7 +27,9 @@ export async function bootStorage(root: string): Promise<StorageStack> {
   const app = await bootstrapApplication({
     providers: [
       ...provideStorage(),
-      ...provide([StorageJsonDefault])(configure(StorageJsonDefault, { root: join(root, "storages") })),
+      ...provide([StorageJsonDefault])(
+        configure(StorageJsonDefault, { root: join(root, "storages") }),
+      ),
     ],
     timeoutMs: 10_000,
   });

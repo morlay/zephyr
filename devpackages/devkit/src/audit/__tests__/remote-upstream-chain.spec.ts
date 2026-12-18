@@ -15,7 +15,6 @@ import {
   type UpstreamReexport,
 } from "../remote-claims.ts";
 
-
 /** `dsh-conversation` 与 `dsh-session` 的 exports 映射（`package.json` 里指向 `src/` 的那几档，取自真实清单）。 */
 const ENTRIES: readonly UpstreamEntry[] = [
   { pkg: "@morlay/dsh-conversation", subpath: "./server", file: "src/server/index.ts" },

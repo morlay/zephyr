@@ -303,8 +303,9 @@ export const SessionRewindBodySchema = z
   })
   .refine(
     (body) =>
-      [body.atSeq, body.eventSeq, body.retractedUserMessageId].filter((value) => value !== undefined)
-        .length === 1,
+      [body.atSeq, body.eventSeq, body.retractedUserMessageId].filter(
+        (value) => value !== undefined,
+      ).length === 1,
     {
       error:
         "atSeq（裸截断）/ eventSeq（撤回这条消息）/ retractedUserMessageId（按消息身份撤回）恰好给一个",
@@ -337,7 +338,8 @@ export type SessionRewindRequest = SessionRewindBody & { readonly sessionId: str
 // 每个方法的 operationId 就是方法名，也是浏览器 `apiClient` 上的键。
 @ApiGroup("better-session", "v1", {
   summary: "better-session 会话管理与编辑",
-  description: "会话的 RDB 管理面（列表 / 删除 / 导入导出 / 维护作业 / 库状态 / 用量 / 定位 / 修复）与就地截断。",
+  description:
+    "会话的 RDB 管理面（列表 / 删除 / 导入导出 / 维护作业 / 库状态 / 用量 / 定位 / 修复）与就地截断。",
   tags: [
     { name: "sessions", description: "会话资源与就地截断" },
     { name: "imports", description: "导入（单条 / 批量）" },
@@ -411,9 +413,10 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionRewindValueSchema),
     errors: [SessionBadRequest, SessionNotFound, SessionConflict, SessionUnprocessable],
   })
-  async rewindSession(
-    _params: { sessionId: string; body: SessionRewindBody },
-  ): Promise<ApiResult<SessionRewindValue>> {
+  async rewindSession(_params: {
+    sessionId: string;
+    body: SessionRewindBody;
+  }): Promise<ApiResult<SessionRewindValue>> {
     throw new Error("POST /sessions/{sessionId}/rewind：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -429,9 +432,10 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionRepairValueSchema),
     errors: [SessionBadRequest, SessionNotFound, SessionConflict, SessionUnprocessable],
   })
-  async repairSession(
-    _params: { sessionId: string; body: SessionRepairBody },
-  ): Promise<ApiResult<z.output<typeof SessionRepairValueSchema>>> {
+  async repairSession(_params: {
+    sessionId: string;
+    body: SessionRepairBody;
+  }): Promise<ApiResult<z.output<typeof SessionRepairValueSchema>>> {
     throw new Error("POST /sessions/{sessionId}/repairs：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -470,9 +474,7 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionExportValueSchema),
     errors: [SessionNotFound],
   })
-  async exportSession(
-    _params: { sessionId: string },
-  ): Promise<ApiResult<SessionExportValue>> {
+  async exportSession(_params: { sessionId: string }): Promise<ApiResult<SessionExportValue>> {
     throw new Error("GET /sessions/{sessionId}/export：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -494,9 +496,9 @@ export abstract class BetterSessionEndpoint {
     },
     errors: [SessionBadRequest, SessionConflict, SessionUnprocessable],
   })
-  async createSessionImport(
-    _params: { body: SessionImportRequest },
-  ): Promise<ApiResult<SessionImportValue>> {
+  async createSessionImport(_params: {
+    body: SessionImportRequest;
+  }): Promise<ApiResult<SessionImportValue>> {
     throw new Error("POST /session-imports：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -509,9 +511,9 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionImportManyValueSchema),
     errors: [SessionBadRequest],
   })
-  async createSessionImportsBatch(
-    _params: { body: SessionImportManyRequest },
-  ): Promise<ApiResult<SessionImportManyValue>> {
+  async createSessionImportsBatch(_params: {
+    body: SessionImportManyRequest;
+  }): Promise<ApiResult<SessionImportManyValue>> {
     throw new Error("POST /session-imports/batch：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -524,9 +526,9 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionExportManyValueSchema),
     errors: [SessionBadRequest],
   })
-  async exportSessions(
-    _params: { body: SessionExportManyRequest },
-  ): Promise<ApiResult<SessionExportManyValue>> {
+  async exportSessions(_params: {
+    body: SessionExportManyRequest;
+  }): Promise<ApiResult<SessionExportManyValue>> {
     throw new Error("POST /session-exports：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -548,9 +550,9 @@ export abstract class BetterSessionEndpoint {
     },
     errors: [SessionBadRequest],
   })
-  async createMaintenanceJob(
-    _params: { body: MaintenanceJobRequest },
-  ): Promise<ApiResult<SessionOrganizeValue>> {
+  async createMaintenanceJob(_params: {
+    body: MaintenanceJobRequest;
+  }): Promise<ApiResult<SessionOrganizeValue>> {
     throw new Error("POST /maintenance-jobs：契约类未实现（宿主侧要在子类里实现它）");
   }
 
@@ -563,9 +565,9 @@ export abstract class BetterSessionEndpoint {
     output: Content.Json(SessionOrganizeStatusValueSchema),
     errors: [SessionNotFound],
   })
-  async getMaintenanceJob(
-    _params: { jobId: string },
-  ): Promise<ApiResult<SessionOrganizeStatusValue>> {
+  async getMaintenanceJob(_params: {
+    jobId: string;
+  }): Promise<ApiResult<SessionOrganizeStatusValue>> {
     throw new Error("GET /maintenance-jobs/{jobId}：契约类未实现（宿主侧要在子类里实现它）");
   }
 

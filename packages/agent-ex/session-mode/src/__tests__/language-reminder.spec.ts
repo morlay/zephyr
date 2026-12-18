@@ -68,19 +68,16 @@ function appendStep(
     { surfaceOp: "append" },
   );
   if (input.description !== undefined) {
-    agent.session.append(
-      "tool/call",
-      {
-        turn,
-        step,
-        callId: ToolCallId(`call-${String(step)}`),
-        name: "subagent",
-        arguments: JSON.stringify({
-          description: input.description,
-          prompt: "做这件事。",
-        }),
-      },
-    );
+    agent.session.append("tool/call", {
+      turn,
+      step,
+      callId: ToolCallId(`call-${String(step)}`),
+      name: "subagent",
+      arguments: JSON.stringify({
+        description: input.description,
+        prompt: "做这件事。",
+      }),
+    });
   }
   agent.session.append("step/end", { turn, step });
 }
@@ -146,7 +143,9 @@ function reminderTextOf(messages: readonly UserMessage[]): string | undefined {
 describe("detectNonChinese：纯函数", () => {
   test("中文不判", () => {
     expect(
-      detectNonChinese([{ label: "回复", text: "我已经读完了配置文件，接下来会更新实现并补上测试。" }]),
+      detectNonChinese([
+        { label: "回复", text: "我已经读完了配置文件，接下来会更新实现并补上测试。" },
+      ]),
     ).toBeUndefined();
   });
 
@@ -179,7 +178,10 @@ describe("detectNonChinese：纯函数", () => {
     ).toBeUndefined();
     expect(
       detectNonChinese([
-        { label: "thinking", text: "我看下 `language-reminder.service.ts` 里的 detectNonChinese 实现。" },
+        {
+          label: "thinking",
+          text: "我看下 `language-reminder.service.ts` 里的 detectNonChinese 实现。",
+        },
       ]),
     ).toBeUndefined();
   });
@@ -226,9 +228,7 @@ describe("真装配：上一步输出非中文 → 下一步 pre-step 注入一�
     expect(reminderIdOf(messages[1]!)).toBe(REMINDER_ID);
     const text = reminderTextOf(messages) ?? "";
     expect(text).toMatch(/^<system-reminder>\n/);
-    expect(text).toContain(
-      "刚才的 thinking 不是中文。全程用中文（专有名词除外），不要强行翻译。",
-    );
+    expect(text).toContain("刚才的 thinking 不是中文。全程用中文（专有名词除外），不要强行翻译。");
   });
 
   test("英文工具调用参数（description）→ 位置是字段名", async () => {

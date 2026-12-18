@@ -30,10 +30,7 @@ export {
   type ConversationManagerKey,
 } from "./conversation-manager/locales.ts";
 export { formatCount, formatPercent, formatTokens } from "./conversation-manager/format.ts";
-export {
-  EditMessageActionSeat,
-  RetryTurnActionSeat,
-} from "./session-editor/user-actions.seat.tsx";
+export { EditMessageActionSeat, RetryTurnActionSeat } from "./session-editor/user-actions.seat.tsx";
 export {
   NS as SESSION_EDITOR_NS,
   SessionEditorLocales,

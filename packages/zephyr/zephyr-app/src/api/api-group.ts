@@ -37,7 +37,7 @@ export function apiGroupRefOf(group: string, version: string): ApiGroupRef {
  * @returns 组内路径。
  */
 export function apiPathOf(apiGroup: ApiGroupRef, resourcePath = ""): string {
-  return '/' + apiGroup.group + '/' + apiGroup.version + resourcePath;
+  return "/" + apiGroup.group + "/" + apiGroup.version + resourcePath;
 }
 
 /**
@@ -47,10 +47,6 @@ export function apiPathOf(apiGroup: ApiGroupRef, resourcePath = ""): string {
  * @param resourcePath - 路由路径。
  * @returns 完整路径。
  */
-export function endpointPathOf(
-  basePath: string,
-  apiGroup: ApiGroupRef,
-  resourcePath = "",
-): string {
+export function endpointPathOf(basePath: string, apiGroup: ApiGroupRef, resourcePath = ""): string {
   return basePath + apiPathOf(apiGroup, resourcePath);
 }

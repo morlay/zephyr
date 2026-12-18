@@ -29,9 +29,9 @@ export class TeamServiceDefault extends fromCordis(AgentTeamsEndpoint, TeamServi
    * 行配置：`configure(TeamServiceDefault, { defaultEnabled: true })` 让每个新会话自动写
    * `team/mode { enabled: true }`（透传给上游 `TeamService` 的同名配置；缺省 false，与上游一致）。
    */
-  static Config(input?: {
-    readonly defaultEnabled?: boolean;
-  }): { readonly defaultEnabled: boolean } {
+  static Config(input?: { readonly defaultEnabled?: boolean }): {
+    readonly defaultEnabled: boolean;
+  } {
     return { defaultEnabled: input?.defaultEnabled ?? false };
   }
 

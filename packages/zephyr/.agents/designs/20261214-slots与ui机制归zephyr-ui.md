@@ -53,18 +53,18 @@ flowchart LR
 2. **替换**：`@Seat(position, { priority })` 用上游的影子机制（同格内越小越先），`replaces` 只声明「我替的是哪个默认实现」，供诊断与 `just audit` 判「被替换的座位真的在场」；「关掉一个座位」仍由装配面的 `without(...)` 表达。
 3. **撤销**：座位注册的 disposer 由基类经 `own()` 记账，行卸载即消失；同一行重挂不会再撞 `already registered`。
 4. **与 `@Slot` 的关系**：`@Seat` 取代 `@Slot({ register: [{ at, component }] })` 那条路径；`@Slot` 剩下的 `scope` / `locale` / `root` 归装配层的 `provideUi()`，不再散在行上。
-转换层（我们的词汇 ↔ 上游，与 `RemoteGroup` 同一套做法）：
+   转换层（我们的词汇 ↔ 上游，与 `RemoteGroup` 同一套做法）：
 
-1. **公开面只有我们的词**：位置 `Position`、注册项 `SlotEntry`、声明 `SlotDeclared`、条目身份 `SlotEntryKeys`、渲染座位 `SlotRender`；上游的 `StoredEntry` / `SlotSpec` / `SlotEntryDef` / `KindOptions` 不出现在 `slot.ts`。
-2. **两个方向各一个翻译点**：注册时把 `RegisterOptions`（业务面 / 字典 / store / 条目身份）翻成上游 `register` 的参数；读数时把上游的 `entries` / `spec` 翻成 `SlotEntry` / `SlotDeclared`（`active` 由适配层按影子规则算，上游那条「同格取最低优先级」只在它对）。
-3. **不 1:1 照搬上游方法集**：上游按「键 + 擦除形状」给 API，我们按「位置 + owner + 业务面」给；两个面之间是翻译，不是改名。判据：`rg -n 'StoredEntry|SlotSpec|SlotEntryDef' packages/zephyr/zephyr-ui/src/client/slots/slot.ts` 零命中。
-渲染链（每一次渲染要经过的五跳，缺一跳就没有实例）：
+5. **公开面只有我们的词**：位置 `Position`、注册项 `SlotEntry`、声明 `SlotDeclared`、条目身份 `SlotEntryKeys`、渲染座位 `SlotRender`；上游的 `StoredEntry` / `SlotSpec` / `SlotEntryDef` / `KindOptions` 不出现在 `slot.ts`。
+6. **两个方向各一个翻译点**：注册时把 `RegisterOptions`（业务面 / 字典 / store / 条目身份）翻成上游 `register` 的参数；读数时把上游的 `entries` / `spec` 翻成 `SlotEntry` / `SlotDeclared`（`active` 由适配层按影子规则算，上游那条「同格取最低优先级」只在它对）。
+7. **不 1:1 照搬上游方法集**：上游按「键 + 擦除形状」给 API，我们按「位置 + owner + 业务面」给；两个面之间是翻译，不是改名。判据：`rg -n 'StoredEntry|SlotSpec|SlotEntryDef' packages/zephyr/zephyr-ui/src/client/slots/slot.ts` 零命中。
+   渲染链（每一次渲染要经过的五跳，缺一跳就没有实例）：
 
-1. **定义**：生成物给 `Position<P, K>`；父位置给 `Owners` 表与 `SlotRender<Owners>`。
-2. **注册**：`register(position, Component, { store, inject, locale })` 转成上游 `register({ name: position.key, children, store, inject, locale }, Component)`。
-3. **装配**：`provideUi()` 装 `SlotsDefault`（上游 `SlotRegistry` 接管）+ 两个适配面 + `SlotRendererInstaller`（`install(createSlotRenderer())`）。
-4. **渲染**：父的 `props.renderSlot(child, owner, opts)` 落到上游 `<SlotOutlet>`；渲染器按作用域绑定组装 `{...kit} {...standard} {...injected} {...ownerProps}`（`kit` 含 `renderSlot` / `useStore` / `actions` / `t`），我们只收窄这一跳的类型。
-5. **实例与撤销**：每次渲染一个组件实例；装配级视图实例经 inject face 的 props 传入；注册返回的 disposer 由 `own()` 记账，装配卸载时逆序跑。
+8. **定义**：生成物给 `Position<P, K>`；父位置给 `Owners` 表与 `SlotRender<Owners>`。
+9. **注册**：`register(position, Component, { store, inject, locale })` 转成上游 `register({ name: position.key, children, store, inject, locale }, Component)`。
+10. **装配**：`provideUi()` 装 `SlotsDefault`（上游 `SlotRegistry` 接管）+ 两个适配面 + `SlotRendererInstaller`（`install(createSlotRenderer())`）。
+11. **渲染**：父的 `props.renderSlot(child, owner, opts)` 落到上游 `<SlotOutlet>`；渲染器按作用域绑定组装 `{...kit} {...standard} {...injected} {...ownerProps}`（`kit` 含 `renderSlot` / `useStore` / `actions` / `t`），我们只收窄这一跳的类型。
+12. **实例与撤销**：每次渲染一个组件实例；装配级视图实例经 inject face 的 props 传入；注册返回的 disposer 由 `own()` 记账，装配卸载时逆序跑。
 
 相对 ui-sdk 的 `definePrimitive` / `createParts` / `usePart`，我们只缺三样，且都是**不做**：`present`（显隐由注册表条目与 `fallback` 决定）、`bind` / `asleep` / `connect`（渲染器不碰元素，组件自己的 ref 与 effect 负责）、`createParts`（注册项本身就是组件，不需要工厂）。
 契约变更：

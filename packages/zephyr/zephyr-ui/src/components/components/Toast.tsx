@@ -86,10 +86,12 @@ export function Toast({
       className={uiCss.toast}
       role="alert"
       data-role="toast"
-      style={{
-        ...(left === null ? {} : { left }),
-        "--dsh-toast-hold": `${String(holdMs)}ms`,
-      } as CSSProperties}
+      style={
+        {
+          ...(left === null ? {} : { left }),
+          "--dsh-toast-hold": `${String(holdMs)}ms`,
+        } as CSSProperties
+      }
     >
       {tone === "success" ? (
         <span className={classes(uiCss.icon, uiCss.success)} aria-hidden>

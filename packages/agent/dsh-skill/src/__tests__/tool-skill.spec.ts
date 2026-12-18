@@ -21,7 +21,14 @@ import { provideSession, provideSessionProjection } from "@morlay/dsh-session/se
 import { SkillDefault } from "@morlay/dsh-skill";
 import { ToolSkill } from "@morlay/dsh-skill/server";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
-import { provide, bootstrapApplication, Injectable, type App, type Context, configure } from "@morlay/zephyr";
+import {
+  provide,
+  bootstrapApplication,
+  Injectable,
+  type App,
+  type Context,
+  configure,
+} from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
@@ -54,7 +61,9 @@ async function boot(): Promise<App> {
       AgentDirectoryDefault,
       ToolRegistryDefault,
       ToolRegistrationsDefault,
-      ...provide([WorkingDirectoryDefault])(configure(WorkingDirectoryDefault, { defaultDirectory: root })),
+      ...provide([WorkingDirectoryDefault])(
+        configure(WorkingDirectoryDefault, { defaultDirectory: root }),
+      ),
       // per-agent 行的装行能力：装了 `@AgentScoped()` 行的最小装配也要有它（agent 骨架里带一条）。
       AgentScopedRowsDefault,
       ToolSkill,

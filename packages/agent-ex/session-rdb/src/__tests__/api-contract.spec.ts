@@ -52,7 +52,7 @@ async function sourcesOf(dir: string): Promise<string[]> {
 }
 
 describe("better-session 的 REST 契约声明", () => {
-  test("@ApiGroup(\"better-session\", \"v1\") 在契约类上，操作集与设计文档逐条相等", () => {
+  test('@ApiGroup("better-session", "v1") 在契约类上，操作集与设计文档逐条相等', () => {
     expect(isApiContract(BetterSessionEndpoint)).toBe(true);
     const meta = apiContractOf(BetterSessionEndpoint);
     expect(meta.group).toEqual({ group: "better-session", version: "v1" });
@@ -68,7 +68,10 @@ describe("better-session 的 REST 契约声明", () => {
     const statusOf = (path: string): { status?: number | undefined; location: boolean } => {
       const route = meta.routes.find((item) => item.path === path && item.method === "POST");
       if (route === undefined) throw new Error("没有这条路由：POST " + path);
-      return { status: route.response.status, location: route.response.headers?.Location !== undefined };
+      return {
+        status: route.response.status,
+        location: route.response.headers?.Location !== undefined,
+      };
     };
     expect(statusOf("/session-imports")).toEqual({ status: 201, location: true });
     expect(statusOf("/maintenance-jobs")).toEqual({ status: 202, location: true });

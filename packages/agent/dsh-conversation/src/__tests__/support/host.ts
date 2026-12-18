@@ -76,7 +76,7 @@ export async function mountConversationHost(
       ...provideUpload(),
       ...provide([WorkingDirectoryDefault])(),
       ...provideWorkspaceServer(),
-            ...provideSubprocess(),
+      ...provideSubprocess(),
       ...provideShellServer(without(TerminalDefault)),
       // 沙箱整域（`Fs` 的实现 `FsSandbox`）：`FileReferenceServiceRow` 要它。
       ...provideSandbox(),

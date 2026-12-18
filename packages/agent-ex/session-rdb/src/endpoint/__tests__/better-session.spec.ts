@@ -114,9 +114,7 @@ async function failureOf(response: Response): Promise<{
 }> {
   const record = await bodyOf<Readonly<Record<string, unknown>>>(response);
   const rawErrors = record["errors"];
-  const errors = Array.isArray(rawErrors)
-    ? rawErrors.filter(isFailureDescriptor)
-    : [];
+  const errors = Array.isArray(rawErrors) ? rawErrors.filter(isFailureDescriptor) : [];
   return {
     status: response.status,
     code: errors[0]?.code,
@@ -191,7 +189,9 @@ describe("better-session 的 REST 面（真实 HTTP）", { timeout: 60_000 }, ()
       sessionIds: ["api-1", "absent"],
     });
     expect(exports.status).toBe(200);
-    const exportsBody = await bodyOf<{ items: { sessionId: string; ok: boolean; code?: string }[] }>(exports);
+    const exportsBody = await bodyOf<{
+      items: { sessionId: string; ok: boolean; code?: string }[];
+    }>(exports);
     expect(exportsBody.items[0]).toMatchObject({ sessionId: "api-1", ok: true });
     expect(exportsBody.items[1]).toMatchObject({ ok: false, code: "SESSION_NOT_FOUND" });
 
@@ -201,7 +201,9 @@ describe("better-session 的 REST 面（真实 HTTP）", { timeout: 60_000 }, ()
     expect((await bodyOf<{ keptLength: number }>(rewound)).keptLength).toBe(6);
 
     // ⑧ POST /sessions/{id}/repairs → 200（坏尾部被丢掉）
-    const repaired = await post(http, BASE + "/sessions/api-repair/repairs", { action: "drop-tail" });
+    const repaired = await post(http, BASE + "/sessions/api-repair/repairs", {
+      action: "drop-tail",
+    });
     expect(repaired.status).toBe(200);
     expect((await bodyOf<{ keptEvents: number }>(repaired)).keptEvents).toBe(4);
 
@@ -245,17 +247,23 @@ describe("better-session 的 REST 面（真实 HTTP）", { timeout: 60_000 }, ()
     // ⑬ GET /library → 200
     const library = await fetch(origin + BASE + "/library");
     expect(library.status).toBe(200);
-    expect(await bodyOf<Record<string, unknown>>(library)).toMatchObject({ vacuumRecommended: expect.any(Boolean) });
+    expect(await bodyOf<Record<string, unknown>>(library)).toMatchObject({
+      vacuumRecommended: expect.any(Boolean),
+    });
 
     // ⑭ GET /consistency → 200
     const consistency = await fetch(origin + BASE + "/consistency");
     expect(consistency.status).toBe(200);
-    expect(await bodyOf<Record<string, unknown>>(consistency)).toMatchObject({ ok: expect.any(Boolean) });
+    expect(await bodyOf<Record<string, unknown>>(consistency)).toMatchObject({
+      ok: expect.any(Boolean),
+    });
 
     // ⑮ GET /usage?range=all → 200
     const usage = await fetch(origin + BASE + "/usage?range=all");
     expect(usage.status).toBe(200);
-    expect(await bodyOf<Record<string, unknown>>(usage)).toMatchObject({ totals: { totalTokens: 0 } });
+    expect(await bodyOf<Record<string, unknown>>(usage)).toMatchObject({
+      totals: { totalTokens: 0 },
+    });
   });
 
   test("错误映射：400 / 404 / 409 / 422 各按语义给，域码留在统一错误体的第一个 error 上", async () => {
@@ -269,7 +277,10 @@ describe("better-session 的 REST 面（真实 HTTP）", { timeout: 60_000 }, ()
     );
     expect(badQuery.status).toBe(400);
     expect(badQuery.code).toBe("VALIDATION_FAILED");
-    expect(badQuery.errors[1]).toMatchObject({ code: "INVALID_PARAMETER", pointer: "/includeSubagents" });
+    expect(badQuery.errors[1]).toMatchObject({
+      code: "INVALID_PARAMETER",
+      pointer: "/includeSubagents",
+    });
 
     // 404：会话不存在（删除 / 导出）与不认识的作业
     const missingDelete = await failureOf(

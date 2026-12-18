@@ -61,11 +61,12 @@ export class SessionModeEndpointDefault extends SessionModeEndpoint implements O
     return ok(this.modes.roster());
   }
 
-  override async createMode(
-    params: { body: SessionModeCreateBody },
-  ): Promise<ApiResult<SessionModeCreated>> {
+  override async createMode(params: {
+    body: SessionModeCreateBody;
+  }): Promise<ApiResult<SessionModeCreated>> {
     const sessionId = SessionId(params.body.sessionId);
-    if (this.directory.get(sessionId) === undefined) throw new SessionNotFound(params.body.sessionId);
+    if (this.directory.get(sessionId) === undefined)
+      throw new SessionNotFound(params.body.sessionId);
     const code = params.body.code.trim();
     if (this.hasDefinition(code)) throw new Conflict(`模式 ${code} 已存在。`);
     let id: string;
@@ -78,9 +79,10 @@ export class SessionModeEndpointDefault extends SessionModeEndpoint implements O
     return ok({ id }, { headers: { Location: MODES_PATH + encodeURIComponent(id) } });
   }
 
-  override async deleteMode(
-    params: { modeId: string; sessionId: string },
-  ): Promise<ApiResult<SessionModeSelection>> {
+  override async deleteMode(params: {
+    modeId: string;
+    sessionId: string;
+  }): Promise<ApiResult<SessionModeSelection>> {
     const sessionId = SessionId(params.sessionId);
     const session = this.sessions.get(sessionId);
     if (session === undefined || this.directory.get(sessionId) === undefined) {
@@ -111,15 +113,18 @@ export class SessionModeEndpointDefault extends SessionModeEndpoint implements O
     return ok({ tools: [...tools], skills: [...skills] });
   }
 
-  override async getActive(params: { sessionId: string }): Promise<ApiResult<SessionModeActiveState>> {
+  override async getActive(params: {
+    sessionId: string;
+  }): Promise<ApiResult<SessionModeActiveState>> {
     const state = await this.modes.activeState(SessionId(params.sessionId));
     if (state === undefined) throw new SessionNotFound(params.sessionId);
     return ok(state);
   }
 
-  override async selectMode(
-    params: { sessionId: string; body: SessionModeSelection },
-  ): Promise<ApiResult<SessionModeSelection>> {
+  override async selectMode(params: {
+    sessionId: string;
+    body: SessionModeSelection;
+  }): Promise<ApiResult<SessionModeSelection>> {
     const sessionId = SessionId(params.sessionId);
     const session = this.sessions.get(sessionId);
     if (session === undefined) throw new SessionNotFound(params.sessionId);
@@ -131,33 +136,36 @@ export class SessionModeEndpointDefault extends SessionModeEndpoint implements O
     return ok({ mode: await this.modes.select(sessionId, params.body.mode) });
   }
 
-  override async patchOverrides(
-    params: { sessionId: string; body: SessionModePatch },
-  ): Promise<ApiResult<SessionModeActiveState>> {
+  override async patchOverrides(params: {
+    sessionId: string;
+    body: SessionModePatch;
+  }): Promise<ApiResult<SessionModeActiveState>> {
     const state = await this.modes.setModePatch(SessionId(params.sessionId), params.body);
     if (state === undefined) throw new SessionNotFound(params.sessionId);
     return ok(state);
   }
 
-  override async applyConfig(
-    params: { sessionId: string; body: ModeConfig },
-  ): Promise<ApiResult<SessionModeActiveState>> {
+  override async applyConfig(params: {
+    sessionId: string;
+    body: ModeConfig;
+  }): Promise<ApiResult<SessionModeActiveState>> {
     const state = await this.modes.applyConfig(SessionId(params.sessionId), params.body);
     if (state === undefined) throw new SessionNotFound(params.sessionId);
     return ok(state);
   }
 
-  override async saveConfig(
-    params: { sessionId: string; body: ModeConfig },
-  ): Promise<ApiResult<SessionModeActiveState>> {
+  override async saveConfig(params: {
+    sessionId: string;
+    body: ModeConfig;
+  }): Promise<ApiResult<SessionModeActiveState>> {
     const state = await this.modes.saveConfig(SessionId(params.sessionId), params.body);
     if (state === undefined) throw new SessionNotFound(params.sessionId);
     return ok(state);
   }
 
-  override async saveAsDefault(
-    params: { sessionId: string },
-  ): Promise<ApiResult<SessionModeActiveState>> {
+  override async saveAsDefault(params: {
+    sessionId: string;
+  }): Promise<ApiResult<SessionModeActiveState>> {
     const state = await this.modes.saveAsDefault(SessionId(params.sessionId));
     if (state === undefined) throw new SessionNotFound(params.sessionId);
     return ok(state);

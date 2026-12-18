@@ -177,7 +177,10 @@ describe("api-group 在 dsh 宿主形态（connection/request waterfall）", { t
     const otherVersion = await fetch(origin + "/api/demo/v2/items/i-1");
     expect(otherVersion.status).toBe(404);
     const upstreamRpc = await fetch(origin + "/api/session.export");
-    expect(upstreamRpc.status, "上游自己的 `/api/...` 路径不归我们的 router（不是 startsWith 就认领）").toBe(404);
+    expect(
+      upstreamRpc.status,
+      "上游自己的 `/api/...` 路径不归我们的 router（不是 startsWith 就认领）",
+    ).toBe(404);
 
     // 未命中路径的 POST：载体**不能**先读 req 的 body，否则上游 bridge 拿到的是空体。
     const payload = JSON.stringify({ probe: "body-intact", n: 42 });

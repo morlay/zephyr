@@ -23,7 +23,9 @@ export const clientConnectionStub = {
 export interface ApiCall {
   readonly method: string;
   readonly path: string;
-  readonly query?: Readonly<Record<string, string | number | boolean | readonly string[] | undefined>>;
+  readonly query?: Readonly<
+    Record<string, string | number | boolean | readonly string[] | undefined>
+  >;
   readonly body?: unknown;
 }
 
@@ -132,7 +134,9 @@ export async function failureOf(response: Response): Promise<WireFailure> {
 
 // 记到的一条错误描述符（缺必需两格就不算）。
 function isFailureDescriptor(value: unknown): value is WireFailure["errors"][number] {
-  return isRecord(value) && typeof value["code"] === "string" && typeof value["message"] === "string";
+  return (
+    isRecord(value) && typeof value["code"] === "string" && typeof value["message"] === "string"
+  );
 }
 
 // 一条记录视图（数组不算：它没有字段可言）。

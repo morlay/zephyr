@@ -93,8 +93,14 @@ function fakeApi(codes: readonly string[] = []): {
     deleteSession: async (params: DeleteCall): Promise<unknown> => {
       calls.push(params);
       const code = codes[Math.min(calls.length - 1, codes.length - 1)];
-      if (code === undefined) return { body: { deleted: params.sessionId }, status: 200, headers: {} };
-      throw new ResponseError(409, "Conflict", {}, { code: 409, msg: code, errors: [{ code, message: code }] });
+      if (code === undefined)
+        return { body: { deleted: params.sessionId }, status: 200, headers: {} };
+      throw new ResponseError(
+        409,
+        "Conflict",
+        {},
+        { code: 409, msg: code, errors: [{ code, message: code }] },
+      );
     },
   };
   return { face, calls };

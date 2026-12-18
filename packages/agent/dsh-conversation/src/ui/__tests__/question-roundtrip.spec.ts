@@ -65,8 +65,8 @@ async function boot(appEnv: AppEnvFixture): Promise<App> {
       ),
       ...provide([WorkingDirectoryDefault])(),
       ...provideAgentLoop(),
-            ...providePermission(),
-          ],
+      ...providePermission(),
+    ],
     timeoutMs: 30_000,
   });
   // 卸载跟着 fixture 的清理链走（它早于 `onTestFinished`，见 `fixtures.ts` 文件头）。

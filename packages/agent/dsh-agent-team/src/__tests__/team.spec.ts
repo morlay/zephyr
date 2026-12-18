@@ -1,6 +1,10 @@
 // 临时探针：teammate（Agent Teams）的端到端面——成员资格决定工具可见性、任务板全流程、
 // 以及 spawn 一个队友之后按名字分配任务。用假 LLM，不联网。
-import { modelSelectionProjectionDefinition, provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
+import {
+  modelSelectionProjectionDefinition,
+  provideAgent,
+  WorkingDirectoryDefault,
+} from "@morlay/dsh-agent";
 import { provide, without } from "@morlay/zephyr";
 import { Agents, Llm, Subagents, ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { LlmAdapter, ToolCallId } from "@morlay/dsh-agent/server";
