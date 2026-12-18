@@ -5,6 +5,7 @@ import { rolldown } from "rolldown";
 import type { Plugin } from "rolldown";
 import { clientAssetPlugin, NODE_BUILTIN } from "./assets.ts";
 import { cssInlinePlugins, type CssAssetPolicy } from "./css.ts";
+import { useClientDirectivePlugin } from "./use-client.ts";
 
 // 资产那套（mime 表、`?raw`、资产内联/落文件）在 `./assets.ts`；下面把名字转出去，消费方只认包出口。
 export { ASSET_MIME, clientAssetPlugin } from "./assets.ts";
@@ -211,7 +212,12 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
     treeshake: { moduleSideEffects: "no-external" },
     // 样式内联进字节：产物是自包含单文件，样式不能留在外部（见 cssInlinePlugins）。
     // 资产同样内联：单文件没有放资产的位置（发布线也是这一支，见债务「CSS 大图资产化」）。
-    plugins: [foldSourceSubpath(), ...stylePlugins(options), clientAssetPlugin()],
+    plugins: [
+      useClientDirectivePlugin(),
+      foldSourceSubpath(),
+      ...stylePlugins(options),
+      clientAssetPlugin(),
+    ],
   });
   try {
     const { output } = await build.generate({
@@ -268,7 +274,7 @@ export async function bundleClientLibrary(options: {
     treeshake: false,
     // 样式与资产照旧内联成"模块执行即注入 + 导出 class 映射"：rolldown 不再支持把 CSS 当资源打包，
     // 不处理就是 `UNSUPPORTED_FEATURE: Bundling CSS is no longer supported`。
-    plugins: [...stylePlugins(options), clientAssetPlugin()],
+    plugins: [useClientDirectivePlugin(), ...stylePlugins(options), clientAssetPlugin()],
   });
   try {
     const { output } = await build.generate({

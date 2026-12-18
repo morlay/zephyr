@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { rolldown } from "rolldown";
 import { clientBundleSpec } from "./cordis-client.ts";
+import { useClientDirectivePlugin } from "./use-client.ts";
 
 // 三方依赖的 CJS→ESM 预打包（vite 的 `optimizeDeps` 那一层）。
 //
@@ -42,6 +43,7 @@ export async function prebundleDependency(options: {
     // 浏览器产物的替换约定（`process.env` / `import.meta` 空壳）：CJS 依赖常读 `process.env.NODE_ENV`，
     // 不替掉会在浏览器里直接抛。
     transform: { define: spec.define },
+    plugins: [useClientDirectivePlugin()],
   });
   let code: string;
   try {
