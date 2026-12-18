@@ -29,7 +29,8 @@ ui 面（`packages/<family>/<pkg>/src/ui/`）按职能分文件，命名与导�
   zephyr-app 两行统一做——`RemoteGroupsHost`（`provideRemoteGroups()`）登记到 `RemoteHandlers`，`RemoteGroupsClient`
   （`provideClientRemoteGroups()`）按同一份声明发布 `remote.<组>`；实现行不写注册代码。
 - **导入路径**：`RemoteGroup` / `RemoteMethod` / `RemoteClientDecorator` 从 `@morlay/zephyr-app/contract` 拿，`RemoteClient`、
-  `RemoteTransport`、`RemoteGroupsClient` 从 `@morlay/zephyr-app/ui` 拿；名字沿原型链取（[装饰器的实现](../../packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts)）。
+  `RemoteTransport`、`RemoteGroupsClient`、`RemoteGroupFaces` 从 `@morlay/zephyr-app/ui` 拿；名字沿原型链取（[装饰器的实现](../../packages/zephyr/zephyr-app/src/contract/_internal/remote-decorators.ts)）。
+- **组面就位用读口**：消费方 `inject(RemoteGroupFaces)` 只声明要哪一组——`faceOf` 同步读、`when` 等一轮挂载、`require` / `requireNow` 未就位（或面缺方法）抛统一错误面 `RemoteGroupNotReadyError`；客户端形态类（手里有 `remote`）用同出口的 `groupFaceOf` / `requireGroupFace`。不各自 `remoteNamespaceOf` 判空、不写定时轮询。
 - **流式方法标 `{ mode: "stream" }`**（注册走 `registerStream`，签名按实参个数分派）；**请求形状住 endpoint 面**——上游按位置传标量时用
   `parameters: ["sessionId"]` 声明 wire 名。判据：端点 spec 里 `handlers.invoke("<组>/<方法>")` 的入参与返回值。
 
