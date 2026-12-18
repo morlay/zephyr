@@ -1,0 +1,584 @@
+diff --git a/packages/client/ui-chat/src/client/chat/ChatView.module.css b/packages/client/ui-chat/src/client/chat/ChatView.module.css
+index 9999911..cb14957 100644
+--- a/packages/client/ui-chat/src/client/chat/ChatView.module.css
++++ b/packages/client/ui-chat/src/client/chat/ChatView.module.css
+@@ -141,6 +141,16 @@
+    measurement/mount unit for a virtualizer without changing the column gap. */
+ .flowItem {
+   min-width: 0;
++  /* 本地补丁（vendor/patches/conversation-recalc-scope/）：屏外的会话流条目跳过样式 / 布局 / 绘制
++     （含条目里的内联 svg 子树）。没有它时，页面任一全局样式失效（例如根级 :has() 锚点或继承变量切换）
++     都会把整条 transcript 的每个元素重算一遍；实测面板开合 ULT 11k → 2.6k 元素 / 46–65 → 14–29ms，
++     右侧边栏 11k → 2.5k / 14–18ms。
++     `content-visibility: auto` 附带 style/layout/paint containment：条目内的 sticky 表头（ReasoningRow）
++     受自身包含块约束、不越出条目盒子，故不受裁切影响；条目自身的 margin-top 过渡（[data-chat-motion]）照旧。
++     `contain-intrinsic-size: auto 160px` 让屏外条目先按 160px 估高并记住上次渲染高度。
++     销账条件：上游接入 virtual-list（只挂视口附近的条目）后删。 */
++  content-visibility: auto;
++  contain-intrinsic-size: auto 160px;
+ }
+ 
+ /* Bottom room: sized by the viewport owner while rows above the reader close,
+@@ -435,7 +445,9 @@
+   );
+ }
+ 
+-.asideSlot:has([data-session-panel-moving]) {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：moving 标记由 SessionPanel 镜像到 aside 层
++   自己，直接匹配，不再用 :has([data-session-panel-moving]) 祖先锚点。 */
++.asideSlot[data-session-panel-moving] {
+   transition: margin-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+ }
+ 
+diff --git a/packages/client/ui-chat/src/client/chat/ChatView.tsx b/packages/client/ui-chat/src/client/chat/ChatView.tsx
+index 9927264..ee7c981 100644
+--- a/packages/client/ui-chat/src/client/chat/ChatView.tsx
++++ b/packages/client/ui-chat/src/client/chat/ChatView.tsx
+@@ -1,7 +1,7 @@
+ // An enclosing `[data-conversation-scroll]` owns scrolling when present;
+ // otherwise this view owns it. Each row subscribes to one stable node key.
+ 
+-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type {
+   NodeKey, RenderEntry,
+ } from '@deepseek-ai/dsh-client-ui-conversation/client'
+@@ -240,6 +240,26 @@ export function ChatView({
+   const interactionIds = useInteractionIds(ids => ids)
+   const textInteraction = useTextInteraction(scroll.columnRef, interactionSurfaceRef, dispatchInteraction, interactionIds)
+   const flowContext = useMemo<ChatFlowHookContext>(() => ({ motion: scroll.motion }), [scroll.motion])
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把这两个滚动行为标记镜像到宿主滚动容器
++  // （[data-conversation-scroll]，ConversationContent 的 .scrollBody），由 ui-conversation 的样式直接匹配
++  // 容器自身的属性，不再用 `.scrollBody:has([data-conversation-overscroll='none'])` 这类祖先 :has() 锚点
++  // （后代任何属性变更都会让 :has() 重验，进而整页重算样式）。独立的 ChatView 没有宿主滚动容器，
++  // 行为不变：它自己的 .scroll 已声明同样两条行为。卸载 / 取消跟随时各自清掉自己设的属性。
++  const chatRootRef = useRef<HTMLDivElement>(null)
++  const followingTail = scroll.followingTail
++  useLayoutEffect(() => {
++    const scrollport = chatRootRef.current?.closest<HTMLElement>('[data-conversation-scroll]') ?? null
++    if (scrollport === null) return
++    scrollport.setAttribute('data-conversation-overscroll', 'none')
++    return () => { scrollport.removeAttribute('data-conversation-overscroll') }
++  }, [])
++  useLayoutEffect(() => {
++    const scrollport = chatRootRef.current?.closest<HTMLElement>('[data-conversation-scroll]') ?? null
++    if (scrollport === null) return
++    if (followingTail) scrollport.setAttribute('data-conversation-scroll-anchor', 'none')
++    else scrollport.removeAttribute('data-conversation-scroll-anchor')
++    return () => { scrollport.removeAttribute('data-conversation-scroll-anchor') }
++  }, [followingTail])
+ 
+   return (
+     <div className={css.frame}>
+@@ -254,7 +274,7 @@ export function ChatView({
+         />
+       )}
+       <ChatAside renderSlot={renderSlot} />
+-      <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}
++      <div ref={chatRootRef} className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}
+         data-conversation-overscroll="none" data-conversation-scroll-anchor={scroll.followingTail ? 'none' : undefined}>
+         <div ref={listRef} className={css.scroll} tabIndex={-1}>
+           <div ref={scroll.columnRef} className={css.column} data-chat-flow=""
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+index a758b4f..e7e04a5 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import clsx from 'clsx'
+ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
+@@ -119,6 +119,69 @@ export function ConversationContent(props: ConversationContentProps) {
+     seatObserver.current.observe(scroller, { box: 'border-box' })
+   }, [])
+ 
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：end inset 控制器。
++  // 原先 `.body` 把推导出的 `--dsh-chat-end-inset` 发布成继承自定义属性，面板开合 / 预留变化时切一次
++  // 就让 Chromium 重算整棵主体子树（实测 7.7k 元素 / 35–37ms）。这里按同一公式在 JS 里算出 inset，
++  // 就地写真正的消费者：scrollport 的 padding-inline-end、aside 层的 `--dsh-chat-end-inset`、两个
++  // widthHandle 的 `--dsh-chat-end-inset`（每个只影响自己那一小棵子树）。
++  // 输入全部读 `.body` 的 inline 自定义属性（宽度轴已发布的 column / user / viewport 宽），不强制布局；
++  // `.body` 的 style / reserve / phase 属性变化由 MutationObserver 触发重算（宽度发布、面板请求都会落到这些属性上）。
++  // 公式与 ConversationRoot.module.css 里保留的 non-inherited 推导一致：
++  //   reserveMax = viewport − content − 16(side clearance) − 16
++  //   inset = min(max(0, (reserveMax − reserve) × 1e7 + 1000), 2 × max(0, reserve − (viewport − content) / 2))
++  // reserve = 348px = SessionPanel.module.css 的 --panel-clear 40 + --panel-edge 8 + --panel-min-width 300
++  // （与它 `[data-conversation-content][data-session-panel-reserve]` 规则里的 calc 同源）。embedded occurrence 恒为 0。
++  useLayoutEffect(() => {
++    if (body === null) return
++    const embedded = props.variant === 'embedded'
++    const readPx = (name: string): number | undefined => {
++      const raw = body.style.getPropertyValue(name).trim()
++      if (!raw.endsWith('px')) return undefined
++      const value = Number.parseFloat(raw)
++      return Number.isFinite(value) ? value : undefined
++    }
++    const isOwn = (element: Element): boolean => element.closest('[data-conversation-content]') === body
++    const apply = (): void => {
++      let inset = 0
++      if (!embedded) {
++        const viewport = readPx('--dsh-conversation-viewport-width') ?? 0
++        const column = readPx('--dsh-conversation-column-width') ?? 0
++        const content = readPx('--dsh-chat-user-width') ?? Math.max(680, Math.min(column * 0.64, 880))
++        const reserve = body.hasAttribute('data-session-panel-reserve') ? 348 : 0
++        const reserveMax = viewport - content - 16 - 16
++        const resolved = Math.min(
++          Math.max(0, (reserveMax - reserve) * 1e7 + 1000),
++          2 * Math.max(0, reserve - (viewport - content) / 2),
++        )
++        inset = Math.round(resolved * 1000) / 1000
++      }
++      // 只在目标元素自己的 inline 值与目标不等时写：既避免无谓样式失效，也让后挂载的消费者
++      // （aside 层、widthHandle）在下一次重算时补齐。
++      const wanted = inset > 0 ? `${inset}px` : ''
++      const scroller = [...body.querySelectorAll<HTMLElement>('[data-conversation-scroll]')].find(isOwn) ?? null
++      if (scroller !== null && scroller.style.paddingInlineEnd !== wanted) scroller.style.paddingInlineEnd = wanted
++      for (const aside of body.querySelectorAll<HTMLElement>('[data-chat-aside]')) {
++        if (!isOwn(aside)) continue
++        if (aside.style.getPropertyValue('--dsh-chat-end-inset') === wanted) continue
++        if (wanted !== '') aside.style.setProperty('--dsh-chat-end-inset', wanted)
++        else aside.style.removeProperty('--dsh-chat-end-inset')
++      }
++      for (const handle of body.querySelectorAll<HTMLElement>('[data-width-handle]')) {
++        if (!isOwn(handle)) continue
++        if (handle.style.getPropertyValue('--dsh-chat-end-inset') === wanted) continue
++        if (wanted !== '') handle.style.setProperty('--dsh-chat-end-inset', wanted)
++        else handle.style.removeProperty('--dsh-chat-end-inset')
++      }
++    }
++    apply()
++    const observer = new MutationObserver(() => { apply() })
++    observer.observe(body, {
++      attributes: true,
++      attributeFilter: ['style', 'data-session-panel-reserve', 'data-content-phase', 'data-conversation-composer-overlay'],
++    })
++    return () => { observer.disconnect() }
++  }, [body, props.variant])
++
+   const sessionWorkspace = sessionId === undefined
+     ? undefined
+     : workspaces.items.find(workspace => workspace.sessionIds.includes(sessionId))
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+index dfe80f3..0f66c60 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+@@ -430,7 +430,9 @@
+ 
+ /* Views that elect a composer overlay (trajectory etc.) own their full-bleed
+    scrollers; the strips would sit over their content and steal clicks. */
+-.root:has([data-conversation-composer-overlay]) .widthHandle {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：overlay 标记由视图镜像到 Conversation 主体
++   （[data-conversation-content]，即 .body）自己，直接匹配，不再用 `.root:has(...)` 祖先锚点。 */
++.body[data-conversation-composer-overlay] .widthHandle {
+   display: none;
+ }
+ 
+@@ -537,6 +539,11 @@
+    an alias of the resolved length: when Chromium 149 computed the inset
+    expression on this inheriting property itself, every docking request
+    restyled the whole body subtree, those resets included. */
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：`.body` 不再发布 `--dsh-chat-end-inset`：
++   在祖先上切这个继承变量会让 Chromium 重算整棵主体子树（实测 7.7k 元素 / 35–37ms/次）。
++   改由 ui-conversation 的控制器（ConversationContent.tsx）读出同样的输入就地写消费者：
++   scrollport 的 padding-inline-end、aside 层与两个 widthHandle 上的 `--dsh-chat-end-inset`。
++   `--dsh-chat-end-reserve-max` / `--dsh-chat-end-inset-resolved` 的推导保留（non-inherited，只落在 .body 上）。 */
+ @property --dsh-chat-end-inset {
+   syntax: '<length>';
+   inherits: true;
+@@ -613,7 +620,6 @@
+       var(--dsh-chat-end-reserve, 0px) - (var(--dsh-conversation-viewport-width) - var(--dsh-chat-content-width-resolved)) / 2
+     ))
+   );
+-  --dsh-chat-end-inset: var(--dsh-chat-end-inset-resolved);
+ }
+ 
+ /* An embedded occurrence makes no room: its column already follows its frame's width. */
+@@ -624,7 +630,6 @@
+   --dsh-composer-side-clearance: 8px;
+   --dsh-composer-dock-inset: 8px;
+   --dsh-chat-end-reserve-max: 0px;
+-  --dsh-chat-end-inset: 0px;
+ }
+ 
+ .scrollBody {
+@@ -636,7 +641,9 @@
+      `.list`, ui-sidebar-files FilesBody `.body`): the bar sits 2px clear of
+      the column's edge instead of flush against it. */
+   margin-right: 2px;
+-  /* The end reserve: 0 unless a surface beside the transcript asks for room. */
++  /* The end reserve: 0 unless a surface beside the transcript asks for room.
++     The inset itself is applied inline by ui-conversation's controller (本地补丁
++     vendor/patches/conversation-recalc-scope/); this rule keeps the base 0px. */
+   padding-inline-end: var(--dsh-chat-end-inset);
+   overflow-y: auto;
+   /* Reserved unconditionally: the composer seat rides this box's content box in
+@@ -646,24 +653,26 @@
+   scrollbar-gutter: stable;
+ }
+ 
+-/* While the Session panel plays its entrance or exit, the probe in the aside
+-   inside this scrollport carries the moving mark, and the scrollport pads
+-   its end over the same time and curve as the panel. The mark is read here,
++/* While the Session panel plays its entrance or exit, the scrollport itself
++   carries the moving mark (SessionPanel.tsx mirrors it onto the nearest
++   [data-conversation-scroll] — 本地补丁 vendor/patches/conversation-recalc-scope/, 由 :has() 改成直接属性),
++   and the scrollport pads its end over the same time and curve as the panel. The mark is read here,
+    on the one element whose padding moves. It publishes no duration or curve
+    on the Conversation body: the reserve request that the same press sets or
+    clears once, as the motion starts, is what changes the padding this rule
+    then animates. */
+-.scrollBody:has([data-session-panel-moving]) {
++.scrollBody[data-session-panel-moving] {
+   transition: padding-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+ }
+ 
+ /* A View turns off the scrollport's overscroll or its scroll anchoring by
+-   marking one of its own elements inside it. */
+-.scrollBody:has([data-conversation-overscroll='none']) {
++   marking one of its own elements inside it; ChatView mirrors its own two
++   marks onto the host scrollport (本地补丁 vendor/patches/conversation-recalc-scope/, 直接匹配). */
++.scrollBody[data-conversation-overscroll='none'] {
+   overscroll-behavior-y: none;
+ }
+ 
+-.scrollBody:has([data-conversation-scroll-anchor='none']) {
++.scrollBody[data-conversation-scroll-anchor='none'] {
+   overflow-anchor: none;
+ }
+ 
+@@ -725,8 +734,9 @@
+ }
+ 
+ /* Views may opt into a composer overlay while ConversationRoot retains
+-   ownership of the seat geometry and its active-phase precedence. */
+-.scrollBody:has([data-conversation-composer-overlay]) {
++   ownership of the seat geometry and its active-phase precedence. The view
++   mirrors the mark onto this scrollport (本地补丁 vendor/patches/conversation-recalc-scope/). */
++.scrollBody[data-conversation-composer-overlay] {
+   position: relative;
+   /* A clipping box nothing scrolls out of, stated as a scroll container on both
+      axes rather than `overflow: hidden`: a single-axis scroller computes the
+@@ -742,14 +752,14 @@
+   scrollbar-gutter: auto;
+ }
+ 
+-.scrollBody:has([data-conversation-composer-overlay]) > :global([data-slot='conversation.session']) > .viewArea,
+-.scrollBody > :where([data-slot-factory-children='conversation.content:views']) > :global([data-slot='conversation.session']):where(:scope, *) > .viewArea:has([data-conversation-composer-overlay]) {
++.scrollBody[data-conversation-composer-overlay] > :global([data-slot='conversation.session']) > .viewArea,
++.scrollBody[data-conversation-composer-overlay] > :where([data-slot-factory-children='conversation.content:views']) > :global([data-slot='conversation.session']):where(:scope, *) > .viewArea {
+   flex: 1 1 0;
+   min-height: 0;
+   overflow: hidden;
+ }
+ 
+-.scrollBody:has([data-conversation-composer-overlay]) > .composerSeat {
++.scrollBody[data-conversation-composer-overlay] > .composerSeat {
+   position: absolute;
+   /* Chat's seat rides this box's content box, which its own scrolling shortens
+      by the bar's width; the overlay seat is against the padding box, so it
+diff --git a/packages/client/ui-dockkit/src/client/components/pointer.ts b/packages/client/ui-dockkit/src/client/components/pointer.ts
+index bd2f136..17c2012 100644
+--- a/packages/client/ui-dockkit/src/client/components/pointer.ts
++++ b/packages/client/ui-dockkit/src/client/components/pointer.ts
+@@ -41,8 +41,15 @@ export function followPointer(element: HTMLElement, pointerId: number, followers
+   const controller = new AbortController()
+   const { signal } = controller
+   element.dataset.dockkitPointer = String(pointerId)
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：同一标记镜像到根元素（html[data-dockkit-pointer]），
++  // 让 Browser.module.css 直接匹配 html 自己，不再用根级 `html:has([data-dockkit-pointer])`。
++  // abort（pointerup / pointercancel / 卸载 / 新按下顶替）时按归属清理：先删元素自己的，再在还有
++  // 任一元素留着指针标记时保留根标记（多指针不误删），否则删掉根标记。
++  const rootElement = element.ownerDocument.documentElement
++  rootElement.dataset.dockkitPointer = String(pointerId)
+   signal.addEventListener('abort', () => {
+     if (element.dataset.dockkitPointer === String(pointerId)) delete element.dataset.dockkitPointer
++    if (rootElement.querySelector('[data-dockkit-pointer]') === null) delete rootElement.dataset.dockkitPointer
+   }, { once: true })
+   const own = (event: PointerEvent): boolean => event.pointerId === pointerId
+   window.addEventListener('pointermove', (event) => { if (own(event)) followers.move(event) }, { signal })
+diff --git a/packages/client/ui-session-panel/src/client/SessionPanel.module.css b/packages/client/ui-session-panel/src/client/SessionPanel.module.css
+index 8f2f736..e73c0bc 100644
+--- a/packages/client/ui-session-panel/src/client/SessionPanel.module.css
++++ b/packages/client/ui-session-panel/src/client/SessionPanel.module.css
+@@ -55,7 +55,9 @@
+    moves the transcript and the composer into the start gutter for it
+    (ui-conversation's end reserve) and makes no room when the start gutter
+    cannot give it. */
+-:global([data-conversation-content]):has(.dockProbe[data-session-panel-reserve]) {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：reserve 标记由 SessionPanel 镜像到
++   Conversation 主体（[data-conversation-content]）自己，直接匹配，不再用 :has(.dockProbe[...])。 */
++:global([data-conversation-content][data-session-panel-reserve]) {
+   --dsh-chat-end-reserve: calc(var(--panel-clear) + var(--panel-edge) + var(--panel-min-width));
+ }
+ 
+diff --git a/packages/client/ui-session-panel/src/client/SessionPanel.tsx b/packages/client/ui-session-panel/src/client/SessionPanel.tsx
+index 530f999..a79c88a 100644
+--- a/packages/client/ui-session-panel/src/client/SessionPanel.tsx
++++ b/packages/client/ui-session-panel/src/client/SessionPanel.tsx
+@@ -1,6 +1,6 @@
+ /** Floating Session panel in the Chat View's aside: unified roster of custom environment/context sections and live activity sections. */
+ import {
+-  useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type DragEvent, type FocusEvent, type ReactNode,
++  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type DragEvent, type FocusEvent, type ReactNode,
+ } from 'react'
+ import {
+   IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconDragHandleOutlineRegular,
+@@ -235,6 +235,13 @@ export function SessionPanel({
+   const probe = useId()
+   // One ref lifecycle for this mounted panel: the entry remounts with its Session, so the Session is fixed.
+   const [probeRef] = useState(() => createProbeRef(sessionId, probe))
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：在注入的 probe ref 之上记下探针元素本身，
++  // 用来把下面两个状态镜像到真正的样式宿主（注入的 ref 只是回调，没有 .current）。
++  const probeElement = useRef<HTMLSpanElement | null>(null)
++  const setProbeRef = useCallback((element: HTMLSpanElement | null): void => {
++    probeElement.current = element
++    probeRef(element)
++  }, [probeRef])
+   const fits = useProbes(probes => probes.get(probe) === true)
+   const presentation = useVisibility(visibility => presentationOf(fits, visibility, sessionId))
+   const docks = useVisibility(visibility => visibility.pinned)
+@@ -264,6 +271,52 @@ export function SessionPanel({
+   const [motion, setMotion] = useState<PanelMotion>({ presentation, fits })
+   if (motion.presentation !== presentation || motion.fits !== fits) setMotion(motionAfter(motion, presentation, fits, reducedMotion))
+   const rendered = presentation === 'hidden' && motion.leaving !== undefined ? motion.leaving : presentation
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把停靠请求（reserve）与移动标记（moving）镜像到
++  // 真正的样式宿主，样式直接匹配宿主自己的属性，不再用祖先 :has() 锚点（:has() 让后代任何属性变更都要
++  // 重验，进而整页重算样式）。probe 自己的 data-session-panel-* 属性保留（dock 判定与样式照旧）。
++  // · reserve → 最近的 [data-conversation-content]（Conversation 主体）：SessionPanel.module.css 的
++  //   `[data-conversation-content][data-session-panel-reserve]` 与 ui-conversation 的 end inset 控制器都读它；
++  // · moving → aside 层（[data-chat-aside]）与最近的 [data-conversation-scroll]（滚动容器）：
++  //   ChatView 的 aside 层过渡与 ConversationRoot 的 scrollport 内边距过渡读它。
++  useLayoutEffect(() => {
++    const own = probeElement.current
++    const content = own?.closest<HTMLElement>('[data-conversation-content]') ?? null
++    if (content === null) return
++    if (docks) {
++      content.setAttribute('data-session-panel-reserve', '')
++      return
++    }
++    // 同一主体里还有别的探针在要预留时不摘（多面板同屏）。
++    const others = [...content.querySelectorAll('[data-session-panel-probe][data-session-panel-reserve]')]
++      .some(element => element !== own)
++    if (!others) {
++      content.removeAttribute('data-session-panel-reserve')
++    }
++  }, [docks])
++  useLayoutEffect(() => {
++    const own = probeElement.current
++    const content = own?.closest<HTMLElement>('[data-conversation-content]') ?? null
++    if (content === null) return
++    return () => {
++      const others = [...content.querySelectorAll('[data-session-panel-probe][data-session-panel-reserve]')]
++        .some(element => element !== own)
++      if (!others) content.removeAttribute('data-session-panel-reserve')
++    }
++  }, [])
++  useLayoutEffect(() => {
++    const element = probeElement.current
++    if (element === null) return
++    const aside = element.closest<HTMLElement>('[data-chat-aside]') ?? element.parentElement
++    const scrollport = element.closest<HTMLElement>('[data-conversation-scroll]')
++    const hosts = [aside, scrollport]
++    const moving = motion.phase !== undefined
++    for (const host of hosts) {
++      if (host === null) continue
++      if (moving) host.setAttribute('data-session-panel-moving', '')
++      else host.removeAttribute('data-session-panel-moving')
++    }
++    return () => { for (const host of hosts) host?.removeAttribute('data-session-panel-moving') }
++  }, [motion.phase])
+   const owner = useMemo((): SessionPanelSectionOwnerProps | undefined => rendered === 'hidden'
+     ? undefined
+     : { presentation: rendered, dismissOverlay },
+@@ -279,7 +332,7 @@ export function SessionPanel({
+   return (
+     <>
+       <span
+-        ref={probeRef}
++        ref={setProbeRef}
+         className={css.dockProbe}
+         data-session-panel-probe=""
+         data-session-panel-reserve={docks ? '' : undefined}
+diff --git a/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css b/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
+index 84970df..d015f26 100644
+--- a/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
++++ b/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
+@@ -199,7 +199,9 @@
+ }
+ 
+ /* Native guest input must not consume a docking gesture's window events. */
+-:global(html:has([data-dockkit-pointer])) .webview {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：pointer 标记由 ui-dockkit 镜像到 html 自己，
++   直接匹配，不再用 `html:has([data-dockkit-pointer])` 根级锚点。 */
++:global(html[data-dockkit-pointer]) .webview {
+   pointer-events: none;
+ }
+ 
+diff --git a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+index 77c69c5..eeb3f64 100644
+--- a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
++++ b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+@@ -87,8 +87,13 @@
+   display: none;
+ }
+ 
+-:global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
+-  --dsh-windows-menu-start: 84px;
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：菜单起点不再由根级 :has() 规则切继承变量，
++   改由 SidebarRoot.tsx 在 windowsTitlebar && collapsed 时写到 html 的 inline style（否则移除）。
++   注册成不继承、初始 48px，与桌面菜单展开态的缺省值一致；未设置时读 computed style 仍得 48px。 */
++@property --dsh-windows-menu-start {
++  syntax: '<length>';
++  inherits: false;
++  initial-value: 48px;
+ }
+ 
+ :global([data-windows-titlebar]) .collapsed .newSession {
+diff --git a/packages/client/ui-sidebar/src/client/SidebarRoot.tsx b/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
+index d1a99e1..c6043a9 100644
+--- a/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
++++ b/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
+@@ -183,6 +183,14 @@ export function SidebarRoot({
+     return () => { window.clearTimeout(timer) }
+   }, [collapsed, drawer])
+   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：Windows 标题栏的菜单起点（84px 收起 / 48px 展开）
++  // 直接写到 html 的 inline style，不再由根级 :has() 规则切换这个继承变量；卸载时移除。
++  useLayoutEffect(() => {
++    const root = document.documentElement
++    if (windowsTitlebar && collapsed) root.style.setProperty('--dsh-windows-menu-start', '84px')
++    else root.style.removeProperty('--dsh-windows-menu-start')
++    return () => { root.style.removeProperty('--dsh-windows-menu-start') }
++  }, [windowsTitlebar, collapsed])
+   const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
+   const [scrollHandoff] = useState(createScrollHandoff)
+   const sectionHookContext = useMemo<SidebarSectionHookContext>(
+diff --git a/packages/client/ui-trajectory/src/client/TrajectoryView.tsx b/packages/client/ui-trajectory/src/client/TrajectoryView.tsx
+index d2f9ab7..e7cc690 100644
+--- a/packages/client/ui-trajectory/src/client/TrajectoryView.tsx
++++ b/packages/client/ui-trajectory/src/client/TrajectoryView.tsx
+@@ -1,6 +1,6 @@
+ /** Trajectory view: compact summary over a turn-aware event ledger. */
+ 
+-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type {
+   AssistantBlock, AssistantMessageNode, ConvViewProps, MessageImageLoader,
+   ToolCallBlock,
+@@ -571,8 +571,24 @@ export function TrajectoryView({
+     return true
+   }, [hasResidentOlderHistory, loadOlder])
+ 
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把 composer overlay 标记镜像到宿主
++  // Conversation 主体（[data-conversation-content]）与滚动容器（[data-conversation-scroll]），
++  // ui-conversation 的样式直接匹配这两个宿主元素自己，不再用 :has([data-conversation-composer-overlay])
++  // 做祖先锚点（那样的 :has() 会因后代任何变更被重新验证）。独立的 Chat 视图没有这两个宿主，什么也不做。
++  const overlayHostRef = useRef<HTMLDivElement>(null)
++  useLayoutEffect(() => {
++    const root = overlayHostRef.current
++    if (root === null) return
++    const hosts = [
++      root.closest<HTMLElement>('[data-conversation-content]'),
++      root.closest<HTMLElement>('[data-conversation-scroll]'),
++    ]
++    for (const host of hosts) host?.setAttribute('data-conversation-composer-overlay', '')
++    return () => { for (const host of hosts) host?.removeAttribute('data-conversation-composer-overlay') }
++  }, [])
++
+   return (
+-    <div className={css.root} data-conversation-composer-overlay="">
++    <div ref={overlayHostRef} className={css.root} data-conversation-composer-overlay="">
+       <TrajectoryToolbar
+         actualDuration={actualDuration}
+         onActualDurationChange={handleActualDurationChange}
+diff --git a/packages/experimental/client-ui-stats/src/client/StatsView.tsx b/packages/experimental/client-ui-stats/src/client/StatsView.tsx
+index 1ccd195..b664116 100644
+--- a/packages/experimental/client-ui-stats/src/client/StatsView.tsx
++++ b/packages/experimental/client-ui-stats/src/client/StatsView.tsx
+@@ -351,8 +351,22 @@ export function StatsView(props: StatsViewProps): ReactElement {
+     readerInput.current = true
+     void requestOlder()
+   }
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把 composer overlay 标记镜像到宿主
++  // Conversation 主体（[data-conversation-content]）与滚动容器（[data-conversation-scroll]），
++  // ui-conversation 的样式直接匹配宿主元素自己，不再用 :has([data-conversation-composer-overlay])。
++  const overlayHostRef = useRef<HTMLDivElement>(null)
++  useLayoutEffect(() => {
++    const root = overlayHostRef.current
++    if (root === null) return
++    const hosts = [
++      root.closest<HTMLElement>('[data-conversation-content]'),
++      root.closest<HTMLElement>('[data-conversation-scroll]'),
++    ]
++    for (const host of hosts) host?.setAttribute('data-conversation-composer-overlay', '')
++    return () => { for (const host of hosts) host?.removeAttribute('data-conversation-composer-overlay') }
++  }, [])
+   return (
+-    <div className={css.root} data-conversation-composer-overlay="">
++    <div ref={overlayHostRef} className={css.root} data-conversation-composer-overlay="">
+       <div
+         ref={scrollRef}
+         className={css.scroll}
+diff --git a/packages/experimental/timeline/src/client/Panel.tsx b/packages/experimental/timeline/src/client/Panel.tsx
+index 6e5b7cb..a016bfb 100644
+--- a/packages/experimental/timeline/src/client/Panel.tsx
++++ b/packages/experimental/timeline/src/client/Panel.tsx
+@@ -73,6 +73,29 @@ export function Panel({
+     consumeSelection()
+   }, [selection])
+   const tabInfo = useTabInfo()
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把 dock-open 布尔值镜像到 document.body，
++  // timeline.css 直接匹配 `body[data-timeline-dock-open='true']`，不再用 `body:has(.dsh-timeline[...])`。
++  const dockOpen = tabInfo.sidebar.expanded && tabInfo.tab.visible
++  useLayoutEffect(() => {
++    const own = container.current
++    if (dockOpen) {
++      document.body.dataset.timelineDockOpen = 'true'
++      return
++    }
++    // 同一页面可能同时挂多个 timeline 面板（隐藏标签页的 dockOpen 为 false），
++    // 只有没有别的面板仍开着 dock 时才摘 body 上的标记。
++    const others = [...document.querySelectorAll<HTMLElement>('.dsh-timeline[data-timeline-dock-open="true"]')]
++      .some(element => element !== own)
++    if (!others) delete document.body.dataset.timelineDockOpen
++  }, [dockOpen])
++  useLayoutEffect(() => {
++    const own = container.current
++    return () => {
++      const others = [...document.querySelectorAll<HTMLElement>('.dsh-timeline[data-timeline-dock-open="true"]')]
++        .some(element => element !== own)
++      if (!others) delete document.body.dataset.timelineDockOpen
++    }
++  }, [])
+   const pages = state.details[state.tab]
+   const page = pages.at(-1)
+   const draftKey = JSON.stringify(page?.target)
+@@ -142,7 +165,7 @@ export function Panel({
+       className="dsh-timeline"
+       data-detail={page?.target.kind}
+       ref={container}
+-      data-timeline-dock-open={tabInfo.sidebar.expanded && tabInfo.tab.visible}
++      data-timeline-dock-open={dockOpen}
+     >
+       <header className="timeline-panel-header">
+         <span>
+diff --git a/packages/experimental/timeline/src/client/timeline.css b/packages/experimental/timeline/src/client/timeline.css
+index 7af7b83..82fa88e 100644
+--- a/packages/experimental/timeline/src/client/timeline.css
++++ b/packages/experimental/timeline/src/client/timeline.css
+@@ -181,9 +181,11 @@
+ .timeline-dock-action{flex:none;width:28px;height:28px;padding:0;border-radius:999px;corner-shape:round;color:var(--dsw-alias-label-secondary)}
+ .timeline-dock-label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .timeline-dock-close{display:none}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-open{display:none}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-close{display:block}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-action svg{transform:rotate(180deg)}
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：dock-open 布尔值由 Panel.tsx 镜像到 body 自己，
++   直接匹配，不再用根级 `body:has(.dsh-timeline[data-timeline-dock-open=true])` 锚点。 */
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-open{display:none}
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-close{display:block}
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-action svg{transform:rotate(180deg)}
+ .timeline-dock button:focus-visible{outline:2px solid var(--dsw-alias-link);outline-offset:2px}
+  .timeline-scroll-hint{margin:0 0 14px!important;line-height:1.5}
+ .timeline-column-headers,.timeline-columns{display:grid;transition:grid-template-columns 210ms cubic-bezier(.2,.8,.2,1)}
