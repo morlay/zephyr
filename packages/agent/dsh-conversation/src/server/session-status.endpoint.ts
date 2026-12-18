@@ -12,7 +12,7 @@
 // 组名在下面 `@RemoteGroup` 上显式写一次——判据沿 `extends` 找组名时不解析 `fromCordis(A, B)`
 // 这种调用表达式，显式 `name` 是它认得的形态（与契约上的 `name` 逐字一致）。
 import { SessionStatusService } from "@deepseek-ai/dsh-client-ui-session-status";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteAccess, TypertGateway } from "@morlay/zephyr-app/contract";
 import { Sessions } from "@morlay/dsh-session/contract";
@@ -25,21 +25,11 @@ import { SessionStatusEndpoint } from "@morlay/dsh-conversation/endpoint";
  * descriptor 走惰性通道取上游那份产物（`follow` 的流式标记与 `mark` 的两个具名参数只在那里声明过）。
  */
 @Injectable()
-export class SessionStatusHost extends fromCordis(SessionStatusEndpoint, SessionStatusService) {
-  private readonly remoteAccess = inject(RemoteAccess);
-
-  private readonly sessions = inject(Sessions);
-
-  private readonly sessionPersistence = inject(SessionPersistence);
-
-  private readonly typert = inject(TypertGateway);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      remoteAccess: this.remoteAccess,
-      sessions: this.sessions,
-      sessionPersistence: this.sessionPersistence,
-      typert: this.typert,
-    });
-  }
-}
+export class SessionStatusHost extends fromCordis(SessionStatusEndpoint, SessionStatusService, {
+  deps: {
+    remoteAccess: RemoteAccess,
+    sessions: Sessions,
+    sessionPersistence: SessionPersistence,
+    typert: TypertGateway,
+  },
+}) {}

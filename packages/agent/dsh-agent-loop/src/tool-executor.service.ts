@@ -14,15 +14,11 @@
 // 为什么这一行必须存在：agent loop 在 turn 开始时要求作用域里已经选定根注册表，否则整轮直接以
 // `TOOL_REGISTRY_UNAVAILABLE`（"The selected tool registry is unavailable…"）结束（假 LLM 一次都不会被调用）。
 import * as ToolExecutorNativePlugin from "@deepseek-ai/dsh-tool-registry-native";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Tools } from "@morlay/dsh-agent/contract";
 
 @Injectable()
-export class ToolExecutorNative extends fromCordis(ToolExecutorNativePlugin) {
-  tools = inject(Tools);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { tools: this.tools });
-  }
-}
+export class ToolExecutorNative extends fromCordis(ToolExecutorNativePlugin, {
+  deps: { tools: Tools },
+}) {}

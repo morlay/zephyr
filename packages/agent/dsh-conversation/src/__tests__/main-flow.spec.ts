@@ -311,13 +311,14 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
       // 所以这里比 realpath，而不是比字面量。
       const sessionCwd = session?.header.cwd ?? "";
       expect(await realpath(sessionCwd), "会话的 cwd 必须落在所选工作区").toBe(realRoot);
-      // 工作区归属：上游 `create` **不**做 attach，归属由 workspace 域监听 `api-session/added` 完成。
-      // 这条还没接上（债：20261102-上游会话端点要手动装配子插件.md），所以只断言"目录被登记".
-      // 判据是"工作区收到了这条会话"（路径在 macOS 上有 `/var` 与 `/private/var` 两种写法，比字面量会误判）。
+      // 工作区归属：上游 `create` 只写 `header.cwd`，归属由工作区域的 `session/created` 触发行完成
+      // （`SessionWorkspaceAttach` → `SessionWorkspace.attachCreated`）。它在 `session/created` 之后
+      // 异步完成（事件挂点不阻塞 `session/create` 返回），所以这里等到归属落进 registry。
       const registry = app.get(WorkspaceRegistry);
-      const workspace = registry
-        .list()
-        .find((one) => one.sessionIds.map(String).includes(String(sessionId)));
+      const workspace = await until(
+        () => registry.list().find((one) => one.sessionIds.map(String).includes(String(sessionId))),
+        "工作区必须收到这条会话（否则侧栏只显示工作区、没有会话行）",
+      );
       expect(workspace, "工作区必须收到这条会话（否则侧栏只显示工作区、没有会话行）").toBeDefined();
 
       // ④ 改权限：走上游 chip 唯一的那一行命令（经契约的客户端形态，不拼 wire 名）。
@@ -433,4 +434,81 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
       }
     },
   );
+
+  test(
+    "`session/create { workspaceId }`：会话挂到指名的工作区并广播 upsert",
+    { timeout: 60_000 },
+    async ({ tmpdir }) => {
+      const app = await boot(tmpdir);
+      try {
+        const registry = app.get(WorkspaceRegistry);
+        const workspace = await registry.create(tmpdir);
+        const follow = followFrames(app);
+        await until(() => follow.frames[0], "`workspace/follow` 的首帧（baseline）没来");
+        const gateway = app.get(TypertGateway);
+        const peer = peerOf(app);
+        const created = await gateway.invoke({
+          namespace: "session",
+          method: "create",
+          args: { request: { workspaceId: String(workspace.id) } },
+          peer,
+        });
+        const sessionId = stringFieldOf(created, "sessionId");
+        expect(sessionId, "宿主必须回一个会话身份").toBeTruthy();
+
+        // 归属到指名的工作区（不被别的 cwd 推导改挂）。
+        await until(
+          () =>
+            workspaceIdOf(registry, String(sessionId)) === String(workspace.id) ? true : undefined,
+          "指名的 workspaceId 必须收到这条会话",
+        );
+        // 广播 upsert：侧栏的分组靠这一帧更新（上游 `attachSession` 自己不推帧）。
+        const announced = await until(
+          () =>
+            follow.frames.find(
+              (frame) =>
+                frame.type === "upsert" &&
+                frame.workspace?.workspaceId === String(workspace.id) &&
+                frame.workspace?.sessionIds?.includes(String(sessionId)) === true,
+            ),
+          "workspaceId 路由之后必须广播一次含该会话的 upsert",
+        );
+        expect(announced.workspace?.workspaceId).toBe(String(workspace.id));
+        follow.stop();
+      } finally {
+        await app.dispose();
+      }
+    },
+  );
+
+  test("`session/create { workspaceId: 不存在 }`：上游抛错、不建会话、不误挂工作区", async ({
+    tmpdir,
+  }) => {
+    const app = await boot(tmpdir);
+    try {
+      const registry = app.get(WorkspaceRegistry);
+      const before = registry.list().map((one) => one.sessionIds.length);
+      const gateway = app.get(TypertGateway);
+      const peer = peerOf(app);
+      const failure: unknown = await gateway
+        .invoke({
+          namespace: "session",
+          method: "create",
+          args: { request: { workspaceId: "w-missing" } },
+          peer,
+        })
+        .then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+      expect(failure, "指名的 workspace 不存在时上游必须抛错").toBeDefined();
+      expect(String(failure)).toMatch(/w-missing|not found|workspace/u);
+      expect(
+        registry.list().map((one) => one.sessionIds.length),
+        "不误挂任何工作区",
+      ).toEqual(before);
+    } finally {
+      await app.dispose();
+    }
+  });
 });

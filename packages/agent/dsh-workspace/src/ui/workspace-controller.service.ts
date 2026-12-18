@@ -9,11 +9,11 @@ import {
   WorkspaceCreateError,
 } from "@deepseek-ai/dsh-api-workspace-controller/client";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
-import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { RemoteGroupFaces } from "@morlay/zephyr-app/ui";
 import type { WorkspaceRemote } from "@deepseek-ai/dsh-api-workspace-controller/client";
 import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
 import { WorkspaceEndpoint } from "@morlay/dsh-workspace/endpoint";
-import { groupNameOf } from "@morlay/zephyr-app/contract";
+import { workspaceRemoteOf } from "./workspace.endpoint.client.ts";
 
 /** 一条 follow 帧（上游 `WorkspaceFollowFrame` 的判别式联合）。 */
 type FollowFrame =
@@ -48,8 +48,8 @@ type FollowFrame =
 
 @Injectable()
 export class WorkspaceControllerDefault extends WorkspacesClient implements OnInit, OnDispose {
-  /** `remote` 契约：`workspace` 组的调用面（`remote.<组名>`）由它按 `$mount` 的登记回落出来。 */
-  private readonly remote = inject(RemoteClient);
+  /** 组面就位的读口：注入它就把本行排到装载行之后（装配期的依赖边），不再自己收窄/抛错。 */
+  private readonly faces = inject(RemoteGroupFaces);
 
   /**
    * 数据面：`ClientWorkspaceModel` 的 `remote` 参数要一个**真实例**。
@@ -82,19 +82,12 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
   }
 
   /**
-   * `remote.<组名>` 的调用面（模型的每个命令与那条 follow 流都走它）。
+   * `workspace` 组的调用面（模型的每个命令与那条 follow 流都走它）。
    * @returns 与上游 `WorkspaceRemote` 同形的调用面。
-   * @throws Error 这一组还没 `$mount`（或方法面不完整）：装配顺序错了。
+   * @throws RemoteGroupNotReadyError 这一组还没就位（或方法面不完整）：装配顺序错了。
    */
   private face(): WorkspaceRemote {
-    const group = groupNameOf(WorkspaceEndpoint);
-    const face = remoteNamespaceOf(this.remote, group);
-    if (!isWorkspaceRemote(face)) {
-      throw new Error(
-        `remote.${group} 还没有挂载：${group} 组的客户端形态要排在本行之前（装配清单的顺序）`,
-      );
-    }
-    return face;
+    return this.faces.requireNow(WorkspaceEndpoint, workspaceRemoteOf);
   }
 
   /** 数据面；`onInit` 之前访问是装配错误，直接说清楚。 */
@@ -227,17 +220,6 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
     if (!result.ok) throw commandError("move", result.error);
     return result.value.workspace;
   }
-}
-
-/**
- * 一组的调用面是不是本包契约那一份（判据同 `WorkspaceEndpointClient`：整面都是方法）。
- * @param value - `remoteNamespaceOf` 的读数。
- * @returns 是这一面为 `true`。
- */
-function isWorkspaceRemote(value: unknown): value is WorkspaceRemote {
-  if (typeof value !== "object" || value === null) return false;
-  const methods = Object.values(value);
-  return methods.length > 0 && methods.every((method) => typeof method === "function");
 }
 
 /** 上游的失败面（`RemoteFailure`）转成人能读的错误。 */

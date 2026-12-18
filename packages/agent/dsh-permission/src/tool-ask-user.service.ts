@@ -4,23 +4,17 @@
 // `tool-ask-user`），所以不造契约。
 import * as ToolAskUserPlugin from "@deepseek-ai/dsh-tool-ask-user";
 import { AgentScoped, Tools } from "@morlay/dsh-agent/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 // 兄弟面的契约走包出口（同包自引）：`../contract/` 会把契约类在另一个子出口产物里再内联一份。
 import { UserQuestions } from "@morlay/dsh-permission/contract";
 
 @AgentScoped()
 @Injectable()
-export class ToolAskUser extends fromCordis(ToolAskUserPlugin) {
-  tools = inject(Tools);
-
-  // 上游按名字 `userQuestions` 读它（`ctx.userQuestions.ask`），deps 的键就是那个名字。
-  userQuestions = inject(UserQuestions);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      tools: this.tools,
-      userQuestions: this.userQuestions,
-    });
-  }
-}
+export class ToolAskUser extends fromCordis(ToolAskUserPlugin, {
+  deps: {
+    tools: Tools,
+    // 上游按名字 `userQuestions` 读它（`ctx.userQuestions.ask`），依赖表的键就是那个名字。
+    userQuestions: UserQuestions,
+  },
+}) {}

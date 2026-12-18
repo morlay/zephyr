@@ -13,7 +13,7 @@
 import { UserQuestionService as UserQuestionServiceUpstream } from "@deepseek-ai/dsh-user-questions";
 import { Agents } from "@morlay/dsh-agent/contract";
 import { Sessions } from "@morlay/dsh-session/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { UserQuestions } from "@morlay/dsh-permission/contract";
 
@@ -21,16 +21,7 @@ import { UserQuestions } from "@morlay/dsh-permission/contract";
 export class UserQuestionQueueDefault extends fromCordis(
   UserQuestions,
   UserQuestionServiceUpstream,
+  { deps: { sessions: Sessions, agents: Agents } },
 ) {
-  private readonly sessions = inject(Sessions);
-
-  private readonly agents = inject(Agents);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // 契约面就是 `mount` 的返回值（适配行把它作为上游实例交回来），注入方拿到的也是它。
-    await this.mount(ctx, undefined, {
-      sessions: this.sessions,
-      agents: this.agents,
-    });
-  }
+  // 契约面就是 `mount` 的返回值（适配行把它作为上游实例交回来），注入方拿到的也是它。
 }

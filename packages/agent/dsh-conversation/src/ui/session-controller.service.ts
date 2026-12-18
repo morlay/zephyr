@@ -21,8 +21,8 @@ import { CommandRunner } from "@morlay/dsh-command/contract";
 import {
   ClientConnection,
   RemoteClient,
+  RemoteGroupFaces,
   remoteNamespaceKey,
-  remoteNamespaceOf,
 } from "@morlay/zephyr-app/ui";
 import {
   SessionController,
@@ -31,7 +31,7 @@ import {
 } from "@morlay/dsh-conversation/contract";
 import { SessionEndpoint, SessionId } from "@morlay/dsh-session/endpoint";
 import { LiveSessionRemotes, type SessionFace } from "./remote-session.ts";
-import { subscribePushOf, whenNamespaceOf } from "./remote-namespace.ts";
+import { subscribePushOf } from "./remote-namespace.ts";
 import { asUpstreamContext } from "./upstream-context.ts";
 
 /**
@@ -73,15 +73,18 @@ export class SessionControllerDefault extends SessionController implements OnIni
 
   private readonly remote = inject(RemoteClient);
 
+  /** 组面就位的读口：注入它就把本行排到装载行之后（装配期的依赖边）。 */
+  private readonly faces = inject(RemoteGroupFaces);
+
   /**
    * `session` 组的调用面（`remote.session`）：一元方法与 `control` 流都走它（组名与帧形状的 home 在契约类上）。
    *
    * **不注入 `SessionEndpointClient`**：那是客户端形态（实现类），注入它等于把「谁实现的」写死在消费方。
-   * 这一面由它的 `onInit`（`$mount`）登记，装配清单里它排在本行之前（顺序就是依赖序）；读到就缓存。
+   * 这一面由装载行挂（`$mount`）；本行按组读读口（`RemoteGroupFaces`），读到就缓存。
    * @returns 调用面；这一组还没挂上时 `undefined`（最小装配 / 用替身换掉那一行）。
    */
   private sessionFaceOf(): SessionFace | undefined {
-    this.face ??= remoteNamespaceOf(this.remote, SessionEndpoint);
+    this.face ??= this.faces.faceOf(SessionEndpoint);
     return this.face;
   }
 
@@ -114,7 +117,7 @@ export class SessionControllerDefault extends SessionController implements OnIni
             throw new Error("[sessions] command-runner 未装配：commands.execute 不可用");
           return runner;
         },
-        () => this.remote,
+        (key) => this.faces.faceOf(key),
         () => this.connection,
       ),
     );
@@ -130,12 +133,11 @@ export class SessionControllerDefault extends SessionController implements OnIni
     // 本行之前。首次 `session/list` 打在「组还没挂载」上时请求根本发不出去，
     // 症状是「首次打开会话列表是空的」，而它一直被当成「还没加载」。
     //
-    // **等这一组挂上再拉**：本行的 `onInit` 是同步的，而挂载行是异步的（装配器到那一行才 `await $mount`），
-    // 微任务级的一次读取常常早于挂载。等不到就作罢（最小装配、或用替身换掉了挂载行）——与旧口径一致：
-    // 那一面永不兑现时目录停在空态，不炸装配、也不打一条会被误读成失败的告警。
+    // **等这一组挂上再拉**：读口的 `when` 等一轮挂载完成（已就位即刻兑现）；等不到就作罢
+    // （最小装配、或用替身换掉了挂载行）——那一面永不兑现时目录停在空态，不炸装配。
     const first = this.inner;
     void (async (): Promise<void> => {
-      await whenNamespaceOf(this.remote, SessionEndpoint);
+      await this.faces.when(SessionEndpoint);
       if (this.inner !== first) return;
       if (this.sessionFaceOf() === undefined) return;
       await first.refresh();

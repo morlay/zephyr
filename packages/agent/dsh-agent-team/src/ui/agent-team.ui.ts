@@ -10,7 +10,7 @@
 // `loadTypertRemote` 来。上游 `ctx.inject(['remote','remote.agentTeams'], …)` 按 cordis 服务名等这一面，
 // 装载行挂上后那一块才激活；本行不自己 `$mount`。
 import * as ClientUiAgentTeam from "@deepseek-ai/dsh-client-ui-agent-team/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/contract";
 
@@ -18,18 +18,6 @@ import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 /** 团队动作行（浏览器半）。 */
 @Injectable()
-export class AgentTeamUi extends fromCordis(ClientUiAgentTeam) {
-  private readonly remote = inject(RemoteClient);
-
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      remote: this.remote,
-      slots: this.slots,
-      locale: this.locale,
-    });
-  }
-}
+export class AgentTeamUi extends fromCordis(ClientUiAgentTeam, {
+  deps: { remote: RemoteClient, slots: Slots, locale: Locale },
+}) {}

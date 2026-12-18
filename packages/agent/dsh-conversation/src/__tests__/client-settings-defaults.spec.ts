@@ -3,8 +3,9 @@
 //
 // 为什么判据在这里而不是浏览器侧：上游两条 client 行的 `apply` 只吃 `ctx`
 // （`ui-chat/src/client/apply.ts:90`、`ui-settings-general/src/client/index.ts:85`），
-// `fromCordis` 的 `mount(ctx, config, deps)` 第二参传进去没人接；上游唯一的注入口是它自己读的
-// `ctx.configForms.get('<ns>')`，那份值来自宿主的 `settings/describe`（schema 默认 ⊕ base ⊕ 用户层）。
+// `fromCordis` 的 `mount(ctx, config)` 第二参（config）传进去没人接（交给上游的依赖走依赖表；只有运行期
+// 才拿得到的值才走 `mount` 的第三参逃生口）；上游唯一的注入口是它自己读的 `ctx.configForms.get('<ns>')`，
+// 那份值来自宿主的 `settings/describe`（schema 默认 ⊕ base ⊕ 用户层）。
 // 所以「默认值生效」这件事只能在这一层验：空 dataDir（用户什么都没写）+ 单项装配。
 //
 // 反向验证：`boot(false)` 不装那一行 —— 两个命名空间直接不在 `describe` 里，上下游行的默认值接管

@@ -20,24 +20,12 @@
 import * as PtcExecutorPlugin from "@deepseek-ai/dsh-tool-registry-ptc";
 import { AgentScoped } from "@morlay/dsh-agent";
 import { SystemPrompt, Tools } from "@morlay/dsh-agent/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { PtcRuntime } from "@morlay/dsh-ptc/contract";
 
 @AgentScoped()
 @Injectable()
-export class ToolExecutorPtc extends fromCordis(PtcExecutorPlugin) {
-  tools = inject(Tools);
-
-  systemPrompt = inject(SystemPrompt);
-
-  ptcRuntime = inject(PtcRuntime);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      tools: this.tools,
-      systemPrompt: this.systemPrompt,
-      ptcRuntime: this.ptcRuntime,
-    });
-  }
-}
+export class ToolExecutorPtc extends fromCordis(PtcExecutorPlugin, {
+  deps: { tools: Tools, systemPrompt: SystemPrompt, ptcRuntime: PtcRuntime },
+}) {}

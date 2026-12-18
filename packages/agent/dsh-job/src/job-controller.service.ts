@@ -7,19 +7,13 @@
 //
 // 上游实例挂在本包契约（`jobController`）的令牌上：消费方注入契约，不注入这一行（实现类只出现在装配清单里）。
 import { JobController as UpstreamJobController } from "@deepseek-ai/dsh-api-job-controller";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
 import { JobController, Jobs } from "@morlay/dsh-job/contract";
 
 /** `job` 命名空间的上游宿主服务（`api/job-controller`）。 */
 @Injectable()
-export class JobControllerRow extends fromCordis(JobController, UpstreamJobController) {
-  private readonly jobs = inject(Jobs);
-
-  private readonly typert = inject(Typert);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { jobs: this.jobs, typert: this.typert });
-  }
-}
+export class JobControllerRow extends fromCordis(JobController, UpstreamJobController, {
+  deps: { jobs: Jobs, typert: Typert },
+}) {}

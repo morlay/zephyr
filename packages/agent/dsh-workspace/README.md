@@ -28,7 +28,7 @@ await bootstrapClient({ providers: [...provideWorkspaceUi()] });
 
 ## 配置
 
-- **起始目录** _`AppEnv.defaultWorkingDirectory`_：「新会话的目录」只从这里读——`DefaultWorkspace` 把它登记成默认工作区，`SessionWorkspaceHost` 在请求没带 cwd 时用它；本包不读进程 cwd。
+- **起始目录** _`AppEnv.defaultWorkingDirectory`_：「新会话的目录」只从这里读——`DefaultWorkspace` 把它登记成默认工作区，`SessionWorkspaceHost.attachCreated` 在会话没带 cwd 时用它；本包不读进程 cwd。
 - **会话归组** _自动_：建会话时按 `workspaceId` / cwd 归组，派生出的子会话跟着源会话进同一组；两者挂上之后都广播 `upsert`，不推帧侧栏就把会话显示成「未分组」。
 
 ## 对外入口

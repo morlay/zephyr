@@ -20,17 +20,15 @@ interface SkillFilesystemRowConfig {
 }
 
 @Injectable()
-export class SkillFilesystem extends fromCordis(SkillFilesystemPlugin) {
-  skills = inject(Skills);
-
+export class SkillFilesystem extends fromCordis(SkillFilesystemPlugin, {
+  deps: { skills: Skills },
+}) {
   /** 部署的数据根：用户级技能落 `<dataDir>/skills`。 */
   private readonly appEnv = inject.optional(AppEnv);
 
   override async onInit(ctx: Context): Promise<void> {
     const rowConfig = (this.rowConfig ?? {}) as SkillFilesystemRowConfig;
     const dshHome = rowConfig.dshHome ?? this.appEnv?.values.dataDir;
-    await this.mount(ctx, dshHome === undefined ? undefined : { ...rowConfig, dshHome }, {
-      skills: this.skills,
-    });
+    await this.mount(ctx, dshHome === undefined ? undefined : { ...rowConfig, dshHome });
   }
 }

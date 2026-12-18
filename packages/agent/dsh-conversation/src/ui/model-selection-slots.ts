@@ -9,7 +9,7 @@
 // `commandUi` 用真的契约（`@morlay/dsh-command/ui` 的 `CommandUiClient`，实现是上游 `ui-commands` 那一行）：
 // 空面会让 `/model` 的贡献被吞掉——`/` 面板里就没有它，而且不报错。
 import * as UiModelSelectionPlugin from "@deepseek-ai/dsh-client-ui-model-selection/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-session/endpoint";
@@ -17,31 +17,17 @@ import { CommandUiClient } from "@morlay/dsh-command/contract";
 import { Locale, Slots, UiResponsiveClient } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin) {
-  private readonly sessions = inject(SessionController);
-
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly commandUi = inject(CommandUiClient);
-
-  private readonly uiResponsive = inject(UiResponsiveClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      sessions: this.sessions,
-      slots: this.slots,
-      locale: this.locale,
-      remote: this.remote,
-      // 模型选择器可以按子代理换模型（alpha.3 的 `selectModelByUser`）：组由 `@morlay/dsh-agent` 的
-      // `SubagentsEndpointClient` 挂上，这里只按同一份组名把名字交给上游。
-      // 模型目录组（上游 `ui-model-selection` 的 `catalog` 读 `remote.models.catalog()`）：
-      // 组名取自契约（`@RemoteGroup({ name: "models" })`），值同样交给 `RemoteClient` 的回落面。
-      commandUi: this.commandUi,
-      uiResponsive: this.uiResponsive,
-    });
-  }
-}
+export class ModelSelectionSlots extends fromCordis(UiModelSelectionPlugin, {
+  deps: {
+    sessions: SessionController,
+    slots: Slots,
+    locale: Locale,
+    // 模型选择器可以按子代理换模型（alpha.3 的 `selectModelByUser`）：组由 `@morlay/dsh-agent` 的
+    // `SubagentsEndpointClient` 挂上，这里只按同一份组名把名字交给上游。
+    // 模型目录组（上游 `ui-model-selection` 的 `catalog` 读 `remote.models.catalog()`）：
+    // 组名取自契约（`@RemoteGroup({ name: "models" })`），值同样交给 `RemoteClient` 的回落面。
+    remote: RemoteClient,
+    commandUi: CommandUiClient,
+    uiResponsive: UiResponsiveClient,
+  },
+}) {}

@@ -7,7 +7,7 @@
 // `loadTypertRemote`。执行面走上游自己的 SRC 标记（`typertRemote` + `@Remote` 方法表），不经过本仓的
 // 入口服务；浏览器侧的 API 面归 `ui/terminal.endpoint.client.ts` 的 `$mount`。
 import { TerminalController } from "@deepseek-ai/dsh-api-terminal-controller";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
@@ -23,8 +23,4 @@ import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
  * 都在这条链上，所以整行直装，不重写任何行为。
  */
 @Injectable()
-export class TerminalDefault extends fromCordis(TerminalEndpoint, TerminalController) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class TerminalDefault extends fromCordis(TerminalEndpoint, TerminalController) {}

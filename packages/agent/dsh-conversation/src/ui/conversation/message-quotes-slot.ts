@@ -8,28 +8,18 @@
 // 少给任何一个都不会报错而是静默不渲染——所以四件都要在 deps 里点名。
 import * as MessageQuotesPlugin from "@deepseek-ai/dsh-message-quotes/client";
 import { SessionController } from "@morlay/dsh-conversation/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 import { UiConversation } from "./conversation.token.ts";
 import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class MessageQuotesSlot extends fromCordis(MessageQuotesPlugin) {
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly sessions = inject(SessionController);
-
-  private readonly uiConversation = inject(UiConversation);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      slots: this.slots,
-      locale: this.locale,
-      sessions: this.sessions,
-      uiConversation: this.uiConversation,
-    });
-  }
-}
+export class MessageQuotesSlot extends fromCordis(MessageQuotesPlugin, {
+  deps: {
+    slots: Slots,
+    locale: Locale,
+    sessions: SessionController,
+    uiConversation: UiConversation,
+  },
+}) {}

@@ -1,7 +1,7 @@
 import SessionProjectionCacheService, {
   type Config as SessionProjectionCacheConfig,
 } from "@deepseek-ai/dsh-session-projection-cache";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { StorageDomain } from "@morlay/dsh-storage/contract";
 import { Sessions } from "@morlay/dsh-session/contract";
@@ -38,24 +38,21 @@ function isConfigLike(value: unknown): value is SessionProjectionCacheConfig {
 export class SessionProjectionCacheDefault extends fromCordis(
   SessionProjectionCache,
   SessionProjectionCacheService,
+  {
+    deps: {
+      // 上游 `SessionProjectionCache` 按 `ctx.storageDomain` 读它：契约 `StorageDomain` 就是那个面的投影。
+      storageDomain: StorageDomain,
+      sessionProjections: SessionProjections,
+      sessions: Sessions,
+    },
+  },
 ) {
-  // 上游 `SessionProjectionCache` 按 `ctx.storageDomain` 读它：契约 `StorageDomain` 就是那个面的投影。
-  storageDomain = inject(StorageDomain);
-
-  sessionProjections = inject(SessionProjections);
-
-  sessions = inject(Sessions);
-
   /** 行配置（清单条目的 `config`，`configure` 可覆盖）：基类已接住，缺省用本文件的 `DEFAULT_CONFIG`。 */
   private get rowOptions(): SessionProjectionCacheConfig {
     return rowConfigOf(this.rowConfig ?? DEFAULT_CONFIG);
   }
 
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, this.rowOptions, {
-      storageDomain: this.storageDomain,
-      sessionProjections: this.sessionProjections,
-      sessions: this.sessions,
-    });
+    await this.mount(ctx, this.rowOptions);
   }
 }

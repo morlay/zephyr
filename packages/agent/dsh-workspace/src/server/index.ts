@@ -3,6 +3,7 @@ export { provideWorkspaceServer } from "./workspace.provide.ts";
 // 宿主行的实现（同进程端口）：装配函数之外的用法（用例装配一份最小宿主、别的域拼自己的清单）从这里取，
 // 与 `session-rdb/server` 出 `SessionAgentControlDefault` 同一个口径。
 export { SessionWorkspaceHost } from "./session-workspace.host.ts";
+export { SessionWorkspaceAttach } from "./session-workspace-attach.ts";
 export { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 export {
   WorkspaceFilesPlugin,

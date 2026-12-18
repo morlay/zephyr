@@ -23,6 +23,9 @@ import { ModelController } from "@morlay/dsh-setting/contract";
 export class ModelControllerRow extends fromCordis(ModelController, UpstreamModelController) {
   /**
    * 装上游控制器，把它的两份依赖按名字交进去。
+   *
+   * 这两项走 `mount` 的第三参逃生口：**运行期才拿得到**（读行 ctx 的 store 按名取面，缺值时给会抛的占位面），
+   * 而依赖表在类声明处求值、读不到 ctx（且本包不依赖 agent 域的令牌）——表里能表达的令牌一律进表。
    * @param ctx - 行 ctx。
    */
   override async onInit(ctx: Context): Promise<void> {

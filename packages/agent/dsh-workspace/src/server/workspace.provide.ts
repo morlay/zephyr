@@ -2,6 +2,7 @@ import { provide } from "@morlay/zephyr";
 import { DefaultWorkspace } from "@morlay/dsh-workspace";
 import { DirectoryPickerNative } from "@morlay/dsh-workspace";
 import { SessionWorkspaceHost } from "./session-workspace.host.ts";
+import { SessionWorkspaceAttach } from "./session-workspace-attach.ts";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 import { WorkspaceControllerRow } from "./workspace.endpoint.ts";
 import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
@@ -36,8 +37,10 @@ export const provideWorkspaceServer = provide([
   // `WorkspaceFeed`，不读它。
   WorkspaceBroadcaster,
   WorkspaceControllerRow,
-  // 「会话落在哪个目录 / 挂到哪个 workspace」：要在 `SessionControllerHost` 之前就位。
+  // 「新会话归属到哪个 workspace」的接缝实现（归属语义 + 广播），以及它的 `session/created` 触发行：
+  // 触发行必需注入 `SessionWorkspace`（缺提供者装配期报错）。
   SessionWorkspaceHost,
+  SessionWorkspaceAttach,
   // 默认工作区 = 启动目录（幂等）。会话创建只认已注册的工作区，这一步是"至少有一个可选"的来源。
   DefaultWorkspace,
   // 文件面：「装上游」与「接 wire」是两行，`desktopFiles` 的那一行必须排在 `WorkspaceFilesDefault` 之后。

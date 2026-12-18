@@ -16,7 +16,7 @@ import { WorkspaceChanges } from "@morlay/dsh-conversation/contract";
 import { Subprocess } from "@morlay/dsh-subprocess/contract";
 import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
 import { Connection } from "@morlay/zephyr-app";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 /**
@@ -25,15 +25,9 @@ import { fromCordis } from "@morlay/zephyr/compat";
  * 上游 `inject = ['subprocess', 'fs']`：两个都由装配面交进去。
  */
 @Injectable()
-export class WorkspaceChangesDefault extends fromCordis(WorkspaceChanges, WorkspaceChangesPlugin) {
-  private readonly subprocess = inject(Subprocess);
-
-  private readonly fs = inject(Fs);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { subprocess: this.subprocess, fs: this.fs });
-  }
-}
+export class WorkspaceChangesDefault extends fromCordis(WorkspaceChanges, WorkspaceChangesPlugin, {
+  deps: { subprocess: Subprocess, fs: Fs },
+}) {}
 
 /**
  * 交付物路由那一行：注册 `/api/present.host` / `/api/present.open` / `/api/changes.open` /
@@ -42,34 +36,18 @@ export class WorkspaceChangesDefault extends fromCordis(WorkspaceChanges, Worksp
  * 上游 `inject` 七件全由装配面交进去——任何一个缺席，路由注册时读到的就是 `undefined`。
  */
 @Injectable()
-export class DeliverablesHostDefault extends fromCordis(DeliverablesHostPlugin) {
-  private readonly connection = inject(Connection);
-
-  private readonly sessionQuery = inject(SessionQuery);
-
-  private readonly sessionController = inject(SessionController);
-
-  // 这里要的是**上游服务面**（`WorkspaceFiles` 的读/列/观察）：注入契约令牌，由沙箱那行的适配行
-  // 实现（`WorkspaceFilesDefault`）。wire 那一侧的契约类是 `WorkspaceFilesEndpoint`
-  // （`@morlay/dsh-workspace/endpoint`），与本行无关。
-  private readonly workspaceFiles = inject(WorkspaceFiles);
-
-  private readonly fs = inject(Fs);
-
-  private readonly sandboxPolicy = inject(SandboxPolicy);
-
-  /** 同文件另一行发布的契约：注入契约令牌，不注入它自己的实现类。 */
-  private readonly workspaceChanges = inject(WorkspaceChanges);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      connection: this.connection,
-      sessionQuery: this.sessionQuery,
-      sessionController: this.sessionController,
-      workspaceFiles: this.workspaceFiles,
-      fs: this.fs,
-      sandboxPolicy: this.sandboxPolicy,
-      workspaceChanges: this.workspaceChanges,
-    });
-  }
-}
+export class DeliverablesHostDefault extends fromCordis(DeliverablesHostPlugin, {
+  deps: {
+    connection: Connection,
+    sessionQuery: SessionQuery,
+    sessionController: SessionController,
+    // 这里要的是**上游服务面**（`WorkspaceFiles` 的读/列/观察）：注入契约令牌，由沙箱那行的适配行
+    // 实现（`WorkspaceFilesDefault`）。wire 那一侧的契约类是 `WorkspaceFilesEndpoint`
+    // （`@morlay/dsh-workspace/endpoint`），与本行无关。
+    workspaceFiles: WorkspaceFiles,
+    fs: Fs,
+    sandboxPolicy: SandboxPolicy,
+    // 同文件另一行发布的契约：注入契约令牌，不注入它自己的实现类。
+    workspaceChanges: WorkspaceChanges,
+  },
+}) {}

@@ -7,7 +7,7 @@
 // `@Remote('candidates') remoteExportCandidates(agent, query, signal)`（同文件 `:281`）。
 // 本行只做两件事：把 `SessionQuery` 交给它的 `mount`；把「wire 上的 `SessionId` → `Agent`」解析好再转发。
 import { SessionReferenceResolver } from "@deepseek-ai/dsh-session-reference";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionQuery } from "@morlay/dsh-session/contract";
 /** 上游 `SessionReferenceResolver` 里本行要转发的成员（形状直接取上游）。 */
@@ -42,15 +42,11 @@ abstract class SessionReferenceDefaultContract {}
 export class SessionReferenceDefault extends fromCordis(
   SessionReferenceDefaultContract,
   SessionReferenceResolver,
+  { deps: { sessionQuery: SessionQuery } },
 ) {
-  private readonly sessionQuery = inject(SessionQuery);
   override async onInit(ctx: Context): Promise<void> {
     // 配置走 `mount` 的第二个参数：上游 `Config` 在 `mount` 里按 schema 归一化（`maxReferenceBytes` 必填）。
-    const resolver = await this.mount(
-      ctx,
-      { maxReferenceBytes: MAX_REFERENCE_BYTES },
-      { sessionQuery: this.sessionQuery },
-    );
+    const resolver = await this.mount(ctx, { maxReferenceBytes: MAX_REFERENCE_BYTES });
     if (resolver === undefined || !isSessionReferenceFace(resolver)) {
       throw new Error("sessionReferenceResolver: 上游实例缺少 remoteExportCandidates");
     }

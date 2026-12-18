@@ -10,7 +10,7 @@
 // 所以按 `fromCordis` 的 **Service 分支**接（与 `WebTerminalsDefault` 用根 ctx 建 `ClientTerminals` 同一落点）：
 // 服务由根 fiber 拥有，兄弟行与更深的 fiber 都读得到；契约面（`FileUploadClient`）就是那个实例。
 import { FileUploadRuntime as UpstreamFileUploadRuntime } from "@deepseek-ai/dsh-client-file-upload/src/client/runtime.ts";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
 // 附件的行住在 upload 域（上游 `file-upload` 归这里）；契约的消费方是会话界面的输入区，
@@ -18,11 +18,8 @@ import { RemoteClient } from "@morlay/zephyr-app/ui";
 import { FileUploadClient } from "@morlay/dsh-upload/contract";
 
 @Injectable()
-export class FileUploadRuntime extends fromCordis(FileUploadClient, UpstreamFileUploadRuntime) {
-  private readonly remote = inject(RemoteClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // 上游构造里读 `ctx.remote`（字节上传走它）：按 deps 交进去。
-    await this.mount(ctx, undefined, { remote: this.remote });
-  }
+export class FileUploadRuntime extends fromCordis(FileUploadClient, UpstreamFileUploadRuntime, {
+  deps: { remote: RemoteClient },
+}) {
+  // 上游构造里读 `ctx.remote`（字节上传走它）：按 deps 交进去。
 }

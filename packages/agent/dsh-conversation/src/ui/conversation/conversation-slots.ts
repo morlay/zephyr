@@ -6,8 +6,8 @@
 // `fileUpload` 是 upload 域的运行时（`@morlay/dsh-upload/ui` 的契约）：上游的
 // `ConversationController` 靠它把粘贴/拖入的图片暂存到宿主（`uploadImage`）。
 import * as UiConversationPlugin from "@deepseek-ai/dsh-client-ui-conversation/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
-import { fromCordis } from "@morlay/zephyr/compat";
+import { Injectable, type Context } from "@morlay/zephyr";
+import { derivedDep, fromCordis } from "@morlay/zephyr/compat";
 import { fixedSyncedConfig } from "@morlay/zephyr-app/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { UiSession } from "../ui-session.token.ts";
@@ -23,23 +23,21 @@ export class ConversationSlots extends fromCordis(
   // 在行 ctx 的分层下建出会话控制器，控制器实例由它自己的 fiber 管，不需要我们再立一个令牌。
   UiConversation,
   UiConversationPlugin,
+  {
+    // 上游名 → 声明：派生字段名就是上游名，`mount` 从派生字段算 deps。
+    deps: {
+      slots: Slots,
+      sessions: SessionController,
+      fileUpload: FileUploadClient,
+      uiSession: UiSession,
+      // 值变换（`reportedUiWorkspace` 包一层会拒绝的转发）：字段留 `uiWorkspace` 面，交出去的是包过的值。
+      uiWorkspace: derivedDep(UiWorkspace, reportedUiWorkspace),
+      locale: Locale,
+      configForms: ConfigForms,
+      uiResponsive: UiResponsiveClient,
+    },
+  },
 ) {
-  private readonly slots = inject(Slots);
-
-  private readonly sessions = inject(SessionController);
-
-  private readonly uiSession = inject(UiSession);
-
-  private readonly uiWorkspace = inject(UiWorkspace);
-
-  private readonly locale = inject(Locale);
-
-  private readonly configForms = inject(ConfigForms);
-
-  private readonly fileUpload = inject(FileUploadClient);
-
-  private readonly uiResponsive = inject(UiResponsiveClient);
-
   /**
    * 装上游 `apply`，然后**当场验控制器**。
    *
@@ -50,16 +48,7 @@ export class ConversationSlots extends fromCordis(
    */
   override async onInit(ctx: Context): Promise<void> {
     // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`busyEnter` / `maxConcurrentFileUploads`）。
-    await this.mount(ctx, fixedSyncedConfig(["busyEnter", "maxConcurrentFileUploads"]), {
-      slots: this.slots,
-      sessions: this.sessions,
-      fileUpload: this.fileUpload,
-      uiSession: this.uiSession,
-      uiWorkspace: reportedUiWorkspace(this.uiWorkspace),
-      locale: this.locale,
-      configForms: this.configForms,
-      uiResponsive: this.uiResponsive,
-    });
+    await this.mount(ctx, fixedSyncedConfig(["busyEnter", "maxConcurrentFileUploads"]));
     // 装配期判据：这个名字上必须是上游控制器（判据见 `conversationControllerOf`）。
     conversationControllerOf(ctx);
   }

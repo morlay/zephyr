@@ -23,7 +23,7 @@
 - **目录选择的两半**：宿主侧是 `src/server/directory-picker.endpoint.ts`（`directoryPicker/*`，转发到上游 `DirectoryPickerBackend`）；界面那三处保护（稳定的 `pick` 引用、`pending` 单飞、取消后 300ms 去抖）在 `dsh-conversation` 的 `src/ui/shell/directory-picker-native-slots.ts`。
 - **失败也是裸值协议**：`directoryPicker/pick` 成功回裸路径、取消回裸 `null`；native 不服务的动词（如 `directoryPicker/list`）**抛**带 `code` 的结构化错误 `directory-picker/unavailable`，不是 `{ ok: false }`。
 - **准入不在本包**：`workspace/*` 的调用准入由装配面装的上游 remote-access 插件判定（`provideRemoteAccess()`，实现在 `packages/zephyr/zephyr-app/src/remote-access.service.ts`）；`WorkspaceControllerRow` 不接触它，也没有 `{ allows: true }` 这类常量。
-- **工作区与会话的绑定**：`src/server/session-workspace.host.ts` 的 `attach` 调上游 `attachSession`（按会话 header 的 cwd 校验归属），成功后广播 `upsert`；同一行的 `attachDerived(child, source)` 先找源会话所在的工作区（找不到退到子会话自己已挂上的那一个），再对子会话调一次 `attachSession`（已 accounted 时上游不写、不 bump `updatedAt`）并广播 `upsert`。上游 `session/fork` 会 attach 子会话但不推帧，这条动作补的就是那一帧；源与子都不在任何工作区时是空操作。
+- **工作区与会话的绑定**：上游 `session/created`（`session/create` 与 `session/fork` 都发）由 `src/server/session-workspace-attach.ts` 的 `SessionWorkspaceAttach` 行接线到 `SessionWorkspace.attachCreated`（`src/server/session-workspace.host.ts`）：`registry.resolveByPath(cwd)` 找**已注册**工作区（不按 cwd 懒创建；目录不可解析或未注册是空操作）→ `attachSession`（按会话 header 的 cwd 校验归属；已 accounted 时上游不写、不 bump `updatedAt`）→ 广播 `upsert`。`subagent` 的会话不归属；`fork` 的子会话 cwd 继承源会话，所以落源会话那一组。归属失败在触发行 `logger.warn` 记录、不 veto 建会话。
 - **品牌铸造在契约面**：`@morlay/dsh-workspace/contract` 以**值**导出 `WorkspaceId` 工厂（本地一行纯 cast）。上游把工厂放在**宿主包根**上（`types` 子路径的文件头写明「Types only」），按值转出会给契约面收一条到宿主根的运行期边；扩展层只能用 contract / testing / endpoint 三个面。品牌铸造没有领域逻辑（`@deepseek-ai/dsh-brand` 的约定：独立副本产出的值可互换），所以复制那一行 cast，类型仍来自上游 `types`。
 - **契约与守卫的落点**：`WorkspaceController` 的契约在 `src/contract/workspace-controller.contract.ts`，wire 在 `src/endpoint/workspace.endpoint.ts`，`ui/` 只放客户端形态与组件；`src/contract/*` 的 `AssertCoveredStrict` / `AssertTrue` 从 `@morlay/zephyr-app/client` 取（纯类型），不从包根取（包根是宿主面）；DSL 一律从 `@morlay/zephyr` 包根取，`fromCordis` / `kFace` 走 `@morlay/zephyr/compat`。
 
@@ -34,7 +34,8 @@ flowchart LR
   subgraph 宿主半
     WCR["WorkspaceControllerRow<br/>workspace/* wire"]
     BC["WorkspaceBroadcaster<br/>活跃 follow 流"]
-    SWH["SessionWorkspaceHost<br/>attach · attachDerived"]
+    SWA["SessionWorkspaceAttach<br/>session/created"]
+    SWH["SessionWorkspaceHost<br/>attachCreated"]
     DPH["DirectoryPickerHost<br/>directoryPicker/*"]
   end
   subgraph 浏览器半
@@ -47,6 +48,7 @@ flowchart LR
   WCR --> CMD
   CMD --> REG
   WCR --> BC
+  SWA --> SWH
   SWH --> REG
   SWH --> BC
   DPH --> DPB
@@ -57,7 +59,8 @@ flowchart LR
 - **宿主行 `WorkspaceControllerRow`**：拥有 `workspace/*` 的 wire 注册、命令结果 → 增量帧的换算、`initializeDefault` 的语义；不拥有工作区状态机（在 `WorkspaceRegistry`）、会话内容、界面。
 - **`WorkspaceBroadcaster`**：拥有活跃 follow 流的登记与帧派发；不拥有帧的业务含义（由命令方给）。包内两个消费者，没有契约。
 - **客户端 `WorkspaceControllerDefault`**：拥有接流、把帧交给 `ClientWorkspaceModel`、把命令转过去；不拥有状态合并与快照缓存。
-- **`SessionWorkspaceHost`**：拥有会话↔工作区的绑定（`resolve` / `attach` / `attachDerived`）；不拥有会话创建、header 组装、工作区列表。
+- **`SessionWorkspaceHost`**：拥有新会话的归属（`attachCreated`：按 cwd 找已注册工作区、`attachSession`、广播 `upsert`）；不拥有会话创建、触发时机、header 组装、工作区列表。
+- **`SessionWorkspaceAttach`**：拥有 `session/created` 的接线（触发点、`subagent` 跳过、失败记录）；不拥有归属规则（在 `SessionWorkspaceHost`）与建会话。必需注入 `SessionWorkspace`（缺提供者装配期报错）。
 - **`DirectoryPickerHost`**：拥有 `directoryPicker/*` 端点与到上游 `DirectoryPickerBackend` 的转发、失败用带 `code` 的结构化错误；不拥有对话框与界面两行。
 
 **接口**：宿主侧对外只有 wire（组名 `workspace` + 方法名 + `RemoteResult`）；客户端对外只有两条——`$mount` 该组、`whenNamespace("workspace")` 之后再开 `follow`。装配面拿到的是 `provideWorkspaceUi()` 一份清单，顺序是客户端形态在控制器之前（控制器 `inject` 它）。
@@ -83,9 +86,9 @@ sequenceDiagram
   H-->>C: upsert / remove / order / archived / pinned
 ```
 
-- **派生路径**：`session/fork` 之后由 `@morlay/dsh-conversation` 的端点适配层调 `attachDerived` → 子会话进源会话那一组 → 活跃 `follow` 流收到 `upsert`；不推帧时侧栏显示成「未分组」。
+- **派生路径**：`session/fork` 建的子会话（`session/created`，cwd 继承源会话）经同一条触发行归属到源会话那一组 → 活跃 `follow` 流收到 `upsert`；不推帧时侧栏显示成「未分组」。
 - **取消**：客户端 abort 自己的 `AbortController`（行 dispose 时），宿主侧 `follow` 随 signal 收尾；取消不发终帧。
-- **失败**：会话归属失败（`attach` 抛）只留痕不抛，见[建会话时 workspace 挂载失败不回滚 agent](../../../dsh-conversation/.agents/debts/20261030-建会话时-workspace-挂载失败不回滚-agent.md)。
+- **失败**：会话归属失败（`attachCreated` 抛）由触发行 `logger.warn` 记录、不抛（`session/created` 的同步抛会 veto 创建），见[建会话时 workspace 挂载失败不回滚 agent](../../../dsh-conversation/.agents/debts/20261030-建会话时-workspace-挂载失败不回滚-agent.md)。
 - **顺序**：控制器依赖客户端形态先装（`$mount` 完成之后 `whenNamespace` 才有名字可等）。
 
 ## 五、验收判据
@@ -93,8 +96,8 @@ sequenceDiagram
 1. `follow` 首帧是 registry 的 baseline，取消即收尾：`src/__tests__/workspace-host.spec.ts`「`workspace/follow` 的首帧是 registry 的 baseline」「取消信号让 follow 结束」。
 2. 命令落 registry，且活跃流收到增量：同文件「`workspace/create` 落到 registry 上并回 `WorkspaceValue`」「create 之后，活跃的 follow 流收到 upsert 帧」。
 3. 客户端把 baseline 与增量合进 store、把命令转成 `RemoteResult`：`src/ui/__tests__/workspaces-store.spec.dom.ts`「follow 的首帧 baseline 写进 store」「增量帧（upsert）合并进 store」「create 走 `remote.workspace.create`」。
-4. 会话按 `workspaceId` 或 `cwd` 归属，两者同给要拒绝：`src/__tests__/session-workspace.spec.ts`「`workspaceId`：cwd 取 workspace 的路径」「`workspaceId` 与 cwd 同时给：拒绝（与上游同序）」。
-5. 派生出的子会话进源会话那一组并广播，源不分组时空操作：同文件「`attachDerived`：子会话挂到源会话那一组，并广播 upsert」「源会话本来就不分组时是空操作」。
+4. `SessionWorkspace.attachCreated` 按 cwd 归属到已注册工作区并广播，未注册 / 缺 cwd 是空操作，attach 失败抛给调用方：`src/__tests__/session-workspace.spec.ts`「`attachCreated`：cwd 解析到已注册的工作区，attach 落到 attachSession 并广播 upsert」「`attachCreated`：cwd 不是已注册的工作区是空操作（不 attach、不广播）」「`attachCreated`：cwd 缺且没有 AppEnv 起点目录时是空操作」「`attachCreated`：attach 抛错时把失败抛给调用方」。
+5. `session/created` 触发行：新会话与派生子会话归属同一组并广播，`subagent` 不归属，失败不 veto 建会话，缺 `SessionWorkspace` 提供者装配期报错：同文件「新会话按 cwd 归属到已注册工作区并广播 upsert」「派生的子会话（同 cwd）跟着归属同一组并广播」「subagent 会话不归属工作区（不进侧栏分组、不广播）」「归属失败不 veto 创建（emit 不抛、不广播），失败交给行记录」「缺 SessionWorkspace 提供者时装配期报错（必需注入）」。
 6. `directoryPicker/pick` 转发到 native capability，取消也是成功，非 native 动词抛结构化错误：`src/__tests__/directory-picker-host.spec.ts`（三条用例）。
 7. `src/ui` 不从框架宿主包根取东西（含纯类型）：`grep -rn 'from "@morlay/zephyr-app"' packages/agent/dsh-workspace/src/ui | grep -v __tests__` 零命中，且 `just custom build` 绿。
 

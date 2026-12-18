@@ -1,41 +1,9 @@
 // 设置面板的一行（上游 `ui-settings` / `ui-settings-general` / `ui-settings-models`）。
 import * as UiSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-general/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
 import { ConfigForms, Locale, ShortcutsClient, Slots } from "@morlay/zephyr-ui/contract";
-
-@Injectable()
-export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin) {
-  private readonly slots = inject(Slots);
-
-  private readonly locale = inject(Locale);
-
-  private readonly connection = inject(ClientConnection);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly configForms = inject(ConfigForms);
-
-  private readonly shortcuts = inject(ShortcutsClient);
-
-  private readonly remoteAccess = inject(RemoteAccessClient);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // settings 组的挂载点是 SettingsHost（它提供 configForms，本行注入所以排在它之后）。
-    // 每行各挂一份的代价是同一份 descriptor 登记多次：上游 registry 按 package 查重，换个 remote 实现就撞。
-    await this.mount(ctx, undefined, {
-      slots: this.slots,
-      locale: this.locale,
-      connection: this.connection,
-      remote: this.remote,
-      configForms: this.configForms,
-      shortcuts: this.shortcuts,
-      modules: MODULES_PLACEHOLDER,
-      remoteAccess: this.remoteAccess,
-    });
-  }
-}
 
 /**
  * `ctx.modules` 的占位面。
@@ -54,3 +22,21 @@ const MODULES_PLACEHOLDER = {
     },
   },
 };
+
+@Injectable()
+export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin, {
+  // 上游名 → 令牌：`modules` 不是令牌，表里的非令牌值原样交出（本仓没有上游的模块表）。
+  deps: {
+    slots: Slots,
+    locale: Locale,
+    connection: ClientConnection,
+    remote: RemoteClient,
+    configForms: ConfigForms,
+    shortcuts: ShortcutsClient,
+    modules: MODULES_PLACEHOLDER,
+    remoteAccess: RemoteAccessClient,
+  },
+}) {
+  // settings 组的挂载点是 SettingsHost（它提供 configForms，本行注入所以排在它之后）。
+  // 每行各挂一份的代价是同一份 descriptor 登记多次：上游 registry 按 package 查重，换个 remote 实现就撞。
+}

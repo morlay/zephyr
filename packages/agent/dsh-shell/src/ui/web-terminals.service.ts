@@ -9,7 +9,8 @@ import type { TerminalRemote } from "@deepseek-ai/dsh-api-terminal-controller/cl
 import { ClientTerminals } from "@deepseek-ai/dsh-api-terminal-controller/client";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 import { WebTerminalsClient } from "@morlay/dsh-shell/contract";
-import { RemoteClient, remoteNamespaceOf } from "@morlay/zephyr-app/ui";
+import { RemoteClient, requireGroupFace } from "@morlay/zephyr-app/ui";
+import { TerminalEndpoint } from "@morlay/dsh-shell/endpoint";
 
 /**
  * 判一个值是不是上游 `terminal` 的客户端面（整面是方法）。
@@ -20,6 +21,15 @@ function isTerminalRemote(value: unknown): value is TerminalRemote {
   if (typeof value !== "object" || value === null) return false;
   const methods = Object.values(value);
   return methods.length > 0 && methods.every((method) => typeof method === "function");
+}
+
+/**
+ * 读口的窄化：整面都是方法才算上游 `TerminalRemote`。
+ * @param face - 读口给的方法表。
+ * @returns 窄化后的面；面不完整 `undefined`。
+ */
+function terminalRemoteOf(face: Record<string, unknown>): TerminalRemote | undefined {
+  return isTerminalRemote(face) ? face : undefined;
 }
 
 /**
@@ -40,13 +50,8 @@ export class WebTerminalsDefault extends WebTerminalsClient implements OnInit {
    * @throws 那一面还没挂上。
    */
   private faceOf(): TerminalRemote {
-    const face = remoteNamespaceOf(this.remote, "terminal");
-    if (!isTerminalRemote(face)) {
-      throw new Error(
-        "terminal 那组 remote 没挂上：提供 TerminalEndpointClient（它的 onInit 负责挂载）",
-      );
-    }
-    return face;
+    // 读口统一「组面就位」与窄化：未就位 / 面不完整抛 `RemoteGroupNotReadyError`（带 `remote.terminal`）。
+    return requireGroupFace(this.remote, TerminalEndpoint, terminalRemoteOf);
   }
 
   /** `onInit` 里建出来的 `webTerminals`（上游按这个名字读它，见 `SidebarTerminalSlots` 的 deps）。 */

@@ -1,5 +1,5 @@
 import { CommandRuntime } from "@deepseek-ai/dsh-commands";
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Commands } from "@morlay/dsh-command/contract";
 
@@ -14,8 +14,4 @@ import { Commands } from "@morlay/dsh-command/contract";
  * 所以不需要"别名契约"：一个实现兑现一个契约，另一个名字走上游自己的注册通道。
  */
 @Injectable()
-export class CommandRegistryDefault extends fromCordis(Commands, CommandRuntime) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class CommandRegistryDefault extends fromCordis(Commands, CommandRuntime) {}

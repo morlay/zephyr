@@ -3,25 +3,10 @@ import { Sessions } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { Tools } from "@morlay/dsh-agent/contract";
 import * as SessionCheckpointPolicyPlugin from "@deepseek-ai/dsh-session-checkpoint-policy";
-import { Injectable, inject, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 
 @Injectable()
-export class SessionCheckpointPolicy extends fromCordis(SessionCheckpointPolicyPlugin) {
-  llm = inject(Llm);
-
-  sessionPersistence = inject(SessionPersistence);
-
-  sessions = inject(Sessions);
-
-  tools = inject(Tools);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, {
-      llm: this.llm,
-      sessionPersistence: this.sessionPersistence,
-      sessions: this.sessions,
-      tools: this.tools,
-    });
-  }
-}
+export class SessionCheckpointPolicy extends fromCordis(SessionCheckpointPolicyPlugin, {
+  deps: { llm: Llm, sessionPersistence: SessionPersistence, sessions: Sessions, tools: Tools },
+}) {}

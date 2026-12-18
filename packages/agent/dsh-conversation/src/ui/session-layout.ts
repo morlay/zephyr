@@ -1,6 +1,6 @@
 // 会话域的行：`ui-session`（会话选中/状态/绑定的对外面 `ctx.uiSession`）。
 import * as UiSessionPlugin from "@deepseek-ai/dsh-client-ui-session/client";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { RemoteAccessClient, RemoteClient } from "@morlay/zephyr-app/ui";
@@ -9,15 +9,14 @@ import { errorMessageOf } from "./error-message.ts";
 import { Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class SessionLayout extends fromCordis(UiSession, UiSessionPlugin) {
-  private readonly sessions = inject(SessionController);
-
-  private readonly remoteAccess = inject(RemoteAccessClient);
-
-  private readonly slots = inject(Slots);
-
-  private readonly remote = inject(RemoteClient);
-
+export class SessionLayout extends fromCordis(UiSession, UiSessionPlugin, {
+  deps: {
+    remoteAccess: RemoteAccessClient,
+    sessions: SessionController,
+    slots: Slots,
+    remote: RemoteClient,
+  },
+}) {
   override async onInit(ctx: Context): Promise<void> {
     // 上游 `apply` 读 `ctx.sessions` / `ctx.remoteAccess` / `ctx.slots`（+ `inject` 声明的 `remote`）：
     // 全部按 deps 交进去（`fromCordis` 的读面替换）。
@@ -32,12 +31,7 @@ export class SessionLayout extends fromCordis(UiSession, UiSessionPlugin) {
       // 「不交 deps 是为了让子服务拿到真 ctx」这条旧理由不成立：`mount` 内部本来就用 `withDeps` 包了
       // `upstreamCtx`（真 ctx），交 deps 只替换**按名字读**的那一层。同目录的 `SessionStatusSlots`
       // 早就把 `remote` / `sessions` / `remoteAccess` 显式交了，工作正常。
-      await this.mount(ctx, undefined, {
-        remoteAccess: this.remoteAccess,
-        sessions: this.sessions,
-        slots: this.slots,
-        remote: this.remote,
-      });
+      await this.mount(ctx);
     } catch (error) {
       // 带阶段的错误：不然上游 `apply` 里的失败会被错误边界吞成空白页。
       throw new Error(`SessionLayout.mount 失败：${errorMessageOf(error)}`, { cause: error });

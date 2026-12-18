@@ -6,35 +6,27 @@
 //
 // **放在输入区这一组**：它 `static inject` 的头一项就是 `inputTriggers`，与 `InputTriggerSlot` 同源；
 // 排在它后面（`InputTriggers` 的令牌由那一行提供）。
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+//
+// 依赖表给在基类工厂上（`commandUiRow({ deps })`）：上游插件与 `fromCordis` 留在 command 域，
+// 本行只声明自己这几项会话侧/框架的端口。
+import { Injectable } from "@morlay/zephyr";
 import { RemoteClient } from "@morlay/zephyr-app/ui";
-// 上游 ui-commands 的适配基类在 command 域（那边 owning）：本行只补会话侧的注入。
-import { CommandUiRow } from "@morlay/dsh-command/ui";
+import { commandUiRow } from "@morlay/dsh-command/ui";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import { InputTriggers } from "./input.token.ts";
 import { Locale, Slots } from "@morlay/zephyr-ui/contract";
 
 @Injectable()
-export class CommandUiSlot extends CommandUiRow {
-  private readonly inputTriggers = inject(InputTriggers);
-
-  private readonly sessions = inject(SessionController);
-
-  private readonly remote = inject(RemoteClient);
-
-  private readonly locale = inject(Locale);
-
-  private readonly slots = inject(Slots);
-
-  override async onInit(ctx: Context): Promise<void> {
-    // 上游按 cordis 服务名读这几项（`ctx.locale` / `ctx.slots` / `ctx.get('inputTriggers')` /
-    // `ctx.remote` / `ctx.remote.commands`）：按名字替换交给 `deps`，不走 cordis 的 inject 检查。
-    await this.mount(ctx, undefined, {
-      inputTriggers: this.inputTriggers,
-      sessions: this.sessions,
-      remote: this.remote,
-      locale: this.locale,
-      slots: this.slots,
-    });
-  }
+export class CommandUiSlot extends commandUiRow({
+  // 上游名 → 令牌：派生字段名就是上游名，`mount` 从派生字段算 deps。
+  deps: {
+    inputTriggers: InputTriggers,
+    sessions: SessionController,
+    remote: RemoteClient,
+    locale: Locale,
+    slots: Slots,
+  },
+}) {
+  // 上游按 cordis 服务名读这几项（`ctx.locale` / `ctx.slots` / `ctx.get('inputTriggers')` /
+  // `ctx.remote` / `ctx.remote.commands`）：依赖表按上游名把它交给上游，不走 cordis 的 inject 检查。
 }

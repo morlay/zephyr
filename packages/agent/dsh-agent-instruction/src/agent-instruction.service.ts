@@ -24,11 +24,9 @@ interface AgentInstructionConfig {
 }
 
 @Injectable()
-export class AgentInstruction extends fromCordis(AgentInstructionsPlugin) {
-  agents = inject(Agents);
-
-  workingDirectory = inject(WorkingDirectory);
-
+export class AgentInstruction extends fromCordis(AgentInstructionsPlugin, {
+  deps: { agents: Agents, workingDirectory: WorkingDirectory },
+}) {
   /** 部署的数据根：用户级指令从 `<dataDir>` 下的候选文件读。 */
   private readonly appEnv = inject.optional(AppEnv);
 
@@ -39,9 +37,6 @@ export class AgentInstruction extends fromCordis(AgentInstructionsPlugin) {
       maxBytes: rowConfig.maxBytes ?? MAX_BYTES,
       ...(dshHome === undefined ? {} : { dshHome }),
     };
-    await this.mount(ctx, config, {
-      agents: this.agents,
-      workingDirectory: this.workingDirectory,
-    });
+    await this.mount(ctx, config);
   }
 }

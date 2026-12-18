@@ -4,7 +4,7 @@
 // workspace 行是两个独立作用域——cordis 事件不跨兄弟作用域传播，feed 收不到写事件，follow 流只会有 baseline
 // （页面表现：建了工作区，列表不出现）。命令本来就知道自己改了什么，这里把结果折成帧广播出去。
 //
-// 另一个入口是「会话挂到工作区」（`SessionWorkspaceHost.attach`）：它不走 workspace 命令，
+// 另一个入口是「新会话归属到工作区」（`SessionWorkspaceHost.attachCreated`）：它不走 workspace 命令，
 // 所以由它调 `broadcastUpsert`。
 import { workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
 import type {

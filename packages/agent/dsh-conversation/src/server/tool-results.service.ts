@@ -13,7 +13,7 @@
 import SessionToolResults from "@deepseek-ai/dsh-client-ui-trajectory";
 import type { SessionToolResultValue } from "@deepseek-ai/dsh-client-ui-trajectory";
 import { Sessions } from "@morlay/dsh-session/contract";
-import { inject, Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Typert } from "@morlay/zephyr-app";
 
@@ -48,14 +48,8 @@ export abstract class SessionToolResultsContract {
  * （它挂上来的那一面），wire 端点行因此直接调 `watch`。
  */
 @Injectable()
-export class ToolResultsDefault extends fromCordis(SessionToolResultsContract, SessionToolResults) {
-  private readonly sessions = inject(Sessions);
-
-  private readonly typert = inject(Typert);
-
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, undefined, { sessions: this.sessions, typert: this.typert });
-  }
-}
+export class ToolResultsDefault extends fromCordis(SessionToolResultsContract, SessionToolResults, {
+  deps: { sessions: Sessions, typert: Typert },
+}) {}
 
 export type { SessionToolResultValue };

@@ -1,6 +1,6 @@
 import { WebRuntime } from "@deepseek-ai/dsh-web";
 export { WebRuntime };
-import { Injectable, type Context } from "@morlay/zephyr";
+import { Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { Web } from "@morlay/dsh-web-access/contract";
 
@@ -19,8 +19,4 @@ export type {
 } from "@deepseek-ai/dsh-web";
 
 @Injectable()
-export class WebDefault extends fromCordis(Web, WebRuntime) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class WebDefault extends fromCordis(Web, WebRuntime) {}

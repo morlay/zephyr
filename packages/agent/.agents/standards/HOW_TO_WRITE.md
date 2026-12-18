@@ -3,13 +3,15 @@
 通用部分（接缝、分层、包出口、命名）在[根规范](../../../../.agents/standards/HOW_TO_WRITE.md)与
 [浏览器半怎么写](../../../../.agents/standards/UI_MODULE.md)；这里只写 `packages/agent/*` 特有的约束。
 
-## 装一条上游行：`deps` 必须按上游**代码**核，不按 `static inject`
+## 装一条上游行：依赖表必须按上游**代码**核，不按 `static inject`
 
-`mount(ctx, config, deps)` 的 `deps` 键是**上游服务名**（`sessions` / `sessionQuery` / `connection` …），不给容器起别名。上游普遍会读没写进 `static inject` 的服务——`ctx.connection.fetch`、`ctx.invocation` 这类——**这类必须在 `deps` 里显式给**。
+`fromCordis(契约, 上游插件, { deps })`（无契约形态 `fromCordis(上游插件, { deps })`）的依赖表声明交给上游的依赖：键是**上游服务名**（`sessions` / `sessionQuery` / `connection` …；带点的上游名照字面写，如 `"uiSession.sessionStatus": UiSessionStatus`），值是该服务的本地令牌（可选依赖写 `inject.optional(…)`，值变换 / 取属性写 `derivedDep(令牌, 取法)`——字段留面、交出去的是算出来的值，非令牌值原样交出）；派生字段名就是上游名，`mount(ctx, config)` 不收手写字面键 deps。`mount` 的第三参是**逃生口**：只给依赖表表达不了的**运行期值**（从行 ctx 按名取的面 / 控制器——依赖表在类声明处求值、读不到 ctx，如 `sidechat.provide.ts` 的 `conversation`、`model-controller.service.ts` 的 `faceNamed(ctx, …)`），那一行的注释写明为什么表表达不了。不给容器起别名。上游普遍会读没写进 `static inject` 的服务——`ctx.connection.fetch`、`ctx.invocation` 这类——**这类必须在依赖表里显式给**。
 
-漏给不会在装配期失败：上游第一次读它时报 `Cannot read properties of undefined (reading 'fetch')`，失败点离装配点很远，还会被业务层包成另一个错误。装一条新行时按上游的**实现**核一遍 `deps`，不只信 `static inject`。
+`static inject` 声明过的名字漏给由 `fromCordis` 的装配期预检报错；没声明过的不会——上游第一次读它时报 `Cannot read properties of undefined (reading 'fetch')`，失败点离装配点很远，还会被业务层包成另一个错误。装一条新行时按上游的**实现**核一遍依赖表，不只信 `static inject`。
 
-实例与写法：`packages/agent/dsh-conversation/src/server/api-session.provide.ts` 的 `depConnection`（注释写明上游在哪读它）。
+实例与写法：`packages/agent/dsh-conversation/src/server/api-session.provide.ts` 的 `connection` 一格（注释写明上游在哪读它）。
+
+**不写 `onInit`**：`fromCordis` 基类默认 `onInit(ctx)` 就是 `await this.mount(ctx)`（config 缺省 `this.rowConfig`）；只有要传 config、用 `mount` 第三参逃生口、或 `mount` 前后有额外动作（含 `const mounted = await this.mount(...)` 之后还有动作）时才 `override onInit`，且必须自己 `await this.mount(ctx)` 或 `await super.onInit(ctx)`——否则装配期报「契约面为空」。
 
 ## 行的两种形态：可以按「有没有第二个消费方」选
 
@@ -19,6 +21,8 @@
 | `fromCordis(上游插件)`       | 只装一行、没人按能力注入它（令牌从插件名派生） | 跨包消费方失去「契约即令牌」的约束                     |
 
 判据只有一条：**新增契约的唯一理由是「有消费方要按能力注入」或「有第二个实现要可替换」**。给单行包造空契约只是多一次跳转。
+
+两种形态都可带依赖表（见上一节）：标准形态是 `fromCordis(契约, 上游插件, { deps })`，无契约形态是 `fromCordis(上游插件, { deps })`。
 
 **本仓自己实现一项能力不是这里的形态**：这一层没有「上游没有、所以我们自己来」的入口。端口若确实是本仓实现，要能指出它在 `vendor/` 里的出处，否则它不属于这一层。
 

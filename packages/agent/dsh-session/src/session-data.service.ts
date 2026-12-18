@@ -20,11 +20,7 @@ import { fromCordis } from "@morlay/zephyr/compat";
 import { SessionData } from "@morlay/dsh-session/contract";
 
 @Injectable()
-export class SessionDataDefault extends fromCordis(SessionData, SessionDataService) {
-  override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx);
-  }
-}
+export class SessionDataDefault extends fromCordis(SessionData, SessionDataService) {}
 
 /**
  * 数据面构造（`ArraySessionData` / `ReadonlyPersistedSessionData`）要绑的那格服务。
