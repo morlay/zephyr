@@ -2,7 +2,7 @@
 //
 // **为什么是工具而不是一段规范**：这六条都能机械判定。写在 `.agents/standards/RECORD_FORMAT.md`
 // 就只能靠人记；根 `AGENTS.md` 的红线是「能机械检查的规则必须做成工具」。
-// 入口是 `just audit` 的**根汇总**那一步（`docs-scan.ts`）——文档跨包，逐包扫描看不到别的包的 md。
+// 入口是 `just audit` 的同一步（`global-checks.ts` 的 `docs`）——文档跨包，逐包扫描看不到别的包的 md。
 //
 // 六条判据（每条的正面与反面都有用例，见 `__tests__/docs-links.spec.ts`）：
 //   ① dead-link          `[label](相对路径)` 的目标不存在 —— error

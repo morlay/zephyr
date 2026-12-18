@@ -7,7 +7,10 @@
 //    给**按名字读**的消费方。那些消费方在 `vendor/**` 里、以 `inject: ['remote.job']` 这类字符串写在数组里，
 //    `rg` 很难搜到，于是很容易被判成「没有消费方」删掉 —— 删了立刻报上面那句装配期错误（实测）。
 //
-// 读法（消费方）三种形态都算：`inject: ['remote.x']`、`whenNamespace("x")`、`remoteNamespaceOf(remote, "x")`。
+// 读法（消费方）都算：`inject: ['remote.x']`、`whenNamespace("x")`、`remoteNamespaceOf(remote, "x")`，
+// 以及组面就位读口——`RemoteGroupFaces` 的 `require` / `requireNow` / `faceOf` / `when`（属性访问的接收者）
+// 与 `requireGroupFace` / `groupFaceOf` 的第二参：实参是字符串字面量、同文件字符串常量，或契约类（经契约上的
+// `@RemoteGroup({ name })` 解析成组名）；静态解析不出的形参 / 变量不算读法（不误报）。
 // 挂法三种：
 //
 // 1. **客户端形态**（常态）：`@RemoteClient()` + `extends <契约>` 的类——装载行 `RemoteGroupsClient` 扫到实例后
@@ -44,7 +47,7 @@ export const UPSTREAM_MOUNTED: Readonly<Record<string, string>> = {
 /** 组名 → 谁在读 `remote.<组名>`（人工核过的合同，每项都能指名道姓）。 */
 export const CONSUMERS: Readonly<Record<string, string>> = {
   job: "上游 job-controller 的 client 行（`api/job-controller/src/client` 的 `inject: ['remote', 'remote.job']`，`ui-jobs` 经它读）",
-  subagents: "dsh-conversation 的 remote-session（whenNamespace: subagents）",
+  subagents: "dsh-conversation 的 remote-session（remote.subagents 面）",
   settings:
     "上游设置页各 client 行（`ui-settings` / `ui-settings-general` / `ui-settings-models` 与 `ui-permission` 的 `inject: [..., 'remote.settings']`：默认档位与主题文档都读写这一面）；挂载归装载行，客户端形态是 `dsh-setting` 的 `settings.endpoint.client.ts`",
   sessionStatus:
@@ -64,7 +67,8 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
   session:
     "上游 session-controller / ui-deliverables / ui-chat / ui-plan / ui-model-selection 的 `inject: [..., 'remote.session']`",
   workspace: "上游 ClientWorkspaceModel 与我们的 workspace-controller（remote.workspace）",
-  terminal: "我们的终端消费方（remote.terminal.attach）",
+  terminal:
+    "我们的终端消费方（组面读口读 TerminalEndpoint：requireGroupFace / groupFaceOf；remote.terminal.attach）",
   fileReferences:
     "上游 ui-reference（`inject: ['remote.fileReferences']` + `ctx.remote.fileReferences.list(...)`：`client/index.ts:57` / `:109`；挂载归装载行，客户端形态是 `file-references.endpoint.client.ts`）",
   llm: "上游设置页（`ui-settings-models` 的 `inject: ['remote.llm']`）；挂载归装载行，客户端形态是 `dsh-agent` 的 `llm.endpoint.client.ts`",
@@ -274,6 +278,32 @@ const MOUNT_PATTERNS: readonly RegExp[] = [
   /\$mount\(\{\s*[^{}]{0,600}?\.\.\.remoteDescriptorsOf\((\w+)\)/g,
 ];
 
+/**
+ * 新读口调用里的一个实参：字符串字面量直接是组名；标识符要经契约表或同文件字符串常量解析。
+ */
+interface SubjectRef {
+  readonly file: string;
+  readonly subject: string;
+  readonly literal: boolean;
+}
+
+/**
+ * 一个新读口的实参（字面量或标识符）入候选；两个捕获组只有一个有值。
+ * @param refs 候选列表。
+ * @param file 出现调用的文件。
+ * @param literal 字符串字面量。
+ * @param ident 标识符。
+ */
+function pushSubjectRef(
+  refs: SubjectRef[],
+  file: string,
+  literal: string | undefined,
+  ident: string | undefined,
+): void {
+  if (literal !== undefined) refs.push({ file, subject: literal, literal: true });
+  else if (ident !== undefined) refs.push({ file, subject: ident, literal: false });
+}
+
 /** 一次判定的中间结果：两条判据各取所需。 */
 interface SourceFacts {
   /** 契约类名 → 组名。 */
@@ -293,6 +323,10 @@ async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFac
   const contractGroups = new Map<string, string>();
   const readers = new Set<string>();
   const mountSites: MountSite[] = [];
+  /** 同文件的 `const <名字> = "<字符串>"`（新读口允许用常量声明组名，如 `SESSION_NAMESPACE`）。 */
+  const stringConstants = new Map<string, Map<string, string>>();
+  /** 新读口的实参候选：契约类要等**全仓**契约表收齐才能解析，循环后再解。 */
+  const subjectRefs: SubjectRef[] = [];
   for (const { file, source } of sources) {
     // 组名从 AST 取；只有提到 `@RemoteGroup` 的文件才值得解析（全仓一千多份，契约一百来份）。
     if (
@@ -326,6 +360,35 @@ async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFac
         if (cls !== undefined) mountSites.push({ file, cls });
       }
     }
+    // 新读口：`RemoteGroupFaces` 的方法（`.` 接收者：`faces.require(...)` 这类；裸 `require("x")` 是 CJS，不算）
+    // 与 `requireGroupFace` / `groupFaceOf` 的第二参。
+    for (const match of source.matchAll(
+      /\.(?:require|requireNow|faceOf|when)\(\s*(?:['"]([\w.]+)['"]|([A-Za-z_$][\w$]*))\s*[,)]/gu,
+    )) {
+      pushSubjectRef(subjectRefs, file, match[1], match[2]);
+    }
+    for (const match of source.matchAll(
+      /\b(?:requireGroupFace|groupFaceOf)\([^,]+,\s*(?:['"]([\w.]+)['"]|([A-Za-z_$][\w$]*))\s*[,)]/gu,
+    )) {
+      pushSubjectRef(subjectRefs, file, match[1], match[2]);
+    }
+    const constants = new Map<string, string>();
+    for (const match of source.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*['"]([\w.]+)['"]/gu)) {
+      const name = match[1];
+      const value = match[2];
+      if (name !== undefined && value !== undefined) constants.set(name, value);
+    }
+    if (constants.size > 0) stringConstants.set(file, constants);
+  }
+  // 读法的实参 → 组名：字面量直接用；标识符先查契约类（`@RemoteGroup({ name })`），再查同文件字符串常量。
+  for (const ref of subjectRefs) {
+    if (ref.literal) {
+      readers.add(ref.subject);
+      continue;
+    }
+    const group =
+      contractGroups.get(ref.subject) ?? stringConstants.get(ref.file)?.get(ref.subject);
+    if (group !== undefined) readers.add(group);
   }
   return { contractGroups, mountSites, readers };
 }

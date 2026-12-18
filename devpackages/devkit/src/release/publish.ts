@@ -4,14 +4,12 @@
 // 默认地址是**本地模拟 registry**（`tool/npr` 的 verdaccio），不带 `--registry` 时绝不会发到真 registry。
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { workspacePackages } from "../workspace/packages.ts";
-import { isRecord, propertyOf, stringOf } from "../shape.ts";
 import {
-  coverageProblems,
-  type CoverageManifest,
-  type ExportTarget,
-  type ExportsMap,
-} from "./manifest-coverage.ts";
+  manifestFacadeOf,
+  workspacePackages,
+  type PackageManifest,
+} from "../workspace/packages.ts";
+import { coverageProblems } from "./manifest-coverage.ts";
 
 /** 不带 `--registry` 时的默认地址：本地模拟 registry（`tool/npr` 的 verdaccio，宿主机 7677）。 */
 export const DEFAULT_REGISTRY = "http://127.0.0.1:7677/";
@@ -47,48 +45,22 @@ export interface PublishTarget {
   readonly dir: string;
   readonly name: string;
   readonly version: string;
-  readonly manifest: CoverageManifest;
+  readonly manifest: PackageManifest;
 }
 
-/**
- * 判据：值能不能当 `exports` 表（键 → 字符串或目标对象）。
- * @param value - 读到的值。
- * @returns 表，或 `undefined`。
- */
-function exportsMapOf(value: unknown): ExportsMap | undefined {
-  if (!isRecord(value)) return undefined;
-  const out: Record<string, string | ExportTarget> = {};
-  for (const [key, item] of Object.entries(value)) {
-    if (typeof item === "string") out[key] = item;
-    else if (isRecord(item)) out[key] = item;
-  }
-  return out;
-}
-/**
- * 清单 → 发布判据要的那几格（`name` 已确认为字符串，其余字段按需读）。
- * @param manifest - 包清单。
- * @param name - 包名（已判过是字符串）。
- * @returns 覆盖判据的清单面。
- */
-function coverageManifestOf(manifest: Record<string, unknown>, name: string): CoverageManifest {
-  const exports = exportsMapOf(manifest["exports"]);
-  const publishExports = exportsMapOf(propertyOf(manifest["publishConfig"], "exports"));
-  return {
-    name,
-    ...(exports === undefined ? {} : { exports }),
-    ...(publishExports === undefined ? {} : { publishConfig: { exports: publishExports } }),
-  };
-}
-/** 发布集合：pnpm 递归给出的包里 `private` 不是 true 的那些（包列表不在这里自己找）。 */
+/** 发布集合：pnpm 递归给出的包里清单面判为发布集合成员的那些（包列表不在这里自己找）。 */
 export async function publishTargets(root: string): Promise<PublishTarget[]> {
   const targets: PublishTarget[] = [];
   for (const pkg of await workspacePackages(root)) {
-    const manifest = pkg.manifest;
-    if (manifest["private"] === true) continue;
-    const name = stringOf(manifest, "name");
-    const version = stringOf(manifest, "version");
-    if (name === undefined || version === undefined) continue;
-    targets.push({ dir: pkg.dir, name, version, manifest: coverageManifestOf(manifest, name) });
+    const manifest = manifestFacadeOf(pkg.manifest);
+    if (!manifest.releaseMember) continue;
+    if (manifest.name === undefined || manifest.version === undefined) continue;
+    targets.push({
+      dir: pkg.dir,
+      name: manifest.name,
+      version: manifest.version,
+      manifest,
+    });
   }
   return targets;
 }

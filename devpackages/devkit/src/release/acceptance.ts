@@ -15,16 +15,8 @@ import {
 import { createRequire, isBuiltin, registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import {
-  callableOf,
-  jsonRecordOf,
-  propertyOf,
-  recordOfOrUndefined,
-  recordOrEmpty,
-  stringListOf,
-  stringOf,
-  stringRecordOf,
-} from "../shape.ts";
+import { callableOf, jsonRecordOf, propertyOf, recordOrEmpty, stringOf } from "../shape.ts";
+import { manifestFacadeOf, type PackageManifest } from "../workspace/manifest.ts";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { workspacePackages } from "../workspace/packages.ts";
 import {
@@ -32,36 +24,21 @@ import {
   exportPatternRegExp,
   isExportPattern,
   targetFiles,
-  type ExportTarget,
-  type ExportsMap,
 } from "./manifest-coverage.ts";
 import { DEFAULT_REGISTRY } from "./publish.ts";
 
 type Verdict = "pass" | "fail" | "blocked";
 
-/** 本工具读到的清单字段。 */
-interface Manifest {
+/** 打包与判据要的清单面：包名与版本缺了就是清单坏了（`namedManifestOf` 抛错）。 */
+interface NamedManifest extends PackageManifest {
   readonly name: string;
   readonly version: string;
-  readonly private?: boolean;
-  readonly files?: readonly string[];
-  readonly type?: string;
-  readonly exports?: ExportsMap;
-  readonly publishConfig?: { readonly exports?: ExportsMap };
-  readonly engines?: { readonly dsh?: string };
-  readonly dsh?: {
-    readonly bundle?: { readonly patch?: string };
-    readonly client?: { readonly platform?: string };
-  };
-  readonly dependencies?: Readonly<Record<string, string>>;
-  readonly peerDependencies?: Readonly<Record<string, string>>;
-  readonly optionalDependencies?: Readonly<Record<string, string>>;
 }
 
 /** 一个工作区包。 */
 interface Pkg {
   readonly dir: string;
-  readonly manifest: Manifest;
+  readonly manifest: NamedManifest;
 }
 
 /** 一条判据的结果。 */
@@ -76,8 +53,8 @@ interface Report {
 interface Packed {
   readonly name: string;
   readonly dir: string;
-  readonly source: Manifest;
-  readonly manifest: Manifest;
+  readonly source: NamedManifest;
+  readonly manifest: NamedManifest;
 }
 
 const write = (line: string): void => {
@@ -120,72 +97,22 @@ const walk = async (base: string, dir = base): Promise<string[]> => {
 };
 
 /**
- * 清单 → 判据要的那几格（`package.json` 是外部形状：每个字段按名字读、按声明判）。
+ * 清单 → 打包与判据要的清单面（缺 `name` / `version` 就抛）。
  * @param source - 清单表。
- * @returns 清单面。
+ * @returns 清单面（包名与版本已确认为字符串）。
  * @throws 缺 `name` / `version`。
  */
-function manifestOf(source: Record<string, unknown>): Manifest {
-  const name = stringOf(source, "name");
-  const version = stringOf(source, "version");
-  if (name === undefined || version === undefined) {
+function namedManifestOf(source: Record<string, unknown>): NamedManifest {
+  const manifest = manifestFacadeOf(source);
+  if (manifest.name === undefined || manifest.version === undefined) {
     throw new TypeError("[devkit] package.json 缺 name / version");
   }
-  const files = stringListOf(source, "files");
-  const type = stringOf(source, "type");
-  const exports = exportsOf(propertyOf(source, "exports"));
-  const publishExports = exportsOf(propertyOf(propertyOf(source, "publishConfig"), "exports"));
-  const enginesDsh = stringOf(propertyOf(source, "engines"), "dsh");
-  const dshRecord = recordOfOrUndefined(propertyOf(source, "dsh"));
-  const bundle = recordOfOrUndefined(propertyOf(dshRecord, "bundle"));
-  const patch = stringOf(bundle, "patch");
-  const dsh =
-    dshRecord === undefined
-      ? undefined
-      : bundle === undefined
-        ? {}
-        : { bundle: patch === undefined ? {} : { patch } };
-  return {
-    name,
-    version,
-    ...(source["private"] === true ? { private: true } : {}),
-    ...(files === undefined ? {} : { files }),
-    ...(type === undefined ? {} : { type }),
-    ...(exports === undefined ? {} : { exports }),
-    ...(publishExports === undefined ? {} : { publishConfig: { exports: publishExports } }),
-    ...(enginesDsh === undefined ? {} : { engines: { dsh: enginesDsh } }),
-    ...(dsh === undefined ? {} : { dsh }),
-    dependencies: stringRecordOf(propertyOf(source, "dependencies")),
-    peerDependencies: stringRecordOf(propertyOf(source, "peerDependencies")),
-    optionalDependencies: stringRecordOf(propertyOf(source, "optionalDependencies")),
-  };
-}
-
-/** 一张 `exports` 表：值不是字符串或表就跳过（判据只读 `types` / `default` 两个条件）。 */
-function exportsOf(value: unknown): ExportsMap | undefined {
-  const record = recordOfOrUndefined(value);
-  if (record === undefined) return undefined;
-  const out: Record<string, string | ExportTarget> = {};
-  for (const [key, item] of Object.entries(record)) {
-    if (typeof item === "string") {
-      out[key] = item;
-      continue;
-    }
-    const target = recordOfOrUndefined(item);
-    if (target === undefined) continue;
-    const types = stringOf(target, "types");
-    const fallback = stringOf(target, "default");
-    out[key] = {
-      ...(types === undefined ? {} : { types }),
-      ...(fallback === undefined ? {} : { default: fallback }),
-    };
-  }
-  return out;
+  return { ...manifest, name: manifest.name, version: manifest.version };
 }
 /** 工作区里每个包的目录与清单（包列表由 pnpm 的递归给出）。 */
 const loadPackages = async (root: string): Promise<Pkg[]> => {
   const packages = await workspacePackages(root);
-  return packages.map((pkg) => ({ dir: pkg.dir, manifest: manifestOf(pkg.manifest) }));
+  return packages.map((pkg) => ({ dir: pkg.dir, manifest: namedManifestOf(pkg.manifest) }));
 };
 
 /** 判据 2：发布包的 `publishConfig.exports` 覆盖顶层 `exports` 每个键，且目标文件存在。 */
@@ -196,7 +123,7 @@ const checkManifestCoverage = async (pkgs: readonly Pkg[]): Promise<Report> => {
     status: "pass",
     lines: [],
   };
-  const publics = pkgs.filter((each) => each.manifest.private !== true);
+  const publics = pkgs.filter((each) => each.manifest.releaseMember);
   for (const pkg of publics) report.lines.push(...(await coverageProblems(pkg)));
   report.status = report.lines.length > 0 ? "fail" : "pass";
   write(
@@ -219,11 +146,11 @@ const checkPrivateManifests = (pkgs: readonly Pkg[]): Report => {
     status: "pass",
     lines: [],
   };
-  const privates = pkgs.filter((each) => each.manifest.private === true);
+  const privates = pkgs.filter((each) => each.manifest.isPrivate);
   for (const pkg of privates) {
     const extra: string[] = [];
-    if (pkg.manifest.publishConfig !== undefined) extra.push("publishConfig");
-    if (pkg.manifest.engines?.dsh !== undefined) extra.push("engines.dsh");
+    if (pkg.manifest.hasPublishConfig) extra.push("publishConfig");
+    if (pkg.manifest.enginesDsh !== undefined) extra.push("engines.dsh");
     if (extra.length > 0)
       report.lines.push(pkg.manifest.name + ": private 却带 " + extra.join(" / "));
   }
@@ -311,7 +238,7 @@ const hashedChunk = /-([A-Za-z0-9_-]{8})\.(?:mjs|d\.mts|cjs)$/;
 const checkTarball = async (packed: Packed, report: Report): Promise<void> => {
   const files = await walk(packed.dir);
   const manifest = packed.manifest;
-  const published = manifest.publishConfig?.exports ?? manifest.exports ?? {};
+  const published = manifest.publishedExports ?? manifest.devExports ?? {};
   const needed = new Set<string>(["package.json"]);
   for (const target of Object.values(published))
     for (const file of targetFiles(target)) needed.add(file.slice(2));
@@ -370,8 +297,8 @@ const checkTarball = async (packed: Packed, report: Report): Promise<void> => {
       );
     }
   }
-  const packedKeys = Object.keys(manifest.exports ?? {}).sort();
-  const expectedKeys = Object.keys(packed.source.publishConfig?.exports ?? {}).sort();
+  const packedKeys = Object.keys(manifest.devExports ?? {}).sort();
+  const expectedKeys = Object.keys(packed.source.publishedExports ?? {}).sort();
   if (packedKeys.join(",") !== expectedKeys.join(",")) {
     report.status = "fail";
     report.lines.push(
@@ -587,7 +514,7 @@ const checkSmoke = async (
   unresolved: ReadonlyMap<string, string>,
   report: Report,
 ): Promise<void> => {
-  const published = packed.manifest.exports ?? {};
+  const published = packed.manifest.devExports ?? {};
   const requireOf = createRequire(import.meta.url);
   for (const [key, target] of Object.entries(published)) {
     if (key === "./package.json") continue;
@@ -682,11 +609,11 @@ const bareSpecifiers = async (dir: string): Promise<string[]> => {
 };
 
 /** 清单里声明的运行期依赖名。 */
-const declaredNames = (manifest: Manifest): Set<string> =>
+const declaredNames = (manifest: PackageManifest): Set<string> =>
   new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.peerDependencies ?? {}),
-    ...Object.keys(manifest.optionalDependencies ?? {}),
+    ...Object.keys(manifest.dependencies),
+    ...Object.keys(manifest.peerDependencies),
+    ...Object.keys(manifest.optionalDependencies),
   ]);
 
 /** 判据 9 的前置：产物里的裸导入都在清单里声明——没声明真装就解析不到。 */
@@ -854,7 +781,7 @@ export async function run(args: readonly string[]): Promise<number> {
         tarballReport.lines.push(pkg.manifest.name + ": 解包失败（" + tgz + "）");
         continue;
       }
-      const manifest = manifestOf(
+      const manifest = namedManifestOf(
         jsonRecordOf(await readFile(join(dir, "package.json"), "utf8"), "package.json"),
       );
       const one: Packed = { name: pkg.manifest.name, dir, source: pkg.manifest, manifest };

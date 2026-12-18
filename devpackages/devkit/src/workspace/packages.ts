@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { propertyOf, recordOfOrUndefined, stringOf } from "../shape.ts";
 
+export * from "./manifest.ts";
+
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** 发布集合所在的两层目录：`packages/<family>/<pkg>`。包的定义仍以 pnpm 的 workspace 配置为准。 */

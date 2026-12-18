@@ -1268,3 +1268,67 @@ describe("⑨ 唯一化按层：框架层的导入不进红名单，但算占面
     expect(out, "这条判据自己要红").toContain("✗ " + OWNERS_LABEL);
   }, 30_000);
 });
+
+describe("⑩ publishConfig.exports 覆盖（清单面：审计与验收同源）", () => {
+  // 审计的 `publishExportGaps` 读清单面的 `missingPublishedExports`（与验收 `coverageProblems` 同一实现）：
+  // 发布包缺整套 `publishConfig.exports` 也要报（顶层 `exports` 的键全算漏），private 包不报。
+  /** 造一个夹具包：自定义清单 + 一个空源码入口（避免其它判据连坐）。 */
+  async function makeReleasePackage(
+    root: string,
+    name: string,
+    manifest: Record<string, unknown>,
+  ): Promise<string> {
+    const dir = join(root, "agent", name);
+    await mkdir(join(dir, "src"), { recursive: true });
+    await writeFile(
+      join(dir, "package.json"),
+      JSON.stringify(
+        { name: "@morlay/" + name, version: "0.1.0", type: "module", ...manifest },
+        null,
+        2,
+      ) + "\n",
+    );
+    await writeFile(join(dir, "src/index.ts"), "export {};\n");
+    await mkdir(join(dir, "src/server"), { recursive: true });
+    await writeFile(join(dir, "src/server/index.ts"), "export {};\n");
+    return dir;
+  }
+
+  /** 跑逐包脚本，读那一行 JSON 的 `publishExportGaps`。 */
+  async function publishExportGapsOf(dir: string): Promise<readonly string[]> {
+    const { out } = await run(dir, PACKAGE_AUDIT);
+    const line = out
+      .split("\n")
+      .filter((entry) => entry.trim().startsWith("{"))
+      .at(-1);
+    expect(line, "逐包脚本要打出一行 JSON").toBeDefined();
+    const raw = jsonRecordOf(line ?? "{}", "包报告");
+    return stringListOf(raw, "publishExportGaps") ?? [];
+  }
+
+  test("发布包缺整套 publishConfig.exports：顶层 exports 的键全算漏", async () => {
+    const root = await makeRoot();
+    const dir = await makeReleasePackage(root, "gap-release", {
+      exports: { ".": "./src/index.ts" },
+    });
+    expect(await publishExportGapsOf(dir)).toEqual(["缺 ."]);
+  }, 30_000);
+
+  test("发布包漏一个键：只报漏掉的键", async () => {
+    const root = await makeRoot();
+    const dir = await makeReleasePackage(root, "gap-release-one", {
+      exports: { ".": "./src/index.ts", "./server": "./src/server/index.ts" },
+      publishConfig: { exports: { ".": "./dist/index.mjs" } },
+    });
+    expect(await publishExportGapsOf(dir)).toEqual(["缺 ./server"]);
+  }, 30_000);
+
+  test("private 包缺 publishConfig.exports 不报（不进发布集合）", async () => {
+    const root = await makeRoot();
+    const dir = await makeReleasePackage(root, "gap-private", {
+      private: true,
+      exports: { ".": "./src/index.ts" },
+    });
+    expect(await publishExportGapsOf(dir)).toEqual([]);
+  }, 30_000);
+});

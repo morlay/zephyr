@@ -18,22 +18,28 @@ devkit 是构建期与审计工具的合体：没有运行期产物，判据都�
 
 ```
 just audit [--filter <包>]
-  → devkit audit
-    → node audit/package-audit.ts                    # 逐包判据（每包一行 JSON，包清单由 CLI 自己的发现给出）
-    → node audit/summarize.ts [--assembly]           # 根上汇总（跨包判据、退出码）
-    → node audit/*-scan.ts                           # 全仓扫描（文档判据 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点文件名 / remote 读挂）
+  → devkit audit（进程内，`audit/kernel.ts`）
+    → auditPackage × 每包                          # 逐包判据（只出事实与违规原文；包清单由 pnpm 递归给出）
+    → summarizeAudit [--write] [--assembly]        # 根上汇总（跨包判据、写回未用依赖）
+    → global-checks                                # 全仓判据（文档 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点与面 / remote 读挂）
 ```
 
 **包范围**：`pnpm -r --filter ./packages/*/*`，即 `packages/<层>/<包>` 的全部工作区包。**不含** `vendor/**`（上游只读副本）、
 `devpackages/**`（工具链自己）、`apps/**`（装配清单）——它们的清单与源码不参与逐包判据；`apps/**` 只透过端点认领差集与上游装配差集被读到。
 
-**`--filter` 不缩小 audit 的扫描范围**（它只在 `devkit build` 生效，audit 只把它透传给汇总器）。要单包跑判据，进包目录直接跑脚本：
+**`--filter` 不缩小 audit 的扫描范围**（它只在 `devkit build` 生效）。要单包跑判据，进包目录直接跑脚本（走同一内核）：
 `cd packages/agent/dsh-xxx && node ../../../devpackages/devkit/src/audit/package-audit.ts`。
 
 **空输入即失败**：没有包报告、或全部包被跳过，汇总器都按「判据没跑起来」退出 1——「全绿」不许由「什么都没扫」得到。
 
 ## 接缝
 
+- **审计内核**（`audit/kernel.ts` / `audit/report.ts`）：判据在进程内被调用（`auditPackage` / `summarizeAudit` / `runGlobalChecks`），
+  报告骨架与「判据没跑起来不算通过」只在 `report.ts`；空扫描判失败、逐包事实 → 汇总报告同源。
+  用例：`audit/__tests__/kernel.spec.ts`（`package-audit.spec.ts` 走脚本入口验同一内核）。
+- **清单面**（`workspace/manifest.ts`）：发布集合成员、开发态与发布态出口表、`private` 分档只由它解释（发布 / 验收 / 审计 / 构建都从这里读），
+  `publishConfig.exports` 覆盖顶层 `exports` 的缺键只有 `missingPublishedExports` 一处实现（审计 `publishExportGaps` 与验收 `coverageProblems` 同源）。
+  用例：`workspace/__tests__/manifest.spec.ts` 与 `audit/__tests__/package-audit.spec.ts` 的发布态覆盖用例。
 - **清单写回**（`package-exports.ts`）：`writeBuildManifest` 直接吃「入口 → 产物文件」的表（`entries` / `artifacts` / `clientEntry` / `bin` / `bundle.rows`），
   用例在临时目录里造一份最小 `package.json` 喂给它，不跑真构建（`package-exports.spec.ts`）；产物齐没齐与 `private` 分档是它的分支。
 - **入口推导**（`compile.ts` 的 `planOf`）：用例在临时目录里造包（写 `exports`、`src/dsh-bundle.ts` 与 `bin`），断言推导出的 `entries` / `client` / `bundleSource`，不跑 rolldown（`plan.spec.ts`）。

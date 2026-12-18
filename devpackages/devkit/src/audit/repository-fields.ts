@@ -16,7 +16,11 @@ import {
   repositoryFieldFrom,
   type RepositoryField,
 } from "../build/repository.ts";
-import { workspacePackages, type WorkspacePackage } from "../workspace/packages.ts";
+import {
+  manifestFacadeOf,
+  workspacePackages,
+  type WorkspacePackage,
+} from "../workspace/packages.ts";
 
 /** 一处「清单里的 `repository` 不是它该有的值」。 */
 export interface RepositoryViolation {
@@ -43,7 +47,7 @@ export function findRepositoryViolations(
 ): RepositoryViolation[] {
   const violations: RepositoryViolation[] = [];
   for (const entry of packages) {
-    if (entry.manifest["private"] === true) continue;
+    if (!manifestFacadeOf(entry.manifest).releaseMember) continue;
     const dir = relative(root, entry.dir).split("\\").join("/");
     const expected = repositoryFieldFrom(rootManifest, dir);
     if (expected === undefined) continue;
