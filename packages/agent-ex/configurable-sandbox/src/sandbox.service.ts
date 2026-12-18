@@ -11,7 +11,7 @@ type SandboxConfinePolicy = Parameters<LocalSandboxProvider["confine"]>[1];
 import type { LocalSandboxConfig as UpstreamSandboxConfig } from "@morlay/dsh-sandbox";
 import { LocalSandboxProvider } from "@morlay/dsh-sandbox";
 import { Sandbox } from "@morlay/dsh-sandbox/contract";
-import { inject, Injectable, Logger, type Context } from "@morlay/zephyr";
+import { Injectable, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
 import { extendConfinedArgv, type SkippedDialectEntry } from "./dialects.ts";
@@ -193,19 +193,15 @@ export class ConfigurableSandboxProvider extends LocalSandboxProvider {
 }
 
 @Injectable()
-export class ConfigurableSandbox extends fromCordis(Sandbox, ConfigurableSandboxProvider) {
-  // 注入字段必须是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
-  private readonly rulesSource = inject(SandboxRules);
-
-  private readonly loggerFace = inject(Logger);
-
+export class ConfigurableSandbox extends fromCordis(Sandbox, ConfigurableSandboxProvider, {
+  // 上游名 → 令牌：派生字段名就是上游名，`mount` 从派生字段算 deps。
+  deps: { [RULES_DEP]: SandboxRules, [LOGGER_DEP]: Logger },
+}) {
+  // 派生字段是**普通属性**：装配期回填注入走 Object.keys(instance)，# 私有字段不可见。
   override async onInit(ctx: Context): Promise<void> {
-    await this.mount(ctx, upstreamConfigOf(this.rulesSource.settings()), {
-      [RULES_DEP]: this.rulesSource,
-      [LOGGER_DEP]: this.loggerFace,
-    });
-    for (const warning of degradedRuleWarnings(this.rulesSource.source(), process.platform)) {
-      this.loggerFace.warn(warning);
+    await this.mount(ctx, upstreamConfigOf(this.sandboxRules.settings()));
+    for (const warning of degradedRuleWarnings(this.sandboxRules.source(), process.platform)) {
+      this.logger.warn(warning);
     }
   }
 }
