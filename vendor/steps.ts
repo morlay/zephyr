@@ -192,6 +192,69 @@ export const patch: Step[] = [
   // 本仓不跑上游 tests，补丁不改上游测试文件。
   // 销账条件：上游去掉兄弟 `:has()` 前瞻 / 答案框自撑高（含每次变更的 `defaultValue` 写入）/ 落盘去抖 / 那三处同步读时删。
   { type: "git", patch: "input-path-cost/input-path-cost.patch" },
+  // **侧边栏开关的样式重算**：桌面 Electron（Chromium 156）下点一次侧边栏展开/收起，live 页面（DOM 5.4k–10k）
+  // 出 4–7 帧 40–75ms 任务，每帧 `UpdateLayoutTree` 重算 5.1k–13k 元素 / 21–65ms。两条根因都是**每帧切继承型
+  // 自定义属性**：
+  // · 宽度轴：动画期间主列宽每帧变，`ui-conversation` 两处 ResizeObserver 每帧往 `.body` 写
+  //   `--dsh-conversation-column-width`（`ConversationWidthControls` 的 `publishWidths`）与
+  //   `--dsh-conversation-viewport-width`（`ConversationContent` 的 seat observer）。两个输入本身不继承，
+  //   但每次写入都改变 `.body` 上派生的**继承**属性 `--dsh-chat-content-width` / `--dsh-chat-end-inset` 的
+  //   计算值；Chromium 对「祖先上的继承型自定义属性值变化」会把整棵子树全部重算样式。实测：抑制这两处写后，
+  //   `grid-template-columns` 过渡帧的整树重算为 0（仅 Layout ~7ms）；把写入合并成尾沿 120ms 一次后，一次开关的
+  //   大重算从 4–6 帧降到 1 帧（最终 flush）。初始挂载与 `onEnd` 立即写；`--dsh-composer-height` /
+  //   `--dsh-conversation-viewport-height` 属打字输入路径，仍立即写（延迟会改打字手感）。
+  // · `ui-layout` 的 `AppFrame.module.css` 在 `.frame[data-sidebar-collapsed]` / `.frame[data-sidebar-drawer]`
+  //   上切继承属性 `--dsh-frame-leading-clearance`（160px / 84px / 48px），唯一消费者是 `ui-conversation`
+  //   `ConversationRoot.module.css` 的 `.titleRow`（`max(0px, calc(var - 20px))`）；切换它导致整页子树重算
+  //   5.7k–9k 元素 / 31–48ms（实测把该属性在 `.frame` 上恒定后，单独切 `data-sidebar-collapsed` 的大重算为 0）。
+  //   变量删掉，`.titleRow` 改为按同一组祖先属性直接写 `padding-inline-start`（0 / 140 / 64 / 28 / 140 / 64，
+  //   与原级联逐像素等价）。
+  // 未动：上游 `experimental/client-ui-forge` 的 ReviewPage 也读 `--dsh-frame-leading-clearance`（带 0px 回退），
+  // 该包不在本部署装配面；`ui-layout` 的 README 与 `src/client/index.ts` 注释仍提这个变量（文档面不在本补丁写区）。
+  // 本仓不跑上游 tests，补丁不改上游测试文件。
+  // 销账条件：上游让宽度轴 / 窗口 chrome 让位不再每帧切继承自定义属性（或把两处宽度写入合并到过渡尾沿、
+  // leading clearance 换成不继承的直接规则）时删。
+  { type: "git", patch: "sidebar-toggle-recalc/sidebar-toggle-recalc.patch" },
+  // **面板 / 侧边栏开关的整页重算收窄**（接上一条）：左侧边栏 collapse 已降到 1 帧尾沿 flush 后，右侧边栏、
+  // 会话面板、以及左侧 expand 仍有整页 `UpdateLayoutTree`（live DOM ~11k 元素）：会话面板 toggle 3 帧
+  // 43–80ms（ULT 11.1k 元素 / 46–65ms ×3）；右侧边栏 toggle 5–7 帧 56–86ms（ULT 11.1k / 44–59ms ×4–6 +
+  // 尾沿 flush ~45ms）。隔离证据：递归删掉全部 113 条 `:has()` 规则后，会话面板降到 151–189 元素 / 2–5ms
+  // （任务 20ms），右侧边栏只剩尾沿 flush（~25–31ms）；单属性实验里改 `aria-expanded` / `hidden` /
+  // `data-session-panel-moving` / `data-session-panel-reserve` / `data-collapsed` 任一属性都会触发整页
+  // 8.6k–9.1k 元素 / 40–52ms 重算（改 `data-foo` / `data-selected` / `title` / `tabindex` / class 不触发）。
+  // 本补丁两件事：
+  // ① **流条目轻量虚拟化**：`ui-chat` 的 `.flowItem` 加 `content-visibility: auto; contain-intrinsic-size: auto 160px`
+  //    （屏外子树跳过样式 / 布局 / 绘制，含内联 svg）。实测面板开合 ULT 11k → 2.6k 元素 / 46–65 → 14–29ms，
+  //    右侧边栏 11k → 2.5k / 14–18ms。与上游未来 virtual-list 的关系：virtual-list 只挂视口附近条目后删本条。
+  // ② **根级 `:has()` 锚点改成把标记镜像到被样式化元素自身 + 停止在 `.body` 上切 `--dsh-chat-end-inset`**：
+  //    · `ui-conversation` 的 `.scrollBody:has(...)`（moving / overscroll / scroll-anchor / composer-overlay 共六处）
+  //      与 `.root:has([data-conversation-composer-overlay])` → 直接匹配宿主元素属性；由 `ui-chat/ChatView.tsx`、
+  //      `ui-session-panel/SessionPanel.tsx`、`ui-trajectory/TrajectoryView.tsx`、
+  //      `experimental/client-ui-stats/StatsView.tsx` 用布局 effect 把标记镜像到最近的
+  //      `[data-conversation-scroll]` / `[data-conversation-content]` / aside 层（卸载清理）；
+  //    · `ui-session-panel` 的 `:has(.dockProbe[data-session-panel-reserve])` →
+  //      `[data-conversation-content][data-session-panel-reserve]`（`SessionPanel.tsx` 把 reserve 镜像到最近的
+  //      主体；多面板同屏时按其他探针是否仍要预留决定摘不摘）；
+  //    · `ui-sidebar-browser` 的 `html:has([data-dockkit-pointer])` → `html[data-dockkit-pointer]`（`ui-dockkit` 的
+  //      `followPointer` 把 pointer 标记镜像到根元素，abort / 多指针按剩余标记清理）；
+  //    · `ui-sidebar` 的 `html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])` 切
+  //      `--dsh-windows-menu-start` → `@property`（不继承、初始 48px）+ `SidebarRoot.tsx` 在
+  //      `windowsTitlebar && collapsed` 时把 84px 写到 html inline style（否则移除，卸载清理）；
+  //    · `experimental/timeline` 的 `body:has(.dsh-timeline[data-timeline-dock-open=true])` 三条 →
+  //      `body[data-timeline-dock-open='true']`（`Panel.tsx` 把布尔值镜像到 body，false / 卸载时清）；
+  //    · `--dsh-chat-end-inset`：`.body` / `.embeddedBody` 不再发布这个继承变量（在祖先上切它实测 7.7k 元素 /
+  //      35–37ms/次；改 non-inherited 注册的 `--dsh-chat-end-reserve` 是 0，写 `.scrollBody` 的
+  //      `--dsh-composer-height` 也是 0）；改由 `ConversationContent.tsx` 的小控制器按同一公式算出 inset，
+  //      就地写 scrollport 的 `padding-inline-end`、aside 层与两个 widthHandle 上的 `--dsh-chat-end-inset`
+  //      （输入读 `.body` 的 inline 宽度属性，不强制布局；`style` / `data-session-panel-reserve` 等属性由
+  //      MutationObserver 触发重算）。CSS 里 `--dsh-chat-end-reserve-max` / `--dsh-chat-end-inset-resolved` 的
+  //      non-inherited 推导保留；reserve 常量 348 = SessionPanel 的 --panel-clear 40 + --panel-edge 8 + --panel-min-width 300。
+  // 未动：各视图内部的小范围 `:has()`（面板 section、行、`flowItem:is(...)` 等，子树小）；上游 README
+  // （ui-conversation / ui-chat / ui-session-panel / ui-sidebar）仍描述旧的 `:has()` 机制（文档面不在本补丁写区）。
+  // 本仓不跑上游 tests，补丁不改上游测试文件。
+  // 销账条件：上游自己把根级 `:has()` 锚点换成直接属性 / 不再在 `.body` 上切 `--dsh-chat-end-inset` /
+  // 接入 virtual-list 时删对应部分。
+  { type: "git", patch: "conversation-recalc-scope/conversation-recalc-scope.patch" },
 
   // 分页观察的窗口读：`sessionObservation` 加一个**可选**的 `window`（不传即整段，与今天逐字节一致），
   // 让"看最近一页"（含首屏）不必把整段日志读进内存。这几处改动是同一条链路上的分工：

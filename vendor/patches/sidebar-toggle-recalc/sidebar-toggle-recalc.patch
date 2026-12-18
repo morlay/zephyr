@@ -1,0 +1,240 @@
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+index 9ba7c151c0..a758b4ffc8 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+@@ -6,6 +6,9 @@ import type { ConversationContentProps, ConversationViewsProps, InputZone } from
+ import { HeroShell, WorkspaceChip, workspaceLabel } from './EmptyHero.tsx'
+ import css from './ConversationRoot.module.css'
+ 
++/** `--dsh-conversation-viewport-width` 的合并窗口：连续 resize 停下来后，尾沿才写一次（本地补丁 vendor/patches/sidebar-toggle-recalc/）。 */
++const VIEWPORT_WIDTH_SETTLE_MS = 120
++
+ function ConversationSessionView({ renderSlot }: ConversationViewsProps) {
+   return renderSlot('conversation.session', {})
+ }
+@@ -56,9 +59,15 @@ export function ConversationContent(props: ConversationContentProps) {
+   // change it. Callback ref, not an effect; stable identity prevents observer
+   // churn while the first blank session fills the resident body outlet.
+   const seatObserver = useRef<ResizeObserver | null>(null)
++  /** 宽度尾沿写入的 timer：下一次 ref 回调或卸载时清掉（本地补丁 vendor/patches/sidebar-toggle-recalc/）。 */
++  const seatWidthTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+   const seatResizeRef = useCallback((seat: HTMLDivElement | null): void => {
+     seatObserver.current?.disconnect()
+     seatObserver.current = null
++    if (seatWidthTimer.current !== undefined) {
++      clearTimeout(seatWidthTimer.current)
++      seatWidthTimer.current = undefined
++    }
+     const scroller = seat?.parentElement ?? null
+     if (seat === null || scroller === null) return
+     const content = scroller.closest<HTMLElement>('[data-conversation-content]')
+@@ -81,9 +90,29 @@ export function ConversationContent(props: ConversationContentProps) {
+       }
+       // The body is an ancestor of the whole transcript: write its property only when the width changes,
+       // not on every report of the composer's height.
+-      if (scroller.clientWidth === width) return
+-      width = scroller.clientWidth
+-      content.style.setProperty('--dsh-conversation-viewport-width', `${width}px`)
++      // 本地补丁（vendor/patches/sidebar-toggle-recalc/）：`--dsh-conversation-viewport-width` 的每次写入
++      // 都会改动 `.body` 上继承属性的整棵子树（实测每帧 5.1k–13k 元素 / 21–65ms，侧边栏开关一次 4–6 帧），
++      // 所以连续 resize 期间只记最新宽度，尾沿 120ms 才写一次；首次测量与「只在值变化时写」的判断不变。
++      // 上面两条高度（打字输入路径）仍立即写：延迟它们会改打字手感。
++      const nextWidth = scroller.clientWidth
++      if (nextWidth === width) {
++        if (seatWidthTimer.current !== undefined) {
++          clearTimeout(seatWidthTimer.current)
++          seatWidthTimer.current = undefined
++        }
++        return
++      }
++      if (width === undefined) {
++        width = nextWidth
++        content.style.setProperty('--dsh-conversation-viewport-width', `${width}px`)
++        return
++      }
++      if (seatWidthTimer.current !== undefined) clearTimeout(seatWidthTimer.current)
++      seatWidthTimer.current = setTimeout(() => {
++        seatWidthTimer.current = undefined
++        width = nextWidth
++        content.style.setProperty('--dsh-conversation-viewport-width', `${width}px`)
++      }, VIEWPORT_WIDTH_SETTLE_MS)
+     })
+     seatObserver.current.observe(seat)
+     // The scrollport's border box: its end inset changes only the content box, and no published length depends on that.
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+index 59b93acc1f..dfe80f3b6f 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+@@ -74,11 +74,41 @@
+   align-items: center;
+   gap: 0;
+   min-height: 30px;
+-  /* Clears the frame's window-chrome band (traffic lights + shell.leading
+-     controls, ui-layout AppFrame) when it is published; the header already
+-     pads 20px of it. Zero everywhere else (the fallback makes the max
+-     negative). */
+-  padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px));
++  /* 本地补丁（vendor/patches/sidebar-toggle-recalc/）：原先读 .frame 上切换的继承自定义属性
++     `--dsh-frame-leading-clearance`（160 / 84 / 48px，减去 header 的 20px）。那个变量每切一次，
++     整页子树都要重算样式（实测 5.7k–9k 元素 / 31–48ms）；这里改成按同一组祖先属性直接写
++     padding，各状态的计算值与原先逐像素等价（0 / 140 / 64 / 28 / 140 / 64）。 */
++  padding-inline-start: 0;
++}
++
++/* Clears the frame's window-chrome band (traffic lights + shell.leading
++   controls, ui-layout AppFrame) while it is published; the header already pads
++   20px of it. These rules mirror AppFrame's former `--dsh-frame-leading-clearance`
++   cascade as direct declarations so toggling the sidebar never switches an
++   inherited custom property on the frame. */
++:global([data-platform='darwin']) [data-sidebar-collapsed] .titleRow {
++  padding-inline-start: 140px;
++}
++
++:global([data-platform='darwin'][data-fullscreen]) [data-sidebar-collapsed] .titleRow {
++  padding-inline-start: 64px;
++}
++
++[data-sidebar-drawer] .titleRow {
++  padding-inline-start: 64px;
++}
++
++:global(html:not([data-platform])) [data-sidebar-drawer] .titleRow {
++  /* 12px seat offset + 28px opener + 8px gap; Desktop keeps room for two controls. */
++  padding-inline-start: 28px;
++}
++
++:global([data-platform='darwin']) [data-sidebar-drawer] .titleRow {
++  padding-inline-start: 140px;
++}
++
++:global([data-platform='darwin'][data-fullscreen]) [data-sidebar-drawer] .titleRow {
++  padding-inline-start: 64px;
+ }
+ 
+ /* Header actions do not shrink, so on a narrow row they overflow the cluster.
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx
+index 3f19bf2510..5b6129b3eb 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx
+@@ -11,6 +11,8 @@ const CONTENT_EDGE_BUDGET = 176
+ const WHEEL_DELTA_LINE = 1
+ const WHEEL_DELTA_PAGE = 2
+ const FALLBACK_WHEEL_LINE_PX = 16
++/** 宽度写入的合并窗口：连续 resize 停下来后，尾沿才发布一次（本地补丁 vendor/patches/sidebar-toggle-recalc/）。 */
++const WIDTH_PUBLISH_SETTLE_MS = 120
+ 
+ /** Read a valid persisted width preference, or null when absent or corrupt. */
+ function readWidthPreference(): number | null {
+@@ -190,14 +192,38 @@ export function ConversationWidthControls({ container, phase }: ConversationWidt
+ 
+   useLayoutEffect(() => {
+     if (container === null) return
++    // 本地补丁（vendor/patches/sidebar-toggle-recalc/）：侧边栏展开/收起的宽度过渡每帧都在改主列宽，
++    // 这里原先每个 ResizeObserver 回调都写一次 `--dsh-conversation-column-width`，而每写一次，
++    // `.body` 上派生的继承属性（`--dsh-chat-content-width` / `--dsh-chat-end-inset`）就带着整棵子树
++    // 重算样式（实测每帧 5.1k–13k 元素 / 21–65ms，一次开关 4–6 帧）。现在连续 resize 期间只记最新宽度，
++    // 尾沿 120ms 才写一次：一次开关的大重算降到 1 帧（最终 flush）。初始挂载与 `onEnd`（拖动结束）仍立即写。
++    let latest = container.offsetWidth
++    let published = latest
++    let pending = false
++    let timer: ReturnType<typeof setTimeout> | undefined
+     const observer = new ResizeObserver((entries) => {
+       for (const entry of entries) {
+-        for (const size of entry.borderBoxSize) publishWidths(container, Math.round(size.inlineSize))
++        for (const size of entry.borderBoxSize) {
++          latest = Math.round(size.inlineSize)
++          pending = true
++        }
+       }
++      if (!pending) return
++      if (timer !== undefined) clearTimeout(timer)
++      timer = setTimeout(() => {
++        timer = undefined
++        pending = false
++        if (latest === published) return
++        published = latest
++        publishWidths(container, latest)
++      }, WIDTH_PUBLISH_SETTLE_MS)
+     })
+     observer.observe(container, { box: 'border-box' })
+     publishWidths(container, container.offsetWidth)
+-    return () => { observer.disconnect() }
++    return () => {
++      observer.disconnect()
++      if (timer !== undefined) clearTimeout(timer)
++    }
+   }, [container, publishWidths])
+ 
+   const onStart = useCallback((): number => {
+diff --git a/packages/client/ui-layout/src/client/AppFrame.module.css b/packages/client/ui-layout/src/client/AppFrame.module.css
+index 31d559158a..317abcc163 100644
+--- a/packages/client/ui-layout/src/client/AppFrame.module.css
++++ b/packages/client/ui-layout/src/client/AppFrame.module.css
+@@ -194,25 +194,16 @@
+   border-left: none;
+ }
+ 
+-/* Published while the shell.leading seat is mounted (same condition as the
+-   TSX mount: darwin with the sidebar collapsed — the collapse that hides the
+-   column entirely): the inline band the window chrome occupies, measured from
+-   the frame's left edge — traffic lights to x 68, controls at x 88
+-   (28 + 8 + 28), then 8px of air. Main panels whose content reaches the
+-   top-left corner pad by this. */
+-:global([data-platform='darwin']) .frame[data-sidebar-collapsed] {
+-  --dsh-frame-leading-clearance: 160px;
+-}
++/* 本地补丁（vendor/patches/sidebar-toggle-recalc/）：这里原本在
++   `.frame[data-sidebar-collapsed]` / `.frame[data-sidebar-drawer]` 上切换继承自定义属性
++   `--dsh-frame-leading-clearance`（160px / 84px / 48px）。切换这个继承变量会让整页子树重算样式
++   （实测 5.7k–9k 元素 / 31–48ms）。变量已删：唯一消费者 ui-conversation 的 `.titleRow` 改为按同一
++   组祖先属性直接写 padding（ConversationRoot.module.css），四种状态的计算值与原先等价。 */
+ 
+ /* Fullscreen hides the traffic lights (preload mirrors the window state onto
+-   html[data-fullscreen]): the seat takes their band and the clearance keeps
+-   only the controls (12 + 28 + 8 + 28 + 8). The 12px start matches the
+-   expanded sidebar strip's inline padding (ui-sidebar .topStrip), so
++   html[data-fullscreen]): the seat takes their band. The 12px start matches
++   the expanded sidebar strip's inline padding (ui-sidebar .topStrip), so
+    collapsing never shifts the toggle. */
+-:global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-collapsed] {
+-  --dsh-frame-leading-clearance: 84px;
+-}
+-
+ :global([data-platform='darwin'][data-fullscreen]) .leadingSeat {
+   left: 12px;
+ }
+@@ -298,15 +289,9 @@
+ }
+ 
+ .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 84px;
+   overflow: clip;
+ }
+ 
+-:global(html:not([data-platform])) .frame[data-sidebar-drawer] {
+-  /* 12px seat offset + 28px opener + 8px gap; Desktop keeps room for two controls. */
+-  --dsh-frame-leading-clearance: 48px;
+-}
+-
+ .frame[data-sidebar-drawer] .mainPanel[data-global-panel] {
+   padding-top: max(0px, calc(48px - var(--dsh-frame-top-clearance, 0px)));
+ }
+@@ -362,18 +347,10 @@
+   left: 12px;
+ }
+ 
+-:global([data-platform='darwin']) .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 160px;
+-}
+-
+ :global([data-platform='darwin']) .frame[data-sidebar-drawer] .leadingSeat {
+   left: 88px;
+ }
+ 
+-:global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 84px;
+-}
+-
+ :global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-drawer] .leadingSeat {
+   left: 12px;
+ }
