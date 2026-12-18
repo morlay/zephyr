@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { propertyOf, stringJsonOf } from "../shape.ts";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import {
   BUNDLER_REV,
@@ -168,6 +168,31 @@ describe("缓存语义（按请求触发、按包聚合）", () => {
     await waitForMtimeTick();
     await bundlePackage(options("a"));
     expect((await stat(target)).mtimeMs).toBe(before.mtimeMs);
+  });
+
+  test("第三方模块的 use client 指令在打包时剥掉：产物不含它，也不刷 MODULE_LEVEL_DIRECTIVE 告警", async () => {
+    const fixture = await fixtureOf();
+    // 上游 React 组件库（@ui-sdk/react）的 dist 每个文件首行带 RSC 指令；这里是它的最小替身。
+    await writeFile(
+      join(fixture.packageRoot, "src", "client.ts"),
+      '"use client";\nexport function hello(): string { return "hi"; }\n',
+      "utf8",
+    );
+    await appendFile(
+      join(fixture.packageRoot, "src", "a.ts"),
+      'export { hello } from "./client.ts";\n',
+      "utf8",
+    );
+    const warned: string[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+      warned.push(args.map((arg) => String(arg)).join(" "));
+    });
+    onTestFinished(() => warn.mockRestore());
+    const bundled = await bundlePackage(optionsOf(fixture, "a"));
+    const code = await readFile(join(fixture.cacheRoot, bundled?.files.get("a") ?? ""), "utf8");
+    expect(warned.filter((line) => line.includes("MODULE_LEVEL_DIRECTIVE"))).toEqual([]);
+    expect(code).not.toContain('"use client"');
+    expect(code).toContain("hello");
   });
 
   test("源码变了：指纹变、重打；但地址不裂成两个（内容变了靠协商缓存）", async () => {
