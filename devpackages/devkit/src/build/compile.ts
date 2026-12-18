@@ -6,6 +6,7 @@ import { jsonRecordOf, stringOf } from "../shape.ts";
 import { rolldown, type Plugin, type RolldownOptions } from "rolldown";
 import { dtsRootOf, emitDts, ensureWorkspaceDts, repoRootOf } from "@local/dts-prepare";
 import { bundleClientFactory } from "./cordis-client.ts";
+import { useClientDirectivePlugin } from "./use-client.ts";
 import { cssInlinePlugins } from "./css.ts";
 
 // 上游包的**源码子路径**（`@deepseek-ai/xxx/src/y.ts`）：npm 上这些包只发 `lib/*.js`，
@@ -190,7 +191,11 @@ export function hostBuildOptions(options: {
       !isLocalPackage(id) &&
       !isInlinedPackage(id, INJECTED_RUNTIME),
     resolve: { conditionNames: ["node", "import", "module", "default"] },
-    plugins: [upstreamSourceGuard(), cssInlinePlugins({ name: options.name, assets: "inline" })],
+    plugins: [
+      useClientDirectivePlugin(),
+      upstreamSourceGuard(),
+      cssInlinePlugins({ name: options.name, assets: "inline" }),
+    ],
   };
 }
 
