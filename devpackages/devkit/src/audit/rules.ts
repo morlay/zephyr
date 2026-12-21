@@ -994,3 +994,53 @@ function declarationProblemOf(input: {
     ? "只声明在 devDependencies（生产文件要 dependencies / peerDependencies：装发布包的人解析不到）"
     : "没声明（生产文件要 dependencies 或 peerDependencies）";
 }
+
+// ── 框架层 `zephyr-app` 的上游包白名单（判据在 `zephyr-app-upstreams.ts`）
+//
+// 框架层只认识**基础设施**与 **UI 原语**：表外的 `@deepseek-ai/*` 即业务泄漏——那一行该搬回它所属的域。
+// 原文与判据在 `packages/zephyr/zephyr-app/.agents/standards/BOUNDARIES.md`，**这张表是判据的唯一 home**：
+// 边界文档与设计只引用它，别在别处再抄一份。
+//
+// **表外即红，无豁免表、无数字基线**。唯一的例外是生成物（首行 `// @generated`，见 `isGeneratedArtifact`）：
+// 它写的是上游声明的如实投影，从上游直连哪个包不是本层「认识域」的选择；手写物照旧一条不漏。
+//
+// 两类与条目照 `packages/zephyr/zephyr-app/.agents/standards/BOUNDARIES.md` 的「上游包白名单」
+// （那里写的是去 scope 的裸名 `cordis` / `dsh-…`，这里一律带 `@deepseek-ai/` 前缀——判据按**包名**匹配，
+// 子路径（`/src/*`、`/client`）归到同一个包上）。两边是同一张表的两副面孔：判据只认这里的常量。
+
+/**
+ * `zephyr-app` 允许出现的上游包：包名 → 它凭什么在本包（类别 + 替本包做什么）。
+ *
+ * 加一个进来要回答一句：它是基础设施（运行时与机制离不开的），还是 UI 原语（插槽 / 主题 / 设置界面）？
+ * 答案不是这两样的，就是某个业务域的包——搬回那个域，别进这张表。
+ */
+export const ZEPHYR_APP_UPSTREAM_WHITELIST: ReadonlyMap<string, string> = new Map([
+  ["@deepseek-ai/cordis", "基础设施：容器与注入内核（上游行的挂载入口）"],
+  ["@deepseek-ai/schemastery", "基础设施：配置 schema（上游行声明配置用）"],
+  ["@deepseek-ai/dsh-api-gateway", "基础设施：api 网关服务"],
+  ["@deepseek-ai/dsh-api-remotes", "基础设施：remote 组注册表"],
+  ["@deepseek-ai/dsh-api-remote-access", "基础设施：远程访问服务"],
+  ["@deepseek-ai/dsh-client-connection", "基础设施：连接（宿主半与浏览器半同一份契约）"],
+  ["@deepseek-ai/dsh-client-resources", "基础设施：客户端资源服务"],
+  ["@deepseek-ai/dsh-client-store", "基础设施：客户端 store 原语"],
+  ["@deepseek-ai/dsh-client-web", "基础设施：浏览器壳（web 行与基础样式）"],
+  ["@deepseek-ai/dsh-credentials", "基础设施：凭证服务"],
+  ["@deepseek-ai/dsh-home-paths", "基础设施：部署根路径（纯路径工具）"],
+  ["@deepseek-ai/dsh-host-webserver", "基础设施：宿主 web server"],
+  ["@deepseek-ai/dsh-scope", "基础设施：作用域原语"],
+  ["@deepseek-ai/dsh-settings", "基础设施：设置服务"],
+  ["@deepseek-ai/dsh-typert-protocol", "基础设施：typert 协议（wire 描述符与令牌）"],
+  ["@deepseek-ai/dsh-typert-registry", "基础设施：typert 注册表"],
+  ["@deepseek-ai/dsh-util-crypto", "基础设施：加密工具（纯工具）"],
+  ["@deepseek-ai/dsh-client-ui-slots", "UI 原语：插槽注册表"],
+  ["@deepseek-ai/dsh-client-ui-theme", "UI 原语：主题令牌"],
+  ["@deepseek-ai/dsh-client-ui-settings", "UI 原语：设置界面"],
+]);
+
+/**
+ * 这个上游包是否在白名单内。
+ * @param name 上游包名（`@deepseek-ai/<包>`，不带子路径）。
+ */
+export function isZephyrAppUpstreamAllowed(name: string): boolean {
+  return ZEPHYR_APP_UPSTREAM_WHITELIST.has(name);
+}

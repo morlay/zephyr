@@ -19,6 +19,7 @@ import { scanRemoteMountClosure } from "./remote-mount-closure.ts";
 import { findServerWithoutEndpoint } from "./server-needs-endpoint.ts";
 import { scanSqlEscapes } from "./sql-escapes.ts";
 import { findValueFaceViolations, type ValueFaceSource } from "./value-face.ts";
+import { scanZephyrAppUpstreams } from "./zephyr-app-upstreams.ts";
 
 /** 一条全仓判据：`id` 是内核与单条运行用的键，`run` 给出它的一份或几份 `AuditCheck`。 */
 export interface GlobalCheck {
@@ -351,6 +352,38 @@ async function remoteMountClosureChecks(root: string): Promise<readonly AuditChe
   ];
 }
 
+/** zephyr-app 上游包白名单：框架层的运行时包只认识基础设施与 UI 原语，表外的 `@deepseek-ai/*` 即业务泄漏。 */
+async function zephyrAppUpstreamChecks(root: string): Promise<readonly AuditCheck[]> {
+  const { files, generated, violations } = await scanZephyrAppUpstreams(root);
+  const label =
+    "zephyr-app 上游包白名单（扫 `packages/zephyr/zephyr-app/src/**`：" +
+    String(files) +
+    " 份源码，其中 " +
+    String(generated) +
+    " 份生成物按既有口径豁免";
+  return [
+    {
+      name: "zephyr-app 上游包白名单",
+      heading: label + "）",
+      failHeading: label + "，" + String(violations.length) + " 处表外引用）",
+      scanned: files,
+      emptyReason: "`packages/zephyr/zephyr-app/src/` 下一份源码都没扫到",
+      details: violations.map(
+        (violation) =>
+          violation.file +
+          ":" +
+          String(violation.line) +
+          "  （" +
+          violation.name +
+          "，" +
+          (violation.kind === "import" ? "import" : "字符串引用") +
+          "）\n  ↳ " +
+          violation.advice,
+      ),
+    },
+  ];
+}
+
 /** 生成物与源一致：定义权地图由 `just docs` 从各 `.agents/GLOSSARY.md` 生成，不一致（或缺失）就红。 */
 async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]> {
   const scan = await scanGlossaryMap(root);
@@ -377,6 +410,7 @@ export const GLOBAL_CHECKS: readonly GlobalCheck[] = [
   { id: "fixture-files", run: fixtureFilesChecks },
   { id: "endpoint-names", run: endpointChecks },
   { id: "remote-mount-closure", run: remoteMountClosureChecks },
+  { id: "zephyr-app-upstreams", run: zephyrAppUpstreamChecks },
   { id: "generated-docs", run: generatedDocsChecks },
 ];
 

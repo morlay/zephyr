@@ -49,6 +49,10 @@
     `comment-scratch-ref`（注释不得引用 `.scratch`）。扫 `.ts` / `.tsx` / `.mjs` / `.js` 的 AST 注释，排除 `vendor/deepseek-harness/**` 与首行 `@generated` 的生成物（`audit/comment-refs.ts`）。
 16. **上游装配差集（信息行）**：扫上游每个 bundle 的 `cordis.patch.yml` × 应用的装配清单；只打 `·` 候选行，不进退出码，红只留给「基准一行都没读到」。
 17. **生成物与源一致**：扫各 `.agents/GLOSSARY.md`（源）× `.agents/GLOSSARY-MAP.md`（生成物）；违规是目标缺失、与源不一致、源读不出来（一份术语表都没有）。
+18. **zephyr-app 上游包白名单**：扫 `packages/zephyr/zephyr-app/src/**/*.{ts,tsx,mts}`（`__tests__` 与 `src/testing` 都算，产物目录跳过）；
+    违规是出现表外的 `@deepseek-ai/*`（`import` / `export … from` / `import()` 的说明符与字符串字面量都算，注释不算，子路径归到包名上）。
+    白名单表住 `rules.ts` 的 `ZEPHYR_APP_UPSTREAM_WHITELIST`（基础设施 17 + UI 原语 3，原文是 `zephyr-app` 的 `BOUNDARIES.md`）；
+    生成物（首行 `@generated`）按既有口径豁免。表外即红，无豁免表、无数字基线。
 
 ## 三条口径
 
@@ -62,5 +66,5 @@
 - 生成物：`docs/glossary-map.ts`（定义权地图的生成与与源一致判据）；文档判据里生成物的豁免在 `audit/docs-links.ts`。
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
-- 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`）。
-- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。
+- 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）。
+- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。

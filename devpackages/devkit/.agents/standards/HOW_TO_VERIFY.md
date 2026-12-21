@@ -22,7 +22,7 @@ just audit [--write] [--assembly]
   → devkit audit（进程内，`audit/kernel.ts`）
     → auditPackage × 每包                          # 逐包判据（只出事实与违规原文；包清单由 pnpm 递归给出）
     → summarizeAudit [--write] [--assembly]        # 根上汇总（跨包判据、写回未用依赖）
-    → global-checks                                # 全仓判据（文档 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点与面 / remote 读挂 / 生成物与源一致）
+    → global-checks                                # 全仓判据（10 组：文档 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点与面 / remote 读挂 / zephyr-app 上游包白名单 / 生成物与源一致）
 ```
 
 文档判据那一步同时扫源码注释里引用的仓内文档：`comment-dead-ref`（注释里带 `/` 的路径按文件目录逐级向上到仓库根解析，裸 `<name>.md` 只在记录 / 规范命名时算引用）与 `comment-scratch-ref`（不得引用 `.scratch`）；
