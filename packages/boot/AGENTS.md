@@ -25,4 +25,4 @@
 
 ## 记录
 
-记录在[本包记录树](./dsh-oxc-node/.agents/)；格式与 home 见[仓库根规则](../../AGENTS.md)。
+记录在[本包记录树](./dsh-oxc-node/.agents/)；设计目录见[本包设计目录](./dsh-oxc-node/.agents/CONTENTS.md)；格式与 home 见[仓库根规则](../../AGENTS.md)。
