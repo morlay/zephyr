@@ -1,6 +1,7 @@
 # workspace 远程面与流式 wire
 
 状态：已实现——`workspace/follow` 的流式帧、命令的增量广播、两组的客户端形态与 `directoryPicker/*` 的宿主机能都是当前形态。
+上行：[能力层](../../../.agents/designs/20261113-能力层.md)
 关联：[能力层](../../../.agents/designs/20261113-能力层.md)（`WorkspaceRegistry` / `DirectoryPickerBackend` 两条接缝） · [新会话归属工作区](./20261027-新会话归属工作区.md) · [对话域边界与交付物归属](../../../dsh-conversation/.agents/designs/20261109-对话域边界与交付物归属.md) · 根 [浏览器半怎么写](../../../../../.agents/standards/UI_MODULE.md)
 
 ## 背景与问题

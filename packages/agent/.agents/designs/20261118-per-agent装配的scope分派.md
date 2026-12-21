@@ -1,6 +1,7 @@
 # per-agent 装配的 scope 声明与分派
 
 状态：已实现——工具行标 `@AgentScoped()`，装配器把带 scope 的行装进每个 agent 的 `agentCtx`。
+上行：[能力层](./20261113-能力层.md)
 关联：[上游基础装配](./20261113-上游基础装配.md) · [能力层](./20261113-能力层.md) · [本层如何写](../standards/HOW_TO_WRITE.md) · 框架层 [公开接口（令牌与装配流水）](../../../zephyr/zephyr/.agents/designs/20261104-zephyr-dsl.md)
 
 ## 背景与问题

@@ -55,4 +55,4 @@ just audit   # 面边界 · 上游包唯一化 · 值面
 
 ## 记录
 
-`adrs/` / `designs/` / `debts/` / `standards/` 在 [`./.agents/`](./.agents/)。
+`adrs/` / `designs/` / `debts/` / `standards/` 在 [`./.agents/`](./.agents/)。设计目录见[本层设计目录](./.agents/CONTENTS.md)。
