@@ -8,6 +8,7 @@ import {
   fragment,
   openDatabase,
   readMigrationSource,
+  shapeReader,
   runMigrations,
   sum,
   type Database,
@@ -219,6 +220,35 @@ describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套�
       expect(Number(total?.n)).toBe(2);
     } finally {
       await reopened.close();
+      await testDatabase.drop();
+    }
+  });
+  test("表达式索引：建出来、读回表达式、幂等", async () => {
+    const titled = defineTable({
+      name: "t_titled",
+      columns: {
+        f_id: { type: "serial", primaryKey: true },
+        f_title: { type: "text" },
+      },
+      indexes: { idx_titled_title: { expression: "lower(f_title)" } },
+    });
+    const testDatabase: PostgresTestDatabase = await createPostgresTestDatabase();
+    const database = await openDatabase({
+      dialect: "postgres",
+      connectionString: testDatabase.connectionString,
+    });
+    try {
+      const created = await ensureSchema(database, [titled]);
+      expect(created.statements).toContain(
+        'CREATE INDEX IF NOT EXISTS "idx_titled_title" ON "public"."t_titled" (lower(f_title))',
+      );
+      expect(await ensureSchema(database, [titled])).toEqual({ statements: [], drift: [] });
+      const shape = await database.dialect.readShape(shapeReader(database), "t_titled");
+      const index = shape?.indexShapes?.get("idx_titled_title");
+      expect(index?.columns).toEqual([]);
+      expect(index?.expression?.replace(/["\s]/gu, "")).toBe("lower(f_title)");
+    } finally {
+      await database.close();
       await testDatabase.drop();
     }
   });

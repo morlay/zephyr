@@ -6,7 +6,7 @@
 
 1. **写一条记录的顺序固定**：`enabled` 门槛 → 合并派生字段 → 惰性值 `toJSON()` 求值 → `structuredClone` 快照 → `LogSink.log`。记录即快照：之后业务改原对象，已记录的日志不变。
 2. **唯一的进程级全局是 OTel 的 context manager**（跨 `await` 传播 active span），只由 `TracerDefault` 设一次。
-3. **环境差异只在 `LogExporter`**：stdout 的 text / json、collector、console、判据替身都在这一层；格式的选择归 `ZEPHYR_LOG_FORMAT`。
+3. **环境差异只在 `LogExporter`**：stdout 的 text / json、collector、console、内存收集都在这一层；格式的选择归 `ZEPHYR_LOG_FORMAT`。
 4. **本包不 import 任何 `node:*`**：`host.name` 这类平台事实经构造参数的 `resource` 给。
 5. **span 目前不输出**：processor 已显式注册（`DropSpanProcessor`，跑 `onStart` / `onEnd`），exporter 还没接。
 

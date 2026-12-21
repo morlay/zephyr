@@ -1,8 +1,9 @@
-# 宿主装配面（`@morlay/zephyr-app` 的入口形状与行边界）
+# 宿主装配面
 
 状态：已实现——本包是运行时（宿主半 + 浏览器半），入口只出契约、`provideXxx` 与生产态的行；开发态整体住 [`@morlay/zephyr-dev`](../../../zephyr-dev/README.md)。
+背景：宿主半的入口形状与行边界要写清，开发态才有地方可去。
 范围：`packages/zephyr/zephyr-app/` 的宿主半（`src/*.service.ts` 与它们的 `provideXxx`，契约在 `src/contract/`）与出口形状（`.` / `./contract` / `./endpoint` / `./testing` / `./ui`）。
-非目标：联邦产物的构建规则（[客户端资源的联邦式预编译](./20261013-客户端资源的联邦式预编译.md)）、`/api` 前缀与 wire 载体（[connection 的 /api 前缀](./20261109-connection的api前缀.md)）、命令与四阶段（`zephyr-cli`）、开发运行时与产物形状（[开发构建与产物布局](../../../.agents/designs/20261113-开发构建与产物布局.md)）、浏览器半的渲染。
+非目标：联邦产物的构建规则（[客户端资源的联邦式预编译](../../../zephyr-dev/.agents/designs/20261013-客户端资源的联邦式预编译.md)）、`/api` 前缀与 wire 载体（[connection 的 /api 前缀](./20261109-connection的api前缀.md)）、命令与四阶段（`zephyr-cli`）、开发运行时与产物形状（[开发构建与产物布局](../../../.agents/designs/20261113-开发构建与产物布局.md)）、浏览器半的渲染。
 关联：[开发构建与产物布局](../../../.agents/designs/20261113-开发构建与产物布局.md)、[ADR 不 fork 上游前端组件只做插槽扩展](../../../../agent-ex/.agents/adrs/20261001-不fork上游前端组件只做插槽扩展.md)。
 
 ## 一、决定
@@ -29,10 +30,10 @@
 
 ```mermaid
 flowchart LR
-  CLI[zephyr-cli] --> DEV[zephyr-dev：dev 实现与联邦路由]
-  DEV --> APP[zephyr-app：契约 + provideXxx + 生产态行]
-  APP --> Z[zephyr：装配内核与令牌表]
-  APP -.->|不 import| DEV
+ CLI[zephyr-cli] --> DEV[zephyr-dev：dev 实现与联邦路由]
+ DEV --> APP[zephyr-app：契约 + provideXxx + 生产态行]
+ APP --> Z[zephyr：装配内核与令牌表]
+ APP -.->|不 import| DEV
 ```
 
 1. **`AppEnv`**（`src/app-env.service.ts` + 契约）拥有部署参数与派生路径的唯一来源（含缓存命名空间规则）；不拥有端口与数据目录的取值策略（CLI 的 `CliMode` 给）。
@@ -42,7 +43,7 @@ flowchart LR
 5. **三条空契约**（`src/contract/_internal/{client-assets,dev-hmr,idle-guard}.ts`）只声明缝：资产怎么出、何时可换树、谁忙；不拥有任何开发态实现。
 6. **生产态**（`src/production.provide.ts`）拥有静态目录投递 + 页面兜底的两行；不拥有构建。
 7. 接口：`provideWeb()` / `provideConnection()` / `provideApiGateway()` / `provideMuxServer()` / `provideTypert()` / `provideAppEnv()` 各返回 provider 清单；`WebServer.register` / `registerUpgrade` / `registerFallback` 各返回撤销函数；`RemoteHandlersDefault` 的 `register` / `registerStream` 返回撤销函数。
-8. 不变量：撤销顺序与注册顺序相反；页面只由 fallback 接管；本包不 import `@morlay/zephyr-dev`（判据 `dev-deps-absent.spec.ts`）。
+8. 不变量：撤销顺序与注册顺序相反；页面只由 fallback 接管；本包不 import `@morlay/zephyr-dev`。
 9. 深度：删掉这一层，每个装配面都要自己决定「入口要不要带进 CSS / React」「部署值从哪来」「谁接管哪个前缀」「remote 什么时候挂」——错一处就是白屏或 404，且都发生在启动期而不是编译期。
 
 ## 四、行为与边界
@@ -54,16 +55,12 @@ flowchart LR
 
 ## 五、验收判据
 
-1. 路由注册即记录（prefix / fallback / upgrade 都出现在 `routesOf()`）：`src/__tests__/webserver.spec.ts`。
-2. `AppEnv` 的派生路径跟着覆盖走、`cacheDirOf` 只拼一段命名空间：`src/__tests__/app-env-config.spec.ts`、`src/__tests__/cache-namespaces.spec.ts`。
-3. 生产态只投递静态目录（不认 `/@fs`、不认 vite）：`src/__tests__/static-client-assets.spec.ts`。
-4. 本包不依赖开发运行时（`dependencies` 里没有 vite / chokidar / lightningcss）：`src/__tests__/dev-deps-absent.spec.ts`。
-5. 一份 descriptor 两边都能挂（上游 `$mount` 与我们的 `Remote` 同形）：`src/__tests__/remote-descriptor-portability.spec.ts`。
-6. 只装 bundle 自身也能起来（不依赖宿主补件）：`packages/dsh-bundle/*/src/__tests__/self-sufficiency.spec.ts`（`mountBundleAlone`，`./testing`）。
-
-```sh
-pnpm exec vitest run packages/zephyr/zephyr-app
-```
+1. 路由注册即记录（prefix / fallback / upgrade 都出现在 `routesOf()`）。
+2. `AppEnv` 的派生路径跟着覆盖走、`cacheDirOf` 只拼一段命名空间。
+3. 生产态只投递静态目录（不认 `/@fs`、不认 vite）。
+4. 本包不依赖开发运行时（`dependencies` 里没有 vite / chokidar / lightningcss）。
+5. 一份 descriptor 两边都能挂（上游 `$mount` 与我们的 `Remote` 同形）。
+6. 只装 bundle 自身也能起来（不依赖宿主补件）。
 
 ## 六、取舍
 
@@ -77,4 +74,4 @@ pnpm exec vitest run packages/zephyr/zephyr-app
 
 1. 不实现 `/api` 的 wire 语义（归上游 `api-gateway` 与 `ConnectionDefault`）。
 2. 不做浏览器半的渲染与槽位（归渲染器与各 client 行）。
-3. `Remote.upstream` 声明了但生产实现给空对象（只有 `./testing` 的 `LocalRemote` 兑现它）：见[扩展必须能在两套装配里跑](./20261126-扩展必须能在两套装配里跑.md)的「未收口的契约成员」。
+3. `Remote.upstream` 声明了但生产实现给空对象（只有 `./testing` 的 `LocalRemote` 兑现它）：见[扩展必须能在两套装配里跑](../../../.agents/designs/20261126-扩展必须能在两套装配里跑.md)的「未收口的契约成员」。

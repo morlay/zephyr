@@ -1,9 +1,10 @@
-# zephyr 的公开接口（cordis plugin 的 DSL）
+# zephyr 的公开接口
 
 状态：已实现——运行期语义全归 cordis，本包只加强类型约束与装配前 / 编译期的依赖检查。
+背景：cordis 的容器语义归上游，我们要的是强类型注入与装配前检查。
 范围：`packages/zephyr/zephyr/`（`@morlay/zephyr`）对能力包暴露的三面出口：`.`（门面，两端共用）、`./compat`（上游适配）、`./testing`（测试面）。
 非目标：领域能力、dsh 的 loader / patch / bundle 装配、客户端构建与渲染、进程与命令的生命周期。
-关联：[如何写](../standards/HOW_TO_WRITE.md)、[如何验证](../standards/HOW_TO_VERIFY.md)、[术语](../GLOSSARY.md)、根 [ADR 插件与 dsh 运行时按同一版本线配套](../../../../../.agents/adrs/20260924-插件与dsh运行时按同一版本线配套.md)。
+关联：[如何写](../standards/HOW_TO_WRITE.md)、[如何验证](../standards/HOW_TO_VERIFY.md)、[术语](../../../.agents/GLOSSARY.md)、根 [ADR 插件与 dsh 运行时按同一版本线配套](../../../../../.agents/adrs/20260924-插件与dsh运行时按同一版本线配套.md)。
 
 ## 一、决定
 
@@ -28,16 +29,16 @@
 
 ## 三、模块边界与接口
 
-装配流水（`src/bootstrap.ts`）：
+装配流水（`src/bootstrap.ts`）。
 
 ```mermaid
 flowchart TD
-  A[清单条目] --> B[实例化并登记]
-  B --> C[assertResolvable 预检]
-  C --> D[按 inject 拓扑排序]
-  D --> E[逐行 ctx.plugin 跑 onInit]
-  E --> F[bindFace 换契约面]
-  F --> G[adoptNamedServices 采纳上游按名发布的服务]
+ A[清单条目] --> B[实例化并登记]
+ B --> C[assertResolvable 预检]
+ C --> D[按 inject 拓扑排序]
+ D --> E[逐行 ctx.plugin 跑 onInit]
+ E --> F[bindFace 换契约面]
+ F --> G[adoptNamedServices 采纳上游按名发布的服务]
 ```
 
 1. **令牌与注入**（`src/token.ts`）拥有类即令牌、名字派生、上游别名、注入占位与形态标记；不拥有服务的注册与解析（cordis store）与令牌的领域语义；不 import 任何域包。
@@ -48,8 +49,7 @@ flowchart TD
 6. **事件**（`src/event-emitter.ts`）拥有事件的类型面与七种分发调用；不拥有事件名表、监听者顺序与派发时机（cordis events）。
 7. **诊断与日志**（`src/debugger.ts`、`src/logger.ts`）拥有 `DebugSnapshot` 形状、两个契约与默认实现；不拥有日志级别与落盘、诊断的呈现。
 8. **编译期覆盖**（`src/coverage.ts`）拥有 `ProvidersCoverage`：从清单字面量收集必需令牌并比对；不拥有运行期校验（归 `assertResolvable`）。
-
-接口：
+   接口。
 
 ```ts
 @Injectable(options?: { multi?: boolean; name?: string; scope?: symbol })
@@ -57,13 +57,10 @@ new InjectionToken<T>(name: string, options?: { multi?: boolean }): TokenClass<T
 inject<T>(token: TokenClass<T>): T & Required<T>
 inject.optional<T>(token: TokenClass<T>): T | undefined
 inject.all<T>(token: TokenClass<T>): T[]
-
 provide<const L>(list: L, defaults?: readonly ProviderFeature[]): (...features: ProviderFeature[]) => L
 configure(impl, patch: DeepPartial<ConfigOf<Impl>>): ProviderFeature
 without(impl): ProviderFeature
-
 bootstrapApplication<const L>({ providers: L, timeoutMs? } & ProvidersCoverage<L>): Promise<App>
-
 // ./compat
 fromCordis(contract, upstream, { deps }?) | fromCordis(upstream, { deps }?) | fromCordis(upstream) | fromCordis(contract)
 derivedDep(token, derive): DerivedDep
@@ -83,22 +80,18 @@ derivedDep(token, derive): DerivedDep
 
 ## 五、验收判据
 
-1. 契约 + 实现 + 消费者拿到同一实例：`assembly.spec.ts`「契约 + 实现 + 消费者：bootstrap 之后 inject 拿到同一个实例」。
-2. 装配顺序由 `inject` 决定：`assembly.spec.ts`「清单顺序颠倒也不影响」。
-3. `inject.optional` 也参与依赖序（消费者不会拿到适配行空壳）：`optional-inject-order.spec.ts`。
-4. 缺必需依赖在任何 `onInit` 之前失败，且编译期就报（`@ts-expect-error`）：`assembly.spec.ts`「缺依赖：在任何 onInit 之前就失败，报出谁需要谁」。
-5. 形态误用（`inject` 用在 multi、`inject.all` 用在单值）装配前报错：`assembly.spec.ts`「形态用错」。
-6. `configure` 深合并（对象逐键、数组替换）、`without` 剔除：`assembly.spec.ts` 的两条同名用例。
-7. 别名：派生名与 `@Injectable({ name })` 的别名读同一个实例，没写别名不凭空多发：`assembly.spec.ts` 的别名那组用例。
-8. 卸载逆序、`onDispose` 时依赖仍可读：`assembly.spec.ts` 的两条同名用例。
-9. 事件参数表逐事件独立、退订生效、未装配即报错、参数不符编译不过：`event-emitter.spec.ts`（5 条）。
-10. 适配行：契约面来自上游、不写 `onInit`（基类默认 `mount`）与 `super.onInit` 两条、依赖表（令牌 / 可选 / 带点键 / `derivedDep` / 显式第三参优先）、deps 只替换读取、`Service` 子类要 `new`、override 了 `onInit` 却没 `mount` / `super.onInit` 装配期报错：`compat/__tests__/from-cordis.spec.ts`。
-11. 清单只收 DSL 形态：裸 cordis 插件必须经 `fromCordis()` 包成 Provider——`assembly.spec.ts`「裸 cordis 插件不能直接进装配」。
-12. 上游按名字发布的服务能按同名令牌取到、名字表由这次装配的声明建立（同名令牌只认清单里声明的那一个）：`assembly.spec.ts` 的「上游按名字发布的服务能按同名令牌取到」与「名字表由这次装配的声明建立」两条用例。
-
-```sh
-pnpm exec vitest run packages/zephyr/zephyr
-```
+1. 契约 + 实现 + 消费者拿到同一实例。
+2. 装配顺序由 `inject` 决定。
+3. `inject.optional` 也参与依赖序（消费者不会拿到适配行空壳）。
+4. 缺必需依赖在任何 `onInit` 之前失败，且编译期就报（`@ts-expect-error`）。
+5. 形态误用（`inject` 用在 multi、`inject.all` 用在单值）装配前报错。
+6. `configure` 深合并（对象逐键、数组替换）、`without` 剔除：同键覆盖、被剔除的条目不在清单里。
+7. 别名：派生名与 `@Injectable({ name })` 的别名读同一个实例，没写别名不凭空多发。
+8. 卸载逆序、`onDispose` 时依赖仍可读。
+9. 事件参数表逐事件独立、退订生效、未装配即报错、参数不符编译不过。
+10. 适配行：契约面来自上游、不写 `onInit`（基类默认 `mount`）与 `super.onInit` 两条、依赖表（令牌 / 可选 / 带点键 / `derivedDep` / 显式第三参优先）、deps 只替换读取、`Service` 子类要 `new`、override 了 `onInit` 却没 `mount` / `super.onInit` 装配期报错。
+11. 清单只收 DSL 形态：裸 cordis 插件必须经 `fromCordis()` 包成 Provider，直接进清单即抛。
+12. 上游按名字发布的服务能按同名令牌取到；名字表由这次装配的声明建立（同名令牌只认清单里声明的那一个）。
 
 ## 六、取舍
 
@@ -108,6 +101,7 @@ pnpm exec vitest run packages/zephyr/zephyr
 4. 全量类型推导——否掉：`provide` 保留清单字面量，`without` 剔掉的条目在类型层仍算「提供过」，保守方向（漏报不误报）。
 5. 写 `static inject` 数组——否掉：依赖只在字段上，注入形态才可被校验。
 6. 事件用「字符串 + 模块增强」——否掉：名字与参数表收进类，编译期可查。
+7. 给适配行的 `configure` 做类型面（`ConfigOf` 读上游 `static Config` 的类型）——否掉：上游的 `Config` 是 zod schema 的**值**不是类型（`z<Config>`），本地复刻一份就是第二个 home；`ConfigOf` 对适配行落 `unknown`，配置错只在装配期由上游 schema 报。
 
 ## 七、不做与已知债
 

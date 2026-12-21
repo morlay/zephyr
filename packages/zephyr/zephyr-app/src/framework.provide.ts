@@ -6,6 +6,7 @@
 //
 // **细粒度入口仍然保留**：测试常只要 `provideApiGateway()`（纯 wire 面，不必拉端口），
 // 或只要 `provideMuxServer()`（要端口的那一份）。这份清单只是把「全都要，且顺序对」这件事说一次。
+// headless 装配不挂转发事件源：`provideFrameworkHost(without(RemoteEventsSource))`（见 `api-gateway.provide.ts`）。
 //
 // 部署值不在这里：`provideAppEnv` 要启动器给的数据根/装配根，由装配面 `configure` 后自己装。
 import { provide } from "@morlay/zephyr";

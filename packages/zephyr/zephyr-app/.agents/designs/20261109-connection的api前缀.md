@@ -1,6 +1,7 @@
 # connection 的 /api 前缀：前缀与准入归我们，wire 载体归上游
 
 状态：已实现——`/api` 前缀（含信任围栏与准入）由 `ConnectionDefault` 挂；`/api` 上的 rpc 分派与 `/api/remote.mux` 的 upgrade 分别归上游 `api-gateway` 与自研 `MuxServer`。
+背景：`/api` 的前缀与准入必须是我们的，wire 分派仍归上游与自研 `MuxServer`。
 范围：`packages/zephyr/zephyr-app/src/connection.service.ts`（`ConnectionDefault`）、`src/{api-gateway,mux-server,remote-handlers,wire-dispatch}.service.ts`、`src/ui/connection.service.ts`。
 非目标：认证的实现（上游 `browser-auth`）、`connection` 服务本身的语义、帧协议的字节层。
 关联：[宿主装配面](./20261022-client-modules-重写.md)、[ADR 不 fork 上游前端组件只做插槽扩展](../../../../agent-ex/.agents/adrs/20261001-不fork上游前端组件只做插槽扩展.md)。
@@ -23,7 +24,7 @@
 2. `mountFetchRoutes` 注册一条 prefix；handler 先 `connection.admit(...)`（401 → 401、403 → 403，只写状态码与一行文本、不进分派），再 `bridgeFetch`：node 请求 → `Request`（`duplex: "half"`，体已缓冲）→ `face.fetch(request, peer)` → 写回状态与头；单条失败只记 error 并回 500。
 3. `admitLocalPeer(instance, logger)` 用 `Object.defineProperty` 在实例上 shadow `admit`（原型方法），`WeakSet` 保证幂等；上游缺 `admit` / `browserPeer` 时留一条 warn。
 4. `shareRpcChannels(instance, logger)` 把 `rpc` 定义成自有属性（原型 getter 每次读都给新对象），`intercept("/api", …)` 变成往清单里登记；必须装在上游首次注册之前。
-5. `ApiGatewayDefault` 调 `mount(ctx, undefined, { webServer: NO_UPGRADE, connection, typert, remoteAccess })`——`remoteAccess` 显式给 `undefined` 表示「本装配没有它」；`mount` 之后把 `dispatchWire` 补到上游实例上（转发它私有的 `dispatchRpc`），供 `MuxServer` 使用。
+5. `ApiGatewayDefault` 用依赖表交 `connection` / `typert` / `remoteAccess` / `webServer`（`remoteAccess` 是 `inject.optional`，缺值就不交那个键；`webServer` 交的是一个只有空 `registerUpgrade` 的面）；`mount` 之后 `dispatchFaceOf(mounted)` 把上游实例交给装配器，`WireDispatchDefault` 行按运行期形状取它私有的 `dispatchRpc`（契约 `WireDispatch`），供 `MuxServer` 使用。
 6. `MuxServer` 是 `/api/remote.mux` 的宿主半：协议（心跳、`permessage-deflate`、uplink 窗口、帧协议、peer 绑定）用上游 `RemoteStreamMuxServer`，只把分派点换成「自研路由表的流式端点 → 上游 `wireStream.open`」。
 7. `RemoteHandlersDefault` 的 wire 入口：自研 `@RemoteGroup` 的 unary 端点挂到上游共享 `/api` 通道（`handlers.has(endpoint)` 认领；`registerStream` 的端点不放行，它们的入口在 mux 上）；入口与表同生共死，在本行 `onInit` 里挂到 `Connection` 的共享通道上。
 8. 浏览器半 `ClientConnectionDefault` 自己实现（同源 HTTP + WebSocket，`rpc.open` 走 fetch）；契约在 `src/contract/_internal/client-connection.ts` 的 `generation: { getSnapshot, subscribe }`。
@@ -32,16 +33,16 @@
 
 ```mermaid
 flowchart TD
-  W[WebServer：routesOf] -->|prefix /api| C[ConnectionDefault：admit → bridgeFetch]
-  C -->|peer| G[ApiGatewayDefault：上游共享分派器]
-  G --> T[上游 typert 端点]
-  G --> R[RemoteHandlersDefault：自研 unary 端点]
-  W -->|upgrade /api/remote.mux| M[MuxServer：上游 RemoteStreamMuxServer 的类]
-  M --> S[自研 registerStream 的流式端点]
+ W[WebServer：routesOf] -->|prefix /api| C[ConnectionDefault：admit → bridgeFetch]
+ C -->|peer| G[ApiGatewayDefault：上游共享分派器]
+ G --> T[上游 typert 端点]
+ G --> R[RemoteHandlersDefault：自研 unary 端点]
+ W -->|upgrade /api/remote.mux| M[MuxServer：上游 RemoteStreamMuxServer 的类]
+ M --> S[自研 registerStream 的流式端点]
 ```
 
 1. **`ConnectionDefault`** 拥有 `/api` 前缀的注册与撤销、信任围栏与准入、HTTP ↔ 共享分派器的转交、`admit` 的 401 放行、rpc 共享通道；不拥有认证实现、帧协议与 rpc 分派。
-2. **`ApiGatewayDefault`** 拥有上游 gateway 的装配面 + `dispatchWire` 的挂载；不拥有准入判定与 upgrade 归属。
+2. **`ApiGatewayDefault`** 拥有上游 gateway 的装配面（依赖表）与上游实例的暴露（`dispatchFaceOf`，`WireDispatch` 契约取它的 `dispatchRpc`）；不拥有准入判定与 upgrade 归属。
 3. **`MuxServer`** 拥有 `/api/remote.mux` 的 upgrade、帧与分派的接线；不拥有协议字节层。
 4. **`RemoteHandlersDefault`** 拥有自研组 unary 端点在上游 `/api` 通道上的认领；不拥有流式端点与准入。
 5. **`bridgeFetch`** 拥有请求体缓冲、URL 还原、响应写回；不拥有路由匹配与准入，纯流程可单测。
@@ -59,16 +60,12 @@ flowchart TD
 
 ## 五、验收判据
 
-1. 不交真 `webServer` 时上游不注册 `/api/remote.mux`：`src/__tests__/api-gateway.spec.ts` 的「不交 webServer：上游不再注册 /api/remote.mux」。
-2. `admit` 的 401 放行、403 与已认证凭据原样返回、缺面只 warn：`src/__tests__/connection-admit.spec.ts`（4 条）。
-3. `/api` 的 HTTP 请求先过 Host / Origin 信任围栏（跨站 Origin 回 403）：`api-gateway.spec.ts` 的同名用例。
-4. `$events/result` 走上游 wire 分派（不是 Remote 方法）：`api-gateway.spec.ts` 的同名用例。
-5. 自研组的 unary 端点在上游通道上认领到：`src/__tests__/remote-handlers-wire.spec.ts`。
-6. 装配面不装 `MuxServer` 时 dev 的换树行照样装得上：`packages/zephyr/zephyr-dev/src/__tests__/server-hmr.spec.ts`。
-
-```sh
-pnpm exec vitest run packages/zephyr/zephyr-app packages/zephyr/zephyr-dev
-```
+1. 不交真 `webServer` 时上游不注册 `/api/remote.mux`。
+2. `admit` 的 401 放行、403 与已认证凭据原样返回、缺面只 warn。
+3. `/api` 的 HTTP 请求先过 Host / Origin 信任围栏（跨站 Origin 回 403）。
+4. `$events/result` 走上游 wire 分派（不是 Remote 方法）。
+5. 自研组的 unary 端点在上游通道上认领到。
+6. 装配面不装 `MuxServer` 时 dev 的换树行照样装得上。
 
 ## 六、取舍
 
@@ -85,4 +82,4 @@ pnpm exec vitest run packages/zephyr/zephyr-app packages/zephyr/zephyr-dev
 ## 八、开放问题
 
 1. `admit` 的 shadow 依赖上游「`admitConnection` / `requestRejection` 都经 `this.admit`」这一实现事实；上游若改成各自直判，放行就只覆盖一部分入口。
-2. `dispatchWire` 转发的是上游私有方法 `dispatchRpc`：上游改名或改签名时，这条转发会在装配期抛（`onInit` 里 fail loud），不会静默。
+2. `WireDispatchDefault` 转发的是上游私有方法 `dispatchRpc`：上游改名或改签名时，这条转发会在装配期抛（`onInit` 里 fail loud），不会静默。

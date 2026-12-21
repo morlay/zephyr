@@ -23,7 +23,7 @@ const app = await bootstrapApplication({
   ],
 });
 
-// 浏览器半：顺序是硬要求（`ConfigForms` → `provideClientChain()` → `provideTheme()` → `provideLayout()`），完整例子见装配清单所在的应用
+// 浏览器半：`ConfigForms` 要排在 `provideClientChain()` 之前（UI 机制在 `@morlay/zephyr-ui` 的 `provideUi()` 里，由 client 链带上），完整例子见装配清单所在的应用
 ```
 
 ## 配置
@@ -34,15 +34,16 @@ const app = await bootstrapApplication({
 4. **`AppEnv.cacheDir` / `AppEnv.profileManifest`** _string_：运行缓存根 `<dataDir>/cache`（用途目录走 `cacheDirOf(namespace)`）与 `<profileDir>/package.json`。
 5. **`provideWeb(configureWebStartup({ port, host }))`**：监听地址与端口由装配面给。
 
-浏览器半的装配顺序是硬要求：`ConfigForms`（`SettingsHost` 或 `ConfigFormsInMemory`）→ `provideClientChain()` → `provideTheme()` → `provideLayout()`（后两个从 `@morlay/zephyr-ui` 取）。
+浏览器半的装配顺序是硬要求：`ConfigForms`（`SettingsHost` 或 `ConfigFormsInMemory`）要排在 `provideClientChain()` 之前——后者带上 `@morlay/zephyr-ui` 的 `provideUi()`（全量 UI 机制），UI 消费者都排在它之后。
 
 ## 对外入口
 
 1. **`.`**：宿主装配（`provideAppEnv` / `provideWeb` / `provideApiGateway` / `provideConnection` / `provideRemoteAccess` / `provideTypert` …）、`AppEnv` 与 `AppEnvDefault`、宿主侧契约。
 2. **`./contract`**：client 能力的契约面与投影契约（`AppEnv`、`Credentials`、`Connection`、`RemoteClient`、`ResourcesClient`、`ClientAssets`、`DevHmr`、`IdleGuard` 等）；UI 令牌契约在 `@morlay/zephyr-ui/contract`。
-3. **`./endpoint`**：`@RemoteGroup` / `@RemoteMethod` 端点声明。
-4. **`./ui`**：浏览器侧的 client 能力（`bootstrapClient` / `provideClientChain` / `RemoteDefault` / `RemoteGroupsClient` / `ProjectionValueStore` / `ConfigFormsInMemory` / `ConfigFormsDefault` / `installStorageShim` 等）。插槽、渲染、主题 / 布局 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的机制与装配函数（`provideUi` 一族）归 `@morlay/zephyr-ui`。
-5. **`./testing`**：装整套应用的夹具与进程内 transport。
+3. **`./api`**：api-group 的公共出口（`@ApiGroup` / `@ApiRoute` 声明层、元数据类型、`openApiDocumentOf` 与 `apiClient` 也从这里转出）；`./api/client` 是浏览器纯函数 `apiClient`，`./api/openapi` 是 `openApiDocumentOf`。
+4. **`./endpoint`**：`@RemoteGroup` / `@RemoteMethod` 端点声明。
+5. **`./ui`**：浏览器侧的 client 能力（`bootstrapClient` / `provideClientChain` / `RemoteDefault` / `RemoteGroupsClient` / `ProjectionValueStore` / `ConfigFormsInMemory` / `ConfigFormsDefault` / `installStorageShim` 等）。插槽、渲染、主题 / 布局 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的机制与装配函数（`provideUi`）归 `@morlay/zephyr-ui`。`./ui/app-boot` 是 dev 客户端的应用入口，`./ui/boot-page` 是启动页与失败报告（framework-free），`./ui/base.css` 是基础样式。
+6. **`./testing`**：装整套应用的夹具与进程内 transport。
 
 ## 兼容性与要求
 

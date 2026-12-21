@@ -43,6 +43,9 @@ export { DevHmr, type DevHmrHooks } from "@morlay/zephyr-app/contract";
 export { IdleGuard } from "@morlay/zephyr-app/contract";
 export { provideApiGateway } from "./api-gateway.provide.ts";
 export { RemoteQuestions, type ScopedAgentRef } from "@morlay/zephyr-app/contract";
+// 转发事件的来源行：可被装配侧 `without(RemoteEventsSource)` 剔掉——没有浏览器客户端的装配（headless）不挂它，
+// 那时 `user-questions/request` / `approval/request` 走上游 `noAnswerer`（立刻以「没有应答者」拒绝，不挂起）。
+export { RemoteEventsSource } from "./remote-events.service.ts";
 export { provideMuxServer } from "./api-gateway.provide.ts";
 
 export { RemoteHandlersDefault } from "./remote-handlers.service.ts";

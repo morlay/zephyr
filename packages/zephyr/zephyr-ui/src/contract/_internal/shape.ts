@@ -20,7 +20,7 @@ export function propertyOf(holder: unknown, key: PropertyKey): unknown {
 
 /**
  * 沿原型链读一个 symbol / 字符串键，返回第一个**带这个键**的对象上的值。
- * @param start - 起点（一般是 `this.constructor` 或视图类）。
+ * @param start - 起点（一般是 `this.constructor`）。
  * @param key - 元数据键。
  * @returns 读到的值，或 `undefined`。
  */

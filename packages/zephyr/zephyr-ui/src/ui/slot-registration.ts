@@ -1,8 +1,8 @@
-// 「位置名只有运行期才知道」的一次注册：`@Slot` / `@SlotView` / `SlotViews.install` 走的就是这条路。
+// 「位置名只有运行期才知道」的一次注册：`@Slot` 声明的位置与 `@Seat` / `@FactorySeat` / `@RootStandard` 的贡献经 `SlotRegistrar` 走的就是这条路。
 //
 // 上游的 `register` / `registerFactory` 是**按 key 推断 props** 的类型面（7 个类型参数）：key 写死的地方
 // 拿得到逐 key 的 props / children 校验，那是要保留的能力，所以投影契约上仍用上游那两个成员。
-// 而这条路上位置名来自装饰器元数据或视图类——静态上根本没有 key 的类型。上游自己也是靠重载之外那条
+// 而这条路上位置名来自装饰器元数据或座位类——静态上根本没有 key 的类型。上游自己也是靠重载之外那条
 // **实现签名**收的（`registry.ts:1268` 的 `register(options: ErasedOptions, component: unknown)`、
 // `index.ts:1089` 的 `registerFactory(rawOptions: object, component: unknown)`）。
 //
@@ -16,7 +16,7 @@ import { isObjectLike } from "@morlay/zephyr-ui/contract";
  * 「按名字读」的那几个成员的**运行期面**（键是 `string`）。
  *
  * 为什么不是投影契约：契约（`slots` 服务面）现在是生成物 `SlotsClient`，它的键是上游 `SlotMap` 的
- * 静态键集；而这条路上的位置名来自装饰器元数据或视图类，**静态上根本没有 key 的类型**。上游对未知
+ * 静态键集；而这条路上的位置名来自装饰器元数据或座位类，**静态上根本没有 key 的类型**。上游对未知
  * key 的处理是「当作没装」（`entries` → `[]`、`spec` → `undefined`，不抛），所以放宽不改行为。
  *
  * 它只是一份**类型视图**（同一个对象的擦除面），不是服务、不是令牌：没有 `@Injectable`，也不进契约面。

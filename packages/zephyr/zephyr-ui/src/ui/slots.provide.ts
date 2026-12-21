@@ -116,22 +116,10 @@ function normalizeScope(name: string): string {
   return name === "session-maybe" ? "session" : name;
 }
 
-/** `SlotLedger` 的实现：台账就是 `SlotsDefault` 里那张 `seenKeys`（同一份事实，只有一个 owner）。 */
+/** `SlotLedger` 的实现：声明查上游 `spec`（同一份事实，不另建台账）。 */
 @Injectable()
 export class SlotLedgerDefault extends SlotLedger {
   private readonly slots: SlotsRuntimeFace = inject(Slots);
-
-  /** 经 **L2**（`@Slot` / `@SlotView` / `SlotViews.install`）注册过的位置 key。 */
-  private readonly registered = new Set<string>();
-
-  /** L2 注册时登记一笔（它不是契约成员：只有我们这层的装配点会调）。 */
-  seen(key: string): void {
-    this.registered.add(key);
-  }
-
-  keys(): readonly string[] {
-    return [...this.registered].sort((a, b) => a.localeCompare(b));
-  }
 
   declared(name: string): boolean {
     // 声明查上游 `spec`（同一份事实，不另建台账）。

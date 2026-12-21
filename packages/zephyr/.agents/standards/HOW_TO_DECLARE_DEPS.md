@@ -18,7 +18,7 @@ scope 上的依赖和 agent scope 一样做额外声明（`@AgentScoped()` 那�
 1. `zephyr/src/bootstrap.ts` 的 `adoptNamedServices`——「名字 → 令牌」的采纳本身，就是这条规则的反面。
 2. `zephyr/src/compat/from-cordis.ts` 的适配桥——deps 的读面替换与上游 `provide` 的记录。
 3. `zephyr/src/bootstrap.ts` 的 `mountRow`——**单行装配**（per-agent / 工具侧现装一行）没有令牌表，依赖从装它的那个 ctx 按 `tokenMetaOf(provider).name` 读；名字来自同一个 home，不是手写字符串。
-4. `configurable-sandbox/src/runtime-contexts.service.ts`（`serviceNamedOf(current.ctx, "approval")`）——**别人的 scope**：`current.ctx` 是上游 agent 的 ctx，它的 `approval` 由上游在 agent 装配期发布；我们的令牌绑不到别人的 ctx。没有用例。
+4. `agent-ex/configurable-sandbox/src/runtime-contexts.service.ts`（`serviceNamedOf(ctx, "approval" | "agents" | "systemPrompt")`）——**别人的 scope**：读的是上游 agent 的 ctx，那三个服务由上游在 agent 装配期发布；我们的令牌绑不到别人的 ctx。没有用例。
 5. `zephyr-dev/src/internal/server-hmr.ts`（`this.rowCtx?.get("zephyr-mux-server", false)`）——**两段 apply**：`devProviders()` 叠在应用清单之前，wire 载体在应用清单里，跨 apply 求值只会拿到 `undefined` 且不再更新。判据 `server-hmr.spec.ts`「有在途调用时等着，空了才换树」。
 6. `zephyr-dev/src/http/serve.service.ts`（`ctx.get("zephyr-connection", false)`）——同属晚绑定，且读的是 **host 侧才有的** `authorizeIndex`，它不在浏览器侧连接面契约里。没有用例。
 7. `zephyr-app/src/ui/remote.service.ts`（`this.rowCtx?.get("zephyr-client-scope-resolver", false)`）——**三元环**：`RemoteDefault` → `ClientScopeResolver` → `SessionControllerDefault` → `RemoteDefault`，写成 `inject` 环上的 fiber 永远 pending。判据 `ui/__tests__/answer-wait.spec.ts`。
@@ -36,16 +36,16 @@ scope 上的依赖和 agent scope 一样做额外声明（`@AgentScoped()` 那�
 
 - **有一行以它为令牌**——`{ provide: Token, … }` 条目、`@Injectable()` 的实现类行、`fromCordis(契约, 上游)` 的适配行（令牌就是契约）——依赖边成立，拓扑排序把提供方排在消费者之前，**清单里怎么写都行**。
 - **值令牌没有行**——`InjectionToken`，或抽象面由某个上游行在 `onInit` 里按名字发布、清单里没有以它为令牌的条目——**没有依赖边**，`inject(Token)` 只是把读法换成类型面，**顺序仍靠清单行序**；消费者排在发布方之前，装配期报「没有提供者：<名字>」。
-  例：`sidebarRightTabs`（值令牌，由 `provideSessionShellSlots()` 那行 `mount` 时发布，所以发布方排在消费行之前是前提）与 `fileDrag`（类令牌 `FileDragDefault`，清单里就是一行，排哪都行）。
+  例：`sidebarRightTabs`（值令牌，由上游 `ui-sidebar-right` 行在 `apply` 时按名字发布，所以发布方排在消费行之前是前提）与 `fileDrag`（类令牌 `FileDragClient`，`provideUi()` 的清单里有 `FileDragBehavior` 与 `FileDragFeedbackSeat` 两行，排哪都行）。
 - 另有一条同源的限制：**晚于装配期**发布的 `reflect.provide` 不被采纳（两次扫描之后才发布的名字，`inject(Token)` 拿不到）——要晚发布就得给它令牌 / DSL 形态。
 
 ## 判据
 
 ```sh
-grep -rnE 'serviceOf|\.get\("[a-zA-Z]|reflect\.get\(' packages/zephyr --include='*.ts' --include='*.tsx' \
+grep -rnE 'serviceNamedOf|\.get\("[a-zA-Z]|reflect\.get\(' packages/zephyr --include='*.ts' --include='*.tsx' \
   --exclude-dir=dist --exclude-dir=node_modules | grep -v __tests__ | grep -vE 'zephyr/zephyr/src/(bootstrap|compat)'
 ```
 
 **期望命中只落在上面例外清单里的调用点**（含注释里的同形写法）。新出现的行一律按「改不动的才进清单」判，别直接加进来；
 `--exclude-dir=dist` 是必需的（产物里有同形代码，不排除就永远假红）。判据里的正则一律用 `-E`：用 BRE 写时 `|` 是字面量，那样恒 0 命中（假绿）。
-框架面**没有** `serviceOf` 这个 API，别照旧写法再引一个。
+框架面**没有** `serviceNamedOf` 这类按名读口（它只在 `agent-ex/configurable-sandbox` 的 shape 读口里），别照旧写法再引一个。

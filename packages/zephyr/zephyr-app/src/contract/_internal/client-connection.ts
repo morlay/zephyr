@@ -64,7 +64,7 @@ interface ClientConnectionFace {
 //
 // 上游浏览器行（`ui-workspace` / `ClientRemoteService`）按 `ctx.connection` 严格读这一面：真实浏览器进程里
 // 那个名字没人占，就由实现行 `ClientConnectionDefault.onInit` 按上游名发布一次；混合装配里让位给已在场的那一面
-// （见 `.agents/designs/20261123-上游023同步适配.md` 第一节）。
+// （见[依赖必须显式声明](../../../../.agents/standards/HOW_TO_DECLARE_DEPS.md)的例外清单第 8 条）。
 @Injectable()
 export abstract class ClientConnection {
   abstract readonly interactions: ClientConnectionFace["interactions"];

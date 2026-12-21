@@ -32,7 +32,11 @@ export interface UniqueDef {
 }
 
 export interface IndexDef {
-  columns: string[];
+  // 普通索引：索引的列（按顺序）。与 `expression` 二选一（`defineTable` 校验）。
+  columns?: readonly string[];
+  // 表达式索引：`CREATE INDEX … ON t (<expression>)`，如 `lower(f_title)`。与 `columns` 二选一；
+  // 表达式原样进 DDL（不引号化），两方言读回后按「去掉引号与空白」的规范文本比对。
+  expression?: string;
   // 部分索引的条件（`CREATE INDEX … WHERE <where>`，两方言都支持）；给了它只索引满足条件的行。
   where?: string;
 }
@@ -83,6 +87,25 @@ export function defineTable<const T extends TableDef>(def: T): Table<T> {
     if ("references" in column) {
       throw new Error(
         `zephyr-rdb: column '${def.name}.${name}' declares references; foreign keys are not supported (own the integrity in the writing path)`,
+      );
+    }
+  }
+  for (const [name, index] of Object.entries(def.indexes ?? {})) {
+    const hasColumns = index.columns !== undefined;
+    const hasExpression = index.expression !== undefined;
+    if (hasColumns === hasExpression) {
+      throw new Error(
+        `zephyr-rdb: table '${def.name}' index '${name}' must declare exactly one of columns or expression`,
+      );
+    }
+    if (hasColumns && index.columns!.length === 0) {
+      throw new Error(
+        `zephyr-rdb: table '${def.name}' index '${name}' declares an empty columns list`,
+      );
+    }
+    if (hasExpression && index.expression!.trim() === "") {
+      throw new Error(
+        `zephyr-rdb: table '${def.name}' index '${name}' declares an empty expression`,
       );
     }
   }

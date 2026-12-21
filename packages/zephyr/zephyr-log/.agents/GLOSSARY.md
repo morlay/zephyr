@@ -12,7 +12,7 @@
 事件名走 `event(name, attributes)`；记录只在 `LogSink.log(record)` 上。见[日志与跨度：自己的语汇，OTel 做实现](./designs/20261205-日志统一到OTel日志语义.md)。
 
 **出口**：
-`LogExporter`：把一批记录 + 一份 resource 送到哪里——stdout 的 text / json、collector、console 或测试替身；换一个出口就把记录接走。
+`LogExporter`：把一批记录 + 一份 resource 送到哪里——stdout 的 text / json、collector、console 或内存收集；换一个出口就把记录接走。
 _避免使用_：后端、sink（`LogSink` 是接收侧接缝，不是出口）
 
 **日志出口 `logSink`**：

@@ -64,7 +64,9 @@ class SessionStatsDefault extends fromCordis(SessionStats, SessionStatsPlugin, {
 ## 令牌与事件
 
 - **服务令牌写真实类型**：契约类就是令牌；`InjectionToken` 只用于没有服务类型的纯值配置。**多值令牌在声明处定**：契约 `@Injectable({ multi: true })`，注入端 `inject.all(Token)`。
-- **上游别名**：上游按驼峰名严格读我们的服务时（`sessionPersistence` / `settings`），在契约上写 `@Injectable({ name: "sessionPersistence" })`，装配时按别名再发布一份。
+- **服务名只有一条来源**：显式 `name`（上游别名）> 继承契约的名字 > 派生名（`zephyr-` + kebab 类名），三档互斥。上游有同名服务（驼峰名严格读，如 `sessionPersistence` / `settings`）、且它是同一件东西（成员、语义、`$mount` 入参形状逐项对得上）就写 `@Injectable({ name: "sessionPersistence" })`（publish 与 adopt 同一处）；否则不写，只留派生名。第二种落法：契约留派生名、由实现显式发布上游名（`publishingTo(契约, 上游名)`、`ctx.provide("connection", this)`）。
+- **两面同名不改名**：`RemoteAccess` / `connection` 在 host 与 client 各有一份，两侧活在不同进程（bundle 的 host / client 入口物理隔离），同一进程内不出现两份同 alias 的契约。
+- **按服务拆契约，不按行拆**：上游一个行可能发布多个服务（`ui-renderer` 同时给 `slots` 与 `uiRenderer`，`ui-theme` 给 `theme`）；按行拆会造出没有服务名的「行概念」。
 - **事件是一个类，不是字符串**：`class SessionFlush extends EventEmitter<[SessionId]> { constructor() { super("session/flush"); } }`；参数表写进泛型（无参不写泛型），返回值用第二个泛型。名字拼错、参数不符都在编译期报出来。
 - **事件挂在宿主上，字段名带 `$`**：`readonly flush$ = new SessionFlush()`；框架对每个 `EventEmitter` 字段调一次 `onInit(ctx)`，不需要额外接线。事件类不标 `@Injectable()`（要当装配行时它和普通 Provider 一样进清单）。
 - **瀑布用 `onWaterfall`**：监听者比 `on` 多一个 `next`，用错方法编不过。**事件类放包的 `events.ts`，出口挂命名空间**：`export * as Events from "./events.ts"`。

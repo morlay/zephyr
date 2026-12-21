@@ -24,6 +24,11 @@ export const provideMuxServer = provide([MuxServer]);
  * 事件源（`emit` 通知与 `waterfall` 请求都由它产帧）。自研组的 wire 入口**不在清单里**——它跟着
  * `RemoteHandlersDefault` 自己走（`onInit` 里挂 `/api` 的拦截器）：表与它的入口是一件事，拆成两行
  * 等于给每个装配点一次忘记装桥的机会。
+ *
+ * **`RemoteEventsSource` 是可剔的一行**：没有浏览器客户端的装配（headless）用
+ * `provideApiGateway(without(RemoteEventsSource))`（走 `provideFrameworkHost()` 的装配同理）把它拿掉——
+ * 那时 `user-questions/request` / `approval/request` 没有转发监听器，上游的 `noAnswerer` 立刻以
+ * 「没有应答者」拒绝，而不是把请求挂在 gateway 里等一个永不会连上的客户端。
  */
 export const provideApiGateway = provide([
   RemoteHandlersDefault,

@@ -1,4 +1,4 @@
-import type { ColumnDef, TableDef } from "./defs.ts";
+import type { ColumnDef, IndexDef, TableDef } from "./defs.ts";
 import { unsupportedError } from "./error.ts";
 
 // 支持的方言。
@@ -41,11 +41,44 @@ export interface ColumnShape {
 //   但它不是「表定义里的唯一约束」，所以不参与唯一约束的判定（见 `migrate.ts` 的 `tableRebuild`）。
 export type IndexOrigin = "index" | "constraint" | "primary-key";
 
-// 一个索引在库里的样子：列按索引里的顺序，`unique` 是唯一索引，`origin` 是它的来历。
+// 一个索引在库里的样子：列按索引里的顺序（表达式索引为 `[]`，表达式在 `expression` 里），
+// `unique` 是唯一索引，`origin` 是它的来历。
 export interface IndexShape {
   readonly columns: readonly string[];
+  // 表达式索引的表达式原文（两方言读回的读法不同，比对前都过 `normalizeIndexExpression`）。
+  readonly expression?: string;
   readonly unique: boolean;
   readonly origin: IndexOrigin;
+}
+
+// 索引定义里决定「索引身份」的那部分：列或表达式（`defineTable` 保证二选一）。
+export type IndexTarget = Pick<IndexDef, "columns" | "expression">;
+
+/**
+ * 索引表达式的规范文本：去掉双引号与空白（DDL 与两方言读回的比对口径）。
+ * @param expression - 表达式原文。
+ * @returns 规范文本。
+ */
+export function normalizeIndexExpression(expression: string): string {
+  return expression.replace(/["\s]/gu, "");
+}
+
+/**
+ * 索引定义与库里的形状是不是同一份：普通索引比列（按顺序）、表达式索引比规范文本，
+ * 且两边的形态要一致（列索引不能和表达式索引算同一个）。
+ * @param actual - 库里的形状。
+ * @param expected - 定义里的索引目标。
+ * @returns 同形为 `true`。
+ */
+export function sameIndex(actual: IndexShape, expected: IndexTarget): boolean {
+  if (expected.expression !== undefined) {
+    return (
+      actual.expression !== undefined &&
+      actual.columns.length === 0 &&
+      normalizeIndexExpression(actual.expression) === normalizeIndexExpression(expected.expression)
+    );
+  }
+  return actual.expression === undefined && sameColumns(actual.columns, expected.columns ?? []);
 }
 
 // 现有结构的一块：名字集合是「有没有」，细节是「同不同形」。
@@ -190,12 +223,18 @@ function sqliteDialect(): Dialect {
       }
       const indexShapes = new Map<string, IndexShape>();
       for (const index of indexes) {
-        // `PRAGMA index_info` 对表达式索引给 name = null（不参与比较）。
+        // `PRAGMA index_info` 对表达式索引给 name = null；表达式原文回 `sqlite_master` 的建索引语句取。
         const info = await database.query<{ name: string | null }>(
           `PRAGMA index_info("${index.name}")`,
         );
+        const indexColumns = info.flatMap((row) => (row.name === null ? [] : [row.name]));
+        const expression =
+          indexColumns.length < info.length
+            ? await sqliteIndexExpressionOf(database, index.name)
+            : undefined;
         indexShapes.set(index.name, {
-          columns: info.flatMap((row) => (row.name === null ? [] : [row.name])),
+          columns: indexColumns,
+          ...(expression === undefined ? {} : { expression }),
           unique: index.unique === 1,
           origin: sqliteIndexOrigin(index.origin),
         });
@@ -284,19 +323,20 @@ function postgresDialect(): Dialect {
         is_unique: boolean;
         is_primary: boolean;
         unique_constraint: string | null;
-        column_name: string;
+        column_name: string | null;
+        column_def: string;
         position: number;
       }>(
         "SELECT i.relname AS index_name, ix.indisunique AS is_unique, " +
           "ix.indisprimary AS is_primary, " +
           "(SELECT c.contype FROM pg_constraint c WHERE c.conindid = ix.indexrelid AND c.contype = 'u' LIMIT 1) AS unique_constraint, " +
-          "a.attname AS column_name, s.pos AS position " +
+          "a.attname AS column_name, pg_get_indexdef(ix.indexrelid, s.pos, false) AS column_def, s.pos AS position " +
           "FROM pg_index ix " +
           "JOIN pg_class i ON i.oid = ix.indexrelid " +
           "JOIN pg_class t ON t.oid = ix.indrelid " +
           "JOIN pg_namespace n ON n.oid = t.relnamespace " +
           "CROSS JOIN LATERAL generate_subscripts(ix.indkey, 1) AS s(pos) " +
-          "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ix.indkey[s.pos] " +
+          "LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ix.indkey[s.pos] " +
           "WHERE n.nspname = ? AND t.relname = ? ORDER BY i.relname, s.pos",
         [schema, table],
       );
@@ -308,24 +348,32 @@ function postgresDialect(): Dialect {
           defaultValue: row.column_default ?? undefined,
         });
       }
-      const indexColumns = new Map<
+      const indexAccumulator = new Map<
         string,
-        { columns: string[]; unique: boolean; origin: IndexOrigin }
+        { columns: string[]; expressions: string[]; unique: boolean; origin: IndexOrigin }
       >();
       for (const row of indexes) {
-        const shape = indexColumns.get(row.index_name);
-        if (shape === undefined) {
-          indexColumns.set(row.index_name, {
-            columns: [row.column_name],
-            unique: row.is_unique,
-            origin: postgresIndexOrigin(row),
-          });
-        } else {
-          shape.columns.push(row.column_name);
-        }
+        const shape = indexAccumulator.get(row.index_name) ?? {
+          columns: [],
+          expressions: [],
+          unique: row.is_unique,
+          origin: postgresIndexOrigin(row),
+        };
+        // 表达式列（`indkey = 0`）没有 `pg_attribute` 行：`column_name` 为 null，表达式从
+        // `pg_get_indexdef(oid, pos, false)` 取。
+        if (row.column_name === null) shape.expressions.push(row.column_def.trim());
+        else shape.columns.push(row.column_name);
+        indexAccumulator.set(row.index_name, shape);
       }
       const indexShapes = new Map<string, IndexShape>();
-      for (const [name, shape] of indexColumns) indexShapes.set(name, shape);
+      for (const [name, shape] of indexAccumulator) {
+        indexShapes.set(name, {
+          columns: shape.columns,
+          ...(shape.expressions.length === 0 ? {} : { expression: shape.expressions.join(", ") }),
+          unique: shape.unique,
+          origin: shape.origin,
+        });
+      }
       // 外键是命名约束（`contype = 'f'`）：本层不生成它，只在「报漂移」与「重建时摘掉」两处用到名字。
       const foreignKeyRows = await database.query<{ conname: string }>(
         "SELECT c.conname FROM pg_constraint c " +
@@ -412,21 +460,64 @@ export function createTableSql(dialect: Dialect, table: TableDef, schema?: strin
   );
 }
 
-// 索引语句（`unique` 时是唯一索引；`index.where` 给了就是部分索引）。
+/**
+ * 从 SQLite 的 `CREATE INDEX` 原文里取索引项列表（第一个顶层括号内的原文）。
+ * @param sql - `sqlite_master.sql` 的建索引原文。
+ * @returns 括号内的索引项原文，解析不出给 `undefined`。
+ */
+function sqliteIndexTermsOf(sql: string): string | undefined {
+  const start = sql.indexOf("(");
+  if (start < 0) return undefined;
+  let depth = 0;
+  for (let position = start; position < sql.length; position += 1) {
+    const ch = sql[position];
+    if (ch === "(") depth += 1;
+    else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return sql.slice(start + 1, position).trim();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * SQLite 读一个表达式索引的表达式原文。
+ *
+ * `PRAGMA index_info` 对表达式列只给 `name = null`，表达式本身不在任何 PRAGMA 里——只能回
+ * `sqlite_master` 的建索引语句取（我们生成的语句里第一个括号就是索引项列表）。
+ * @param database - 读结构的最小执行面。
+ * @param name - 索引名。
+ * @returns 表达式原文，读不到给 `undefined`。
+ */
+async function sqliteIndexExpressionOf(
+  database: ShapeReader,
+  name: string,
+): Promise<string | undefined> {
+  const rows = await database.query<{ sql: string | null }>(
+    "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+    [name],
+  );
+  const sql = rows[0]?.sql;
+  return sql === null || sql === undefined ? undefined : sqliteIndexTermsOf(sql);
+}
+// 索引语句（`unique` 时是唯一索引；`index.where` 给了就是部分索引；`index.expression` 给了就是表达式索引）。
 export function createIndexSql(
   dialect: Dialect,
   table: TableDef,
   name: string,
-  index: { readonly columns: readonly string[]; readonly where?: string | undefined },
+  index: IndexTarget & { readonly where?: string | undefined },
   unique = false,
   schema?: string,
 ): string {
   assertIdentifier("index", name);
-  const columns = index.columns.map((column) => dialect.quote(column)).join(", ");
+  const terms =
+    index.expression !== undefined
+      ? index.expression
+      : (index.columns ?? []).map((column) => dialect.quote(column)).join(", ");
   const where = index.where === undefined ? "" : ` WHERE ${index.where}`;
   return (
     `CREATE ${unique ? "UNIQUE " : ""}INDEX IF NOT EXISTS ${dialect.quote(name)} ` +
-    `ON ${dialect.tableName(table.name, schema)} (${columns})${where}`
+    `ON ${dialect.tableName(table.name, schema)} (${terms})${where}`
   );
 }
 

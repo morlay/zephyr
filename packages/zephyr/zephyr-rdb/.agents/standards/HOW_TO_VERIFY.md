@@ -13,30 +13,31 @@
 
 ## 判据落点
 
-| 接缝                                                               | spec                                                                             |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| 表定义与结构差异（`ensureSchema` / 建表 / 补列 / 索引 / 部分索引） | `schema.spec.ts`                                                                 |
-| 结构漂移（同名不同形、类型/可空/默认值、唯一约束缺失）             | `schema-drift.spec.ts`                                                           |
-| 迁移账本与数据迁移                                                 | `migration.spec.ts`                                                              |
-| 迁移并发锁（SQLite 立即事务 / PG advisory lock）                   | `migration-lock.spec.ts`                                                         |
-| 查询渲染（投影 / join / 分组 / 分页 / 聚合）                       | `query.spec.ts`、`query-p1.spec.ts`、`query-join.spec.ts`、`query-write.spec.ts` |
-| 窗口函数                                                           | `window.spec.ts`                                                                 |
-| keyset 分页与递归 CTE                                              | `paging-keyset.spec.ts`                                                          |
-| 枚举与 JSON 列                                                     | `json-and-enum.spec.ts`                                                          |
-| 表达式与 `only` 分流                                               | `expr-functions.spec.ts`                                                         |
-| 事务串行与保存点                                                   | `transaction.spec.ts`                                                            |
-| 事务执行面归属（假 `Executor`）                                    | `transaction-scope.spec.ts`                                                      |
-| 写通道（`RETURNING` 不落进未提交事务）                             | `write-channel.spec.ts`                                                          |
-| 值类型与健壮性（分页、未知列、错误分类）                           | `robustness.spec.ts`                                                             |
-| 三条读路径的大整数                                                 | `bigint-read.spec.ts`                                                            |
-| 生命周期（幂等关闭、`closed`、在飞游标）                           | `lifecycle.spec.ts`                                                              |
-| 能力矩阵与 `unsupported`                                           | `capability-matrix.spec.ts`                                                      |
-| 观测（流式事件、`EXPLAIN`）                                        | `observe.spec.ts`                                                                |
-| 取消（`AbortSignal`，PG 真取消）                                   | `cancel.spec.ts`（PG 段门控）                                                    |
-| 库级操作                                                           | `database-introspect.spec.ts`                                                    |
-| 同进程同库共享写队列                                               | `library-queue.spec.ts`                                                          |
-| 库身份读写与版本拒绝                                               | `identity.spec.ts`（PG 段门控）                                                  |
-| 真 PostgreSQL（驱动差异、落位、幂等、schema）                      | `pg.spec.ts`（`TEST_PG_URL` 门控）                                               |
+| 接缝                                                                                       | spec                                                                             |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| 表定义与结构差异（`ensureSchema` / 建表 / 补列 / 索引 / 部分索引）                         | `schema.spec.ts`                                                                 |
+| 表达式索引（DDL / 读回 / 漂移 / 查询计划；PG 真库段在 `pg.spec.ts` 的 `TEST_PG_URL` 门后） | `schema-expression-index.spec.ts`                                                |
+| 结构漂移（同名不同形、类型/可空/默认值、唯一约束缺失）                                     | `schema-drift.spec.ts`                                                           |
+| 迁移账本与数据迁移                                                                         | `migration.spec.ts`                                                              |
+| 迁移并发锁（SQLite 立即事务 / PG advisory lock）                                           | `migration-lock.spec.ts`                                                         |
+| 查询渲染（投影 / join / 分组 / 分页 / 聚合）                                               | `query.spec.ts`、`query-p1.spec.ts`、`query-join.spec.ts`、`query-write.spec.ts` |
+| 窗口函数                                                                                   | `window.spec.ts`                                                                 |
+| keyset 分页与递归 CTE                                                                      | `paging-keyset.spec.ts`                                                          |
+| 枚举与 JSON 列                                                                             | `json-and-enum.spec.ts`                                                          |
+| 表达式与 `only` 分流                                                                       | `expr-functions.spec.ts`                                                         |
+| 事务串行与保存点                                                                           | `transaction.spec.ts`                                                            |
+| 事务执行面归属（假 `Executor`）                                                            | `transaction-scope.spec.ts`                                                      |
+| 写通道（`RETURNING` 不落进未提交事务）                                                     | `write-channel.spec.ts`                                                          |
+| 值类型与健壮性（分页、未知列、错误分类）                                                   | `robustness.spec.ts`                                                             |
+| 三条读路径的大整数                                                                         | `bigint-read.spec.ts`                                                            |
+| 生命周期（幂等关闭、`closed`、在飞游标）                                                   | `lifecycle.spec.ts`                                                              |
+| 能力矩阵与 `unsupported`                                                                   | `capability-matrix.spec.ts`                                                      |
+| 观测（流式事件、`EXPLAIN`）                                                                | `explain.spec.ts`                                                                |
+| 取消（`AbortSignal`，PG 真取消）                                                           | `cancel.spec.ts`（PG 段门控）                                                    |
+| 库级操作                                                                                   | `database-introspect.spec.ts`                                                    |
+| 同进程同库共享写队列                                                                       | `library-queue.spec.ts`                                                          |
+| 库身份读写与版本拒绝                                                                       | `identity.spec.ts`（PG 段门控）                                                  |
+| 真 PostgreSQL（驱动差异、落位、幂等、schema）                                              | `pg.spec.ts`（`TEST_PG_URL` 门控）                                               |
 
 ## PostgreSQL 用例的环境门控
 

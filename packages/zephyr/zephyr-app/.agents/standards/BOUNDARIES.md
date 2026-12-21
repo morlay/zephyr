@@ -8,7 +8,8 @@
 2. **路径只从 `AppEnv` 来**：`dataDir` / `profileDir` / `defaultWorkingDirectory` / `profileManifest` / `cacheDirOf()`；不读环境变量、不向上找目录，`process.cwd()` 只在 `AppEnvDefault` 的构造里出现一次。见[目录契约](../designs/20261114-目录契约.md)。
 3. **装配单位是域函数**：每个域一个 `provideXxx(...features)`，装配面只写 `providers: [...provideXxx()]`；没有 `imports`、没有 Module 容器。
 4. **绑定只在契约上声明**：`@RemoteGroup` / `@RemoteMethod` 写在 `src/endpoint/` 的契约上，别处不声明绑定。判据：`just audit` 的「绑定只在 `src/endpoint/` 的契约上声明」。
-5. **client 链顺序是硬要求**：`ConfigForms`（`SettingsHost` 或 `ConfigFormsInMemory`）→ `provideClientChain()` → `provideTheme()` → `provideLayout()`；几个上游行在 `apply` 期同步读别人的服务，缺 `configForms` 是编译期错误。见[上游行的依赖面与装配顺序](../../../.agents/designs/20261123-上游行的依赖面与装配顺序.md)。
+5. **client 链顺序是硬要求**：`ConfigForms`（`SettingsHost` 或 `ConfigFormsInMemory`）要排在 `provideClientChain()` 之前——后者带上 `@morlay/zephyr-ui` 的 `provideUi()`（全量 UI 机制），机制行在依赖表里要 `configForms`，缺它装配期预检就报「没有提供者」。几个上游行在 `apply` 期同步读别人的服务。见[上游行的依赖面与装配顺序](../../../.agents/designs/20261123-上游行的依赖面与装配顺序.md)。
+6. **测试的存储替身每次新建**：`installStorageShim()` 接管 `localStorage`，装配夹具用 `onTestFinished(installMemoryStorage())` 每次新建独立内存表并还原原属性；不 `localStorage.clear()`，对照也不靠「同一页面跑两次装配」（第二次链路不干净，会假绿）。见[债：右栏布局持久化不区分窗口与装配](../debts/20261126-右栏布局持久化不区分窗口与装配.md)。
 
 ## 判据
 

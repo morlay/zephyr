@@ -16,7 +16,7 @@
 
 ## 包面与 client 半
 
-- **本包不是装配行**：出口是 `.`（组件与机制）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面）、`./slots`（插槽位置类型面）、`./testing`（测试面）与 `./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi` 一族）由装配层写进 `providers`。
+- **本包不是装配行**：出口是 `.`（公共 UI 组件、图标、布局原语与 `uiSdk`）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面：令牌 + 插槽位置类 / 座位基类与装饰器 + 字典命名空间）、`./ui`（机制面与生成物，`provideUi` 在这里）、`./testing`（测试面）与 `./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi`）由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
 - **装配是清单，不是自装**：装配函数只出条目（`provide([...])`），顺序由 `inject` 拓扑与清单位置决定；`provideUi()` 要排在 UI 消费者之前。
 - **client 半的运行时依赖写进 `dependencies`（React / react-dom），上游 client 包是 `peerDependencies`**：产物里它们都是裸说明符，由联邦链打成**独立产物**并按 `/_zephyr/@modules/…` 的地址外置。没有「平台基线替你提供某个包」这回事：漏声明就是解析不到。
 - **照抄上游的 token 引用**：官方卡片的 hover 底色、失败文案色这类都直接引用 `var(--dsw-*)`；照抄引用、不换近义 token、也不加 fallback——官方主题哪天定义它们，这里自动跟着生效。
@@ -24,13 +24,13 @@
 ## 测试
 
 - 渲染用例按**文件名后缀**选环境（`.spec.dom.ts(x)` → happy-dom，其余 → node），不写 `@vitest-environment` 文件头；收尾走 `@morlay/zephyr-ui/testing` 的 `auto: true` fixture（`rtlCleanup` / `stubRestore`），不写 `afterEach`。
-- 装配替身放 `src/client/ui/__tests__/support/`（`ConfigFormsStub` / `RemoteStub`：UI 机制不认识 client 能力，用例给满足上游 `inject` 声明的最小行）；最小装配的 absent scope 与 absent root 标准源在 `src/testing/absent-scope.ts` 与 `src/client/ui/root-standard-fallback.ts`。
+- 装配替身放 `src/ui/__tests__/support/`（`stubs.ts` 的 `ConfigFormsStub` / `RemoteStub`：UI 机制不认识 client 能力，用例给满足上游 `inject` 声明的最小行）；最小装配的 absent scope 与 absent root 标准源在 `src/testing/absent-scope.ts` 与 `src/ui/root-standard-fallback.ts`。
 - **不写样式断言**：断言「元素带上了哪个 `data-role` / 哪个类」，几何只在浏览器里看。
 
 ## 照抄上游组件时，props 契约也一起 deep import
 
 - **deep import 上游组件（`.../src/client/**/*.tsx`）时，必须连它的 props 契约一起拿**：`PropsRenderSlots` /
-  `RenderSlotFn` / `RenderOpts` / `StyleProps` 这些派生类型来自上游，不是我们自己发明的形状。
+  `RenderSlotFn` / `RenderOpts` / `PropsRuntime` / `InjectFace` 这些派生类型来自上游，不是我们自己发明的形状。
   - 反例：容器里写 `renderSlot(key, owner, { entryKey }: { entryKey: string })`——多一个必填字段、少一个可选
     字段，都**不会**编译报错（函数参数双变），但渲染器在别处按上游签名给值时，第三参会被静默丢掉，
     症状是 keyed 座位拿不到 key、正文渲染出对象，React 报 `Objects are not valid as a React child`。
@@ -49,7 +49,7 @@
 | 1 注册行 `inject` 给的             | `session` / `labels` / `syncPresentation`                       | 我们的装配行显式提供 |
 | 2 渲染器／父在 `renderSlot` 时给的 | `renderSlot` / `SessionProvider` / `useStore` / `t` / `canShow` | 平台注入，不归我们造 |
 
-反例（真发生过三次，同一个错误）：`renderSlot` 自己发明成两参或必填 `entryKey`；正文把 slot 的 opts 当内容塞进 JSX；容器要 `useRightbar` 而注册行只给 `session`。
+反例（真发生过三次，同一个错误）：`renderSlot` 自己发明成两参或必填 `entryKey`；正文把 slot 的 opts 当内容塞进 JSX；容器要 `t`（字典）而注册行没给字典。
 三者都只在**真跑**时炸（`xxx is not a function` / `Objects are not valid as a React child`），测试与类型都拦不住。
 
 - **写之前**把表列出来（每个 prop 一行：名字 / 谁给 / 缺了会怎样），贴进 PR 或注释；

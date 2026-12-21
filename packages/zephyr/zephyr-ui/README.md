@@ -25,29 +25,34 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 
 ## 对外入口
 
-1. **`.`**：公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为转出）+ 装配函数（`provideUi`）+ UI 令牌契约面的转出与别名。
-2. **`./ui`**：机制面与生成物——位置类（`./ui/slots/`）、字典类（`./ui/locales/`）、`@Seat` / `@FactorySeat` / `@RootStandard` 的契约出口、`provideUi` 与各机制行。
-3. **`./contract`**：UI 令牌契约面（生成物 `*.contract.client.ts` + 手写适配面 `_internal/`）：插槽 / 布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏 / 渲染器 / 配置表单 / 设置 schema。
+1. **`.`**：公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为转出）+ `relativeTime`。
+2. **`./ui`**：机制面与生成物——位置类（`./ui/slots/`）、字典类（`./ui/locales/`）、`provideUi`、运行期注册口与各机制行（含它的实现类，供 `configure` / `without`）。
+3. **`./contract`**：UI 令牌契约面（生成物 `*.contract.client.ts` + 手写适配面 `_internal/`）：插槽位置类与座位基类及装饰器（`SlotPosition` / `SlotSeat` / `@Slot` / `@Seat` / `@FactorySeat` / `@RootStandard` / `@SlotScope`）、字典命名空间（`@LocaleNamespace`）、布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏 / 渲染器 / 配置表单 / 设置 schema。
 4. **`./client`**：与包根同源的浏览器面出口。
-5. **`./testing`**：测试入口（渲染 fixture 与最小装配的 `provideAbsentScope()`）。
+5. **`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与最小装配的 `provideAbsentScope()`。
 6. **`./brand-font.css`**：品牌字体样式。
 
 ## 公共 UI 组件
 
-组件住 `src/components/`（`Button` / `Input` / `Switch` / `Modal` / `Menu` 等）：**行为与可访问性**来自 `@ui-sdk/core`，
-**视觉**直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异（`<Name>.extra.module.css`）。
-`icons/` 是图标、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`。
-分层与取舍见[行为与渲染分层](./.agents/designs/20261214-行为与渲染分层.md)，插槽与令牌归属见[slots 与 UI 机制归 zephyr-ui](../.agents/designs/20261214-slots与ui机制归zephyr-ui.md)。
+组件住 `src/components/`（`Button` / `Input` / `Switch` / `Modal` / `Menu` 等）：
+
+- **行为与可访问性**来自 `@ui-sdk/core`。
+- **视觉**直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异（`<Name>.extra.module.css`）。
+- `icons/` 是图标、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`。
 
 依赖约定：
 
 1. `@ui-sdk/core` / `@ui-sdk/react` 是运行时依赖，版本在 `pnpm-workspace.yaml` 的 catalog 钉死（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）。
 2. `@deepseek-ai/dsh-client-ui-primitives` 是 peer，**只用来取样式**（构建期把它的 `.module.css` 内联进产物），不再转出它的组件。
-3. `@ui-sdk/*` 只出现在本包内，业务包不直接依赖它、也不自己写 UI；判据：`rg -n '@ui-sdk/' packages apps --glob '!packages/zephyr/zephyr-ui/**'` 零命中。
+3. `@ui-sdk/*` 只出现在本包内：业务包不直接依赖它，也不自己写 UI。
 
 ## 兼容性与要求
 
 1. `react` 是运行时依赖；上游 `@deepseek-ai/dsh-client-*` 是 peer，在产物里都是裸说明符。
 2. 普通库，不是装配行：装配函数由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
 
-维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。
+## 深入
+
+- 分层与取舍：[行为与渲染分层](./.agents/designs/20261214-行为与渲染分层.md)。
+- 插槽与令牌归属：[slots 与 UI 机制归 zephyr-ui](../.agents/designs/20261214-slots与ui机制归zephyr-ui.md)。
+- 维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

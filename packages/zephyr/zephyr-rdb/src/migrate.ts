@@ -4,7 +4,9 @@ import {
   dropColumnSql,
   dropIndexSql,
   sameColumns,
+  sameIndex,
   type Dialect,
+  type IndexTarget,
   type IndexShape,
   type TableShape,
 } from "./dialect.ts";
@@ -45,6 +47,7 @@ export type SchemaDriftKind =
   | "column-nullability"
   | "column-default"
   | "index-columns"
+  | "index-expression"
   | "index-uniqueness"
   | "missing-unique"
   // 库里有外键：本层不支持（表定义里已经没有这一位），要由各域的一次性迁移重建表摘掉。
@@ -216,16 +219,25 @@ function columnDrifts(
 function indexDrift(
   table: TableDef,
   name: string,
-  expected: readonly string[],
+  expected: IndexTarget,
   unique: boolean,
   actual: IndexShape,
 ): SchemaDrift | undefined {
-  if (!sameColumns(actual.columns, expected)) {
+  if (!sameIndex(actual, expected)) {
+    const databaseSide = actual.expression ?? actual.columns.join(", ");
+    if (expected.expression !== undefined) {
+      return {
+        table: table.name,
+        kind: "index-expression",
+        fix: "auto",
+        detail: `${table.name}.${name}: defined expression (${expected.expression}), database has (${databaseSide})`,
+      };
+    }
     return {
       table: table.name,
       kind: "index-columns",
       fix: "auto",
-      detail: `${table.name}.${name}: defined columns (${expected.join(", ")}), database has (${actual.columns.join(", ")})`,
+      detail: `${table.name}.${name}: defined columns (${(expected.columns ?? []).join(", ")}), database has (${databaseSide})`,
     };
   }
   if (actual.unique !== unique) {
@@ -357,7 +369,7 @@ export function planSchema(
       }
       const actual = shape.indexShapes?.get(name);
       if (actual === undefined) continue;
-      const reported = indexDrift(table, name, index.columns, false, actual);
+      const reported = indexDrift(table, name, index, false, actual);
       if (reported === undefined) continue;
       drift.push(reported);
       // 索引可重建：先删再建，顺序就是数组顺序（同一张表内按定义顺序执行）。
@@ -382,7 +394,7 @@ export function planSchema(
       const actual = shape?.indexShapes?.get(name);
       if (actual !== undefined) {
         const reported =
-          indexDrift(table, name, unique.columns, true, actual) ??
+          indexDrift(table, name, unique, true, actual) ??
           ({
             table: table.name,
             kind: "missing-unique",

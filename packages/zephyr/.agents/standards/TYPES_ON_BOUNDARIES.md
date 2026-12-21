@@ -30,7 +30,7 @@
 
 ## 应当
 
-1. **`ConfigOf` 只对有 `static Config` 或单参构造的实现有约束**（适配行的 patch 不收紧，见[债](../../zephyr/.agents/debts/20261214-适配行的configure不收类型.md)）。
+1. **`ConfigOf` 只对有 `static Config` 或单参构造的实现有约束**（适配行的 patch 不收紧：`ConfigOf` 对适配行落 `unknown`，见[公开接口](../../zephyr/.agents/designs/20261104-zephyr-dsl.md)取舍 7）。
 2. **清单校验的覆盖面写清**：`ProvidersCoverage` 只判单值 `inject`；multi / optional 由装配用例守，不假装编译期能判。
 3. **`InjectionToken<T>` 的 `T` 写真实类型**：`InjectionToken<unknown>` 只在确实没有服务类型时用，并在注释里说明。
 
@@ -41,4 +41,4 @@
 3. 导出面无 `unknown` / `any` 成员：`rg -n ': unknown|: any' packages/*/*/src/contract packages/*/*/src/endpoint` 为 0。
 4. 双断言只在白名单文件：`just audit` 的双断言规则；白名单外为 0。
 5. 契约面的覆盖：`AssertCoveredStrict` / `implements` 在契约文件里绿，改上游签名即红（`@ts-expect-error` 反例见 `assembly.spec.ts`）。
-6. 适配行 `configure` 错 patch 仍会红：`configure(Adapter, { 拼错的字段 })` 编译报错——**当前不成立**，见债。
+6. 适配行 `configure` 错 patch 不报：`configure(Adapter, { 拼错的字段 })` 编译期不报，配置错只在装配期由上游 schema 暴露（见[公开接口](../../zephyr/.agents/designs/20261104-zephyr-dsl.md)取舍 7）。

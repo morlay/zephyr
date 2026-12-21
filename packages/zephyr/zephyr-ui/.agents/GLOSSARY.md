@@ -1,8 +1,8 @@
 # zephyr-ui（UI 机制与呈现）
 
-框架层的 UI 机制与呈现：插槽位置定义、注册与渲染、装饰器与视图，布局 / 主题 / 字典 / 快捷键 / 右键菜单 /
+框架层的 UI 机制与呈现：插槽位置定义、注册与渲染、装饰器与座位，布局 / 主题 / 字典 / 快捷键 / 右键菜单 /
 文件拖拽 / 响应式 / 右栏动作面的适配，官方组件的统一出口、布局原语与自有控件，以及 UI 令牌契约面。
-普通库加装配函数（`provideUi` 一族），不是装配行；不拥有任何域的座位、数据与文案。
+普通库加装配函数（`provideUi`），不是装配行；不拥有任何域的座位、数据与文案。
 上下文边界见仓库根 [定义权地图](../../../../.agents/GLOSSARY-MAP.md)。
 
 ## 术语
@@ -28,31 +28,28 @@ _避免使用_：slot（那是上游 `ui-slots` 的词，同一份代码里还�
 ### 装配函数
 
 **`provideUi()`**：
-`slots` 本体（上游 `SlotRegistry` 的接管）+ 两个适配面（`SlotLedger` / `SlotScopes`）+ 渲染器安装 + 应用挂载（`UiRenderer`）。要排在 UI 消费者之前。
-
-**`provideUi` 一族**：
-`provideUi()` / `provideLayout()` / `provideTheme()` / `provideLocale()` / `provideShortcuts()` / `provideContextMenus()` / `provideFileDrag()` / `provideUiResponsive()` / `provideSidebarRight()`：每条一行或几行，幂等，可被 `configure` / `without` 处理。
+UI 机制的全量装配清单：`slots` 本体（上游 `SlotRegistry` 的接管）+ 两个适配面（`SlotLedger` / `SlotScopes`）+ 渲染器安装 + 应用挂载（`UiRenderer`）+ 布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏各机制行与字典令牌条目。要排在 UI 消费者之前；要改或去掉某一行用 feature（`configure` / `without`）。
 
 ## 组件与控件
 
 **布局原语**：
-`Stack` / `Row` / `Text`（`src/client/layout/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
+`Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Spinner`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），视觉直接吃上游 `ui-primitives` 的 CSS Modules、本包只写差异（`*.extra.module.css`）；不再转出上游组件。
+住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Spinner`、`Toast`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），视觉直接吃上游 `ui-primitives` 的 CSS Modules、本包只写差异（`*.extra.module.css`）；不再转出上游组件。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
 
 ## 出口
 
-**`.` / `./client`**：组件与机制（公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为的转出）+ 插槽机制 + 装配函数 + 契约面转出）。
+**`.` / `./client`**：组件面：公共 UI 组件 + 图标 + 布局原语 + `uiSdk`（`@ui-sdk/core` 的原语与行为的转出）+ `relativeTime`；两个出口同指 `src/index.ts`。
 
-**`./contract`**：UI 令牌契约面：生成物（`*.contract.client.ts` / `*.events.ts`）与手写适配面（`_internal/`：`SlotLedger` / `SlotScopes` / `SidebarRightSurfaces` / `SidebarRightTabsHandle` 与 shape 读口）。
+**`./contract`**：UI 令牌契约面：生成物（`*.contract.client.ts` / `*.events.ts`）、插槽位置类与座位基类及装饰器（`SlotPosition` / `SlotSeat` / `@Slot` / `@Seat` / `@FactorySeat` / `@RootStandard` / `@SlotScope`）、字典命名空间（`@LocaleNamespace`），以及手写适配面（`_internal/`：`SlotLedger` / `SlotScopes` / `SidebarRightSurfaces` / `SidebarRightTabsHandle` 与 shape 读口）。
 
-**`./slots`**：插槽位置的类型面（`SlotPosition` / `SlotSeat` / `@Slot` / `@Seat` / `@SlotScope`）。
+**`./ui`**：机制面与生成物：`provideUi`、运行期注册口、位置类（`src/ui/slots/`）与字典类（`src/ui/locales/`）的生成物、各机制行与它的实现类。
 
-**`./testing`**：测试入口（渲染 fixture 与最小装配的 `provideAbsentScope()`）。
+**`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与最小装配的 `provideAbsentScope()`。
 
 ### 装配形态
 

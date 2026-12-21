@@ -15,6 +15,7 @@ import {
   dropConstraintSql,
   dropIndexSql,
   sameColumns,
+  sameIndex,
   type Dialect,
   type IndexShape,
   type TableShape,
@@ -151,8 +152,7 @@ function postgresRebuildStatements(
   // ② 定义里的普通索引：缺的补、形状不对的换（整表重建时别的 change 都被跳过，只能在这里做）。
   for (const [name, index] of Object.entries(table.indexes ?? {})) {
     const actual = shape.indexShapes?.get(name);
-    if (actual !== undefined && !actual.unique && sameColumns(actual.columns, index.columns))
-      continue;
+    if (actual !== undefined && !actual.unique && sameIndex(actual, index)) continue;
     if (actual !== undefined) dropIndex(name);
     statements.push(createIndexSql(dialect, table, name, index, false, options.schema));
   }

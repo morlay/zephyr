@@ -280,7 +280,7 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
 /**
  * 座位的缺省条目身份：**按座位类名推导**（不手写 id）。
  *
- * `list` 位置的条目 id、`keyed` 位置的格都取座位类名——与旧 `SlotViewBase` 的 `constructor.name` 同一规则；
+ * `list` 位置的条目 id、`keyed` 位置的格都取座位类名（座位类名就是条目身份的唯一来源）；
  * `single` 不需要条目身份。要换 id（与别的条目配对、或引用上游已知条目）时写 `@Seat` 的 `entry` 或用生成物常量表。
  * @param position - 目标位置类。
  * @param seatName - 座位类名。

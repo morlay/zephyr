@@ -6,8 +6,8 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AppEnv } from "@morlay/zephyr-app";
-import { bootstrapApplication, type App } from "@morlay/zephyr";
+import { AppEnv, RemoteEventsSource } from "@morlay/zephyr-app";
+import { bootstrapApplication, type App, without } from "@morlay/zephyr";
 import { muxTransport, type RemoteFetch, type RemoteTransportFace } from "@morlay/zephyr-app/ui";
 import {
   configureWebStartup,
@@ -32,15 +32,26 @@ export interface WireApp {
   dispose(): Promise<void>;
 }
 
+/** `mountWireApp` 的选项。 */
+export interface WireAppOptions {
+  /** 是否挂转发事件源（`RemoteEventsSource`）；缺省挂。headless 装配传 `false`（不挂）。 */
+  readonly remoteEvents?: boolean;
+}
+
 /**
  * 起一份 wire 宿主。
+ * @param options - 是否挂转发事件源。
  * @returns 宿主、页面基址、客户端工厂与幂等 dispose。
  */
-export async function mountWireApp(): Promise<WireApp> {
+export async function mountWireApp(options: WireAppOptions = {}): Promise<WireApp> {
   const root = await mkdtemp(join(tmpdir(), "zephyr-app-wire-"));
   let app: App | undefined;
   let disposed: Promise<void> | undefined;
   try {
+    const gateway =
+      options.remoteEvents === false
+        ? provideApiGateway(without(RemoteEventsSource))
+        : provideApiGateway();
     app = await bootstrapApplication({
       providers: [
         { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
@@ -49,7 +60,7 @@ export async function mountWireApp(): Promise<WireApp> {
         ...provideWeb(configureWebStartup({ port: 0 })),
         ...provideConnection(),
         ...provideTypert(),
-        ...provideApiGateway(),
+        ...gateway,
         ...provideMuxServer(),
       ],
       timeoutMs: 20_000,
