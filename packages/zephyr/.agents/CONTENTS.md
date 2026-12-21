@@ -4,8 +4,6 @@
 
 由 `just docs` 从各 `.agents/designs/*.md` 的 H1 标题与首屏 `上行：` 行生成（缩进两格 = 上行指它）；与源不一致由 `just audit` 判。
 
-- [开发构建与产物布局](designs/20261113-开发构建与产物布局.md)
-  - [浏览器产物的模块解析与清单](../zephyr-dev/.agents/designs/20261117-浏览器产物的模块解析与清单.md)
 - [框架层](designs/20261113-框架层.md)
   - [loader 与 oxc 版本线](../../boot/dsh-oxc-node/.agents/designs/20261114-loader与oxc版本线.md)
   - [开发构建与产物布局](designs/20261113-开发构建与产物布局.md)
@@ -32,7 +30,3 @@
   - [行为与渲染分层](../zephyr-ui/.agents/designs/20261214-行为与渲染分层.md)
   - [zephyr 的公开接口](../zephyr/.agents/designs/20261104-zephyr-dsl.md)
   - [包出口](../zephyr/.agents/designs/20261113-包出口.md)
-- [环境事实与部署值](designs/20261113-环境事实与部署值.md)
-- [上游行的依赖面与装配顺序](designs/20261123-上游行的依赖面与装配顺序.md)
-- [插槽与 UI 机制](designs/20261214-插槽与UI机制.md)
-  - [字典令牌与声明式贡献](../zephyr-ui/.agents/designs/20261215-字典令牌与声明式贡献.md)
