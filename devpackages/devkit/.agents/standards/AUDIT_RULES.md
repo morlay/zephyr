@@ -45,11 +45,13 @@
 14. **catalog 归属**：扫 `pnpm-workspace.yaml` 的 `catalog`；违规是键里出现 workspace 内的包名。
 15. **文档判据**：扫全仓 `.agents/**` 与每份 `AGENTS.md` / `README.md`；违规是死链、label 重写目标名、正文里裸着仓库内路径、
     篇幅超上限（AGENTS / README 60 · standards 80 · adr / 债 40 · design 200）、正文带圈数字、记录与入口文档写演变措辞、
-    `skills/` 内的文档引用技能目录之外的路径。生成物（首行 `@generated`，如定义权地图）只判死链，不按人工写作判据（label / 裸路径 / 演变措辞 / 带圈数字 / 篇幅）。
+    `skills/` 内的文档引用技能目录之外的路径、`design-sections`（设计 `.agents/designs/*.md` 的 `## ` 节缺 / 自创 / 带序号 / 重排 / 重复——模板八节按顺序齐全）、
+    `design-upstream`（设计首屏缺 `上行：` 行，根写 `上行：无`）。生成物（首行 `@generated`，如定义权地图）只判死链，不按人工写作判据（label / 裸路径 / 演变措辞 / 带圈数字 / 篇幅）。
     另两条看**源码注释**里引用的仓内文档：`comment-dead-ref`（带 `/` 的路径按文件目录逐级向上到仓库根解析；裸 `<name>.md` 只在记录 `YYYYMMDD-*.md` / 全大写规范命名时算引用；目标必须存在）与
     `comment-scratch-ref`（注释不得引用 `.scratch`）。扫 `.ts` / `.tsx` / `.mjs` / `.js` 的 AST 注释，排除 `vendor/deepseek-harness/**` 与首行 `@generated` 的生成物（`audit/comment-refs.ts`）。
 16. **上游装配差集（信息行）**：扫上游每个 bundle 的 `cordis.patch.yml` × 应用的装配清单；只打 `·` 候选行，不进退出码，红只留给「基准一行都没读到」。
-17. **生成物与源一致**：扫各 `.agents/GLOSSARY.md`（源）× `.agents/GLOSSARY-MAP.md`（生成物）；违规是目标缺失、与源不一致、源读不出来（一份术语表都没有）。
+17. **生成物与源一致**：两份生成物各判「目标在 + 与源一致 + 源读得出来」——定义权地图（`.agents/GLOSSARY-MAP.md` ← 各 `.agents/GLOSSARY.md`）与
+    设计目录（每个含设计的 `.agents/CONTENTS.md` ← 各 `.agents/designs/*.md` 的 H1 与首屏 `上行：`；上行缺 / 指向坏目标 / 成环、多出来的一份也红）。
 18. **zephyr-app 上游包白名单**：扫 `packages/zephyr/zephyr-app/src/**/*.{ts,tsx,mts}`（`__tests__` 与 `src/testing` 都算，产物目录跳过）；
     违规是出现表外的 `@deepseek-ai/*`（`import` / `export … from` / `import()` 的说明符与字符串字面量都算，注释不算，子路径归到包名上）。
     白名单表住 `rules.ts` 的 `ZEPHYR_APP_UPSTREAM_WHITELIST`（基础设施 17 + UI 原语 3，原文是 `zephyr-app` 的 `BOUNDARIES.md`）；
@@ -64,7 +66,7 @@
 ## 实现落点
 
 - 清单面：`workspace/manifest.ts`（发布集合成员、两套出口表读取、`private` 分档、`publishConfig.exports` 覆盖判据——审计与验收同源）。
-- 生成物：`docs/glossary-map.ts`（定义权地图的生成与与源一致判据）；文档判据里生成物的豁免在 `audit/docs-links.ts`。
+- 生成物：`docs/glossary-map.ts`（定义权地图）与 `docs/contents.ts`（设计目录）——生成与与源一致判据各一份；文档判据里生成物的豁免在 `audit/docs-links.ts`。
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
 - 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）；client 半的规则在 `client-half.ts`（名单——baseline / 契约层 / 注入运行时——在 `build/client-modules.ts`，打包与判据同源）。

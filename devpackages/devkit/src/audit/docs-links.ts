@@ -1,4 +1,5 @@
-// 文档判据（七条）：死链 / label 重写文件名 / 裸路径 / 篇幅上限 / 带圈数字 / 只描述现状 / 技能目录自足。
+// 文档判据（九条）：死链 / label 重写文件名 / 裸路径 / 篇幅上限 / 带圈数字 / 只描述现状 / 技能目录自足 /
+// 设计八节齐全 / 设计首屏有 `上行：` 行。
 //
 // **为什么是工具而不是一段规范**：这六条都能机械判定。写在 `.agents/standards/RECORD_FORMAT.md`
 // 就只能靠人记；根 `AGENTS.md` 的红线是「能机械检查的规则必须做成工具」。
@@ -14,6 +15,8 @@
 //   ⑤ circled-number     正文出现带圈数字 —— error（编号用 `1.` `2.` `3.`）
 //   ⑥ history-tense      记录与入口文档写「已废弃 / 迁移自 / 被 X 取代」—— error（记录只写现状）
 //   ⑦ skill-escape       `skills/` 内的文档引用了技能目录之外的路径 —— error（技能可搬到别的项目）
+//   ⑨ design-sections    设计（`.agents/designs/*.md`）的 `## ` 节不是模板那八个：缺节 / 自创节名 / 带序号 / 重排 —— error
+//   ⑩ design-upstream    设计首屏（H1 之后、第一个 `## ` 之前）缺 `上行：` 行 —— error（根写 `上行：无`）
 //   ⑧ comment-dead-ref / comment-scratch-ref  二条看**源码注释**里引用的仓内文档 —— 见 `comment-refs.ts`
 //
 // **为什么 ② 一个判据两个名字**：文档目标报 `label-rewrite`、代码 / 配置目标报 `label-rewrite-file`，
@@ -36,6 +39,8 @@ export type DocRule =
   | "circled-number"
   | "history-tense"
   | "skill-escape"
+  | "design-sections"
+  | "design-upstream"
   | "comment-dead-ref"
   | "comment-scratch-ref";
 
@@ -66,6 +71,14 @@ export const DOC_RULES: Readonly<Record<DocRule, { mode: DocMode; summary: strin
   "skill-escape": {
     mode: "error",
     summary: "技能目录自足（`skills/` 内的文档只引用技能目录内的路径）",
+  },
+  "design-sections": {
+    mode: "error",
+    summary: "设计八节齐全（模板的顺序与节名；不带序号、不自创节名、不重排）",
+  },
+  "design-upstream": {
+    mode: "error",
+    summary: "设计首屏有 `上行：` 行（H1 之后、第一节之前；根写 `上行：无`）",
   },
   "comment-dead-ref": {
     mode: "error",
@@ -476,6 +489,181 @@ function labelRuleOf(kind: PathKind, path: string): DocRule {
 /** 生成物的首行头注（HTML 注释或 `//` 注释打头）：`checkDoc` 只对它判死链。 */
 const GENERATED_DOC = /^(?:<!--\s*@generated\b|\/\/\s*@generated\b)/u;
 
+// ── 设计文档的结构：八节齐全 + 首屏 `上行：` 行
+//
+// 骨架与模板在 `.agents/skills/zephyr-docs/templates/design.md`；这里判的是**结构**（节名 / 顺序 / 齐全）与首屏
+// 那行 `上行：`，不判内容质量。`## ` 节名不带序号、不自创、不重排、八节齐全；首屏（H1 之后、第一节之前）有
+// `上行：` 行（根写 `上行：无`）。
+
+/** 设计的八节（顺序即模板顺序；见 `.agents/skills/zephyr-docs/templates/design.md`）。 */
+export const DESIGN_SECTIONS: readonly string[] = [
+  "背景与问题",
+  "现状事实",
+  "设计与边界",
+  "接口与契约",
+  "行为与边界",
+  "验收与验证",
+  "取舍",
+  "风险、已知限制与未决问题",
+];
+
+/** 节标题上的序号前缀（`一、` / `1.`）。 */
+const SECTION_NUMBER = /^[0-9一二三四五六七八九十]+[、.．]\s*/u;
+
+/** 一行里的 `## ` 节标题（`### ` 与更深的不算）。 */
+const SECTION_HEADING = /^##\s+(\S.*?)\s*$/u;
+
+/** 首屏里那行 `上行：`（全角或半角冒号）。 */
+const UPSTREAM_LINE = /^上行[：:]/u;
+
+/** 一个 `## ` 节标题。 */
+interface SectionHeading {
+  readonly line: number;
+  readonly raw: string;
+  /** 去掉序号前缀后的节名。 */
+  readonly name: string;
+  /** 标题上带了序号前缀。 */
+  readonly numbered: boolean;
+}
+
+/**
+ * 这篇 md 是不是一篇设计（`<任意>/.agents/designs/<名>.md`）。
+ * @param file 相对路径（`/` 分隔）。
+ */
+export function isDesignDoc(file: string): boolean {
+  return /(?:^|\/)\.agents\/designs\/[^/]+\.md$/u.test(file);
+}
+
+/**
+ * 设计文档里的 `## ` 节标题（围栏里的不算）。
+ * @param text 全文。
+ */
+function sectionHeadingsOf(text: string): SectionHeading[] {
+  const out: SectionHeading[] = [];
+  for (const { line, raw } of proseOf(text)) {
+    const matched = SECTION_HEADING.exec(raw);
+    if (matched === null) continue;
+    const title = (matched[1] ?? "").trim();
+    out.push({
+      line,
+      raw: raw.trim(),
+      name: title.replace(SECTION_NUMBER, "").trim(),
+      numbered: SECTION_NUMBER.test(title),
+    });
+  }
+  return out;
+}
+
+/**
+ * 设计文档的结构判据：八节齐全（模板顺序与节名）+ 首屏 `上行：` 行。
+ * @param file 相对路径。
+ * @param text 全文。
+ */
+function designStructureViolationsOf(file: string, text: string): DocViolation[] {
+  const out: DocViolation[] = [];
+  const lines = proseOf(text);
+  const headings = sectionHeadingsOf(text);
+  const title = lines.find(({ raw }) => /^#\s/u.test(raw));
+  const titleLine = title?.line ?? 1;
+  const titleText = (title?.raw ?? "").trim();
+  const template = DESIGN_SECTIONS.join(" / ");
+
+  if (headings.length === 0) {
+    out.push({
+      rule: "design-sections",
+      file,
+      line: titleLine,
+      text: titleText,
+      why: "整篇没有 `## ` 节：设计按模板八节写（" + template + "）",
+    });
+  }
+  const seen = new Set<string>();
+  let previous = -1;
+  let previousName = "";
+  for (const heading of headings) {
+    if (heading.numbered) {
+      out.push({
+        rule: "design-sections",
+        file,
+        line: heading.line,
+        text: heading.raw,
+        why: "节标题带序号：模板的节名不带序号（去掉 `一、` 这类前缀）",
+      });
+    }
+    const at = DESIGN_SECTIONS.indexOf(heading.name);
+    if (at < 0) {
+      out.push({
+        rule: "design-sections",
+        file,
+        line: heading.line,
+        text: heading.raw,
+        why: "不是模板的节名（模板：" + template + "）：自创节名会跟骨架分家",
+      });
+      continue;
+    }
+    if (seen.has(heading.name)) {
+      out.push({
+        rule: "design-sections",
+        file,
+        line: heading.line,
+        text: heading.raw,
+        why: "节重复：`" + heading.name + "` 出现了两次",
+      });
+      continue;
+    }
+    seen.add(heading.name);
+    if (at < previous) {
+      out.push({
+        rule: "design-sections",
+        file,
+        line: heading.line,
+        text: heading.raw,
+        why:
+          "节序与模板不一致：`" +
+          heading.name +
+          "` 应在 `" +
+          previousName +
+          "` 之前（模板：" +
+          template +
+          "）",
+      });
+      continue;
+    }
+    previous = at;
+    previousName = heading.name;
+  }
+  if (headings.length > 0) {
+    for (const name of DESIGN_SECTIONS) {
+      if (seen.has(name)) continue;
+      out.push({
+        rule: "design-sections",
+        file,
+        line: titleLine,
+        text: titleText,
+        why: "缺节：`" + name + "`（八节齐全，没有内容的节写「无」）",
+      });
+    }
+  }
+
+  const firstSectionLine = headings[0]?.line ?? Number.MAX_SAFE_INTEGER;
+  const hasUpstream = lines.some(
+    ({ line, raw }) =>
+      (title === undefined || line > title.line) &&
+      line < firstSectionLine &&
+      UPSTREAM_LINE.test(raw.trim()),
+  );
+  if (!hasUpstream) {
+    out.push({
+      rule: "design-upstream",
+      file,
+      line: titleLine,
+      text: titleText,
+      why: "首屏缺 `上行：` 行：设计要指一位父篇（`上行：<父篇链接>`；根写 `上行：无`）",
+    });
+  }
+  return out;
+}
+
 /**
  * 判一份文档。
  *
@@ -594,6 +782,9 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
           " 行：先问哪一段该下沉到它自己的 home",
       });
     }
+  }
+  if (!generated && isDesignDoc(file)) {
+    out.push(...designStructureViolationsOf(file, text));
   }
   return out;
 }

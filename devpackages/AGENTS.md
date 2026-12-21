@@ -40,7 +40,7 @@ rg -n '^import .*from "@deepseek-ai/' devpackages -g '*.ts' | grep -v __tests__ 
 
 ## 记录
 
-层记录在 [`./.agents/designs/`](./.agents/designs/) · [`./.agents/adrs/`](./.agents/adrs/)：[工具链层的边界原文](./.agents/designs/20261113-工具链层.md)（各包拥有什么、判据名归谁、与上游只读副本的关系）。
+层记录在 [`./.agents/designs/`](./.agents/designs/) · [`./.agents/adrs/`](./.agents/adrs/)：[本层设计目录](./.agents/CONTENTS.md) · [工具链层的边界原文](./.agents/designs/20261113-工具链层.md)（各包拥有什么、判据名归谁、与上游只读副本的关系）。
 包级：[`devkit/.agents/`](./devkit/.agents/)（设计[构建与审计](./devkit/.agents/designs/20261118-构建与审计.md)、ADR、规范 `AUDIT_RULES.md` / `HOW_TO_VERIFY.md` / `TYPE_GATE.md`（类型门与两套检查器的覆盖差：类型门就是 `just lint`）/ `CLIENT_BUILD.md`（client 半的构建规则）、术语表 `GLOSSARY.md`）·
 [`typert-generator/.agents/`](./typert-generator/.agents/)（设计[用 AST 合成 typert 产物](./typert-generator/.agents/designs/20261016-AST合成typert产物.md)、ADR、规范）·
 [`contract-generator/.agents/`](./contract-generator/.agents/)（设计[契约投影与关面](./contract-generator/.agents/designs/20261210-契约投影与关面.md)、ADR、规范 `CONTRACT_SHAPES.md` / `CONTRACT_MIGRATION.md` / `GENERATOR_JUDGMENTS.md`）·

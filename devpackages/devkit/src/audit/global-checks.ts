@@ -8,6 +8,7 @@ import { formatDeployViolation, scanDeployValues } from "./deploy-values.ts";
 import { scanCommentRefs } from "./comment-refs.ts";
 import { DOC_RULES, formatViolation, scanDocs, type DocRule } from "./docs-links.ts";
 import { scanGlossaryMap } from "../docs/glossary-map.ts";
+import { scanDesignContents } from "../docs/contents.ts";
 import { scanEndpointFileNames } from "./endpoint-file-names.ts";
 import { findHandwrittenFaceViolations } from "./face-is-generated.ts";
 import { scanFixtureFiles } from "./fixture-files.ts";
@@ -384,18 +385,22 @@ async function zephyrAppUpstreamChecks(root: string): Promise<readonly AuditChec
   ];
 }
 
-/** 生成物与源一致：定义权地图由 `just docs` 从各 `.agents/GLOSSARY.md` 生成，不一致（或缺失）就红。 */
+/** 生成物与源一致：定义权地图与设计目录都由 `just docs` 从 `.agents/` 下的源生成，不一致（或缺失）就红。 */
 async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]> {
-  const scan = await scanGlossaryMap(root);
+  const map = await scanGlossaryMap(root);
+  const contents = await scanDesignContents(root);
   return [
     {
       name: "生成物与源一致",
       heading:
         "生成物与源一致（定义权地图 `.agents/GLOSSARY-MAP.md` ← " +
-        String(scan.sheets) +
-        " 份术语表）",
-      scanned: 1,
-      details: scan.violations,
+        String(map.sheets) +
+        " 份术语表；设计目录 ← " +
+        String(contents.contents) +
+        " 份 `.agents/CONTENTS.md`）",
+      scanned: map.sheets + contents.contents,
+      emptyReason: "一份生成物的源都没扫到",
+      details: [...map.violations, ...contents.violations],
     },
   ];
 }

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { runAudit } from "./audit/kernel.ts";
 import { run as cleanRun } from "./build/clean.ts";
 import { scanGlossaryMap, writeGlossaryMap } from "./docs/glossary-map.ts";
+import { scanDesignContents, writeDesignContents } from "./docs/contents.ts";
 import { run as acceptanceRun } from "./release/acceptance.ts";
 import { GITHUB_PACKAGES_REGISTRY, run as publishRun } from "./release/publish.ts";
 import { run as versionRun } from "./release/version.ts";
@@ -19,7 +20,8 @@ const USAGE = `devkit <build|audit|docs|publish|verify-release|version|clean> [�
   devkit build [--filter <包>]        逐包构建并写回清单（包列表由 pnpm 的递归给出）
   devkit audit [--write] [--assembly] 逐包判据 + 根上汇总（含全仓文档判据）；--write 删未用依赖，
                                       --assembly 出上游装配差集的完整报告（信息，不进退出码）
-  devkit docs [--check]               生成定义权地图（.agents/GLOSSARY-MAP.md）；--check 只校验，不一致退出 1
+  devkit docs [--check]               生成定义权地图与设计目录（.agents/GLOSSARY-MAP.md / 各 .agents/CONTENTS.md）；
+                                      --check 只校验，不一致退出 1
   devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]
                                       发布；--github 走 GitHub Packages（只许在 CI 里跑）
   devkit verify-release [--filter <包>] [--keep]
@@ -60,21 +62,39 @@ async function build(args: readonly string[]): Promise<number> {
 async function audit(args: readonly string[]): Promise<number> {
   return await runAudit({ root: process.cwd(), args });
 }
-/** 文档生成：`devkit docs` 写定义权地图（由各 `.agents/GLOSSARY.md` 生成）；`--check` 只校验。 */
+/** 文档生成：`devkit docs` 写定义权地图与设计目录（都由 `.agents/` 下的源生成）；`--check` 只校验。 */
 async function docs(args: readonly string[]): Promise<number> {
   const root = process.cwd();
   if (args.includes("--check")) {
-    const scan = await scanGlossaryMap(root);
-    if (scan.violations.length === 0) {
-      process.stdout.write("✓ 定义权地图与源一致（" + String(scan.sheets) + " 份术语表）\n");
+    const map = await scanGlossaryMap(root);
+    const contents = await scanDesignContents(root);
+    const violations = [...map.violations, ...contents.violations];
+    if (violations.length === 0) {
+      process.stdout.write(
+        "✓ 生成物与源一致（定义权地图 ← " +
+          String(map.sheets) +
+          " 份术语表；设计目录 ← " +
+          String(contents.contents) +
+          " 份 CONTENTS.md）\n",
+      );
       return 0;
     }
-    for (const line of scan.violations) process.stderr.write("✗ " + line + "\n");
+    for (const line of violations) process.stderr.write("✗ " + line + "\n");
     return 1;
   }
-  await writeGlossaryMap(root);
-  process.stdout.write("已写 .agents/GLOSSARY-MAP.md（改源：各 .agents/GLOSSARY.md）\n");
-  return 0;
+  try {
+    await writeGlossaryMap(root);
+    const count = await writeDesignContents(root);
+    process.stdout.write(
+      "已写 .agents/GLOSSARY-MAP.md 与 " +
+        String(count) +
+        " 份 .agents/CONTENTS.md（改源：各 .agents/GLOSSARY.md 与 .agents/designs/*.md）\n",
+    );
+    return 0;
+  } catch (error) {
+    process.stderr.write("✗ " + (error instanceof Error ? error.message : String(error)) + "\n");
+    return 1;
+  }
 }
 
 /** `--github` 翻译成 GitHub Packages 的地址；其余参数原样交给发布器。 */

@@ -38,8 +38,8 @@ just audit [--write] [--assembly]
 
 ## 接缝
 
-- **生成物（定义权地图）**（`docs/glossary-map.ts`）：从各 `.agents/GLOSSARY.md` 生成 `.agents/GLOSSARY-MAP.md`（词条 / 定位 / 定义处链接）；`audit/docs-links.ts` 对首行 `@generated` 的文档只判死链、不按人工写作判据。
-  用例：`docs/__tests__/glossary-map.spec.ts` 与 `audit/__tests__/docs-links.spec.ts` 的生成物用例。
+- **生成物（定义权地图与设计目录）**（`docs/glossary-map.ts` / `docs/contents.ts`）：前者从各 `.agents/GLOSSARY.md` 生成 `.agents/GLOSSARY-MAP.md`（词条 / 定位 / 定义处链接），后者从各 `.agents/designs/*.md` 的 H1 与首屏 `上行：` 行生成每个含设计的 `.agents/CONTENTS.md`（上行指谁 = 谁的孩子；根那份从根篇起全树）；`audit/docs-links.ts` 对首行 `@generated` 的文档只判死链、不按人工写作判据。
+  用例：`docs/__tests__/glossary-map.spec.ts`、`docs/__tests__/contents.spec.ts` 与 `audit/__tests__/docs-links.spec.ts` 的生成物用例。
 - **审计内核**（`audit/kernel.ts` / `audit/report.ts`）：判据在进程内被调用（`auditPackage` / `summarizeAudit` / `runGlobalChecks`），
   报告骨架与「判据没跑起来不算通过」只在 `report.ts`；空扫描判失败、逐包事实 → 汇总报告同源。
   用例：`audit/__tests__/kernel.spec.ts`（`package-audit.spec.ts` 走脚本入口验同一内核）。
