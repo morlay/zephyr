@@ -65,7 +65,7 @@ export interface RemoteGroupOptions {
    *
    * 叫什么：它承载的就是 typert 的 remote 面——上游 codegen 把它写作 `TYPERT_REMOTE`，我们的编译器
    * 产出同形状的一份。叫 `descriptor` 会让人以为是「别的东西的描述符」（`RemoteDescriptor` 那个多值令牌
-   * 已经退场，见设计记录「结论 3」），而这个名字直接说清它是**谁**的产物。
+   * 不由装配清单自动追加，见 `.agents/designs/20261206-remote组的一个声明面与一个消费入口.md` 的「设计与边界」3），而这个名字直接说清它是**谁**的产物。
    *
    * 与 {@link RemoteGroupOptions.loadTypertRemote} 是**同一件东西的两种拿法**：能静态引用就给这个
    * （依赖显性、可静态分析），确实需要延迟才给那个。两个都给时**以这里为准**。

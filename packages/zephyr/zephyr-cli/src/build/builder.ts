@@ -346,7 +346,7 @@ export async function smokeClosure(layout: ZephyrLayout): Promise<"skipped" | "o
   const sandbox = await mkdtemp(join(tmpdir(), "zephyr-closure-"));
   try {
     await cp(layout.root, sandbox, { recursive: true, verbatimSymlinks: true });
-    // loader 从**闭包**里解析：产物自带启动器（见设计「二、现状事实」最后一条）。
+    // loader 从**闭包**里解析：产物自带启动器（见[命令内核与四阶段](../../.agents/designs/20261110-命令内核与四阶段.md)的「现状事实」11）。
     const loader = createRequireOf(join(sandbox, "package.json")).resolve("@morlay/dsh-oxc-node");
     const entry = pathToFileURL(join(sandbox, "bootstrap.mjs")).href;
     await execFileAsync(

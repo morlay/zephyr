@@ -51,4 +51,4 @@ const app = await bootstrapApplication({
 
 ## 深入
 
-- 归属与上游白名单：[层能力清单](./.agents/designs/20261124-层能力清单.md)；维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。
+- 归属：[层能力清单](./.agents/designs/20261124-层能力清单.md)；维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

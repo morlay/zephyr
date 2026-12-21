@@ -1,7 +1,7 @@
 // 生产态的前端资产：**读一个目录，投文件**。没有 vite、没有构建、没有缓存失效。
 //
 // 它是 `ClientAssets` 的 prod 实现（契约在契约面 `_internal/client-assets.ts`），住在 `zephyr-app`：
-// 生产态只做文件投递，不该为它把构建链拖进运行时（设计决定 5、判据 3）。
+// 生产态只做文件投递，不该为它把构建链拖进运行时（`.agents/designs/20261022-宿主装配面.md` 的「设计与边界」7、「验收与验证」3）。
 // 目录由装配面给（`configure(StaticClientAssets, { dir })`）：`AppEnv` 只放两种形态都成立的事实，
 // `client_modules/` 只有生产态才有。
 import { readFile, stat } from "node:fs/promises";

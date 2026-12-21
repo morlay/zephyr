@@ -54,5 +54,5 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 ## 深入
 
 - 分层与取舍：[行为与渲染分层](./.agents/designs/20261214-行为与渲染分层.md)。
-- 插槽与令牌归属：[slots 与 UI 机制归 zephyr-ui](../.agents/designs/20261214-slots与ui机制归zephyr-ui.md)。
+- 插槽与令牌归属：[插槽与 UI 机制](../.agents/designs/20261214-插槽与UI机制.md)。
 - 维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

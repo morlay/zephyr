@@ -7,10 +7,11 @@
 
 | 想知道                                       | 读哪里                                                                                                                                                                                                                                                                                    |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 七块各自拥有什么、依赖箭头朝哪边（边界原文） | [框架层设计](./.agents/designs/20261113-框架层.md)                                                                                                                                                                                                                                        |
+| 本层各块拥有什么、依赖箭头朝哪边（边界原文） | [框架层设计](./.agents/designs/20261113-框架层.md)                                                                                                                                                                                                                                        |
 | 代码怎么写、怎么验证                         | [写法](./zephyr/.agents/standards/HOW_TO_WRITE.md) · [验证](./zephyr/.agents/standards/HOW_TO_VERIFY.md) · [依赖声明](./.agents/standards/HOW_TO_DECLARE_DEPS.md) · [类型纪律](./.agents/standards/TYPES_ON_BOUNDARIES.md) · [UI 机制写法](./zephyr-ui/.agents/standards/HOW_TO_WRITE.md) |
 | 词是什么意思                                 | [本层术语表](.agents/GLOSSARY.md)；定义权在[定义权地图](../../.agents/GLOSSARY-MAP.md)                                                                                                                                                                                                    |
 | 设计与决策                                   | 层记录在[本层记录树](./.agents/)；包级记录在各包 `.agents/`                                                                                                                                                                                                                               |
+| 跨层：扩展在两套装配里要满足什么             | [扩展在两套装配里的等价](../../.agents/designs/20261126-扩展在两套装配里的等价.md)                                                                                                                                                                                                        |
 | 命令与版本                                   | [命令入口](../../justfile)（`just --list`）· [版本与工具链](../../mise.toml)                                                                                                                                                                                                              |
 
 包级边界与判据：各包的 `.agents/standards/BOUNDARIES.md`（`zephyr-app` · `zephyr-cli` · `zephyr-dev` · `zephyr-log`）。
@@ -19,7 +20,7 @@
 
 本层 owner 是本文件。管辖 `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log` · `zephyr-desktop-*` · `dsh-oxc-node`（引导：TS 运行时 loader）。
 
-**改代码前先确认改动点**：改哪个包 / 改什么语义（哪个入口、哪个行为、为什么必须在这一层而不是上层）/ 谁受影响。理由：这一层是所有上层的地基，一处语义改动会在十几处装配里显形，回归成本最高。
+**改代码前先确认改动点**：改哪个包 / 改什么语义（哪个入口、哪个行为、为什么必须在这一层而不是上层）/ 谁受影响。
 
 ## 红线
 

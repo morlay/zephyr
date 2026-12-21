@@ -13,7 +13,7 @@
 // ③ 与上游自己那套（`typertRemote` 标记 → gateway 的 SRC 认领）会不会打架：不打架，因为两边根本不同源；
 //    而**一旦**两边都有（把上游实例硬塞进表），表的优先级会让上游那一份永远轮不到（`MuxServer.open` 先查表）。
 //
-// 结论见 `.agents/designs/20261206-remote组的一个声明面与一个消费入口.md` 的「结论 2」。
+// 结论见 `.agents/designs/20261206-remote组的一个声明面与一个消费入口.md` 的「行为与边界」3–5。
 import {
   bootstrapApplication,
   configure,

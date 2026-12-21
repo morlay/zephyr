@@ -10,7 +10,7 @@
 // 硬挡 rolldown；而"某处悄悄又 import 了 vite"这件事在源码里看不出来（可能在注释、动态 import
 // 或某个深层文件里）。清单是这条边界唯一可机器判的地方。
 //
-// 判据来源：`packages/zephyr/.agents/designs/20261113-开发构建与产物布局.md` 的验收判据 6。
+// 判据来源：`packages/zephyr/zephyr-app/.agents/designs/20261022-宿主装配面.md` 的「验收与验证」4。
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

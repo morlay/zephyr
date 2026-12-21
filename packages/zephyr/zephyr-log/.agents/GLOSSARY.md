@@ -9,7 +9,7 @@
 
 **记录**：
 一条日志（OTLP Logs 语义）：级别、消息或事件名、属性、作用域与 traceId / spanId。**记录即快照**：进 sink 前属性先求值（惰性的 `toJSON()`）再 `structuredClone`，之后业务改原对象不影响已记录的值。
-事件名走 `event(name, attributes)`；记录只在 `LogSink.log(record)` 上。见[日志与跨度：自己的语汇，OTel 做实现](./designs/20261205-日志统一到OTel日志语义.md)。
+事件名走 `event(name, attributes)`；记录只在 `LogSink.log(record)` 上。见[日志与跨度的设计与取舍](./designs/20261205-日志与跨度.md)。
 
 **出口**：
 `LogExporter`：把一批记录 + 一份 resource 送到哪里——stdout 的 text / json、collector、console 或内存收集；换一个出口就把记录接走。
@@ -17,4 +17,4 @@ _避免使用_：后端、sink（`LogSink` 是接收侧接缝，不是出口）
 
 **日志出口 `logSink`**：
 `LogSink` 契约，令牌 `logSink`：接收侧接缝——`enabled(level)` 与 `log(record)`；实现持 sdk 的 provider 与阈值，不拥有格式化与出口选择。
-见[日志与跨度：自己的语汇，OTel 做实现](./designs/20261205-日志统一到OTel日志语义.md)。
+见[日志与跨度的设计与取舍](./designs/20261205-日志与跨度.md)。

@@ -49,6 +49,6 @@ ctx.trace.withSpan("rpc.call", async (span) => {
 
 ## 深入
 
-- 分层、记录的不变量与上游兼容点：[日志与跨度：自己的语汇，OTel 做实现](./.agents/designs/20261205-日志统一到OTel日志语义.md)
+- 分层、记录的不变量与上游兼容点：[日志与跨度的设计与取舍](./.agents/designs/20261205-日志与跨度.md)
 
 维护者看[框架层的 `AGENTS.md`](../AGENTS.md)。

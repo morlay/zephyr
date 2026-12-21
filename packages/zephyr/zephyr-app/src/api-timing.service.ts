@@ -3,7 +3,7 @@
 // 为什么在通道级而不是每个 handler 里：`/api` 上的每条路都经这张表，一处计一次就够；分散到 handler
 // 里必然会漏掉「没有 handler」的那些路径（404、未注册的 upgrade），而它们恰恰是最常被问「慢在哪」的。
 //
-// 两个口径（都走 `Logger` 那一层，见 `@morlay/zephyr-log` 的设计 `20261205-日志统一到OTel日志语义.md`）：
+// 两个口径（都走 `Logger` 那一层，见 `@morlay/zephyr-log` 的设计 `20261205-日志与跨度.md`）：
 //   HTTP：一次请求**恰好一行**记录，`body: "http request"`，属性
 //         `http.request.method` / `url.path` / `http.response.status_code` / `duration_ms` /
 //         `first_byte_ms` / `http.response.body.size`；
