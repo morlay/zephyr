@@ -4,15 +4,8 @@
 
 ## 分层与依赖
 
-```mermaid
-flowchart TD
-  ASM["装配层 apps/*"] --> EXT["扩展层 agent-ex"]
-  EXT --> CAP["能力层 agent"]
-  CAP --> FW["框架层 zephyr"]
-  FW --> UP["上游只读源码副本"]
-```
+层界、分层图与跨层不变量只有一份，在[系统设计](../designs/20260917-系统设计.md)：「设计与边界」是分层图与层索引，「接口与契约」是四条硬边。改上游走 `just vendor sync` / `patch` / `prebuild`。
 
-- 依赖只向下（反向 import / 扩展越界由 `just audit` 判）；上游只读（改上游走 `just vendor sync` / `patch` / `prebuild`）；上游知识只出现在适配行（`just audit` 的「上游包唯一化」）。
 - 域包三层——文件放哪由「它是什么」决定，不由「谁用得多」决定（浏览器半见[界面模块](./UI_MODULE.md)）：
 
 ```mermaid

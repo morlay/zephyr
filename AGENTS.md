@@ -10,7 +10,7 @@
 - 记录与文档（布局、类型与职责、格式、整理流程）：[记录与文档格式](./.agents/standards/RECORD_FORMAT.md)
 - 术语与上下文边界：[定义权地图](./.agents/GLOSSARY-MAP.md)
 - 规范（如何写 / 如何验证）：本层 `.agents/standards/`
-- 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`
+- 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`；根设计四篇：[系统设计](./.agents/designs/20260917-系统设计.md)（层界与跨层不变量）· [npm 发布线](./.agents/designs/20261118-npm发布线.md)（发布集合 / 通道 / dist-tag）· [两套运行时切入点](./.agents/designs/20261124-两套运行时切入点.md)（dsh ↔ zephyr 的 S1–S8）· [扩展在两套装配里的等价](./.agents/designs/20261126-扩展在两套装配里的等价.md)（扩展依赖面的等价）
 - 流程与技能：`.agents/skills/`（设计 / 实现 / 审查 / 文档随任务自动加载；沉淀 `zephyr-retro` 与上游同步 `zephyr-upstream-sync` 要点名调用）
 - 带队友干活：[派活与交接的判据](./TEAMMATES.md)
 
@@ -34,13 +34,13 @@
 - **跨域只报不改**：在 A 域发现属于 B 域的问题，报给 B 的 owner —— 自己横跨两个域去改，就是「按 ticket 派活」的病根。
 - **派活先看依赖**：无依赖并行；有依赖就等被依赖的那件收口，别让下游拿上游的半成品下结论。
 
-依赖箭头见[系统设计的分层图](./.agents/designs/20260917-系统设计.md#三模块边界与接口)：依赖只向下，反向 import 即错。
+依赖箭头见[系统设计的分层图](./.agents/designs/20260917-系统设计.md#设计与边界)；跨层不变量见同篇的[接口与契约](./.agents/designs/20260917-系统设计.md#接口与契约)。
 
 ## 红线
 
-- 上游 `@deepseek-ai/*` **不可修改**：`vendor/**` 只读，要改行为就包一层（[上游同步技能](./.agents/skills/zephyr-upstream-sync/SKILL.md)）。
-- 发布只能由 `just publish`（CI 发 GitHub Packages）或 `just publish-npm`（本地 / npmjs）发起，**不许自己拼 `pnpm publish`**。
-  通道、地址、覆盖重发、dist-tag、bump 前确认 —— 全在[交付与发布](./.agents/standards/HOW_TO_VERIFY.md)。
+- **跨层不变量**（依赖只向下、上游只读、上游知识只在适配行、一个能力一个 owner）：判据与理由见[系统设计](./.agents/designs/20260917-系统设计.md#接口与契约)，这里不复述。
+- **上游 `@deepseek-ai/*` 不可修改**：`vendor/**` 只读，要改行为就包一层（[上游同步技能](./.agents/skills/zephyr-upstream-sync/SKILL.md)）。
+- **发布**：只能由 `just publish`（CI 发 GitHub Packages）或 `just publish-npm`（本地 / npmjs）发起，**不许自己拼 `pnpm publish`**；通道、地址、覆盖重发、dist-tag、bump 前确认见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)的「失败、发布与破坏性命令」与[npm 发布线](./.agents/designs/20261118-npm发布线.md)。
 
 ## 记录与 home
 
