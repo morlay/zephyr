@@ -13,7 +13,7 @@ import { TimeoutPolicy } from "./timeout-policy.service.ts";
 //
 // 装配位置**这一票不动**（都还在应用根）：它们内部用 `agent.ctx` / `scopeOf(ctx)` 把状态按 agent
 // 分开。按 scope 装配（`@AgentScoped()`）要连着它们的消费方一起量，见
-// `packages/agent/.agents/designs/20261118-per-agent-插件的装配位置.md` 的「迁移面」。
+// `packages/agent/.agents/designs/20261118-per-agent装配的scope分派.md` 的「现状事实」4（分派结论）。
 export const provideToolPolicy = provide(
   [RepeatToolReminder, TimeoutPolicy, McpResourcesDefault],
   // 配置走 `configure`：`Config` 的类型只在 patch 上推导（写进条目会放宽、拼错字段不报）。

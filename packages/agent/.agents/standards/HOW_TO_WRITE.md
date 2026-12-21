@@ -33,3 +33,24 @@
 1. 本地端口优先占名字（`TokenMeter` 是本地端口，上游同名类只在 `./server` 面出）；
 2. 上游与本地同名按文件分：`SandboxPolicy` 的本地契约类在 `dsh-sandbox/src/contract/sandbox-policy.contract.ts`（`@Injectable({ name: "sandboxPolicy" })` 的令牌），`Sandbox` 契约的签名从 `@deepseek-ai/dsh-sandbox/src/index.ts` 取上游那份接口类型；上游实现类 `SandboxPolicyService` 按 `SandboxPolicyServiceUpstream` 从包根转出；
 3. 上游实现类只从宿主面出（有 `./server` 的包从 `./server`，没有的从包根），不进 `./contract`。
+
+## 包内的面：按需开、按面放
+
+| 面     | 路径                                 | 拥有                                                                                                 | 不拥有                             |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 包根   | `src/index.ts` + `<name>.service.ts` | 契约聚合、默认实现、`provideXxx()`（仅纯 root 包）、headless 装配（`dsh-agent` 的 `provideAgent()`） | wire 形状、装配清单、浏览器半      |
+| 契约   | `src/contract/`                      | 进程内端口（注册表 / 目录 / 执行器 / 要的外部能力）；投影契约由生成器从上游面产出                    | RPC 形状                           |
+| 端点   | `src/endpoint/`                      | wire 形状（组名 + 方法名 + 请求/响应类型）与品牌值铸造面                                             | 实现、装配、业务规则               |
+| 宿主   | `src/server/`                        | 宿主实现（wire 注册、同进程端口实现、`provideXxx()`）                                                | 浏览器半                           |
+| 浏览器 | `src/ui/`                            | 浏览器半（store / 位置 / 视图 / 远程面实现、`provideXxx()`）                                         | 宿主实现（不引包根）、领域能力本身 |
+| 测试   | `src/testing/`                       | fixtures、契约套件（`run*Contract`）、最小装配 helper                                                | 生产实现与生产装配清单             |
+
+1. **面按需开**：`src/<面>` 目录存在即开；`./testing` 只在有下游消费者（下游域的装配或替换实现）时开——空面就是空壳出口，多一条出口等于把同一份东西列两遍。
+2. **装配函数的位置**：有面的包把装配放 `./server` / `./ui`；例外是 `dsh-agent` 包根出 headless 装配（测试因此能按层跑：headless → + server → + ui），纯 root 包在包根。
+3. **计数口径**：数适配行只数类声明（`class X extends [wrapper(] fromCordis(...)`，跨行也算）；注释与装饰器基类工厂（`const Base = fromCordis(…)`）不算；单参形态是 `fromCordis(上游)`（没有契约令牌作第一参）。
+4. **面之间的 import 越界**：`ui` 引包根会把 node-only 运行时拖进浏览器，`server` 引 `ui` 会把 React 拖进 Node——两条都是「装得上但跑不起来」，靠 `exports` 分隔（`just audit` 的面边界矩阵判）。
+
+## 框架说明符定档与密钥纪律
+
+- **定档**：`./contract` 与 `./endpoint` 面里 DSL 走 `@morlay/zephyr` 包根（两端共用）；适配行工厂 `fromCordis` / `kFace` 走 `@morlay/zephyr/compat`；契约面的对齐断言 `AssertTrue` 走 `@morlay/zephyr-app/ui`；`@RemoteGroup` / `@RemoteMethod` 走 `@morlay/zephyr-app/contract`；`src/ui` 不从框架宿主包根取东西；设置机制（`Setting` 等）从 `@morlay/zephyr-app` 取。
+- **密钥不进行 config**：装配里的密钥只留凭据引用（如 `apiKeyEnv`），不写 `headers.Authorization` 这类头——行 config 的 `base` 会随 `settings/describe` 下发浏览器，脱敏只认 `role('secret')` 字段，手写密钥头拦不住。

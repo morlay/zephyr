@@ -8,7 +8,7 @@ import { JobIdleGuard, ToolJobs } from "@morlay/dsh-job";
 // `remote.job` 的 descriptor 与注册都在端点行的 `@RemoteGroup` 上（由装载入口统一读）。
 //
 // 装配位置**这一票不动**（注册表仍在应用根）：它内部按 `scopeOf(ctx)` 分层。按 scope 装配要连着
-// 消费方（`ToolJobs` / `JobControllerRow` / `JobIdleGuard`）一起量，见设计记录的「迁移面」。
+// 消费方（`ToolJobs` / `JobControllerRow` / `JobIdleGuard`）一起量，见 `packages/agent/.agents/designs/20261118-per-agent装配的scope分派.md` 的「现状事实」4（分派结论）。
 export const provideJobServer = provide([
   JobRegistryDefault,
   ToolJobs,

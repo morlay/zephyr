@@ -107,7 +107,7 @@ export class FileReferenceServiceRow extends fromCordis(
  */
 export const provideApiSession = provide([
   // 装配位置**这一票不动**（仍在应用根）：它内部按 `scopeOf(ctx)` 分层。按 scope 装配要连着
-  // `WorkflowDirectory` 那串消费方一起量，见设计记录的「迁移面」。
+  // `WorkflowDirectory` 那串消费方一起量，见 `packages/agent/.agents/designs/20261118-per-agent装配的scope分派.md` 的「现状事实」4（分派结论）。
   FileReferenceServiceRow,
   ApiSessionControllerHost,
   // 「会话已读状态」的宿主半：浏览器半那几条 `sessionStatus/follow` 的 endpoint 由它导出。

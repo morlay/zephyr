@@ -5,4 +5,4 @@
 ## 术语
 
 **工作区与会话的绑定**：
-工作区按目录登记、成员是会话（`sessionIds`）：每条会话归属到至多一个已注册工作区，归属关系决定侧栏的分组。新会话进入存储时归属（已在某个工作区就保持原归属，否则按会话 cwd 挂到已注册工作区），归属或变化后经 `workspace/follow` 广播 `upsert`；`subagent` 的会话不归属。见 [包的用法](../README.md) 与[设计](./designs/20261027-workspace远程面与流式wire.md)。
+工作区按目录登记、成员是会话（`sessionIds`）：每条会话归属到至多一个已注册工作区，归属关系决定侧栏的分组。新会话进入存储时归属（已在某个工作区就保持原归属，否则按会话 cwd 挂到已注册工作区），归属或变化后经 `workspace/follow` 广播 `upsert`；`subagent` 的会话不归属。见 [包的用法](../README.md) 与[设计](./designs/20261027-新会话归属工作区.md)（wire 见 [workspace 远程面与流式 wire](./designs/20261027-workspace远程面与流式wire.md)）。

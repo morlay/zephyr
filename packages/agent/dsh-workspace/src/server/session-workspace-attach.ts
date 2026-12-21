@@ -6,7 +6,7 @@
 // 归属语义在 `SessionWorkspaceHost.attachCreated`；对话域的装配行不持有归属语义。
 //
 // 失败只记录、不抛：`session/created` 的同步抛会 veto 创建并回滚（上游契约），异步 rejection 由 cordis 记日志；
-// 所以归属失败不 veto 建会话（债：20261030-建会话时-workspace-挂载失败不回滚-agent）。
+// 所以归属失败不 veto 建会话（取舍见 `packages/agent/dsh-workspace/.agents/designs/20261027-新会话归属工作区.md` 的「取舍」1）。
 import { inject, Injectable, Logger, type Context, type OnInit } from "@morlay/zephyr";
 import {
   SessionId,

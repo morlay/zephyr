@@ -9,6 +9,7 @@ import { ToolExecutorPtc } from "./tool-executor.service.ts";
  * 只有执行器，`run_code` 一跑就抛 "requires a PTC runtime"。
  *
  * 装配位置**这一票不动**（仍在应用根）：按 scope 装配（`@AgentScoped()`）要连着上游
- * `setExecutor` 的互斥语义一起量，见设计记录的「迁移面」。
+ * `setExecutor` 的互斥语义一起量，见 `packages/agent/.agents/designs/20261118-per-agent装配的scope分派.md`
+ * 的「现状事实」4（分派结论）。
  */
 export const providePtc = provide([PtcRuntimeDefault, ToolExecutorPtc]);

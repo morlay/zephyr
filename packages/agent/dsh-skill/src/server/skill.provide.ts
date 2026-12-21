@@ -8,7 +8,7 @@ import { SkillDefault } from "@morlay/dsh-skill";
 // 技能域一个 Module 装齐：注册表、工具行、`skills` 组的适配行与端点行。
 //
 // 装配位置**这一票不动**（注册表仍在应用根）：它内部按 `scopeOf(ctx)` 分层。按 scope 装配要连着
-// 消费方（`ToolSkill` / `SkillCatalogRow` / `SkillFilesystem`）一起量，见设计记录的「迁移面」。
+// 消费方（`ToolSkill` / `SkillCatalogRow` / `SkillFilesystem`）一起量，见 `packages/agent/.agents/designs/20261118-per-agent装配的scope分派.md` 的「现状事实」4（分派结论）。
 //
 // 真机装配里 `provideApiSession()` 那行的 `SessionController` 会自己 `new SessionSkillCatalog(ctx)`，
 // 与这里的适配行同名冲突——那种拓扑用 `provideSkill(without(SkillCatalogRow))`，端点行会从行 ctx

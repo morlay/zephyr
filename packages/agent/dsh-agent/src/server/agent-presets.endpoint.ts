@@ -55,7 +55,7 @@ export class AgentPresetsEndpointRow extends AgentPresetsEndpoint implements OnI
    * 上游这个方法就是 `composedPreset(agent.ctx) ?? null`（`remoteComposedPreset`，见
    * `vendor/deepseek-harness/packages/preset/agent-preset-registry/src/index.ts:367`）：本仓的
    * `AgentPresets` 契约上还没有那个 wire 方法的同形成员（最小 roster 的取舍见
-   * `packages/agent/.agents/designs/20261113-能力层.md` 的「六、不做与已知债」），所以这里落到已有的
+   * `packages/agent/.agents/designs/20261113-能力层.md` 的「风险、已知限制与未决问题」7），所以这里落到已有的
    * `composedPreset` 上，语义逐字相同。
    * @param agentId - 会话 id（wire 上是裸字符串，这里铸成品牌身份）。
    * @returns 该 agent 的 preset id；没有 preset 组成它时是 `null`。

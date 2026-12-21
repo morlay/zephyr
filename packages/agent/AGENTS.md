@@ -7,7 +7,7 @@
 ## 去哪读
 
 - 怎么写：[本层如何写](./.agents/standards/HOW_TO_WRITE.md)；怎么验证：[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)。
-- 为什么这样分层：[能力层](./.agents/designs/20261113-能力层.md) · [三类包与 BFF](./.agents/designs/20261109-核心能力与BFF分层.md) · [包内的面](./.agents/designs/20261028-包内子域拆分与注册抽象.md)。
+- 为什么这样分层：[能力层](./.agents/designs/20261113-能力层.md)（三类包、契约面与真接缝）· [包内的面](./.agents/designs/20261028-包内子域拆分与注册抽象.md)。
 - 上游包归谁：[上游依赖的 owner 拓扑](./.agents/designs/20261109-上游依赖的owner拓扑.md)；装配形态：[上游基础装配](./.agents/designs/20261113-上游基础装配.md)。
 - 词与定义权：[会话数据面的术语](./dsh-session/.agents/GLOSSARY.md) · [定义权地图](../../.agents/GLOSSARY-MAP.md)。
 - 记录格式与 home 规则：[仓库根规则](../../AGENTS.md)、[记录与文档格式](../../.agents/standards/RECORD_FORMAT.md)，这里不重复。
