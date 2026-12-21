@@ -389,4 +389,16 @@ describe("schema 机制漏掉的两处也走方言", () => {
     expect(postgres.indexName("idx_ok", "dsh_test")).toBe('"dsh_test"."idx_ok"');
     expect(sqlite.indexName("idx_ok", "dsh_test")).toBe('"idx_ok"');
   });
+
+  // PostgreSQL 的标识符上限是 63 字节且超长静默截断：按最短方言统一校验长度，不靠 PG 截断。
+  test("标识符长度按最短方言（63 字节）校验：恰好 63 通过、超长抛可读错", () => {
+    const ok = "a".repeat(63);
+    expect(postgres.indexName(ok, "dsh_test")).toBe('"dsh_test"."' + ok + '"');
+    expect(sqlite.tableName(ok)).toBe('"' + ok + '"');
+    const long = "a".repeat(64);
+    expect(() => postgres.indexName(long, "dsh_test")).toThrow(
+      /64 bytes, over PostgreSQL's 63-byte identifier limit/u,
+    );
+    expect(() => sqlite.tableName(long)).toThrow(/63-byte identifier limit/u);
+  });
 });

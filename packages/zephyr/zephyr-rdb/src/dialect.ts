@@ -124,8 +124,18 @@ export interface ShapeReader {
 
 const SQLITE_KEYWORDS = /^[a-z][a-z0-9_]*$/u;
 
+// PostgreSQL 的标识符上限是 63 字节，超长静默截断（两个不同名字可能撞名，或对象名与声明对不上）；
+// SQLite 不限制，但形状同一份——按最短方言统一校验，不靠方言差异。
+const MAX_IDENTIFIER_BYTES = 63;
+
 function assertIdentifier(kind: string, name: string): void {
   if (!SQLITE_KEYWORDS.test(name)) throw new Error(`zephyr-rdb: invalid ${kind} '${name}'`);
+  const bytes = Buffer.byteLength(name, "utf8");
+  if (bytes > MAX_IDENTIFIER_BYTES) {
+    throw new Error(
+      `zephyr-rdb: ${kind} '${name}' is ${String(bytes)} bytes, over PostgreSQL's ${String(MAX_IDENTIFIER_BYTES)}-byte identifier limit`,
+    );
+  }
 }
 
 // 两种方言各自支持的能力：这张表就是能力矩阵的代码事实（文档与用例都以它为准）。
