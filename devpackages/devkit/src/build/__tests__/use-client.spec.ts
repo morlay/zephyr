@@ -14,7 +14,10 @@ describe("client bundle：第三方模块的 use client 指令", () => {
   test("剥掉指令：产物不含它，也不刷 MODULE_LEVEL_DIRECTIVE 告警", async () => {
     const directory = await realpath(await mkdtemp(join(tmpdir(), "devkit-use-client-")));
     onTestFinished(() => rm(directory, { recursive: true, force: true }));
-    await writeFile(join(directory, "entry.ts"), '"use client";\nexport { hello } from "./client.ts";\n');
+    await writeFile(
+      join(directory, "entry.ts"),
+      '"use client";\nexport { hello } from "./client.ts";\n',
+    );
     await writeFile(
       join(directory, "client.ts"),
       '"use client";\nexport function hello(): string { return "hi"; }\n',

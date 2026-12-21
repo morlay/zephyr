@@ -80,7 +80,7 @@ const SEMANTIC_VERSION = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/u;
  * @param version - 构建环境里的 `DEEPSEEK_HARNESS_VERSION`。
  * @returns 版本范围；env 缺失或不认得该形态时 `undefined`（不写，清单原值留着）。
  */
-function dshEngineRange(version: string | undefined): string | undefined {
+export function dshEngineRange(version: string | undefined): string | undefined {
   const value = version?.trim();
   if (value === undefined || value === "") return undefined;
   const matched = SEMANTIC_VERSION.exec(value);

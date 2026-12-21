@@ -102,8 +102,7 @@ export const DOMAINS: readonly DomainEntry[] = [
     upstream: "@deepseek-ai/dsh-agent-preset-registry",
     owner: "@morlay/dsh-agent",
     // **不产契约**：`agentPresets` 这条注册名本仓已有实现（`src/agent-presets.stub.ts`，11 成员的裁剪版）。
-    // 再生成一个 17 成员的同名服务会压在同一条注册名上；补齐还是销账见债
-    // `20261208-agentPresets与上游差六个成员.md`。端点面不受影响（该包 `hasRemoteFace`）。
+    // 再生成一个 17 成员的同名服务会压在同一条注册名上（补齐还是销账是待办，不是设计）。端点面不受影响（该包 `hasRemoteFace`）。
     //
     // **重审（20261210，按新判据）理由不成立**：这是「我们有别的实现」+「撞注册名」两条——自定义实现
     // 恰恰要生成契约作依据（17 成员的面就是那个「完备」的判据）。销账方向：生成契约 → 删 stub →
@@ -365,7 +364,7 @@ export const DOMAINS: readonly DomainEntry[] = [
   // @morlay/zephyr-app —— 18 个上游包
   { upstream: "@deepseek-ai/dsh-api-gateway", owner: "@morlay/zephyr-app" },
   // **两侧都要契约**：client 侧 `ClientRemoteAccess` 不是「我们不做这个面」，而是「我们用自定义实现替代了它」——
-  // 那正是「生成器定义契约、自定义实现对齐契约」的场景（见 `designs/20261210-生成器定义契约自定义实现对齐契约.md`）。
+  // 那正是「生成器定义契约、自定义实现对齐契约」的场景（见 `.agents/designs/20261210-生成器定义契约自定义实现对齐契约.md`）。
   // 恒放行的 `RemoteAccessDefault` 该 `extends` 这份契约，而不是另立一个手写面。
   { upstream: "@deepseek-ai/dsh-api-remote-access", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-api-remotes", owner: "@morlay/zephyr-app" },

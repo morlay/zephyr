@@ -2,7 +2,8 @@
 
 判据只有「0 = 通过」一种形态：没有豁免表，也没有数字基线。逐包的部分只出事实（`auditPackage`），
 跨包的部分在根汇总里判（`summarizeAudit`），因为逐包扫描看不见别的包的 md、别的层的读点、别的包的目录名与夹具；
-内核（`kernel.ts`）进程内编排，报告骨架与「判据没跑起来不算通过」在 `report.ts`，规则的唯一 home 是 `rules.ts`。
+内核（`kernel.ts`）进程内编排，报告骨架与「判据没跑起来不算通过」在 `report.ts`；规则按判据分住在各自模块
+（面矩阵与组名在 `rules.ts`，文档判据 `docs-links.ts`、清单面 `workspace/manifest.ts`、全仓判据 `global-checks.ts`——见「实现落点」）。
 下面每条的「扫」是输入面，「违规」是会红的那条形状。
 
 ## 逐包
@@ -20,6 +21,10 @@
 11. **发布前先构建**：扫非 `private` 包的清单；违规是缺 `prepublishOnly`，或它没调 `devkit build`。
 12. **deps 键不写字面量**：扫生产代码里的 `"remote.xxx"` 字面量；违规是绕过 `remoteNamespaceKey()` 直接写（名字的唯一算处在 `dynamic-face.ts`）。
 13. **`publishConfig.exports` 覆盖**：扫每个包的清单；违规是顶层 `exports` 的键在发布态缺一个。
+14. **前后端友好**：扫 `src/{contract,endpoint}/**`（`_internal/**` 除外）的导入；违规是出现 `node:` 内置模块，或后端专属上游包（`rules.ts` 的 `BACKEND_ONLY_UPSTREAM_PREFIXES`）的运行期形态（前端装不了）。
+15. **契约面不许手写投影**：扫 `zephyr` 组的 `src/{contract,endpoint}/**` 里非生成物、非空体的契约类；违规是缺 `契约归属：本仓自造` / `契约归属：待生成` 标记的手写投影，或写了「本仓自造」却仍挂覆盖守卫（`AssertCoveredStrict` / `AssertWireFace`）。`zephyr` 组之外不判（能力层面上只有生成物；剩下 6 份手写契约在扩展层 `packages/agent-ex`，是本仓自造契约、不是投影）。
+16. **依赖声明（E）**：扫包清单四份依赖；违规是版本不走 `workspace:` / `catalog:`，或在 `devDependencies` 重复根 `devDependencies` 与本包 `peerDependencies`（`rules.ts` 的 `dependencyDeclarationViolationsOf`）。
+17. **`engines.dsh` 与 `mise.toml` 同源**：扫非 `private` 包的清单；违规是 `engines.dsh` 不是 `>= <DEEPSEEK_HARNESS_VERSION> < 下一 patch 线`（与 `devkit build` 的 `dshEngineRange` 同一份公式；`@morlay/dsh-oxc-node` 走独立版本线，例外）。
 
 ## 全仓
 
@@ -38,9 +43,12 @@
 13. **测试夹具全部入库**：扫 `packages/**/__tests__/**/fixtures/**`；违规是夹具没进 git。
 14. **catalog 归属**：扫 `pnpm-workspace.yaml` 的 `catalog`；违规是键里出现 workspace 内的包名。
 15. **文档判据**：扫全仓 `.agents/**` 与每份 `AGENTS.md` / `README.md`；违规是死链、label 重写目标名、正文里裸着仓库内路径、
-    篇幅超上限（AGENTS / README 60 · standards 80 · adr / 债 40 · design 150）、正文带圈数字、记录与入口文档写演变措辞、
-    `skills/` 内的文档引用技能目录之外的路径。
+    篇幅超上限（AGENTS / README 60 · standards 80 · adr / 债 40 · design 200）、正文带圈数字、记录与入口文档写演变措辞、
+    `skills/` 内的文档引用技能目录之外的路径。生成物（首行 `@generated`，如定义权地图）只判死链，不按人工写作判据（label / 裸路径 / 演变措辞 / 带圈数字 / 篇幅）。
+    另两条看**源码注释**里引用的仓内文档：`comment-dead-ref`（带 `/` 的路径按文件目录逐级向上到仓库根解析；裸 `<name>.md` 只在记录 `YYYYMMDD-*.md` / 全大写规范命名时算引用；目标必须存在）与
+    `comment-scratch-ref`（注释不得引用 `.scratch`）。扫 `.ts` / `.tsx` / `.mjs` / `.js` 的 AST 注释，排除 `vendor/deepseek-harness/**` 与首行 `@generated` 的生成物（`audit/comment-refs.ts`）。
 16. **上游装配差集（信息行）**：扫上游每个 bundle 的 `cordis.patch.yml` × 应用的装配清单；只打 `·` 候选行，不进退出码，红只留给「基准一行都没读到」。
+17. **生成物与源一致**：扫各 `.agents/GLOSSARY.md`（源）× `.agents/GLOSSARY-MAP.md`（生成物）；违规是目标缺失、与源不一致、源读不出来（一份术语表都没有）。
 
 ## 三条口径
 
@@ -51,6 +59,7 @@
 ## 实现落点
 
 - 清单面：`workspace/manifest.ts`（发布集合成员、两套出口表读取、`private` 分档、`publishConfig.exports` 覆盖判据——审计与验收同源）。
+- 生成物：`docs/glossary-map.ts`（定义权地图的生成与与源一致判据）；文档判据里生成物的豁免在 `audit/docs-links.ts`。
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
 - 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`）。

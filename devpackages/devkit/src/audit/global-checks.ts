@@ -5,7 +5,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { findBindingOwnershipViolations } from "./binding-ownership.ts";
 import { formatDeployViolation, scanDeployValues } from "./deploy-values.ts";
+import { scanCommentRefs } from "./comment-refs.ts";
 import { DOC_RULES, formatViolation, scanDocs, type DocRule } from "./docs-links.ts";
+import { scanGlossaryMap } from "../docs/glossary-map.ts";
 import { scanEndpointFileNames } from "./endpoint-file-names.ts";
 import { findHandwrittenFaceViolations } from "./face-is-generated.ts";
 import { scanFixtureFiles } from "./fixture-files.ts";
@@ -29,9 +31,11 @@ function docRulesOf(rules: Readonly<Record<string, unknown>>): DocRule[] {
   return Object.keys(rules).filter((key: string): key is DocRule => key in rules);
 }
 
-/** 文档判据：死链 / label / 裸路径 / 篇幅 / 带圈数字 / 只描述现状（warn 档只计数）。 */
+/** 文档判据（md 的八条 + 源码注释里的引用两条；warn 档只计数）。 */
 async function docsChecks(root: string): Promise<readonly AuditCheck[]> {
-  const { files, violations } = await scanDocs(root);
+  const { files, violations: docViolations } = await scanDocs(root);
+  const comments = await scanCommentRefs(root);
+  const violations = [...docViolations, ...comments.violations];
   const rules = docRulesOf(DOC_RULES);
   const errors = violations.filter((violation) => DOC_RULES[violation.rule].mode === "error");
   const ruleLines = rules.map((rule) => {
@@ -52,7 +56,8 @@ async function docsChecks(root: string): Promise<readonly AuditCheck[]> {
   return [
     {
       name: "文档判据",
-      heading: "文档判据（" + String(files) + " 份 md）",
+      heading:
+        "文档判据（" + String(files) + " 份 md + " + String(comments.files) + " 份源码注释）",
       scanned: files,
       emptyReason: "一份 md 都没扫到",
       details: errors.map(formatViolation),
@@ -346,6 +351,22 @@ async function remoteMountClosureChecks(root: string): Promise<readonly AuditChe
   ];
 }
 
+/** 生成物与源一致：定义权地图由 `just docs` 从各 `.agents/GLOSSARY.md` 生成，不一致（或缺失）就红。 */
+async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]> {
+  const scan = await scanGlossaryMap(root);
+  return [
+    {
+      name: "生成物与源一致",
+      heading:
+        "生成物与源一致（定义权地图 `.agents/GLOSSARY-MAP.md` ← " +
+        String(scan.sheets) +
+        " 份术语表）",
+      scanned: 1,
+      details: scan.violations,
+    },
+  ];
+}
+
 /** 全仓判据的清单（顺序即报告顺序；`only` 按 `id` 取子集）。 */
 export const GLOBAL_CHECKS: readonly GlobalCheck[] = [
   { id: "docs", run: docsChecks },
@@ -356,6 +377,7 @@ export const GLOBAL_CHECKS: readonly GlobalCheck[] = [
   { id: "fixture-files", run: fixtureFilesChecks },
   { id: "endpoint-names", run: endpointChecks },
   { id: "remote-mount-closure", run: remoteMountClosureChecks },
+  { id: "generated-docs", run: generatedDocsChecks },
 ];
 
 /** 全仓源码（值面判据的输入：**不限标记**，任何 ui / client 文件都可能是污染点）。 */

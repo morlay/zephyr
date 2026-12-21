@@ -10,7 +10,7 @@
 // 它声明的不是某个已存在的模块，而是「一类文件的形状」（样式表的副作用导入要给 tsc 一个落点），
 // 没有「别人的接口」可合并。
 //
-// 判据的 home 是 `.agents/standards/TYPES_AND_TOKENS.md` 的「类型」。
+// 判据的 home 是 `.agents/standards/HOW_TO_WRITE.md` 的「类型与令牌」。
 //
 // 本文件是 `.ts`：`pnpm-workspace.yaml` 的 `nodeOptions: --import @oxc-node/core/register`
 // 给所有 node 进程（含 oxlint 加载 JS 插件时起的那个）挂了 TS 转译。
@@ -83,7 +83,7 @@ export default {
                 "  自己需要的形状在本文件显式声明（`type X = …` / 局部 `interface`），别合并进别人的接口；" +
                 "要贴着上游的面写就用双向守卫（`AssertCovered<上游面, 契约>`）。\n" +
                 '  唯一例外是通配模块声明（`declare module "*.css"` 这类）：那声明的是一类文件的形状。' +
-                "（判据：`.agents/standards/TYPES_AND_TOKENS.md` 的「类型」）",
+                "（判据：`.agents/standards/HOW_TO_WRITE.md` 的「类型与令牌」）",
             });
           },
         };

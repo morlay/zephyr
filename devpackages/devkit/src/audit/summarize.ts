@@ -79,6 +79,8 @@ export interface PackageReport {
   readonly publishExportGaps?: readonly string[];
   /** 发布包的 `prepublishOnly` 缺省或没调 `devkit build`（发布时忘了构建）。 */
   readonly publishHookProblems?: readonly string[];
+  /** 发布包的 `engines.dsh` 不是 `mise.toml` 的 `DEEPSEEK_HARNESS_VERSION` 推出来的那个范围。 */
+  readonly enginesDshProblems?: readonly string[];
   /** 值边（`import` / 再导出 / `import()`）碰到的上游包：上游装配差集的原料。 */
   readonly upstreamValues?: readonly string[];
   /** 生产代码里 `@morlay/*` 的每一处导入（说明符 + `文件:行`）：层方向判据的原料。 */
@@ -380,6 +382,9 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
   const publishHookProblems = reportsAll.flatMap((entry) =>
     (entry.publishHookProblems ?? []).map((line) => `${entry.pkg}  ${line}`),
   );
+  const enginesDshProblems = reportsAll.flatMap((entry) =>
+    (entry.enginesDshProblems ?? []).map((line) => `${entry.pkg}  ${line}`),
+  );
 
   reporter.finding(
     "面边界（按 `rules.ts` 的 `FACE_EDGES` 矩阵：ui/client/compat/endpoint 可到 contract 与 endpoint；" +
@@ -397,6 +402,10 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
   reporter.finding(
     "发布包带 prepublishOnly 且调 devkit build（发布前先构建，避免发出去的是旧产物）",
     publishHookProblems,
+  );
+  reporter.finding(
+    "发布包 engines.dsh 与 mise.toml 的 DEEPSEEK_HARNESS_VERSION 同源（下界 = 该版本、上界下一 patch 线；@morlay/dsh-oxc-node 例外）",
+    enginesDshProblems,
   );
   reporter.finding(
     'deps 键不写字面量（`"remote.xxx"` 一律由 `remoteNamespaceKey(组名)` 给出；只盯 `export const` 会漏掉字面量）',

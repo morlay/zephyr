@@ -1,6 +1,6 @@
 # @local/contract-generator
 
-把上游的**服务面**投影成本仓的契约类：`src/contract/**` 由 `contextServices` 生成，`src/endpoint/**` 由 `hasRemoteFace` 生成，`src/ui/slots/**` 与 `src/ui/locales/**` 由 `SlotMap` / `LocaleNamespaceMap` 生成；`--convert` 把上游 client 入口拆成我们的形状（行为类 + `@Seat` 座位 + 贡献类，产物作迁移参考；落盘的实现是手写的 `src/ui/context-menus.ts` / `file-drag.ts`）。
+把上游的**服务面**投影成本仓的契约类：`src/contract/**` 由 `contextServices` 生成，`src/endpoint/**` 由 `hasRemoteFace` 生成，`src/ui/slots/**` 与 `src/ui/locales/**` 由 `SlotMap` / `LocaleNamespaceMap` 生成；`--convert` 把上游 client 入口拆成我们的形状（行为类 + `@Seat` 座位 + 贡献类，产物作迁移参考；落盘的实现是手写的 `zephyr-ui/src/ui/context-menus.ts` / `file-drag.ts`）。
 
 ## 与 `@local/typert-generator` 的边界
 
@@ -13,7 +13,7 @@
 ## 输入
 
 1. `vendor/deepseek-harness/package-exports.json`：每个上游包的 `contextServices.{host,client}`（服务名 → 类型）、`hasRemoteFace`、brand 字段、`dir`。
-2. **分域映射**（`src/domains.ts`）：上游包 → 本仓包，以及 `noContract` / `noBrand` 这类「这一面我们明确不做」的声明。
+2. **分域映射**（`src/domains.ts`）：上游包 → 本仓包，以及 `UNOWNED`（明确不承载）与 `faces` / `contractShapes` / `noBrand` / `noEvents` / `indexedAccessMembers` 这类覆盖缺省的声明。
    **不能用 `peerDependencies` 当真相源**——它记录的可能是错位（`Subprocess` 曾住在 `dsh-shell`，三个包绕道去取，而 peer 忠实记录了这个错）。
 3. 上游源码（`oxc-parser`）与声明树：拿真类型。产物里的内联类型只有 `#terminal/attach:result` 这种字符串，`AbortSignal` 与泛型都对不上。
 
@@ -54,4 +54,4 @@ pnpm exec node devpackages/contract-generator/src/cli.ts vendor/deepseek-harness
 
 ## 迁移策略
 
-**生成器只负责产出，不负责迁移。** 验收动作见[迁移验收](./.agents/standards/CONTRACT_MIGRATION.md)：生成物与手写版先逐字对比，确认语义等价后人工替换；替换之前 lint 会挂，那是预期的迁移清单。
+**生成器只负责产出，不负责迁移。** 验收口径见[迁移验收](./.agents/standards/CONTRACT_MIGRATION.md)。

@@ -10,7 +10,7 @@ import { generateContracts } from "./generate.ts";
 // `--owner` 按**本仓包**筛（迁移时按包推进，比按上游包方便）。
 // `--face` 只产列出来的面（可重复、可逗号分隔）：`--face contract,contract-client --face endpoint`。
 // `--convert` 单独跑**client 入口转换**：把上游 `src/client/index.ts` 拆成我们的行（`*.converted.ts`），
-// 产物写 `--out`（缺省 `.scratch/converted`，只产文本不落盘）。
+// 产物写 `--out`（缺省是临时产物目录 `DEFAULT_CONVERT_OUT`，不进仓库；只产文本不落盘）。
 //
 // `--g11` 单独跑**承载者出口收尾**：扫全仓生成物，把它们引用的 `@morlay/<owner>/contract` 名字补到
 // 承载者的契约面上。为什么要有独立入口：按 `--owner` 逐个生成时，跨包引用（A 的端点引 B 的契约）

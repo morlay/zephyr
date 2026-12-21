@@ -2,7 +2,7 @@
 //
 // 为什么要有这份 spec：
 // - 只迁移契约面时 `endpointFiles` 为空，`src/endpoint/` 下所有手写端点文件都成了孤儿，整包 `--write`
-//   被挡住（债 `20261207-只迁移契约面时endpoint冲突闸会挡住写盘.md`）；
+//   被挡住；
 // - 端点面的手写物是**常态**（全仓 10 个 `*.endpoint.client.ts` 带 `inject(Remote)`，不能搬进
 //   `_internal/`——那里被端点面 `export *`，宿主半会跟着拖进 client 依赖）。
 // 所以：契约面报「错位的孤儿」，端点面只报「会被覆盖的同名物」。

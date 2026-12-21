@@ -100,7 +100,7 @@ export function keepReason(input: {
 
 // ── 类型纪律的判据（判据 6 契约面值边）
 //
-// 见 `packages/zephyr/zephyr/.agents/designs/20261113-类型约束.md`。**面判定只在这里定义**：
+// 见 `packages/zephyr/.agents/standards/TYPES_ON_BOUNDARIES.md`。**面判定只在这里定义**：
 // 扫描与报告都按这里的规则走，别在别处再写一份。
 //
 // 判据 7（双断言 `as unknown as`）**不在这里**：由 lint 规则 `typescript/no-unsafe-type-assertion` 守，
@@ -343,6 +343,14 @@ export function isFrameworkGroup(group: string): boolean {
  * 口径与 `deploy-values.ts` 的「上层三层」一致（那里也是这三组）；`boot`（`dsh-oxc-node` 这个 TS
  * 运行时入口）不在其中——它是框架的命令行/桌面壳自己的加载器，不属于任何域。
  */
+/**
+ * `engines.dsh` 与 `mise.toml` 同源判据的例外：走独立版本线的发布包。
+ *
+ * `@morlay/dsh-oxc-node` 是 TS 运行时 loader（引导层），不是上游装配的插件行——它的版本随自己的线走，
+ * `engines.dsh` 对它没有意义，`devkit build` 也不写。
+ */
+export const ENGINES_DSH_EXCEPT: ReadonlySet<string> = new Set(["@morlay/dsh-oxc-node"]);
+
 export const UPPER_LAYER_GROUPS: readonly string[] = ["agent", "agent-ex", "dsh-bundle"];
 
 /**

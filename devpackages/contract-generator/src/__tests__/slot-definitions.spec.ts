@@ -585,3 +585,53 @@ describe("撞了就红：同包撞类名 / 重复键", () => {
     );
   });
 });
+
+describe("全量对照：生成物的键集与 children 边跟上游声明对得上", () => {
+  test("上游 SlotMap 的每个键都产出一个位置类（键集从声明原文独立抽），children 边逐条一致", async () => {
+    const slotMap = [
+      'declare module "@deepseek-ai/dsh-client-ui-slots/client" {',
+      "  interface SlotMap {",
+      '    "root": { kind: "single"; scope: "root" }',
+      '    "a.child": { kind: "list"; scope: "root" }',
+      '    "a.extra": { kind: "single"; scope: "session" }',
+      "  }",
+      "}",
+    ].join("\n");
+    await withUpstream(
+      {
+        "packages/a/src/client/slots.ts": slotMap,
+        "packages/a/src/client/apply.ts": [
+          "const base = { 'a.child': { kind: 'list', scope: 'root' } } as const",
+          "const children = { ...base, 'a.extra': { kind: 'single', scope: 'session' } } as const",
+          "export function apply(slots: { register(options: unknown, component?: unknown): void }) {",
+          "  slots.register({ name: 'root', children }, () => null)",
+          "}",
+        ].join("\n"),
+      },
+      async (upstreamRoot) => {
+        const [a] = await readSlotFacts(upstreamRoot, { "@deepseek-ai/dsh-a": "packages/a" });
+        const slots = a?.slots ?? [];
+        // oracle 独立于 `readSlotFacts`：直接从上游声明原文里按键名抽键集。
+        const declared = [...slotMap.matchAll(/^\s*"([^"]+)":\s*\{/gmu)]
+          .map((match) => match[1] ?? "")
+          .sort();
+        expect(slots.map((slot) => slot.key).sort()).toEqual(declared);
+        // 生成物：一键一类，不多不少（`classNameOf` 是键 → 类名的唯一规则）。
+        const text = renderSlotDefinitions({
+          upstream: "@deepseek-ai/dsh-a",
+          owner: "@morlay/zephyr-ui",
+          fileName: "a.slots.ts",
+          files: new Map(slots.map((slot) => [slot.key, "a.slots.ts"])),
+          slots,
+        });
+        const rendered = [...text.matchAll(/export abstract class (\w+) extends/gmu)].map(
+          (match) => match[1] ?? "",
+        );
+        expect(rendered).toHaveLength(declared.length);
+        expect([...rendered].sort()).toEqual(declared.map((key) => classNameOf(key)).sort());
+        // children 边：父键 → 子键（spread 展开后的顺序也算上）与 `register({ children })` 一致。
+        expect(slots.find((slot) => slot.key === "root")?.children).toEqual(["a.child", "a.extra"]);
+      },
+    );
+  });
+});

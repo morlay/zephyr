@@ -196,8 +196,8 @@ function recordKey(item: { id: string; name: string }, content: string): void {
 }
 
 /**
- * 应用装配清单的 import 表：本地名 → 包名（`import { provideShell } from "@morlay/dsh-shell/server"`
- * → `provideShell` → `@morlay/dsh-shell`）。
+ * 应用装配清单的 import 表：本地名 → 包名（`import { provideShellServer } from "@morlay/dsh-shell/server"`
+ * → `provideShellServer` → `@morlay/dsh-shell`）。
  *
  * 装配行在清单里只是本地名（`provideXxx` / 类名），包名只出现在 import 上：不建这张表，「我们装了什么」
  * 只能靠猜。

@@ -5,35 +5,41 @@ devkit 是构建期与审计工具的合体：没有运行期产物，判据都�
 
 ## 判据
 
-1. 构建侧、审计侧与发布侧的 spec 全绿：`pnpm exec vitest run devpackages/devkit`。
+1. 构建侧、审计侧、发布侧与文档生成的 spec 全绿：`pnpm exec vitest run devpackages/devkit`。
 2. 逐包判据 + 根上汇总（与 `just audit` 同一条命令）：`pnpm exec devkit audit`。
 3. 单包构建与清单写回（与 `just build` 同一条命令）：`pnpm exec devkit build --filter <包>`。
 4. 规则与类型（`src/lint/rules/base.ts` 的 `typeAware` + `typeCheck`）：`pnpm exec oxlint devpackages/devkit`。
 5. 格式：`pnpm exec oxfmt --check devpackages/devkit`。
 6. 改过 `package.json` 时 lock 认识新依赖：`pnpm install --lockfile-only` 后看 `pnpm-lock.yaml` 的 importer。
+7. 定义权地图（生成 / 校验）：`pnpm exec devkit docs` 写盘、`pnpm exec devkit docs --check` 只校验（与源不一致或缺失退出 1）；`just docs` 是本仓 trigger。
 
 从仓库根跑（测试里有 `process.chdir` 的用例，cwd 由 vitest 的 fork 隔离）。
 
 ## 范围（`just audit` 到底扫了什么）
 
 ```
-just audit [--filter <包>]
+just audit [--write] [--assembly]
   → devkit audit（进程内，`audit/kernel.ts`）
     → auditPackage × 每包                          # 逐包判据（只出事实与违规原文；包清单由 pnpm 递归给出）
     → summarizeAudit [--write] [--assembly]        # 根上汇总（跨包判据、写回未用依赖）
-    → global-checks                                # 全仓判据（文档 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点与面 / remote 读挂）
+    → global-checks                                # 全仓判据（文档 / 部署值 / SQL / 目录名 / repository / 夹具 / 端点与面 / remote 读挂 / 生成物与源一致）
 ```
+
+文档判据那一步同时扫源码注释里引用的仓内文档：`comment-dead-ref`（注释里带 `/` 的路径按文件目录逐级向上到仓库根解析，裸 `<name>.md` 只在记录 / 规范命名时算引用）与 `comment-scratch-ref`（不得引用 `.scratch`）；
+扫 `.ts` / `.tsx` / `.mjs` / `.js` 的 AST 注释，排除 `vendor/deepseek-harness/**` 与首行 `@generated` 的生成物（`audit/comment-refs.ts`，用例在 `audit/__tests__/comment-refs.spec.ts`）。
 
 **包范围**：`pnpm -r --filter ./packages/*/*`，即 `packages/<层>/<包>` 的全部工作区包。**不含** `vendor/**`（上游只读副本）、
 `devpackages/**`（工具链自己）、`apps/**`（装配清单）——它们的清单与源码不参与逐包判据；`apps/**` 只透过端点认领差集与上游装配差集被读到。
 
-**`--filter` 不缩小 audit 的扫描范围**（它只在 `devkit build` 生效）。要单包跑判据，进包目录直接跑脚本（走同一内核）：
+**`--filter` 不缩小 audit 的扫描范围**（audit 不认它；它只在 `devkit build` 生效）。要单包跑判据，进包目录直接跑脚本（走同一内核）：
 `cd packages/agent/dsh-xxx && node ../../../devpackages/devkit/src/audit/package-audit.ts`。
 
 **空输入即失败**：没有包报告、或全部包被跳过，汇总器都按「判据没跑起来」退出 1——「全绿」不许由「什么都没扫」得到。
 
 ## 接缝
 
+- **生成物（定义权地图）**（`docs/glossary-map.ts`）：从各 `.agents/GLOSSARY.md` 生成 `.agents/GLOSSARY-MAP.md`（词条 / 定位 / 定义处链接）；`audit/docs-links.ts` 对首行 `@generated` 的文档只判死链、不按人工写作判据。
+  用例：`docs/__tests__/glossary-map.spec.ts` 与 `audit/__tests__/docs-links.spec.ts` 的生成物用例。
 - **审计内核**（`audit/kernel.ts` / `audit/report.ts`）：判据在进程内被调用（`auditPackage` / `summarizeAudit` / `runGlobalChecks`），
   报告骨架与「判据没跑起来不算通过」只在 `report.ts`；空扫描判失败、逐包事实 → 汇总报告同源。
   用例：`audit/__tests__/kernel.spec.ts`（`package-audit.spec.ts` 走脚本入口验同一内核）。

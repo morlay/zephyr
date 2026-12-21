@@ -1,6 +1,6 @@
 // 业务包不写 SQL：DDL、方言相关片段、原生查询都从表定义与表句柄算出来。
 //
-// **为什么是工具**：`zephyr-rdb/README.md` 写着「`raw(sql, params)` 是唯一逃生口，业务包里不该出现它」，
+// **为什么是工具**：`packages/zephyr/zephyr-rdb/README.md` 写着「`raw(sql, params)` 是唯一逃生口，业务包里不该出现它」，
 // 但那条只写在 README 里 —— 于是 `packages/agent-ex/session-rdb` 攒到 20 多处 `fragment(...)` 手拼 DDL 与
 // `ALTER TABLE`，而 SQLite 与 PostgreSQL 的差异全靠人记。真机上已经因此出过一次：软删列在 PG 分支写成
 // `integer`（32 位）而表定义是 `bigint`，本地 SQLite 看不出来。

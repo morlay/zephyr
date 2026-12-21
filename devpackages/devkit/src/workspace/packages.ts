@@ -12,6 +12,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** 发布集合所在的两层目录：`packages/<family>/<pkg>`。包的定义仍以 pnpm 的 workspace 配置为准。 */
 export const PACKAGES_FILTER = "./packages/*/*";
 
+/**
+ * 工具链层所在的目录：`devpackages/<pkg>`（四包，全部 `private`）。
+ *
+ * `packages/<family>/<pkg>` 里没有 `private` 包——发布前验收的 `private` 分档判据（判据 7）要扫到它们，
+ * 所以单独给一份 filter，不改 `PACKAGES_FILTER` 的「发布集合」语义。
+ */
+export const TOOLCHAIN_PACKAGES_FILTER = "./devpackages/*";
+
 /** 一个工作区包：目录与清单原样（字段由调用方按需解释）。 */
 export interface WorkspacePackage {
   readonly dir: string;
@@ -37,18 +45,16 @@ function run(command: string, args: readonly string[], cwd: string): Promise<Run
 }
 
 /**
- * 列出工作区的每个包（按包名排序）。
- *
- * 包列表来自 `pnpm -r --filter` 的两层 glob（见 {@link PACKAGES_FILTER}）：每个包在自己的目录里跑一次，
- * 打一行 JSON 回到这里。pnpm 的告警也走 stdout，所以只认 `{` 开头的行。
- *
+ * 按一份 filter 列出工作区的包（按包名排序）：每个包在自己的目录里跑一次，打一行 JSON 回到这里。
+ * pnpm 的告警也走 stdout，所以只认 `{` 开头的行。
  * @param root - 仓库根（pnpm 从这里找 workspace 配置）。
+ * @param filter - pnpm 的包选择器（见 {@link PACKAGES_FILTER} / {@link TOOLCHAIN_PACKAGES_FILTER}）。
  * @returns 包目录与清单。
  */
-export async function workspacePackages(root: string): Promise<WorkspacePackage[]> {
+async function packagesByFilter(root: string, filter: string): Promise<WorkspacePackage[]> {
   const result = await run(
     "pnpm",
-    ["-r", "--filter", PACKAGES_FILTER, "exec", "node", join(here, "package-info.ts")],
+    ["-r", "--filter", filter, "exec", "node", join(here, "package-info.ts")],
     root,
   );
   if (result.code !== 0) {
@@ -79,4 +85,22 @@ export async function workspacePackages(root: string): Promise<WorkspacePackage[
   return packages.sort((left, right) =>
     String(left.manifest["name"]).localeCompare(String(right.manifest["name"])),
   );
+}
+
+/**
+ * 发布集合的每个包（`packages/<family>/<pkg>`，见 {@link PACKAGES_FILTER}）。
+ * @param root - 仓库根。
+ * @returns 包目录与清单。
+ */
+export async function workspacePackages(root: string): Promise<WorkspacePackage[]> {
+  return await packagesByFilter(root, PACKAGES_FILTER);
+}
+
+/**
+ * 工具链层的每个包（`devpackages/*`，见 {@link TOOLCHAIN_PACKAGES_FILTER}；全部 `private`）。
+ * @param root - 仓库根。
+ * @returns 包目录与清单。
+ */
+export async function toolchainPackages(root: string): Promise<WorkspacePackage[]> {
+  return await packagesByFilter(root, TOOLCHAIN_PACKAGES_FILTER);
 }

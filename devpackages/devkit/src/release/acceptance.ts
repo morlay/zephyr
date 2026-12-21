@@ -18,7 +18,7 @@ import { dirname, join, relative } from "node:path";
 import { callableOf, jsonRecordOf, propertyOf, recordOrEmpty, stringOf } from "../shape.ts";
 import { manifestFacadeOf, type PackageManifest } from "../workspace/manifest.ts";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { workspacePackages } from "../workspace/packages.ts";
+import { toolchainPackages, workspacePackages } from "../workspace/packages.ts";
 import {
   coverageProblems,
   exportPatternRegExp,
@@ -114,6 +114,11 @@ const loadPackages = async (root: string): Promise<Pkg[]> => {
   const packages = await workspacePackages(root);
   return packages.map((pkg) => ({ dir: pkg.dir, manifest: namedManifestOf(pkg.manifest) }));
 };
+/** 工具链层的包（`devpackages/*`，全部 `private`）：判据 7 的 private 分档也要扫到它们。 */
+const loadToolchainPackages = async (root: string): Promise<Pkg[]> => {
+  const packages = await toolchainPackages(root);
+  return packages.map((pkg) => ({ dir: pkg.dir, manifest: namedManifestOf(pkg.manifest) }));
+};
 
 /** 判据 2：发布包的 `publishConfig.exports` 覆盖顶层 `exports` 每个键，且目标文件存在。 */
 const checkManifestCoverage = async (pkgs: readonly Pkg[]): Promise<Report> => {
@@ -138,6 +143,29 @@ const checkManifestCoverage = async (pkgs: readonly Pkg[]): Promise<Report> => {
   return report;
 };
 
+/**
+ * 判据 7 的违规行（纯函数，单测用）：`private` 包带了 `publishConfig` / `engines.dsh` 的逐条点名。
+ *
+ * 为什么要有这条判据：`private: true` 的包不进 registry，带上 `publishConfig` / `engines.dsh` 就是
+ * 「不该发布的东西带着发布态字段」——发布面分档的判据必须真的扫到它们（`private` 包都在 `devpackages/*`）。
+ * @param pkgs - 判据 7 扫的包（发布集合 `packages/<family>/<pkg>` 与工具链层 `devpackages/<pkg>`）。
+ * @returns 违规行（空 = 绿）。
+ */
+export function privateManifestProblems(
+  pkgs: readonly { readonly manifest: PackageManifest }[],
+): string[] {
+  const out: string[] = [];
+  for (const pkg of pkgs) {
+    if (!pkg.manifest.isPrivate) continue;
+    const extra: string[] = [];
+    if (pkg.manifest.hasPublishConfig) extra.push("publishConfig");
+    if (pkg.manifest.enginesDsh !== undefined) extra.push("engines.dsh");
+    if (extra.length > 0)
+      out.push((pkg.manifest.name ?? "<unnamed>") + ": private 却带 " + extra.join(" / "));
+  }
+  return out;
+}
+
 /** 判据 7：非打包的 private 包不带 `publishConfig` / `engines.dsh`。 */
 const checkPrivateManifests = (pkgs: readonly Pkg[]): Report => {
   const report: Report = {
@@ -147,13 +175,7 @@ const checkPrivateManifests = (pkgs: readonly Pkg[]): Report => {
     lines: [],
   };
   const privates = pkgs.filter((each) => each.manifest.isPrivate);
-  for (const pkg of privates) {
-    const extra: string[] = [];
-    if (pkg.manifest.hasPublishConfig) extra.push("publishConfig");
-    if (pkg.manifest.enginesDsh !== undefined) extra.push("engines.dsh");
-    if (extra.length > 0)
-      report.lines.push(pkg.manifest.name + ": private 却带 " + extra.join(" / "));
-  }
+  report.lines.push(...privateManifestProblems(pkgs));
   report.status = report.lines.length > 0 ? "fail" : "pass";
   write(
     "  " +
@@ -746,7 +768,8 @@ export async function run(args: readonly string[]): Promise<number> {
   write("  真装 registry " + options.registry);
   const reports: Report[] = [];
   reports.push(await checkManifestCoverage(pkgs));
-  reports.push(checkPrivateManifests(pkgs));
+  // 判据 7 的区别：private 包只在 `devpackages/*`（`packages/*/*` 里没有），所以把两层的清单一起给它。
+  reports.push(checkPrivateManifests([...pkgs, ...(await loadToolchainPackages(root))]));
   reports.push(await checkDryRun(root, names));
   const work = await mkdtemp(join(tmpdir(), "dsh-acceptance-"));
   write("工作目录 " + work);

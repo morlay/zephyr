@@ -4,7 +4,7 @@
 // 这里每一条都点名一个上游 bundle（或一个能力），旁边写清为什么不装——新增一条要有人写理由，理由站不住
 // 就会被评审打回；而**没写进表的**上游行，一律进报告的「遗漏候选」。
 //
-// home 为什么在 devkit 而不是 `apps/zephyr-custom/.agents/`：与 `rules.ts` 的 `UPSTREAM_UTIL_PACKAGES` /
+// home 为什么在 devkit 而不是 `apps/.agents/`：与 `rules.ts` 的 `UPSTREAM_UTIL_PACKAGES` /
 // `UPSTREAM_SHARED_FACES` 同一个口径——**判据与它的豁免住在同一处**，报告只按这里的表走；别处再写一份
 // 白名单就是第二个 truth。装配层要做的是「新装 / 撤装一个上游 bundle」时改这张表，理由写在条目上。
 
@@ -170,8 +170,7 @@ export const EXCEPTED_BUNDLES: readonly AssemblyException[] = [
   },
   {
     target: "experimental/tool-worktree",
-    reason:
-      "建并进入 Git worktree 的模型工具：本部署的工作区面只有 `provideWorkspace()` 与 `provideWorkspaceFiles()`",
+    reason: "建并进入 Git worktree 的模型工具：本部署的工作区面只有 `provideWorkspaceServer()`",
   },
   {
     target: "experimental/voice-input-bundle",

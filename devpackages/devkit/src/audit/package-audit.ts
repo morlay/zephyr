@@ -31,7 +31,9 @@ import {
   packageNameOf,
   dependencyDeclarationViolationsOf,
   undeclaredUsesOf,
+  ENGINES_DSH_EXCEPT,
 } from "./rules.ts";
+import { dshEngineRange } from "../build/package-exports.ts";
 import { jsonRecordOf, propertyOf, recordOrEmpty, stringOf, stringRecordOf } from "../shape.ts";
 import { manifestFacadeOf, missingPublishedExports } from "../workspace/manifest.ts";
 import { remoteFactsOf } from "./remote-claims.ts";
@@ -398,6 +400,49 @@ export interface PackageAuditResult {
 }
 
 /**
+ * `mise.toml` 的 `[env]` 里 `DEEPSEEK_HARNESS_VERSION` 的值（`engines.dsh` 下界的真源）。
+ * @param miseToml - `mise.toml` 原文。
+ * @returns 版本串；文件里没有这一行时 `undefined`。
+ */
+export function harnessVersionOf(miseToml: string): string | undefined {
+  const matched = /^\s*DEEPSEEK_HARNESS_VERSION\s*=\s*"([^"]+)"/mu.exec(miseToml);
+  return matched?.[1];
+}
+
+/**
+ * 判据：发布包的 `engines.dsh` 必须与 `mise.toml` 的 `DEEPSEEK_HARNESS_VERSION` 同源
+ * （下界 = 那个版本、上界下一 patch 线——与 `devkit build` 的 `dshEngineRange` 同一份公式）。
+ *
+ * 为什么要有：`engines.dsh` 是 `devkit build` 按环境变量推导写回的，**没有判据盯它同源**——
+ * `mise.toml` 升了版本而构建没写回，清单里就留着旧范围，上游装配按旧范围放行/拦截都不会有人发现。
+ * `@morlay/dsh-oxc-node` 走独立版本线（`ENGINES_DSH_EXCEPT`）。
+ * @param input - 分档、`engines.dsh` 现值与 `mise.toml` 的版本。
+ * @returns 违规行（空 = 绿）。
+ */
+export function enginesDshProblemsOf(input: {
+  readonly name: string | undefined;
+  readonly releaseMember: boolean;
+  readonly enginesDsh: string | undefined;
+  readonly harnessVersion: string | undefined;
+}): string[] {
+  if (!input.releaseMember) return [];
+  if (input.name !== undefined && ENGINES_DSH_EXCEPT.has(input.name)) return [];
+  const expected = dshEngineRange(input.harnessVersion);
+  // `mise.toml` 不在或没写版本：判不了（夹具世界没有仓库根）——不假装绿，也不误红。
+  if (expected === undefined) return [];
+  if (input.enginesDsh === expected) return [];
+  return [
+    input.enginesDsh === undefined
+      ? "缺 engines.dsh（期望 `" + expected + "`）"
+      : "engines.dsh 是 `" +
+        input.enginesDsh +
+        "`，期望 `" +
+        expected +
+        "`（下界 = mise.toml 的 DEEPSEEK_HARNESS_VERSION，上界下一 patch 线）",
+  ];
+}
+
+/**
  * 判一个包（进程内）：只出事实与违规原文，打印与退出码归调用方（内核或脚本入口）。
  * @param cwd - 包目录。
  * @returns 报告与违规。
@@ -454,9 +499,30 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       publishHookProblems.push("prepublishOnly 没调 devkit build：" + hook);
   }
 
+  // 发布包的 `engines.dsh` 要与 `mise.toml` 的 `DEEPSEEK_HARNESS_VERSION` 同源（判据：`enginesDshProblemsOf`）。
+  const harnessVersion =
+    workspaceRoot === undefined
+      ? undefined
+      : harnessVersionOf(await readFile(join(workspaceRoot, "mise.toml"), "utf8").catch(() => ""));
+  const enginesDshProblems =
+    harnessVersion === undefined
+      ? []
+      : enginesDshProblemsOf({
+          name: manifestFacade.name,
+          releaseMember: manifestFacade.releaseMember,
+          enginesDsh: manifestFacade.enginesDsh,
+          harnessVersion,
+        });
+
   if (!hasSrc) {
     return {
-      report: { pkg: manifest.name, dir: cwd, skipped: true, publishHookProblems },
+      report: {
+        pkg: manifest.name,
+        dir: cwd,
+        skipped: true,
+        publishHookProblems,
+        enginesDshProblems,
+      },
       violations: [],
     };
   }
@@ -1051,9 +1117,10 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   //
   // 为什么独立一遍：手写契约正住在 `_internal/`，而上面那遍按「面入口纪律」把 `_internal/` 整枝跳过了。
   //
-  // **本轮只判框架层**：能力层还有 6 份手写投影面要按同一条口径收（`dsh-sandbox` 的 `sandbox-file` /
-  // `sandbox-rules`、`dsh-session` 的 `context-assembler` / `session-mode` / `session-scope` /
-  // `session-agent-control`），那是 L2 逐包迁移的活；判据在那边逐包打开时一起收掉，别一次把两层同时打红。
+  // **只判框架层（`zephyr` 组）**：能力层的面上只剩生成物；剩下的 6 份手写契约（`sandbox-file` /
+  // `sandbox-rules`、`context-assembler` / `session-mode` / `session-scope`、`session-agent-control`）
+  // 在扩展层（`packages/agent-ex` 的 `configurable-sandbox` / `session-mode` / `session-rdb`），是本仓
+  // 自造契约（上游 `package-exports.json` 的 `contextServices` 里没有这些名字）——不是「投影」，不归这条判据。
   if (group === "zephyr") {
     for (const entry of imports) {
       if (!isContractOrEndpointFace(entry.file)) continue;
@@ -1188,6 +1255,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       remoteLiterals,
       publishExportGaps,
       publishHookProblems,
+      enginesDshProblems,
       // 端点认领差集的原料（判据与规则在 `remote-claims.ts` / `rules.ts`，差集在 `summarize.ts` 里算）。
       remoteClaims,
       remoteDemands,

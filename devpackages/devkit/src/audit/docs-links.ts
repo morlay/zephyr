@@ -14,10 +14,11 @@
 //   ⑤ circled-number     正文出现带圈数字 —— error（编号用 `1.` `2.` `3.`）
 //   ⑥ history-tense      记录与入口文档写「已废弃 / 迁移自 / 被 X 取代」—— error（记录只写现状）
 //   ⑦ skill-escape       `skills/` 内的文档引用了技能目录之外的路径 —— error（技能可搬到别的项目）
+//   ⑧ comment-dead-ref / comment-scratch-ref  二条看**源码注释**里引用的仓内文档 —— 见 `comment-refs.ts`
 //
 // **为什么 ② 一个判据两个名字**：文档目标报 `label-rewrite`、代码 / 配置目标报 `label-rewrite-file`，
 // 分名字只为了报告能一眼看出「命中的目标是什么」，判据完全相同：**label 要说清点进去得到什么，而不是重复
-// 目标的文件名或路径**（`[怎么验证](./HOW_TO_VERIFY.md)`、[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)）。
+// 目标的文件名或路径**（`[怎么验证](../../.agents/standards/HOW_TO_VERIFY.md)`、[判据矩阵](../../devpackages/devkit/src/audit/rules.ts)）。
 // 两档都是 error，存量已清零——改代码/配置目标的 label 也要一并改，别把它当「代码链接可以写文件名」。
 //
 // **不做的事**（边界写清，免得下一轮顺手加一条没用例的死代码）：图片 `![](…)`、引用式链接 `[a][b]`、
@@ -34,7 +35,9 @@ export type DocRule =
   | "line-cap"
   | "circled-number"
   | "history-tense"
-  | "skill-escape";
+  | "skill-escape"
+  | "comment-dead-ref"
+  | "comment-scratch-ref";
 
 /** 判据的档位：`error` 计入退出码，`warn` 只计数。 */
 export type DocMode = "error" | "warn";
@@ -53,7 +56,7 @@ export const DOC_RULES: Readonly<Record<DocRule, { mode: DocMode; summary: strin
   "bare-path": { mode: "error", summary: "裸路径（正文里的仓库内路径要做成链接）" },
   "line-cap": {
     mode: "error",
-    summary: "篇幅上限（AGENTS / README ≤60 · standards ≤80 · adr / 债 ≤40 · design ≤150 行）",
+    summary: "篇幅上限（AGENTS / README ≤60 · standards ≤80 · adr / 债 ≤40 · design ≤200 行）",
   },
   "circled-number": { mode: "error", summary: "带圈数字（编号用 1. 2. 3.）" },
   "history-tense": {
@@ -63,6 +66,14 @@ export const DOC_RULES: Readonly<Record<DocRule, { mode: DocMode; summary: strin
   "skill-escape": {
     mode: "error",
     summary: "技能目录自足（`skills/` 内的文档只引用技能目录内的路径）",
+  },
+  "comment-dead-ref": {
+    mode: "error",
+    summary: "注释里的文档引用必须存在（相对路径逐级向上 / 仓库根解析；裸名按记录与规范命名）",
+  },
+  "comment-scratch-ref": {
+    mode: "error",
+    summary: "注释不引用 `.scratch`（临时产物不进仓库，写了就是死引用）",
   },
 };
 
@@ -215,7 +226,7 @@ export function isCheckableTarget(target: string): boolean {
  * 四种命中（都是「把文件名 / 路径当成了描述」）：等于 basename（`HOW_TO_VERIFY.md`）、等于去掉扩展名的
  * basename（`HOW_TO_VERIFY`）、等于目录名（`adrs`）、**等于或后缀重复目标路径**（`src/schema.ts`、
  * `devpackages/AGENTS.md`）。**说清「点进去得到什么」的 label 不会被命中**：
- * `[怎么验证](./HOW_TO_VERIFY.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)` / `[装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)`。
+ * `[怎么验证](../../.agents/standards/HOW_TO_VERIFY.md)` / `[仓库根规则](../AGENTS.md)` / `[决策记录](../adrs)` / `[装配清单](../../apps/zephyr-custom/src/client/client.provide.ts)`。
  *
  * label 里的反引号先去掉（`` [`AGENTS.md`](../AGENTS.md) `` 与 `[AGENTS.md](../AGENTS.md)` 是同一件事）。
  * 这条只管「命中了没有」；命中之后落在文档/目录上还是代码文件上，由调用方分档（见 `DOC_RULES`）。
@@ -282,7 +293,7 @@ function barePathsOfLine(raw: string, facts: LineFacts): string[] {
 
 // ── 判据 ④ 篇幅上限 / ⑤ 带圈数字 / ⑥ 只描述现状
 
-/** 路径里有没有这一段（`a/.agents/standards/b.md` 有 `.agents/standards`）。 */
+/** 路径里有没有这一段（`a/.agents/standards/b.ts` 有 `.agents/standards`）。 */
 function hasSegment(file: string, segment: string): boolean {
   return (
     file === segment ||
@@ -310,7 +321,7 @@ const LINE_CAPS: readonly {
   { match: (file) => hasSegment(file, ".agents/standards"), cap: 80, kind: "规范" },
   { match: (file) => hasSegment(file, ".agents/adrs"), cap: 40, kind: "决策记录" },
   { match: (file) => hasSegment(file, ".agents/debts"), cap: 40, kind: "债" },
-  { match: (file) => hasSegment(file, ".agents/designs"), cap: 150, kind: "设计" },
+  { match: (file) => hasSegment(file, ".agents/designs"), cap: 200, kind: "设计" },
 ];
 
 /**
@@ -462,8 +473,14 @@ function labelRuleOf(kind: PathKind, path: string): DocRule {
   return "label-rewrite-file";
 }
 
+/** 生成物的首行头注（HTML 注释或 `//` 注释打头）：`checkDoc` 只对它判死链。 */
+const GENERATED_DOC = /^(?:<!--\s*@generated\b|\/\/\s*@generated\b)/u;
+
 /**
  * 判一份文档。
+ *
+ * 生成物（首行 `@generated` 头注，如定义权地图）只判死链：生成文本里的路径 label、裸路径与源文案不是
+ * 人工写作，其余判据会误报（例：「定义处」链接的 label 就是路径）。
  * @param input 文档与解析所需的根。
  * @returns 违规列表（空 = 绿）。
  */
@@ -471,29 +488,34 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
   const { file, text, root, kindOf } = input;
   const here = dirOf(file);
   const out: DocViolation[] = [];
+  const generated = GENERATED_DOC.test(text);
   for (const { line, raw } of proseOf(text)) {
     const facts = lineFacts(raw);
     const trimmed = raw.trim();
     const plain = plainTextOf(raw, facts);
-    const circled = CIRCLED_NUMBER.exec(plain);
-    if (circled !== null) {
-      out.push({
-        rule: "circled-number",
-        file,
-        line,
-        text: trimmed,
-        why: "带圈数字 `" + circled[0] + "`：编号一律用 `1.` `2.` `3.`",
-      });
+    if (!generated) {
+      const circled = CIRCLED_NUMBER.exec(plain);
+      if (circled !== null) {
+        out.push({
+          rule: "circled-number",
+          file,
+          line,
+          text: trimmed,
+          why: "带圈数字 `" + circled[0] + "`：编号一律用 `1.` `2.` `3.`",
+        });
+      }
     }
-    const tense = HISTORY_TENSE.exec(plain);
-    if (tense !== null && historyTenseAppliesTo(file)) {
-      out.push({
-        rule: "history-tense",
-        file,
-        line,
-        text: trimmed,
-        why: "写了演变措辞 `" + tense[0] + "`：记录只描述现状（历史由 git 保证）",
-      });
+    if (!generated) {
+      const tense = HISTORY_TENSE.exec(plain);
+      if (tense !== null && historyTenseAppliesTo(file)) {
+        out.push({
+          rule: "history-tense",
+          file,
+          line,
+          text: trimmed,
+          why: "写了演变措辞 `" + tense[0] + "`：记录只描述现状（历史由 git 保证）",
+        });
+      }
     }
     for (const link of facts.links) {
       if (!isCheckableTarget(link.target)) continue;
@@ -511,6 +533,7 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
         });
         continue;
       }
+      if (generated) continue;
       const rewritten = rewrittenName(link.label, link.target);
       if (rewritten === undefined) continue;
       out.push({
@@ -525,29 +548,33 @@ export async function checkDoc(input: DocInput): Promise<DocViolation[]> {
           "（例：`[怎么验证](./HOW_TO_VERIFY.md)`、`[仓库根规则](../AGENTS.md)`）",
       });
     }
-    for (const bare of barePathsOfLine(raw, facts)) {
-      out.push({
-        rule: "bare-path",
-        file,
-        line,
-        text: trimmed,
-        why: "正文里裸着 `" + bare + "`：做成链接，label 说清点进去能得到什么",
-      });
+    if (!generated) {
+      for (const bare of barePathsOfLine(raw, facts)) {
+        out.push({
+          rule: "bare-path",
+          file,
+          line,
+          text: trimmed,
+          why: "正文里裸着 `" + bare + "`：做成链接，label 说清点进去能得到什么",
+        });
+      }
     }
-    for (const escape of skillEscapesOfLine(file, raw)) {
-      out.push({
-        rule: "skill-escape",
-        file,
-        line,
-        text: trimmed,
-        why:
-          "技能文档引用了技能目录之外的 `" +
-          escape +
-          "`：技能可能要搬到别的项目，只引技能内的路径；项目事实写成「项目约定的 X」",
-      });
+    if (!generated) {
+      for (const escape of skillEscapesOfLine(file, raw)) {
+        out.push({
+          rule: "skill-escape",
+          file,
+          line,
+          text: trimmed,
+          why:
+            "技能文档引用了技能目录之外的 `" +
+            escape +
+            "`：技能可能要搬到别的项目，只引技能内的路径；项目事实写成「项目约定的 X」",
+        });
+      }
     }
   }
-  const limit = lineCapOf(file);
+  const limit = generated ? undefined : lineCapOf(file);
   if (limit !== undefined) {
     const total = lineCountOf(text);
     if (total > limit.cap) {

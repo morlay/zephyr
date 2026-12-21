@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-// devkit 的命令面：构建、审计，以及 npm 发布线（发布 / 验收 / 版本 / 清理）。
+// devkit 的命令面：构建、审计、文档生成，以及 npm 发布线（发布 / 验收 / 版本 / 清理）。
 // 这里只做参数翻译与转发；判据、包发现、子进程编排都在对应模块里，justfile 只是 trigger。
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAudit } from "./audit/kernel.ts";
 import { run as cleanRun } from "./build/clean.ts";
+import { scanGlossaryMap, writeGlossaryMap } from "./docs/glossary-map.ts";
 import { run as acceptanceRun } from "./release/acceptance.ts";
 import { GITHUB_PACKAGES_REGISTRY, run as publishRun } from "./release/publish.ts";
 import { run as versionRun } from "./release/version.ts";
@@ -13,11 +14,12 @@ import { PACKAGES_FILTER } from "./workspace/packages.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const USAGE = `devkit <build|audit|publish|verify-release|version|clean> [选项]
+const USAGE = `devkit <build|audit|docs|publish|verify-release|version|clean> [选项]
 
   devkit build [--filter <包>]        逐包构建并写回清单（包列表由 pnpm 的递归给出）
   devkit audit [--write] [--assembly] 逐包判据 + 根上汇总（含全仓文档判据）；--write 删未用依赖，
                                       --assembly 出上游装配差集的完整报告（信息，不进退出码）
+  devkit docs [--check]               生成定义权地图（.agents/GLOSSARY-MAP.md）；--check 只校验，不一致退出 1
   devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]
                                       发布；--github 走 GitHub Packages（只许在 CI 里跑）
   devkit verify-release [--filter <包>] [--keep]
@@ -58,6 +60,23 @@ async function build(args: readonly string[]): Promise<number> {
 async function audit(args: readonly string[]): Promise<number> {
   return await runAudit({ root: process.cwd(), args });
 }
+/** 文档生成：`devkit docs` 写定义权地图（由各 `.agents/GLOSSARY.md` 生成）；`--check` 只校验。 */
+async function docs(args: readonly string[]): Promise<number> {
+  const root = process.cwd();
+  if (args.includes("--check")) {
+    const scan = await scanGlossaryMap(root);
+    if (scan.violations.length === 0) {
+      process.stdout.write("✓ 定义权地图与源一致（" + String(scan.sheets) + " 份术语表）\n");
+      return 0;
+    }
+    for (const line of scan.violations) process.stderr.write("✗ " + line + "\n");
+    return 1;
+  }
+  await writeGlossaryMap(root);
+  process.stdout.write("已写 .agents/GLOSSARY-MAP.md（改源：各 .agents/GLOSSARY.md）\n");
+  return 0;
+}
+
 /** `--github` 翻译成 GitHub Packages 的地址；其余参数原样交给发布器。 */
 async function publish(args: readonly string[]): Promise<number> {
   const github = args.includes("--github");
@@ -76,6 +95,7 @@ async function main(): Promise<number> {
   }
   if (command === "build") return await build(rest);
   if (command === "audit") return await audit(rest);
+  if (command === "docs") return await docs(rest);
   if (command === "publish") return await publish(rest);
   if (command === "verify-release") return await acceptanceRun(rest);
   if (command === "version") return await versionRun(process.cwd(), rest);
