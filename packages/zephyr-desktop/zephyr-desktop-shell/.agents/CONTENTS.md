@@ -7,5 +7,3 @@
 - [桌面壳功能面](designs/20261111-桌面壳功能面.md)
   - [桌面内嵌浏览器面板](designs/20261117-内嵌浏览器面板.md)
   - [桌面开发者模式与主进程 Inspector](designs/20261117-开发者模式与主进程Inspector.md)
-- [桌面内嵌浏览器面板](designs/20261117-内嵌浏览器面板.md)
-- [桌面开发者模式与主进程 Inspector](designs/20261117-开发者模式与主进程Inspector.md)
