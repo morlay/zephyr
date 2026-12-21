@@ -10,7 +10,7 @@
 - 记录与文档（布局、类型与职责、格式、整理流程）：[记录与文档格式](./.agents/standards/RECORD_FORMAT.md)
 - 术语与上下文边界：[定义权地图](./.agents/GLOSSARY-MAP.md)
 - 规范（如何写 / 如何验证）：本层 `.agents/standards/`
-- 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`；根设计四篇：[系统设计](./.agents/designs/20260917-系统设计.md)（层界与跨层不变量）· [npm 发布线](./.agents/designs/20261118-npm发布线.md)（发布集合 / 通道 / dist-tag）· [两套运行时切入点](./.agents/designs/20261124-两套运行时切入点.md)（dsh ↔ zephyr 的 S1–S8）· [扩展在两套装配里的等价](./.agents/designs/20261126-扩展在两套装配里的等价.md)（扩展依赖面的等价）
+- 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`（[本层设计目录](./.agents/CONTENTS.md)）；根设计四篇：[系统设计](./.agents/designs/20260917-系统设计.md)（层界与跨层不变量）· [npm 发布线](./.agents/designs/20261118-npm发布线.md)（发布集合 / 通道 / dist-tag）· [两套运行时切入点](./.agents/designs/20261124-两套运行时切入点.md)（dsh ↔ zephyr 的 S1–S8）· [扩展在两套装配里的等价](./.agents/designs/20261126-扩展在两套装配里的等价.md)（扩展依赖面的等价）
 - 流程与技能：`.agents/skills/`（设计 / 实现 / 审查 / 文档随任务自动加载；沉淀 `zephyr-retro` 与上游同步 `zephyr-upstream-sync` 要点名调用）
 - 带队友干活：[派活与交接的判据](./TEAMMATES.md)
 
