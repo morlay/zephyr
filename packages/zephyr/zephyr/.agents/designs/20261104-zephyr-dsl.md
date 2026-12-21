@@ -1,6 +1,7 @@
 # zephyr 的公开接口
 
 状态：已实现——运行期语义全归 cordis，本包只加强类型约束与装配前 / 编译期的依赖检查。
+上行：[框架层](../../../.agents/designs/20261113-框架层.md)
 关联：[如何写](../standards/HOW_TO_WRITE.md) · [如何验证](../standards/HOW_TO_VERIFY.md) · [术语](../../../.agents/GLOSSARY.md) · 根 [ADR 插件与 dsh 运行时按同一版本线配套](../../../../../.agents/adrs/20260924-插件与dsh运行时按同一版本线配套.md)
 
 ## 背景与问题

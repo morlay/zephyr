@@ -1,6 +1,7 @@
 # connection 的 /api 前缀：前缀与准入归我们，wire 载体归上游
 
 状态：已实现——`/api` 前缀（含信任围栏与准入）由 `ConnectionDefault` 挂；`/api` 上的 rpc 分派与 `/api/remote.mux` 的 upgrade 分别归上游 `api-gateway` 与自研 `MuxServer`。
+上行：[框架层](../../../.agents/designs/20261113-框架层.md)
 关联：[宿主装配面](./20261022-宿主装配面.md) · [api-group 与 openapi](./20261217-api-group与openapi.md) · [ADR 不 fork 上游前端组件只做插槽扩展](../../../../agent-ex/.agents/adrs/20261001-不fork上游前端组件只做插槽扩展.md)
 
 ## 背景与问题

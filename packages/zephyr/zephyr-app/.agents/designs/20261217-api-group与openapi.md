@@ -1,6 +1,7 @@
 # api-group 与 openapi
 
 状态：已实现——声明层、载体、openapi.json、出站发送器与浏览器 `apiClient` 均落盘并有判据。
+上行：[框架层](../../../.agents/designs/20261113-框架层.md)
 关联：[connection 的 /api 前缀](./20261109-connection的api前缀.md) · [remote 组的一个声明面与一个消费入口](./20261206-remote组的一个声明面与一个消费入口.md) · [宿主装配面](./20261022-宿主装配面.md)
 
 ## 背景与问题
