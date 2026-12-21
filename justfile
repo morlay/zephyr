@@ -44,8 +44,8 @@ lint *args=".":
     TSRS_FAST=1 pnpm exec oxlint {{ args }}
 
 # 结构性判据（面边界 / 面入口 / 值边 / 前后端友好 / 唯一化 / 声明未用 / 扩展边界 / 部署值 …）：有违规退出 1。
-# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`）+ 9 类全仓扫描（文档 / 部署值 / SQL 转义 / 目录名 /
-# repository 字段 / 夹具 / 端点与面 / remote 读挂 / 生成物与源一致）；`vendor/**`、`devpackages/**`、`apps/**`
+# 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`）+ 10 类全仓扫描（文档 / 部署值 / SQL 转义 / 目录名 /
+# repository 字段 / 夹具 / 端点与面 / remote 读挂 / zephyr-app 上游包白名单 / 生成物与源一致）；`vendor/**`、`devpackages/**`、`apps/**`
 # 不进逐包扫描。
 # `--write` 删未用依赖，`--assembly` 出上游装配差集的完整报告（信息，不进退出码）；`--filter` 不缩小扫描（audit 不认它），
 # 要单包跑判据就进包目录直接执行 audit/package-audit.ts。
