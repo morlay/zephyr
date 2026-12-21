@@ -229,8 +229,14 @@ describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套�
       columns: {
         f_id: { type: "serial", primaryKey: true },
         f_title: { type: "text" },
+        f_owner: { type: "text" },
       },
-      indexes: { idx_titled_title: { expression: "lower(f_title)" } },
+      indexes: {
+        idx_titled_title: { expression: "lower(f_title)" },
+        // 两条表达式列：`pg_get_indexdef` 的列号 1 基、`indkey` 下标 0 基——第一位之外也要读对，
+        // 单列表达式索引钉不出「整位错开」（第 k 位读到第 k-1 位）那个坑。
+        idx_titled_pair: { expression: "lower(f_title), lower(f_owner)" },
+      },
     });
     const testDatabase: PostgresTestDatabase = await createPostgresTestDatabase();
     const database = await openDatabase({
@@ -242,11 +248,17 @@ describe.skipIf(process.env.TEST_PG_URL === undefined)("PostgreSQL 上同一套�
       expect(created.statements).toContain(
         'CREATE INDEX IF NOT EXISTS "idx_titled_title" ON "public"."t_titled" (lower(f_title))',
       );
+      expect(created.statements).toContain(
+        'CREATE INDEX IF NOT EXISTS "idx_titled_pair" ON "public"."t_titled" (lower(f_title), lower(f_owner))',
+      );
       expect(await ensureSchema(database, [titled])).toEqual({ statements: [], drift: [] });
       const shape = await database.dialect.readShape(shapeReader(database), "t_titled");
-      const index = shape?.indexShapes?.get("idx_titled_title");
-      expect(index?.columns).toEqual([]);
-      expect(index?.expression?.replace(/["\s]/gu, "")).toBe("lower(f_title)");
+      const single = shape?.indexShapes?.get("idx_titled_title");
+      expect(single?.columns).toEqual([]);
+      expect(single?.expression?.replace(/["\s]/gu, "")).toBe("lower(f_title)");
+      const pair = shape?.indexShapes?.get("idx_titled_pair");
+      expect(pair?.columns).toEqual([]);
+      expect(pair?.expression?.replace(/["\s]/gu, "")).toBe("lower(f_title),lower(f_owner)");
     } finally {
       await database.close();
       await testDatabase.drop();

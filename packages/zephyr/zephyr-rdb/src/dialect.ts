@@ -324,7 +324,12 @@ function postgresDialect(): Dialect {
         [schema, table],
       );
       if (columns.length === 0) return undefined;
-      // 索引的列按索引里的顺序取（`indkey` 是 int2vector，下标从 0 开始）。
+      // 索引的列按索引里的顺序取（`indkey` 是 int2vector，下标从 0 开始——`generate_subscripts(ix.indkey, 1)`
+      // 给的是 `s.pos = 0..n-1`，所以 `a.attnum = ix.indkey[s.pos]` 直接按 0 基取是对的）。
+      //
+      // **`pg_get_indexdef` 的 `column_no` 是 1 基**（与 `indkey` 的下标不同！）：传 0 时 PostgreSQL
+      // 返回的是整条 `CREATE INDEX` 定义而不是第 1 列——必须传 `s.pos + 1`；否则表达式列会被读成整条 DDL，
+      // 多列索引还会整体错一位（第 k 位读到第 k-1 位）。
       //
       // 来历靠 `indisprimary`（主键）与约束表（UNIQUE 约束）判：PostgreSQL 里表内 UNIQUE 约束也有一条
       // `pg_index` 行（`indisunique`），只有 `pg_constraint` 那条能把它和独立唯一索引区分开。
@@ -340,7 +345,7 @@ function postgresDialect(): Dialect {
         "SELECT i.relname AS index_name, ix.indisunique AS is_unique, " +
           "ix.indisprimary AS is_primary, " +
           "(SELECT c.contype FROM pg_constraint c WHERE c.conindid = ix.indexrelid AND c.contype = 'u' LIMIT 1) AS unique_constraint, " +
-          "a.attname AS column_name, pg_get_indexdef(ix.indexrelid, s.pos, false) AS column_def, s.pos AS position " +
+          "a.attname AS column_name, pg_get_indexdef(ix.indexrelid, s.pos + 1, false) AS column_def, s.pos AS position " +
           "FROM pg_index ix " +
           "JOIN pg_class i ON i.oid = ix.indexrelid " +
           "JOIN pg_class t ON t.oid = ix.indrelid " +
@@ -370,7 +375,7 @@ function postgresDialect(): Dialect {
           origin: postgresIndexOrigin(row),
         };
         // 表达式列（`indkey = 0`）没有 `pg_attribute` 行：`column_name` 为 null，表达式从
-        // `pg_get_indexdef(oid, pos, false)` 取。
+        // `pg_get_indexdef(oid, s.pos + 1, false)` 取（`column_no` 1 基，见上面那条查询的注释）。
         if (row.column_name === null) shape.expressions.push(row.column_def.trim());
         else shape.columns.push(row.column_name);
         indexAccumulator.set(row.index_name, shape);
