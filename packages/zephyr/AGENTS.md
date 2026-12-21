@@ -27,7 +27,7 @@
 1. **不认识域。** 不 import 任何上层包：`@morlay/dsh-*` / `@morlay/session-*` / `@morlay/agent-*` / `@morlay/better-session` / `@morlay/configurable-sandbox`。层内互引只按设计里那条箭头走。
 2. **不改变 cordis 的运行时语义。** 容器生命周期、fiber、`effect`、waterfall 归上游 `@deepseek-ai/cordis`；本层只加**表达方式**（令牌表、装配清单、预检、静态检查）。
 3. **不 fork 上游 client 包。** 要改行为就用适配行接管；上游一变只改适配行。
-4. **投影契约：上游的一条不缺、一条不多。** 面是生成物（`src/contract/*.contract.ts`，由 `@local/contract-generator` 重跑；命令见该包 README）；上游有而生成器读不到的写 `契约归属：待生成`，上游没有的另立 `@Injectable` 契约由适配层桥接——**不许往投影契约上加方法**。理由与三种形态见[生成器定义契约、自定义实现对齐契约](../../devpackages/contract-generator/.agents/designs/20261210-生成器定义契约自定义实现对齐契约.md)。
+4. **投影契约：上游的一条不缺、一条不多。** 面是生成物（`src/contract/*.contract.ts`，由 `@local/contract-generator` 重跑；命令见该包 README）；上游有而生成器读不到的写 `契约归属：待生成`，上游没有的另立 `@Injectable` 契约由适配层桥接——**不许往投影契约上加方法**。理由与三种形态见[契约由生成器定义](../../devpackages/contract-generator/.agents/adrs/20261221-契约由生成器定义.md)。
 
 ## 判据
 
