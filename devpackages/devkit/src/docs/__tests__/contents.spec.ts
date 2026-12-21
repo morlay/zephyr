@@ -57,7 +57,7 @@ async function makeTree(files: Record<string, string> = fixture()): Promise<stri
 }
 
 describe("planDesignContents：树 = 「上行指谁」", () => {
-  test("每个含设计的 `.agents/` 一份；根那份从根篇起全树，其余以本目录的设计作行首", async () => {
+  test("每个含设计的 `.agents/` 一份；根那份从根篇起全树，其余以本目录的子树根作行首", async () => {
     const root = await makeTree();
     const plan = await planDesignContents(root);
     expect(plan.errors).toEqual([]);
@@ -78,7 +78,7 @@ describe("planDesignContents：树 = 「上行指谁」", () => {
         "    - [包篇](../layers/a/pkg/.agents/designs/20260104-包篇.md)",
       ].join("\n"),
     );
-    // 层目录：本目录的设计作行首；跨目录的孩子（包篇）照样缩进列出。
+    // 层目录：本目录的子树根（上行指向目录之外）作行首；跨目录的孩子（包篇）照样缩进列出。
     const layer = plan.contents[1]?.text ?? "";
     expect(layer).toContain(
       [
@@ -87,6 +87,43 @@ describe("planDesignContents：树 = 「上行指谁」", () => {
       ].join("\n"),
     );
     // 子篇不在根那份的顶层（根那份的顶层只有 `上行：无` 的根篇）。
+    expect(rootText.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- [根篇](designs/20260101-根篇.md)",
+    ]);
+  });
+  test("同目录互为父子：顶层只有子树根，本目录内被别人指着的只在父下面缩进", async () => {
+    const root = await makeTree({
+      ".agents/designs/20260101-根篇.md": design("根篇", "上行：无"),
+      "layers/a/.agents/designs/20260103-层篇.md": design(
+        "层篇",
+        "上行：[根篇](../../../../.agents/designs/20260101-根篇.md)",
+      ),
+      "layers/a/.agents/designs/20260105-同域子篇.md": design(
+        "同域子篇",
+        "上行：[层篇](./20260103-层篇.md)",
+      ),
+    });
+    const plan = await planDesignContents(root);
+    const layer =
+      plan.contents.find((item) => item.path === "layers/a/.agents/CONTENTS.md")?.text ?? "";
+    expect(layer).toContain(
+      ["- [层篇](designs/20260103-层篇.md)", "  - [同域子篇](designs/20260105-同域子篇.md)"].join(
+        "\n",
+      ),
+    );
+    // 同一篇不出现在顶层两次：顶层行只有层篇一行。
+    expect(layer.split("\n").filter((line) => line.startsWith("- "))).toEqual([
+      "- [层篇](designs/20260103-层篇.md)",
+    ]);
+    // 根那份仍是全树：同域子篇挂在层篇之下（四格缩进），不作顶层。
+    const rootText = plan.contents.find((item) => item.path === ".agents/CONTENTS.md")?.text ?? "";
+    expect(rootText).toContain(
+      [
+        "- [根篇](designs/20260101-根篇.md)",
+        "  - [层篇](../layers/a/.agents/designs/20260103-层篇.md)",
+        "    - [同域子篇](../layers/a/.agents/designs/20260105-同域子篇.md)",
+      ].join("\n"),
+    );
     expect(rootText.split("\n").filter((line) => line.startsWith("- "))).toEqual([
       "- [根篇](designs/20260101-根篇.md)",
     ]);

@@ -290,7 +290,8 @@ function renderContents(
 }
 
 /**
- * 生成计划：每个含设计的 `.agents/` 一份 `CONTENTS.md`（仓库根那份从根篇起全树，其余以本目录的设计作行首）。
+ * 生成计划：每个含设计的 `.agents/` 一份 `CONTENTS.md`（仓库根那份从根篇起全树；其余以本目录的子树根作行首——
+ * 上行指向目录之外或 `上行：无` 的几篇，本目录内被别人指着的只在父下面缩进）。
  * @param root - 仓库根。
  * @returns 待写文件与源错误（有错误时 `contents` 为空：不写半成品）。
  */
@@ -322,11 +323,15 @@ export async function planDesignContents(root: string): Promise<DesignContentsPl
   for (const base of bases) {
     const path =
       base === "" ? ".agents/" + DESIGN_CONTENTS_NAME : base + "/.agents/" + DESIGN_CONTENTS_NAME;
+    // 根那份从根篇起全树；其余以**子树根**作顶层——本目录里「上行指向目录之外」或「`上行：无`」的那几篇，
+    // 本目录内被别人指着的只在父下面缩进（同一篇不出现两次）。
+    const own = nodes.filter((node) => baseOf(node.file) === base);
+    const ownFiles = new Set(own.map((node) => node.file));
     const top =
       base === ""
         ? roots
-        : nodes
-            .filter((node) => baseOf(node.file) === base)
+        : own
+            .filter((node) => node.parent === undefined || !ownFiles.has(node.parent))
             .map((node) => node.file)
             .sort();
     contents.push({ path, text: renderContents(path, top, byFile, childrenOf) });
