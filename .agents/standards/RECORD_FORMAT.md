@@ -45,7 +45,7 @@
 
 ## 骨架与写法
 
-四类记录的骨架在文档技能的 `templates/`：设计（[设计的骨架](../skills/zephyr-docs/templates/design.md)，首屏两行——状态 / 关联，八节齐全、不重排顺序）、决策记录（[决策记录的骨架](../skills/zephyr-docs/templates/adr.md)）、债（[债的骨架](../skills/zephyr-docs/templates/debt.md)）、术语表（[术语表的写法](../skills/zephyr-docs/templates/glossary.md)）；小节一律用 `## ` 标题，不自创节名，没有内容的节写「无」。
+四类记录的骨架在文档技能的 `templates/`：设计（[设计的骨架](../skills/zephyr-docs/templates/design.md)，首屏三行——状态 / 上行 / 关联，八节齐全、不重排顺序）、决策记录（[决策记录的骨架](../skills/zephyr-docs/templates/adr.md)）、债（[债的骨架](../skills/zephyr-docs/templates/debt.md)）、术语表（[术语表的写法](../skills/zephyr-docs/templates/glossary.md)）；小节一律用 `## ` 标题，不自创节名，没有内容的节写「无」；设计有总分关系（逐渐细化）——总写拥有什么、依赖往哪、块间契约，分写机制、失败面、取舍，子篇只指一位父（首屏 `上行：<父篇链接>`，根写 `上行：无`），父篇不维护子篇清单（入口表 `AGENTS.md` 的「去哪读」与设计目录当 index），非目标一句点出子篇主题范围。
 
 1. **`README.md`**：终端用户手册（照社区惯例）——是什么、安装、最小用法、配置、对外入口、兼容性与要求、「深入」一节的一条设计链接。
 2. **`AGENTS.md`**：开发维护手册（也写给 AI agent）——命令、目录与分层、红线与判据、代码约定、提交与发布纪律、记录与 home、谁负责。
@@ -76,5 +76,5 @@
 ## 判据
 
 1. 死链 / label 重写 / 裸路径 / 篇幅上限 / 带圈数字 / 只描述现状（记录与入口文档）/ 技能目录自足：`just audit` 的「文档判据」（实现与例外在[文档判据的规则](../../devpackages/devkit/src/audit/docs-links.ts)）；生成物与源一致：`just audit` 的「生成物与源一致」（可自动生成的清单不手写，`just docs` 重新生成）。
-2. 各类「不写」边界（越界即错位）、记录日期 = 创建日、设计骨架是否照模板（条文在[骨架与写法](#骨架与写法)）、段落是否超过三行：评审人工——落笔与整理流程见[文档整理的流程](../skills/zephyr-docs/SKILL.md)。
+2. 各类「不写」边界（越界即错位）、记录日期 = 创建日、设计骨架是否照模板（条文在[骨架与写法](#骨架与写法)；首屏有 `上行：` 一行）、段落是否超过三行：评审人工——落笔与整理流程见[文档整理的流程](../skills/zephyr-docs/SKILL.md)。
 3. 格式：`pnpm exec oxfmt --check .`。
