@@ -4,9 +4,6 @@
 
 由 `just docs` 从各 `.agents/designs/*.md` 的 H1 标题与首屏 `上行：` 行生成（缩进两格 = 上行指它）；与源不一致由 `just audit` 判。
 
-- [包内子域拆分与注册抽象](designs/20261028-包内子域拆分与注册抽象.md)
-- [上游依赖的 owner 拓扑](designs/20261109-上游依赖的owner拓扑.md)
-- [上游基础装配](designs/20261113-上游基础装配.md)
 - [能力层](designs/20261113-能力层.md)
   - [包内子域拆分与注册抽象](designs/20261028-包内子域拆分与注册抽象.md)
   - [上游依赖的 owner 拓扑](designs/20261109-上游依赖的owner拓扑.md)
@@ -22,8 +19,3 @@
   - [权限默认档位的装配层落点](../dsh-permission/.agents/designs/20261127-权限默认档位的装配层落点.md)
   - [workspace 远程面与流式 wire](../dsh-workspace/.agents/designs/20261027-workspace远程面与流式wire.md)
     - [新会话归属工作区](../dsh-workspace/.agents/designs/20261027-新会话归属工作区.md)
-- [per-agent 装配的 scope 声明与分派](designs/20261118-per-agent装配的scope分派.md)
-- [会话事件补发到 agent scope](designs/20261119-会话事件补发到agent-scope.md)
-- [设置视图带装配层与密钥脱敏](designs/20261122-设置视图带装配层与密钥脱敏.md)
-- [上游 client 行的展示默认值](designs/20261127-上游client行的展示默认值.md)
-- [用户层只存 diff](designs/20261127-用户层只存diff.md)
