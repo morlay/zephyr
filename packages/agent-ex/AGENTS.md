@@ -6,7 +6,7 @@
 ## 去哪读
 
 1. 本层的红线与判据：本文，唯一权威；别处不重复。
-2. 记录树里各放什么：[本层的记录](./.agents/)。
+2. 记录树里各放什么：[本层的记录](./.agents/)；设计清单在[本层设计目录](./.agents/CONTENTS.md)。
 3. 边界原文（四个扩展各拥有 / 不拥有什么、依赖箭头朝哪边）：[扩展层设计](./.agents/designs/20261113-扩展层.md)。
 4. 包级事实：`session-rdb`（[词表](./session-rdb/.agents/GLOSSARY.md)、[门面](./session-rdb/README.md)）· [session-mode](./session-mode/.agents/) · [可配置沙箱](./configurable-sandbox/.agents/)；`agent-use`（[门面](./agent-use/README.md)，只有实现，不立记录树）。
 5. 词是什么意思：本层没有层术语表，各词的定义者见[定义权地图](../../.agents/GLOSSARY-MAP.md)（`just docs` 生成物）。
