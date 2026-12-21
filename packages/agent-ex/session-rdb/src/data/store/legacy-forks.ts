@@ -7,7 +7,7 @@
 // 3. 找不到（父会话已被删 / 前缀被改过）就**退化为独立会话**（`f_seed_length` 清零），不丢数据。
 //
 // 幂等：已经有继承行的子会话跳过；整步在一个迁移事务里（失败回滚 + 不记账，下次打开重试）。
-// 见 `.scratch/session-rdb-v4-实现细节.md` 第 6 节与 `designs/20261209-结构迁移与版本.md`。
+// 见 `.agents/designs/20261209-结构迁移与版本.md`。
 import { E, type Database } from "@morlay/zephyr-rdb";
 import { sessionEvents, sessionSegments, sessions } from "../entities/index.ts";
 import { bridgeAtSeq, readInheritance, writeInheritance } from "./inheritance.ts";

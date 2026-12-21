@@ -1,8 +1,9 @@
 // 搜索词的大小写口径：词先小写，**前缀段与全文段都拿 lower(f_title) 比**——两段同一口径。
 //
-// 判据来自一个真实漏检：前缀段原来用原列做范围比较（SQLite 的 BINARY 排序 / PG 的 LIKE），
-// 库里 `Report B` 这类首字母大写的标题落不进前缀段；而前缀段一有命中就不再退全文，
-// 于是它干脆不出现。这里先锁语义（L1 条件构造 + L2 真装配 + 真库），索引优化是另一笔债。
+// 判据来自一个真实漏检：前缀段若是用原列做范围比较（SQLite 的 BINARY 排序 / PG 的 LIKE），
+// 库里 `Report B` 这类首字母大写的标题会落不进前缀段；而前缀段一有命中就不再退全文，
+// 于是它干脆不出现。这里锁语义（L1 条件构造 + L2 真装配 + 真库）；`idx_sessions_title` 是
+// `lower(f_title)` 的表达式索引，前缀段仍能走索引。
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, titleEvent, turnLog } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";

@@ -39,9 +39,10 @@ export const sessions = defineTable({
 
   // 四条索引对应四条读法：标题前缀搜索、默认按最近活动排序、归档过滤，以及「这个会话的子会话」
   // （`list-children` 与孤儿判据都按纯 parent 查）——parent 那条只做单列：复合索引的前缀是 origin，
-  // 纯 parent 查询用不上它。
+  // 纯 parent 查询用不上它。标题那条是表达式索引 `lower(f_title)`：搜索两段都折过大小写，前缀段的
+  // 范围条件（与 PG 的 `LIKE`）比的就是它。
   indexes: {
-    idx_sessions_title: { columns: ["f_title"] },
+    idx_sessions_title: { expression: "lower(f_title)" },
     idx_sessions_last_event_at: { columns: ["f_last_event_at"] },
     idx_sessions_archived_at: { columns: ["f_archived_at"] },
     idx_sessions_parent_session: { columns: ["f_parent_session"] },

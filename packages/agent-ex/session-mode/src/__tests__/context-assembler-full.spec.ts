@@ -462,9 +462,9 @@ describe("压缩后的首次请求", () => {
     return { adapter, agent, ask };
   }
 
-  // **已知问题（票据 07）**：`preStep` 确实返回了带 reminder 的消息（探针实测 `before=1 after=2`），
+  // **已知问题**：`preStep` 确实返回了带 reminder 的消息（探针实测 `before=1 after=2`），
   // 但上游 `step()` 的落库那一步之后，会话记录与请求里都看不到它。链路每一环都已用探针验证过，
-  // 断点在上游 `followup()` 异步唤醒与 `step()` 落库之间。完整事实链见 `.scratch/agent-boundary/issues/07-收窄-session-mode.md`。
+  // 断点在上游 `followup()` 异步唤醒与 `step()` 落库之间。
   test.skip("context overflow 压缩掉早期 reminder 后，重试请求仍带 reminder", async () => {
     const { adapter, agent, ask } = await mountOverflow();
 

@@ -24,5 +24,6 @@
 3. **必须** 扩展之间零依赖，子路径入口只许 `contract` / `testing` / `endpoint`（浏览器半多一个 `ui`；包根不受这条限制）：`just audit` 的「扩展边界」必须 ✓。
 4. **必须** 不认识上层（装配层与 bundle 层依赖本层，反向即错）：`rg -n 'from "@morlay/(dsh-bundle|better-session|dsh-session-mode-profile|dsh-configurable-sandbox-profile|dsh-agent-use-profile)' packages/agent-ex -g '*.{ts,tsx}'` 必须零命中。
 5. **必须** 替换与剔除成对（同一令牌注册两次直接抛，或消费方拿到空壳）：`rg -n 'without\(' apps/zephyr-custom/src -g '*.ts'`，逐行核每个 `without(X)` 都说得替的是哪一行（扩展，或它顶掉的能力层默认实现）。
-6. **必须** 层回归：`pnpm exec vitest run packages/agent-ex` + `just lint`；两个包再各跑一遍**入口 spec**（都经包根出口装配）：
-   `pnpm exec vitest run packages/agent-ex/agent-use/src/__tests__/agent-use.spec.ts`、`pnpm exec vitest run packages/agent-ex/session-mode/src/__tests__/assembly.spec.ts`。
+6. **必须** 层回归：`pnpm exec vitest run packages/agent-ex` + `just lint`；四个包再各跑一遍**入口 spec**（都经包根出口装配）：
+   `packages/agent-ex/agent-use/src/__tests__/agent-use.spec.ts`、`packages/agent-ex/session-mode/src/__tests__/assembly.spec.ts`、
+   `packages/agent-ex/configurable-sandbox/src/__tests__/assembly.spec.ts`、`packages/agent-ex/session-rdb/src/__tests__/exports.spec.ts`。

@@ -14,6 +14,11 @@ const UNIT_NAME_RE = /^[a-z][a-z0-9_]*$/u;
 /** 域表的物理名前缀：一个域的一张表就是 `u_<unit>_<table>`（与上游同形）。 */
 export const DOMAIN_TABLE_PREFIX = "u_";
 
+// PostgreSQL 的标识符上限是 63 字节，超长**静默截断**：两个不同域名截断后可能撞名，或建出来的表名
+// 与声明对不上。SQLite 不限制，但域表形状两方言同一份，所以两方言在这里统一拒绝，不靠方言差异。
+// （上游 `storage-sqlite` 同形、没有这条校验；本仓把它挡在 DDL 之前。）
+const MAX_IDENTIFIER_BYTES = 63;
+
 // 一行的形状：`key` 是记录键，`value` 是整份文档（与上游同列名）。
 const RECORD_COLUMNS = {
   key: { type: "text", primaryKey: true, notNull: true },
@@ -42,7 +47,14 @@ export function assertUnitName(kind: "unit" | "table", name: string): void {
 export function domainTableName(unit: string, table: string): string {
   assertUnitName("unit", unit);
   assertUnitName("table", table);
-  return `${DOMAIN_TABLE_PREFIX}${unit}_${table}`;
+  const name = `${DOMAIN_TABLE_PREFIX}${unit}_${table}`;
+  const bytes = Buffer.byteLength(name, "utf8");
+  if (bytes > MAX_IDENTIFIER_BYTES) {
+    throw new Error(
+      `storage domain table name '${name}' is ${String(bytes)} bytes, over PostgreSQL's ${String(MAX_IDENTIFIER_BYTES)}-byte identifier limit (unit '${unit}', table '${table}')`,
+    );
+  }
+  return name;
 }
 
 /**

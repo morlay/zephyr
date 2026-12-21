@@ -3,8 +3,8 @@
 // 判据：能在库里判的就在库里判。搜索是「标题先前缀（范围比较）、无结果再全文（LIKE %x%）」，两段都拿
 // lower(f_title) 比（大小写不敏感是产品口径）；时间 / 来源 / 归档与搜索进同一个 WHERE；分页参数在这里夹住上限。
 //
-// 已接受的债：前缀段的范围条件比的是 lower(f_title)，用不上原列索引 idx_sessions_title（它是原列的 BINARY
-// 索引），SQLite 上退化成扫表。会话量级不大，先保语义；索引优化（表达式索引 / 归一列）另记。
+// 前缀段的范围条件比 lower(f_title)：`idx_sessions_title` 是同一个表达式的索引（两方言都建），所以前缀段
+// 走索引；全文段 `LIKE %x%` 是扫表（接受）。
 import {
   and,
   concat,
@@ -86,7 +86,8 @@ function dialectOnly(dialect: DialectName, source: Fragment): Fragment {
 }
 
 /**
- * 搜索条件的一段：前缀走 lower(f_title) 的范围比较，全文走 lower(f_title) LIKE（两段都不走索引）。
+ * 搜索条件的一段：前缀走 lower(f_title) 的范围比较（命中表达式索引 idx_sessions_title），全文走
+ * lower(f_title) LIKE（扫表）。
  *
  * @param columns - 会话表的列引用。
  * @param needle - 搜索词（会去空白并小写）。

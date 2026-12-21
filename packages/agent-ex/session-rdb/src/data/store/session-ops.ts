@@ -466,10 +466,9 @@ export interface SessionListRowsResult {
 /**
  * 会话列表：分页返回会话行（含 workspace 标题由调用方补），并给出总数。
  *
- * 搜索是两段式：先标题前缀（比 `lower(f_title)`：SQLite 用范围比较、PG 用 `LIKE 'x%'`），这一段没有命中
- * 才退全文（`LIKE %x%`，接受扫描）；两段都折过大小写，因此都用不上原列索引 `idx_sessions_title`
- *（已接受的债，见 `admin/rows-query.ts` 的说明）。workspace 标题命中的会话 id 两段都算命中。排序用
- * 物化列 `f_last_event_at`（没有事件的会话回落 createdAt）。
+ * 搜索是两段式：先标题前缀（比 `lower(f_title)`：SQLite 用范围比较、PG 用 `LIKE 'x%'`，命中表达式索引
+ * `idx_sessions_title`），这一段没有命中才退全文（`LIKE %x%`，接受扫描）。workspace 标题命中的会话 id
+ * 两段都算命中。排序用物化列 `f_last_event_at`（没有事件的会话回落 createdAt）。
  */
 export async function listSessionRows(
   rdb: Database,

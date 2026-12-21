@@ -1,6 +1,6 @@
 // 继承（`t_session_inheritance`）与 fork 的零复制：切点只读回合表、子会话不复制前缀、父会话被拒删。
 //
-// 判据来自 `.scratch/session-rdb-v4-施工计划.md` 的 M3：子会话事件行 = 切点之后的新事件；
+// 判据：子会话事件行 = 切点之后的新事件；
 // 读出的前缀与父会话逐条相同（多级 fork 一致）；fork 找切点不读事件表；父会话被拒删且错误带子会话 id。
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";

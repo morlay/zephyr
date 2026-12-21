@@ -383,9 +383,8 @@ describe("压缩段作为读边界", () => {
       expect(prepared).toBeDefined();
       const full = detachedSessionOf(meta("segments-base", "/work"), events, SessionLogOffset(0));
 
-      // 判据变了，理由在债里：**压缩点的窗口构造随上游 0.2.3-alpha.4 下线**——`Session.fromData` 只认 seq 从 0
-      // 连续的日志（seed event at index 0 has seq 24002 会当场抛），`baseSeq` 这个参数一起消失。
-      // 见 `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`（销账条件：按新数据面重写窗口读取）。
+      // **压缩点的窗口构造随上游 0.2.3-alpha.4 下线**——`Session.fromData` 只认 seq 从 0 连续的日志
+      // （seed event at index 0 has seq 24002 会当场抛），`baseSeq` 这个参数一起消失。
       // 所以探针那份 Session 不再「只回放压缩点之后」，而是与「整段日志造出来的那一份」完全相同；段表仍是
       // **窗口读**的边界（上面「窗口读不读已压缩段的 log-only 行」与 3 万条那条钉着），只是构造不再切段。
       expect(prepared?.seq).toBe(full.seq);

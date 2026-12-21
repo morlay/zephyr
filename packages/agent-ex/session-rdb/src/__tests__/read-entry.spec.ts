@@ -2,7 +2,7 @@
 //
 // 判据两条：① 查询面与读路径不再各自调读模型取行（结构，按源码扫）；
 // ② 六个入口读同一个 fork 出来的子会话都给同一份前缀（行为，父段与自己的段跨段取行）。
-// 见 `.agents/standards/READ_PATH.md` 与 `.scratch/session-rdb-v4-施工计划.md` 的 M4。
+// 见 `.agents/standards/READ_PATH.md`。
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SessionId, SessionSeq } from "@morlay/dsh-session/contract";

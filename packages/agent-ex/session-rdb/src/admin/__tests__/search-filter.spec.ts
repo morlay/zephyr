@@ -1,5 +1,5 @@
 // 会话行查询的判据：两段式搜索顺序、过滤条件进同一个 WHERE、分页夹取（L1，纯函数与 SQL 渲染），
-// 以及真装配 + 真库上的前缀段的索引代价、过滤下推与两段式回退（L2）。
+// 以及真装配 + 真库上的前缀段走表达式索引、过滤下推与两段式回退（L2）。
 import { join } from "node:path";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLog, titleEvent, turnLog, twoTurnLog } from "@morlay/dsh-session/testing";
@@ -98,7 +98,7 @@ async function openSqlite(harness: Harness) {
 }
 
 describe("L2 会话行查询（真装配 + 真库）", () => {
-  test("前缀段的索引代价：lower(f_title) 用不上原列索引，计划是整表扫（已接受的债）", async () => {
+  test("前缀段走表达式索引 idx_sessions_title（lower(f_title)）", async () => {
     const harness = await start();
     await seedTitled(harness, "indexed", "深水区报告");
     const sqlite = await openSqlite(harness);
@@ -110,11 +110,9 @@ describe("L2 会话行查询（真装配 + 真库）", () => {
       const details = rowsOf(plan)
         .map((row) => textOf(row, "detail"))
         .join("\n");
-      // 前缀段与全文段同一个 lower(f_title) 口径（大小写不敏感是产品口径），代价是 idx_sessions_title
-      // 是原列的 BINARY 索引、范围条件比的是折过大小写的列，用不上它。语义优先是已批的决定；
-      // 索引优化（表达式索引 / 归一列）另记一笔债——这一条就是那笔债的判据。
-      expect(details).toMatch(/SCAN t_sessions/);
-      expect(details).not.toContain("idx_sessions_title");
+      // 前缀段与全文段同一个 lower(f_title) 口径（大小写不敏感是产品口径）；idx_sessions_title 是建在
+      // lower(f_title) 上的表达式索引，所以前缀段的范围条件能走上它（全文段 %x% 仍是扫表）。
+      expect(details).toMatch(/SEARCH t_sessions USING (?:COVERING )?INDEX idx_sessions_title/u);
     } finally {
       sqlite.close();
     }

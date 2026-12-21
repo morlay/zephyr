@@ -1,6 +1,6 @@
 // 回合表（`t_session_turns`）：建表、回填（打开路径迁移）、幂等。
 //
-// 判据来自 `.scratch/session-rdb-v4-施工计划.md` 的 M2：**每会话回合行数 = 该会话 `turn/end` 事件数**。
+// 判据：**每会话回合行数 = 该会话 `turn/end` 事件数**。
 // 回填在打开路径上跑（`.agents/designs/20261209-结构迁移与版本.md`）：用例直接调回填函数测口径，
 // 另有一条用例钉住「老库一次打开就补齐、账本记过之后不再扫」。
 import { mkdtemp, rm } from "node:fs/promises";

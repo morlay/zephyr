@@ -96,4 +96,29 @@ describe("冗余索引清理", () => {
     await reopen(path);
     expect(indexNames(path)).toEqual(once);
   });
+
+  test("表达式索引按表达式比等价身份：不同表达式与普通列索引都不误判，同一表达式的重复项被收掉", async () => {
+    const path = await freshDatabase();
+    const writer = new DatabaseSync(path);
+    try {
+      // 与 catalog 的 idx_sessions_title（表达式 lower(f_title)）不同表达式的人工索引：不是等价项，不能动。
+      writer.exec('CREATE INDEX "idx_sessions_title_other" ON "t_sessions" (lower(f_cwd))');
+      // 原列的普通索引：列不等于表达式，也不是 idx_sessions_title 的等价项。
+      writer.exec('CREATE INDEX "idx_sessions_title_col" ON "t_sessions" ("f_title")');
+      // 同一表达式（只是引号写法不同、规范化后相同）的第二份：这才是冗余项。
+      writer.exec('CREATE INDEX "idx_sessions_title_dup" ON "t_sessions" (lower("f_title"))');
+    } finally {
+      writer.close();
+    }
+
+    await reopen(path);
+    const after = indexNames(path);
+
+    expect(after).toContain("idx_sessions_title");
+    // 不同表达式与普通列索引都不是重复项，留着。
+    expect(after).toContain("idx_sessions_title_other");
+    expect(after).toContain("idx_sessions_title_col");
+    // 同一表达式的第二份被收掉。
+    expect(after).not.toContain("idx_sessions_title_dup");
+  });
 });

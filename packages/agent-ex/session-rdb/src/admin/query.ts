@@ -209,8 +209,7 @@ export class SessionQueryRdb extends SessionQuery {
   async readSession(sessionId: SessionId): Promise<SessionLogSnapshot> {
     const loaded = await this.loadLog(sessionId);
     // 整段构造：压缩点的**窗口构造**随上游 0.2.3-alpha.4 下线（`Session.fromData` 只认 seq 从 0 连续的日志），
-    // 所以这里不再按段切——代价是回放跑整段日志，账记在
-    // `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`。段边界仍只在窗口读那条路上生效。
+    // 所以这里不再按段切——代价是回放跑整段日志。段边界仍只在窗口读那条路上生效。
     // 投影解释器按 store 登记的那一份传：日志里有必须折消息的事件时，缺了会在构造期直接抛。
     detachedSessionOf(
       loaded.header,

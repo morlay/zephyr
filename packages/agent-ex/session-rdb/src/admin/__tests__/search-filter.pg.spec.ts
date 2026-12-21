@@ -42,7 +42,7 @@ function titledLog(title: string, id: string): SessionEvent[] {
 const pgConfigured = typeof pgUrl === "string" && pgUrl !== "";
 
 describe.skipIf(!pgConfigured)("L4 PostgreSQL：搜索、过滤与批量删除", () => {
-  test("前缀段两边都用不上原列索引：SQLite 整表扫，PG 的 like(lower(f_title)) 也拿不到索引条件（方言差异）", async () => {
+  test("前缀段在 PG 上跑的是 lower(f_title) 的表达式（是否被 LIKE 采用随 collation，不在这里下断言）", async () => {
     const testDatabase = await createPostgresTestDatabase();
     const mounted = await mount({
       config: { type: "postgres", connectionString: testDatabase.connectionString },
@@ -56,33 +56,20 @@ describe.skipIf(!pgConfigured)("L4 PostgreSQL：搜索、过滤与批量删除",
       await handle.append(turnLog(0, 1, { users: [{ id: "pg-u", text: "深水区报告" }] }));
       await handle.close();
 
-      // 跑的是产品路径的**同一个条件片段**（SQLite 是 lower(f_title) 的范围比较、PG 是
-      // like(lower(f_title), 'x%')），不是另写一条原生 SQL——否则测不到「真的跑在产品上的语句」。
+      // 跑的是产品路径的**同一个条件片段**（PG 是 like(lower(f_title), 'x%')），不是另写一条原生 SQL
+      //——否则测不到「真的跑在产品上的语句」。`idx_sessions_title` 是 `lower(f_title)` 的表达式索引；
+      // 前缀条件能否走上它取决于 PG 的 collation（LIKE 的前缀只用 C/POSIX 或 text_pattern_ops 的索引）。
       const condition = sessionRowsCondition(columns, { query: "深水" }, "prefix");
       if (condition === undefined) throw new Error("条件没有构造出来");
-      // 对照：原列上的范围比较（旧写法）在同一设置下能拿到 Index Cond——它证明下面那条断言不是空过。
-      const control = fragment(
-        "EXPLAIN SELECT * FROM t_sessions WHERE f_title >= '深水' AND f_title < '深水zzz'",
-      );
-      const [rows, controlRows] = await planner.database.transaction(async (tx) => {
+      const rows = await planner.database.transaction(async (tx) => {
         // 关掉顺序扫描：规划器被迫优先考虑索引路径，能用索引就会用。
         await tx.run(fragment("SET LOCAL enable_seqscan = off"));
-        return [
-          await tx.read<Record<string, string>>(
-            concat(["EXPLAIN SELECT * FROM t_sessions WHERE", condition]),
-          ),
-          await tx.read<Record<string, string>>(control),
-        ] as const;
+        return await tx.read<Record<string, string>>(
+          concat(["EXPLAIN SELECT * FROM t_sessions WHERE", condition]),
+        );
       });
-      const planOf = (planRows: readonly Record<string, string>[]) =>
-        planRows.map((row) => Object.values(row).join(" ")).join("\n");
-      const plan = planOf(rows);
-      // 债 20261120「标题前缀搜索用不上 idx_sessions_title」：SQLite 的计划是 SCAN t_sessions，PG 同一条
-      // 前缀条件也拿不到 Index Cond（谓词只能落在 Filter 上）。PG 的说法就按这个判：计划里可能仍出现
-      // idx_sessions_title 这个名字——那是关掉顺序扫描后的全索引扫读法，不是「前缀段命中索引」。
+      const plan = rows.map((row) => Object.values(row).join(" ")).join("\n");
       expect(plan).toContain("lower(f_title)");
-      expect(plan).not.toMatch(/Index Cond/);
-      expect(planOf(controlRows)).toMatch(/Index Cond/);
     } finally {
       await planner.close();
       await mounted.dispose();

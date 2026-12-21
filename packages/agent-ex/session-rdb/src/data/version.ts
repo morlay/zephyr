@@ -66,8 +66,7 @@ export const DEFAULT_ATTACHMENT_RETENTION_DAYS = 7;
  * SQLite 页缓存（KB）的默认值：256 MB。
  *
  * 为什么不是驱动的默认（2 MB）：会话库会长到几个 GB，而一次 fork / 读整段日志要连着碰几千个索引页，
- * 缓存装不下就只能反复从磁盘换入——真机 6.2 GB 库上读 158 MB 的会话日志，冷态 6 s 量级（见
- * `.scratch/session-rdb-v4-实现细节.md` 的实测段）。装配可以覆盖它。
+ * 缓存装不下就只能反复从磁盘换入——真机 6.2 GB 库上读 158 MB 的会话日志，冷态 6 s 量级。装配可以覆盖它。
  */
 export const DEFAULT_SQLITE_CACHE_SIZE_KB = 262144;
 

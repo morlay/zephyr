@@ -39,9 +39,11 @@ function tableNames(sqlite: DatabaseSync): string[] {
   return rows.map((row) => textOf(row, "name")).sort();
 }
 
-function indexColumns(sqlite: DatabaseSync, index: string): string[] {
-  const rows = rowsOf(sqlite.prepare('PRAGMA index_info("' + index + '")').all());
-  return rows.map((row) => textOf(row, "name"));
+function indexSql(sqlite: DatabaseSync, index: string): string {
+  const rows = rowsOf(
+    sqlite.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").all(index),
+  );
+  return rows.map((row) => textOf(row, "sql")).join("\n");
 }
 
 describe("打开库时的结构漂移", () => {
@@ -138,7 +140,7 @@ describe("打开库时的结构漂移", () => {
     expect(driftWarnings(warnings)).toEqual([]);
     const reader = new DatabaseSync(path);
     try {
-      expect(indexColumns(reader, "idx_sessions_title")).toEqual(["f_title"]);
+      expect(indexSql(reader, "idx_sessions_title")).toContain("lower(f_title)");
     } finally {
       reader.close();
     }

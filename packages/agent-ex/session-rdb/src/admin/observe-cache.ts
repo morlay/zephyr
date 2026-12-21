@@ -223,8 +223,7 @@ export function createObserveCache(deps: ObserveCacheDeps) {
   // 条目上的 detached Session 按需建：投影折叠要它，只读 header / 游标的消费方不必付这份代价。
   function sessionOf(entry: PreparedEntry): Session {
     // 整段构造：压缩点的**窗口构造**随上游 0.2.3-alpha.4 下线（`Session.fromData` 只认 seq 从 0 连续的
-    // 日志），所以这里不再按段切——代价是折叠跑整段日志，账记在
-    // `packages/agent/.agents/debts/20261208-会话窗口构造随上游下线.md`。段边界仍在窗口读那条路上生效
+    // 日志），所以这里不再按段切——代价是折叠跑整段日志。段边界仍在窗口读那条路上生效
     // （`loadLogWindow` 的 `floor: "segment"`），构造这条读路径只保证正确。
     // 投影解释器按 store 登记的那一份传：日志里若有必须折消息的事件（如 `image/offload`），缺了直接抛。
     // 数据面绑 `ctx.sessionData`（0.3.0 起 State Map 归它）：不绑已挂载的那份，投影读出来就是空的。

@@ -32,8 +32,8 @@ graph LR
 
 1. 面之间的边（规则 4）：`just audit` 的「面边界」必须 ✓，边矩阵是它的 `FACE_EDGES`；根目录只剩 `index.ts`。
 2. 每个面各有 `__tests__/`，浏览器半在 `src/ui/**/__tests__/`（规则 5）：`ls src/*/__tests__ src/ui/**/__tests__`。
-3. 行数两档（规则 2、5）：`find src \( -name '*.ts' -o -name '*.tsx' \) | xargs wc -l | sort -rn`，照输出判 ≤ 300 / ≤ 500；存量不抄进记录，未拆完的见[债](../debts/20261127-spec超500行的文件.md)。
-4. 表名只在 `data/store/**`、`data/entities/**` 的代码里出现（注释不算；跨包那条见[债](../debts/20261209-两条结构判据应进审计.md)）：`rg -n 't_session_|t_events' src -g '*.ts'`，逐行核是 SQL 还是说明。
+3. 行数两档（规则 2、5）：`find src \( -name '*.ts' -o -name '*.tsx' \) | xargs wc -l | sort -rn`，照输出判 ≤ 300 / ≤ 500；存量不抄进记录，新用例优先放进新文件或已有的小文件。
+4. 表名只在 `data/store/**`、`data/entities/**` 的代码里出现（注释不算；这两条只在包内守着、跨包不生效）：`rg -n 't_session_|t_events' src -g '*.ts'`，逐行核是 SQL 还是说明。
 5. 整包回归不回退：`pnpm exec vitest run packages/agent-ex/session-rdb`。
 
 规则 3、6 挂不上判据，评审人工：命名说得出「哪一面」、一次只做一类移动，只能读 diff 判。

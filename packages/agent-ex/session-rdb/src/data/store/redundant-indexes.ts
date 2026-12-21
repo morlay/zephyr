@@ -1,18 +1,35 @@
-// 冗余索引清理：库里多出来的、与某份保留索引「列 + 唯一性」完全等价的索引。
+// 冗余索引清理：库里多出来的、与某份保留索引「列 / 表达式 + 唯一性」完全等价的索引。
 //
 // 为什么要有它：结构对齐（`planSchema`）只做「增」——缺表建表、缺列补列、缺索引补索引，**不删**定义之外
 // 多出来的索引。历史版本加过的第二份索引（`*_v2_*`、重复的 `uq_*`）因此一直留在库里，而每一次写事件都要
 // 多维护一份 B-tree：实测把 5 万行桥接行复制进 `t_session_events`，清掉一份重复的 `f_event_id` 索引后
-// 10.4 s → 2.8 s（实测见 `.scratch/session-rdb-v4-实现细节.md`）。
+// 10.4 s → 2.8 s。
 //
 // 保守边界：只删「同一列组合、同一唯一性」里确实有另一份被保留项的索引。名字不在 catalog、也没有
 // 等价保留项的索引不动——那可能是有人手加的性能索引，删它要人决定。
-import { dropIndexSql, fragment, shapeReader, type Database } from "@morlay/zephyr-rdb";
+import {
+  dropIndexSql,
+  fragment,
+  shapeReader,
+  type Database,
+  type IndexShape,
+} from "@morlay/zephyr-rdb";
 import { catalog } from "../entities/index.ts";
 
-/** 索引的等价身份：列顺序 + 唯一性（名字不参与）。 */
-function identityOf(columns: readonly string[], unique: boolean): string {
-  return (unique ? "unique:" : "plain:") + columns.join("\u0000");
+// 表达式索引的等价文本：去掉双引号与空白。与 framework 的 normalizeIndexExpression 同一口径
+// （两方言读回的表达式原文写法不同，比对前都过这一条）。
+function normalizeExpression(expression: string): string {
+  return expression.replace(/["\s]/gu, "");
+}
+
+// 索引的等价身份：列顺序或表达式（表达式按规范化文本比）+ 唯一性（名字不参与）。
+// 列索引与表达式索引不是同一种东西（列 f_title 与表达式 lower(f_title) 各自成组、不互相判冗余）。
+function identityOf(index: IndexShape): string {
+  const target =
+    index.expression === undefined
+      ? "columns:" + index.columns.join("\u0000")
+      : "expr:" + normalizeExpression(index.expression);
+  return (index.unique ? "unique:" : "plain:") + target;
 }
 
 /** SQLite 由表级 UNIQUE 约束隐式创建的索引：它们不能用 `DROP INDEX` 删。 */
@@ -44,7 +61,7 @@ export async function dropRedundantIndexes(database: Database): Promise<readonly
     ]);
     const groups = new Map<string, string[]>();
     for (const [name, index] of shape.indexShapes ?? []) {
-      const key = identityOf(index.columns, index.unique);
+      const key = identityOf(index);
       const group = groups.get(key);
       if (group === undefined) groups.set(key, [name]);
       else group.push(name);

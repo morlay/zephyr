@@ -5,7 +5,7 @@ import { isPathUnder } from "@morlay/configurable-sandbox";
 import { describe, expect, test } from "@morlay/zephyr-app/testing";
 
 /**
- * 造一个含 `ws/nested/note.md` 的工作区（判「包含」用的真实目录）。
+ * 造一个含 `ws/nested/<name>.md` 的工作区（判「包含」用的真实目录）。
  * @param tempRoot - 本用例的临时目录（`appEnv.values.dataDir`）。
  * @returns 工作区路径。
  */

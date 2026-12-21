@@ -5,7 +5,7 @@
 
 ## 安装
 
-1. `pnpm add @morlay/session-rdb`；sqlite 走内置，postgres 要一个可连的库，浏览器半要 `react`、`zod` 与两个 `dsh-client-ui-*` peer。
+1. `pnpm add @morlay/session-rdb`；sqlite 走内置，postgres 要一个可连的库，浏览器半要 `react`、`zod` 与 `@deepseek-ai/dsh-client-ui-conversation` peer。
 
 ## 快速上手
 
@@ -24,8 +24,7 @@ await bootstrapApplication({
 });
 ```
 
-浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页，wire 面是 REST（`/api/better-session/v1`，
-见下节的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用；日志配平的注入面另装 `SessionBalance`（`./server`）。
+浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页，wire 面是 REST（`/api/better-session/v1`，契约在 `./endpoint` 的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用；日志配平的注入面另装 `SessionBalance`（`./server`）。
 
 ## 配置
 
