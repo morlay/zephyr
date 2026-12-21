@@ -18,7 +18,7 @@
 
 ## 谁负责
 
-本层 owner 是本文件。管辖 `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log` · `zephyr-desktop-*` · `dsh-oxc-node`（引导：TS 运行时 loader）。
+本层 owner 是本文件。管辖 `zephyr` · `zephyr-app` · `zephyr-ui` · `zephyr-dev` · `zephyr-cli` · `zephyr-rdb` · `zephyr-log`。
 
 **改代码前先确认改动点**：改哪个包 / 改什么语义（哪个入口、哪个行为、为什么必须在这一层而不是上层）/ 谁受影响。
 
