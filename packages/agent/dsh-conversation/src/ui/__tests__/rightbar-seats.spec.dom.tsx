@@ -5,7 +5,7 @@
 //
 // 为什么停在装配级：panel 需要「有会话在屏」，而 `SessionController` 契约缺「当前会话」读面
 // （`ui-session` 的 adapter 因此拿不到 selected）。补它 = 为一条夹具给契约开洞（产品侧无消费方，
-// 真机已确认 panel 出现）。触发条件与不补的理由见 `zephyr/.agents/debts/20261126-SessionController缺当前会话读面.md`。
+// 真机已确认 panel 出现）。触发条件是 `ui-session` 真要按「当前会话」选 panel 时——那时再给契约补读面。
 import { bootstrapApplication, configure, without } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
@@ -71,7 +71,7 @@ async function mountRightbar(sessionShellFirst: boolean) {
     timeoutMs: 30_000,
   });
   // 装配级判据**不需要**拉目录：`reconnect()` / `refresh()` 是为了「有会话在屏」（panel），
-  // 而那条已移到真机验收（见 debts/20261126-SessionController缺当前会话读面.md）。
+  // 而那条已移到真机验收（`SessionController` 契约缺「当前会话」读面，`ui-session` 拿不到 selected）。
   // 这里只验「装配起来 + 渲染不崩」，所以不碰目录，也就不依赖 `remote.session` 的挂载时序。
   const slots = app.get(Slots);
   const unmount = app.get(UiRendererClient).mount(container);

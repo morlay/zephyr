@@ -12,8 +12,8 @@ import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 
 ## 事实
 
-- 这是**行**不是模块：`AgentInstruction` 把上游 `@deepseek-ai/dsh-agent-instructions` 的插件接管进本行作用域，`deps` 是 `SessionProjections` 与 `WorkingDirectory`。
-- `maxBytes` 是上游必填项，本行固定给 64 KiB。
+- 这是**行**不是模块：`AgentInstruction` 把上游 `@deepseek-ai/dsh-agent-instructions` 的插件接管进本行作用域，依赖表是 `Agents` 与 `WorkingDirectory`（用户级指令从 `dshHome ?? AppEnv.dataDir` 下的候选文件读）。
+- `maxBytes` 是上游必填项，缺省 64 KiB；要换就 `configure(AgentInstruction, { maxBytes })`。
 - 没有自有契约面：消费方是上游 `systemPrompt` 一侧，本仓没有按令牌注入它的地方。
 
 ## 维护

@@ -89,7 +89,7 @@ async function boot(): Promise<{ app: App; root: string }> {
 }
 
 describe("working-directory 域", () => {
-  test("`provideWorkingDirectory` 装的是上游实现，契约令牌能解析", async () => {
+  test("`WorkingDirectoryDefault` 装的是上游实现，契约令牌能解析", async () => {
     const { app } = await boot();
     // Service 类的适配行由上游实例自己兑现令牌（`fromCordis` 只做接管与转发）。
     expect(app.get(WorkingDirectory)).toBeInstanceOf(WorkingDirectoryService);

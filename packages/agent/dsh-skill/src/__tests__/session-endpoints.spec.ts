@@ -101,7 +101,7 @@ async function boot(
       ...provide([StorageJsonDefault])(
         configure(StorageJsonDefault, { root: join(root, "storages") }),
       ),
-      // 会话持久化要排在 `provideWorkspace()` 之前：工作区注册表在 init 里 `listStoredHeaders()`（读它）。
+      // 会话持久化要排在 `provideWorkspaceServer()` 之前：工作区注册表在 init 里 `listStoredHeaders()`（读它）。
       SessionPersistenceDefault,
       // 三份 root（store / 投影 / 查询）：agent 域要它们的面。数据面已在清单最前单列（见上），
       // 这里把它从自带清单里剔掉，否则同名服务注册两次直接抛。

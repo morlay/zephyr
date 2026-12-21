@@ -4,8 +4,8 @@
 
 ## 用法
 
-- 导出：`Storage`（hub）与 `StorageDomain` 契约及默认实现。
-- 装配函数：`provideStorage()`（hub 与 domain 行）与 `provideStorageJson()`（json 后端），都在包根；本包不拥有装配清单。
+- 导出：`Storage`（hub）与 `StorageDomain` 契约及默认实现（`StorageDefault` / `StorageDomainDefault`）；json 后端是包根的行 `StorageJsonDefault`。
+- 装配函数：`provideStorage()`（hub 与 domain 两行，包根）；json 后端行直接进清单（换根就 `configure(StorageJsonDefault, { root })`）。本包不拥有装配清单。
 
 ## 维护
 

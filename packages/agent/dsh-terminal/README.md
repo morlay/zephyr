@@ -20,7 +20,7 @@ import { provideTerminal } from "@morlay/dsh-terminal";
 
 ## 配置
 
-- **不加 `configure`**：配置走上游 `Config` 的 schema 默认值（`fromCordis` 用 `Config({})` 规范化）。
+- **不加 `configure`**：配置走上游 schema 默认值（`mount` 不给 config 时上游按 `Config` schema 补）。
 - **面板行的平台值**：`TerminalPanelDefault.defaultConfig.preferredShells` 补的是上游 `terminal-bundle` 的 `cordis.patch.yml`——win32 上 `['pwsh', 'powershell']`，其它平台 `[]`（交给执行环境默认 shell）。
 - **宿主半按名字给的依赖**：注册表行不交 deps；面板行五个：`terminals` / `terminalController` / `sandboxPolicy` / `tools` / `systemPrompt`；工具行四个：`terminals` / `tools` / `systemPrompt` / `workingDirectory`。缺谁在装配期点名。
 

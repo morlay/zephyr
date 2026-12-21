@@ -10,7 +10,7 @@ export class WebSearchDeepseek extends fromCordis(WebSearchDeepseekPlugin, {
   deps: {
     web: Web,
     // 上游 0.2.3 起这条搜索后端也从 `ctx.deepseekAuth` 取凭据（`inject` 声明里有它）：显式交给它，
-    // 装配顺序由这条依赖边定住（`provideAuth()` 要在 `provideWebAccess()` 之前）。
+    // 装配顺序由这条依赖边定住（`provideAuth()` 要在 `provideWebAccessServer()` 之前）。
     deepseekAuth: DeepseekAuth,
   },
 }) {}

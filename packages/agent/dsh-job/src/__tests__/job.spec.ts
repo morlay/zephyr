@@ -46,7 +46,7 @@ function isZephyrContext(value: unknown): value is Context {
 
 async function boot(): Promise<App> {
   const app = await bootstrapApplication({
-    // `provideJob` 现在还带 `remote.job` 的宿主面（上游 `JobController` 要 `typert` 与 wire 的 handler 表）。
+    // `provideJobServer` 现在还带 `remote.job` 的宿主面（上游 `JobController` 要 `typert` 与 wire 的 handler 表）。
     providers: [
       ...provideTypert(),
       // `typertGateway` 的实现是上游 `api/gateway` 的 `TypertGatewayService`（我们不再自己写）。

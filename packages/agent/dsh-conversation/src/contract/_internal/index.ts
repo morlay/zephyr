@@ -20,7 +20,7 @@
 //
 // 末段是**原先内联在 `index.ts` 里的转出**（`export { … } from "./session-controller.contract.ts"`）：
 // 生成器重写 `index.ts` 时只保留 `export * from "./x.ts"` 形态，内联转出会整段丢——搬进来才活得过任意次生成
-// （缺陷记在 `devpackages/contract-generator/.agents/debts/20261207-契约面index的内联转出会丢.md`）。
+// （见 `devpackages/contract-generator/.agents/standards/CONTRACT_MIGRATION.md`）。
 export * from "./conversation-client.contract.ts";
 export { InputTriggersClient as InputTriggers } from "../input-triggers.contract.client.ts";
 export * from "./session-controller.contract.ts";

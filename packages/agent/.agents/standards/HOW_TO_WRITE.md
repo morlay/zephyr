@@ -26,11 +26,10 @@
 
 **本仓自己实现一项能力不是这里的形态**：这一层没有「上游没有、所以我们自己来」的入口。端口若确实是本仓实现，要能指出它在 `vendor/` 里的出处，否则它不属于这一层。
 
-## 契约成员必须逐条投影，并带覆盖守卫
+## 契约面是生成物：成员逐条投影上游
 
-`abstract class` 逐条声明，成员类型直接取上游实例（`abstract x(): Upstream["x"]`），文件末尾一行
-`AssertCoveredStrict<上游实例, 本契约>`——它把「上游有、契约没列」变成编译错误。上游同名符号的处置：
+契约面（`src/contract/*.contract.ts`）由 `@local/contract-generator` 从上游的 `Context` 声明投影而来（`just audit` 的「契约 / 端点面只许生成物」判）：`abstract class` 逐条声明，成员类型直接取上游实例（`abstract x(): Upstream["x"]`）；生成物不逐份写 `AssertCoveredStrict` 守卫，上游改成员时重跑生成器补齐。手写物只在 `contract/_internal/`（由 `_internal/index.ts` 统一转出），本仓自造契约不许写守卫。上游同名符号的处置：
 
 1. 本地端口优先占名字（`TokenMeter` 是本地端口，上游同名类只在 `./server` 面出）；
-2. 上游的值类型按「结果 / 输入」语义改名（`SandboxPolicy.resolve()` 的结果叫 `ResolvedSandboxPolicy`），不用 `Upstream` 前缀这类实现词；
-3. 上游实现类只从 `./server` 出，不进 `./contract`。
+2. 上游与本地同名按文件分：`SandboxPolicy` 的本地契约类在 `dsh-sandbox/src/contract/sandbox-policy.contract.ts`（`@Injectable({ name: "sandboxPolicy" })` 的令牌），`Sandbox` 契约的签名从 `@deepseek-ai/dsh-sandbox/src/index.ts` 取上游那份接口类型；上游实现类 `SandboxPolicyService` 按 `SandboxPolicyServiceUpstream` 从包根转出；
+3. 上游实现类只从宿主面出（有 `./server` 的包从 `./server`，没有的从包根），不进 `./contract`。

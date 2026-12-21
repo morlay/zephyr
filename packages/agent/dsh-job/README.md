@@ -13,14 +13,14 @@ pnpm add @morlay/dsh-job
 两半都要装：只装宿主半时模型照样能起后台任务，界面上却没有入口、也没法 kill。
 
 ```ts
-// 宿主半：注册表 + job_list / job_output / job_kill 三条工具行 + remote.job 的宿主面
-import { provideJob } from "@morlay/dsh-job/server";
+// 宿主半：注册表 + job_list / job_output / job_kill 三条工具行 + remote.job 的宿主面 + 空闲守卫
+import { provideJobServer } from "@morlay/dsh-job/server";
 
 // 浏览器半：端点客户端 + jobs 数据面 + 会话面板的「后台任务」一节
 import { provideJobUi } from "@morlay/dsh-job/ui";
 ```
 
-开发态换树还要按住「job 域忙不忙」：`provideJobIdleGuard()`（包根，装不装都不影响任务本身）。
+开发态换树还要按住「job 域忙不忙」：`JobIdleGuard`（包根导出，`provideJobServer()` 已含它；装不装都不影响任务本身）。
 
 ## 配置
 
@@ -29,9 +29,9 @@ import { provideJobUi } from "@morlay/dsh-job/ui";
 
 ## 对外入口
 
-1. `./server`：`provideJob()`。
+1. `./server`：`provideJobServer()`。
 2. `./ui`：`provideJobUi()`。
-3. `.`（包根）：`provideJobIdleGuard()` 与宿主侧的行。
+3. `.`（包根）：宿主侧的行（`JobRegistryDefault` / `JobControllerRow` / `ToolJobs` / `JobIdleGuard`）。
 4. `./contract`：`Jobs`（Node 树）与 `JobsClient`（浏览器树）两份契约，两者不会出现在同一个 ctx 上。
 5. `./endpoint`：`job` 组的端点形状。
 

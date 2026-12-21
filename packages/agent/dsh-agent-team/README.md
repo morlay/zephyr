@@ -25,7 +25,7 @@ await bootstrapApplication({ providers: [...provideAgentTeam()] });
 - **`defaultEnabled`** _boolean_（缺省 `false`）：`configure(TeamServiceDefault, { defaultEnabled: true })` 让每个新会话自动写 `team/mode { enabled: true }`（团队模式默认开）；已有会话的开关不变。
 - **团队工具按成员身份装** _自动_：工具行在 `agent/created` 上判「这个 agent 是不是 Team 成员」，没加入团队的会话不会有团队工具。
 - **普通子代理不动**：上游 `subagent` / `subagent_fork` 本包不禁。
-- **依赖** _按名字给_：服务行要 `Agents` / `Sessions` / `SessionPersistence` / `SessionProjections` / `Subagents`。
+- **依赖** _依赖表（上游名 → 令牌）_：服务行要 `agents` / `tools` / `systemPrompt` 与 `agentTeams` 组的契约 `AgentTeamsEndpoint`（服务名 `agentTeams`，descriptor 写在该行上）。
 
 ## 对外入口
 

@@ -34,7 +34,7 @@ await bootstrapApplication({ providers: [...provideSetting()] });
 1. `.`（包根）：服务实现（`SettingDefault` / `SettingDocumentDefault` / `ModelControllerRow` / `SettingLoader`）、读写原语（`effectiveValueOf` / `setPath`）、声明模板（`SettingDeclaration` / `settingRow`）。
 2. `./server`：装配函数 `provideSetting()` 与 `models` 组的宿主行 `ModelsEndpointRow`。
 3. `./endpoint`：三组端点的形状——`settings` / `credentials` / `models`。
-4. `./contract`：契约面（`Settings` 投影面与整份文档读口 `SettingDocumentSource`）。
+4. `./contract`：三份生成的控制器契约——`settingsController` / `credentialsController` / `modelController`（生成器从上游 `@deepseek-ai/dsh-api-settings-controller` 投影）。
 
 ## 兼容性与要求
 

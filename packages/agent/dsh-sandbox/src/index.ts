@@ -29,7 +29,7 @@ export { canonicalPath, writableRoots } from "@deepseek-ai/dsh-sandbox";
 
 // **上游词一个都不从包根透出**：全仓 `from "@morlay/dsh-sandbox"` 的消费方只取本包的行与装配函数
 // （`SandboxDefault` / `SandboxPolicyDefault` / `FsSandbox` / `BashSandbox` / `LocalSandboxProvider` /
-// `LocalSandboxConfig` / `provideSandbox` / `provideFsTools`）；契约（`Sandbox` / `SandboxPolicy`）走
+// `LocalSandboxConfig` / `provideSandbox`）；契约（`Sandbox` / `SandboxPolicy`）走
 // `@morlay/dsh-sandbox/contract`。要上游词汇（`SANDBOX_MODES` / `setSandboxMode` / `SandboxProvider` …）
 // 就直接引上游包。
 //

@@ -2,7 +2,7 @@
 //
 // 桌面形态下它读 `globalThis.dshDesktop.browser`（壳的 preload 给：批 session 分区 + 转开窗请求），在渲染进程里
 // 挂 `<webview>`；没有那张面时它自己退回 iframe（web 形态）。地址栏、导航、历史、持久化、多语言、tab 注册
-// 全在它那半，这里只把令牌给它——**我们不重写一份**（[ADR](../../../.agents/adrs/20261209-桌面浏览器复用上游实现.md)）。
+// 全在它那半，这里只把令牌给它——**我们不重写一份**（[ADR](../../../../../zephyr-desktop/zephyr-desktop-shell/.agents/adrs/20261209-桌面浏览器复用上游实现.md)）。
 //
 // 注册的 tab 类型是 `browser`（`sidebarRightTabs.register(browserDefinition())`），位置名与上游同词：
 // `sidebar.right.pane.tab` 与 `sidebar.right.pane.tab.title`。

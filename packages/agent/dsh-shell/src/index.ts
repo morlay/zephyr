@@ -12,5 +12,5 @@ export * from "./shell-env.service.ts";
 // subprocess 是「怎么起进程」——两件事各有 owner。
 
 // 上游 `@deepseek-ai/dsh-shell-env` **一个符号都不透传**：本包已出自己的两件契约（`ShellEnv` /
-// `ShellExecutor`）、默认实现（`ShellEnvDefault`）与装配函数（`provideShell` / `provideTerminal`），
+// `ShellExecutor`）、默认实现（`ShellEnvDefault`）与装配函数（`provideShellServer` / `provideShellUi`），
 // 消费方要的都在这里面。上游独有的 `Config` / `ShellEnvRegistry` / `apply` / `inject` / `name` 没有消费方。

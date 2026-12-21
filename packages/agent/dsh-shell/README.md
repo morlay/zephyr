@@ -4,8 +4,8 @@ shell 面：子进程运行时（`@morlay/dsh-subprocess`）、shell 环境注�
 
 ## 用法
 
-- 导出：`Shell` / `ShellEnv` 契约（`./contract`）与默认实现 `ShellEnvDefault`。
-- 装配：`provideShell` / `provideTerminal`（`./server`）与 `provideShellUi`（`./ui`）。
+- 导出：`Shell` / `ShellEnv` 契约（`./contract`），默认实现 `ShellEnvDefault` 与 `TerminalDefault`（`TerminalEndpoint` 的宿主实现）。
+- 装配：`provideShellServer()`（`./server`：`ShellEnvDefault` + `TerminalDefault`；只要环境注册表用 `without(TerminalDefault)`）与 `provideShellUi()`（`./ui`）。
 
 ## 维护
 

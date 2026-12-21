@@ -4,8 +4,8 @@
 
 ## 用法
 
-- 导出：`Authorization` 契约与 `AuthorizationDefault`；`Credentials` 的契约在框架层 `@morlay/zephyr-app`，本包出它的默认实现 `CredentialsDefault`。
-- 装配函数：`provideAuth()`（`./server`）。本包不拥有装配清单。
+- 导出：`Authorization` / `DeepseekAuth` 契约（`./contract`）与默认实现 `AuthorizationDefault` / `DeepSeekAuthDefault`；`Credentials` 的契约在框架层 `@morlay/zephyr-app`，本包出它的默认实现 `CredentialsDefault`。
+- 装配函数：`provideAuth()`（`./server`）：`CredentialsDefault` + `DeepSeekAuthDefault` + `CredentialsEndpointDefault`；`AuthorizationDefault` 是包根行、本轮应用没装（消费方是上游账号/授权那条路）。本包不拥有装配清单。
 
 ## 维护
 

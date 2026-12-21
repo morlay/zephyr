@@ -4,8 +4,8 @@
 
 ## 用法
 
-- 导出：`Compaction` 契约与 `CompactionBasic` 行。
-- 装配：`provideCompactionBasic`（压缩本身）与 `provideCommandCompact`（命令入口），都在包根。
+- 导出：`Compaction` 契约与四条行（`CompactionBasic` 压缩、`ImageOffload` 图片外置、`ToolResultPrunerDefault` 工具结果裁剪、`CommandCompact` 的 `/compact` 命令）。
+- 装配：`provideCompaction()`（一份清单装四条行；要剔某条用 `without(实现类)`），在包根。
 
 ## 维护
 

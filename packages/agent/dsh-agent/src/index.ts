@@ -8,7 +8,7 @@
 
 /** headless 装配：目录 / 模型 / 提示词 / 工具注册表（不带 wire）。 */
 export { provideAgent } from "./agent.provide.ts";
-// 工作目录行在 `./server`（装配面从那面取 `provideWorkingDirectory`）：包根不转出装配函数。
+// 工作目录行经 `./server` 的 `provideAgentServer()` 装：包根不转出装配函数；换值 `configure(WorkingDirectoryDefault, { defaultDirectory })`。
 // `working_directory` 工具行随上游 `tool-working-directory` 包一起下线（0.2.3：模型不再改目录，
 // 改由宿主侧 `ctx.workingDirectory.set` / SDK `setWorkingDirectory`）。
 

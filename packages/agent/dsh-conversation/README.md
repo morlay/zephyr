@@ -45,13 +45,13 @@ await bootstrapClient({ providers: [...provideConversationUi()] });
 1. `./server`：宿主半整装入口 `provideConversationServer(…features)`；`provideSessionRemote()` / `provideApiSession()` / `provideSessionReference()` 只装宿主面的一部分栈。
 2. `./ui`：浏览器半整装入口 `provideConversationUi()`。
 3. `.`（包根）：宿主侧的行与实现类，供别的包拼「够用的数据面」。
-4. `./endpoint`：远端组的形状——`sessionStatus` / `fileReferences` / `sessionReferenceResolver` / `sidechat`（`session` / `toolResults` 两组的形状来自会话域契约）。
+4. `./endpoint`：远端组的形状——`sessionStatus` / `fileReferences` / `sessionReferenceResolver` / `sidechat` / `toolResults`（`session` 组的形状来自会话域契约；`toolResults` 是本仓自造的 wire 组）。
 5. `./contract`：契约面（`SessionController` / `FileReferences` 等令牌）；`./testing`：测试夹具。
 
 ## 兼容性与要求
 
 - 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）；浏览器半要 React 渲染栈（`@morlay/zephyr-ui` 与上游 `dsh-client-ui-*`）。
-- 装配顺序：宿主半按名字读 agent / 附件 / 上传 / 工作区 / 沙箱域的令牌，那些包要排在前面。
+- 装配顺序：宿主半的依赖域（agent / 附件 / 上传 / 工作区 / 沙箱）经依赖表（上游名 → 令牌）声明，顺序由依赖边定。
 
 ## 链接
 

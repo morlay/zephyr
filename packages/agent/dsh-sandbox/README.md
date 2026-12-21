@@ -4,8 +4,8 @@
 
 ## 用法
 
-- 导出：`Sandbox` / `SandboxPolicy` 契约与五个行（提供者、策略、bash、fs、观察策略）。
-- 装配：`provideSandbox` 与 `provideFsTools`（包根）。
+- 导出：`Sandbox` / `SandboxPolicy` 契约与五条行（`SandboxDefault` 提供者、`SandboxPolicyDefault` 策略、`BashSandbox` bash、`FsSandbox` fs、`FsObservationPolicy` 观察策略），外加三条工具行（`ToolBash` / `ToolFs` / `ToolFsSearch`）。
+- 装配：`provideSandbox()`（唯一入口：策略 / 执行器 / 文件系统 / 观察策略 + 三条工具行；Windows 自动剔 `BashSandbox`；只要部分用 `without(实现类)`），在包根。
 - `SandboxPolicy.workspaceRoot`（`workspace-write` 的兜底根）不给时取 `AppEnv.defaultWorkingDirectory`；要另给值就 `configure(SandboxPolicyDefault, { workspaceRoot })`。
 
 ## 维护

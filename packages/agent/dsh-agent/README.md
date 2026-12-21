@@ -21,7 +21,7 @@ await bootstrapApplication({ providers: [...provideAgent(), ...provideLlmProvide
 
 ## 配置
 
-- **`WorkingDirectory.defaultDirectory`** _起始目录_：不给时取 `AppEnv.defaultWorkingDirectory`；要另给值就 `configure(WorkingDirectoryDefault, { defaultDirectory })`。
+- **`WorkingDirectory.defaultDirectory`** _起始目录_：不给时取 `AppEnv.defaultWorkingDirectory`；要另给值就 `provideAgentServer(configure(WorkingDirectoryDefault, { defaultDirectory }))`。
 - **LLM provider** _两行_：DeepSeek API key（`llm-deepseek-api-key`）与 pi-ai（`llm-pi-ai`）各一行，设置项由 `@Setting` 声明；配置来自三层：schema 默认 → 装配层（`configure`） → 用户层（`<dataDir>/settings.toml`）。
 - **密钥不进行 config** _profile_：profile 里只放引用（`apiKeyEnv`），值在请求期由凭证服务或启动环境解析。
 - **`headers` 支持环境引用** _profile_：`Authorization: "Bearer ${OLLAMA_API_KEY}"`；`LlmPiAi` 在挂载前按启动环境快照解析，取不到的引用会把那个头摘掉，而不是发半截值。
@@ -30,7 +30,7 @@ await bootstrapApplication({ providers: [...provideAgent(), ...provideLlmProvide
 
 1. `.`（包根）：`provideAgent()`、`provideLlmProviders()`，以及七个契约的默认实现（`AgentDirectoryDefault` / `ToolRegistryDefault` / …）。
 2. `./contract`：七个契约令牌——`Agents` / `Llm` / `SystemPrompt` / `Tools` / `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory`。
-3. `./server`：宿主半的行（`provideWorkingDirectory()`、`llm` / `agentPresets` 两组的端点半）；`./ui`：浏览器侧的端点客户端；`./endpoint`：端点的形状。
+3. `./server`：`provideAgentServer()`（骨架 + `llm` / `agentPresets` / 工作目录三条线上行）与三条行的端点实现（`LlmEndpointDefault` / `SubagentsEndpointDefault` / `AgentPresetsEndpointRow`）；`./ui`：浏览器侧的端点客户端；`./endpoint`：端点的形状。
 4. `./testing`：测试夹具。
 
 ## 兼容性与要求

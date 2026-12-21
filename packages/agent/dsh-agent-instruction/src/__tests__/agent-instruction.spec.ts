@@ -12,8 +12,8 @@ import { provideAgentInstruction } from "@morlay/dsh-agent-instruction";
 import { Fs } from "@morlay/dsh-fs/contract";
 import { SessionProjections } from "@morlay/dsh-session/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
-// 契约（`WorkingDirectory`）走 `/contract`，装配函数（`provideWorkingDirectory`）在 `/server`，
-// 默认实现随包根——包根不再聚合契约面。
+// 契约（`WorkingDirectory`）走 `/contract`；默认实现 `WorkingDirectoryDefault` 随包根
+// （装配面经 `provideAgentServer()` 装它，换值 `configure(WorkingDirectoryDefault, { defaultDirectory })`）——包根不再聚合契约面。
 import { WorkingDirectory } from "@morlay/dsh-agent/contract";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import {

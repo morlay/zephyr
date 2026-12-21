@@ -1,6 +1,7 @@
-# workspace 远程面与流式 wire（`dsh-workspace`）
+# workspace 远程面与流式 wire
 
 状态：已实现——`workspace/follow` 的流式帧、命令的增量广播、两组的客户端形态与 `directoryPicker/*` 的宿主机能都是当前形态。
+背景：工作区域的列表要随命令增量更新，而上游的 feed 在本装配里收不到事件——要定 wire 形态与两端归属。
 范围：`remote.workspace` 这一组的 wire 形态与两端归属：宿主行注册哪些端点、增量从哪来、客户端怎么接、目录选择的宿主机能在哪（界面两行不在这里）。
 非目标：会话组的 wire（home 在 [`dsh-conversation`](../../../dsh-conversation/.agents/designs/20261109-对话域边界与交付物归属.md)）；框架层的 `Remote` / `$stream` 实现（home 在 `packages/zephyr/zephyr-app`）。
 关联：[深层模块审计](../../../.agents/designs/20261029-深层模块审计.md)（`WorkspaceRegistry` / `DirectoryPickerBackend` 两条接缝）· 根 [浏览器半怎么写](../../../../../.agents/standards/UI_MODULE.md)
@@ -18,14 +19,14 @@
 
 - **宿主注册的端点**（`packages/agent/dsh-workspace/src/server/workspace.endpoint.ts`）：`workspace/follow` 走 `handlers.registerStream`；unary 十条——`create` / `rename` / `delete` / `insertBefore` / `insertSessionBefore` / `archiveSession` / `unarchiveSession` / `pinSession` / `unpinSession` / `initializeDefault`。unary 结果统一包成 `RemoteResult`，流式帧本身即业务值。
 - **帧的判别式**（客户端按 `type` 分支）：`baseline` / `replace` / `upsert` / `remove` / `order` / `archived` / `pinned`（`src/ui/workspace-controller.service.ts`）。
-- **客户端绑定**：两组的 descriptor 由各自的客户端形态在 `onInit` 里 `$mount`（`src/ui/workspace.endpoint.client.ts` / `workspace-files.endpoint.client.ts`，没有额外的 binding 行）；控制器等 `remote.whenNamespace("workspace")` 再开流（`packages/zephyr/zephyr-app/src/ui/remote.service.ts`）。
+- **客户端绑定**：两组的 descriptor 由各自的客户端形态在 `onInit` 里 `$mount`（`src/ui/workspace.endpoint.client.ts` / `workspace-files.endpoint.client.ts`，没有额外的 binding 行）；控制器注入读口 `RemoteGroupFaces`，`requireNow(WorkspaceEndpoint, workspaceRemoteOf)` 取面再开流（`src/ui/workspace-controller.service.ts`）。
 - **流式接缝**：`Remote.$stream` 用上游 `RemoteStream`（`{ name, open, ended }`），逐帧带 `generation`，换代时重发基线。
 - **目录选择的两半**：宿主侧是 `src/server/directory-picker.endpoint.ts`（`directoryPicker/*`，转发到上游 `DirectoryPickerBackend`）；界面那三处保护（稳定的 `pick` 引用、`pending` 单飞、取消后 300ms 去抖）在 `dsh-conversation` 的 `src/ui/shell/directory-picker-native-slots.ts`。
 - **失败也是裸值协议**：`directoryPicker/pick` 成功回裸路径、取消回裸 `null`；native 不服务的动词（如 `directoryPicker/list`）**抛**带 `code` 的结构化错误 `directory-picker/unavailable`，不是 `{ ok: false }`。
 - **准入不在本包**：`workspace/*` 的调用准入由装配面装的上游 remote-access 插件判定（`provideRemoteAccess()`，实现在 `packages/zephyr/zephyr-app/src/remote-access.service.ts`）；`WorkspaceControllerRow` 不接触它，也没有 `{ allows: true }` 这类常量。
-- **工作区与会话的绑定**：上游 `session/created`（`session/create` 与 `session/fork` 都发）由 `src/server/session-workspace-attach.ts` 的 `SessionWorkspaceAttach` 行接线到 `SessionWorkspace.attachCreated`（`src/server/session-workspace.host.ts`）：`registry.resolveByPath(cwd)` 找**已注册**工作区（不按 cwd 懒创建；目录不可解析或未注册是空操作）→ `attachSession`（按会话 header 的 cwd 校验归属；已 accounted 时上游不写、不 bump `updatedAt`）→ 广播 `upsert`。`subagent` 的会话不归属；`fork` 的子会话 cwd 继承源会话，所以落源会话那一组。归属失败在触发行 `logger.warn` 记录、不 veto 建会话。
+- **工作区与会话的绑定**：上游 `session/created`（`session/create` 与 `session/fork` 都发）由 `src/server/session-workspace-attach.ts` 的 `SessionWorkspaceAttach` 行接线到 `SessionWorkspace.attachCreated`（`src/server/session-workspace.host.ts`）：会话已在某个工作区就保持原归属、只补广播 `upsert`；未归属才 `registry.resolveByPath(cwd)` 找**已注册**工作区（不按 cwd 懒创建；目录不可解析或未注册是空操作）→ `attachSession`（按会话 header 的 cwd 校验归属；已 accounted 时上游不写、不 bump `updatedAt`）→ 广播 `upsert`。`subagent` 的会话不归属；`fork` 的子会话 cwd 继承源会话，未归属时落源会话那一组。归属失败在触发行 `logger.warn` 记录、不 veto 建会话。
 - **品牌铸造在契约面**：`@morlay/dsh-workspace/contract` 以**值**导出 `WorkspaceId` 工厂（本地一行纯 cast）。上游把工厂放在**宿主包根**上（`types` 子路径的文件头写明「Types only」），按值转出会给契约面收一条到宿主根的运行期边；扩展层只能用 contract / testing / endpoint 三个面。品牌铸造没有领域逻辑（`@deepseek-ai/dsh-brand` 的约定：独立副本产出的值可互换），所以复制那一行 cast，类型仍来自上游 `types`。
-- **契约与守卫的落点**：`WorkspaceController` 的契约在 `src/contract/workspace-controller.contract.ts`，wire 在 `src/endpoint/workspace.endpoint.ts`，`ui/` 只放客户端形态与组件；`src/contract/*` 的 `AssertCoveredStrict` / `AssertTrue` 从 `@morlay/zephyr-app/client` 取（纯类型），不从包根取（包根是宿主面）；DSL 一律从 `@morlay/zephyr` 包根取，`fromCordis` / `kFace` 走 `@morlay/zephyr/compat`。
+- **契约与守卫的落点**：`WorkspaceController` 的契约在 `src/contract/workspace-controller.contract.ts`，wire 在 `src/endpoint/workspace.endpoint.ts`，`ui/` 只放客户端形态与组件；`src/contract/*` 是生成物（`just audit` 的「契约 / 端点面只许生成物」项），`Injectable` 从 `@morlay/zephyr` 包根取；契约里要造适配行时 `fromCordis` / `kFace` 走 `@morlay/zephyr/compat`；`src/ui` 不从框架宿主包根取东西。
 
 ## 三、模块边界与接口
 
@@ -63,7 +64,7 @@ flowchart LR
 - **`SessionWorkspaceAttach`**：拥有 `session/created` 的接线（触发点、`subagent` 跳过、失败记录）；不拥有归属规则（在 `SessionWorkspaceHost`）与建会话。必需注入 `SessionWorkspace`（缺提供者装配期报错）。
 - **`DirectoryPickerHost`**：拥有 `directoryPicker/*` 端点与到上游 `DirectoryPickerBackend` 的转发、失败用带 `code` 的结构化错误；不拥有对话框与界面两行。
 
-**接口**：宿主侧对外只有 wire（组名 `workspace` + 方法名 + `RemoteResult`）；客户端对外只有两条——`$mount` 该组、`whenNamespace("workspace")` 之后再开 `follow`。装配面拿到的是 `provideWorkspaceUi()` 一份清单，顺序是客户端形态在控制器之前（控制器 `inject` 它）。
+**接口**：宿主侧对外只有 wire（组名 `workspace` + 方法名 + `RemoteResult`）；客户端对外只有两条——`$mount` 该组、经读口 `RemoteGroupFaces` 拿到面之后再开 `follow`。装配面拿到的是 `provideWorkspaceUi()` 一份清单，客户端形态排在控制器前（控制器 `inject` 读口）。
 
 **深度**：删掉宿主行，`follow` 的增量要在每个装配点重写（上游的 feed 在本装配里收不到事件）；删掉客户端控制器，`ClientWorkspaceModel` 的接流与命令转发要在每个页面重做。两者都有深度。
 
@@ -88,18 +89,18 @@ sequenceDiagram
 
 - **派生路径**：`session/fork` 建的子会话（`session/created`，cwd 继承源会话）经同一条触发行归属到源会话那一组 → 活跃 `follow` 流收到 `upsert`；不推帧时侧栏显示成「未分组」。
 - **取消**：客户端 abort 自己的 `AbortController`（行 dispose 时），宿主侧 `follow` 随 signal 收尾；取消不发终帧。
-- **失败**：会话归属失败（`attachCreated` 抛）由触发行 `logger.warn` 记录、不抛（`session/created` 的同步抛会 veto 创建），见[建会话时 workspace 挂载失败不回滚 agent](../../../dsh-conversation/.agents/debts/20261030-建会话时-workspace-挂载失败不回滚-agent.md)。
-- **顺序**：控制器依赖客户端形态先装（`$mount` 完成之后 `whenNamespace` 才有名字可等）。
+- **失败**：会话归属失败（`attachCreated` 抛）由触发行 `logger.warn` 记录、不抛（`session/created` 的同步抛会 veto 创建）；不回收会话与 agent 是「六、取舍」里的那一项。
+- **顺序**：控制器依赖客户端形态先装（`$mount` 完成之后读口才有面可取）。
 
 ## 五、验收判据
 
-1. `follow` 首帧是 registry 的 baseline，取消即收尾：`src/__tests__/workspace-host.spec.ts`「`workspace/follow` 的首帧是 registry 的 baseline」「取消信号让 follow 结束」。
-2. 命令落 registry，且活跃流收到增量：同文件「`workspace/create` 落到 registry 上并回 `WorkspaceValue`」「create 之后，活跃的 follow 流收到 upsert 帧」。
-3. 客户端把 baseline 与增量合进 store、把命令转成 `RemoteResult`：`src/ui/__tests__/workspaces-store.spec.dom.ts`「follow 的首帧 baseline 写进 store」「增量帧（upsert）合并进 store」「create 走 `remote.workspace.create`」。
-4. `SessionWorkspace.attachCreated` 按 cwd 归属到已注册工作区并广播，未注册 / 缺 cwd 是空操作，attach 失败抛给调用方：`src/__tests__/session-workspace.spec.ts`「`attachCreated`：cwd 解析到已注册的工作区，attach 落到 attachSession 并广播 upsert」「`attachCreated`：cwd 不是已注册的工作区是空操作（不 attach、不广播）」「`attachCreated`：cwd 缺且没有 AppEnv 起点目录时是空操作」「`attachCreated`：attach 抛错时把失败抛给调用方」。
-5. `session/created` 触发行：新会话与派生子会话归属同一组并广播，`subagent` 不归属，失败不 veto 建会话，缺 `SessionWorkspace` 提供者装配期报错：同文件「新会话按 cwd 归属到已注册工作区并广播 upsert」「派生的子会话（同 cwd）跟着归属同一组并广播」「subagent 会话不归属工作区（不进侧栏分组、不广播）」「归属失败不 veto 创建（emit 不抛、不广播），失败交给行记录」「缺 SessionWorkspace 提供者时装配期报错（必需注入）」。
-6. `directoryPicker/pick` 转发到 native capability，取消也是成功，非 native 动词抛结构化错误：`src/__tests__/directory-picker-host.spec.ts`（三条用例）。
-7. `src/ui` 不从框架宿主包根取东西（含纯类型）：`grep -rn 'from "@morlay/zephyr-app"' packages/agent/dsh-workspace/src/ui | grep -v __tests__` 零命中，且 `just custom build` 绿。
+1. `follow` 首帧是 registry 的 baseline，取消即收尾。
+2. 命令落 registry，且活跃流收到增量：`workspace/create` 回 `WorkspaceValue`，create 之后活跃 follow 流收到 upsert 帧。
+3. 客户端把 baseline 与增量合进 store、把命令转成 `RemoteResult`：首帧 baseline 写进 store、upsert 合并进 store、create 走 `remote.workspace.create`。
+4. `SessionWorkspace.attachCreated` 归属到已注册工作区并广播（已在别的已注册工作区则保持原归属、只补广播），未注册 / 缺 cwd 是空操作，attach 失败抛给调用方。
+5. `session/created` 触发行：新会话与派生子会话归属同一组并广播，已在指定工作区（非 cwd 对应）时保持归属只补广播，`subagent` 不归属，失败不 veto 建会话，缺 `SessionWorkspace` 提供者装配期报错。
+6. `directoryPicker/pick` 转发到 native capability，取消也是成功，非 native 动词抛结构化错误。
+7. `src/ui` 不从框架宿主包根取东西（含纯类型），且 `just custom build` 绿。
 
 ## 六、取舍
 
@@ -108,11 +109,12 @@ sequenceDiagram
 - **自己装上游 `ui-workspace` / `ui-directory-picker-native` 的 `apply`**：那两行要跨域 UI 上下文（`uiSession` / `uiWorkspace`），属会话界面大组装。
 - **在本行里塞 `remoteAccess: { allows: true }` 这类常量**：准入是框架行的事，写在业务行里等于把「谁允许访问」变成工作区域的决定。
 - **为框架包引业务 namespace**：客户端绑定留在业务包的 `./ui` 出口，框架只提供 `Remote` 接缝。
+- **归属失败只留 `logger.warn` 一行、不回滚会话与 agent**：失败时会话已在 live store 里、agent 已在 `AgentLoop` 里占着槽位；`session/created` 的同步抛会 veto 创建并回滚（上游契约），异步 rejection 只被 cordis 记日志。两条候选路线都不在手边——显式回滚要给 `dsh-agent-loop` 的 `AgentLoop` 契约加 dispose 出口（连带定语义），提前到会话进 store 前判要重排上游 `session/create` → 落 header → attach 的顺序。后果是可能留下一条「列得出来、但不在任何工作区 `sessionIds` 里」的会话。
 
 ## 七、不做与已知债
 
 - 不实现 `workspace/list`：列表靠 `follow` 的 baseline。
-- 债 [建会话时 workspace 挂载失败不回滚 agent](../../../dsh-conversation/.agents/debts/20261030-建会话时-workspace-挂载失败不回滚-agent.md)。
+- 不做「归属失败时回滚会话与 agent」（见「六、取舍」）。
 
 ## 八、开放问题
 

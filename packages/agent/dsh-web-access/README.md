@@ -12,23 +12,23 @@ pnpm add @morlay/dsh-web-access
 
 ```ts
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideToolWeb, provideWebAccess } from "@morlay/dsh-web-access/server";
+import { provideWebAccessServer } from "@morlay/dsh-web-access/server";
 
-await bootstrapApplication({ providers: [...provideWebAccess(), ...provideToolWeb()] });
+await bootstrapApplication({ providers: [...provideWebAccessServer()] });
 ```
 
-两行分开：`provideWebAccess()` 只是搜索与抓取两个后端，`provideToolWeb()` 才往 agent 栈里加工具行。
+一份清单：`provideWebAccessServer()` 装搜索与抓取两个后端与工具行 `ToolWeb`；不要工具行的部署用 `provideWebAccessServer(without(ToolWeb))`。
 
 ## 配置
 
-- **`searchProvider` / `fetchProvider`** _字符串_：`provideWebAccess()` 给的值是 `ollama` 与 `http`；两个搜索后端都装着，`searchProvider` 在调用时解析。
+- **`searchProvider` / `fetchProvider`** _字符串_：`provideWebAccessServer()` 给的值是 `ollama` 与 `http`；两个搜索后端都装着，`searchProvider` 在调用时解析。
 - **`apiKeyEnv`** _环境变量名_：`WebSearchDeepseek` 读 `DEEPSEEK_API_KEY`，`WebSearchOllama` 读 `OLLAMA_API_KEY`；要换就用 `configure(实现类, patch)`。
 - **抓取行为** _上游_：协议 / 长度 / 凭据检查、同源重定向、字节与字符上限、超时都在上游 `@deepseek-ai/dsh-web-fetch-http`，本包不叠加策略。
 
 ## 对外入口
 
 1. `.`（包根）：`Web` 契约与 `WebDefault`、两个后端行 `WebSearchDeepseek` / `WebFetchHttp`，以及搜索后端 `WebSearchOllama` 与工具行 `ToolWeb`。
-2. `./server`：`provideWebAccess()` / `provideToolWeb()`。
+2. `./server`：`provideWebAccessServer()`（与 `WebEndpointRow`）。
 3. `./contract`：契约面；`./endpoint`：`web` 组的形状。
 4. 模型面工具：`web_search` / `web_fetch`。
 

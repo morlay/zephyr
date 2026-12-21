@@ -1,7 +1,7 @@
 // `web` 组的**宿主行**：继承 `endpoint/` 的契约类，转发到上游 `Web` 契约。
 //
 // 为什么需要这一行：`RemoteGroupsHost` 只认我们自己标了 `@RemoteGroup()` 的宿主实例，上游 `WebRuntime`
-// 没有这份标记。`provideWebAccess()` 里那一行 `WebDefault`（`fromCordis(Web, WebRuntime)`）只把上游插件
+// 没有这份标记。`provideWebAccessServer()` 里那一行 `WebDefault`（`fromCordis(Web, WebRuntime)`）只把上游插件
 // 装起来、发布 `web` 服务，`remote.web` 那一面照样挂得出来——但浏览器调 `web/listProviders` 是 404，
 // 装配期完全看不出来。
 //

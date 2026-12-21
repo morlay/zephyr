@@ -11,11 +11,11 @@ pnpm add @morlay/dsh-workspace
 ## 快速上手
 
 ```ts
-// 宿主半：注册表 + 目录选择 backend + workspace / workspaceFiles 两组端点
+// 宿主半：注册表 + 目录选择 backend + workspace / workspaceFiles 两组端点（一份清单）
 import { bootstrapApplication } from "@morlay/zephyr";
-import { provideWorkspace, provideWorkspaceFiles } from "@morlay/dsh-workspace/server";
+import { provideWorkspaceServer } from "@morlay/dsh-workspace/server";
 
-await bootstrapApplication({ providers: [...provideWorkspace(), ...provideWorkspaceFiles()] });
+await bootstrapApplication({ providers: [...provideWorkspaceServer()] });
 ```
 
 ```ts
@@ -29,12 +29,12 @@ await bootstrapClient({ providers: [...provideWorkspaceUi()] });
 ## 配置
 
 - **起始目录** _`AppEnv.defaultWorkingDirectory`_：「新会话的目录」只从这里读——`DefaultWorkspace` 把它登记成默认工作区，`SessionWorkspaceHost.attachCreated` 在会话没带 cwd 时用它；本包不读进程 cwd。
-- **会话归组** _自动_：建会话时按 `workspaceId` / cwd 归组，派生出的子会话跟着源会话进同一组；两者挂上之后都广播 `upsert`，不推帧侧栏就把会话显示成「未分组」。
+- **会话归组** _自动_：新会话进入存储时按「已在某个工作区就保持原归属，否则按会话 cwd 挂到已注册工作区」归属并广播 `upsert`（派生出的子会话 cwd 继承源会话，落源会话那一组；`subagent` 的会话不归属）；不推帧侧栏就把会话显示成「未分组」。
 
 ## 对外入口
 
 1. `.`（包根）：宿主侧的行与实现类（`Workspace` / `DefaultWorkspace` / `WorkspaceBroadcaster` / `WorkspaceRemoteHost` / `SessionWorkspaceHost` / `DirectoryPickerNative`）。
-2. `./server`：`provideWorkspace()` / `provideWorkspaceFiles()`。
+2. `./server`：`provideWorkspaceServer()`（唯一入口；只要注册表用 `without(WorkspaceFilesDefault, WorkspaceFilesEndpointRow, DesktopFilesEndpointRow)`）。
 3. `./ui`：`provideWorkspaceUi()`。
 4. `./endpoint`：四组远端——`workspace` / `workspaceFiles` / `desktopFiles` / `directoryPicker`，外加契约 `WorkspaceController`（服务名 `workspaces`）。
 5. `./contract`：契约面（`WorkspaceRegistry` / `WorkspaceFiles` / `DirectoryPicker` / `DirectoryPickerController` / `WorkspaceId`）。
@@ -45,7 +45,7 @@ await bootstrapClient({ providers: [...provideWorkspaceUi()] });
 ## 兼容性与要求
 
 - 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）。
-- 宿主半要 `AppEnv` 与沙箱域的 `sandboxPolicy`；`provideWorkspace()` 要排在会话控制器的宿主行之前。
+- 宿主半要 `AppEnv` 与沙箱域的 `sandboxPolicy`；`provideWorkspaceServer()` 要排在会话控制器的宿主行之前。
 
 ## 链接
 
