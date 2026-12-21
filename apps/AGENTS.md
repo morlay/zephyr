@@ -55,5 +55,5 @@ PKG=dsh-session-mode-profile; VER=${ZEPHYR_VERSION:-0.2.4}; curl -s -o /tmp/p.tg
 
 ## 记录
 
-层记录在[本层记录树](./.agents/)：[装配层的边界原文](./.agents/designs/20261113-装配层.md)、[整装测试的判据分层](./.agents/designs/20261113-整装测试的判据分层.md)（判据落在哪一层）、[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)与[本层术语表](./.agents/GLOSSARY.md)（部署值 / 宿主装配面 / 补洞行 / 测试门禁 / 组装验证 / 判据下沉的定义处）；层根不放包级记录。
+层记录在[本层记录树](./.agents/)：[装配层的边界原文](./.agents/designs/20261113-装配层.md)、[整装测试的判据分层](./.agents/designs/20261113-整装测试的判据分层.md)（判据落在哪一层）、[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)与[本层术语表](./.agents/GLOSSARY.md)（部署值 / 宿主装配面 / 补洞行 / 测试门禁 / 组装验证 / 判据下沉的定义处）；层根不放包级记录。设计目录见[本层设计目录](./.agents/CONTENTS.md)。
 门面与用法：[示例工作区的门面](./zephyr-custom/README.md) · [容器部署壳的门面](./dsh/README.md)。记录格式与 home 见[仓库根规则](../AGENTS.md)。
