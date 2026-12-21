@@ -12,9 +12,8 @@ devkit 包自己的术语：判据、生成物与构建期清单写回；供各�
 规则实现在 `audit/rules.ts` 与 `audit/package-audit.ts`。
 
 **全仓判据**：
-扫仓库根的跨包判据（文档、部署值、SQL 转义、目录名、repository、夹具、端点与面、remote 读挂、生成物与源一致）——
-逐包扫描看不到别的包的 md / 目录名 / 夹具，所以挂在根上；清单在 `audit/global-checks.ts`，
-见[审计判据](./standards/AUDIT_RULES.md)的「全仓」一节。
+扫仓库根的跨包判据——逐包扫描看不到别的包的 md / 目录名 / 夹具，所以挂在根上；
+清单只住[审计判据](./standards/AUDIT_RULES.md)的「全仓」一节（这里不列），实现在 `audit/global-checks.ts`。
 
 ### 装配
 
@@ -25,4 +24,4 @@ devkit 包自己的术语：判据、生成物与构建期清单写回；供各�
 **审计内核**：
 把逐包判据（`auditPackage`）→ 根上汇总（`summarizeAudit`）→ 全仓判据在进程内编排起来的那一层
 （`audit/kernel.ts`）：报告骨架与退出码在 `audit/report.ts`，脚本入口只做参数翻译；
-见[构建与审计](./designs/20261118-构建与审计.md)的决定 6。
+见[构建与审计](./designs/20261118-构建与审计.md)的「设计与边界」决定 6。

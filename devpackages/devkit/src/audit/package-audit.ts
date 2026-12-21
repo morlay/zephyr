@@ -37,6 +37,7 @@ import { dshEngineRange } from "../build/package-exports.ts";
 import { jsonRecordOf, propertyOf, recordOrEmpty, stringOf, stringRecordOf } from "../shape.ts";
 import { manifestFacadeOf, missingPublishedExports } from "../workspace/manifest.ts";
 import { remoteFactsOf } from "./remote-claims.ts";
+import { clientHalfProblemsOf } from "./client-half.ts";
 
 /** AST 节点（ESTree 形态）。 */
 interface AstNode {
@@ -1245,6 +1246,12 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   // 8) `publishConfig.exports` 的键集合必须覆盖顶层 `exports` 的每个键（它是**整体替换**）：
   //    漏一个键 = 发布包少一个面。清单由 `devkit build` 写回，但手写态/构建没跑过时会出现这种漏。
   const publishExportGaps = missingPublishedExports(manifestFacade).map((key) => `缺 ${key}`);
+
+  // 10) client 半的三条判据：`dsh.client` 与 `src/dsh-bundle.client.ts` 成对、不声明转译器注入的运行时、
+  //     `dsh.client.external` 只信显式声明。规则家 `./client-half.ts`，规范见 `CLIENT_BUILD.md`。
+  for (const problem of await clientHalfProblemsOf({ cwd, manifest, name: manifestFacade.name })) {
+    report("client 半：" + problem);
+  }
 
   // 9) **「注释里的措辞有没有过期」不做成判据**：试过「已废弃 / 已删除 / 被 X 取代」，3 处命中全是
   //     「原因果说明」（「旧 zephyr 的行作用域在新模型里已删除」正是在解释现在为什么这么写）。

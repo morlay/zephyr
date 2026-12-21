@@ -2,7 +2,7 @@
 //
 // 为什么要有这份 spec：`renderIndex` 与 `hasInternalIndex` 是「谁进 `index.ts`」的唯一判据。
 // 它一旦退回「扫旧 `index.ts` 把 `export * from "./x.ts"` 捞回来」，散落的手写物就有了第二个家 ——
-// 那正是端点面丢过一整段转出的原因（见 `devpackages/contract-generator/.agents/debts/`）。
+// 那正是端点面丢过一整段转出的原因（判据见 `devpackages/contract-generator/.agents/standards/GENERATOR_JUDGMENTS.md` 的「面级转出只有一个 home」）。
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

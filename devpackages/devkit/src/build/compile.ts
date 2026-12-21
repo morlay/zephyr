@@ -8,6 +8,10 @@ import { dtsRootOf, emitDts, ensureWorkspaceDts, repoRootOf } from "@local/dts-p
 import { bundleClientFactory } from "./cordis-client.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
 import { cssInlinePlugins } from "./css.ts";
+import { INJECTED_RUNTIME } from "./client-modules.ts";
+
+// 转译器注入的 helper 名单住在 `./client-modules.ts`（与 client 模块表规则同一份常量）；这里转出去。
+export { INJECTED_RUNTIME };
 
 // 上游包的**源码子路径**（`@deepseek-ai/xxx/src/y.ts`）：npm 上这些包只发 `lib/*.js`，
 // `./src/*` 出口是 TS 源码——运行期（Node 不允许 strip node_modules 下的 .ts）加载不了。
@@ -98,16 +102,6 @@ export function isLocalPackage(id: string): boolean {
 export function isInlinedPackage(id: string, inline: readonly string[] | undefined): boolean {
   return inline?.some((name) => id === name || id.startsWith(`${name}/`)) ?? false;
 }
-
-/**
- * 转译器**注入**进来的运行时 helper 包：rolldown 的 oxc 把 legacy 装饰器降级成
- * `@oxc-project/runtime/helpers/decorate` 这条 import，源码里一个字都没有。
- *
- * 它不是源码的依赖，所以发布包**不该**声明它——声明一份就得跟着 rolldown 的 oxc 版本线走，
- * 装到严格 `node_modules` 里还解析不到（我们的包一个都没装它）。这里排除在外置之外：
- * rolldown 把 helper 的内联源直接写进产物（产物里只剩一行 `function __decorate(…)`）。
- */
-export const INJECTED_RUNTIME: readonly string[] = ["@oxc-project/runtime"];
 
 /**
  * 推导入口：普通包从 `package.json` 的 `exports` 读（通配出口与没有产物形态的面——样式、资产——

@@ -1,4 +1,4 @@
-// 清单覆盖判据（设计验收判据 2）：`publishConfig.exports` 覆盖顶层 `exports` 每个键、目标文件真的在。
+// 清单覆盖判据（设计《npm 发布线》的「验收与验证」2）：`publishConfig.exports` 覆盖顶层 `exports` 每个键、目标文件真的在。
 // 两个调用方（`just publish-npm` 的守门与 `just verify-release` 的判据 2）共用这一份实现；
 // 清单面从 `workspace/manifest.ts` 读（审计的缺键判据与这里同源）。
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";

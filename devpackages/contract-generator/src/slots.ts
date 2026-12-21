@@ -8,7 +8,7 @@
 // 一部分声明在包里却没从 `/client` 转出（`SidebarPanelTrailingOwnerProps` 只在 `contract/slots.ts`）——
 // 写死 `<上游>/client` 就是 TS2305/TS2724。
 //
-// 判据照生成器的七条判断模型：**判声明不判出现**——只认 AST 里的声明语法，不扫字符串。
+// 判据照生成器的判断模型（`GENERATOR_JUDGMENTS.md`）：**判声明不判出现**——只认 AST 里的声明语法，不扫字符串。
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, normalize, posix, relative as relativePathOf } from "node:path";
 import { isRecord, parseSync as parseSource, type Node } from "./oxc.ts";
@@ -525,7 +525,7 @@ function objectKeysOf(
  *
  * `children` 只认对象字面量与可解析的常量引用（`inputBarChildren` 那种 `const` + spread）；
  * 解析不出就抛错——静默跳过会让父位置的子表少一格。`registerFactory` 的 `children` 不读：
- * Factory 不产位置定义（设计《slot 定义从上游投影》第七节）。
+ * Factory 不产位置定义（设计《slot 定义从上游投影》的「风险、已知限制与未决问题」）。
  * @param files - 该包 `src` 下的全部 TS 源文件。
  * @returns 父位置键 → 子位置键（排序去重）。
  */

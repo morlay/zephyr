@@ -8,7 +8,7 @@
 上游同步执行器住技能目录（[`.agents/skills/zephyr-upstream-sync/`](../.agents/skills/zephyr-upstream-sync/SKILL.md)），不在这里。
 
 四个包：[`devkit`](./devkit/README.md)（构建、判据、文档生成、发布线子命令）· [`contract-generator`](./contract-generator/README.md)（契约面与端点面）·
-[`typert-generator`](./typert-generator/README.md)（typert 产物）· `dts-prepare`（声明树与进程锁，只有实现，不立 README 与记录树）。
+[`typert-generator`](./typert-generator/README.md)（typert 产物）· `dts-prepare`（声明树与进程锁，没有用户面：不立 README，只有设计记录）。
 
 ## 三条红线
 
@@ -41,7 +41,8 @@ rg -n '^import .*from "@deepseek-ai/' devpackages -g '*.ts' | grep -v __tests__ 
 ## 记录
 
 层记录在 [`./.agents/designs/`](./.agents/designs/) · [`./.agents/adrs/`](./.agents/adrs/)：[工具链层的边界原文](./.agents/designs/20261113-工具链层.md)（各包拥有什么、判据名归谁、与上游只读副本的关系）。
-包级：[`devkit/.agents/`](./devkit/.agents/)（设计[构建与审计](./devkit/.agents/designs/20261118-构建与审计.md)、ADR、规范 `AUDIT_RULES.md` / `HOW_TO_VERIFY.md` / `TYPE_GATE.md`（类型门与两套检查器的覆盖差：类型门就是 `just lint`）、术语表 `GLOSSARY.md`）·
-[`typert-generator/.agents/`](./typert-generator/.agents/)（设计[AST 合成 typert 产物](./typert-generator/.agents/designs/20261016-AST合成typert产物.md) 与规范）·
-[`contract-generator/.agents/`](./contract-generator/.agents/)（设计[上游产物生成 endpoint](./contract-generator/.agents/designs/20261204-endpoint从上游产物生成.md)与规范）。
+包级：[`devkit/.agents/`](./devkit/.agents/)（设计[构建与审计](./devkit/.agents/designs/20261118-构建与审计.md)、ADR、规范 `AUDIT_RULES.md` / `HOW_TO_VERIFY.md` / `TYPE_GATE.md`（类型门与两套检查器的覆盖差：类型门就是 `just lint`）/ `CLIENT_BUILD.md`（client 半的构建规则）、术语表 `GLOSSARY.md`）·
+[`typert-generator/.agents/`](./typert-generator/.agents/)（设计[用 AST 合成 typert 产物](./typert-generator/.agents/designs/20261016-AST合成typert产物.md)、ADR、规范）·
+[`contract-generator/.agents/`](./contract-generator/.agents/)（设计[契约投影与关面](./contract-generator/.agents/designs/20261210-契约投影与关面.md)、ADR、规范 `CONTRACT_SHAPES.md` / `CONTRACT_MIGRATION.md` / `GENERATOR_JUDGMENTS.md`）·
+[`dts-prepare/.agents/`](./dts-prepare/.agents/)（设计[声明树与进程锁](./dts-prepare/.agents/designs/20261221-声明树与进程锁.md)）。
 记录格式与 home 规则见[仓库根规则](../AGENTS.md)，这里不重复。

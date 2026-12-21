@@ -3,7 +3,7 @@
 import { spawn } from "node:child_process";
 import { manifestFacadeOf, workspacePackages } from "../workspace/packages.ts";
 
-/** 独立版本线的包：不跟随家族版本（设计「npm 发布线」决定 8）。 */
+/** 独立版本线的包：不跟随家族版本（设计《npm 发布线》的「设计与边界」决定 8）。 */
 export const INDEPENDENT_VERSION_PACKAGE = "@morlay/dsh-oxc-node";
 
 /** 精确版本（`X.Y.Z` 加可选预发布）：只有它才能判「已经是目标版本」。 */

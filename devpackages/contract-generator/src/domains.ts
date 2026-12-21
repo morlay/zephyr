@@ -364,7 +364,7 @@ export const DOMAINS: readonly DomainEntry[] = [
   // @morlay/zephyr-app —— 18 个上游包
   { upstream: "@deepseek-ai/dsh-api-gateway", owner: "@morlay/zephyr-app" },
   // **两侧都要契约**：client 侧 `ClientRemoteAccess` 不是「我们不做这个面」，而是「我们用自定义实现替代了它」——
-  // 那正是「生成器定义契约、自定义实现对齐契约」的场景（见 `.agents/designs/20261210-生成器定义契约自定义实现对齐契约.md`）。
+  // 那正是「生成器定义契约、自定义实现对齐契约」的场景（见 `.agents/adrs/20261221-契约由生成器定义.md`）。
   // 恒放行的 `RemoteAccessDefault` 该 `extends` 这份契约，而不是另立一个手写面。
   { upstream: "@deepseek-ai/dsh-api-remote-access", owner: "@morlay/zephyr-app" },
   { upstream: "@deepseek-ai/dsh-api-remotes", owner: "@morlay/zephyr-app" },

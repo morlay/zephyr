@@ -1,4 +1,4 @@
-// 清单覆盖判据（设计「验收判据」第 2 条）：发布包的 `publishConfig.exports` 覆盖顶层 `exports` 每个键，
+// 清单覆盖判据（设计《npm 发布线》的「验收与验证」2）：发布包的 `publishConfig.exports` 覆盖顶层 `exports` 每个键，
 // 且每个出口目标文件都存在。两个调用方共用这一份：`just publish-npm`（发之前守门）与
 // `just verify-release`（验收报告），两处的口径不能各自漂移。
 // 「缺哪些键」读清单面的 {@link missingPublishedExports}（审计的同一条实现）；这里只加「目标文件存在」。

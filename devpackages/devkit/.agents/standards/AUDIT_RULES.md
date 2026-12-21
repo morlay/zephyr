@@ -25,6 +25,7 @@
 15. **契约面不许手写投影**：扫 `zephyr` 组的 `src/{contract,endpoint}/**` 里非生成物、非空体的契约类；违规是缺 `契约归属：本仓自造` / `契约归属：待生成` 标记的手写投影，或写了「本仓自造」却仍挂覆盖守卫（`AssertCoveredStrict` / `AssertWireFace`）。`zephyr` 组之外不判（能力层面上只有生成物；剩下 6 份手写契约在扩展层 `packages/agent-ex`，是本仓自造契约、不是投影）。
 16. **依赖声明（E）**：扫包清单四份依赖；违规是版本不走 `workspace:` / `catalog:`，或在 `devDependencies` 重复根 `devDependencies` 与本包 `peerDependencies`（`rules.ts` 的 `dependencyDeclarationViolationsOf`）。
 17. **`engines.dsh` 与 `mise.toml` 同源**：扫非 `private` 包的清单；违规是 `engines.dsh` 不是 `>= <DEEPSEEK_HARNESS_VERSION> < 下一 patch 线`（与 `devkit build` 的 `dshEngineRange` 同一份公式；`@morlay/dsh-oxc-node` 走独立版本线，例外）。
+18. **client 半**：扫每包清单的 `dsh.client` / `dsh.client.external` 与 `src/dsh-bundle.client.ts`（`.tsx` 也认）；违规是 `dsh.client` 与那份固定文件不成对、依赖区段里声明了 `@oxc-project/runtime`（`@morlay/dsh-oxc-node` 例外）、或 `external` 里有通配 / 非字符串 / baseline 已有的键 / 命中 `INLINE_SAFE` 的契约层包（规则原文见[client 半的构建规则](./CLIENT_BUILD.md)）。
 
 ## 全仓
 
@@ -66,5 +67,5 @@
 - 生成物：`docs/glossary-map.ts`（定义权地图的生成与与源一致判据）；文档判据里生成物的豁免在 `audit/docs-links.ts`。
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
-- 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）。
+- 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）；client 半的规则在 `client-half.ts`（名单——baseline / 契约层 / 注入运行时——在 `build/client-modules.ts`，打包与判据同源）。
 - 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。
