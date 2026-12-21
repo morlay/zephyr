@@ -4,7 +4,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 //
 // 前缀的事件行不再复制进子会话（`t_session_events` 只有切点之后的行），读路径按这条行把
 // 父段拼回自己的段前面；多级 fork 沿链展开。见
-// `.agents/designs/20261209-会话日志、派生与继承.md` 的「读取」与「边界」。
+// `.agents/designs/20261209-会话日志、派生与继承.md` 的「行为与边界」9（读）与「接口与契约」4。
 export const sessionInheritance = defineTable({
   name: "t_session_inheritance",
   columns: {

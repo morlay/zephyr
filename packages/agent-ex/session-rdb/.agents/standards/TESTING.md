@@ -57,7 +57,7 @@ find packages/agent-ex/session-rdb/src -name '*.spec.*' | sort
 
 ## 未覆盖（有明确原因）
 
-- PG 的其余方言差异（连接与库身份、聚合 int8、JSON 提取、本地日、事务串行、自定义 schema）：归 `packages/zephyr/zephyr-rdb` 的用例，本包只覆盖会话、搜索、迁移、附件那几条（[完整库设计](../../../../zephyr/zephyr-rdb/.agents/designs/20261120-完整库设计.md)第八节）。
+- PG 的其余方言差异（连接与库身份、聚合 int8、JSON 提取、本地日、事务串行、自定义 schema）：归 `packages/zephyr/zephyr-rdb` 的用例，本包只覆盖会话、搜索、迁移、附件那几条（[完整库设计](../../../../zephyr/zephyr-rdb/.agents/designs/20261120-完整库设计.md) 的「验收与验证」）。
 - 真实模型用量数值：测试日志里没有 usage 行，`usage` 用例只验形状与范围语义。
 - 跨世代逐版迁移：本包没有可造的旧世代数据。
 - 内核级隔离：本包不碰沙箱，Seatbelt / bwrap 的真机行为归 `configurable-sandbox` 的规范。

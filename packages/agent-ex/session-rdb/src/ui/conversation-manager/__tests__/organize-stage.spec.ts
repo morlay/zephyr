@@ -1,6 +1,6 @@
 // 整理阶段的文案映射：宿主报什么阶段，页面就渲染什么（阶段码 → 字典键 → 一句话）。
 //
-// 判据来自 `.agents/designs/20261209-失败面、并发与维护.md` 的「整理是异步作业」：
+// 判据来自 `.agents/designs/20261209-失败面、并发与维护.md` 的「接口与契约」1-2 与「行为与边界」5-6：
 // 页面轮询到 stage 就显示「正在整理：X · 已用 Ns」。这条映射是页面唯一的一处（`organize-stage.ts`），
 // 所以它在 node 侧直接测（页面模块带 React 与 css，跑不起来）。
 import { describe, expect, test } from "@morlay/session-rdb/testing";

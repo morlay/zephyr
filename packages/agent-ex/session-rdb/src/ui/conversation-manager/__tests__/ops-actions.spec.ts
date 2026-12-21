@@ -1,6 +1,6 @@
 // 运维动作区的入口判据（o5 + 压缩）：banner 什么时候出现、压缩按钮什么时候可用。
 //
-// 判据来自 `.agents/designs/20261123-对话管理页.md` 的「运维动作区」：
+// 判据来自 `.agents/designs/20261123-对话管理页.md` 的「接口与契约」2 与「行为与边界」4-5：
 // banner 只在「有历史会话没建索引」时出现；压缩按钮只在服务端说「值得压缩」时可用并显示可回收量。
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { opsActionsOf } from "../ops-actions.ts";

@@ -1,6 +1,6 @@
 // 切点 / 重放范围 / 闭合的判据：手写日志进，手写的字面量出（期望值不从被测代码推）。
 //
-// 三种切点形态（设计「切点」一节）、排除法的重放范围、闭合的构造、压缩事务的重编号各占一条用例；
+// 四种切点形态（`.agents/designs/20261210-编辑动作的切点与重放.md` 的「行为与边界」1）、排除法的重放范围、闭合的构造、压缩事务的重编号各占一条用例；
 // 每一处改回旧姿态都会让这里红（规格的「变异判据」）。
 import type { SessionEvent } from "@morlay/dsh-session/contract";
 import { assistantMessage, eventOf, headerEvent, userMessage } from "@morlay/dsh-session/testing";

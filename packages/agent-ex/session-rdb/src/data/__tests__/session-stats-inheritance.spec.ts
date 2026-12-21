@@ -1,6 +1,6 @@
 // 派生统计的口径：**会话级汇总含继承前缀**，而全局总量按事件聚合、不因 fork 翻倍。
 //
-// 判据（设计「派生数据」）：`t_session_usage` / `t_session_counts` 只由 `rebuild(id)` 写，口径 = 本会话视图；
+// 判据（`.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」3）：`t_session_usage` / `t_session_counts` 只由 `rebuild(id)` 写，口径 = 本会话视图；
 // `usageReport` 的总量与按天桶来自 `t_event_usage`（一条事件一行）。
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";

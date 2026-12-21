@@ -22,4 +22,4 @@
 1. **bwrap / Landlock / Windows ACL 的真机行为**：本机是 macOS；argv 形状由 `dialects.spec.ts` 断言，「内核真的照它执行」没有证据（参数顺序的假设记在[债 20261214](../debts/20261214-bwrap参数顺序未实测.md)）。
 2. **Seatbelt 真机执行**：没有 `sandbox-exec` 的 e2e 用例（那类探针在嵌套沙箱里会被内核拒绝）；改规则后在未被沙箱包住的 macOS shell 里手工跑一次，结果记在评审说明里。
 3. **本行晚挂载时覆盖既有 agent**：`SandboxRuntimeContexts` 的 `existingAgents` 路径没有真装配用例。
-4. **`rw` 在 Windows 上的额外授权**：官方 ACL 能力有预授权路径，本包只告警不用它。
+4. **`rw` 在 Windows 上的额外授权**：官方 ACL 能力有预授权路径，本包只告警不用它（记在[债：Windows 的 rw 额外授权没有接官方 ACL 预授权](../debts/20261221-Windows的rw额外授权没有接官方ACL预授权.md)）。

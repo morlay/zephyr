@@ -2,7 +2,7 @@
 //
 // 与 `deleteBridgeTail` 的区别是语义而不是动作清单：那边是「丢掉坏尾巴」（真删），这边是「用户撤回了这一段」
 // （标记 + 可恢复）。所以这里**不删附件引用**：软删期间内容必须留着，删了下次整理会把恢复窗口里的图从磁盘删掉。
-// 设计见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「就地截断（rewind）与软删」。
+// 设计见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「行为与边界」2（就地截断与软删）。
 import { E, type Database } from "@morlay/zephyr-rdb";
 import { events, sessionEvents, sessionSegments, sessions } from "../entities/index.ts";
 import { SessionStoreError } from "../errors.ts";

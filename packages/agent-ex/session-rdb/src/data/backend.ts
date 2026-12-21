@@ -95,7 +95,7 @@ export interface Backend {
 
   // 按会话重算两张汇总表（`t_session_usage` / `t_session_counts`）：**这两张表的唯一写入口**。
   // 口径 = 本会话视图（含继承前缀），与读路径同一份段条件；append / fork / 整段重写之后都调它。
-  // 见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「派生数据」。
+  // 见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」3（派生数据）。
   rebuildSessionStats(id: SessionId): Promise<void>;
 
   // 三张派生统计表清空后全量重算（整理数据的一步）；返回涉及的会话数。
@@ -113,7 +113,7 @@ export interface Backend {
   // 重算这些用量行的引用标记（`f_referenced` / `f_subagent`）：会话删除 / 日志重写之后调用，
   // `eventIds` 是被删掉的那批桥接行引用的事件（只有它们的引用可能消失）。
   // fork 与撤回（rewind）都**不**走这里——它们不改变已发生过的消耗（会话级汇总按「含继承前缀」重算，见
-  // `.agents/designs/20261209-会话日志、派生与继承.md` 的「派生数据」与「读面口径」）。
+  // `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」3 与「行为与边界」11）。
   refreshEventUsageFlags(eventIds: readonly string[]): Promise<void>;
 
   // 删掉一个会话的汇总行（会话删除时显式清；库里没有外键，没有任何级联可依赖）。

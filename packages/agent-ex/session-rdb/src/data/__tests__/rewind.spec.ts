@@ -1,6 +1,6 @@
 // 就地截断（rewind）：软删 `[atSeq, head]`、连带修剪子会话、前缀内拒绝、恢复与「已被占用」判据。
 //
-// 设计见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「就地截断（rewind）与软删」。
+// 设计见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「行为与边界」2（就地截断与软删）。
 import { E } from "@morlay/zephyr-rdb";
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";

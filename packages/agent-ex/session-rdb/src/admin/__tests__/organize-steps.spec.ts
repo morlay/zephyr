@@ -1,7 +1,7 @@
 // 整理的分步与阶段日志：每步起止各一条 info，结束那条带耗时与数字；`vacuum: false` 跳过 VACUUM。
 //
 // 为什么要有它：6 GB 库上 VACUUM 是分钟级，用户「以为卡死」正是因为没有阶段可见性。
-// 判据见 `.agents/designs/20261209-失败面、并发与维护.md` 的「整理的可观测与分步」。
+// 判据见 `.agents/designs/20261209-失败面、并发与维护.md` 的「行为与边界」1-4（收敛动作与阶段日志）。
 import { Logger } from "@morlay/zephyr";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { describe, expect, test } from "vitest";

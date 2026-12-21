@@ -32,7 +32,8 @@ interface Runtime {
 // 一份进程：内存状态全新，只有落盘的东西留下——与重启同形。
 //
 // 存储用 JSONL 而不是 rdb，是因为幂等只看会话日志本身：恢复路径（seed + surface 折叠）
-// 两边一样，结论对部署用的 rdb 恢复同样成立（现场日志也已印证，见设计文档"幂等的判据"）。
+// 两边一样，结论对部署用的 rdb 恢复同样成立（幂等判据是文本——比已注入的正文，见
+// `packages/agent-ex/session-mode/.agents/designs/20261217-工具说明分组与语言提醒.md` 的决定 3 与幂等消息原语）。
 async function mountRuntime(root: string): Promise<Runtime> {
   const adapter = new RecordingAdapter();
   // 真 cordis 根 ctx（`App.ctx`）：`bindScopeParent` 这些上游函数才能跑；循环本体由清单装。

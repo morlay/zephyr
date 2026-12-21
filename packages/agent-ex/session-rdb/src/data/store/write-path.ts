@@ -197,7 +197,7 @@ export function createWritePath(deps: WritePathDeps) {
       deps.writeGuard.confirmHead(meta.id, confirmedHead);
       deps.tracker.materialized(meta.id);
       // 会话级汇总**只由 rebuild 写**（口径 = 本会话视图，含继承前缀）：累加看不出前缀，
-      // 与 rebuild 并存就会漂（见 `stats-rebuild.ts` 的文件头与设计「派生数据」）。
+      // 与 rebuild 并存就会漂（见 `stats-rebuild.ts` 的文件头与 `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」3）。
       await this.rebuildSessionStats(meta.id);
       return true;
     },

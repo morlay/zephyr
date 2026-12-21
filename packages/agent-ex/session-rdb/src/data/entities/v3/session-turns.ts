@@ -4,7 +4,7 @@ import { defineTable } from "@morlay/zephyr-rdb";
 //
 // 一行 = 一个回合：`turn/start` 建行（open），`turn/end` 收行（closed）。行只描述区间，
 // 事件仍只有 `t_events` 一份——回合表不存 payload。切点判据见
-// `.agents/designs/20261209-会话日志、派生与继承.md` 的「派生（fork）」。
+// `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」1（fork）。
 export const sessionTurns = defineTable({
   name: "t_session_turns",
   columns: {

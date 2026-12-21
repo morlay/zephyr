@@ -12,7 +12,7 @@ import { onTestFinished } from "vitest";
 import { SessionModeEndpoint } from "../endpoint/session-mode.endpoint.ts";
 import { sessionModeTestProviders } from "./support/session-mode-providers.ts";
 
-// 契约声明的十条路由（method + path + operationId）：设计文档的资源表就是这一张。
+// 契约声明的十条路由（method + path + operationId）：就是 `packages/agent-ex/session-mode/.agents/designs/20261217-会话模式的RESTful-api.md` 接口与契约里的资源表。
 const ROUTES = [
   "GET /modes listModes",
   "POST /modes createMode",

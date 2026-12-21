@@ -145,7 +145,7 @@ describe("管理面", () => {
     expect(report.sessionId).toBe("deletable");
     expect(report.repair).toEqual({ repaired: true, failures: [] });
     // 删除只删会话行：桥接行与事件行都还在（留给整理），所以总览不变。
-    // 这是新语义（见 designs 的「删除：只删会话行，关联表留给整理」）：整理物化 + 收桥接行之后才会降。
+    // 这是新语义（见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」6）：整理物化 + 收桥接行之后才会降。
     expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(100);
   });
 

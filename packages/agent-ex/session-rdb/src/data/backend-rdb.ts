@@ -429,7 +429,7 @@ export class RdbBackend implements Backend {
   // 为什么：子会话的前缀是靠「父的桥接行 + 自己的继承行」读出来的。删父会话时若把这两样一起删，
   // 子会话当场读不出来（而且不可恢复）。所以删除是「即时、不检查子会话」的，关联表留给整理：
   // 整理先物化（把前缀补成子会话自己的桥接行）、再按「没有会话行、也没有继承行引用」收桥接行。
-  // 判据见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「删除：只删会话行，关联表留给整理」。
+  // 判据见 `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」6（删除只删会话行）。
   async #deleteSession(rdb: Database, id: string): Promise<readonly string[]> {
     await deleteTurns(rdb, id);
     await this.#deleteSessionStatsRows(rdb, [id]);

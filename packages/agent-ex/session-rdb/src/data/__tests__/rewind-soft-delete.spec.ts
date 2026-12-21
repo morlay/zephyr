@@ -1,6 +1,6 @@
 // rewind（就地截断）软删的三条判据：唯一约束是三元、继承行带切点事件 id、读路径滤掉墓碑。
 //
-// 设计见 `.agents/adrs/20261210-rewind走就地截断与软删.md` 与「就地截断（rewind）与软删」一节。
+// 设计见 `.agents/adrs/20261210-rewind走就地截断与软删.md` 与 `.agents/designs/20261209-会话日志、派生与继承.md` 的「行为与边界」2。
 import { E } from "@morlay/zephyr-rdb";
 import { SessionId, SessionLogOffset, SessionSeq } from "@morlay/dsh-session/contract";
 import type { SessionEvent } from "@morlay/dsh-session/contract";
