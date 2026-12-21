@@ -14,6 +14,3 @@
 - [失败面、并发与维护](designs/20261209-失败面、并发与维护.md)
 - [结构迁移与版本](designs/20261209-结构迁移与版本.md)
 - [附件引用索引与回收](designs/20261209-附件引用索引与回收.md)
-- [编辑动作的切点与重放](designs/20261210-编辑动作的切点与重放.md)
-- [连带修剪与孤儿回收](designs/20261214-连带修剪与孤儿回收.md)
-- [better-session 的 RESTful API（`@morlay/session-rdb`）](designs/20261217-better-session的RESTful-api.md)
