@@ -21,6 +21,7 @@ services:
       - "${DSH_WEB_PORT:-3000}:3000"
     environment:
       DSH_WEB_PORT: "3000"
+      DSH_WEB_HOST: "${DSH_WEB_HOST:-}"
       NPM_REGISTRY: "${NPM_REGISTRY:-http://host.docker.internal:7677/}"
       ZEPHYR_VERSION: "${ZEPHYR_VERSION:-0.2.4}"
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-test}"

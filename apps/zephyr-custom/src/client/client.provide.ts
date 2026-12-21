@@ -54,7 +54,7 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     ...provideFileUploadUi(),
 
     // 后台任务的浏览器半：数据面（`jobs`，挂 `job` 那组 remote）+ 会话头部的任务列表
-    // （`conversation.session.header.actions` 的 `job-list`）。宿主半 `provideJob()` 已在
+    // （`conversation.session.header.actions` 的 `job-list`）。宿主半 `provideJobServer()` 已在
     // `zephyr.provide.ts` 里（注册表 + `job_list` 一族工具行）；缺这一半时模型能起后台任务，
     // 界面上却看不见、也没法 kill。
     ...provideJobUi(),

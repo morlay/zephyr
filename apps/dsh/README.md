@@ -27,7 +27,7 @@ just dsh logs    # 跟日志
 - **`ZEPHYR_VERSION`** _string_：四个 `@morlay/*` bundle 的版本，镜像按它装包。
 - **`NPM_REGISTRY`** _string_：装包用的 registry；缺省指向宿主机的本地 registry。
 - **`DSH_WEB_PORT`** _number_：Web UI 端口；缺省 3000。
-- **`DSH_WEB_HOST`** _string_：监听地址；缺省取容器第一个非回环 IPv4（上游拒绝 wildcard）。
+- **`DSH_WEB_HOST`** _string_：监听地址；容器入口读它，缺省取容器自己的 IP（上游拒绝 wildcard）。compose 透传宿主侧的 `DSH_WEB_HOST`（不设时为空串，仍回落容器 IP）。
 - **`DEEPSEEK_API_KEY`** _string_：模型凭据。
 
 数据只有会话库挂到宿主机 `apps/dsh/target/.dsh/sessions`（容器里的 `/dsh/sessions`），profile 与 pnpm store 都在镜像里。
