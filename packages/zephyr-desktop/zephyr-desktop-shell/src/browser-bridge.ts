@@ -3,7 +3,7 @@
 // **为什么不是我们自己画地址栏**：上游 `@deepseek-ai/dsh-client-ui-sidebar-browser` 的 client 半已经带
 // 地址栏、导航、历史、持久化、多语言与 tab 注册（`IframeImpl` 与 `ElectronWebViewImpl` 两条实现）。
 // 它的 `apply()` 在 host 侧是空的，唯一要宿主给的就是这份 bridge：批一块 session 分区、转发 guest 的开窗请求。
-// 所以这里**只做它要的那两块**，多写一行就多一套会漂的判据（[ADR](../../.agents/adrs/20261209-桌面浏览器复用上游实现.md)）。
+// 所以这里**只做它要的那两块**，多写一行就多一套会漂的判据（[ADR](../.agents/adrs/20261209-桌面浏览器复用上游实现.md)）。
 //
 // 安全面也在这个文件里收口（`<webview>` 一开，渲染进程就有造 guest 的能力）：
 // - `will-attach-webview`：分区必须是本文件批准过的，webPreferences 强制收紧（无 preload、无 node、sandbox）；

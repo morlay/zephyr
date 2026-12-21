@@ -1,6 +1,6 @@
 # 桌面术语表
 
-一份桌面形态的词，只放定义。壳与插件只读，`userDataDir` 由 bundle 一处算出、显式交给壳，不进 `AppEnv`。用法与取舍见[设计 桌面功能面](./designs/20261114-desktop功能面.md)，包的门面见 [bundle 的 README](../README.md)。
+一份桌面形态的词，只放定义。壳与插件只读，`userDataDir` 由 bundle 一处算出、显式交给壳，不进 `AppEnv`。用法与取舍见[设计 桌面功能面](./designs/20261114-desktop功能面.md)，包的门面见 [bundle 的 README](../zephyr-desktop-bundle/README.md)。
 
 ## 词
 

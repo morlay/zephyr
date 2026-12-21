@@ -5,7 +5,7 @@
 
 两个包：`zephyr-desktop-bundle`（CLI 插件：`desktop dev` / `desktop bundle` 命令与打包）与 `zephyr-desktop-shell`
 （Electron 壳：窗口、菜单、单实例、导航、preload 桥、宿主装配、生命周期）。边界原文见
-[桌面两包与单进程壳](./zephyr-desktop-bundle/.agents/designs/20261110-桌面两包与单进程壳.md) 与
+[桌面两包与单进程壳](.agents/designs/20261110-桌面两包与单进程壳.md) 与
 [桌面壳功能面](./zephyr-desktop-shell/.agents/designs/20261111-桌面壳功能面.md)。
 
 ## 谁负责
@@ -33,4 +33,4 @@
 
 ## 记录
 
-两包各自的 `.agents/`；词表在[术语表](./zephyr-desktop-bundle/.agents/GLOSSARY.md)。格式与 home 见[仓库根规则](../../AGENTS.md)。
+层记录在 [`.agents/`](./.agents/)：设计 [桌面两包与单进程壳](./.agents/designs/20261110-桌面两包与单进程壳.md)、[桌面功能面](./.agents/designs/20261114-desktop功能面.md)，词表在[桌面术语表](./.agents/GLOSSARY.md)。包级记录在各包 `.agents/`（壳的设计与 ADR、bundle 的 ADR）。格式与 home 见[仓库根规则](../../AGENTS.md)。
