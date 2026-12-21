@@ -57,4 +57,4 @@ zephyr desktop bundle --install   # 打完装进系统应用目录
 
 ## 深入
 
-能力边界、`userData` 目录契约与验收口径见[设计 桌面功能面](../.agents/designs/20261114-desktop功能面.md)。
+能力边界见[设计 桌面功能面](../.agents/designs/20261114-desktop功能面.md)；打包链、`userData` 目录契约与验收口径见[打包链与部署值](./.agents/designs/20261221-打包链与部署值.md)。

@@ -29,8 +29,8 @@
 
 1. 两包回归：`pnpm exec vitest run packages/zephyr-desktop`。
 2. 结构与风格：`just audit`（值面 / 部署值读点 / 层方向）与 `just lint`。
-3. 真机（人工门）：`just custom desktop` 起窗口、`just custom bundle` 出 `.app` 并能启动。
+3. 真机（人工门）：`just custom desktop` 起窗口、`just custom bundle` 出 `.app` 并能启动（看什么见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)）。
 
 ## 记录
 
-层记录在 [`.agents/`](./.agents/)：设计 [桌面两包与单进程壳](./.agents/designs/20261110-桌面两包与单进程壳.md)、[桌面功能面](./.agents/designs/20261114-desktop功能面.md)，词表在[桌面术语表](./.agents/GLOSSARY.md)。包级记录在各包 `.agents/`（壳的设计与 ADR、bundle 的 ADR）。格式与 home 见[仓库根规则](../../AGENTS.md)。
+层记录在 [`.agents/`](./.agents/)：设计 [桌面两包与单进程壳](./.agents/designs/20261110-桌面两包与单进程壳.md)、[桌面功能面](./.agents/designs/20261114-desktop功能面.md)，规范[如何验证](./.agents/standards/HOW_TO_VERIFY.md)，债 [`debts/`](./.agents/debts/)，词表在[桌面术语表](./.agents/GLOSSARY.md)。包级记录在各包 `.agents/`（壳的设计与 ADR：桌面壳功能面 / 内嵌浏览器面板 / 开发者模式与主进程 Inspector；bundle 的设计与 ADR：打包链与部署值）。格式与 home 见[仓库根规则](../../AGENTS.md)。
