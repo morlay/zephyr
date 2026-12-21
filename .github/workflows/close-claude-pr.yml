@@ -1,0 +1,110 @@
+name: close-claude-pr
+
+# 有 Claude 痕迹的 PR 直接关闭（用户拍板）：只读 PR 元数据与 commit 元数据，判断后评论 + 关。
+# 用 `pull_request_target` 而不是 `pull_request`：fork 来的 PR 也要拿到可写 token 才能关它；
+# 代价是这个事件跑在 base 仓的上下文里、能拿到 secrets —— 所以**不 checkout PR 代码、不执行 PR 里的任何东西**，
+# 只经 GitHub API 读元数据（作者、标题/正文、commit 列表）。
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+# 按 PR 号分组：同一个 PR 上的旧一次不取消（关一半再补一次会漏评论）；新事件排队等前一次跑完，
+# 幂等由脚本里的「已关闭就退出 + 评论带标记」兜住。
+concurrency:
+  group: close-claude-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 关掉带 Claude 痕迹的 PR
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const number = context.payload.pull_request.number;
+
+            // 幂等之一：事件里的 state 可能是排队前的旧值，先读一次当下的 PR —— 已关闭的直接退出（不重复评论、不重复关）。
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (pr.state === "closed") {
+              core.info(`PR #${number} 已关闭，跳过`);
+              return;
+            }
+
+            const hits = [];
+
+            // ① 作者登录名含 claude（不区分大小写）：涵盖 claude / claude[bot] / claude-code[bot]。
+            // 最便宜、也是最直接的一条，先判。
+            const login = (pr.user && pr.user.login) || "";
+            if (login.toLowerCase().includes("claude")) {
+              hits.push(`① PR 作者登录名含 claude（\`${login}\`）`);
+            }
+
+            // ③ 标题或正文里有 Claude 生成签名（不区分大小写）：正文可为空。
+            // 排在 commit 分页之前：签名命中就不必再拉 commit 列表。
+            const text = `${pr.title || ""}\n${pr.body || ""}`.toLowerCase();
+            const SIGNATURES = ["generated with [claude code]", "co-authored-by: claude", "🤖 generated with"];
+            const signature = SIGNATURES.find((s) => text.includes(s));
+            if (signature !== undefined) {
+              hits.push(`③ PR 标题或正文含 Claude 生成签名（\`${signature}\`）`);
+            }
+
+            // ② 任一 commit 带 Claude 足迹：消息里有行首的 Co-Authored-By: Claude trailer（行首、大小写不敏感），
+            // 或作者 / 提交者邮箱含 noreply@anthropic.com。commit 列表分页拉全 —— 只看第一页会漏掉老提交。
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: number,
+              per_page: 100,
+            });
+            const TRAILER = /^\s*co-authored-by:\s*claude\b/im;
+            const commitHit = commits.find((c) => {
+              const message = (c.commit && c.commit.message) || "";
+              const authorEmail = (((c.commit || {}).author || {}).email || "").toLowerCase();
+              const committerEmail = (((c.commit || {}).committer || {}).email || "").toLowerCase();
+              return (
+                TRAILER.test(message) ||
+                authorEmail.includes("noreply@anthropic.com") ||
+                committerEmail.includes("noreply@anthropic.com")
+              );
+            });
+            if (commitHit !== undefined) {
+              const sha = (commitHit.sha || "").slice(0, 7) || "?";
+              hits.push(`② commit \`${sha}\` 带 Claude 足迹（\`Co-Authored-By: Claude\` 或 \`noreply@anthropic.com\`）`);
+            }
+
+            if (hits.length === 0) {
+              core.info(`PR #${number} 没有 Claude 痕迹`);
+              return;
+            }
+
+            // 幂等之二：评论带一个不可见标记，同一个 PR 里已经有一条就不再发 —— 事件重放或排队重跑都不刷屏。
+            const MARKER = "<!-- close-claude-pr -->";
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number: number,
+              per_page: 100,
+            });
+            const commented = comments.some((c) => (c.body || "").includes(MARKER));
+            if (!commented) {
+              const body = [
+                MARKER,
+                "本 PR 带 Claude 痕迹，按仓库约定直接关闭。命中：",
+                ...hits.map((h) => `- ${h}`),
+                "",
+                "如属误判：去掉对应痕迹后重开 PR（或请维护者手动处理）。",
+              ].join("\n");
+              await github.rest.issues.createComment({ owner, repo, issue_number: number, body });
+            }
+
+            // 关闭 PR：state=closed。全程没有 checkout，pr 里的代码一行都没被跑过。
+            await github.rest.pulls.update({ owner, repo, pull_number: number, state: "closed" });
+            core.info(`PR #${number} 已关闭：${hits.join("；")}`);
