@@ -21,7 +21,7 @@
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `session-window-read/session-window-observation` | 查询面（`session-query` + `api/session-controller`）：给 observation 与 `history` 开**可选**窗口读——`readColdSessionLog` 收范围、`windowLease` 不 prepare / 不进缓存（要投影时改读检查点行，缺行退回全量）、`paginate` 抽出 `paginateRange`、`session/page` 传窗口并在盖不住时显式多查一次；`follow` 的首帧走同一条窗口读（subscribe-before-read 的结构与 `snapshot` + 增量语义不变）；另含惰性 open 与权威地板 | 上游自己给 observation / history 开窗口读口时删 | [`20261201-全量观察契约下的读取与常驻成本`](../../packages/agent-ex/.agents/debts/20261201-全量观察契约下的读取与常驻成本.md) |
+| `session-window-read/session-window-observation` | 查询面（`session-query` + `api/session-controller`）：给 observation 与 `history` 开**可选**窗口读——`readColdSessionLog` 收范围、`windowLease` 不 prepare / 不进缓存（要投影时改读检查点行，缺行退回全量）、`paginate` 抽出 `paginateRange`、`session/page` 传窗口并在盖不住时显式多查一次；`follow` 的首帧走同一条窗口读（subscribe-before-read 的结构与 `snapshot` + 增量语义不变）；另含惰性 open 与权威地板 | 上游自己给 observation / history 开窗口读口时删 | [`20261201-全量观察契约下的读取与常驻成本`](../.agents/debts/20261201-全量观察契约下的读取与常驻成本.md) |
 | ~~`session-window-read/session-base-seq`~~（**0.2.3-alpha.4 起已摘，文件不在仓里**） | 原本给能力层加可选 `baseSeq`：`Session.create` / `fromRestore` / `sessions.prepare` / `validateSessionLog` 透传，`seq` / `eventAt` / `snapshotEvents` 按绝对 seq 起算，`baseSeq > 0` 时区间完全在窗口之前的 replace 折成 append。**失效原因**：alpha.4 把日志数组从 `Session` 挪进了 `ReadonlyArraySessionData`（`core/session-data/src/data-array.ts`，全部按「事件从 seq 0 起」写），而 `SurfaceManager` 的 `baseSeq` 上游已自己做了（`core/session-store/src/surface.ts`）——补丁里最大那块反而不用移植 | 按关联债把 `baseSeq` 重做到数据面后重新登记；上游自己给 `prepare` / `SessionData` 开范围时彻底销账 | 同 `session-window-observation` |
 
 ## `session-payload-memory/` —— 会话 payload 的字符串 / 内存表示
@@ -150,7 +150,7 @@ transition 必须变，固有成本，不改行为）；`--dsh-composer-height` 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
 | ~~`web-host-seams/remove-browser-auth`~~（**0.3.0-alpha.1 起已销账，文件不在仓里**） | 原本让 `browser-auth.ts` 的 `isAuthenticated` 恒真（页面与资源都由本仓自研 web 层提供，这层 cookie 校验只剩阻碍）。**失效原因**：上游把认证面重写成 `authenticateBrowser` / `verifiedBrowser` / `authenticateApi`（带 ledger 准入线），`isAuthenticated` 已不存在；而 `@deepseek-ai/dsh-host-authentication-token` 本来就在本部署的 `exclude` 里（不做账号体系），装配面也没有它 | 本部署要挂这条认证面时按当时接口重做 | —（本仓自研替代，非债） |
-| `web-host-seams/tools-registrations-read` | 宿主面（`core/tools`）：`ToolsService.registrations` 去掉 `private`（形状本来就是 `Pick<ToolRegistry, 'get' \| 'getAll'>`），本仓另立 `tool-registrations.contract.ts` 桥接；不恢复任何已删 API、不改行为 | 上游自己开公开读口（`registrations` 不再是 `private`）时删 | [`20261203-等上游公开注册项读口`](../../packages/agent/.agents/debts/20261203-等上游公开注册项读口.md) |
+| `web-host-seams/tools-registrations-read` | 宿主面（`core/tools`）：`ToolsService.registrations` 去掉 `private`（形状本来就是 `Pick<ToolRegistry, 'get' \| 'getAll'>`），本仓另立 `tool-registrations.contract.ts` 桥接；不恢复任何已删 API、不改行为 | 上游自己开公开读口（`registrations` 不再是 `private`）时删 | [`20261203-等上游公开注册项读口`](../.agents/debts/20261203-等上游公开注册项读口.md) |
 
 ## `module-exports/` —— 跨联邦 / 类型导出的形状
 
@@ -166,7 +166,7 @@ transition 必须变，固有成本，不改行为）；`--dsh-composer-height` 
 
 | 补丁 | 做什么 | 销账条件 | 关联债 |
 | --- | --- | --- | --- |
-| `diagnostics/agent-disposed-stack` | 上游 `agent/disposed` 的 `emitDisposed` 把监听器异常收成一句 message、栈因此丢失；本补丁只把栈附到原来那两行 warn 后面，**不改控制流** | 定位到具体监听器并修好后删 | —（取证用；销账条件即定位到监听器） |
+| `diagnostics/agent-disposed-stack` | 上游 `agent/disposed` 的 `emitDisposed` 把监听器异常收成一句 message、栈因此丢失；本补丁只把栈附到原来那两行 warn 后面，**不改控制流** | 定位到具体监听器并修好后删 | 取证用，销账条件即定位到监听器；对应的上游问题见 [`20261119-上游 file-reference 的 prompt 清理假定 fiber.dispose 返回 Promise`](../.agents/debts/20261119-上游file-reference的prompt清理假定fiber.dispose返回Promise.md) |
 
 ## 分组规则
 

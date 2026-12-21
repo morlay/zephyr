@@ -33,7 +33,7 @@ export const patch: Step[] = [
   // 就是上游各 profile 的**默认装配**——`base` 是 `web` / `headless` / `sdk` / `acp` 共享的第一层
   // （model adapters、tools、persistence、sandbox / approval policy、settings、credentials、telemetry）。
   // `devkit audit` 的上游装配差集拿它当基准，回答「上游装了、我们漏了哪些行」；没有它，基准只剩
-  // `experimental` 那些次要 bundle，主战场缺席（`docs/architecture.md:23` 是这段事实的出处）。
+  // `experimental` 那些次要 bundle，主战场缺席（`vendor/deepseek-harness/docs/architecture.md:23` 是这段事实的出处）。
   //
   // 只留这一份 yml 的代价是零：它不是 workspace 成员（没有 `package.json`）、不参与 typert 生成与
   // `tsc` 全树扫描；删掉的东西正是会拖 install / 生成 / 扫描的那些（清单、源码、测试、locale、presets）。
@@ -327,7 +327,7 @@ export const patch: Step[] = [
   // `ReadonlyArraySessionData`（`packages/core/session-data/src/data-array.ts`），`seq` / `eventAt` /
   // `snapshotEvents` 全假定事件从 seq 0 起；而 `SurfaceManager` 的 `baseSeq` 上游已经自己做出来了
   // （`packages/core/session-store/src/surface.ts`），补丁里最大那块反而不必移植。
-  // 重做落点、原补丁的语义与消费方依赖写在 `packages/agent-ex/.agents/debts/20261201-全量观察契约下的读取与常驻成本.md`。
+  // 重做落点、原补丁的语义与消费方依赖写在 `vendor/.agents/debts/20261201-全量观察契约下的读取与常驻成本.md`。
   // 恢复条件：按那份债把 `baseSeq` 移植到数据面（`checkSessionLog` 结果带起点 + data-array 索引平移 +
   // `SessionStore.prepare` 透传），再登记回本清单。
   {

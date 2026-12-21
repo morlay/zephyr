@@ -71,7 +71,7 @@ just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 
 要用上游的**内部**实现文件时，先看它有没有**源码出口**：`@deepseek-ai/<包>/src/*` 在多数上游包的 `exports` 里
 （`ui-chat` / `ui-conversation` 都有），直接 import 即可——纯函数、hook 都走得通，跨包 `.module.css` 也过得了构建（实测）。
-**「上游没 export 那个符号」不等于「只能复制」**（见项目「怎么测」规范的「弱证据不能替代强判据」）。
+**「上游没 export 那个符号」不等于「只能复制」**（见项目「怎么验证」规范的「弱证据不算判据」）。
 
 真要复制时：
 
@@ -86,7 +86,7 @@ just vendor vendor-check  # CI：只比对 vendored 快照与上游，不写
 2. 记旧 HEAD（`git -C <dir> log -1`）；升级后 `git diff` / `git log` 对比。
 3. **残留由 `sync` 清掉**（`git clean -fdx`）：`reset --hard` 不碰未跟踪与被忽略的东西——上一版的 `lib/typert.*.ts`、上游已删 / 挪走的包目录、`node_modules` 会留在盘上被解析到（双副本类型错误），或让用例读到旧产物假绿。清完与干净 clone 同态，装依赖由 `just prepare` 的 `just dep` 补。
 4. 按序跑 `sync → patch → vendor → prebuild`；步骤失效即信号，逐条评估删除 / 更新 / 保留。
-5. **先重建声明树，再生成契约面**：`just dts` 排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
+5. **先重建声明树，再生成契约面**：`just dts` 排在 `prebuild` 之前（`target/dts` 缺新包时 typert 生成会在引用解析处抛错）；契约面与 endpoint 面用 `@local/contract-generator` 的 CLI 全量重生成（命令见该包 README）——它**不在** `just build` 里，漏跑就按上一版声明**静默**投影。
 6. **重跑生成物与 lockfile**：上游包与主题一变就漂移，门禁只在重跑后才可信。
 7. 门禁：按项目证据矩阵跑测试 / lint / 构建。
 8. **适配评估（必做）**：对照扩展面逐面核对变化；结论落成规范、决策或债。一次性的实施登记（这次同步改了哪些文件、跑出什么证据）写进临时产物目录，**不立设计**。

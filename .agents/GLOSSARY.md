@@ -1,13 +1,13 @@
 # 发布线（仓库级）
 
-`packages/**` 的发布词汇；`devpackages/**` 与 `apps/**` 不发布，不在这个上下文里。定义权与边界见[定义权地图](./GLOSSARY-MAP.md)。
+`packages/**` 的发布词汇；`devpackages/**` 与 `apps/**` 不发布，不在这个上下文里。各包按 `private` 与清单分档理解，不另造说法；通道与验收见设计 npm 发布线。定义权与边界见[定义权地图](./GLOSSARY-MAP.md)。
 
 ## 术语
 
 ### 发布
 
 **发布集合**：
-`packages/**` 里参与发布的包（除 `apps/**`）；`private: false` 是它在清单上的表现，`devpackages/**` 不在集合内。
+`packages/**` 里参与发布的包（除 `apps/**`）；`private` 不是 `true`（写 `false` 或省略）是它在清单上的表现，`devpackages/**` 不在集合内。
 
 _避免使用_：发布清单、白名单
 

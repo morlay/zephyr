@@ -2,7 +2,7 @@
 
 本机起一个私有 npm registry（`verdaccio/verdaccio:7.1.2`，宿主机 `127.0.0.1:7677`），用来演练发布：
 `just publish-npm` 的**默认地址就是它**，真 npmjs 必须显式 `--registry https://registry.npmjs.org/`
-（见 [如何验证](../../.agents/standards/HOW_TO_VERIFY.md) 的「交付与发布」）。
+（见 [如何验证](../../.agents/standards/HOW_TO_VERIFY.md) 的「失败、发布与破坏性命令」）。
 
 ```sh
 docker compose -f tool/npr/compose.yml up -d       # 起（等健康检查转 healthy）

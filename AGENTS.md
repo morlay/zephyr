@@ -7,11 +7,11 @@
 ## 必读
 
 - 命令与版本：[命令入口](./justfile)（`just --list`）· [版本与工具链](./mise.toml)
-- 记录树的布局与命名：[记录树布局](./.agents/README.md)
+- 记录与文档（布局、类型与职责、格式、整理流程）：[记录与文档格式](./.agents/standards/RECORD_FORMAT.md)
 - 术语与上下文边界：[定义权地图](./.agents/GLOSSARY-MAP.md)
 - 规范（如何写 / 如何验证）：本层 `.agents/standards/`
 - 设计、决策与债：本层 `.agents/{designs,adrs,debts}/`
-- 流程与技能：`.agents/skills/`（设计 / 实现 / 审查随任务自动加载；沉淀 `zephyr-retro` 与上游同步 `zephyr-upstream-sync` 要点名调用）
+- 流程与技能：`.agents/skills/`（设计 / 实现 / 审查 / 文档随任务自动加载；沉淀 `zephyr-retro` 与上游同步 `zephyr-upstream-sync` 要点名调用）
 - 带队友干活：[派活与交接的判据](./TEAMMATES.md)
 
 ## 域与 owner
@@ -40,18 +40,19 @@
 
 - 上游 `@deepseek-ai/*` **不可修改**：`vendor/**` 只读，要改行为就包一层（[上游同步技能](./.agents/skills/zephyr-upstream-sync/SKILL.md)）。
 - 发布只能由 `just publish`（CI 发 GitHub Packages）或 `just publish-npm`（本地 / npmjs）发起，**不许自己拼 `pnpm publish`**。
-  通道、地址、覆盖重发、dist-tag、bump 前确认 —— 全在[交付与发布](./.agents/standards/HOW_TO_VERIFY.md#交付与发布)。
+  通道、地址、覆盖重发、dist-tag、bump 前确认 —— 全在[交付与发布](./.agents/standards/HOW_TO_VERIFY.md)。
 
 ## 记录与 home
 
 一个事实只有一个 home：写之前先找它现在在哪，**找到就改那一份**，找不到才新建；别处要用就链接过去。
 
-| 你要写的事实                   | home                                                                                         |
-| ------------------------------ | -------------------------------------------------------------------------------------------- |
-| 词是什么意思                   | 它被定义的那个包或层 `.agents/GLOSSARY.md`；定义权见 [定义权地图](./.agents/GLOSSARY-MAP.md) |
-| 代码与包怎么写 / 怎么验证      | 改动所属层的 `.agents/standards/`                                                            |
-| 设计与取舍（跨包跨层或改边界） | 改动所属层的 `.agents/designs/`                                                              |
-| 难逆的决策与理由               | 同层 `.agents/adrs/`                                                                         |
-| 等上游 / 等外部的债            | 同层 `.agents/debts/`（自家代码能改就改 —— [判据](./.agents/standards/RECORD_FORMAT.md)）    |
-| 包 / 应用的门面与用法          | 该包的 `README.md`                                                                           |
-| 规格、票据、实施笔记           | 临时产物目录（`.scratch/`，不进仓库）                                                        |
+| 你要写的事实                                        | home                                                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 词是什么意思                                        | 它被定义的那个包或层 `.agents/GLOSSARY.md`；定义权见 [定义权地图](./.agents/GLOSSARY-MAP.md)                                                |
+| 代码与包怎么写 / 怎么验证                           | 改动所属层的 `.agents/standards/`                                                                                                           |
+| 设计与取舍（跨包跨层或改边界）                      | 改动所属层的 `.agents/designs/`                                                                                                             |
+| 难逆的决策与理由                                    | 同层 `.agents/adrs/`                                                                                                                        |
+| 等外部的债                                          | 同层 `.agents/debts/`（自家代码能改就改 —— [判据](./.agents/standards/RECORD_FORMAT.md)）                                                   |
+| 事实在 vendor 的债（上游只读代码 / 我们打的 patch） | `vendor/.agents/debts/`（与 [本地补丁清单](./vendor/patches/README.md) 的「关联债」互链）；为与上游共存在本目录选的形状是设计的取舍，不是债 |
+| 包 / 应用的门面与用法                               | 该包的 `README.md`                                                                                                                          |
+| 规格、票据、实施笔记                                | 临时产物目录（`.scratch/`，不进仓库）                                                                                                       |

@@ -13,7 +13,7 @@ Zephyr 是 DeepSeek Harness（DSH）的插件工作区：我们在 cordis 插件
 3. **扩展**：同一令牌换掉默认实现，或往既有装配面追加行。
 4. **bundle**：把扩展反向翻译成 dsh 能装的插件声明（行声明 `dsh.bundle.patch` + 浏览器半声明 `dsh.client`）。
 5. **桌面**：Electron 单进程壳与桌面命令树。
-6. **devkit**：构建、结构性审计、声明树与类型产物生成。
+6. **工具链**：devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、dts-prepare。
 
 ## 安装
 
@@ -38,19 +38,19 @@ just custom build # 打整装产物
 - **`packages/zephyr-desktop/`**：桌面——Electron 壳与桌面命令树。
 - **`packages/boot/`**：引导——TS 运行时 loader（`node --import` 注册 module hooks）。
 - **`apps/`**：装配——部署清单与部署值（`zephyr-custom` 从源码装，`dsh` 验发布线）。
-- **`devpackages/`**：工具链——devkit 的构建与审计、声明树、类型产物生成。
+- **`devpackages/`**：工具链——devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、dts-prepare。
 - **`vendor/deepseek-harness/`**：上游——按 `mise.toml` 版本锁定的只读源码副本。
 
 ## 发布形态
 
 `packages/**` 发布到 npm 与 GitHub Packages；`devpackages/**` 与 `apps/**` 不发布。发布只走 `just publish`（CI 发 GitHub Packages）
-或 `just publish-npm`（本地 / npmjs），细节见[交付与发布](./.agents/standards/HOW_TO_VERIFY.md#交付与发布)。
+或 `just publish-npm`（本地 / npmjs），细节见[交付与发布](./.agents/standards/HOW_TO_VERIFY.md)。
 
-## 文档导航
+## 深入
 
-1. 维护者先读[仓库根规则](./AGENTS.md)：域与 owner、红线、一个事实写哪个 home。
+1. 维护者先读[仓库根规则](./AGENTS.md)：域与 owner、一个事实写哪个 home。
 2. 为什么这样分层与装配见[系统设计](./.agents/designs/20260917-系统设计.md)；各层 `.agents/` 里 `designs/` 写取舍，`adrs/` 写难逆决定，
-   `debts/` 记等上游的债。
+   `debts/` 记等外部（等别的目录要改）的债，事实在 vendor 的债住 `vendor/.agents/debts/`。
 3. 每个包的门面与用法看它自己的 `README.md`；想跟上游演进看[上游同步](./.agents/skills/zephyr-upstream-sync/SKILL.md)。
 
 ## 状态

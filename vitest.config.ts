@@ -34,8 +34,8 @@ const EXCLUDE = ["**/node_modules/**", "**/target/**", ".scratch/**", ".tmp/**"]
 // `dsh-agent-team` 从 35.8s 降到 13.3s，全量热跑 62.3s → 56.8s。
 //
 // 落在仓库里是**有意的**：`.tmp/` 已在 `.gitignore` 里（可随时整删），并且被上面的 `EXCLUDE` 挡住不被
-// include 收进测试。它与 `.scratch/` 不是一回事：`.scratch/` 放人工的交接 / 票据 / 探针（要能留），
-// `.tmp/` 只放测试运行期产物（可随时删、不需要留）。
+// include 收进测试。`.tmp/` 只放测试运行期产物（可随时删、不需要留）；人工的交接 / 票据 / 探针
+// 是临时产物、不进仓库，与它不是一回事。
 //
 // **卸载顺序（踩过）**：fixture 的清理跑在 `onTestFinished` **之前**。用了 `appEnv` 临时目录的装配，
 // 卸载必须登记到 `appEnv.onCleanup(...)`（`packages/zephyr/zephyr-app/src/testing/fixtures.ts` 的清理链），

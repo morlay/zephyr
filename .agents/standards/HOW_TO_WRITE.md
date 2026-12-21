@@ -1,74 +1,59 @@
 # 如何写
 
-写代码时守的约束：判据是命令，不是口头约定。`just lint`（类型 + 规则）、`just audit`（面边界 / 依赖声明 /
-扩展边界）、`just build`（出口能出活），任一红就是不合规。包的清单与出口见[包的清单与出口](./PACKAGE_EXPORTS.md)，
-类型与依赖注入见[类型与令牌](./TYPES_AND_TOKENS.md)，注释、日志与接缝见[代码约定](./CODE_CONVENTIONS.md)。
+写代码时守什么。机械判据不复述：`just lint`（类型 + 规则，配置在 `oxlint.config.ts`）、`just audit`（结构性判据，规则清单见 devkit 的 `AUDIT_RULES`）、`just build`（出口能出活）。这里只留不可机械的判断与图。
 
-## 判据一览
+## 分层与依赖
 
-| 判据       | 命令                                     | 判什么                                                                                    |
-| ---------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 类型与规则 | `just lint`                              | oxlint `typeAware` + `typeCheck`（[lint 配置](../../oxlint.config.ts)），全仓             |
-| 面边界     | `just audit`                             | root / ui / server 互相越界即红                                                           |
-| 依赖声明   | `just audit`（`--write` 一键删）         | 声明却没用到的依赖即红；保留理由只在[判据表](../../devpackages/devkit/src/audit/rules.ts) |
-| 扩展边界   | `just audit`                             | `packages/agent-ex/*` 的入口越界与扩展间互相依赖                                          |
-| 出口能出活 | `just build`                             | 有 TS 源码入口的包，产物与 `exports` 对得上                                               |
-| 格式       | `just fmt` / `pnpm exec oxfmt --check .` | 换行、引号、表格对齐                                                                      |
+```mermaid
+flowchart TD
+  ASM["装配层 apps/*"] --> EXT["扩展层 agent-ex"]
+  EXT --> CAP["能力层 agent"]
+  CAP --> FW["框架层 zephyr"]
+  FW --> UP["上游只读源码副本"]
+```
 
-## 分层与依赖方向
+- 依赖只向下（反向 import / 扩展越界由 `just audit` 判）；上游只读（改上游走 `just vendor sync` / `patch` / `prebuild`）；上游知识只出现在适配行（`just audit` 的「上游包唯一化」）。
+- 域包三层——文件放哪由「它是什么」决定，不由「谁用得多」决定（浏览器半见[界面模块](./UI_MODULE.md)）：
 
-依赖只许向下：`apps/*` → `packages/agent-ex/*` → `packages/agent/*` → `packages/zephyr/*` →
-`vendor/deepseek-harness`。索引见[系统设计](../designs/20260917-系统设计.md)：各层职责与三种形态（适配行 /
-本地实现 / 本地新增）在层设计里，这里只留判据。
+```mermaid
+flowchart LR
+  EP["endpoint/：契约与类型"] --> SV["server/：宿主实现"]
+  EP --> UI["ui/：客户端形态与组件"]
+  SV ---|"同一 wire 契约"| UI
+```
 
-- **反向依赖即错**：`agent` 不 import `agent-ex`；`zephyr` 不认识任何域包；装配面只写清单。
-  判据：`just audit` 的「扩展边界」与「面边界」两项。
-- **上游只读**：`vendor/**` 与 `node_modules` 不许手改；改上游只走 `just vendor sync` / `patch` /
-  `prebuild`（[vendor 的命令](../../vendor/justfile)）。判据：`git status vendor/` 为空。
-- **上游知识只出现在适配行**：上游的类型、字符串标识、私有字段名不泄漏到消费侧；替换实现走同一令牌的
-  第二个适配器。判据：`just audit` 的「上游包唯一化」——同一上游面只许一个本地 owner（`zephyr` 组豁免）。
+- 装配面只写清单（`provideXxx()`），不写注册；面边界矩阵的唯一 truth 是 devkit 的 `FACE_EDGES`（`just audit` 判），文档不复述；浏览器半不引宿主专属包根（引 `./contract` / `./endpoint`）。
+- **上游已有等价能力时，我们的同义抽象就是多余的**——剪法是消费方改用上游，不是在实现里转调；**逐参数比对边界语义**（边界值 / 省略 / 越界写一行），不一致摆进交付、不自行决定产品行为。
 
-### 域包的三层（`endpoint` / `server` / `ui`）
+## 类型与令牌
 
-文件放哪一层由「它是什么」决定，不由「谁用得多」决定；浏览器半另见[界面模块](./UI_MODULE.md)。
+- **契约类当令牌**（`@Injectable() abstract class`），不自己 `new InjectionToken`；依赖写字段注入（`inject` / `inject.optional` / `inject.all`），不写 `static inject`、不按字符串取服务（装配语法见[框架层的装配语法](../../packages/zephyr/zephyr/.agents/standards/HOW_TO_WRITE.md)）。
+- **`inject.optional` 只在装配期必然就绪时用**（只求值一次，`undefined` 之后不再更新）；可能晚挂或被 `without` 剔除就调用时读，并把「为什么晚挂载」写进同文件注释。
+- **按名晚绑定只有一类例外且先证明成环**：`A → B → A` 每条边指名到文件；名字等于某个契约派生名；读到的面按契约收窄。
+- **写上游 alias 的前提是「上游那份与我们的面等价」**（要有拿掉我们 provider 的反例）；发布线清单自足（不传宿主 `ctx` boot 一遍）。
+- 装配入口不许用 `as never` 传 `ctx`；跨边界 id 用 branded 类型；外部 API 形状以 d.ts 为准；不往别人的接口合并成员（`just lint` 判）。
 
-| 层          | 放什么                                                                                                                                                      | 不该有             |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `endpoint/` | 接口定义：`@RemoteGroup({ name })` 契约类、请求与应答类型、组名函数                                                                                         | 实现、`$mount`、UI |
-| `server/`   | host 侧实现：`extends <Endpoint>` 的实现（类上标 `@RemoteGroup()`）与 `*EndpointDefault`，**不写注册**                                                      | client 形态、UI    |
-| `ui/`       | 客户端形态（`*.endpoint.client.ts`：`extends remoteClientOf(<契约>)`，只声明这一组，**不写 `$mount`**——挂载归装载行 `RemoteGroupsClient`）与本组组件 / 槽位 | 契约、只做挂载的类 |
+## 出口与清单
 
-自查判据：ui 面里没有 `*.contract.ts`；`endpoint/` 里没有实现、没有 `registerRemoteGroup`；`server/` 里没有
-`@RemoteClientDecorator()`、没有只做 `$mount` 的 `*.binding.ts` / `*mount.ts`（注册归装配入口的
-`provideRemoteGroups()`）。
+- 清单与出口由 `just build` 写回（手改会被覆盖），规则由 `just audit` 判；**一个面一个入口文件**（`. → src/index.ts`、`./server → src/server/index.ts`、`./ui → src/ui/index.ts`、`./testing → src/testing/index.ts`），入口只 re-export。
+- 出口按面开（contract / endpoint / server / ui / testing），谁有消费方谁开；`./ui` 是纯 ESM 面，`./client` 只给 dsh 插件（有前端的包）。
+- **bundle 包（dsh 行入口）固定文件**：`src/dsh-bundle.ts` / `src/dsh-bundle.client.ts`，不开源码出口（`exports` 空对象）。
+- 依赖版本只写 `workspace:^` 或 `catalog:`（catalog 是版本的唯一 home）；转译器注入的 helper 不声明、由构建内联。
+- 开发态清单指源码、发布态清单（`publishConfig.exports`）指 `dist`；`private` 包只写开发态那份；`engines.dsh` 与 `prepublishOnly` 由 `just audit` 判。
 
-## 换上游抽象
+## 代码约定
 
-- **上游已有等价能力时，我们的同义抽象就是多余的**——不因「已有消费方」而保留。剪法是**消费方改用上游**，
-  不是「我们的实现内部调上游」（后者仍是一层要跟的壳）。判据：逐个成员问「它承载了什么上游没有的语义」，
-  答不出就删，答得出就只留那一句。
-- **逐参数比对语义，不只比对签名**：`atSeq: number` 两边都是 number，但「吸附到下一个 `turn/end`」与
-  「精确 inclusive」决定切在哪一条事件上，省略时的默认边界也不同。判据：改调用点之前把每个参数的
-  **边界语义**写成一行（边界值 / 省略 / 越界三者都要）；两边不一致的摆进交付，不自行决定产品行为。
+- **注释只留三类**：外部约束、非显然副作用、与外部系统的契约；不复述实现、不陈述事实（该有测试）、不写理由（归 `.agents/`）；导出 API 用 JSDoc。
+- **每个 `dispose` / `release` / `undo` 写下来的同时写下调用它的那一行**；生命周期归容器，不归「谁想得起来谁调」。
+- **兜底要「让缺失可见」**，不是「让缺失不崩」：缺了它没人知道 → 换启动期硬判 + 一行可定位日志。
+- 外部 I/O（数据根 / 时钟 / 网络）作构造参数或 `AppEnv` 给；运行期读 `process.env` 只许显式开关与按变量名读密钥（评审人工；`just audit` 的部署值读点只判 `DSH_HOME` / `homedir` 这类家目录读点）。
+- **日志记事件、span 记耗时**：一个出口（`@morlay/zephyr-log`）；跨进程 / 事务 / 运维动作 / agent turn / 批处理必须有 span；远端边界一处埋（`invoke` / `stream`），失败 `setError` 且原样抛；没装日志与跨度时业务照跑。
+- **可测试性接缝**：注释说「测试可以替换」就必须留出口；出口按消费方决定形态；加新接缝前先 `rg` 现有出口。
 
-## 面边界
+## 描述事实
 
-包内的面：`root`（包根的 `index.ts`）、`server`、`ui`、`client`（上游 client 包的适配）、`compat`，
-以及共享面 `contract` / `endpoint`。矩阵的唯一 truth 是 [`FACE_EDGES`](../../devpackages/devkit/src/audit/rules.ts)，
-由[逐包判据](../../devpackages/devkit/src/audit/package-audit.ts) 判：
-
-| 从 ＼ 到                   | 面内 `./` | `contract` | `endpoint` | `server` | 包根                   |
-| -------------------------- | --------- | ---------- | ---------- | -------- | ---------------------- |
-| `ui` / `client` / `compat` | ✓         | ✓          | ✓          | ✗        | ✗                      |
-| `endpoint`                 | ✓         | ✓          | ✓          | ✗        | ✗                      |
-| `contract`                 | ✓         | ✓          | ✗          | ✗        | ✗                      |
-| `server`                   | ✓         | ✓          | ✓          | ✓        | ✓                      |
-| 包根                       | ✓         | ✓          | ✓          | ✓        | —（**唯独不许 `ui`**） |
-
-- **`root ↔ server` 双向都允许**（唯一双向通的一对面）：包根要列端点实现与装配行，端点实现要读包根的服务；
-  实测不成环（`import/no-cycle` 零命中）。所以「包根永不转出 server」是个别案例，不是普遍规律。
-- **判据只覆盖生产代码**：`__tests__` 不参与面边界（测试装整个应用是正当的）。
-- **装配面只写清单**：`apps/zephyr-custom` 的 `providers` 与 `zephyr.config.ts`，生命周期归 `@morlay/zephyr-cli`。
-  判据：`just custom build` 能构建 + 清单评审（apps 不设测试门禁）。
-- **浏览器半不引宿主专属的包根**：包根若只出宿主面，浏览器半只引它的 `./contract` / `./endpoint`。
-  判据：ui / client 面里 `from "node:` 与宿主包根的 import 均为 0，`just audit` 的 `ui→host` 兜住越界。
+- **一个描述一个真源**：README / 记录 → 代码；`package.json` 的 `description` → README；schema `description()` → 字段今天的语义；给模型的文案 → 机制。底层不描述上层（包 README 与包级记录只写本包事实）。
+- 文件一律写成 markdown 链接（死链 / label / 裸路径由 `just audit` 判）；行内代码是符号与示例，不承担文件引用；行号是债。
+- **注册顺序 = 瀑布嵌套顺序**：cordis 的 `_hooks` 先注册的在最外层；要「别人的结果跑完后的最终结果」必须 `{ prepend: true }` 抢最外层；用例断言最内层结果。
+- **抑制类开关两侧写满**：`false` = 无条件丢（首次 + 内容变化后再注入都丢）；`true` = 零干预；用例覆盖「首次 × 内容变化」两档。
+- **exports 与代码布局一一对应**；入口里出现实现或定义就是放错位置。
