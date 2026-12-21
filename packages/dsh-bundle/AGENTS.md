@@ -23,7 +23,7 @@
 **只声明与接线**：
 
 ```sh
-rg -n '^\s*(export\s+)?(default\s+)?(abstract\s+)?class\s|\bimplements\s+[A-Z]' packages/dsh-bundle -g '*.ts'   # 必须零命中
+rg -n '^\s*(export\s+)?(default\s+)?(abstract\s+)?class\s|\bimplements\s+[A-Z]' packages/dsh-bundle -g '*.ts' -g '!**/__tests__/**'   # 必须零命中（用例里的替身类不算）
 # 只认「声明一个类 / 实现一个接口」：泛型约束（`P extends ClassProvider["provide"]`）不算，别把它写进判据。
 ls packages/dsh-bundle/*/src/*.ts                                     # 只许上面两种文件名
 ```
@@ -54,7 +54,6 @@ ls packages/dsh-bundle/*/src/dsh-bundle.client.ts | wc -l   # 与上一条的包
 
 ## 记录
 
-这一层没有 `.agents/`。事实在四处：
-[系统设计的分层图](../../.agents/designs/20260917-系统设计.md#三模块边界与接口)（依赖箭头、bundle 行的拥有 / 不拥有）；
+这一层没有 `.agents/`。事实在四处：[系统设计的分层图](../../.agents/designs/20260917-系统设计.md#三模块边界与接口)（依赖箭头、bundle 行的拥有 / 不拥有）；
 每份 [行入口](./better-session/src/dsh-bundle.ts) 与 [浏览器半入口](./better-session/src/dsh-bundle.client.ts) 的头注（patch 行 / client 行、`inject` 为什么只列外部服务）；
 各包 `package.json` 的两份声明；`self-sufficiency.spec.ts` 的头注。要立层设计就用 `packages/dsh-bundle/.agents/designs/`；记录格式与 home 见[仓库根规则](../../AGENTS.md)。
