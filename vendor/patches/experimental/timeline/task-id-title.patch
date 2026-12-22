@@ -1,0 +1,31 @@
+# timeline 任务树行与任务详情标题都带 `{id}: {title}`。
+# 做什么：`TaskTree` 的任务行标题显示 `<task.id>: <task.title>`；`Details` 的任务详情头同样显示 `<task.id>: <task.title>`。
+# 只改 `experimental/timeline/src/client/TaskTree.tsx` 与 `experimental/timeline/src/client/Details.tsx`。
+# 为什么：任务 id 是指挥面（timeline_tasks / 委派消息 / 注释目标）里的唯一引用，界面不显示 id 就无法与模型或子智能体对账；
+# 标题只是可读名称。
+# 上游同步时怎么看：两处渲染 `item.title` / `task.title` 的地方改成带 id 前缀即可还原。
+# 本地 UI 偏好，无上游销账条件；上游自己显示 task id 时删本补丁。
+diff --git a/packages/experimental/timeline/src/client/TaskTree.tsx b/packages/experimental/timeline/src/client/TaskTree.tsx
+--- a/packages/experimental/timeline/src/client/TaskTree.tsx
++++ b/packages/experimental/timeline/src/client/TaskTree.tsx
+@@ -202,7 +202,7 @@
+                 data-task-id={item.id}
+                 onClick={() => { openTask(tree.id, item.id) }}
+               >
+-                <span>{item.title}</span>
++                <span>{`${item.id}: ${item.title}`}</span>
+                 <small>
+                   <Tag tone={statusTones[status]}>{t(status)}</Tag>
+                   {priority === null ? null : (
+diff --git a/packages/experimental/timeline/src/client/Details.tsx b/packages/experimental/timeline/src/client/Details.tsx
+--- a/packages/experimental/timeline/src/client/Details.tsx
++++ b/packages/experimental/timeline/src/client/Details.tsx
+@@ -122,7 +122,7 @@
+   const group = tree.tasks.some(child => child.parent === task.id && child.status !== 'retired')
+   return (
+     <article className="timeline-detail-layout" aria-label={t('details')}>
+-      <DetailHeader title={task.title} back={back} t={t}>
++      <DetailHeader title={`${task.id}: ${task.title}`} back={back} t={t}>
+         <Tag tone={statusTones[measure?.status ?? task.status]}>{t(measure?.status ?? task.status)}</Tag>
+       </DetailHeader>
+       <div className="timeline-detail-scroll">

@@ -65,4 +65,6 @@ export const steps: Step[] = [
   { type: "git", patch: "api/session-controller/list-filter.patch" },
   // activity-name：子智能体活动列表显示名称（`name`），不显示创建标签 / 会话标题
   { type: "git", patch: "client/ui-subagent/activity-name.patch" },
+  // task-id-title：timeline 任务树行与任务详情标题带 `{id}: {title}`
+  { type: "git", patch: "experimental/timeline/task-id-title.patch" },
 ];
