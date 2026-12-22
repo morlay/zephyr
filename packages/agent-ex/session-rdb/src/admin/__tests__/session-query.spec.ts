@@ -15,7 +15,7 @@ import {
   type RowEntry,
 } from "../../__tests__/support/base.ts";
 import { meta, oneTurnLog, titleEvent, turnLog, userMessage } from "@morlay/dsh-session/testing";
-import { rdbOf } from "../../__tests__/support/impl.ts";
+import { implOf, rdbOf } from "../../__tests__/support/impl.ts";
 import { startHarness } from "../../__tests__/support/host.ts";
 
 // 用例的可调项就是这一行的 sqlite 配置（`:memory:` + 那几个 knob）：按真类型传，别拼成无形状的记录。
@@ -99,8 +99,13 @@ describe("session-rdb session query replacement", () => {
       pinnedSessionIds: [],
     });
 
-    const ids = (await ctx.sessionQuery.listSessions()).map((record) => String(record.header.id));
-
+    const query = implOf(SessionQueryRdb, ctx.sessionQuery, "sessionQuery");
+    // 缺省全量（含归档）；过滤由 filter 表达。
+    const allIds = (await query.listSessions()).map((record) => String(record.header.id));
+    expect(allIds.sort()).toEqual(["archived", "kept"]);
+    const ids = (await query.listSessions(undefined, { topLevel: true, archived: "unarchived" })).map(
+      (record) => String(record.header.id),
+    );
     expect(ids).toEqual(["kept"]);
   });
 

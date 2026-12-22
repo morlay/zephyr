@@ -63,7 +63,7 @@ export { SessionUsageValueSchema } from "@morlay/session-rdb/contract";
 
 // 会话行列表的过滤维度：来源与归档状态（两个封闭词表）。
 const SessionRowsOriginSchema = z.enum(["human", "subagent"]);
-const SessionRowsArchivedSchema = z.enum(["only", "unarchived"]);
+const SessionRowsArchivedSchema = z.enum(["only", "unarchived", "all"]);
 
 // 会话行列表的查询（query 参数逐格写在路由上；这份类型是两端共用的那份形状）。
 export interface SessionRowsRequest {
@@ -73,7 +73,7 @@ export interface SessionRowsRequest {
   readonly updatedAfter?: number | undefined;
   readonly updatedBefore?: number | undefined;
   readonly origin?: "human" | "subagent" | undefined;
-  readonly archived?: "only" | "unarchived" | undefined;
+  readonly archived?: "only" | "unarchived" | "all" | undefined;
   readonly page?: number | undefined;
   readonly pageSize?: number | undefined;
 }

@@ -1,0 +1,206 @@
+# session-resume-window：会话数据面支持「窗口构造」——事件数组从绝对 seq 的 baseSeq 起，不再假定从 0 起。
+# · core/session：日志校验（checkSessionLog / validateSeedEvent / validateInheritedCut /
+#   needsInheritedSeedMarker）与 CheckSessionLogResult 多一个可选 baseSeq（缺省 0，逐字节不变）；
+#   interruptedTurnClosers 收可选 prior：窗口缺地板前那个 turn 的 turn/start 时由压缩记的 turn 号接上。
+# · core/session-data：ReadonlySessionData.baseSeq?（可选，缺省 0）；数组数据的 seq / eventAt /
+#   snapshotEvents / readEvents 都按绝对 seq 平移；State Map 的格从 baseSeq 前一格起算，检查点行只在
+#   窗口内（seq >= baseSeq - 1）可用，另加 hasWindowBaseline 让调用方先判「基线够不够」。
+# · core/session-store：Session 用 data.baseSeq 建 SurfaceManager 与全部 seq（firstLiveSeq、追加、
+#   派生消息的 log 索引）；窗口重放的两条跨地板规则（整段在地板前的 replace）：被压缩收走的 replace
+#   当 append，改写地板前 system head 的 system/message 成为窗口 surface 的头节点。
+# 销账条件：上游自己把 baseSeq 做到数据面（ReadonlySessionData / Session 构造）时删。
+# 拆分自 vendor/patches/session-resume-window/data-base-seq.patch：本文件只改 core/session-data（packages/core/session-data/src/data.ts, packages/core/session-data/src/data-array.ts, packages/core/session-data/src/state.ts）。
+diff --git a/packages/core/session-data/src/data.ts b/packages/core/session-data/src/data.ts
+--- a/packages/core/session-data/src/data.ts
++++ b/packages/core/session-data/src/data.ts
+@@ -162,9 +162,15 @@
+   readonly header: SessionHeader
+   /** Number of leading events inherited from the fork parent. */
+   readonly inheritedEventCount: SessionLogOffset
+-  /** Sequence number of the next event, equal to the current event count. */
++  /**
++   * 本地 patch（session-resume-window）：本数据持有的第一个事件的绝对 seq；完整日志为 0（缺省按 0 读）。
++   * 窗口数据（resume 只装权威地板之后的日志）从这里起：`eventAt` / `snapshotEvents` / `readEvents` 的 seq 参数
++   * 与 `seq` 都是绝对 seq，`baseSeq` 以下的事件不在本数据里（读作 undefined / 空段）。
++   */
++  readonly baseSeq?: SessionLogOffset
++  /** Sequence number of the next event, absolute and equal to {@link baseSeq} plus the held event count. */
+   readonly seq: SessionLogOffset
+-  /** Whether the data holds no event, that is, {@link seq} is 0. */
++  /** Whether the data holds no event (an empty window is empty too, whatever its {@link baseSeq}). */
+   readonly isEmpty: boolean
+   /** Events read from storage, excluding in-memory interrupted-turn closers; only data opened for reading has it. */
+   readonly persistedEventCount?: SessionLogOffset
+@@ -355,6 +361,12 @@
+   readonly mode: 'write'
+   /** Cancellation forwarded to storage open, read, and repair write. */
+   readonly signal?: AbortSignal
++  /**
++   * 本地 patch（session-resume-window）：重载窗口构造——只装最后一个压缩段摘要（权威地板）之后的日志，
++   * 地板以下的事件不进内存。地板由提供者从持久化尾部扫出（要 `stat().eventCount`，给不出或没有压缩就整段）；
++   * 起点处的会话状态由检查点行接上，缺基线行就退回整段。省略即整段。
++   */
++  readonly compactionFloor?: boolean
+ }
+ 
+ /** Options for opening stored Session data for reading. */
+diff --git a/packages/core/session-data/src/data-array.ts b/packages/core/session-data/src/data-array.ts
+--- a/packages/core/session-data/src/data-array.ts
++++ b/packages/core/session-data/src/data-array.ts
+@@ -25,6 +25,8 @@
+ export class ReadonlyArraySessionData implements ReadonlySessionData {
+   readonly header: SessionHeader
+   readonly inheritedEventCount: SessionLogOffset
++  /** 本地 patch（session-resume-window）：本数据持有的第一个事件的绝对 seq（完整日志为 0）。 */
++  readonly baseSeq: SessionLogOffset
+   /** The `sessionData` service the data was constructed with. */
+   readonly #service: SessionDataService
+   /** Accepted events; `append` grows them only on writable instances. */
+@@ -41,6 +43,7 @@
+     this.header = log.header
+     this.inheritedEventCount = log.inheritedEventCount
+     this.events = log.events
++    this.baseSeq = log.baseSeq ?? SessionLogOffset(0)
+     this.#service = service
+   }
+ 
+@@ -54,7 +57,7 @@
+   }
+ 
+   get seq(): SessionLogOffset {
+-    return SessionLogOffset(this.events.length)
++    return SessionLogOffset(this.baseSeq + this.events.length)
+   }
+ 
+   get isEmpty(): boolean {
+@@ -68,7 +71,8 @@
+    * See the [Agent Note](../../../../.agents/notes/implemented/architecture/2026-09-09-deprecate-synchronous-session-event-reads.md).
+    */
+   eventAt(seq: SessionSeq): SessionEvent | undefined {
+-    return this.events[seq]
++    const index = seq - this.baseSeq
++    return index < 0 ? undefined : this.events[index]
+   }
+ 
+   /**
+@@ -78,18 +82,22 @@
+    * See the [Agent Note](../../../../.agents/notes/implemented/architecture/2026-09-09-deprecate-synchronous-session-event-reads.md).
+    */
+   snapshotEvents(
+-    fromSeq: SessionLogOffset = SessionLogOffset(0),
++    fromSeq: SessionLogOffset = this.baseSeq,
+     toSeqExclusive: SessionLogOffset = this.seq,
+   ): readonly SessionEvent[] {
+-    if (fromSeq === 0 && toSeqExclusive === this.events.length) {
++    if (fromSeq === this.baseSeq && toSeqExclusive === this.seq) {
+       this.eventsSnapshot ??= Object.freeze([...this.events])
+       return this.eventsSnapshot
+     }
+-    return Object.freeze(this.events.slice(fromSeq, toSeqExclusive))
++    // 本地 patch（session-resume-window）：seq 参数是绝对 seq，窗口数据只持有 `baseSeq` 起的事件。
++    const start = Math.max(fromSeq, this.baseSeq)
++    const end = Math.min(toSeqExclusive, this.seq)
++    if (end <= start) return Object.freeze([])
++    return Object.freeze(this.events.slice(start - this.baseSeq, end - this.baseSeq))
+   }
+ 
+   readEvents(
+-    fromSeq: SessionLogOffset = SessionLogOffset(0),
++    fromSeq: SessionLogOffset = this.baseSeq,
+     toSeqExclusive: SessionLogOffset = this.seq,
+   ): Promise<readonly SessionEvent[]> {
+     // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+@@ -161,6 +169,10 @@
+     return this.source.inheritedEventCount
+   }
+ 
++  get baseSeq(): SessionLogOffset {
++    return this.source.baseSeq
++  }
++
+   get seq(): SessionLogOffset {
+     return this.source.seq
+   }
+@@ -222,10 +234,11 @@
+  * @param log - log from `checkSessionLog`; `log.events` grows in place.
+  */
+ export function appendInheritedSeedMarker(log: CheckSessionLogResult): void {
+-  if (!needsInheritedSeedMarker(log.header, log.events, log.inheritedEventCount)) return
++  const baseSeq = log.baseSeq ?? SessionLogOffset(0)
++  if (!needsInheritedSeedMarker(log.header, log.events, log.inheritedEventCount, baseSeq)) return
+   const marker: SessionEvent<'session/end-seed'> = {
+     type: 'session/end-seed',
+-    seq: SessionSeq(log.events.length),
++    seq: SessionSeq(baseSeq + log.events.length),
+     time: Date.now(),
+     data: { inherited: true },
+   }
+diff --git a/packages/core/session-data/src/state.ts b/packages/core/session-data/src/state.ts
+--- a/packages/core/session-data/src/state.ts
++++ b/packages/core/session-data/src/state.ts
+@@ -230,6 +230,7 @@
+           view.inheritedEventCount,
+           // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+           view.snapshotEvents(SessionLogOffset(0), SessionLogOffset(event.seq)),
++          view.baseSeq ?? SessionLogOffset(0),
+         )
+         entry.cells.set(view, cell)
+       } else {
+@@ -313,6 +314,23 @@
+   }
+ 
+   /**
++   * 本地 patch（session-resume-window）：窗口数据从 `floor` 之后起时，每个带 `stateVersion` 的注册键都有
++   * 一行落在窗口里（或正好停在窗口前一格）吗？没有就说明窗口化会丢基线段，调用方应退回整段读。
++   * @param rows - 持久化的检查点行（`CheckpointRows`）。
++   * @param floor - 窗口日志首事件的前一格游标（`cursorBefore(baseSeq)`）。
++   * @returns 每个持久化注册键都有可用基线行时为 true。
++   */
++  hasWindowBaseline(rows: SessionStoredStateRows, floor: SessionSeqCursor): boolean {
++    for (const entry of this.entries.values()) {
++      const def = entry.def
++      if (def.stateVersion === undefined || def.stateSchema === undefined) continue
++      const row = rows[def.key]
++      if (row === undefined || row.ver !== def.stateVersion || row.seq < floor) return false
++    }
++    return true
++  }
++
++  /**
+    * Install the rows {@link decodeCheckpoint} accepts as the starting cells of
+    * `data`, then fold each seeded key to the log end to validate its row. A row
+    * past the log end, or one whose key already has a cell past the row, is
+@@ -329,8 +347,12 @@
+   restoreFromCheckpoint(data: Session | ReadonlySessionData, rows: SessionStoredStateRows): void {
+     const view = viewOf(data)
+     const end = cursorBefore(view.seq)
++    // 本地 patch（session-resume-window）：窗口数据的日志从 `baseSeq` 起，行要落在窗口里（或正好停在
++    // 窗口前一格）才 fold 得动；更早的行缺了 `(row.seq, baseSeq)` 那段事件，弃用比折错安全。
++    const floor = cursorBefore(view.baseSeq ?? SessionLogOffset(0))
+     for (const { entry, state, seq } of this.decodeRows(rows, undefined)) {
+       if (seq > end) continue
++      if (seq < floor) continue
+       const cell = entry.cells.get(view)
+       /* v8 ignore next -- providers restore before any read or event builds a cell for the opened data. */
+       if (cell !== undefined && cell.observedSeq > seq) continue
+@@ -379,9 +401,11 @@
+     header: SessionHeader,
+     inheritedEventCount: SessionLogOffset,
+     events: readonly SessionEvent[],
++    baseSeq: SessionLogOffset = SessionLogOffset(0),
+   ): StateCell {
+     let state = def.init(header, inheritedEventCount)
+-    let observedSeq: SessionSeqCursor = -1
++    // 本地 patch（session-resume-window）：窗口 log 的格子从 `baseSeq` 前一格起算，后续 advance 才不撞 gap。
++    let observedSeq: SessionSeqCursor = cursorBefore(baseSeq)
+     for (const event of events) {
+       try {
+         state = def.apply(state, event)
+@@ -403,6 +427,7 @@
+         view.inheritedEventCount,
+         // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+         view.snapshotEvents(),
++        view.baseSeq ?? SessionLogOffset(0),
+       )
+       entry.cells.set(view, cell)
+     } else {

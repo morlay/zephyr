@@ -1,0 +1,111 @@
+# list-filter（session-query）：`SessionQuery.listSessions` 加可选过滤参数（缺省全量，签名向后兼容）。
+# `SessionListFilter`：`topLevel` 只要顶层会话（排除 `origin === 'subagent'` 的子会话）；`archived` 归档口径
+# （`unarchived` / `only` / `all`，缺省 `all`）。`SessionRecord` 加可选 `archived?`（后端报告的归档标记，缺省视为未归档）。
+# 原版实现（`SessionCorpus.listSessions`）按 filter 内存过滤；带存储的实现在 `session-rdb` 侧重叠（下推到 SQL）。
+# 销账条件：上游自己给 `listSessions` 加过滤参数时删。
+diff --git a/packages/session-query/session-query/src/types.ts b/packages/session-query/session-query/src/types.ts
+--- a/packages/session-query/session-query/src/types.ts
++++ b/packages/session-query/session-query/src/types.ts
+@@ -37,6 +37,16 @@
+ 
+ /** Whether an event is current model context, replaced context, or raw-log-only. */
+ export type SessionEventSurface = 'current' | 'shadowed' | 'log-only'
++
++/**
++ * 本地 patch（list-filter）：`listSessions` 的可选过滤参数（缺省全量，签名向后兼容）。
++ * · `topLevel`：只要顶层会话（排除 `origin === 'subagent'` 的子会话）。
++ * · `archived`：归档口径——`unarchived` 排除归档、`only` 只要归档、`all` 全留（缺省 `all`）。
++ */
++export interface SessionListFilter {
++  readonly topLevel?: boolean
++  readonly archived?: 'unarchived' | 'only' | 'all'
++}
+ 
+ /** Lightweight identity and source availability for one logical session. */
+ export interface SessionRecord {
+@@ -48,6 +58,8 @@
+   persisted: boolean
+   /** Current for live Sessions; otherwise the persistence format status when reported. */
+   formatStatus?: 'current' | 'migration-required'
++  /** 本地 patch（list-filter）：后端报告的归档标记；缺省视为未归档。 */
++  archived?: boolean
+ }
+ 
+ /** One atomic live-preferred observation of a session's current model surface. */
+diff --git a/packages/session-query/session-query/src/index.ts b/packages/session-query/session-query/src/index.ts
+--- a/packages/session-query/session-query/src/index.ts
++++ b/packages/session-query/session-query/src/index.ts
+@@ -34,6 +34,7 @@
+   SessionSearchExecContext,
+   SessionSearchHit,
+   SessionSearchPage,
++  SessionListFilter,
+   SessionListMetadata,
+   SessionSearchRequest,
+   SessionSurfaceSnapshot,
+@@ -188,10 +189,11 @@
+   /**
+    * List the complete logical corpus using live-preferred records.
+    * @param signal - optional cancellation for persistence listing.
++   * @param filter - optional list filter（本地 patch：list-filter；缺省全量）。
+    * @returns deterministic newest-first cloned session records.
+    */
+-  listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
+-    return this._corpus.listSessions(signal)
++  listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
++    return this._corpus.listSessions(signal, filter)
+   }
+ 
+   /**
+diff --git a/packages/session-query/session-query/src/corpus.ts b/packages/session-query/session-query/src/corpus.ts
+--- a/packages/session-query/session-query/src/corpus.ts
++++ b/packages/session-query/session-query/src/corpus.ts
+@@ -4,7 +4,7 @@
+ import type { Session, SessionEvent, SessionHeader, SessionId , SessionLogOffset } from '@deepseek-ai/dsh-session'
+ import type SessionPersistence from '@deepseek-ai/dsh-session-persistence'
+ import type { SessionPersistenceSnapshot } from '@deepseek-ai/dsh-session-persistence'
+-import type { SessionRecord } from './types.ts'
++import type { SessionListFilter, SessionRecord } from './types.ts'
+ import { SessionQueryError } from './config.ts'
+ import { readColdSessionLog, type ColdSessionLog } from './cold-read.ts'
+ import { assertSessionHeadersCompatible } from './sources.ts'
+@@ -59,7 +59,7 @@
+    * @param signal - optional cancellation for persistence listing.
+    * @returns records in deterministic newest-first order.
+    */
+-  async listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
++  async listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
+     signal?.throwIfAborted()
+     const persistence = this._persistence
+     const persisted = persistence === undefined ? [] : await listPersisted(persistence, signal)
+@@ -83,7 +83,7 @@
+         formatStatus: 'current',
+       })
+     }
+-    return [...records.values()].sort(compareSessions)
++    return applyListFilter([...records.values()].sort(compareSessions), filter)
+   }
+ 
+   /**
+@@ -310,6 +310,21 @@
+   }
+ }
+ 
++/**
++ * 本地 patch（list-filter）：列表过滤（可选；缺省原样返回）。`topLevel` 排除 `origin === 'subagent'` 的子会话；
++ * `archived` 按记录的归档标记选（`unarchived` 排除归档、`only` 只要归档、`all` 全留）。
++ */
++function applyListFilter(records: readonly SessionRecord[], filter: SessionListFilter | undefined): SessionRecord[] {
++  if (filter === undefined) return [...records]
++  const archived = filter.archived ?? 'all'
++  return records.filter((record) => {
++    if (filter.topLevel === true && record.header.origin === 'subagent') return false
++    if (archived === 'unarchived' && record.archived === true) return false
++    if (archived === 'only' && record.archived !== true) return false
++    return true
++  })
++}
++
+ function compareSessions(a: SessionRecord, b: SessionRecord): number {
+   return b.header.createdAt - a.header.createdAt || a.header.id.localeCompare(b.header.id)
+ }

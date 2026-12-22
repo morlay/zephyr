@@ -13,6 +13,8 @@
 //   - `tool-registrations.contract.client.ts`：注册项读口（`vendor/patches` 放开的那一位）。生成物 `Tools`
 //     已带同一个成员，销账见 `packages/agent/.agents/designs/20261113-能力层.md` 的「风险、已知限制与未决问题」5 与
 //     上游债 `vendor/.agents/debts/20261203-等上游公开注册项读口.md`（等上游给公开读口）。
+//   - `user-message-source.contract.ts`：user 消息 `source` 的窄面（`UserMessageSource`）。上游 `MessageSourceMap`
+//     的合并点住上游包，扩展层既不引上游、也不许合并别人的接口，所以这里只给形状（`kind`）。
 //   - `system-prompt-sections.ts`：两个约定小节名（**值**，上游按字符串匹配某一节）+ 字面量对齐守卫。
 //   - `events.ts`：`Events` 命名空间的转出壳（命名空间/内联转出生成器不保留）。
 //
@@ -26,4 +28,5 @@ export * from "./launch-environment.contract.client.ts";
 export * from "./llm-vocabulary.contract.ts";
 export * from "./system-prompt-sections.ts";
 export * from "./tool-registrations.contract.client.ts";
+export * from "./user-message-source.contract.ts";
 export type { SubagentPromptRequest, SubagentPromptRequestId } from "@deepseek-ai/dsh-subagent";

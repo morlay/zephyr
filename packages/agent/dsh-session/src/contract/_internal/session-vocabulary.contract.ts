@@ -5,6 +5,8 @@
 // 擦除后不建运行期绑定，契约面（两端共用）也就不会把上游运行时拖进浏览器闭包。
 export type {
   AgentCancelCause,
+  EpochHeader,
+  RequestContext,
   SessionEvent,
   SessionEventMap,
   SessionEventType,

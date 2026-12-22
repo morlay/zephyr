@@ -20,6 +20,8 @@
 // 拿 ctx 的方式是 `OnInit`：事件是 Provider，装配时 `onInit(ctx)` 拿到**本行 ctx**，
 // 天然属于当前 app——没有全局单例、没有中间服务、也不用额外登记令牌。
 import type { Context, OnInit } from "./injection.ts";
+import { cordisFilterKey } from "./compat/cordis-symbols.ts";
+import { callableOf, isObjectLike } from "./compat/shape.ts";
 
 /** 监听器的注册选项（与 cordis 同形：`true` = prepend）。 */
 export type EventOptions = boolean | { readonly prepend?: boolean };
@@ -36,13 +38,23 @@ export type Next<TResult> = () => TResult;
  *
  * `ctx` 运行时就有这七个方法；类型上它们来自 cordis `events.ts` 的 `declare module './context.ts'`
  * 增强，`vendor` 不进 program 时那份增强不生效——所以在桥的边界断言一次，业务代码看不到它。
+ *
+ * 五个派发方法各有两份声明：不带 thisArg 的（事件自己派发用，与 cordis 的 `ctx.emit(name, ...)`
+ * 同形）与带 thisArg 的（事件设了载体时用）。cordis 的 `EventsService._resolve` 把
+ * 对象 / 函数形态的首参拿走当 thisArg、按它身上的 `[Context.filter]` 过滤监听者
+ * （`filter.call(thisArg, hook.ctx)`）；没有 thisArg 就不过滤，所有监听者都跑。
  */
 interface EventBus {
   emit(name: string, ...args: unknown[]): void;
+  emit(thisArg: object, name: string, ...args: unknown[]): void;
   parallel(name: string, ...args: unknown[]): Promise<void>;
+  parallel(thisArg: object, name: string, ...args: unknown[]): Promise<void>;
   serial<R>(name: string, ...args: unknown[]): Promise<R>;
+  serial<R>(thisArg: object, name: string, ...args: unknown[]): Promise<R>;
   bail<R>(name: string, ...args: unknown[]): R;
+  bail<R>(thisArg: object, name: string, ...args: unknown[]): R;
   waterfall<R>(name: string, ...args: unknown[]): R;
+  waterfall<R>(thisArg: object, name: string, ...args: unknown[]): R;
   // 监听者的参数表由**订阅方**给（每个事件一份），这里只要求「是个函数」：`never[]` 是底类型，
   // 任何监听者都能传进来，于是不必为"接任意监听者"再引入两个一次性类型参数。
   on(name: string, listener: (...args: never[]) => unknown, options?: EventOptions): () => boolean;
@@ -51,6 +63,18 @@ interface EventBus {
     listener: (...args: never[]) => unknown,
     options?: EventOptions,
   ): () => boolean;
+}
+
+/**
+ * 一个值是不是 cordis 的事件面：五个派发方法与两个订阅方法都在。
+ * @param value - 待判的值（`onInit` 收到的 ctx）。
+ * @returns 能不能当 {@link EventBus} 用。
+ */
+function isEventBus(value: unknown): value is EventBus {
+  if (!isObjectLike(value)) return false;
+  return ["emit", "parallel", "serial", "bail", "waterfall", "on", "once"].every(
+    (key) => callableOf(value, key) !== undefined,
+  );
 }
 
 /**
@@ -66,6 +90,13 @@ export abstract class EventEmitter<
 > implements OnInit {
   /** 本行 ctx：`onInit` 填。事件在 `onInit` 之前被调用属于装配顺序错误。 */
   private bus: EventBus | undefined;
+  /**
+   * 派发载体：`withScope` 存，没设就是无载体（派发不带 thisArg）。
+   *
+   * **本层不认识它的含义**：它原样交给 cordis 当 thisArg，过滤监听者的是挂在它身上的
+   * `[Context.filter]`（上游 `scopeTarget` 造的就是这样一个载体）。
+   */
+  private scope: object | undefined;
 
   /**
    * @param name - cordis 的事件名（wire 上仍是字符串）。
@@ -73,12 +104,31 @@ export abstract class EventEmitter<
   protected constructor(readonly name: string) {}
 
   /**
-   * 拿到本行 ctx 的事件面。
+   * 拿到本行 ctx 的事件面；`this` 自己能当载体时（自带 cordis 的监听者过滤器）以自己为载体。
    * @param ctx - 本行的 cordis ctx。
    */
   onInit(ctx: Context): void {
-    // 桥的边界：`ctx` 运行时就有这七个方法，类型上缺的是 cordis 的模块增强。
+    // 桥的边界：`ctx` 运行时就有这七个方法，类型上缺的是 cordis 的模块增强——按成员判一次，
+    // 给的不是 ctx 就在装配时当场报，不是派发时读到 `undefined`。
+    if (!isEventBus(ctx)) {
+      throw new TypeError(`EventEmitter "${this.name}" 的 ctx 没有 cordis 的事件面`);
+    }
     this.bus = ctx;
+    // 只认挂在 `this` 上的过滤器（如上游 `scopeTarget(agent, agent)` 落在事件上的那份）；挂在
+    // 别处的由使用方显式 `withScope`。走 `withScope` 而不是直接写字段：子类重写它时自动调用也走重写。
+    if (callableOf(this, cordisFilterKey) !== undefined) this.withScope(this);
+  }
+
+  /**
+   * 把这个事件的派发载体交给 cordis 当 thisArg：挂 `[Context.filter]` 的监听者按它过滤。
+   *
+   * 载体是事件实例的状态：同一个事件先后 `withScope` 会覆盖前一份。
+   * @param scope - 派发载体（对象；框架不读它的字段）。
+   * @returns 事件自己（子类类型），可链式。
+   */
+  withScope(scope: object): this {
+    this.scope = scope;
+    return this;
   }
 
   private get target(): EventBus {
@@ -90,22 +140,26 @@ export abstract class EventEmitter<
 
   /** 广播：所有监听者同步跑一遍，返回值忽略。 */
   emit(...args: TArgs): void {
-    this.target.emit(this.name, ...args);
+    if (this.scope === undefined) this.target.emit(this.name, ...args);
+    else this.target.emit(this.scope, this.name, ...args);
   }
 
   /** 并行：所有监听者并发跑，全部结束后 resolve。 */
   async parallel(...args: TArgs): Promise<void> {
-    await this.target.parallel(this.name, ...args);
+    if (this.scope === undefined) await this.target.parallel(this.name, ...args);
+    else await this.target.parallel(this.scope, this.name, ...args);
   }
 
   /** 串行：按注册顺序逐个跑，返回**最后一个**监听者的结果。 */
   async serial(...args: TArgs): Promise<TResult> {
-    return await this.target.serial<TResult>(this.name, ...args);
+    if (this.scope === undefined) return await this.target.serial<TResult>(this.name, ...args);
+    return await this.target.serial<TResult>(this.scope, this.name, ...args);
   }
 
   /** 短路：遇到第一个非 `undefined` 的结果就返回。 */
   bail(...args: TArgs): TResult {
-    return this.target.bail<TResult>(this.name, ...args);
+    if (this.scope === undefined) return this.target.bail<TResult>(this.name, ...args);
+    return this.target.bail<TResult>(this.scope, this.name, ...args);
   }
 
   /**
@@ -114,7 +168,8 @@ export abstract class EventEmitter<
    * @returns 最后一个监听者交回的结果。
    */
   waterfall(...args: TArgs): TResult {
-    return this.target.waterfall<TResult>(this.name, ...args);
+    if (this.scope === undefined) return this.target.waterfall<TResult>(this.name, ...args);
+    return this.target.waterfall<TResult>(this.scope, this.name, ...args);
   }
 
   /**

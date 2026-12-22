@@ -1,0 +1,23 @@
+# session-resume-window：重载（resume）只装权威地板（最后一个压缩段摘要）之后的日志。
+# · session-data-persisted 的 openWrite 收 compactionFloor：从持久化尾部按批向前扫出最后一条
+#   compaction/summary 的下一格当地板（要 stat().eventCount，给不出就整段）；窗口起点处每个持久化键
+#   要有窗口内的检查点行，缺行就退回整段；窗口从地板起读，interruptedTurnClosers 用窗口里
+#   compaction/end 记的 turn 作 prior；构造后用检查点行 seed State Map。
+# · 只有「窗口里已经写过 system/message」（压缩后 system prompt 重建过）的会话才窗口化——否则全量下
+#   surface 头节点的 system 消息会缺席，上下文就不一致。
+# · core/agent-loop 的 resume 入口传 compactionFloor: true。
+# 销账条件：上游自己给 resume 的窗口构造（按压缩段地板装日志）时删。
+# 拆分自 vendor/patches/session-resume-window/resume-window-read.patch：本文件只改 core/agent-loop（packages/core/agent-loop/src/index.ts）。
+diff --git a/packages/core/agent-loop/src/index.ts b/packages/core/agent-loop/src/index.ts
+--- a/packages/core/agent-loop/src/index.ts
++++ b/packages/core/agent-loop/src/index.ts
+@@ -588,7 +588,8 @@
+           // Taking write ownership FIRST excludes a concurrent resume of the
+           // same id (in this process, a live agent's handle holds the claim).
+           data = await raceAbortCall(
+-            () => this.runtime.ctx.sessionData.open(id, { mode: 'write', signal: fused }),
++            // 本地 patch（session-resume-window）：重载只装权威地板（最后一个压缩段摘要）之后的日志。
++            () => this.runtime.ctx.sessionData.open(id, { mode: 'write', signal: fused, compactionFloor: true }),
+             fused,
+             id,
+             (abandoned) => { void abandoned.close() },

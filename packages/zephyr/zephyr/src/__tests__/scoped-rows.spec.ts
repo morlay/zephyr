@@ -9,6 +9,8 @@
 // 这份 `Context` 是**类 + 模块增强**（`fiber` / `set` / `accessor` 都在它上面），
 // 而裸包名 `@deepseek-ai/cordis` 导出的是类型面、不能 `new`——所以按 `src/context.ts` 引。
 import { Context as CordisContext } from "@deepseek-ai/cordis/src/context.ts";
+import { runInNewContext } from "node:vm";
+import { setFlagsFromString } from "node:v8";
 import {
   bootstrapApplication,
   Debugger,
@@ -22,6 +24,44 @@ import {
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { callableOf, isObjectLike, propertyOf } from "../compat/shape.ts";
+
+/**
+ * 拿一个强制 GC 的函数。
+ *
+ * `setFlagsFromString` 而不是启动参数 `node --expose-gc`：一条判据不该要求整套测试换运行参数。
+ * @returns 调一次就是一次（同步的）GC。
+ * @throws Node 没给出 `gc`（那就没有可用的强制 GC）。
+ */
+function gcOf(): () => void {
+  setFlagsFromString("--expose-gc");
+  const gc: unknown = runInNewContext("gc");
+  if (typeof gc !== "function") throw new Error("[spec] 拿不到 gc：这个 Node 不留强制 GC 的口子");
+  return () => {
+    Reflect.apply(gc, undefined, []);
+  };
+}
+
+/**
+ * 反复强制 GC，直到判据成立。
+ *
+ * 每轮先让出一轮宏任务：`WeakRef` 的目标在 `deref()` 过的那个 job 内是被保活的，同一轮里再 GC 也清不掉。
+ * @param gc - 强制 GC 的函数（{@link gcOf}）。
+ * @param cleared - 目标已回收的判据。
+ * @param rounds - 最多几轮。
+ * @returns 判据最终是否成立。
+ */
+async function collectedWithin(
+  gc: () => void,
+  cleared: () => boolean,
+  rounds = 20,
+): Promise<boolean> {
+  for (let round = 0; round < rounds; round++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    gc();
+    if (cleared()) return true;
+  }
+  return cleared();
+}
 
 /**
  * 值能不能当本包的 `Context` 用（cordis ctx 的加宽面：`get` / `plugin` 都在）。
@@ -245,5 +285,45 @@ describe("按 scope 装配", () => {
       /没有提供者：.*（NeedsMissing 需要它）/u,
     );
     expect(started, "预检在装这一层的任何一行之前").toEqual([]);
+  });
+
+  test("层卸载后：诊断撤掉这一层的行，已卸载层的行实例能被回收", async () => {
+    /** 本用例构造出来的行实例（弱引用：判据是装配器不再持有它）。 */
+    const refs: WeakRef<object>[] = [];
+
+    /** 带 scope 的行：构造时记下自己的弱引用。 */
+    @Injectable({ scope: ScopeDemo })
+    class TrackedRow {
+      onInit(): void {
+        refs.push(new WeakRef(this));
+      }
+    }
+
+    const app = await bootstrapApplication({ providers: [TrackedRow, RootRow] });
+    onTestFinished(() => app.dispose());
+    const layerCtx = new CordisContext();
+    await app.get(ScopedRows).install(ScopeDemo, appContextOf(layerCtx));
+    const live = app.get(Debugger).diagnostics();
+    expect(
+      live.rows.map((row) => row.name),
+      "层活着时诊断里有它的行",
+    ).toContain("tracked-row");
+    expect(live.tokens, "层活着时诊断里有它的令牌").toContain("TrackedRow");
+
+    await layerCtx.fiber.dispose();
+
+    const after = app.get(Debugger).diagnostics();
+    expect(
+      after.rows.map((row) => row.name),
+      "层卸载后这一层的行从诊断里撤掉",
+    ).not.toContain("tracked-row");
+    expect(
+      after.rows.map((row) => row.name),
+      "应用根的行留到应用结束",
+    ).toContain("root-row");
+    expect(
+      await collectedWithin(gcOf(), () => refs.every((ref) => ref.deref() === undefined)),
+      "装配器不再持有已卸载层的行实例",
+    ).toBe(true);
   });
 });

@@ -24,15 +24,26 @@ export {
 // 工具面的两个**纯函数**：造工具定义（`defineTool`）与投影成模型 schema（`projectToolSchema`）。
 // `ToolCallId` 不在这里：它加载上游 llm 运行时，只出在 `./server`（见下）。
 export { defineTool, projectToolSchema } from "@deepseek-ai/dsh-tools";
+// 工具步骤：`systemPrompt.assemble` 收 `ToolStep`，它的 `capture` 造实例（上游值在 `./pipeline` 子路径，
+// 包根只出 `ToolStep` 类型——类型转出在契约面）。
+export { ToolStep } from "@deepseek-ai/dsh-tools/pipeline";
 
-// 上游 llm 的**失败码与三个造消息的纯函数**：宿主侧判「上下文超窗」与拼历史时用。
+// 上游 llm 的**失败码与造消息的纯函数**：宿主侧判「上下文超窗」与拼历史时用。
 // 类型（`StreamChunk` / `LlmFailure` …）仍在契约面（`contract/_internal/llm-vocabulary.contract.ts`）。
+// `createAssistantMessage` 与上游同名同形：`source` 是固定的 `{ kind: "model", … }`（`provider` / `model` /
+// `replayState` 透传），没有需要放宽的形状，直接转出。
 export {
+  AssistantStreamAccumulator,
+  BlockAssembler,
   CONTEXT_WINDOW_EXCEEDED_CODE,
+  createAssistantMessage,
   createDeveloperMessage,
   createMessage,
   createToolResultMessage,
 } from "@deepseek-ai/dsh-llm";
+// 第四个造消息的纯函数走 `./user-message.ts`：`source` 收本仓自己的 kind（契约面的 `UserMessageSource`），
+// 上游那个泛型只认 `MessageSourceMap`。见该文件头注。
+export * from "./user-message.ts";
 
 // preset 组合的**装配清单**（上游 `dsh-agent-preset-registry` 的默认导出）。装配面按它装 preset 行。
 export { default as AgentPresets } from "@deepseek-ai/dsh-agent-preset-registry";
@@ -41,8 +52,8 @@ export { default as AgentPresets } from "@deepseek-ai/dsh-agent-preset-registry"
 // 契约面（`contract/index.ts` 里有同一句说明）。
 export * from "./mcp-client.decorator.ts";
 
-// 上游 system-prompt 的两个**纯渲染函数**（宿主侧拼提示词用；前端不用值，只要类型）。
-export { renderContextSnapshot, renderPrompt } from "@deepseek-ai/dsh-system-prompt";
+// 上游 system-prompt 的三个**纯渲染函数**（宿主侧拼提示词与 runtime context 用；前端不用值，只要类型）。
+export { renderContextSections, renderContextSnapshot, renderPrompt } from "@deepseek-ai/dsh-system-prompt";
 
 // 上游 scope 的四个**纯函数**（作用域身份要两端同一套实现）：值是宿主侧的，契约面只出类型。
 export { bindScopeParent, createScope, scopeOf, scopeTarget } from "@deepseek-ai/dsh-scope";

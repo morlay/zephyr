@@ -1,0 +1,41 @@
+
+# 拆分自 vendor/patches/build-adaptation/decorator-dual-protocol.patch：本文件只改 vendor/cordis（vendor/cordis/src/registry.ts）。
+diff --git a/vendor/cordis/src/registry.ts b/vendor/cordis/src/registry.ts
+index fe988a2b14..71b9a51d45 100644
+--- a/vendor/cordis/src/registry.ts
++++ b/vendor/cordis/src/registry.ts
+@@ -34,8 +34,32 @@ export type InjectKey = keyof {
+  * @param config — optional intercept metadata injected for that service.
+  * @returns the class or method decorator.
+  */
+-export function Inject<K extends InjectKey>(name: K, config?: Context[K] extends { [symbols.metadata]: infer T } ? T : never) {
+-  return function (value: any, decorator: ClassDecoratorContext<any> | ClassMethodDecoratorContext<any>) {
++// 本地 patch（patches/decorator-dual-protocol.patch）：类型面同时收两种协议——标准（TC39）的
++// `(value, context)`，以及 legacy 类装饰器只收到 `(target)` 那条（实现里 `decorator === undefined`
++// 的分路）。只留标准那一条签名时，开着 `experimentalDecorators` 的宿主 program 会报 TS1241。
++type InjectDecorator = {
++  (value: any, decorator?: ClassDecoratorContext<any> | ClassMethodDecoratorContext<any>): void
++  (target: Function): void
++}
++
++export function Inject<K extends InjectKey>(
++  name: K,
++  config?: Context[K] extends { [symbols.metadata]: infer T } ? T : never,
++): InjectDecorator {
++  return function (value: any, decorator?: ClassDecoratorContext<any> | ClassMethodDecoratorContext<any>) {
++    // 本地 patch（patches/decorator-dual-protocol.patch）：legacy 装饰器协议下类装饰器只收到
++    // `(target)`，没有 context 对象；oxc 的 legacy 降级产物走这条路径。
++    if (decorator === undefined) {
++      if (typeof value !== 'function') {
++        throw new Error('@Inject() can only be used on class or class methods')
++      }
++      if (!Object.hasOwn(value, 'inject')) {
++        defineProperty(value, 'inject', Object.create(Object.getPrototypeOf(value).inject ?? null))
++        defineProperty(value.inject, symbols.checkProto, true)
++      }
++      value.inject[name] = config
++      return
++    }
+     if (decorator.kind === 'class') {
+       if (!Object.hasOwn(value, 'inject')) {
+         defineProperty(value, 'inject', Object.create(Object.getPrototypeOf(value).inject ?? null))

@@ -172,6 +172,8 @@ export interface SessionFilterColumns {
   readonly cwd: Operand;
   readonly createdAt: Operand;
   readonly parent: Operand;
+  readonly origin: Operand;
+  readonly archivedAt: Operand;
 }
 
 // 事件表上的列引用。
@@ -236,8 +238,14 @@ export interface OrphanSubagentSessions {
 // 会话行列表的过滤条件（与端点请求一一对应；列在 `admin`/`data` 侧拼）。
 export type SessionRowsOriginFilter = "human" | "subagent";
 
-// 归档状态过滤：只看归档 / 只看未归档；不给就是全部。
-export type SessionRowsArchivedFilter = "only" | "unarchived";
+// 归档状态过滤：只看归档 / 只看未归档 / 全部（`all`）；**不给默认未归档**（已归档不出现在列表里）。
+export type SessionRowsArchivedFilter = "only" | "unarchived" | "all";
+
+// `session/list` 的下推过滤：`topLevel` 只列顶层（排除 `origin === 'subagent'`）；`archived` 缺省/ `all` 全量。
+export interface SessionListFilter {
+  readonly topLevel?: boolean | undefined;
+  readonly archived?: SessionRowsArchivedFilter | undefined;
+}
 
 export interface SessionRowsFilterArgs {
   readonly query?: string | undefined;

@@ -1,0 +1,262 @@
+
+# 拆分自 vendor/patches/session-window-read/session-window-observation.patch：本文件只改 session-query/session-query（packages/session-query/session-query/src/cold-read.ts, packages/session-query/session-query/src/observation.ts）。
+diff --git a/packages/session-query/session-query/src/cold-read.ts b/packages/session-query/session-query/src/cold-read.ts
+index 5412ec4fe9..3bb8bf3930 100644
+--- a/packages/session-query/session-query/src/cold-read.ts
++++ b/packages/session-query/session-query/src/cold-read.ts
+@@ -29,18 +29,22 @@ export interface ColdSessionLog {
+  * @param persistence - the mounted persistence service.
+  * @param sessionId - the stored session to read.
+  * @param signal - optional cancellation for the open and read work.
++ * @param range - optional stored-event window (`fromSeq` inclusive, `toSeq` exclusive); omitted reads the whole log.
+  * @returns an adoptable seed in a caller-owned outer array, ready for in-place Session restoration.
+  */
+ export async function readColdSessionLog(
+   persistence: SessionPersistence,
+   sessionId: SessionId,
+   signal?: AbortSignal,
++  range?: { readonly fromSeq?: number; readonly toSeq?: number },
+ ): Promise<ColdSessionLog> {
+   const options = signal === undefined ? undefined : { signal }
++  const from = range?.fromSeq ?? 0
++  const to = range?.toSeq
+   const handle = await persistence.open(sessionId, 'read', options)
+   let read: SessionHandleReadResult
+   try {
+-    read = await handle.read(0, undefined, options)
++    read = await handle.read(from, to, options)
+   } catch (error: unknown) {
+     try {
+       await handle.close()
+@@ -51,11 +55,14 @@ export async function readColdSessionLog(
+   }
+   await handle.close()
+   const { events } = read
++  // A window that stops before the log end cannot judge the final turn: closers are only appended when the read
++  // reached the stored tail (`to === undefined`).
++  const atStoredTail = to === undefined
+   return {
+     eventState: read.eventState,
+     header: handle.header,
+     inheritedEventCount: handle.inheritedEventCount,
+-    persistedEventCount: SessionLogOffset(events.length),
+-    events: [...events, ...interruptedTurnClosers(events)],
++    persistedEventCount: SessionLogOffset(from + events.length),
++    events: atStoredTail ? [...events, ...interruptedTurnClosers(events)] : [...events],
+   }
+ }
+diff --git a/packages/session-query/session-query/src/observation.ts b/packages/session-query/session-query/src/observation.ts
+index 59d55198fb..642d0dee3c 100644
+--- a/packages/session-query/session-query/src/observation.ts
++++ b/packages/session-query/session-query/src/observation.ts
+@@ -12,6 +12,7 @@ import type {
+ } from '@deepseek-ai/dsh-session-persistence'
+ import type { ProjectionSnapshot } from '@deepseek-ai/dsh-session-projection'
+ import { SESSION_QUERY_DEFAULT_PREPARED_SESSION_CACHE_SIZE, SessionQueryError } from './config.ts'
++import { readColdSessionLog, type ColdSessionLog } from './cold-read.ts'
+ 
+ /** One exact immutable Session cut retained for the caller's read lifetime. */
+ export interface SessionObservation extends Disposable {
+@@ -44,6 +45,19 @@ export interface SessionObservation extends Disposable {
+   readonly projections?: ProjectionSnapshot
+   /** Read-only data under this observation: a live Session's view, or the data a cold read opened. */
+   readonly data: ReadonlySessionData
++  /**
++   * Inclusive seq where {@link events} starts when the read was a window (`options.window`).
++   * Absent means {@link events} is the complete log from seq 0, as before. A windowed lease keeps
++   * {@link cursor} at the stored log head, so the cut matches a complete read of the same session.
++   */
++  readonly windowFromSeq?: SessionLogOffsetType
++  /**
++   * True when the window floor is an **authoritative** read boundary (a compaction segment start)
++   * rather than this read's own estimate: history below the floor is compacted away, so a page that
++   * stops at the floor has no older events — `hasMore: false` is the answer, not a page too small.
++   * Absent means the floor (if any) was chosen by the caller and stays advisory.
++   */
++  readonly windowFloorAuthoritative?: boolean
+   /**
+    * Retain the same immutable cut for another Host owner.
+    * @returns an independently disposable lease over this observation.
+@@ -55,8 +69,32 @@ export interface SessionObservation extends Disposable {
+ export interface SessionObservationOptions {
+   /** Optional cancellation while resolving a cold source. */
+   readonly signal?: AbortSignal
+-  /** Whether to compute every projection or leave projection state untouched. */
+-  readonly projectionMode?: 'all' | 'none'
++  /**
++   * Which projections this read serves: every one folded to the observation cut (`all`), none at all
++   * (`none`), or — for a windowed read only — the stored checkpoint row (`cache`).
++   *
++   * A window has no prepared Session to fold, so `cache` serves
++   * `sessionProjections.getProjectionsFromCache(header)` instead: a zero-I/O view of the rows the last write
++   * path checkpointed, as stale as its `asOfSeq` but never wrong and never from another lifecycle. A read
++   * with neither `window` nor a usable row falls back to `all`: every other path has an exact baseline
++   * for the price of no extra stored read, so `cache` only changes what a windowed read costs.
++   */
++  readonly projectionMode?: 'all' | 'none' | 'cache'
++  /**
++   * Read only this stored-event window instead of the whole log (`toSeq` omitted reads to the tail).
++   * Omitted keeps the complete-log behavior byte for byte.
++   */
++  readonly window?: {
++    readonly fromSeq?: number
++    readonly toSeq?: number
++    /**
++     * Which floor this window may adopt. `estimate` (the default) keeps the caller's own start, so a
++     * pager still sees history the backend considers compacted and can page into it. `segment` lets the
++     * backend raise the start to a compaction segment boundary, which is what context-assembly reads
++     * want: nothing below that boundary is readable.
++     */
++    readonly floor?: 'estimate' | 'segment'
++  }
+ }
+ 
+ /**
+@@ -112,17 +150,31 @@ export class SessionObservationReader {
+     options: SessionObservationOptions = {},
+   ): Promise<SessionObservation> {
+     const { signal, projectionMode = 'all' } = options
++    // Only a windowed stored read can be served from the checkpoint row; every other read folds exactly.
++    const foldMode = projectionMode === 'none' ? 'none' : 'all'
+     for (;;) {
+       throwIfObservationAborted(signal)
+       const live = this.ctx.sessions.get(sessionId)
+-      if (live !== undefined) return this.live(live, projectionMode)
++      if (live !== undefined) return this.live(live, foldMode)
+       const persistence = this.ctx.get('sessionPersistence')
+       if (persistence === undefined) throw notFound(sessionId)
+ 
+       const snapshot = await this.statSource(persistence, sessionId, signal)
++      // A window is only worth reading when the stored tail is cheaply known: the lease then reports the
++      // log head as its cursor, so a windowed page carries the same cut as a complete one.
++      const eventCount = snapshot.eventCount
++      if (options.window !== undefined && eventCount !== undefined) {
++        const cached = projectionMode === 'cache' ? this.cachedProjection(snapshot.header) : undefined
++        // Without a checkpoint row a window cannot serve projections, so the read falls through to the
++        // complete log, which folds them: slower, always correct.
++        if (projectionMode !== 'cache' || cached !== undefined) {
++          const head = { ...snapshot, eventCount }
++          return await this.windowLease(persistence, sessionId, head, options.window, signal, cached)
++        }
++      }
+       const attachedDuringStat = this.ctx.sessions.get(sessionId)
+       if (attachedDuringStat !== undefined) {
+-        return this.live(attachedDuringStat, projectionMode)
++        return this.live(attachedDuringStat, foldMode)
+       }
+       let entry = this.cachedEntry(persistence.identity, sessionId, snapshot.revision)
+       if (entry === undefined) {
+@@ -157,7 +209,7 @@ export class SessionObservationReader {
+ 
+       let projections: ProjectionSnapshot | undefined
+       try {
+-        projections = projectionMode === 'none' ? undefined : this.preparedProjections(entry)
++        projections = foldMode === 'none' ? undefined : this.preparedProjections(entry)
+         // A unit stopped by a failed transition fails the read as its own fold did.
+         if (projections !== undefined && 'error' in projections) throw projections.error
+       } catch (error: unknown) {
+@@ -215,6 +267,79 @@ export class SessionObservationReader {
+     }
+   }
+ 
++  /**
++   * Open one stored-event window for reading, mapping backend failures to the query taxonomy.
++   *
++   * Windowed reads deliberately bypass the SessionData service: that path validates the whole log, which
++   * is the cost a window exists to avoid. Persistence reads the asked-for range directly.
++   * @param persistence - the mounted persistence service.
++   * @param sessionId - the stored session to read.
++   * @param window - stored-event range (`fromSeq` inclusive, `toSeq` exclusive).
++   * @param signal - optional cancellation.
++   * @returns the cold log of that window.
++   */
++  private async loadWindow(
++    persistence: SessionPersistence,
++    sessionId: SessionId,
++    window: { readonly fromSeq?: number; readonly toSeq?: number },
++    signal: AbortSignal | undefined,
++  ): Promise<ColdSessionLog> {
++    try {
++      return await readColdSessionLog(persistence, sessionId, signal, window)
++    } catch (error: unknown) {
++      throwIfObservationAborted(signal)
++      throw hasCode(error, SESSION_DATA_CORRUPT) ? error : mapPersistenceFailure(sessionId, error)
++    }
++  }
++
++  /**
++   * Read one explicit window without preparing a Session: no log-wide validation, no projection fold.
++   *
++   * The cursor is the **log head** rather than the window end, so a windowed page reports the same cut
++   * a complete read would; `snapshot.eventCount` is what makes that knowable before the read.
++   * @param persistence - the mounted persistence service.
++   * @param sessionId - the stored session to read.
++   * @param snapshot - the stat result the window was requested against; its `eventCount` is required.
++   * @param window - stored-event range (`fromSeq` inclusive, `toSeq` exclusive).
++   * @param signal - optional cancellation.
++   * @param projections - checkpoint row served as this read's baseline, when the caller asked for one.
++   * @returns a lease over just that window.
++   */
++  private async windowLease(
++    persistence: SessionPersistence,
++    sessionId: SessionId,
++    snapshot: SessionPersistenceSnapshot & { readonly eventCount: number },
++    window: { readonly fromSeq?: number; readonly toSeq?: number },
++    signal: AbortSignal | undefined,
++    projections: ProjectionSnapshot | undefined,
++  ): Promise<SessionObservation> {
++    const loaded = await this.loadWindow(persistence, sessionId, window, signal)
++    const head = snapshot.eventCount
++    const cursor = head > 0 ? SessionSeq(head - 1) : -1
++    const events = Object.freeze(loaded.events)
++    const from = SessionLogOffset(window.fromSeq ?? 0)
++    // TODO: once the session-rdb segment table exposes a read face, a caller that knows the
++    // compacted segment may prepare a windowed Session here with `baseSeq: segment.endSeq + 1`
++    // instead of returning a bare lease, so context assembly folds only the retained tail.
++    // Until then a window has no Session: `restore`/`hydrate` would need every checkpoint row.
++    function lease(): SessionObservation {
++      return {
++        source: 'prepared',
++        header: structuredClone(loaded.header),
++        inheritedEventCount: loaded.inheritedEventCount,
++        persistedEventCount: loaded.persistedEventCount,
++        events,
++        cursor,
++        revision: snapshot.revision,
++        ...projections === undefined ? {} : { projections },
++        windowFromSeq: from,
++        retain: lease,
++        [Symbol.dispose]: () => undefined,
++      }
++    }
++    return lease()
++  }
++
+   /** Return a still-valid cached entry and mark it most recently used. */
+   private cachedEntry(
+     persistenceIdentity: symbol,
+@@ -292,7 +417,7 @@ export class SessionObservationReader {
+ 
+   private live(
+     session: Session,
+-    projectionMode: NonNullable<SessionObservationOptions['projectionMode']>,
++    projectionMode: 'all' | 'none',
+   ): SessionObservation {
+     // The cut is the log length now. The log only appends, so the prefix
+     // below `seq` is the same array whenever a consumer first reads `events`.
+@@ -337,6 +462,15 @@ export class SessionObservationReader {
+     return lease()
+   }
+ 
++  /**
++   * Serve projections from the stored checkpoint row without reading the log.
++   * @param header - stored Session header; the lifecycle witness this face matches on.
++   * @returns the checkpointed block, or undefined when no row exists for this lifecycle.
++   */
++  private cachedProjection(header: SessionHeader): ProjectionSnapshot | undefined {
++    return this.ctx.sessionProjections.getProjectionsFromCache(header)
++  }
++
+   private preparedProjections(entry: PreparedEntry): ProjectionSnapshot | undefined {
+     return this.ctx.get('sessionProjections')?.getProjections(entry.data)
+   }

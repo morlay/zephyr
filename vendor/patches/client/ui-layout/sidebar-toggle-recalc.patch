@@ -1,0 +1,74 @@
+
+# 拆分自 vendor/patches/sidebar-toggle-recalc/sidebar-toggle-recalc.patch：本文件只改 client/ui-layout（packages/client/ui-layout/src/client/AppFrame.module.css）。
+diff --git a/packages/client/ui-layout/src/client/AppFrame.module.css b/packages/client/ui-layout/src/client/AppFrame.module.css
+index 31d559158a..317abcc163 100644
+--- a/packages/client/ui-layout/src/client/AppFrame.module.css
++++ b/packages/client/ui-layout/src/client/AppFrame.module.css
+@@ -194,25 +194,16 @@
+   border-left: none;
+ }
+ 
+-/* Published while the shell.leading seat is mounted (same condition as the
+-   TSX mount: darwin with the sidebar collapsed — the collapse that hides the
+-   column entirely): the inline band the window chrome occupies, measured from
+-   the frame's left edge — traffic lights to x 68, controls at x 88
+-   (28 + 8 + 28), then 8px of air. Main panels whose content reaches the
+-   top-left corner pad by this. */
+-:global([data-platform='darwin']) .frame[data-sidebar-collapsed] {
+-  --dsh-frame-leading-clearance: 160px;
+-}
++/* 本地补丁（vendor/patches/sidebar-toggle-recalc/）：这里原本在
++   `.frame[data-sidebar-collapsed]` / `.frame[data-sidebar-drawer]` 上切换继承自定义属性
++   `--dsh-frame-leading-clearance`（160px / 84px / 48px）。切换这个继承变量会让整页子树重算样式
++   （实测 5.7k–9k 元素 / 31–48ms）。变量已删：唯一消费者 ui-conversation 的 `.titleRow` 改为按同一
++   组祖先属性直接写 padding（ConversationRoot.module.css），四种状态的计算值与原先等价。 */
+ 
+ /* Fullscreen hides the traffic lights (preload mirrors the window state onto
+-   html[data-fullscreen]): the seat takes their band and the clearance keeps
+-   only the controls (12 + 28 + 8 + 28 + 8). The 12px start matches the
+-   expanded sidebar strip's inline padding (ui-sidebar .topStrip), so
++   html[data-fullscreen]): the seat takes their band. The 12px start matches
++   the expanded sidebar strip's inline padding (ui-sidebar .topStrip), so
+    collapsing never shifts the toggle. */
+-:global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-collapsed] {
+-  --dsh-frame-leading-clearance: 84px;
+-}
+-
+ :global([data-platform='darwin'][data-fullscreen]) .leadingSeat {
+   left: 12px;
+ }
+@@ -298,15 +289,9 @@
+ }
+ 
+ .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 84px;
+   overflow: clip;
+ }
+ 
+-:global(html:not([data-platform])) .frame[data-sidebar-drawer] {
+-  /* 12px seat offset + 28px opener + 8px gap; Desktop keeps room for two controls. */
+-  --dsh-frame-leading-clearance: 48px;
+-}
+-
+ .frame[data-sidebar-drawer] .mainPanel[data-global-panel] {
+   padding-top: max(0px, calc(48px - var(--dsh-frame-top-clearance, 0px)));
+ }
+@@ -362,18 +347,10 @@
+   left: 12px;
+ }
+ 
+-:global([data-platform='darwin']) .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 160px;
+-}
+-
+ :global([data-platform='darwin']) .frame[data-sidebar-drawer] .leadingSeat {
+   left: 88px;
+ }
+ 
+-:global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-drawer] {
+-  --dsh-frame-leading-clearance: 84px;
+-}
+-
+ :global([data-platform='darwin'][data-fullscreen]) .frame[data-sidebar-drawer] .leadingSeat {
+   left: 12px;
+ }

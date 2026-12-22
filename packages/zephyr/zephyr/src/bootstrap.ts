@@ -270,12 +270,27 @@ interface AssemblyRow {
  * 诊断快照（`Debugger`）与按名采纳的「是不是我们自己构造的」判据因此对两者一视同仁。
  */
 interface AssemblyShared {
-  /** 装配器自己构造出来的实例（`instantiate` / `createRow` 的产物）。 */
-  readonly constructed: Set<object>;
-  /** 每行的一次装配（应用根的行 + 每次按 scope 装的行）。 */
-  readonly rowState: RowState[];
+  /**
+   * 装配器自己构造出来的实例（`instantiate` / `createRow` 的产物）。
+   *
+   * **弱持有**：它只答「这个值是不是我们自己构造的」，不留住值本身——按 scope 的层卸载之后，
+   * 那一层的行实例要能被回收（强集合会把已卸载的整层钉在堆里）。
+   */
+  readonly constructed: WeakSet<object>;
+  /**
+   * 各层的行状态（诊断快照按层叠）：应用根一份，每次按 scope 装行一份。
+   * 层卸载时整层撤掉，应用根那份留到应用结束。
+   */
+  readonly layers: RowState[][];
   /** 装配里出现过的单值令牌（应用根 + 各 scope 层；诊断快照用）。 */
   readonly tokens: Set<object>;
+}
+
+/**
+ * 「这个值是不是装配器自己构造的」：只判成员，不留住值（{@link AssemblyShared.constructed}）。
+ */
+interface ConstructedInstances {
+  has(value: object): boolean;
 }
 
 /**
@@ -289,6 +304,8 @@ interface AssemblyLayer {
   readonly nameTokens: ReadonlyMap<string, Function | object>;
   /** 这一层的卸载面：调用方决定谁持有撤销。 */
   readonly fibers: Array<{ dispose(): Promise<void> }>;
+  /** 这一层的行状态（{@link AssemblyShared.layers} 里的那一份）。 */
+  readonly rowState: RowState[];
   readonly shared: AssemblyShared;
 }
 
@@ -317,13 +334,16 @@ export async function bootstrapApplication<const L extends ProviderList>(
   // 层间共用的状态：诊断快照与按名采纳的「是不是我们自己构造的」判据，对**应用根与每个按 scope
   // 的层**一视同仁（见 `mountRows`）。
   const shared: AssemblyShared = {
-    constructed: new Set<object>(),
-    rowState: [],
+    constructed: new WeakSet<object>(),
+    layers: [],
     tokens: new Set<object>(),
   };
+  // 应用根那一份行状态：装配期就挂进 shared（诊断快照按层叠），应用结束前不撤。
+  const rootRowState: RowState[] = [];
+  shared.layers.push(rootRowState);
   // 诊断快照**按当前状态现算**：装配期记应用根的行，之后每次按 scope 装行也往同一份里记。
   const snapshotOf = (): DebugSnapshot => ({
-    rows: [...shared.rowState],
+    rows: shared.layers.flat(),
     names: [...shared.tokens].map(nameOf),
     tokens: [...shared.tokens].map(tokenNameOf),
   });
@@ -462,10 +482,14 @@ export async function bootstrapApplication<const L extends ProviderList>(
   const fibers: Array<{ dispose(): Promise<void> }> = [];
   try {
     // 应用根的行：与按 scope 的层走同一个 `mountRows`（注入查这一层的令牌表；根还回落宿主树）。
-    await mountRows(ctx, { instances, multi, nameTokens, fibers, shared }, rows, (meta, mode) =>
-      mode === "all"
-        ? (multi.get(meta.token) ?? [])
-        : (instances.get(meta.token) ?? hostedValue(meta)),
+    await mountRows(
+      ctx,
+      { instances, multi, nameTokens, fibers, rowState: rootRowState, shared },
+      rows,
+      (meta, mode) =>
+        mode === "all"
+          ? (multi.get(meta.token) ?? [])
+          : (instances.get(meta.token) ?? hostedValue(meta)),
     );
   } catch (error) {
     for (const fiber of [...fibers].toReversed()) await fiber.dispose();
@@ -570,7 +594,7 @@ type RowResolver = (
  * 行快照、按名采纳读这一层的名字表。差别只在调用方给的两样——`resolve`（根的行还回落宿主树）
  * 与名字表（上游 `inject` 名字按这一层的声明翻译）。
  * @param ctx - 装到哪个 ctx（行 ctx 的父）。
- * @param layer - 这一层的令牌表、名字表与共用状态。
+ * @param layer - 这一层的令牌表、名字表、行状态与共用状态。
  * @param rows - 这一层的行（已构造、已登记令牌）。
  * @param resolve - 注入解析。
  */
@@ -582,7 +606,7 @@ async function mountRows(
 ): Promise<void> {
   for (const row of orderByDependencies(rows, layer.nameTokens)) {
     const state: RowState = { name: row.name, state: "started" };
-    layer.shared.rowState.push(state);
+    layer.rowState.push(state);
     try {
       // 「装一行」：填充注入（查这一层的令牌表）→ 包 fiber → 事件字段绑本行 ctx → `onInit`。
       layer.fibers.push(await mountInstance(ctx, row.name, row.instance, resolve));
@@ -856,13 +880,13 @@ function nameTokensOf(
  * 进程里别处被求值过的同名令牌与这次装配无关。
  * @param ctx - 装这一层的 ctx（只读它的 `reflect.store`：根与按 scope 的层都传这一份）。
  * @param instances - 令牌值表。
- * @param constructed - 装配器构造出来的实例（`instantiate` 的产物）。
+ * @param constructed - 装配器构造出来的实例（`instantiate` / `createRow` 的产物；只判成员）。
  * @param nameTokens - 这次装配的名字表（服务名 → 令牌）。
  */
 function adoptNamedServices(
   ctx: object,
   instances: Map<object, unknown>,
-  constructed: ReadonlySet<object>,
+  constructed: ConstructedInstances,
   nameTokens: ReadonlyMap<string, Function | object>,
 ): void {
   const store = propertyOf(reflectOf(ctx), "store");
@@ -1076,6 +1100,17 @@ class ScopedRowsDefault extends ScopedRows {
     // 缺依赖在装这一层的**任何一行**之前就报：与应用根预检同一个判据、同一句文案。
     // 应用根装的时候查不到这些行——那一层（`agentCtx`）那时还不存在。
     for (const row of rows) assertResolvable(row.instance, instances);
+    // 这一层的行状态活到这个 ctx 的卸载：行 fiber 都挂在这个 ctx 上，它一销毁这一层就没了——
+    // 诊断里也不该再留着它的行（否则每装一层，快照就多一份再也撤不掉的行状态）。
+    const rowState: RowState[] = [];
+    this.shared.layers.push(rowState);
+    ctx.effect(
+      () => () => {
+        const at = this.shared.layers.indexOf(rowState);
+        if (at >= 0) this.shared.layers.splice(at, 1);
+      },
+      "zephyr: scoped rows",
+    );
     await mountRows(
       ctx,
       {
@@ -1083,6 +1118,7 @@ class ScopedRowsDefault extends ScopedRows {
         multi,
         nameTokens: nameTokensOf(instances, rows),
         fibers: [],
+        rowState,
         shared: this.shared,
       },
       rows,

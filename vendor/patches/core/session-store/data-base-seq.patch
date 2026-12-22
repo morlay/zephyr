@@ -1,0 +1,154 @@
+# session-resume-window：会话数据面支持「窗口构造」——事件数组从绝对 seq 的 baseSeq 起，不再假定从 0 起。
+# · core/session：日志校验（checkSessionLog / validateSeedEvent / validateInheritedCut /
+#   needsInheritedSeedMarker）与 CheckSessionLogResult 多一个可选 baseSeq（缺省 0，逐字节不变）；
+#   interruptedTurnClosers 收可选 prior：窗口缺地板前那个 turn 的 turn/start 时由压缩记的 turn 号接上。
+# · core/session-data：ReadonlySessionData.baseSeq?（可选，缺省 0）；数组数据的 seq / eventAt /
+#   snapshotEvents / readEvents 都按绝对 seq 平移；State Map 的格从 baseSeq 前一格起算，检查点行只在
+#   窗口内（seq >= baseSeq - 1）可用，另加 hasWindowBaseline 让调用方先判「基线够不够」。
+# · core/session-store：Session 用 data.baseSeq 建 SurfaceManager 与全部 seq（firstLiveSeq、追加、
+#   派生消息的 log 索引）；窗口重放的两条跨地板规则（整段在地板前的 replace）：被压缩收走的 replace
+#   当 append，改写地板前 system head 的 system/message 成为窗口 surface 的头节点。
+# 销账条件：上游自己把 baseSeq 做到数据面（ReadonlySessionData / Session 构造）时删。
+# 拆分自 vendor/patches/session-resume-window/data-base-seq.patch：本文件只改 core/session-store（packages/core/session-store/src/index.ts, packages/core/session-store/src/surface.ts, packages/core/session-store/src/validation.ts）。
+diff --git a/packages/core/session-store/src/index.ts b/packages/core/session-store/src/index.ts
+--- a/packages/core/session-store/src/index.ts
++++ b/packages/core/session-store/src/index.ts
+@@ -238,6 +238,8 @@
+   private batchPublication: SessionEvent | undefined
+   /** Single incremental owner of surface acceptance and projection state. */
+   private readonly surfaceManager: SurfaceManager
++  /** 本地 patch（session-resume-window）：本 Session 日志首事件的绝对 seq（窗口构造时非 0）。 */
++  private readonly baseSeq: SessionLogOffset
+ 
+   get surface(): SessionSurface {
+     return this.surfaceManager
+@@ -278,10 +280,13 @@
+     projections: readonly SessionMessageProjection[] = [],
+   ) {
+     this.data = data
+-    this.surfaceManager = new SurfaceManager(this.log, SessionLogOffset(0), projections)
++    // 本地 patch（session-resume-window）：窗口数据从它的 `baseSeq` 起——surface 与 seq 都用绝对 seq，
++    // `data.snapshotEvents()` 只给出窗口内事件。
++    this.baseSeq = data.baseSeq ?? SessionLogOffset(0)
++    this.surfaceManager = new SurfaceManager(this.log, this.baseSeq, projections)
+     // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+     replaySurfaceEvents(data.snapshotEvents(), this.log, this.surfaceManager)
+-    this.firstLiveSeq = SessionLogOffset(this.log.length)
++    this.firstLiveSeq = SessionLogOffset(this.baseSeq + this.log.length)
+     this.header = data.header
+     const inheritedEventCount = data.inheritedEventCount
+     this.inheritedEventCount = inheritedEventCount
+@@ -292,7 +297,7 @@
+     // also to an empty stored log. A creation without fork lineage marks the
+     // end of non-empty data; empty data, from an empty seed or from none,
+     // stays empty.
+-    if (mode === 'create' && needsInheritedSeedMarker(this.header, this.log, inheritedEventCount)) {
++    if (mode === 'create' && needsInheritedSeedMarker(this.header, this.log, inheritedEventCount, this.baseSeq)) {
+       this.append('session/end-seed', { inherited: true })
+     } else if ((mode === 'restore' || (!this.header.isSeeded && !data.isEmpty)) && this.log.at(-1)?.type !== 'session/end-seed') {
+       this.append('session/end-seed', {})
+@@ -392,7 +397,7 @@
+     const snapshot = snapshotAppend(type, data, opts[0], `session event "${type}"`)
+     // Payload getters can detach the Session while the snapshots are read.
+     const entry = this.publicationEntry()
+-    const event = createAppendEvent(snapshot, SessionSeq(this.log.length))
++    const event = createAppendEvent(snapshot, SessionSeq(this.seq))
+     this.commit(event, entry)
+     return event
+   }
+@@ -414,7 +419,7 @@
+     })
+     // Payload getters may append to or detach the Session.
+     const entry = this.publicationEntry()
+-    const startSeq = this.log.length
++    const startSeq = this.seq
+     const events = snapshots.map((snapshot, index) => createAppendEvent(snapshot, SessionSeq(startSeq + index)))
+     const acceptSurface = this.surfaceManager.prepareBatch(events)
+     if (entry !== undefined) entry.appending = true
+@@ -459,7 +464,7 @@
+     const entry = this.publicationEntry()
+     const record: unknown = deepFreeze({
+       type,
+-      seq: SessionSeq(this.log.length),
++      seq: SessionSeq(this.seq),
+       time: Date.now(),
+       data: dataSnapshot,
+       ignorable: true,
+@@ -598,7 +603,9 @@
+       // Surface sequences are built from this.log — seq is always a valid
+       // index by construction. The non-null assertion expresses that invariant.
+       // oxlint-disable-next-line typescript/no-non-null-assertion
+-      const msg = this.deriveEventMessage(this.log[seq]!)
++      // 本地 patch（session-resume-window）：surface 节点是绝对 seq，窗口 log 按 `baseSeq` 平移索引。
++      // oxlint-disable-next-line typescript/no-non-null-assertion
++      const msg = this.deriveEventMessage(this.log[seq - this.baseSeq]!)
+       // A surface node is one of the five message-producing types, but an
+       // empty-content assistant/message (a max-tokens step that hosts only
+       // usage) derives to null and must not enter the transcript.
+diff --git a/packages/core/session-store/src/surface.ts b/packages/core/session-store/src/surface.ts
+--- a/packages/core/session-store/src/surface.ts
++++ b/packages/core/session-store/src/surface.ts
+@@ -51,6 +51,7 @@
+ /** One validated surface transition that has not mutated fold state yet. */
+ type SurfacePlan =
+   | { kind: 'append'; seq: SessionSeq }
++  | { kind: 'head'; seq: SessionSeq }
+   | SurfaceReplacePlan
+   | { kind: 'project'; projection: SessionMessageProjection; messages: ReadonlyMap<SessionSeq, Message> }
+ 
+@@ -215,6 +216,20 @@
+   }
+   if (surfaceOp === undefined) return
+   if (surfaceOp === 'append') {
++    return { kind: 'append', seq: event.seq }
++  }
++  // 本地 patch（session-resume-window）：窗口日志从 `baseSeq` 起（最后一个压缩段摘要之后），整段落在地板之前的
++  // replace 指向的节点本窗口从不携带——那是已被压缩收走的历史事实。两条读法：
++  // · `system/message` 改写地板前的 node 0（system head）：窗口里它成为新的头节点（全量下它取代 node 0）；
++  // · 其余（压缩段那条 replace user/message）：对空 surface 折叠它是恒等，当 append 收下，端点不再回查。
++  // `baseSeq === 0` 逐字节不变；跨地板或落在窗口内的 replace 仍走下面的严格路径。
++  if (baseSeq > 0 && surfaceOp.endSeq < baseSeq) {
++    if (event.type === 'system/message' && surfaceOp.startSeq === surfaceOp.endSeq) {
++      return { kind: 'head', seq: event.seq }
++    }
++    if (event.type === 'assistant/message' && event.sourceEventSeqs !== undefined) {
++      throw new Error('assistant/message embeds its source stream and cannot carry sourceEventSeqs')
++    }
+     return { kind: 'append', seq: event.seq }
+   }
+   const range = replacementRange(state, surfaceOp)
+@@ -250,6 +265,11 @@
+ ): SurfaceFoldReplacement | undefined {
+   if (plan?.kind === 'append') {
+     state.nodes.push(plan.seq)
++  } else if (plan?.kind === 'head') {
++    // 本地 patch（session-resume-window）：改写地板前 system head 的节点成为窗口 surface 的头节点。
++    state.nodes.unshift(plan.seq)
++    state.replaceGeneration += 1
++    state.contentGeneration += 1
+   } else if (plan?.kind === 'replace') {
+     state.nodes.splice(plan.startIdx, plan.endIdx - plan.startIdx + 1, plan.seq)
+     state.replaceGeneration += 1
+diff --git a/packages/core/session-store/src/validation.ts b/packages/core/session-store/src/validation.ts
+--- a/packages/core/session-store/src/validation.ts
++++ b/packages/core/session-store/src/validation.ts
+@@ -60,6 +60,7 @@
+  * @param inheritedEventCount - exact fork-inherited prefix length; required when `header.isSeeded`.
+  * @param eventState - aliasing state of adopted events; omitted for borrowed events.
+  * @param projections - message interpreters for plugin-owned events.
++ * @param baseSeq - 本地 patch（session-resume-window）：`events[0]` 的绝对 seq；窗口日志从这里起而不是 0。
+  * @throws on the first invalid header field, event envelope, sequence, or inherited cut, then on the first invalid surface transition.
+  */
+ export function validateSessionLog(
+@@ -68,8 +69,9 @@
+   inheritedEventCount?: SessionLogOffset,
+   eventState?: SessionSeedEventState,
+   projections: readonly SessionMessageProjection[] = [],
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
+ ): void {
+-  const checked = checkSessionLog(header.id, header, events, inheritedEventCount, eventState ?? 'snapshot')
++  const checked = checkSessionLog(header.id, header, events, inheritedEventCount, eventState ?? 'snapshot', baseSeq)
+   const log: SessionEvent[] = []
+-  replaySurfaceEvents(checked.events, log, new SurfaceManager(log, SessionLogOffset(0), projections))
++  replaySurfaceEvents(checked.events, log, new SurfaceManager(log, baseSeq, projections))
+ }

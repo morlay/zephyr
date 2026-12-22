@@ -33,6 +33,8 @@ export interface SessionFilterColumns {
   readonly cwd: Operand;
   readonly createdAt: Operand;
   readonly parent: Operand;
+  readonly origin: Operand;
+  readonly archivedAt: Operand;
 }
 
 export interface EventFilterColumns {

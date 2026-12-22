@@ -17,6 +17,7 @@ import type {
   SessionEventTraceRequest,
   SessionEventWindow,
   SessionLineageTrace,
+  SessionListFilter,
   SessionLogSnapshot,
   SessionRecord,
   SessionResultFilter,
@@ -49,7 +50,7 @@ export abstract class SessionQuery {
     request: SessionEventSearchRequest,
     exec?: SessionSearchExecContext,
   ): Promise<SessionEventSearchPage>;
-  abstract listSessions(signal?: AbortSignal): Promise<SessionRecord[]>;
+  abstract listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]>;
   abstract readSession(sessionId: SessionId): Promise<SessionLogSnapshot>;
   abstract filterSessions(
     filters: readonly SessionResultFilter[],

@@ -5,7 +5,8 @@
 // `KNOWN_SESSION_EVENT_TYPES`（盘上 `type` 的已知集合，改用它校类型）。契约面只出形状，值在这里——
 // 契约面两端共用，一条上游值边就把上游运行时拖进引它的每个消费方（判据 A / B）。
 export { KNOWN_SESSION_EVENT_TYPES } from "@deepseek-ai/dsh-session";
-export { Session } from "@deepseek-ai/dsh-session-store";
+// `canonicalHeader` / `headerEquals`：请求头的规范化与等值判据（`agent/request` 的提案要按同一个口径算）。
+export { Session, canonicalHeader, headerEquals } from "@deepseek-ai/dsh-session-store";
 
 // 落盘格式与日志读写的**纯函数 / 目录实例**（宿主侧按文件名认第几代、把日志折成表层、修被打断的回合）：
 // 只被宿主用（落盘读取、导出、查询实现），所以出在包根而不是契约面。

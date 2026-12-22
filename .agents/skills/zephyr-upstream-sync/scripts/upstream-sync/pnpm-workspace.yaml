@@ -1,0 +1,8 @@
+# 强制环境隔离，让 pnx 更好用
+
+packages:
+  - .
+
+minimumReleaseAge: 0
+
+nodeOptions: "--import @oxc-node/core/register"

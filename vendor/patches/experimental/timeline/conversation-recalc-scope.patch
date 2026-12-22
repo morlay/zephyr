@@ -1,0 +1,64 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 experimental/timeline（packages/experimental/timeline/src/client/Panel.tsx, packages/experimental/timeline/src/client/timeline.css）。
+diff --git a/packages/experimental/timeline/src/client/Panel.tsx b/packages/experimental/timeline/src/client/Panel.tsx
+index 6e5b7cb..a016bfb 100644
+--- a/packages/experimental/timeline/src/client/Panel.tsx
++++ b/packages/experimental/timeline/src/client/Panel.tsx
+@@ -73,6 +73,29 @@ export function Panel({
+     consumeSelection()
+   }, [selection])
+   const tabInfo = useTabInfo()
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把 dock-open 布尔值镜像到 document.body，
++  // timeline.css 直接匹配 `body[data-timeline-dock-open='true']`，不再用 `body:has(.dsh-timeline[...])`。
++  const dockOpen = tabInfo.sidebar.expanded && tabInfo.tab.visible
++  useLayoutEffect(() => {
++    const own = container.current
++    if (dockOpen) {
++      document.body.dataset.timelineDockOpen = 'true'
++      return
++    }
++    // 同一页面可能同时挂多个 timeline 面板（隐藏标签页的 dockOpen 为 false），
++    // 只有没有别的面板仍开着 dock 时才摘 body 上的标记。
++    const others = [...document.querySelectorAll<HTMLElement>('.dsh-timeline[data-timeline-dock-open="true"]')]
++      .some(element => element !== own)
++    if (!others) delete document.body.dataset.timelineDockOpen
++  }, [dockOpen])
++  useLayoutEffect(() => {
++    const own = container.current
++    return () => {
++      const others = [...document.querySelectorAll<HTMLElement>('.dsh-timeline[data-timeline-dock-open="true"]')]
++        .some(element => element !== own)
++      if (!others) delete document.body.dataset.timelineDockOpen
++    }
++  }, [])
+   const pages = state.details[state.tab]
+   const page = pages.at(-1)
+   const draftKey = JSON.stringify(page?.target)
+@@ -142,7 +165,7 @@ export function Panel({
+       className="dsh-timeline"
+       data-detail={page?.target.kind}
+       ref={container}
+-      data-timeline-dock-open={tabInfo.sidebar.expanded && tabInfo.tab.visible}
++      data-timeline-dock-open={dockOpen}
+     >
+       <header className="timeline-panel-header">
+         <span>
+diff --git a/packages/experimental/timeline/src/client/timeline.css b/packages/experimental/timeline/src/client/timeline.css
+index 7af7b83..82fa88e 100644
+--- a/packages/experimental/timeline/src/client/timeline.css
++++ b/packages/experimental/timeline/src/client/timeline.css
+@@ -181,9 +181,11 @@
+ .timeline-dock-action{flex:none;width:28px;height:28px;padding:0;border-radius:999px;corner-shape:round;color:var(--dsw-alias-label-secondary)}
+ .timeline-dock-label{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .timeline-dock-close{display:none}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-open{display:none}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-close{display:block}
+-body:has(.dsh-timeline[data-timeline-dock-open=true]) .timeline-dock[data-current-tree=true] .timeline-dock-action svg{transform:rotate(180deg)}
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：dock-open 布尔值由 Panel.tsx 镜像到 body 自己，
++   直接匹配，不再用根级 `body:has(.dsh-timeline[data-timeline-dock-open=true])` 锚点。 */
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-open{display:none}
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-close{display:block}
++body[data-timeline-dock-open='true'] .timeline-dock[data-current-tree=true] .timeline-dock-action svg{transform:rotate(180deg)}
+ .timeline-dock button:focus-visible{outline:2px solid var(--dsw-alias-link);outline-offset:2px}
+  .timeline-scroll-hint{margin:0 0 14px!important;line-height:1.5}
+ .timeline-column-headers,.timeline-columns{display:grid;transition:grid-template-columns 210ms cubic-bezier(.2,.8,.2,1)}

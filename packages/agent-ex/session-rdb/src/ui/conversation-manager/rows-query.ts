@@ -138,7 +138,8 @@ export function useRowsQuery(
       ...(settledQuery === "" ? {} : { query: settledQuery }),
       ...(showSubagents ? { includeSubagents: true } : {}),
       ...(updatedAfter === undefined ? {} : { updatedAfter }),
-      ...(archivedFilter === "all" ? {} : { archived: archivedFilter }),
+      // `all` 也要显式传：后端默认不返回已归档。
+      archived: archivedFilter,
     }),
     [settledQuery, showSubagents, updatedAfter, archivedFilter],
   );

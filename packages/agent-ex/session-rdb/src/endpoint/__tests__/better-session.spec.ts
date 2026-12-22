@@ -142,11 +142,17 @@ describe("better-session 的 REST 面（真实 HTTP）", { timeout: 60_000 }, ()
     );
 
     // ① GET /sessions
+    // 默认不返回已归档（`api-bulk` / `api-del`）；显式 `archived=all` 才全量。
     const rows = await fetch(origin + BASE + "/sessions?page=1&pageSize=10");
     expect(rows.status).toBe(200);
     const rowsBody = await bodyOf<{ items: { sessionId: string }[]; total: number }>(rows);
-    expect(rowsBody.total).toBe(4);
-    expect(rowsBody.items.map((item) => item.sessionId).sort()).toEqual([
+    expect(rowsBody.total).toBe(2);
+    expect(rowsBody.items.map((item) => item.sessionId).sort()).toEqual(["api-1", "api-repair"]);
+    const allRows = await fetch(origin + BASE + "/sessions?page=1&pageSize=10&archived=all");
+    expect(allRows.status).toBe(200);
+    const allBody = await bodyOf<{ items: { sessionId: string }[]; total: number }>(allRows);
+    expect(allBody.total).toBe(4);
+    expect(allBody.items.map((item) => item.sessionId).sort()).toEqual([
       "api-1",
       "api-bulk",
       "api-del",

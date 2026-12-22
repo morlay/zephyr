@@ -47,7 +47,7 @@ import type {
   SessionTitleObservationResult,
 } from "@morlay/dsh-session/contract";
 import { foldSessionTitle } from "@morlay/dsh-conversation";
-import { E, inList, type Database } from "@morlay/zephyr-rdb";
+import { E, and, inList, isNotNull, isNull, ne, type Condition, type Database } from "@morlay/zephyr-rdb";
 import type { SessionRdbStore } from "@morlay/session-rdb/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import type { Backend } from "../data/backend.ts";
@@ -56,7 +56,8 @@ import { createLogRead } from "../data/store/log-read.ts";
 import { isLegacyVersion } from "../data/store/read-view/legacy.ts";
 import { rowCodec } from "../data/store/jsontext.ts";
 import { readLatestTitleEvent } from "../data/store/session-ops.ts";
-import { eventFilterCondition, sessionFilterCondition } from "./filters.ts";
+import { eventFilterCondition, sessionFilterCondition, type SessionFilterColumns } from "./filters.ts";
+import type { SessionListFilter } from "@morlay/session-rdb/contract";
 import { SessionProjections, SessionQuery, Sessions } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { inject, Injectable } from "@morlay/zephyr";
@@ -117,21 +118,42 @@ export class SessionQueryRdb extends SessionQuery {
 
   // ---- 列表 ----
 
-  /** 列表：live 覆盖落库行，按创建时间倒序、id 升序（与上游 `compareSessions` 同序）。 */
-  async listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
+  /**
+   * 列表：live 覆盖落库行，按创建时间倒序、id 升序（与上游 `compareSessions` 同序）。
+   * 过滤下推 SQL（`filter` 缺省 = 全量，含归档与子会话）：`topLevel` 排除 `f_origin = 'subagent'`；
+   * `archived` 按 `f_archived_at` 判空（`unarchived` 未归档 / `only` 仅归档 / 缺省或 `all` 不加条件）。
+   * live 会话按同一过滤（origin 来自 header；归档用行上的标记）。
+   */
+  async listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
     signal?.throwIfAborted();
+    const store = asRdbStore(this.persistence);
     const records = new Map<string, SessionRecord>();
-    const snapshots = await this.persistence.list(signal === undefined ? undefined : { signal });
-    for (const snapshot of snapshots) {
-      records.set(String(snapshot.header.id), {
-        header: structuredClone(snapshot.header),
-        live: false,
-        persisted: true,
-        ...(snapshot.formatStatus === undefined ? {} : { formatStatus: snapshot.formatStatus }),
-      });
+    const condition = listSessionsCondition(filter, store.sessionFilterColumns());
+    if (condition === undefined) {
+      // 无过滤：沿用 persistence.list（带 formatStatus），全量（含归档）。
+      const snapshots = await this.persistence.list(signal === undefined ? undefined : { signal });
+      for (const snapshot of snapshots) {
+        records.set(String(snapshot.header.id), {
+          header: structuredClone(snapshot.header),
+          live: false,
+          persisted: true,
+          ...(snapshot.formatStatus === undefined ? {} : { formatStatus: snapshot.formatStatus }),
+        });
+      }
+    } else {
+      const rows = await store.selectSessionRows(condition);
+      signal?.throwIfAborted();
+      for (const row of rows) {
+        records.set(row.fSessionId, { header: rowToMeta(row), live: false, persisted: true });
+      }
     }
     signal?.throwIfAborted();
+    const archivedFilter = filter?.archived === "unarchived" || filter?.archived === "only";
+    const archived = archivedFilter ? await this.archivedSessionIds() : undefined;
     for (const live of this.sessions.list()) {
+      if (filter?.topLevel === true && live.header.origin === "subagent") continue;
+      if (filter?.archived === "unarchived" && archived?.has(String(live.id)) === true) continue;
+      if (filter?.archived === "only" && archived?.has(String(live.id)) !== true) continue;
       const durable = records.get(String(live.id));
       records.set(String(live.id), {
         header: structuredClone(live.header),
@@ -140,24 +162,16 @@ export class SessionQueryRdb extends SessionQuery {
         formatStatus: "current",
       });
     }
-    const ordered = [...records.values()].sort(
+    return [...records.values()].sort(
       (a, b) => b.header.createdAt - a.header.createdAt || a.header.id.localeCompare(b.header.id),
     );
-    // 归档是「收起来」的会话：完整语料走管理面 `GET /sessions`（那里读 `listRows`，不过这里）。
-    //
-    // **空白会话不过滤**：上游 0.2.3 的 `session/list` 也返回它们（界面上就出现没有名字的条目）。
-    // 本层保持「列出全部可见会话」的语义（`session-query.spec` 钉着 live + persisted 都在）；
-    // 要不要在展示层藏掉空白，是装配 / UI 的决定，不在这条查询上。
-    const archived = await this.archivedSessionIds();
-    if (archived.size === 0) return ordered;
-    return ordered.filter((record) => !archived.has(String(record.header.id)));
   }
 
-  // 归档集合：**与页面上的归档动作同源**——归档动作写在 workspace 域的存储里，本行读的就是那份
-  // （`asRdbStore().archivedSessionIds()` 读的是同一个 `workspace` 域状态）。所以这里不注入 workspace 域，
-  // 免得注入边成环把 workspace 行排到本行之前（见文件头）。
+  // 归档集合：**按会话行**读（`f_archived_at` 非空的行；归档动作经 workspace 域状态写穿到行上）。
+  // 不读 workspace 域状态、也不注入 workspace 域（免得注入边成环把 workspace 行排到本行之前，见文件头）。
   private async archivedSessionIds(): Promise<ReadonlySet<string>> {
-    return await asRdbStore(this.persistence).archivedSessionIds();
+    const rows = await asRdbStore(this.persistence).selectSessionRows();
+    return new Set(rows.filter((row) => row.fArchivedAt !== null).map((row) => row.fSessionId));
   }
 
   // 筛选下推到 SQL：id / cwd / parent / createdAt 进 WHERE，只取命中的行。
@@ -787,6 +801,18 @@ function titleEventOf(latest: {
     fData: latest.fData,
     fSurfaceOp: null,
   });
+}
+
+/** `session/list` 的 SQL 条件（缺省 undefined = 不过滤）：`topLevel` 排除子代理；`archived` 按行判空。 */
+function listSessionsCondition(
+  filter: SessionListFilter | undefined,
+  columns: SessionFilterColumns,
+): Condition | undefined {
+  const conditions: Condition[] = [];
+  if (filter?.topLevel === true) conditions.push(ne(E.coalesce(columns.origin, ""), "subagent"));
+  if (filter?.archived === "unarchived") conditions.push(isNull(columns.archivedAt));
+  else if (filter?.archived === "only") conditions.push(isNotNull(columns.archivedAt));
+  return conditions.length === 0 ? undefined : and(...conditions);
 }
 
 /** 读窗口：省略是 0，越界或非整数显式报错（与上游同一个上限）。 */

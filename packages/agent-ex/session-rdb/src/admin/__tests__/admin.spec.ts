@@ -189,7 +189,10 @@ describe("管理面", () => {
     // 总量仍是 300：删除不动事件行与桥接行（留给整理），所以用量照旧计入。
     expect((await asRdbStore(store).usageReport()).totals["totalTokens"]).toBe(300);
     const page = await asRdbStore(store).listRows({ limit: 10 });
-    expect(page.items.map((row) => row.sessionId).sort()).toEqual(["bulk-live", "bulk-unarchived"]);
+    // 默认不返回已归档（`bulk-live` 行上已归档）；显式 `all` 才全量。
+    expect(page.items.map((row) => row.sessionId).sort()).toEqual(["bulk-unarchived"]);
+    const all = await asRdbStore(store).listRows({ limit: 10, archived: "all" });
+    expect(all.items.map((row) => row.sessionId).sort()).toEqual(["bulk-live", "bulk-unarchived"]);
     // 统计行跟着删除清掉；用量引用标记重算后不再计入总览（上面已经断言）。
     const check = await openSqlite(harness);
     try {

@@ -1,0 +1,232 @@
+# session-resume-window：会话数据面支持「窗口构造」——事件数组从绝对 seq 的 baseSeq 起，不再假定从 0 起。
+# · core/session：日志校验（checkSessionLog / validateSeedEvent / validateInheritedCut /
+#   needsInheritedSeedMarker）与 CheckSessionLogResult 多一个可选 baseSeq（缺省 0，逐字节不变）；
+#   interruptedTurnClosers 收可选 prior：窗口缺地板前那个 turn 的 turn/start 时由压缩记的 turn 号接上。
+# · core/session-data：ReadonlySessionData.baseSeq?（可选，缺省 0）；数组数据的 seq / eventAt /
+#   snapshotEvents / readEvents 都按绝对 seq 平移；State Map 的格从 baseSeq 前一格起算，检查点行只在
+#   窗口内（seq >= baseSeq - 1）可用，另加 hasWindowBaseline 让调用方先判「基线够不够」。
+# · core/session-store：Session 用 data.baseSeq 建 SurfaceManager 与全部 seq（firstLiveSeq、追加、
+#   派生消息的 log 索引）；窗口重放的两条跨地板规则（整段在地板前的 replace）：被压缩收走的 replace
+#   当 append，改写地板前 system head 的 system/message 成为窗口 surface 的头节点。
+# 销账条件：上游自己把 baseSeq 做到数据面（ReadonlySessionData / Session 构造）时删。
+# 拆分自 vendor/patches/session-resume-window/data-base-seq.patch：本文件只改 core/session（packages/core/session/src/validation.ts, packages/core/session/src/repair.ts, packages/core/session/src/index.ts）。
+diff --git a/packages/core/session/src/validation.ts b/packages/core/session/src/validation.ts
+--- a/packages/core/session/src/validation.ts
++++ b/packages/core/session/src/validation.ts
+@@ -355,10 +355,16 @@
+  * @param source - borrowed (`snapshot`) or adopted event at `index`.
+  * @param index - position in the seed.
+  * @param mode - whether the event is copied before validation.
++ * @param baseSeq - 本地 patch（session-resume-window）：seed 首事件的绝对 seq；窗口 seed 从这里起而不是 0。
+  * @returns the detached copy in `snapshot` mode, otherwise `source`.
+- * @throws when the event is not losslessly JSON-serializable, has an invalid envelope, or its seq is not `index`.
++ * @throws when the event is not losslessly JSON-serializable, has an invalid envelope, or its seq is not `baseSeq + index`.
+  */
+-export function validateSeedEvent(source: SessionEvent, index: number, mode: SessionSeedMode): SessionEvent {
++export function validateSeedEvent(
++  source: SessionEvent,
++  index: number,
++  mode: SessionSeedMode,
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
++): SessionEvent {
+   // The seed is a persistence/replay boundary: validate and detach the
+   // complete event in one lossless-JSON pass.
+   const snapshot = mode === 'snapshot' ? snapshotJsonValue(source) : source
+@@ -366,8 +372,9 @@
+     throw new Error(`seed event at index ${index} is not losslessly JSON-serializable`)
+   }
+   assertSessionEventEnvelope(snapshot, index)
+-  if (snapshot.seq !== index) {
+-    throw new Error(`seed event at index ${index} has seq ${snapshot.seq} (expected ${index}); seed must be contiguous from 0`)
++  const expectedSeq = baseSeq + index
++  if (snapshot.seq !== expectedSeq) {
++    throw new Error(`seed event at index ${index} has seq ${snapshot.seq} (expected ${expectedSeq}); seed must be contiguous from ${baseSeq}`)
+   }
+   return snapshot
+ }
+@@ -394,15 +401,17 @@
+  * @param seed - borrowed or adopted events.
+  * @param mode - `snapshot` pushes deeply frozen copies; an event state pushes the adopted events.
+  * @param log - empty log that receives the accepted events.
++ * @param baseSeq - 本地 patch（session-resume-window）：seed 首事件的绝对 seq；窗口 seed 从这里起而不是 0。
+  * @throws on the first invalid event; `log` then holds the accepted prefix.
+  */
+ export function acceptSeedEvents(
+   seed: readonly SessionEvent[],
+   mode: SessionSeedMode,
+   log: SessionEvent[],
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
+ ): void {
+   for (const [index, source] of seed.entries()) {
+-    const snapshot = validateSeedEvent(source, index, mode)
++    const snapshot = validateSeedEvent(source, index, mode, baseSeq)
+     log.push(mode === 'snapshot' ? deepFreeze(snapshot) : snapshot)
+   }
+ }
+@@ -419,6 +428,7 @@
+  * @param supplied - inherited event count supplied by the caller.
+  * @param log - accepted seed events.
+  * @param mode - construction mode; only `snapshot` requires a fresh seeded seed to equal its inherited prefix or mark its cut.
++ * @param baseSeq - 本地 patch（session-resume-window）：`log[0]` 的绝对 seq；窗口 log 从这里起而不是 0。
+  * @returns the inherited event count, 0 when omitted for an unseeded header.
+  * @throws when the cut is missing, inconsistent with `isSeeded`, beyond the log, or not the final inherited marker.
+  */
+@@ -428,6 +438,7 @@
+   supplied: SessionLogOffset | undefined,
+   log: readonly SessionEvent[],
+   mode: SessionSeedMode,
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
+ ): SessionLogOffset {
+   if (header.isSeeded && !hasSeed) {
+     throw new Error('seeded session requires an explicit constructor seed')
+@@ -439,14 +450,16 @@
+   if (!header.isSeeded && inheritedEventCount !== 0) {
+     throw new Error('unseeded session inherited event count must be 0')
+   }
+-  if (inheritedEventCount > log.length) {
++  // 本地 patch（session-resume-window）：继承切点与日志末端都是绝对 seq，窗口日志只装 `baseSeq` 起的事件。
++  const endSeq = baseSeq + log.length
++  if (inheritedEventCount > endSeq) {
+     throw new Error('session inherited event count exceeds its event log')
+   }
+-  const markedSeed = isInheritedSeedMarker(log[inheritedEventCount])
+-  if (mode === 'snapshot' && header.isSeeded && inheritedEventCount !== log.length && !markedSeed) {
++  const markedSeed = isInheritedSeedMarker(log[inheritedEventCount - baseSeq])
++  if (mode === 'snapshot' && header.isSeeded && inheritedEventCount !== endSeq && !markedSeed) {
+     throw new Error('seeded session constructor seed must equal its inherited prefix or mark its inherited cut')
+   }
+-  if (markedSeed && log.slice(inheritedEventCount + 1).some(isInheritedSeedMarker)) {
++  if (markedSeed && log.slice(inheritedEventCount - baseSeq + 1).some(isInheritedSeedMarker)) {
+     throw new Error('session inherited event count must identify the final inherited marker')
+   }
+   return inheritedEventCount
+@@ -459,16 +472,18 @@
+  * the prefix does not count. Session construction applies this rule to a
+  * borrowed seed; a restored log keeps its durable marker.
+  * @param header - header of the new Session.
+- * @param events - seed events, contiguous from seq 0.
++ * @param events - seed events, contiguous from `baseSeq`.
+  * @param inheritedEventCount - inherited cut.
+- * @returns true when the marker must be appended at seq `events.length`.
++ * @param baseSeq - 本地 patch（session-resume-window）：`events[0]` 的绝对 seq；窗口 seed 从这里起而不是 0。
++ * @returns true when the marker must be appended at seq `baseSeq + events.length`.
+  */
+ export function needsInheritedSeedMarker(
+   header: SessionHeader,
+   events: readonly SessionEvent[],
+   inheritedEventCount: SessionLogOffset,
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
+ ): boolean {
+-  return header.isSeeded && !isInheritedSeedMarker(events[inheritedEventCount])
++  return header.isSeeded && !isInheritedSeedMarker(events[inheritedEventCount - baseSeq])
+ }
+ 
+ /** A validated session log: header, inherited cut, and events. */
+@@ -477,8 +492,13 @@
+   readonly header: SessionHeader
+   /** Inherited event count validated against `header` and `events`. */
+   readonly inheritedEventCount: SessionLogOffset
+-  /** Accepted seed events, contiguous from seq 0, in a new array owned by the caller. */
++  /** Accepted seed events, contiguous from {@link baseSeq}, in a new array owned by the caller. */
+   readonly events: SessionEvent[]
++  /**
++   * 本地 patch（session-resume-window）：`events[0]` 的绝对 seq（完整日志为 0，缺省按 0 读）。
++   * 可选：手写这份结果的下游不必跟着填字段。
++   */
++  readonly baseSeq?: SessionLogOffset
+ }
+ 
+ /**
+@@ -492,6 +512,7 @@
+  * @param seed - borrowed or adopted events; omitted means no seed.
+  * @param inheritedEventCount - exact fork-inherited prefix length; required when the header is seeded.
+  * @param mode - construction mode.
++ * @param baseSeq - 本地 patch（session-resume-window）：seed 首事件的绝对 seq；窗口 seed 从这里起而不是 0。
+  * @returns the validated header, inherited cut, and accepted events.
+  * @throws on the first invalid header field, event envelope, sequence, or inherited cut.
+  */
+@@ -501,6 +522,7 @@
+   seed: readonly SessionEvent[] | undefined,
+   inheritedEventCount: SessionLogOffset | undefined,
+   mode: SessionSeedMode,
++  baseSeq: SessionLogOffset = SessionLogOffset(0),
+ ): CheckSessionLogResult {
+   const restoredHeader = mode === 'snapshot' ? undefined : validateRestoredSessionHeader(id, header)
+   // Validate the seed to the SAME invariants `append` enforces, so a
+@@ -511,12 +533,13 @@
+   // a bad seed would surface only later as a backend rejection or a silent
+   // divergence between the live log and disk.
+   const events: SessionEvent[] = []
+-  if (seed !== undefined) acceptSeedEvents(seed, mode, events)
++  if (seed !== undefined) acceptSeedEvents(seed, mode, events, baseSeq)
+   const checkedHeader = restoredHeader ?? snapshotSessionHeader(id, header)
+   return {
+     header: checkedHeader,
+-    inheritedEventCount: validateInheritedCut(checkedHeader, seed !== undefined, inheritedEventCount, events, mode),
++    inheritedEventCount: validateInheritedCut(checkedHeader, seed !== undefined, inheritedEventCount, events, mode, baseSeq),
+     events,
++    baseSeq,
+   }
+ }
+ 
+diff --git a/packages/core/session/src/repair.ts b/packages/core/session/src/repair.ts
+--- a/packages/core/session/src/repair.ts
++++ b/packages/core/session/src/repair.ts
+@@ -28,6 +28,17 @@
+  */
+ export type OpenTurnCloseCause = { readonly kind: 'interrupted' } | { readonly kind: 'forked' }
+ 
++/**
++ * 本地 patch（session-resume-window）：窗口日志起点（`baseSeq`）处仍在开的 turn。
++ * 窗口只装权威地板之后的日志，`turn/start` 可能留在地板之前——调用方用压缩摘要记下的 turn 号把它接上。
++ */
++export interface OpenTurnPrior {
++  /** 起点处未闭合的 turn 号。 */
++  readonly turn: number
++  /** 起点处已打开的 step；窗口下无从知晓，写 `null`。 */
++  readonly step: number | null
++}
++
+ /** Model-visible wording of the synthetic error tool results, keyed by cause. */
+ const CLOSER_TEXT = {
+   interrupted: {
+@@ -48,11 +59,16 @@
+  *
+  * @param events - the loaded durable log to scan (a valid committed prefix, possibly with a crash tail).
+  * @param cause - the owning close operation: selects result wording and the turn-ending reason.
++ * @param prior - 本地 patch（session-resume-window）：窗口起点处已打开的 turn（窗口日志没有它的 `turn/start`）。
+  * @returns the synthetic closer events to append after `events`, in order; empty when the log is already balanced.
+  */
+-export function openTurnClosers(events: readonly SessionEvent[], cause: OpenTurnCloseCause): SessionEvent[] {
+-  let openTurn: number | null = null
+-  let openStep: number | null = null
++export function openTurnClosers(
++  events: readonly SessionEvent[],
++  cause: OpenTurnCloseCause,
++  prior?: OpenTurnPrior,
++): SessionEvent[] {
++  let openTurn: number | null = prior?.turn ?? null
++  let openStep: number | null = prior?.step ?? null
+   const recovery = new ToolCallRecovery(cause)
+   for (const event of events) {
+     recovery.observe(event)
+@@ -206,6 +222,6 @@
+  * @param events - the persisted log to scan, possibly ending inside an open turn.
+  * @returns the synthetic `interrupted` closer events to append after `events`; empty when the log is already balanced.
+  */
+-export function interruptedTurnClosers(events: readonly SessionEvent[]): SessionEvent[] {
+-  return openTurnClosers(events, { kind: 'interrupted' })
++export function interruptedTurnClosers(events: readonly SessionEvent[], prior?: OpenTurnPrior): SessionEvent[] {
++  return openTurnClosers(events, { kind: 'interrupted' }, prior)
+ }
+diff --git a/packages/core/session/src/index.ts b/packages/core/session/src/index.ts
+--- a/packages/core/session/src/index.ts
++++ b/packages/core/session/src/index.ts
+@@ -25,6 +25,7 @@
+ export type { SessionStore } from './store.ts'
+ export type { AssistantMessage, DeveloperMessage, SystemMessage, ToolResultMessage, UserMessage } from '@deepseek-ai/dsh-llm'
+ export { interruptedTurnClosers, ToolCallRecovery, TOOL_NOT_STARTED, TOOL_OUTCOME_UNKNOWN } from './repair.ts'
++export type { OpenTurnPrior } from './repair.ts'
+ export type { SystemSurfaceNode, SessionSurface, SurfaceFoldReplacement, SurfaceFoldResult, SessionMessageProjection, SessionMessageProjectionContext } from './surface.ts'
+ export { deriveEventMessage, isAppendSurfaceEvent, isReplacementSurfaceEvent, isSurfaceEvent, isSurfaceEligibleType } from './surface.ts'
+ export { KNOWN_SESSION_EVENT_TYPES, MESSAGE_PROJECTION_EVENT_TYPES } from './known-event-types.ts'

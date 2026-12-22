@@ -144,9 +144,9 @@ export function sessionRowsCondition(
   } else if (args.origin === "human" || args.includeSubagents === false) {
     conditions.push(ne(E.coalesce(columns.origin, ""), "subagent"));
   }
-  // 归档：只看归档 / 只看未归档。
+  // 归档：默认只看未归档（不返回已归档）；`only` 只看归档；`all` 显式全量（不过滤）。
   if (args.archived === "only") conditions.push(isNotNull(columns.archivedAt));
-  if (args.archived === "unarchived") conditions.push(isNull(columns.archivedAt));
+  else if (args.archived !== "all") conditions.push(isNull(columns.archivedAt));
   // 搜索：前缀走范围比较，全文走 LIKE；两段都比 lower(f_title)（大小写不敏感是产品口径）。
   if (stage !== undefined) {
     const search = sessionRowsSearchCondition(columns, args.query, stage);

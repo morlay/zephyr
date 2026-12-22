@@ -1,0 +1,56 @@
+
+# 拆分自 vendor/patches/build-adaptation/source-loader.patch：本文件只改 ptc-runtime/ptc-runtime-node（packages/ptc-runtime/ptc-runtime-node/src/worker.ts）。
+diff --git a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts b/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+index d350e27a0a..eb7214619e 100644
+--- a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ b/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -20,7 +20,26 @@ import { readProgramResult, PROGRAM_PROTOCOL_VERSION, type ProgramBootData, type
+ 
+ const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+ 
++/**
++ * 本地 patch（patches/source-loader.patch）：源码面子进程的 loader，由部署侧注入（`DSH_SOURCE_LOADER`，
++ * 本仓库是 `@morlay/dsh-oxc-node`）。上游只给子进程 `--experimental-vm-modules` 并清空环境变量，于是
++ * `process.ts` 落到 Node 内建 strip-only 模式，撞上 vendor 的 `.ts` 参数属性
++ * （`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`）。
++ * @returns 追加到 argv 的 `--import` 参数。
++ * @throws {Error} 没注入时抛：这是部署配置缺一格，不是可以静默回落的默认值。
++ */
++function sourceLoaderArgs(): string[] {
++  const loader = process.env.DSH_SOURCE_LOADER
++  if (loader === undefined || loader === '') {
++    throw new Error(
++      'DSH_SOURCE_LOADER is not set: the deployment must point it at the source-plane TypeScript loader ' +
++        '(for example @morlay/dsh-oxc-node)',
++    )
++  }
++  return ['--import', loader]
++}
++
+ interface Evaluation {
+   settled: boolean
+   controller: AbortController
+   completion: Promise<ReturnType<typeof readProgramResult>> | undefined
+@@ -281,7 +300,9 @@ export class ProgramWorker {
+     if (this.closed) return
+     const packaged = this.config.launch.kind === 'embedded'
+     const heapFlag = `--max-old-space-size=${this.config.maxOldGenerationSizeMb}`
+-    const argv = [executable, ...packaged ? [] : [heapFlag],
++    // 本地 patch（patches/source-loader.patch）：`node-script` 形态跑的是源码面 `process.ts`，那个子进程
++    // **必须**带部署注入的 loader；`env` 在下面会被重建成近乎空的表，所以 loader 只能走 argv。
++    const argv = [executable, ...packaged ? [] : [heapFlag, ...sourceLoaderArgs()],
+       ...bootstrapArgs(this.ctx.fs, this.config.launch, this.config.maxMessageBytes)]
+     const policy = this.policy
+     this.confined = policy.mode === 'danger-full-access' ? undefined : await this.ctx.sandbox.confine(argv, { ...policy, mode: policy.mode }, this.controller.signal)
+@@ -294,6 +315,11 @@ export class ProgramWorker {
+       env.DSH_PTC_RUNTIME_NODE = '1'
+       env.NODE_OPTIONS = `${heapFlag} --experimental-vm-modules`
+     }
++    // 本地 patch（patches/source-loader.patch）：桌面部署拿 Electron 本体当 Node 用（`launch.executable`
++    // 就是 `process.execPath`），子进程必须继续以 Node 身份启动——否则它按**应用**启动，把 `--import` 与
++    // `process.ts` 当应用参数，落到内建 strip-only 解析。只在部署开关下透传：上游滤掉它是为了不让任意
++    // 子进程继承 Electron 身份，桌面壳显式打开才生效。
++    if (process.env.DSH_PTC_ELECTRON_RUN_AS_NODE === '1') env.ELECTRON_RUN_AS_NODE = '1'
+     const handle = this.ctx.subprocess.spawn({ argv: this.confined?.argv ?? argv, cwd, env, stdio: { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', control: 'pipe' }, graceMs: this.config.graceMs })
+     this.handle = handle
+     if (!handle.control || !handle.stdout || !handle.stderr) throw new Error('subprocess provider did not supply the requested control and output pipes')

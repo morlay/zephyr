@@ -25,7 +25,7 @@ cordis 的容器语义归上游，我们要的是强类型注入与装配前检�
 3. **装配顺序按 `inject` 声明拓扑排序**，清单顺序只作同层基准。理由：适配行的契约面要到 `mount` 之后才有，顺序错了拿到空壳。
 4. **装配清单是静态可读的值**：`provide(list, defaults?)` 返回 feature 函数；`configure` / `without` 是调用方的 feature。理由：提供关系由清单静态决定，运行期不做反射发现。
 5. **上游适配只做类型面桥接**：`fromCordis` 的 deps 在读取时替换、不注册进 cordis。理由：上游私有细节不进我们的服务表。
-6. **事件是 `EventEmitter` 的子类**：名字 / 参数表 / 返回值收在类里。理由：事件名拼错、参数不符要在编译期报出来；七种分发语义全归 cordis。
+6. **事件是 `EventEmitter` 的子类**：名字 / 参数表 / 返回值收在类里；派发可以带**载体**——载体就是 cordis 的 thisArg，过滤监听者的是挂在它身上的 `[Context.filter]`（本层不认识载体的含义）。理由：事件名拼错、参数不符要在编译期报出来；七种分发语义与监听者的过滤全归 cordis。
 7. **诊断与日志是普通契约**：默认条目由 `bootstrapApplication` 装入、可被清单替换。理由：一切皆插件，不往 `App` 上加方法。
 8. **依赖检查两半**：编译期 `ProvidersCoverage`（`__missingProviders`）+ 装配前 `assertResolvable`。理由：装配错要在任何 `onInit` 之前暴露。
 
@@ -66,8 +66,9 @@ derivedDep(token, derive): DerivedDep
 ```
 
 1. **不变量**：`inject` 的形态必须与令牌的 `multi` 一致（装配前校验）；`inject(Token)` 的必需性进入编译期检查，`optional` / `all` 不参与；`provide` 的返回类型保留清单字面量（feature 之后仍按原字面量算，属保守方向）。
+2. **事件的载体位**：`withScope(scope)` 存下的 `scope`（`object`）是五个派发方法的 thisArg；不设时这一位不传——cordis 把它当「没有 thisArg」，与不写逐字等价；`onInit(ctx)` 仍是单参。详见[事件的作用域派发](20261221-事件的作用域派发.md)。
 
-契约变更：无。
+契约变更：`EventEmitter` 新增 `withScope(scope: object): this`；`onInit` 签名不变；无新增导出类型。
 
 ## 行为与边界
 
@@ -77,6 +78,7 @@ derivedDep(token, derive): DerivedDep
 4. **顺序**：同层沿用清单顺序；环依赖不报错（保持原序），因为上游按名字读服务的那条边框架看不见。
 5. **并发**：装配是串行的（逐行 `await` fiber）；`App` 本身不加锁，并发调用由各行的实现负责。
 6. **事件**：作装配行时是一行普通 Provider；作宿主字段时由填充阶段对每个 `EventEmitter` 字段调 `onInit(ctx)` 接线，未接线就调用会抛「在装配完成前被使用」。
+7. **载体派发**：`withScope(carrier)` 存下的载体进五个派发方法的 thisArg 位——带 scope tag 的监听者只收载体匹配的事件，不带 tag 的照收；`this` 自带 cordis 过滤器的事件在 `onInit(ctx)` 后自动 `withScope(this)`；订阅的归属仍是订阅时那个 ctx 的 fiber，与载体无关。
 
 ## 验收与验证
 
@@ -92,6 +94,7 @@ derivedDep(token, derive): DerivedDep
 10. 适配行：契约面来自上游、不写 `onInit`（基类默认 `mount`）与 `super.onInit` 两条、依赖表（令牌 / 可选 / 带点键 / `derivedDep` / 显式第三参优先）、deps 只替换读取、`Service` 子类要 `new`、override 了 `onInit` 却没 `mount` / `super.onInit` 装配期报错。
 11. 清单只收 DSL 形态：裸 cordis 插件直接进清单即抛，要进清单先经 `fromCordis()` 包成 Provider。
 12. 上游按名字发布的服务能按同名令牌取到；名字表由这次装配的声明建立（同名令牌只认清单里声明的那一个）。
+13. 载体派发：带 scope tag 的监听者只收载体匹配的事件、不带 tag 的照收；无载体的旧用法读数不变；`this` 自带过滤器的事件在 `onInit` 后自动以自己为载体。
 
 ## 取舍
 
@@ -103,6 +106,9 @@ derivedDep(token, derive): DerivedDep
 6. **事件用「字符串 + 模块增强」**：否掉——名字与参数表收进类，编译期可查。
 7. **给适配行的 `configure` 做类型面**（`ConfigOf` 读上游 `static Config` 的类型）：否掉——上游的 `Config` 是 zod schema 的**值**不是类型（`z<Config>`），本地复刻一份就是第二个 home；`ConfigOf` 对适配行落 `unknown`，配置错只在装配期由上游 schema 报。
 8. **让各能力包各自实现名字派生、注入回填与生命周期**：否掉——复杂度不会消失，只在 N 个包重复出现。
+9. **`scoped(carrier)` 的派发视图**：否掉——载体是事件实例自己的状态，`withScope(carrier)` 存下来、派发仍走事件自己的五个方法；再出一张视图就多一个类型、调用点要分两套（[事件的作用域派发](20261221-事件的作用域派发.md)）。
+10. **给每个派发方法加可选载体参数**：否掉——那一位与 cordis 的 thisArg 位重复，还要在运行期按参数类型猜它是载体还是第一个参数。
+11. **让事件类自己解 scope 概念（自带 tag 匹配）**：否掉——本层不认识域；过滤规则是挂在载体上的 `[Context.filter]`，归 cordis 与上层。
 
 ## 风险、已知限制与未决问题
 

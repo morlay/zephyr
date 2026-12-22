@@ -1,0 +1,83 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 client/ui-chat（packages/client/ui-chat/src/client/chat/ChatView.module.css, packages/client/ui-chat/src/client/chat/ChatView.tsx）。
+diff --git a/packages/client/ui-chat/src/client/chat/ChatView.module.css b/packages/client/ui-chat/src/client/chat/ChatView.module.css
+index 9999911..cb14957 100644
+--- a/packages/client/ui-chat/src/client/chat/ChatView.module.css
++++ b/packages/client/ui-chat/src/client/chat/ChatView.module.css
+@@ -141,6 +141,16 @@
+    measurement/mount unit for a virtualizer without changing the column gap. */
+ .flowItem {
+   min-width: 0;
++  /* 本地补丁（vendor/patches/conversation-recalc-scope/）：屏外的会话流条目跳过样式 / 布局 / 绘制
++     （含条目里的内联 svg 子树）。没有它时，页面任一全局样式失效（例如根级 :has() 锚点或继承变量切换）
++     都会把整条 transcript 的每个元素重算一遍；实测面板开合 ULT 11k → 2.6k 元素 / 46–65 → 14–29ms，
++     右侧边栏 11k → 2.5k / 14–18ms。
++     `content-visibility: auto` 附带 style/layout/paint containment：条目内的 sticky 表头（ReasoningRow）
++     受自身包含块约束、不越出条目盒子，故不受裁切影响；条目自身的 margin-top 过渡（[data-chat-motion]）照旧。
++     `contain-intrinsic-size: auto 160px` 让屏外条目先按 160px 估高并记住上次渲染高度。
++     销账条件：上游接入 virtual-list（只挂视口附近的条目）后删。 */
++  content-visibility: auto;
++  contain-intrinsic-size: auto 160px;
+ }
+ 
+ /* Bottom room: sized by the viewport owner while rows above the reader close,
+@@ -435,7 +445,9 @@
+   );
+ }
+ 
+-.asideSlot:has([data-session-panel-moving]) {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：moving 标记由 SessionPanel 镜像到 aside 层
++   自己，直接匹配，不再用 :has([data-session-panel-moving]) 祖先锚点。 */
++.asideSlot[data-session-panel-moving] {
+   transition: margin-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+ }
+ 
+diff --git a/packages/client/ui-chat/src/client/chat/ChatView.tsx b/packages/client/ui-chat/src/client/chat/ChatView.tsx
+index 9927264..ee7c981 100644
+--- a/packages/client/ui-chat/src/client/chat/ChatView.tsx
++++ b/packages/client/ui-chat/src/client/chat/ChatView.tsx
+@@ -1,7 +1,7 @@
+ // An enclosing `[data-conversation-scroll]` owns scrolling when present;
+ // otherwise this view owns it. Each row subscribes to one stable node key.
+ 
+-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+ import type {
+   NodeKey, RenderEntry,
+ } from '@deepseek-ai/dsh-client-ui-conversation/client'
+@@ -240,6 +240,26 @@ export function ChatView({
+   const interactionIds = useInteractionIds(ids => ids)
+   const textInteraction = useTextInteraction(scroll.columnRef, interactionSurfaceRef, dispatchInteraction, interactionIds)
+   const flowContext = useMemo<ChatFlowHookContext>(() => ({ motion: scroll.motion }), [scroll.motion])
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把这两个滚动行为标记镜像到宿主滚动容器
++  // （[data-conversation-scroll]，ConversationContent 的 .scrollBody），由 ui-conversation 的样式直接匹配
++  // 容器自身的属性，不再用 `.scrollBody:has([data-conversation-overscroll='none'])` 这类祖先 :has() 锚点
++  // （后代任何属性变更都会让 :has() 重验，进而整页重算样式）。独立的 ChatView 没有宿主滚动容器，
++  // 行为不变：它自己的 .scroll 已声明同样两条行为。卸载 / 取消跟随时各自清掉自己设的属性。
++  const chatRootRef = useRef<HTMLDivElement>(null)
++  const followingTail = scroll.followingTail
++  useLayoutEffect(() => {
++    const scrollport = chatRootRef.current?.closest<HTMLElement>('[data-conversation-scroll]') ?? null
++    if (scrollport === null) return
++    scrollport.setAttribute('data-conversation-overscroll', 'none')
++    return () => { scrollport.removeAttribute('data-conversation-overscroll') }
++  }, [])
++  useLayoutEffect(() => {
++    const scrollport = chatRootRef.current?.closest<HTMLElement>('[data-conversation-scroll]') ?? null
++    if (scrollport === null) return
++    if (followingTail) scrollport.setAttribute('data-conversation-scroll-anchor', 'none')
++    else scrollport.removeAttribute('data-conversation-scroll-anchor')
++    return () => { scrollport.removeAttribute('data-conversation-scroll-anchor') }
++  }, [followingTail])
+ 
+   return (
+     <div className={css.frame}>
+@@ -254,7 +274,7 @@ export function ChatView({
+         />
+       )}
+       <ChatAside renderSlot={renderSlot} />
+-      <div className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}
++      <div ref={chatRootRef} className={css.root} data-chat-following-tail={scroll.followingTail ? '' : undefined}
+         data-conversation-overscroll="none" data-conversation-scroll-anchor={scroll.followingTail ? 'none' : undefined}>
+         <div ref={listRef} className={css.scroll} tabIndex={-1}>
+           <div ref={scroll.columnRef} className={css.column} data-chat-flow=""

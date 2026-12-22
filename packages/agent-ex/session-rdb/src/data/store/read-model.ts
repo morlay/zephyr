@@ -18,6 +18,8 @@ export function createReadModel(database: Database): ReadModel {
       cwd: sessionsTable.f_cwd,
       createdAt: sessionsTable.f_created_at,
       parent: sessionsTable.f_parent_session,
+      origin: sessionsTable.f_origin,
+      archivedAt: sessionsTable.f_archived_at,
     },
     event: {
       seq: links.f_sequence,

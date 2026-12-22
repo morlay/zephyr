@@ -3,7 +3,7 @@ upstream-sync-source := join(module_directory(), '../.agents/skills/zephyr-upstr
 upstream-sync-cli := join(upstream-sync-source, 'src/cli.ts')
 
 _deps:
-    @cd {{ upstream-sync-source }} && pnpm install --ignore-workspace --reporter=silent
+    @cd {{ upstream-sync-source }} && pnpm install --reporter=silent
 
 sync: _deps
     node {{ upstream-sync-cli }} sync

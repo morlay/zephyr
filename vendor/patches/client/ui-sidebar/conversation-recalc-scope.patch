@@ -1,0 +1,41 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 client/ui-sidebar（packages/client/ui-sidebar/src/client/SidebarRoot.module.css, packages/client/ui-sidebar/src/client/SidebarRoot.tsx）。
+diff --git a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+index 77c69c5..eeb3f64 100644
+--- a/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
++++ b/packages/client/ui-sidebar/src/client/SidebarRoot.module.css
+@@ -87,8 +87,13 @@
+   display: none;
+ }
+ 
+-:global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
+-  --dsh-windows-menu-start: 84px;
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：菜单起点不再由根级 :has() 规则切继承变量，
++   改由 SidebarRoot.tsx 在 windowsTitlebar && collapsed 时写到 html 的 inline style（否则移除）。
++   注册成不继承、初始 48px，与桌面菜单展开态的缺省值一致；未设置时读 computed style 仍得 48px。 */
++@property --dsh-windows-menu-start {
++  syntax: '<length>';
++  inherits: false;
++  initial-value: 48px;
+ }
+ 
+ :global([data-windows-titlebar]) .collapsed .newSession {
+diff --git a/packages/client/ui-sidebar/src/client/SidebarRoot.tsx b/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
+index d1a99e1..c6043a9 100644
+--- a/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
++++ b/packages/client/ui-sidebar/src/client/SidebarRoot.tsx
+@@ -183,6 +183,14 @@ export function SidebarRoot({
+     return () => { window.clearTimeout(timer) }
+   }, [collapsed, drawer])
+   const windowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：Windows 标题栏的菜单起点（84px 收起 / 48px 展开）
++  // 直接写到 html 的 inline style，不再由根级 :has() 规则切换这个继承变量；卸载时移除。
++  useLayoutEffect(() => {
++    const root = document.documentElement
++    if (windowsTitlebar && collapsed) root.style.setProperty('--dsh-windows-menu-start', '84px')
++    else root.style.removeProperty('--dsh-windows-menu-start')
++    return () => { root.style.removeProperty('--dsh-windows-menu-start') }
++  }, [windowsTitlebar, collapsed])
+   const wide = drawer || (windowsTitlebar ? !collapsed : !collapsed || !settled)
+   const [scrollHandoff] = useState(createScrollHandoff)
+   const sectionHookContext = useMemo<SidebarSectionHookContext>(

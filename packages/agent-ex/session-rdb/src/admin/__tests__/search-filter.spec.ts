@@ -103,7 +103,7 @@ describe("L2 会话行查询（真装配 + 真库）", () => {
     await seedTitled(harness, "indexed", "深水区报告");
     const sqlite = await openSqlite(harness);
     try {
-      const sql = rendered(sessionRowsCondition(columns, { query: "深水" }, "prefix"));
+      const sql = rendered(sessionRowsCondition(columns, { query: "深水", archived: "all" }, "prefix"));
       const plan = sqlite
         .prepare("EXPLAIN QUERY PLAN SELECT * FROM t_sessions WHERE " + sql.text)
         .all(...sql.params.map((value) => String(value)));
@@ -145,9 +145,13 @@ describe("L2 会话行查询（真装配 + 真库）", () => {
     }
     const store = asRdbStore(harness.app.get(SessionPersistence));
 
-    expect((await store.listRows({ updatedAfter: 6 })).items.map((row) => row.sessionId)).toEqual([
-      "newer",
-    ]);
+    // 默认不返回已归档（`newer` 行上已归档）；显式 `all` 才看到它。
+    expect((await store.listRows({ updatedAfter: 6 })).items.map((row) => row.sessionId)).toEqual(
+      [],
+    );
+    expect(
+      (await store.listRows({ updatedAfter: 6, archived: "all" })).items.map((row) => row.sessionId),
+    ).toEqual(["newer"]);
     expect(
       (await store.listRows({ origin: "subagent" })).items.map((row) => row.sessionId),
     ).toEqual(["older"]);

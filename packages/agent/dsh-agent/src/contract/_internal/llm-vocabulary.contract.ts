@@ -13,9 +13,11 @@ export type {
   GenerateOptions,
   LlmResolvedModelInfo,
   StreamChunk,
+  TokenUsage,
 } from "@deepseek-ai/dsh-llm/types";
-/** 一次调用的配置（上游 `src/call-config.ts`：`types.ts` 里没有它，也没有对应的出口面）。 */
-export type { LlmCallConfig } from "@deepseek-ai/dsh-llm";
+// 一次调用的配置与流累加记录（上游 `src/call-config.ts` / `src/assistant-stream.ts`：`types.ts` 里没有它们，
+// 没有 `/types` 面，才留包根——纯类型，擦除后不建绑定）。
+export type { AssistantStreamRecord, LlmCallConfig } from "@deepseek-ai/dsh-llm";
 
 // provider 目录与「替某个设置命名空间去问模型」的形状：`endpoint` 面的 wire 载荷类型（`llm-*` 那几个
 // `Value` / `Request`）就是它们。**放在契约面**：端点面与 ui 面只许引契约，不引包根。

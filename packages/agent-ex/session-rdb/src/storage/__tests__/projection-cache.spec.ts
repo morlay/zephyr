@@ -228,11 +228,8 @@ describe("session-rdb projection cache 写回时机", () => {
         return rows.length > 0 ? rows : undefined;
       });
 
-      // 一条不进任何已注册投影的事件：不该产生写回。
-      live.append("request/header", {
-        header: { config: { provider: "mock", model: "mock" } },
-        reason: "initial",
-      });
+      // 一条不进任何已注册投影的事件（inbox 投影未装）：不该产生写回。
+      live.append("agent/inbox/spliced", { target: "next-turn", start: 0, inserted: [] });
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(rowsOf(dbPath!, "no-change")).toBe(settled);
     } finally {

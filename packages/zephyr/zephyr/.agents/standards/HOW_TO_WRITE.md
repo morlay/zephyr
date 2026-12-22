@@ -69,6 +69,7 @@ class SessionStatsDefault extends fromCordis(SessionStats, SessionStatsPlugin, {
 - **按服务拆契约，不按行拆**：上游一个行可能发布多个服务（`ui-renderer` 同时给 `slots` 与 `uiRenderer`，`ui-theme` 给 `theme`）；按行拆会造出没有服务名的「行概念」。
 - **事件是一个类，不是字符串**：`class SessionFlush extends EventEmitter<[SessionId]> { constructor() { super("session/flush"); } }`；参数表写进泛型（无参不写泛型），返回值用第二个泛型。名字拼错、参数不符都在编译期报出来。
 - **事件挂在宿主上，字段名带 `$`**：`readonly flush$ = new SessionFlush()`；框架对每个 `EventEmitter` 字段调一次 `onInit(ctx)`，不需要额外接线。事件类不标 `@Injectable()`（要当装配行时它和普通 Provider 一样进清单）。
+- **带载体派发**（要按 scope 过滤监听者时）：`event.withScope(carrier)`（返回事件自己，可链式），`carrier` 是带 `[Context.filter]` 的载体（上游 `scopeTarget` 造的那种）；不给载体就是广播给所有监听者。`this` 自带 cordis 过滤器的事件在 `onInit(ctx)` 后自动 `withScope(this)`；子类可重写 `withScope`。
 - **瀑布用 `onWaterfall`**：监听者比 `on` 多一个 `next`，用错方法编不过。**事件类放包的 `events.ts`，出口挂命名空间**：`export * as Events from "./events.ts"`。
 
 ## 边界

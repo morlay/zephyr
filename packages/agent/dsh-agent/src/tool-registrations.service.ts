@@ -4,7 +4,7 @@
 // `registrations` 不在它上面；而运行期那个实例（dsh 形态是上游行自己发布的服务，A 形态是 `fromCordis`
 // 绑定的上游实例）本来就有这一位——补丁只是把它的可见性放开。
 //
-// 读不到就**当场抛出**：那说明 `vendor/patches/web-host-seams/tools-registrations-read.patch` 没打（或上游换掉了这一位）。
+// 读不到就**当场抛出**：那说明 `vendor/patches/core/tools/tools-registrations-read.patch` 没打（或上游换掉了这一位）。
 // 静默降级成空表会让模式白名单/黑名单失效而不报错，那是把缺失藏起来。
 import type ToolRuntime from "@deepseek-ai/dsh-tools";
 import { inject, Injectable } from "@morlay/zephyr";
@@ -52,7 +52,7 @@ export class ToolRegistrationsDefault extends ToolRegistrations {
     const face = registrationsOf(this.tools);
     if (face === undefined) {
       throw new Error(
-        "tools: 注册项读口不在（`vendor/patches/web-host-seams/tools-registrations-read.patch` 没打，或上游把 `ToolsService.registrations` 收回去了）",
+        "tools: 注册项读口不在（`vendor/patches/core/tools/tools-registrations-read.patch` 没打，或上游把 `ToolsService.registrations` 收回去了）",
       );
     }
     return face;

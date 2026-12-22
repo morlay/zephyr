@@ -12,6 +12,7 @@
   - [上游行的依赖面与装配顺序](designs/20261123-上游行的依赖面与装配顺序.md)
   - [插槽与 UI 机制](designs/20261214-插槽与UI机制.md)
     - [字典令牌与声明式贡献](../zephyr-ui/.agents/designs/20261215-字典令牌与声明式贡献.md)
+  - [装配登记的可回收性](designs/20261221-装配登记的可回收性.md)
   - [宿主装配面](../zephyr-app/.agents/designs/20261022-宿主装配面.md)
   - [connection 的 /api 前缀：前缀与准入归我们，wire 载体归上游](../zephyr-app/.agents/designs/20261109-connection的api前缀.md)
   - [目录契约](../zephyr-app/.agents/designs/20261114-目录契约.md)
@@ -29,4 +30,5 @@
   - [读写通道的作用域与失败面](../zephyr-rdb/.agents/designs/20261120-读写通道的作用域与失败面.md)
   - [行为与渲染分层](../zephyr-ui/.agents/designs/20261214-行为与渲染分层.md)
   - [zephyr 的公开接口](../zephyr/.agents/designs/20261104-zephyr-dsl.md)
+    - [事件的作用域派发](../zephyr/.agents/designs/20261221-事件的作用域派发.md)
   - [包出口](../zephyr/.agents/designs/20261113-包出口.md)

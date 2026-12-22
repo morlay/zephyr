@@ -1,0 +1,17 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 client/ui-sidebar-browser（packages/client/ui-sidebar-browser/src/client/view/Browser.module.css）。
+diff --git a/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css b/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
+index 84970df..d015f26 100644
+--- a/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
++++ b/packages/client/ui-sidebar-browser/src/client/view/Browser.module.css
+@@ -199,7 +199,9 @@
+ }
+ 
+ /* Native guest input must not consume a docking gesture's window events. */
+-:global(html:has([data-dockkit-pointer])) .webview {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：pointer 标记由 ui-dockkit 镜像到 html 自己，
++   直接匹配，不再用 `html:has([data-dockkit-pointer])` 根级锚点。 */
++:global(html[data-dockkit-pointer]) .webview {
+   pointer-events: none;
+ }
+ 

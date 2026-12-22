@@ -5,4 +5,5 @@
 由 `just docs` 从各 `.agents/designs/*.md` 的 H1 标题与首屏 `上行：` 行生成（缩进两格 = 上行指它）；与源不一致由 `just audit` 判。
 
 - [zephyr 的公开接口](designs/20261104-zephyr-dsl.md)
+  - [事件的作用域派发](designs/20261221-事件的作用域派发.md)
 - [包出口](designs/20261113-包出口.md)

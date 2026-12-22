@@ -1,0 +1,200 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 client/ui-conversation（packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx, packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css）。
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+index a758b4f..e7e04a5 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useRef, useState } from 'react'
++import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+ import clsx from 'clsx'
+ import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
+ import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
+@@ -119,6 +119,69 @@ export function ConversationContent(props: ConversationContentProps) {
+     seatObserver.current.observe(scroller, { box: 'border-box' })
+   }, [])
+ 
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：end inset 控制器。
++  // 原先 `.body` 把推导出的 `--dsh-chat-end-inset` 发布成继承自定义属性，面板开合 / 预留变化时切一次
++  // 就让 Chromium 重算整棵主体子树（实测 7.7k 元素 / 35–37ms）。这里按同一公式在 JS 里算出 inset，
++  // 就地写真正的消费者：scrollport 的 padding-inline-end、aside 层的 `--dsh-chat-end-inset`、两个
++  // widthHandle 的 `--dsh-chat-end-inset`（每个只影响自己那一小棵子树）。
++  // 输入全部读 `.body` 的 inline 自定义属性（宽度轴已发布的 column / user / viewport 宽），不强制布局；
++  // `.body` 的 style / reserve / phase 属性变化由 MutationObserver 触发重算（宽度发布、面板请求都会落到这些属性上）。
++  // 公式与 ConversationRoot.module.css 里保留的 non-inherited 推导一致：
++  //   reserveMax = viewport − content − 16(side clearance) − 16
++  //   inset = min(max(0, (reserveMax − reserve) × 1e7 + 1000), 2 × max(0, reserve − (viewport − content) / 2))
++  // reserve = 348px = SessionPanel.module.css 的 --panel-clear 40 + --panel-edge 8 + --panel-min-width 300
++  // （与它 `[data-conversation-content][data-session-panel-reserve]` 规则里的 calc 同源）。embedded occurrence 恒为 0。
++  useLayoutEffect(() => {
++    if (body === null) return
++    const embedded = props.variant === 'embedded'
++    const readPx = (name: string): number | undefined => {
++      const raw = body.style.getPropertyValue(name).trim()
++      if (!raw.endsWith('px')) return undefined
++      const value = Number.parseFloat(raw)
++      return Number.isFinite(value) ? value : undefined
++    }
++    const isOwn = (element: Element): boolean => element.closest('[data-conversation-content]') === body
++    const apply = (): void => {
++      let inset = 0
++      if (!embedded) {
++        const viewport = readPx('--dsh-conversation-viewport-width') ?? 0
++        const column = readPx('--dsh-conversation-column-width') ?? 0
++        const content = readPx('--dsh-chat-user-width') ?? Math.max(680, Math.min(column * 0.64, 880))
++        const reserve = body.hasAttribute('data-session-panel-reserve') ? 348 : 0
++        const reserveMax = viewport - content - 16 - 16
++        const resolved = Math.min(
++          Math.max(0, (reserveMax - reserve) * 1e7 + 1000),
++          2 * Math.max(0, reserve - (viewport - content) / 2),
++        )
++        inset = Math.round(resolved * 1000) / 1000
++      }
++      // 只在目标元素自己的 inline 值与目标不等时写：既避免无谓样式失效，也让后挂载的消费者
++      // （aside 层、widthHandle）在下一次重算时补齐。
++      const wanted = inset > 0 ? `${inset}px` : ''
++      const scroller = [...body.querySelectorAll<HTMLElement>('[data-conversation-scroll]')].find(isOwn) ?? null
++      if (scroller !== null && scroller.style.paddingInlineEnd !== wanted) scroller.style.paddingInlineEnd = wanted
++      for (const aside of body.querySelectorAll<HTMLElement>('[data-chat-aside]')) {
++        if (!isOwn(aside)) continue
++        if (aside.style.getPropertyValue('--dsh-chat-end-inset') === wanted) continue
++        if (wanted !== '') aside.style.setProperty('--dsh-chat-end-inset', wanted)
++        else aside.style.removeProperty('--dsh-chat-end-inset')
++      }
++      for (const handle of body.querySelectorAll<HTMLElement>('[data-width-handle]')) {
++        if (!isOwn(handle)) continue
++        if (handle.style.getPropertyValue('--dsh-chat-end-inset') === wanted) continue
++        if (wanted !== '') handle.style.setProperty('--dsh-chat-end-inset', wanted)
++        else handle.style.removeProperty('--dsh-chat-end-inset')
++      }
++    }
++    apply()
++    const observer = new MutationObserver(() => { apply() })
++    observer.observe(body, {
++      attributes: true,
++      attributeFilter: ['style', 'data-session-panel-reserve', 'data-content-phase', 'data-conversation-composer-overlay'],
++    })
++    return () => { observer.disconnect() }
++  }, [body, props.variant])
++
+   const sessionWorkspace = sessionId === undefined
+     ? undefined
+     : workspaces.items.find(workspace => workspace.sessionIds.includes(sessionId))
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+index dfe80f3..0f66c60 100644
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
+@@ -430,7 +430,9 @@
+ 
+ /* Views that elect a composer overlay (trajectory etc.) own their full-bleed
+    scrollers; the strips would sit over their content and steal clicks. */
+-.root:has([data-conversation-composer-overlay]) .widthHandle {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：overlay 标记由视图镜像到 Conversation 主体
++   （[data-conversation-content]，即 .body）自己，直接匹配，不再用 `.root:has(...)` 祖先锚点。 */
++.body[data-conversation-composer-overlay] .widthHandle {
+   display: none;
+ }
+ 
+@@ -537,6 +539,11 @@
+    an alias of the resolved length: when Chromium 149 computed the inset
+    expression on this inheriting property itself, every docking request
+    restyled the whole body subtree, those resets included. */
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：`.body` 不再发布 `--dsh-chat-end-inset`：
++   在祖先上切这个继承变量会让 Chromium 重算整棵主体子树（实测 7.7k 元素 / 35–37ms/次）。
++   改由 ui-conversation 的控制器（ConversationContent.tsx）读出同样的输入就地写消费者：
++   scrollport 的 padding-inline-end、aside 层与两个 widthHandle 上的 `--dsh-chat-end-inset`。
++   `--dsh-chat-end-reserve-max` / `--dsh-chat-end-inset-resolved` 的推导保留（non-inherited，只落在 .body 上）。 */
+ @property --dsh-chat-end-inset {
+   syntax: '<length>';
+   inherits: true;
+@@ -613,7 +620,6 @@
+       var(--dsh-chat-end-reserve, 0px) - (var(--dsh-conversation-viewport-width) - var(--dsh-chat-content-width-resolved)) / 2
+     ))
+   );
+-  --dsh-chat-end-inset: var(--dsh-chat-end-inset-resolved);
+ }
+ 
+ /* An embedded occurrence makes no room: its column already follows its frame's width. */
+@@ -624,7 +630,6 @@
+   --dsh-composer-side-clearance: 8px;
+   --dsh-composer-dock-inset: 8px;
+   --dsh-chat-end-reserve-max: 0px;
+-  --dsh-chat-end-inset: 0px;
+ }
+ 
+ .scrollBody {
+@@ -636,7 +641,9 @@
+      `.list`, ui-sidebar-files FilesBody `.body`): the bar sits 2px clear of
+      the column's edge instead of flush against it. */
+   margin-right: 2px;
+-  /* The end reserve: 0 unless a surface beside the transcript asks for room. */
++  /* The end reserve: 0 unless a surface beside the transcript asks for room.
++     The inset itself is applied inline by ui-conversation's controller (本地补丁
++     vendor/patches/conversation-recalc-scope/); this rule keeps the base 0px. */
+   padding-inline-end: var(--dsh-chat-end-inset);
+   overflow-y: auto;
+   /* Reserved unconditionally: the composer seat rides this box's content box in
+@@ -646,24 +653,26 @@
+   scrollbar-gutter: stable;
+ }
+ 
+-/* While the Session panel plays its entrance or exit, the probe in the aside
+-   inside this scrollport carries the moving mark, and the scrollport pads
+-   its end over the same time and curve as the panel. The mark is read here,
++/* While the Session panel plays its entrance or exit, the scrollport itself
++   carries the moving mark (SessionPanel.tsx mirrors it onto the nearest
++   [data-conversation-scroll] — 本地补丁 vendor/patches/conversation-recalc-scope/, 由 :has() 改成直接属性),
++   and the scrollport pads its end over the same time and curve as the panel. The mark is read here,
+    on the one element whose padding moves. It publishes no duration or curve
+    on the Conversation body: the reserve request that the same press sets or
+    clears once, as the motion starts, is what changes the padding this rule
+    then animates. */
+-.scrollBody:has([data-session-panel-moving]) {
++.scrollBody[data-session-panel-moving] {
+   transition: padding-inline-end 160ms cubic-bezier(0.4, 0, 0.2, 1);
+ }
+ 
+ /* A View turns off the scrollport's overscroll or its scroll anchoring by
+-   marking one of its own elements inside it. */
+-.scrollBody:has([data-conversation-overscroll='none']) {
++   marking one of its own elements inside it; ChatView mirrors its own two
++   marks onto the host scrollport (本地补丁 vendor/patches/conversation-recalc-scope/, 直接匹配). */
++.scrollBody[data-conversation-overscroll='none'] {
+   overscroll-behavior-y: none;
+ }
+ 
+-.scrollBody:has([data-conversation-scroll-anchor='none']) {
++.scrollBody[data-conversation-scroll-anchor='none'] {
+   overflow-anchor: none;
+ }
+ 
+@@ -725,8 +734,9 @@
+ }
+ 
+ /* Views may opt into a composer overlay while ConversationRoot retains
+-   ownership of the seat geometry and its active-phase precedence. */
+-.scrollBody:has([data-conversation-composer-overlay]) {
++   ownership of the seat geometry and its active-phase precedence. The view
++   mirrors the mark onto this scrollport (本地补丁 vendor/patches/conversation-recalc-scope/). */
++.scrollBody[data-conversation-composer-overlay] {
+   position: relative;
+   /* A clipping box nothing scrolls out of, stated as a scroll container on both
+      axes rather than `overflow: hidden`: a single-axis scroller computes the
+@@ -742,14 +752,14 @@
+   scrollbar-gutter: auto;
+ }
+ 
+-.scrollBody:has([data-conversation-composer-overlay]) > :global([data-slot='conversation.session']) > .viewArea,
+-.scrollBody > :where([data-slot-factory-children='conversation.content:views']) > :global([data-slot='conversation.session']):where(:scope, *) > .viewArea:has([data-conversation-composer-overlay]) {
++.scrollBody[data-conversation-composer-overlay] > :global([data-slot='conversation.session']) > .viewArea,
++.scrollBody[data-conversation-composer-overlay] > :where([data-slot-factory-children='conversation.content:views']) > :global([data-slot='conversation.session']):where(:scope, *) > .viewArea {
+   flex: 1 1 0;
+   min-height: 0;
+   overflow: hidden;
+ }
+ 
+-.scrollBody:has([data-conversation-composer-overlay]) > .composerSeat {
++.scrollBody[data-conversation-composer-overlay] > .composerSeat {
+   position: absolute;
+   /* Chat's seat rides this box's content box, which its own scrolling shortens
+      by the bar's width; the overlay seat is against the padding box, so it

@@ -12,8 +12,9 @@ export type {
   UserMessage,
 } from "@deepseek-ai/dsh-llm/types";
 
-// 工具定义：`Tools` 契约的注册入参，也是 `tools` 事件的载荷。
-export type { ToolDefinition } from "@deepseek-ai/dsh-tools";
+// 工具定义与工具步骤：`Tools` 契约的注册入参、`tools` 事件的载荷，以及 `systemPrompt.assemble` 收的
+// `ToolStep`（上游 `ToolStep.capture` 造，值在包根 `src/index.ts`）。
+export type { ToolDefinition, ToolStep } from "@deepseek-ai/dsh-tools";
 
 // 系统提示词的装配词汇：`SystemPrompt` 契约的入参与小节形状。
 export type {
@@ -23,5 +24,11 @@ export type {
   PromptSectionOrderName,
 } from "@deepseek-ai/dsh-system-prompt";
 
-// agent 本体（上游 `Agent` 接口）与它的运行期选择（provider / model / 推理强度）：`AgentEvents` 的载荷与投影状态。
-export type { Agent, ModelSelection } from "@deepseek-ai/dsh-agent";
+// agent 本体（上游 `Agent` 接口）、它的运行期选择（provider / model / 推理强度）与两个步进决策：
+// `AgentEvents` 的载荷与投影状态。
+export type {
+  Agent,
+  ModelSelection,
+  PreStepDecision,
+  RequestErrorAction,
+} from "@deepseek-ai/dsh-agent";

@@ -1,0 +1,150 @@
+# session-resume-window：重载（resume）只装权威地板（最后一个压缩段摘要）之后的日志。
+# · session-data-persisted 的 openWrite 收 compactionFloor：从持久化尾部按批向前扫出最后一条
+#   compaction/summary 的下一格当地板（要 stat().eventCount，给不出就整段）；窗口起点处每个持久化键
+#   要有窗口内的检查点行，缺行就退回整段；窗口从地板起读，interruptedTurnClosers 用窗口里
+#   compaction/end 记的 turn 作 prior；构造后用检查点行 seed State Map。
+# · 只有「窗口里已经写过 system/message」（压缩后 system prompt 重建过）的会话才窗口化——否则全量下
+#   surface 头节点的 system 消息会缺席，上下文就不一致。
+# · core/agent-loop 的 resume 入口传 compactionFloor: true。
+# 销账条件：上游自己给 resume 的窗口构造（按压缩段地板装日志）时删。
+# 拆分自 vendor/patches/session-resume-window/resume-window-read.patch：本文件只改 session/session-data-persisted（packages/session/session-data-persisted/src/index.ts）。
+diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/session/session-data-persisted/src/index.ts
+--- a/packages/session/session-data-persisted/src/index.ts
++++ b/packages/session/session-data-persisted/src/index.ts
+@@ -13,8 +13,8 @@
+  */
+ 
+ import { HarnessError } from '@deepseek-ai/dsh-error'
+-import { checkSessionLog, interruptedTurnClosers, SessionLogOffset } from '@deepseek-ai/dsh-session'
+-import type { CheckSessionLogResult, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
++import { checkSessionLog, interruptedTurnClosers, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
++import type { CheckSessionLogResult, OpenTurnPrior, SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+ import { appendInheritedSeedMarker, SESSION_DATA_CORRUPT, SessionDataService } from '@deepseek-ai/dsh-session-data'
+ import type {
+   ReadonlySessionData, SessionData, SessionDataCreateOptions, SessionDataReadOptions, SessionDataWriteOptions,
+@@ -27,6 +27,21 @@
+ import { ReadonlyPersistedSessionData, PersistedSessionData } from './data.ts'
+ 
+ /**
++ * 本地 patch（session-resume-window）：窗口开头那次压缩的 `compaction/end` 记的 turn。
++ * 窗口缺它的 `turn/start`，这份 prior 让崩溃收尾（interrupted closers）接得上。
++ */
++function windowPriorOf(events: readonly SessionEvent[]): OpenTurnPrior | undefined {
++  for (const event of events) {
++    // 压缩事件由 compaction 包声明合并进事件表；本包不 depend 它，按类型名与载荷字段读。
++    if ((event.type as string) !== 'compaction/end') continue
++    const turn = (event.data as { readonly turn?: number | null }).turn
++    if (typeof turn !== 'number') continue
++    return { turn, step: null }
++  }
++  return undefined
++}
++
++/**
+  * {@link SessionDataService} whose data stores events through
+  * `ctx.sessionPersistence` when it is mounted, and whose persisted states are
+  * read from `ctx.sessionProjectionCache` when it is mounted; neither service is
+@@ -60,7 +75,9 @@
+   async open(id: SessionId, options: SessionDataWriteOptions | SessionDataReadOptions): Promise<ReadonlySessionData> {
+     // Checked before the handle opens so that an expired service touches no storage.
+     this.assertLive(id)
+-    return options.mode === 'write' ? await this.openWrite(id, options.signal) : await this.openRead(id, options.signal)
++    return options.mode === 'write'
++      ? await this.openWrite(id, options.signal, options.compactionFloor === true)
++      : await this.openRead(id, options.signal)
+   }
+ 
+   /** Open a stored Session through the persistence backend mounted in this service's domain; the caller owns the handle. */
+@@ -70,21 +87,32 @@
+     return persistence.open(id, access, signal === undefined ? {} : { signal })
+   }
+ 
+-  private async openWrite(id: SessionId, signal: AbortSignal | undefined): Promise<SessionData> {
++  private async openWrite(id: SessionId, signal: AbortSignal | undefined, compactionFloor = false): Promise<SessionData> {
+     const handle = await this.openHandle(id, 'write', signal)
+     try {
+       // The read, crash repair, and closer write of the agent loop's resume
+       // path. Semantic crash repair belongs above storage: persistence returns
+       // the physically valid log; an interrupted final turn receives synthetic
+       // closers that are validated with the log and stored before the Session exists.
+-      const read = await handle.read(0, undefined, signal === undefined ? {} : { signal })
++      // 本地 patch（session-resume-window）：重载窗口构造——先定地板（最后一条 `compaction/summary` 的下一格），
++      // 再确认起点处每个持久化键都有可用检查点行；缺一样就退回整段读（正确性优先，代价是多读一份日志）。
++      const window = compactionFloor ? await this.compactionWindow(id, handle, signal) : undefined
++      const baseSeq = window !== undefined && this.windowBaselineOk(handle.header, window.baseSeq)
++        ? window.baseSeq
++        : SessionLogOffset(0)
++      const read = await handle.read(baseSeq, undefined, signal === undefined ? {} : { signal })
+       signal?.throwIfAborted()
+-      const closers = interruptedTurnClosers(read.events)
++      // 窗口里没有地板前那个 turn 的 `turn/start`：压缩记下的 turn 号由 prior 接上，崩溃尾照旧收尾。
++      const closers = interruptedTurnClosers(read.events, baseSeq === 0 ? undefined : window?.prior)
+       const log = checkSessionLog(
+-        id, structuredClone(handle.header), [...read.events, ...closers], handle.inheritedEventCount, read.eventState,
++        id, structuredClone(handle.header), [...read.events, ...closers], handle.inheritedEventCount, read.eventState, baseSeq,
+       )
++      const data = new PersistedSessionData(log, this, { handle, storedCount: baseSeq + log.events.length })
++      if (baseSeq > 0) {
++        this.states.restoreFromCheckpoint(data, this.ctx.get('sessionProjectionCache')?.checkpointRowsForHeader(handle.header) ?? {})
++      }
+       if (closers.length > 0) await handle.append(closers)
+-      return new PersistedSessionData(log, this, { handle, storedCount: log.events.length })
++      return data
+     } catch (error: unknown) {
+       await handle.close().catch((_closeError: unknown) => {
+         // The open failure remains primary when releasing the write handle fails.
+@@ -93,6 +121,54 @@
+     }
+   }
+ 
++  /**
++   * 本地 patch（session-resume-window）：重载窗口的权威地板——最后一条 `compaction/summary` 的下一格。
++   * 从持久化尾部按批向前读（32 / 128 / 512… 条），找到即停；`stat` 给不出存储末端、没有压缩、
++   * 或窗口是空的（摘要就是最后一条）时返回 undefined（整段重载）。
++   * @param id - 会话身份。
++   * @param handle - 已持有的写句柄（只借它的 `read`）。
++   * @param signal - 取消。
++   * @returns 窗口起点与起点处那次压缩记下的 turn，或 undefined（整段）。
++   */
++  private async compactionWindow(
++    id: SessionId,
++    handle: SessionHandle,
++    signal: AbortSignal | undefined,
++  ): Promise<{ readonly baseSeq: SessionLogOffset; readonly prior: OpenTurnPrior | undefined } | undefined> {
++    const readOptions = signal === undefined ? {} : { signal }
++    const persistence = this.ctx.get('sessionPersistence')
++    const snapshot = await persistence?.stat(id, signal === undefined ? undefined : { signal })
++    const end = snapshot?.eventCount
++    if (end === undefined || end === 0) return undefined
++    let cursor = end
++    let batch = 32
++    while (cursor > 0) {
++      const from = Math.max(0, cursor - batch)
++      const slice = await handle.read(from, cursor - from, readOptions)
++      for (let index = slice.events.length - 1; index >= 0; index--) {
++        const event = slice.events[index]
++        if (event === undefined || (event.type as string) !== 'compaction/summary') continue
++        const baseSeq = SessionLogOffset(event.seq + 1)
++        // 摘要就是最后一条：窗口空着会丢掉它所在的 turn 的收尾信息，退回整段。
++        if (baseSeq >= end) return undefined
++        const head = await handle.read(baseSeq, Math.min(64, end - baseSeq), readOptions)
++        // 窗口里没有 `system/message` 时不窗口化：全量下 system 消息（surface 头节点）若留在地板之前，
++        // 窗口重载就少了它——只有「压缩之后又写过 system prompt」的会话才装窗口。
++        if (!head.events.some(item => item.type === 'system/message')) return undefined
++        return { baseSeq, prior: windowPriorOf(head.events) }
++      }
++      cursor = from
++      batch *= 4
++    }
++    return undefined
++  }
++
++  /** 本地 patch（session-resume-window）：窗口起点处的检查点行够不够（不够就退回整段，见 {@link openWrite}）。 */
++  private windowBaselineOk(header: SessionHeader, baseSeq: SessionLogOffset): boolean {
++    const rows = this.ctx.get('sessionProjectionCache')?.checkpointRowsForHeader(header) ?? {}
++    return this.states.hasWindowBaseline(rows, baseSeq === 0 ? -1 : SessionSeq(baseSeq - 1))
++  }
++
+   private async openRead(id: SessionId, signal: AbortSignal | undefined): Promise<ReadonlySessionData> {
+     const handle = await this.openHandle(id, 'read', signal)
+     let read: SessionHandleReadResult

@@ -13,6 +13,8 @@
   - [设置视图带装配层与密钥脱敏](designs/20261122-设置视图带装配层与密钥脱敏.md)
   - [上游 client 行的展示默认值](designs/20261127-上游client行的展示默认值.md)
   - [用户层只存 diff](designs/20261127-用户层只存diff.md)
+  - [user 消息的出口与 source 窄面](designs/20261221-user消息的出口与source窄面.md)
+  - [扩展层对齐的能力面出口](designs/20261221-扩展层对齐的能力面出口.md)
   - [对话域边界与交付物归属](../dsh-conversation/.agents/designs/20261109-对话域边界与交付物归属.md)
   - [旁支会话的装配与边界](../dsh-conversation/.agents/designs/20261202-旁支会话的装配与边界.md)
   - [出口边界与浏览器半](../dsh-permission/.agents/designs/20261113-出口边界与浏览器半.md)

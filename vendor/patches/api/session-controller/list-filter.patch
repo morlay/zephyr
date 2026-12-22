@@ -1,0 +1,19 @@
+# list-filter（api/session-controller）：`api/session/list` 只列顶层会话、归档口径交给 filter。
+# `list()` 调 `sessionQuery.listSessions(signal, { topLevel: true, archived: 'unarchived' })`，自己不再过滤子会话
+# （子 agent 的显示与关联由子会话自身读取，不靠顶级列表；排序与分页照旧）。
+# 依赖 `session-query/session-query/list-filter.patch`（filter 参数）。销账条件：上游把「只列顶层」的过滤放进 `api/session/list` 时删。
+
+diff --git a/packages/api/session-controller/src/list.ts b/packages/api/session-controller/src/list.ts
+--- a/packages/api/session-controller/src/list.ts
++++ b/packages/api/session-controller/src/list.ts
+@@ -109,7 +109,9 @@
+    */
+   async list(signal?: AbortSignal): Promise<SessionSummary[]> {
+     signal?.throwIfAborted()
+-    const records = await this.ctx.sessionQuery.listSessions(signal)
++    // 本地 patch（list-filter）：只列顶层会话（不含 `origin === 'subagent'` 的子会话），归档口径也交给
++    // `SessionQuery.listSessions` 的 filter（下推到存储层）；本类不再自己过滤。
++    const records = await this.ctx.sessionQuery.listSessions(signal, { topLevel: true, archived: 'unarchived' })
+     signal?.throwIfAborted()
+     const items: SessionSummary[] = []
+     const cold: SessionRecord[] = []

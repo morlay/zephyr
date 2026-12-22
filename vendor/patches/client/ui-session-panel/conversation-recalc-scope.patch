@@ -1,0 +1,105 @@
+
+# 拆分自 vendor/patches/conversation-recalc-scope/conversation-recalc-scope.patch：本文件只改 client/ui-session-panel（packages/client/ui-session-panel/src/client/SessionPanel.module.css, packages/client/ui-session-panel/src/client/SessionPanel.tsx）。
+diff --git a/packages/client/ui-session-panel/src/client/SessionPanel.module.css b/packages/client/ui-session-panel/src/client/SessionPanel.module.css
+index 8f2f736..e73c0bc 100644
+--- a/packages/client/ui-session-panel/src/client/SessionPanel.module.css
++++ b/packages/client/ui-session-panel/src/client/SessionPanel.module.css
+@@ -55,7 +55,9 @@
+    moves the transcript and the composer into the start gutter for it
+    (ui-conversation's end reserve) and makes no room when the start gutter
+    cannot give it. */
+-:global([data-conversation-content]):has(.dockProbe[data-session-panel-reserve]) {
++/* 本地补丁（vendor/patches/conversation-recalc-scope/）：reserve 标记由 SessionPanel 镜像到
++   Conversation 主体（[data-conversation-content]）自己，直接匹配，不再用 :has(.dockProbe[...])。 */
++:global([data-conversation-content][data-session-panel-reserve]) {
+   --dsh-chat-end-reserve: calc(var(--panel-clear) + var(--panel-edge) + var(--panel-min-width));
+ }
+ 
+diff --git a/packages/client/ui-session-panel/src/client/SessionPanel.tsx b/packages/client/ui-session-panel/src/client/SessionPanel.tsx
+index 530f999..a79c88a 100644
+--- a/packages/client/ui-session-panel/src/client/SessionPanel.tsx
++++ b/packages/client/ui-session-panel/src/client/SessionPanel.tsx
+@@ -1,6 +1,6 @@
+ /** Floating Session panel in the Chat View's aside: unified roster of custom environment/context sections and live activity sections. */
+ import {
+-  useCallback, useEffect, useId, useMemo, useRef, useState, type AnimationEvent, type DragEvent, type FocusEvent, type ReactNode,
++  useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type DragEvent, type FocusEvent, type ReactNode,
+ } from 'react'
+ import {
+   IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconDragHandleOutlineRegular,
+@@ -235,6 +235,13 @@ export function SessionPanel({
+   const probe = useId()
+   // One ref lifecycle for this mounted panel: the entry remounts with its Session, so the Session is fixed.
+   const [probeRef] = useState(() => createProbeRef(sessionId, probe))
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：在注入的 probe ref 之上记下探针元素本身，
++  // 用来把下面两个状态镜像到真正的样式宿主（注入的 ref 只是回调，没有 .current）。
++  const probeElement = useRef<HTMLSpanElement | null>(null)
++  const setProbeRef = useCallback((element: HTMLSpanElement | null): void => {
++    probeElement.current = element
++    probeRef(element)
++  }, [probeRef])
+   const fits = useProbes(probes => probes.get(probe) === true)
+   const presentation = useVisibility(visibility => presentationOf(fits, visibility, sessionId))
+   const docks = useVisibility(visibility => visibility.pinned)
+@@ -264,6 +271,52 @@ export function SessionPanel({
+   const [motion, setMotion] = useState<PanelMotion>({ presentation, fits })
+   if (motion.presentation !== presentation || motion.fits !== fits) setMotion(motionAfter(motion, presentation, fits, reducedMotion))
+   const rendered = presentation === 'hidden' && motion.leaving !== undefined ? motion.leaving : presentation
++  // 本地补丁（vendor/patches/conversation-recalc-scope/）：把停靠请求（reserve）与移动标记（moving）镜像到
++  // 真正的样式宿主，样式直接匹配宿主自己的属性，不再用祖先 :has() 锚点（:has() 让后代任何属性变更都要
++  // 重验，进而整页重算样式）。probe 自己的 data-session-panel-* 属性保留（dock 判定与样式照旧）。
++  // · reserve → 最近的 [data-conversation-content]（Conversation 主体）：SessionPanel.module.css 的
++  //   `[data-conversation-content][data-session-panel-reserve]` 与 ui-conversation 的 end inset 控制器都读它；
++  // · moving → aside 层（[data-chat-aside]）与最近的 [data-conversation-scroll]（滚动容器）：
++  //   ChatView 的 aside 层过渡与 ConversationRoot 的 scrollport 内边距过渡读它。
++  useLayoutEffect(() => {
++    const own = probeElement.current
++    const content = own?.closest<HTMLElement>('[data-conversation-content]') ?? null
++    if (content === null) return
++    if (docks) {
++      content.setAttribute('data-session-panel-reserve', '')
++      return
++    }
++    // 同一主体里还有别的探针在要预留时不摘（多面板同屏）。
++    const others = [...content.querySelectorAll('[data-session-panel-probe][data-session-panel-reserve]')]
++      .some(element => element !== own)
++    if (!others) {
++      content.removeAttribute('data-session-panel-reserve')
++    }
++  }, [docks])
++  useLayoutEffect(() => {
++    const own = probeElement.current
++    const content = own?.closest<HTMLElement>('[data-conversation-content]') ?? null
++    if (content === null) return
++    return () => {
++      const others = [...content.querySelectorAll('[data-session-panel-probe][data-session-panel-reserve]')]
++        .some(element => element !== own)
++      if (!others) content.removeAttribute('data-session-panel-reserve')
++    }
++  }, [])
++  useLayoutEffect(() => {
++    const element = probeElement.current
++    if (element === null) return
++    const aside = element.closest<HTMLElement>('[data-chat-aside]') ?? element.parentElement
++    const scrollport = element.closest<HTMLElement>('[data-conversation-scroll]')
++    const hosts = [aside, scrollport]
++    const moving = motion.phase !== undefined
++    for (const host of hosts) {
++      if (host === null) continue
++      if (moving) host.setAttribute('data-session-panel-moving', '')
++      else host.removeAttribute('data-session-panel-moving')
++    }
++    return () => { for (const host of hosts) host?.removeAttribute('data-session-panel-moving') }
++  }, [motion.phase])
+   const owner = useMemo((): SessionPanelSectionOwnerProps | undefined => rendered === 'hidden'
+     ? undefined
+     : { presentation: rendered, dismissOverlay },
+@@ -279,7 +332,7 @@ export function SessionPanel({
+   return (
+     <>
+       <span
+-        ref={probeRef}
++        ref={setProbeRef}
+         className={css.dockProbe}
+         data-session-panel-probe=""
+         data-session-panel-reserve={docks ? '' : undefined}
