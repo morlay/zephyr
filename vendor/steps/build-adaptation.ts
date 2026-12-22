@@ -63,4 +63,6 @@ export const steps: Step[] = [
   // （先给 `session-query` 的 `listSessions` 加 filter，再让 `list()` 传它；缺省全量、向后兼容）。
   { type: "git", patch: "session-query/session-query/list-filter.patch" },
   { type: "git", patch: "api/session-controller/list-filter.patch" },
+  // activity-name：子智能体活动列表显示名称（`name`），不显示创建标签 / 会话标题
+  { type: "git", patch: "client/ui-subagent/activity-name.patch" },
 ];

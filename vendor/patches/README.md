@@ -19,6 +19,7 @@
 - [`client/ui-settings-general/`](./client/ui-settings-general/) —— [`input-path-cost`](./client/ui-settings-general/input-path-cost.patch)（输入路径上每键一次的固定开销（样式失效范围等））。
 - [`client/ui-sidebar/`](./client/ui-sidebar/) —— [`conversation-recalc-scope`](./client/ui-sidebar/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）。
 - [`client/ui-sidebar-browser/`](./client/ui-sidebar-browser/) —— [`conversation-recalc-scope`](./client/ui-sidebar-browser/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）。
+- [`client/ui-subagent/`](./client/ui-subagent/) —— [`activity-name`](./client/ui-subagent/activity-name.patch)（活动列表显示子智能体名称 `name`，不显示创建标签 / 会话标题）。
 - [`client/ui-trajectory/`](./client/ui-trajectory/) —— [`conversation-recalc-scope`](./client/ui-trajectory/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）。
 - [`client/ui-user-questions/`](./client/ui-user-questions/) —— [`input-path-cost`](./client/ui-user-questions/input-path-cost.patch)（输入路径上每键一次的固定开销（样式失效范围等））。
 - [`core/agent/`](./core/agent/) —— [`agent-disposed-stack`](./core/agent/agent-disposed-stack.patch)（取证：agent/disposed 监听器异常栈（不改控制流，定位到就删））。
