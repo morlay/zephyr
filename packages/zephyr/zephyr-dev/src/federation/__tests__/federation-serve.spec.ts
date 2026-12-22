@@ -158,9 +158,30 @@ describe("FederationDefault.serve", () => {
     expect(handled).toBe(true);
     expect(status()).toBe(200);
     expect(headers()["content-type"]).toContain("text/javascript");
+    // 出口产物文件名固定、URL 的 `?v=` 不含内容指纹：不能 immutable，否则源码改了浏览器仍用旧模块。
+    expect(headers()["cache-control"]).toBe("no-cache");
+    expect(headers()["etag"]).toBeDefined();
     // 产物由 `bundlePackage` 实时构建（预置的 `rev` 对不上真实指纹），断言"确实是 fixture 的 JS 产物"即可。
     expect(body()).toContain("fixture-row");
     expect(body()).toContain("export");
+  });
+
+  test("出口产物：ETag 对得上回 304，不带正文", async () => {
+    const { federation } = await federationOf();
+    const first = stubResponse();
+    await federation.serve("/_zephyr/@modules/fixture-row@2.0.0/client.js", request, first.res);
+    expect(first.status()).toBe(200);
+    const etag = first.headers()["etag"];
+    expect(etag).toBeDefined();
+    const second = stubResponse();
+    const handled = await federation.serve(
+      "/_zephyr/@modules/fixture-row@2.0.0/client.js",
+      requestOf({ method: "GET", url: "/", headers: { "if-none-match": etag ?? "" } }),
+      second.res,
+    );
+    expect(handled).toBe(true);
+    expect(second.status()).toBe(304);
+    expect(second.body()).toBe("");
   });
 
   test("三方 CJS 命中：子路径被转成 ESM（jsxDEV 可见）", async () => {

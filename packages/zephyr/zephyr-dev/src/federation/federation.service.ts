@@ -1,6 +1,7 @@
 // 联邦产物（`/_zephyr/@modules/...`）：按请求产出、按包缓存。
 // 重写自旧 `plugin.ts` 的 `serveFederation`：不再依赖 `apply` 的闭包，所有输入来自 `AppEnv` / `WebServer`。
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { jsonFileOf, jsonRecordOf, propertyOf, stringOf } from "../shape.ts";
@@ -177,7 +178,7 @@ export class FederationDefault extends Federation {
     const key = `${name.replaceAll("/", "+")}@${version}`;
     // 产物里的资产/块：按清单（`.files.json`）取，文件名带内容 hash → 长缓存。
     if (file.startsWith("assets/") || file.startsWith("chunks/")) {
-      return await this.replyFile(key, file, req, res);
+      return await this.replyFile(key, file, req, res, true);
     }
     // 只去掉 `.js` 后缀，**保留目录段**：`shim/with-selector.js` → `shim/with-selector`。
     // 截成 `with-selector` 会让解析退到主入口（现象：缓存里是 66KB 的 shim/index.js）。
@@ -206,7 +207,7 @@ export class FederationDefault extends Federation {
       for (const [dep, depVersion, depRoot] of hit.resolved ?? []) {
         this.roots.set(`${dep.replaceAll("/", "+")}@${depVersion}`, depRoot);
       }
-      const repliedFromCache = await this.replyFile(key, exportName, req, res);
+      const repliedFromCache = await this.replyFile(key, exportName, req, res, false);
       if (repliedFromCache) return true;
     }
     if (root === undefined) {
@@ -270,7 +271,7 @@ export class FederationDefault extends Federation {
       this.logger.warn("[bundle-empty] %s files=[%s]", name, [...bundled.files.keys()].join(","));
       return false;
     }
-    const replied = await this.replyFile(key, manifestKey, req, res);
+    const replied = await this.replyFile(key, manifestKey, req, res, false);
     if (!replied) this.logger.warn("[reply-miss] %s %s", key, manifestKey);
     return replied;
   }
@@ -481,12 +482,19 @@ export class FederationDefault extends Federation {
     return present === undefined ? undefined : cachedViewOf(parsed);
   }
 
-  /** 按清单里的相对路径回一个文件（资产/块/出口产物同一套）。 */
+  /**
+   * 按清单里的相对路径回一个文件（资产/块/出口产物同一套）。
+   *
+   * `immutable` 只给文件名带内容 hash 的资产与块：出口产物与清单的文件名固定，URL 的 `?v=` 只含构建规则
+   * 指纹（内容变了不换 URL）——回 immutable 长缓存会让浏览器一直用旧模块，源码改动在 dev 里看不到。
+   * 它们走 `no-cache` + ETag 协商：内容不变回 304，变了才重新下载。
+   */
   private async replyFile(
     key: string,
     file: string,
     req: IncomingMessage,
     res: ServerResponse,
+    immutable: boolean,
   ): Promise<boolean> {
     // 产物清单的键是 `<pkg>@<ver>/<file>`（资产/块也在这个前缀下）；文件本身在缓存根。
     const manifest = await jsonFileOf(join(this.cacheRoot, key, ".files.json"));
@@ -495,13 +503,23 @@ export class FederationDefault extends Federation {
     if (bytes === undefined) return false;
     // 用**真实文件名**判 MIME（清单键 `client`/`index` 没有扩展名）。
     const extension = relative.slice(relative.lastIndexOf(".") + 1).toLowerCase();
-    res.writeHead(200, {
+    const headers: Record<string, string> = {
       "content-type":
         extension === "js"
           ? "text/javascript; charset=utf-8"
           : (ASSET_MIME[extension] ?? "application/octet-stream"),
-      "cache-control": "public, max-age=31536000, immutable",
-    });
+      "cache-control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+    };
+    if (!immutable) {
+      const etag = `"${createHash("sha1").update(bytes).digest("hex")}"`;
+      headers.etag = etag;
+      if (req.headers["if-none-match"] === etag) {
+        res.writeHead(304, headers);
+        res.end();
+        return true;
+      }
+    }
+    res.writeHead(200, headers);
     res.end(req.method === "HEAD" ? undefined : bytes);
     return true;
   }
