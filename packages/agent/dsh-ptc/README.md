@@ -33,7 +33,7 @@ await bootstrapApplication({ providers: [...providePtc()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）；`run_code` 的描述由上游执行器构造，只有英文。
+- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）；`run_code` 的描述由上游执行器构造，只有英文。
 
 ## 链接
 

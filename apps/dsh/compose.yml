@@ -11,9 +11,9 @@ services:
     build:
       context: .
       args:
-        # 与 agent-ex 四个 bundle 的 `engines.dsh`（`>= 0.3.0-rc.3 < 0.3.1`）对齐：
+        # 与 agent-ex 四个 bundle 的 `engines.dsh`（`>= 0.3.0-rc.4 < 0.3.1`）对齐：
         # 落后一版时 `dsh plugin add` 直接拒绝安装。
-        DEEPSEEK_HARNESS_VERSION: ${DEEPSEEK_HARNESS_VERSION:-0.3.0-rc.3}
+        DEEPSEEK_HARNESS_VERSION: ${DEEPSEEK_HARNESS_VERSION:-0.3.0-rc.4}
         ZEPHYR_VERSION: ${ZEPHYR_VERSION:-0.2.4}
         NPM_REGISTRY: ${NPM_REGISTRY:-http://host.docker.internal:7677/}
     image: dsh-web

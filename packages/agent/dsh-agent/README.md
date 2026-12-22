@@ -35,7 +35,7 @@ await bootstrapApplication({ providers: [...provideAgent(), ...provideLlmProvide
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）。
 
 ## 链接
 

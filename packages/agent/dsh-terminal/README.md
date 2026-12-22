@@ -32,7 +32,7 @@ import { provideTerminal } from "@morlay/dsh-terminal";
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）；`@deepseek-ai/dsh-terminal-panel` 与 `@deepseek-ai/dsh-tool-terminal` 在 `packages/experimental/`，发布不等于提升，没有稳定性承诺。
+- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）；`@deepseek-ai/dsh-terminal-panel` 与 `@deepseek-ai/dsh-tool-terminal` 在 `packages/experimental/`，发布不等于提升，没有稳定性承诺。
 - 面板行要 `terminalController` 行（`@morlay/dsh-shell` 的 `provideShellServer()`）在场；那一行自己还要 `subprocess` / `sandboxPolicy` / `workingDirectory` / `typert`。
 - 那一行的令牌是**端点契约** `TerminalEndpoint`（`fromCordis` 的第一参），上游 `terminalController` 只是它 `super(ctx, 'terminalController', …)` 发布在 cordis store 上的名字；本仓没有给 `TerminalController` 契约单独立行的提供者，所以面板行注 `TerminalEndpoint`、按上游的注入名交回 deps。
 

@@ -38,7 +38,7 @@ await bootstrapApplication({ providers: [...provideSetting()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）；TOML 的编码规则来自 `@morlay/zephyr-app` 的 `parseToml` / `stringifyToml`，本包不带第二份。
+- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）；TOML 的编码规则来自 `@morlay/zephyr-app` 的 `parseToml` / `stringifyToml`，本包不带第二份。
 
 ## 链接
 

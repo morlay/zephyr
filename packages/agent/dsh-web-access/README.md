@@ -34,7 +34,7 @@ await bootstrapApplication({ providers: [...provideWebAccessServer()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.3 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）。
 - 上游 fetch 不做地址策略，抓内网地址在这里表现为连接失败。
 
 ## 链接
