@@ -94,16 +94,19 @@ describe.skipIf(!pgConfigured)("L4 PostgreSQL：搜索、过滤与批量删除",
       const second = await mounted.persistence.create(meta("pg-kept"));
       await second.append(titledLog("另一份报告", "pg-kept"));
       await second.close();
+
+      // 搜索断言在归档之前：默认 `archived` 是 unarchived（已归档的 `pg-deep` 不进结果）。
+      const prefix = await store.listRows({ query: "深水" });
+      expect(prefix.items.map((row) => row.sessionId)).toEqual(["pg-deep"]);
+      expect(prefix.searchStage).toBe("prefix");
+      const contains = await store.listRows({ query: "水区" });
+      expect(contains.items.map((row) => row.sessionId)).toEqual(["pg-deep"]);
+      expect(contains.searchStage).toBe("contains");
       await writer.database.run(
         fragment('UPDATE "t_sessions" SET "f_archived_at" = 1 WHERE "f_session_id" = ?', [
           "pg-deep",
         ]),
       );
-
-      expect((await store.listRows({ query: "深水" })).searchStage).toBe("prefix");
-      const contains = await store.listRows({ query: "水区" });
-      expect(contains.items.map((row) => row.sessionId)).toEqual(["pg-deep"]);
-      expect(contains.searchStage).toBe("contains");
       expect(
         (await store.listRows({ archived: "only" })).items.map((row) => row.sessionId),
       ).toEqual(["pg-deep"]);
