@@ -46,6 +46,7 @@ export type SchemaDriftKind =
   | "column-type"
   | "column-nullability"
   | "column-default"
+  | "column-collation"
   | "index-columns"
   | "index-expression"
   | "index-uniqueness"
@@ -127,6 +128,12 @@ export async function readMigrationSource(
       const actual = columns.get(name);
       if (!actual || typeKey(actual.type) !== typeKey(dialect.columnType(column))) return undefined;
       if (column.notNull === true && !actual.notNull) return undefined;
+      if (
+        column.collate === "code-point" &&
+        actual.collation !== undefined &&
+        actual.collation !== "C"
+      )
+        return undefined;
       if (column.type === "serial" && actual.defaultValue?.startsWith("nextval(") !== true)
         return undefined;
       if (column.unique === true) keys.push([name]);
@@ -198,6 +205,20 @@ function columnDrifts(
       kind: "column-nullability",
       fix: "manual",
       detail: `${table.name}.${name}: defined ${column.notNull === true ? "NOT NULL" : "nullable"}, database has ${detail.notNull ? "NOT NULL" : "NULL"}`,
+    });
+  }
+  // 排序规则只在定义声明了它、且方言读得回来时比（SQLite 的 PRAGMA 不报 collation，默认 BINARY 就是码点序）：
+  // 要改排序规则得重建索引，不在自动修复的范围里。
+  if (
+    column.collate === "code-point" &&
+    detail.collation !== undefined &&
+    detail.collation !== "C"
+  ) {
+    drifts.push({
+      table: table.name,
+      kind: "column-collation",
+      fix: "manual",
+      detail: `${table.name}.${name}: defined code-point collation, database has ${detail.collation}`,
     });
   }
   // 自增列（serial）的默认值由驱动生成（`nextval` / AUTOINCREMENT），不比较。

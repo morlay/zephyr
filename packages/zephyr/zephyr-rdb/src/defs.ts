@@ -8,10 +8,18 @@ import type { Database } from "./database/types.ts";
 // 它的用途是**把大块字节放到堆外**（例如会话的 `f_data`），不是给业务当文本用。
 export type ColumnTypeName = "serial" | "integer" | "bigint" | "text" | "boolean" | "json" | "blob";
 
+// 文本列的排序规则（比较口径）：
+// - `code-point`：按码点序比较——PostgreSQL 写 `COLLATE "C"`（默认 collation 下中文等非 ASCII 的顺序不保证
+//   前缀是一个连续区间，范围比较读不出「以 x 开头」），SQLite 默认 BINARY 就是码点序。范围比较（前缀查询）
+//   只有在码点序下才两方言成立，所以前缀列要声明它，不要在查询里分方言写 LIKE。
+export type ColumnCollation = "code-point";
+
 // 一列的定义。
 export interface ColumnDef {
   type: ColumnTypeName;
   notNull?: boolean;
+  // 只有 `text` 列能声明排序规则（`defineTable` 校验）。
+  collate?: ColumnCollation;
   // 单列主键；复合主键写在表级的 `primaryKey` 上。
   primaryKey?: boolean;
   default?: string | number;
@@ -74,6 +82,11 @@ export function defineTable<const T extends TableDef>(def: T): Table<T> {
       );
     }
     const column = def.columns[name]!;
+    if (column.collate !== undefined && column.type !== "text") {
+      throw new Error(
+        `zephyr-rdb: column '${def.name}.${name}' declares a collation on a ${column.type} column; only text can be ordered`,
+      );
+    }
     if (column.values !== undefined && column.type !== "text") {
       throw new Error(
         `zephyr-rdb: column '${def.name}.${name}' declares values on a ${column.type} column; only text can be enumerated`,

@@ -466,8 +466,8 @@ export interface SessionListRowsResult {
 /**
  * 会话列表：分页返回会话行（含 workspace 标题由调用方补），并给出总数。
  *
- * 搜索是两段式：先标题前缀（比 `lower(f_title)`：SQLite 用范围比较、PG 用 `LIKE 'x%'`，命中表达式索引
- * `idx_sessions_title`），这一段没有命中才退全文（`LIKE %x%`，接受扫描）。workspace 标题命中的会话 id
+ * 搜索是两段式：先标题前缀（比写时归一的 `f_title_lower`，两方言同一份范围条件，命中 `idx_sessions_title`），
+ * 这一段没有命中才退全文（`LIKE %x%`，接受扫描）。workspace 标题命中的会话 id
  * 两段都算命中。排序用物化列 `f_last_event_at`（没有事件的会话回落 createdAt）。
  */
 export async function listSessionRows(
@@ -476,7 +476,7 @@ export async function listSessionRows(
 ): Promise<SessionListRowsResult> {
   const table = sessions.table(rdb);
   const columns: SessionRowsColumns = {
-    title: table.f_title,
+    titleLower: table.f_title_lower,
     origin: table.f_origin,
     archivedAt: table.f_archived_at,
     lastEventAt: table.f_last_event_at,

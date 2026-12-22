@@ -203,14 +203,17 @@ export class RdbBackend implements Backend {
     const latest = await readLatestTitleEvent(rdb, id);
     const title = latest === undefined ? undefined : titleOfEventData(latest.fData);
     const nextTitle = title ?? null;
+    // 搜索键写时归一：大小写不敏感是产品口径，归一在这里做（与回填迁移同一个 `toLowerCase`）。
+    const nextLower = nextTitle === null ? null : nextTitle.toLowerCase();
     const nextSeq = title === undefined ? null : latest!.fSequence;
     const table = sessions.table(rdb);
     await table.update(
-      { f_title: nextTitle, f_title_seq: nextSeq },
+      { f_title: nextTitle, f_title_lower: nextLower, f_title_seq: nextSeq },
       E.and(
         E.eq(table.f_session_id, id),
         E.or(
           E.isDistinctFrom(table.f_title, nextTitle),
+          E.isDistinctFrom(table.f_title_lower, nextLower),
           E.isDistinctFrom(table.f_title_seq, nextSeq),
         ),
       ),

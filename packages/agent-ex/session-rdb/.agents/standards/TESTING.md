@@ -9,7 +9,7 @@
 1. **必须** 整包回归：`pnpm exec vitest run packages/agent-ex/session-rdb`（每次改行为都跑；计数看命令输出，不抄进记录）。
 2. **必须** 静态检查：`pnpm exec oxlint packages/agent-ex/session-rdb`（类型门与 lint，每次改代码都跑）。
 3. **必须** 结构性判据：`just audit`（改目录、出口或文档引用之后跑）。
-4. **必须** 真 PostgreSQL：`TEST_PG_URL=… pnpm exec vitest run --project node <pg spec>`（改 PG 分支或迁移时跑）。
+4. **必须** 业务 SQL 与库无关：不按方言写两支 SQL、不写 PG 专属测试（`just audit` 的 `pg-tests` 判）；PG 契约归 `@morlay/zephyr-rdb`。
 
 测试一律走**包名**（`@morlay/session-rdb`、`…/endpoint`、`…/server`、`…/ui`）：等于顺手守住 `exports`。
 
@@ -19,13 +19,12 @@
 flowchart LR
   L1["L1 纯函数与 SQL 渲染"] --> L2["L2 headless 自闭环<br/>真装配 + 真库 + 真接口"]
   L2 --> L3["L3 UI + server 真 flow<br/>只 mock LLM"]
-  L4["L4 真 PostgreSQL<br/>TEST_PG_URL 门控"]
 ```
 
 1. **必须** L1：纯函数与 SQL 渲染断言，直接调函数或 `render()`；不碰装配。
 2. **必须** L2：真装配 + 真库 + 真接口（REST 走 `support/api.ts` 的 `apiCall` 交给 `ApiRouter`；契约面入口直调服务），不渲染 UI；设施是 `support/host.ts` 的 `startHarness` / `startAt`。
 3. **应当** L3：真装配 + 真库 + 真 wire（REST 端点经 `localApiFetchOf` 打到宿主那份 `ApiRouter`；上游 remote 组走真传输）+ 真页面，只 mock 模型；设施是 `support/e2e-{host,client,render}` 与 `support/manager-flow`。L3 不 mock 服务端与数据层。
-4. **必须** L4：真 PostgreSQL，容器不在时整组 skip；设施是 `packages/zephyr/zephyr-rdb/tool/pg` 的 compose 与 `createPostgresTestDatabase`。
+4. **必须** 只测 SQLite：PG 契约测试归 `@morlay/zephyr-rdb`（真库、门控与设施都在那边）；业务包不写 `.pg.spec.`，也不按方言渲染断言。
 
 **应当**：业务改动同时要 L2（接口与库）与 L3（用户看得见的那条链）；只改了一侧就在评审里说一句为什么。
 
@@ -51,13 +50,13 @@ find packages/agent-ex/session-rdb/src -name '*.spec.*' | sort
 
 1. **必须** 断言落在「必然变化」的那一格：写之前问「这个动作什么都没做，这条会红吗」。不会红等于没测。反例：断言「seq 从 0 连续」在完全没截断的日志上也成立。
 2. **必须** 动作异步发起时先等库：断言前 `waitFor` 读库，不要点完立刻读，那会把「还没跑」误判成「没生效」。
-3. **必须** L4 只在有真库时跑：PG 相关断言必须在 `TEST_PG_URL` 下复现，不许拿「语句序列对得上」当已验证。
+3. **必须** 方言差异不进业务 SQL：大小写这类归一在写入时做、排序规则由列的 `collate: "code-point"` 声明；两方言跑同一份 SQL，业务测试只需一套（SQLite）。
 
 纪律 1、2 挂不上判据，评审人工：读用例判「这个动作不做，这条会不会红」与「点完到断言之间有没有等库」。
 
 ## 未覆盖（有明确原因）
 
-- PG 的其余方言差异（连接与库身份、聚合 int8、JSON 提取、本地日、事务串行、自定义 schema）：归 `packages/zephyr/zephyr-rdb` 的用例，本包只覆盖会话、搜索、迁移、附件那几条（[完整库设计](../../../../zephyr/zephyr-rdb/.agents/designs/20261120-完整库设计.md) 的「验收与验证」）。
+- PostgreSQL（连接、库身份、聚合 int8、JSON 提取、本地日、事务串行、schema、排序规则）：全归 `packages/zephyr/zephyr-rdb` 的用例，本包不做 PG 专属测试（[完整库设计](../../../../zephyr/zephyr-rdb/.agents/designs/20261120-完整库设计.md) 的「验收与验证」）。
 - 真实模型用量数值：测试日志里没有 usage 行，`usage` 用例只验形状与范围语义。
 - 跨世代逐版迁移：本包没有可造的旧世代数据。
 - 内核级隔离：本包不碰沙箱，Seatbelt / bwrap 的真机行为归 `configurable-sandbox` 的规范。

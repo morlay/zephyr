@@ -140,7 +140,7 @@ describe("打开库时的结构漂移", () => {
     expect(driftWarnings(warnings)).toEqual([]);
     const reader = new DatabaseSync(path);
     try {
-      expect(indexSql(reader, "idx_sessions_title")).toContain("lower(f_title)");
+      expect(indexSql(reader, "idx_sessions_title")).toContain('"f_title_lower"');
     } finally {
       reader.close();
     }

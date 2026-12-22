@@ -19,6 +19,7 @@ import { dropForeignKeys } from "./drop-foreign-keys.ts";
 import { normalizeParentSessionColumn } from "./parent-session-not-null.ts";
 import { backfillAttachmentRefsByEvent } from "./attachment-refs-by-event.ts";
 import { applyRewindSchema } from "./rewind-schema.ts";
+import { backfillTitleLower } from "./title-lower-backfill.ts";
 
 // 旧语义表的定义：只用于读（旧表保留可回退，这里不改它们）。列名与当年的 DDL 一致。
 const legacyWorkspaces = defineTable({
@@ -377,6 +378,17 @@ export function sessionMigrations(options: SessionMigrationOptions = {}): readon
         }
         // 库里还没有 workspace 域时不算「跑过」：等域真的被写过、文档出现之后再对一次账。
         return reconciled;
+      },
+    },
+    // 标题搜索键 `f_title_lower`（写时归一）的回填：老库的 `f_title` 已有，新列由 `ensureSchema` 加上。
+    // 打开时跑：列表搜索与行投影都读新列；幂等判据是「还有没有 `f_title` 有值而 `f_title_lower` 为空的行」。
+    {
+      id: "20261222-title-lower-backfill",
+      up: async (tx) => {
+        const { written } = await backfillTitleLower(tx);
+        if (written > 0) {
+          options.warn?.("会话表：标题搜索键回填 " + String(written) + " 条");
+        }
       },
     },
   ];

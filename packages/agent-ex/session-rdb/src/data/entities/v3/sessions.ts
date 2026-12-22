@@ -34,15 +34,21 @@ export const sessions = defineTable({
 
     f_title: { type: "text" },
 
+    // 搜索键：标题的归一形态（写时 `toLowerCase()`，`#refreshTitle` 与回填同一口径）。大小写不敏感是产品
+    // 口径，归一发生在写入而不是查询：查询期 `lower(f_title)` 在两方言里对不上同一份 SQL（PG 默认 collation
+    // 下范围比较不保证前缀成区间，只能用 LIKE；SQLite 上用 LIKE 又走不了索引）。`code-point` 让 PG 用
+    // `COLLATE \"C\"` 与 SQLite 的 BINARY 对齐，前缀范围比较两方言同一份 SQL、都走索引。
+    f_title_lower: { type: "text", collate: "code-point" },
+
     f_title_seq: { type: "integer" },
   },
 
   // 四条索引对应四条读法：标题前缀搜索、默认按最近活动排序、归档过滤，以及「这个会话的子会话」
   // （`list-children` 与孤儿判据都按纯 parent 查）——parent 那条只做单列：复合索引的前缀是 origin，
-  // 纯 parent 查询用不上它。标题那条是表达式索引 `lower(f_title)`：搜索两段都折过大小写，前缀段的
-  // 范围条件（与 PG 的 `LIKE`）比的就是它。
+  // 纯 parent 查询用不上它。标题那条建在写时归一的 `f_title_lower` 上：前缀段的范围条件比的就是它，
+  // 两方言同一份 SQL（`code-point` collation 下前缀是连续区间）。
   indexes: {
-    idx_sessions_title: { expression: "lower(f_title)" },
+    idx_sessions_title: { columns: ["f_title_lower"] },
     idx_sessions_last_event_at: { columns: ["f_last_event_at"] },
     idx_sessions_archived_at: { columns: ["f_archived_at"] },
     idx_sessions_parent_session: { columns: ["f_parent_session"] },

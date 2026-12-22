@@ -56,6 +56,10 @@
     违规是出现表外的 `@deepseek-ai/*`（`import` / `export … from` / `import()` 的说明符与字符串字面量都算，注释不算，子路径归到包名上）。
     白名单表住 `rules.ts` 的 `ZEPHYR_APP_UPSTREAM_WHITELIST`（基础设施 17 + UI 原语 3，原文是 `zephyr-app` 的 `BOUNDARIES.md`）；
     生成物（首行 `@generated`）按既有口径豁免。表外即红，无豁免表、无数字基线。
+19. **PG 测试只在 zephyr-rdb**：扫 `packages/**` 的测试文件（`*.spec*.ts(x)`，跳过 `node_modules` / `dist` / `target`）；
+    违规是 `packages/zephyr/zephyr-rdb` 之外的测试出现 `.pg.spec.` 文件名、`TEST_PG_URL`、`createPostgresTestDatabase`、
+    `dialect: "postgres"` / `wrapDatabase("postgres")`——业务 SQL 要两方言同一份（写时归一 + 列 `collate: "code-point"`），
+    方言契约只在框架层的 PG 用例里守。生产代码的 `config.type === "postgres"` 等产品分支不在范围里。
 
 ## 三条口径
 
@@ -70,4 +74,4 @@
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
 - 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）；client 半的规则在 `client-half.ts`（名单——baseline / 契约层 / 注入运行时——在 `build/client-modules.ts`，打包与判据同源）。
-- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。
+- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts` / `pg-tests.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。

@@ -17,6 +17,7 @@
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
 | 表定义与结构差异（`ensureSchema` / 建表 / 补列 / 索引 / 部分索引）                         | `schema.spec.ts`                                                                 |
 | 表达式索引（DDL / 读回 / 漂移 / 查询计划；PG 真库段在 `pg.spec.ts` 的 `TEST_PG_URL` 门后） | `schema-expression-index.spec.ts`                                                |
+| 列排序规则（`collate: "code-point"`：DDL / 读回 / 漂移 / 前缀范围与索引计划）              | `collation.spec.ts`                                                              |
 | 结构漂移（同名不同形、类型/可空/默认值、唯一约束缺失）                                     | `schema-drift.spec.ts`                                                           |
 | 迁移账本与数据迁移                                                                         | `migration.spec.ts`                                                              |
 | 迁移并发锁（SQLite 立即事务 / PG advisory lock）                                           | `migration-lock.spec.ts`                                                         |
@@ -48,6 +49,8 @@ PostgreSQL 那一半的契约测试只在环境里有真库时跑：
 - 起本地实例：`tool/pg` 的 compose，`just -f packages/zephyr/zephyr-rdb/tool/pg/justfile test` 会先 `up` 再把 `TEST_PG_URL` 递给 spec（宿主端口 25433，避开开发者自己的 Postgres）。
 
 日常验证不跑它：它绑端口、起容器，会被机器上别的进程挡住（判据见根 [怎么算验证过](../../../../../.agents/standards/HOW_TO_VERIFY.md) 的「失败怎么处理」）。
+
+**PG 契约测试只住本包**：业务包（`packages/agent-ex/**`、`packages/agent/**`）不写 PG 专属测试——业务 SQL 要两方言同一份（写时归一 + 列 `collate: "code-point"`），业务用例只跑 SQLite；`just audit` 的 `pg-tests` 判这条。
 
 ## 三条纪律
 

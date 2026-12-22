@@ -30,6 +30,9 @@ export interface ColumnShape {
   readonly type: string;
   readonly notNull: boolean;
   readonly defaultValue: string | undefined;
+  // 库里读到的排序规则名（只有 PostgreSQL 读得回来：`information_schema.columns.collation_name`；
+  // SQLite 的 PRAGMA 不报 collation，默认 BINARY 就是码点序）。读不到时省略，漂移就不比这一位。
+  readonly collation?: string;
 }
 
 // 一个索引是**怎么来的**：这决定它能不能被 `DROP INDEX` 删掉。
@@ -318,8 +321,9 @@ function postgresDialect(): Dialect {
         data_type: string;
         is_nullable: string;
         column_default: string | null;
+        collation_name: string | null;
       }>(
-        "SELECT column_name, data_type, is_nullable, column_default " +
+        "SELECT column_name, data_type, is_nullable, column_default, collation_name " +
           "FROM information_schema.columns WHERE table_schema = ? AND table_name = ?",
         [schema, table],
       );
@@ -361,6 +365,13 @@ function postgresDialect(): Dialect {
           type: row.data_type,
           notNull: row.is_nullable === "NO",
           defaultValue: row.column_default ?? undefined,
+          // 文本列的排序规则名：非文本列没有（省略）；未声明 COLLATE 的文本列有些 PostgreSQL 版本报 NULL、
+          // 有些报 `default`——统一记成 `default`，漂移比较才分得清「库里的列没声明码点序」与「方言读不到」。
+          ...(row.collation_name !== null
+            ? { collation: row.collation_name }
+            : row.data_type === "text"
+              ? { collation: "default" }
+              : {}),
         });
       }
       const indexAccumulator = new Map<
@@ -414,6 +425,11 @@ function postgresDialect(): Dialect {
 export function columnSql(dialect: Dialect, name: string, column: ColumnDef): string {
   assertIdentifier("column", name);
   const parts = [dialect.quote(name), dialect.columnType(column)];
+  // 码点序：PostgreSQL 必须显式 `COLLATE "C"`（默认 collation 下中文等非 ASCII 的顺序不保证前缀成区间）；
+  // SQLite 的默认 collation 就是 BINARY（码点序），显式写出来只为 DDL 自洽。
+  if (column.collate === "code-point") {
+    parts.push(dialect.name === "postgres" ? 'COLLATE "C"' : "COLLATE BINARY");
+  }
   if (column.type === "serial" && dialect.name === "sqlite")
     parts.push("PRIMARY KEY AUTOINCREMENT");
   else if (column.primaryKey === true) parts.push("PRIMARY KEY");

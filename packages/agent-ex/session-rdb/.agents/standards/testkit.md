@@ -2,7 +2,7 @@
 
 - 这份管 `src/__tests__/support/**` 的分层、谁能用谁、造数据的 fixtures 归谁、替身替什么。
 - 不写产品行为；上游 `@deepseek-ai/dsh-agent-loop-testkit` 能覆盖的一律不重写，`vendor/**` 只读。
-- 相邻：测试的 L1–L4 分层与命令见[测试与验证](./TESTING.md)，spec 放哪见[面与依赖方向](./CODE_LAYOUT.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
+- 相邻：测试的 L1–L3 分层与命令见[测试与验证](./TESTING.md)，spec 放哪见[面与依赖方向](./CODE_LAYOUT.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
 
 ## 支撑的层级
 

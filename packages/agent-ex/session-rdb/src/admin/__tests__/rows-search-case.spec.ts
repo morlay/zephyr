@@ -1,9 +1,9 @@
-// 搜索词的大小写口径：词先小写，**前缀段与全文段都拿 lower(f_title) 比**——两段同一口径。
+// 搜索词的大小写口径：写时归一（`f_title_lower` = 标题小写），搜索词也小写，**前缀段与全文段都拿
+// `f_title_lower` 比**——两段同一口径。
 //
-// 判据来自一个真实漏检：前缀段若是用原列做范围比较（SQLite 的 BINARY 排序 / PG 的 LIKE），
-// 库里 `Report B` 这类首字母大写的标题会落不进前缀段；而前缀段一有命中就不再退全文，
-// 于是它干脆不出现。这里锁语义（L1 条件构造 + L2 真装配 + 真库）；`idx_sessions_title` 是
-// `lower(f_title)` 的表达式索引，前缀段仍能走索引。
+// 判据来自一个真实漏检：前缀段若比原文列（BINARY 排序），库里 `Report B` 这类首字母大写的标题会
+// 落不进前缀段；而前缀段一有命中就不再退全文，于是它干脆不出现。这里锁语义（L1 条件构造 + L2 真装配
+// + 真库）；`idx_sessions_title` 建在 `f_title_lower` 上，前缀段仍能走索引。
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, titleEvent, turnLog } from "@morlay/dsh-session/testing";
 import { asRdbStore } from "@morlay/session-rdb/contract";
@@ -14,35 +14,31 @@ import { sessionRowsCondition, type SessionRowsColumns } from "../../data/store/
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 
 const columns: SessionRowsColumns = {
-  title: E.column("f_title"),
+  titleLower: E.column("f_title_lower"),
   origin: E.column("f_origin"),
   archivedAt: E.column("f_archived_at"),
   lastEventAt: E.column("f_last_event_at"),
   createdAt: E.column("f_created_at"),
 };
 
-function rendered(
-  query: string,
-  stage: "prefix" | "contains",
-  dialect: "sqlite" | "postgres" = "sqlite",
-) {
+function rendered(query: string, stage: "prefix" | "contains") {
   const condition = sessionRowsCondition(columns, { query }, stage);
   if (condition === undefined) throw new Error("搜索条件没有构造出来");
-  return render(condition, dialect);
+  return render(condition, "sqlite");
 }
 
 describe("L1 搜索词的大小写口径", () => {
-  test("前缀段按 lower(f_title) 范围比较，与全文段同一口径", () => {
+  test("前缀段按 f_title_lower 范围比较，与全文段同一口径", () => {
     const prefix = rendered("report", "prefix");
 
-    // 比的是折过大小写的列：库里的 Report A / report A 落在同一个区间里。
-    expect(prefix.text).toContain('lower("f_title") >=');
-    expect(prefix.text).toContain('lower("f_title") <');
+    // 比的是写时归一的列：库里的 Report A / report A 的搜索键都是 report a。
+    expect(prefix.text).toContain('"f_title_lower" >=');
+    expect(prefix.text).toContain('"f_title_lower" <');
     // 词本身在归一阶段小写（与全文段一致）。
     expect(prefix.params).toEqual(["report", "report\u{10ffff}"]);
 
     const contains = rendered("report", "contains");
-    expect(contains.text).toContain("lower");
+    expect(contains.text).toContain('"f_title_lower" LIKE');
     expect(contains.params).toEqual(["%report%"]);
   });
 
@@ -52,13 +48,6 @@ describe("L1 搜索词的大小写口径", () => {
 
     expect(upper.text).toBe(lower.text);
     expect(upper.params).toEqual(lower.params);
-  });
-
-  test("PG 前缀段同样是折过大小写的 LIKE（不是原列的 LIKE）", () => {
-    const prefix = rendered("report", "prefix", "postgres");
-
-    expect(prefix.text).toContain('lower("f_title") LIKE');
-    expect(prefix.params).toEqual(["report%"]);
   });
 
   test("中文标题不受影响：折大小写对中文是恒等", () => {

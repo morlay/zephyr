@@ -14,6 +14,7 @@ import { findHandwrittenFaceViolations } from "./face-is-generated.ts";
 import { scanFixtureFiles } from "./fixture-files.ts";
 import { findMixedRowViolations, type MixedSource } from "./mixed-row-responsibility.ts";
 import { scanPackageDirs } from "./package-dirs.ts";
+import { scanPgTests } from "./pg-tests.ts";
 import type { AuditCheck } from "./report.ts";
 import { scanRepositoryFields } from "./repository-fields.ts";
 import { scanRemoteMountClosure } from "./remote-mount-closure.ts";
@@ -114,6 +115,33 @@ async function sqlEscapesChecks(root: string): Promise<readonly AuditCheck[]> {
       ),
       extraAfter: staleBaselines.map((stale) => "    " + stale),
       passed: violations.length === 0 && staleBaselines.length === 0,
+    },
+  ];
+}
+
+/** PostgreSQL 契约测试只住在框架层：业务 / 扩展层的测试不写 PG 专属断言（两方言同一份 SQL）。 */
+async function pgTestsChecks(root: string): Promise<readonly AuditCheck[]> {
+  const { files, violations } = await scanPgTests(root);
+  const label =
+    "PG 测试只在 zephyr-rdb（业务包不写 PG 专属测试：`.pg.spec.` / `TEST_PG_URL` / `createPostgresTestDatabase`；扫 " +
+    String(files) +
+    " 个测试文件";
+  return [
+    {
+      name: "PG 测试只在 zephyr-rdb",
+      heading: label + "）",
+      failHeading: label + "，" + String(violations.length) + " 处违规）",
+      scanned: files,
+      emptyReason: "`packages/**` 下一个测试文件都没扫到",
+      details: violations.map(
+        (violation) =>
+          violation.file +
+          (violation.line === undefined ? "" : ":" + String(violation.line)) +
+          "  " +
+          violation.what +
+          "\n  ↳ " +
+          violation.advice,
+      ),
     },
   ];
 }
@@ -410,6 +438,7 @@ export const GLOBAL_CHECKS: readonly GlobalCheck[] = [
   { id: "docs", run: docsChecks },
   { id: "deploy", run: deployChecks },
   { id: "sql-escapes", run: sqlEscapesChecks },
+  { id: "pg-tests", run: pgTestsChecks },
   { id: "package-dirs", run: packageDirsChecks },
   { id: "repository-fields", run: repositoryFieldsChecks },
   { id: "fixture-files", run: fixtureFilesChecks },

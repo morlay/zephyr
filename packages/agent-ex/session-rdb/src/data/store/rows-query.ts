@@ -1,13 +1,14 @@
 // 会话行列表（管理面 `rows`）的条件构造：搜索两段式 + 结构化过滤 + 分页。
 //
-// 判据：能在库里判的就在库里判。搜索是「标题先前缀（范围比较）、无结果再全文（LIKE %x%）」，两段都拿
-// lower(f_title) 比（大小写不敏感是产品口径）；时间 / 来源 / 归档与搜索进同一个 WHERE；分页参数在这里夹住上限。
+// 判据：能在库里判的就在库里判。搜索是「标题先前缀（范围比较）、无结果再全文（LIKE %x%）」，两段都比
+// `f_title_lower`（写时归一的搜索键，大小写不敏感是产品口径）；时间 / 来源 / 归档与搜索进同一个 WHERE；
+// 分页参数在这里夹住上限。
 //
-// 前缀段的范围条件比 lower(f_title)：`idx_sessions_title` 是同一个表达式的索引（两方言都建），所以前缀段
-// 走索引；全文段 `LIKE %x%` 是扫表（接受）。
+// 同一份 SQL 两方言通用：`f_title_lower` 声明了 `code-point` 排序规则（PG 发 `COLLATE "C"`、SQLite 默认
+// BINARY），所以前缀段的范围条件在两边都是「以 x 开头」的连续区间，命中 `idx_sessions_title`；
+// 全文段 `LIKE %x%` 是扫表（接受）。
 import {
   and,
-  concat,
   E,
   eq,
   gte,
@@ -18,8 +19,6 @@ import {
   lte,
   ne,
   type Condition,
-  type DialectName,
-  type Fragment,
   type Operand,
 } from "@morlay/zephyr-rdb";
 
@@ -41,7 +40,8 @@ import type { SessionRowsSearchStage } from "@morlay/session-rdb/endpoint";
 
 // 条件构造要的列引用。
 export interface SessionRowsColumns {
-  readonly title: Operand;
+  // 标题的搜索键（`f_title_lower`）：已折大小写的码点序列，展示原文在 `f_title` 里。
+  readonly titleLower: Operand;
   readonly origin: Operand;
   readonly archivedAt: Operand;
   readonly lastEventAt: Operand;
@@ -71,23 +71,15 @@ export function sessionRowsSearchStages(
   return normalizeNeedle(needle) === "" ? [] : ["prefix", "contains"];
 }
 
-// 前缀范围的上界：任何以 prefix 开头的串都小于 prefix + U+10FFFF（比较的是 lower(f_title)）。
+// 前缀范围的上界：码点序下任何以 prefix 开头的串都小于 prefix + U+10FFFF（比较的是 f_title_lower）。
 function prefixUpperBound(prefix: string): string {
   return prefix + "\u{10ffff}";
 }
 
-// 只在本方言出现的片段：另一方言整段丢弃（连参数一起）。
-function dialectOnly(dialect: DialectName, source: Fragment): Fragment {
-  return () => {
-    const parts = [];
-    for (const part of source()) parts.push({ ...part, only: dialect });
-    return parts;
-  };
-}
-
 /**
- * 搜索条件的一段：前缀走 lower(f_title) 的范围比较（命中表达式索引 idx_sessions_title），全文走
- * lower(f_title) LIKE（扫表）。
+ * 搜索条件的一段：前缀走 `f_title_lower` 的范围比较（命中 `idx_sessions_title`），全文走
+ * `f_title_lower` LIKE（扫表）。两方言同一份 SQL：前缀的区间只在码点序下成立，排序规则由列的
+ * `code-point` 声明给出（见表定义），不在查询里分方言。
  *
  * @param columns - 会话表的列引用。
  * @param needle - 搜索词（会去空白并小写）。
@@ -101,22 +93,11 @@ export function sessionRowsSearchCondition(
 ): Condition | undefined {
   const normalized = normalizeNeedle(needle);
   if (normalized === "" || stage === "none") return undefined;
-  if (stage === "contains") return like(E.lower(columns.title), "%" + normalized + "%");
-  // 前缀两方言两种写法，判据都是「折过大小写的前缀」——与全文段同一个 lower(f_title) 口径：
-  // - SQLite：范围比较（词已小写，比的是 lower(f_title)），Report A / report A 落在同一个区间里。
-  // - PostgreSQL：默认排序规则下范围比较不保证前缀语义（中文按 collation 排），LIKE 才是前缀。
-  return concat(
-    [
-      dialectOnly(
-        "sqlite",
-        and(
-          gte(E.lower(columns.title), normalized),
-          lt(E.lower(columns.title), prefixUpperBound(normalized)),
-        ),
-      ),
-      dialectOnly("postgres", like(E.lower(columns.title), normalized + "%")),
-    ],
-    "",
+  if (stage === "contains") return like(columns.titleLower, "%" + normalized + "%");
+  // 前缀：码点序下「以 x 开头」= `[x, x + U+10FFFF)`，两方言同一份 SQL（不再分方言写 LIKE）。
+  return and(
+    gte(columns.titleLower, normalized),
+    lt(columns.titleLower, prefixUpperBound(normalized)),
   );
 }
 
@@ -147,7 +128,7 @@ export function sessionRowsCondition(
   // 归档：默认只看未归档（不返回已归档）；`only` 只看归档；`all` 显式全量（不过滤）。
   if (args.archived === "only") conditions.push(isNotNull(columns.archivedAt));
   else if (args.archived !== "all") conditions.push(isNull(columns.archivedAt));
-  // 搜索：前缀走范围比较，全文走 LIKE；两段都比 lower(f_title)（大小写不敏感是产品口径）。
+  // 搜索：前缀走范围比较，全文走 LIKE；两段都比 f_title_lower（写时归一，大小写不敏感是产品口径）。
   if (stage !== undefined) {
     const search = sessionRowsSearchCondition(columns, args.query, stage);
     if (search !== undefined) conditions.push(search);

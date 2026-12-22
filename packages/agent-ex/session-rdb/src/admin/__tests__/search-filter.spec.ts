@@ -1,8 +1,9 @@
 // 会话行查询的判据：两段式搜索顺序、过滤条件进同一个 WHERE、分页夹取（L1，纯函数与 SQL 渲染），
-// 以及真装配 + 真库上的前缀段走表达式索引、过滤下推与两段式回退（L2）。
+// 以及真装配 + 真库上的前缀段走索引、过滤下推与两段式回退（L2）。
 import { join } from "node:path";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, oneTurnLog, titleEvent, turnLog, twoTurnLog } from "@morlay/dsh-session/testing";
+import { openRdbBackend } from "@morlay/session-rdb";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import { E, render } from "@morlay/zephyr-rdb";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
@@ -17,7 +18,7 @@ import { startHarness, type Harness } from "../../__tests__/support/host.ts";
 import { openInitializedSqlite, rowsOf, textOf } from "../../__tests__/support/sqlite.ts";
 
 const columns: SessionRowsColumns = {
-  title: E.column("f_title"),
+  titleLower: E.column("f_title_lower"),
   origin: E.column("f_origin"),
   archivedAt: E.column("f_archived_at"),
   lastEventAt: E.column("f_last_event_at"),
@@ -35,13 +36,12 @@ describe("L1 会话行查询的条件构造", () => {
     expect(sessionRowsSearchStages("  ")).toEqual([]);
 
     const prefix = rendered(sessionRowsCondition(columns, { query: "报告" }, "prefix"));
-    expect(prefix.text).toContain('lower("f_title") >=');
-    expect(prefix.text).toContain('lower("f_title") <');
+    expect(prefix.text).toContain('"f_title_lower" >=');
+    expect(prefix.text).toContain('"f_title_lower" <');
     expect(prefix.params).toEqual(["报告", "报告\u{10ffff}"]);
 
     const contains = rendered(sessionRowsCondition(columns, { query: "报告" }, "contains"));
-    expect(contains.text).toContain("LIKE");
-    expect(contains.text).toContain("lower");
+    expect(contains.text).toContain('"f_title_lower" LIKE');
     expect(contains.params).toEqual(["%报告%"]);
   });
 
@@ -98,24 +98,79 @@ async function openSqlite(harness: Harness) {
 }
 
 describe("L2 会话行查询（真装配 + 真库）", () => {
-  test("前缀段走表达式索引 idx_sessions_title（lower(f_title)）", async () => {
+  test("前缀段走索引 idx_sessions_title（列 f_title_lower）", async () => {
     const harness = await start();
     await seedTitled(harness, "indexed", "深水区报告");
     const sqlite = await openSqlite(harness);
     try {
-      const sql = rendered(sessionRowsCondition(columns, { query: "深水", archived: "all" }, "prefix"));
+      const sql = rendered(
+        sessionRowsCondition(columns, { query: "深水", archived: "all" }, "prefix"),
+      );
       const plan = sqlite
         .prepare("EXPLAIN QUERY PLAN SELECT * FROM t_sessions WHERE " + sql.text)
         .all(...sql.params.map((value) => String(value)));
       const details = rowsOf(plan)
         .map((row) => textOf(row, "detail"))
         .join("\n");
-      // 前缀段与全文段同一个 lower(f_title) 口径（大小写不敏感是产品口径）；idx_sessions_title 是建在
-      // lower(f_title) 上的表达式索引，所以前缀段的范围条件能走上它（全文段 %x% 仍是扫表）。
+      // 前缀段与全文段比同一个写时归一的列（大小写不敏感是产品口径）；idx_sessions_title 建在
+      // f_title_lower 上，所以前缀段的范围条件能走上它（全文段 %x% 仍是扫表）。
       expect(details).toMatch(/SEARCH t_sessions USING (?:COVERING )?INDEX idx_sessions_title/u);
     } finally {
       sqlite.close();
     }
+  });
+
+  test("写时归一：标题的搜索键是小写，展示原文保持原样", async () => {
+    const harness = await start();
+    await seedTitled(harness, "report-a", "Report A");
+    const sqlite = await openSqlite(harness);
+    try {
+      const row = sqlite
+        .prepare("SELECT f_title, f_title_lower FROM t_sessions WHERE f_session_id = ?")
+        .get("report-a");
+      expect(textOf(row, "f_title")).toBe("Report A");
+      expect(textOf(row, "f_title_lower")).toBe("report a");
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("老库打开时回填标题搜索键（幂等，账本记过就不重跑）", async () => {
+    const harness = await start();
+    await seedTitled(harness, "legacy-title", "Report A");
+    const path = join(harness.root, "sessions", "sessions.sqlite");
+    const writer = await openSqlite(harness);
+    try {
+      // 老库的样子：列已由结构对齐加上（空值），账本里没有这条迁移。
+      writer.exec("UPDATE t_sessions SET f_title_lower = NULL WHERE f_session_id = 'legacy-title'");
+      writer.exec("DELETE FROM t_schema_migrations WHERE f_id = '20261222-title-lower-backfill'");
+    } finally {
+      writer.close();
+    }
+
+    const reopen = await openRdbBackend({
+      type: "sqlite",
+      path,
+      journalMode: "wal",
+      busyTimeout: 5000,
+    });
+    await reopen.close();
+
+    const reader = await openSqlite(harness);
+    try {
+      const row = reader
+        .prepare("SELECT f_title_lower FROM t_sessions WHERE f_session_id = ?")
+        .get("legacy-title");
+      expect(textOf(row, "f_title_lower")).toBe("report a");
+    } finally {
+      reader.close();
+    }
+
+    // 回填之后搜索能命中（全文段用上搜索键）。
+    const store = asRdbStore(harness.app.get(SessionPersistence));
+    expect((await store.listRows({ query: "REPORT" })).items.map((r) => r.sessionId)).toEqual([
+      "legacy-title",
+    ]);
   });
 
   test("前缀搜不到自动退全文：中段词命中且标出走的哪一段", async () => {
@@ -150,7 +205,9 @@ describe("L2 会话行查询（真装配 + 真库）", () => {
       [],
     );
     expect(
-      (await store.listRows({ updatedAfter: 6, archived: "all" })).items.map((row) => row.sessionId),
+      (await store.listRows({ updatedAfter: 6, archived: "all" })).items.map(
+        (row) => row.sessionId,
+      ),
     ).toEqual(["newer"]);
     expect(
       (await store.listRows({ origin: "subagent" })).items.map((row) => row.sessionId),
