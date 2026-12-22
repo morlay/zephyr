@@ -4,7 +4,11 @@
 // 执行层 guard（技能面），以及官方几条注入面（行级的 `agent/pre-step` 上按 agent 查表丢）。
 // PTC 出现时（装配里有 PTC 执行器的专属 section）再把 `tools:sdk` 换成稳定骨架——判据是运行时事实。
 import type { Agent, ToolDefinition } from "@morlay/dsh-agent/contract";
-import { ToolRegistrations } from "@morlay/dsh-agent/contract";
+import {
+  PERSONA_PREFIX_SECTION,
+  PERSONA_SUFFIX_SECTION,
+  ToolRegistrations,
+} from "@morlay/dsh-agent/contract";
 import type { MessageSource, UserMessage } from "@morlay/dsh-agent/contract";
 import { Skills } from "@morlay/dsh-skill/contract";
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
@@ -38,9 +42,21 @@ import {
   type DescribeEntry,
 } from "./ptc-describe.ts";
 import { ptcSections } from "./ptc-sdk.ts";
+import { RULES_SECTION } from "./reminder.ts";
 
 // 单个工具的说明 section 名前缀：`tool:<工具名>`（`tools:` 那类是聚合块，不归收口管）。
 const TOOL_SECTION_PREFIX = "tool:";
+
+// 聚合块前缀：`tools:` 的 section（`tools:sdk` / `tools:ptc-only`）是工具声明的载体，不是说明段。
+const TOOLS_SECTION_PREFIX = "tools:";
+
+// 模式注入面：persona 两节与覆盖规则声明——本仓写的配置 / 规则文本，不是工具说明段。
+// 判据不作用于它们：按段文本去猜它在点名哪个工具，会把写着「subagent 提示词」的 persona 整节删掉。
+const MODE_SECTIONS: ReadonlySet<string> = new Set([
+  PERSONA_PREFIX_SECTION,
+  PERSONA_SUFFIX_SECTION,
+  RULES_SECTION,
+]);
 
 // 一段说明文本是不是提到了某个工具名（按词边界：`read` 不命中 `read_mcp_resource` / `already`）。
 function mentionsTool(text: string, name: string): boolean {
@@ -446,6 +462,8 @@ export class SessionScopeDefault extends SessionScope implements OnInit {
     }
     // 说明段跟着它的工具走：段文本点名的已注册工具一个可见的都没有（例如按需组还没 describe 放行）时，
     // 这一节不进提示词——否则提示词让模型用调不到的工具（`mcp-resource-servers` 在没 describe `mcp:*` 前）。
+    // 只有说明段参与：模式注入面（persona / 规则声明）与 `tools:` 聚合块不是工具说明。
+    if (MODE_SECTIONS.has(name) || name.startsWith(TOOLS_SECTION_PREFIX)) return true;
     const named = applied.face.known.filter((tool) => mentionsTool(section.text ?? "", tool));
     if (
       named.length > 0 &&

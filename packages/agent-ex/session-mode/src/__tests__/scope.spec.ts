@@ -66,6 +66,11 @@ const MODES: Record<string, ModeConfig> = {
   // 名单里只有**本 agent 自己**注册的工具（preset 行提供的那种）：`tools.restrict` 只认全局名。
   localDeny: modeOf("本地排除模式", { denyTools: ["local_only"] }),
   allowAndDeny: modeOf("优先模式", { allowTools: [...THREE], denyTools: ["web_fetch"] }),
+  // persona 文本点名一个按需组工具（真机上 `coding` 的 persona 就写着「subagent 提示词」）：
+  // 人格是模式注入的文本，不按段文本点名工具来过滤（说明段判据只对说明段生效）。
+  personaToolName: modeOf("人格点名工具模式", {
+    persona: { prefix: "给 subagent 的提示词要简洁。", suffix: "" },
+  }),
 };
 
 const CONFIG = { default: "nothing", modes: MODES };
@@ -84,6 +89,8 @@ const ON_DEMAND_SECTIONS: Readonly<Record<string, string>> = {
   web_fetch: "tool:web_search",
   send_message: "tool:subagent",
   list_agents: "tool:subagent",
+  subagent: "tool:subagent",
+  subagent_fork: "tool:subagent",
 };
 
 function fixtureTool(toolName: string, section = ON_DEMAND_SECTIONS[toolName]) {
@@ -347,6 +354,23 @@ describe("按需组（describe 即放行）", () => {
       (await callTool(ctx, session, "describe_tool", "call-describe-mcp", { group: "mcp" })).error,
     ).toBeUndefined();
     expect(await sectionNames(ctx, session)).toContain("mcp-resource-servers");
+  });
+
+  test("persona 点名按需组工具不删人格（模式注入面与 `tools:` 聚合块不做说明段判据）", async () => {
+    const { ctx, agent } = await mount({
+      tools: ["subagent", "subagent_fork", "ask_user_question"],
+    });
+    const session = await agent("persona-tool");
+    apply(ctx, session, "personaToolName");
+    await ctx.systemPrompt.assemble(assembleContextFor(session));
+
+    const names = await sectionNames(ctx, session);
+    // 人格写着「subagent」、而 `subagent` 属按需组（还没 describe 放行）：人格照旧进提示词。
+    expect(names).toContain("deployment:persona-prefix");
+    // 说明段的判据没被拆掉：点名按需组工具的 section 照旧跟可见性走。
+    await mountSection(ctx, "mcp-resource-servers", "Use subagent for delegation.");
+    await ctx.systemPrompt.assemble(assembleContextFor(session));
+    expect(await sectionNames(ctx, session)).not.toContain("mcp-resource-servers");
   });
 });
 
