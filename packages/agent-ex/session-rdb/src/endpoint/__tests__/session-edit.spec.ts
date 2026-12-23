@@ -369,8 +369,6 @@ describe("rewind：请求形状", () => {
     const harness = await start();
     await seedCold(harness, "recall-parent");
     // 子会话继承前 6 条（第 1 轮）：撤它的第一条用户消息，切点会落到继承前缀里。
-    const parent = await asRdbStore(harness.app.get(SessionPersistence)).load("recall-parent");
-    const prefix = parent.events.slice(0, 6);
     const child = await harness.app.get(SessionPersistence).create(
       { ...meta("recall-child"), isSeeded: true },
       {
@@ -378,7 +376,7 @@ describe("rewind：请求形状", () => {
         parentSource: {
           sessionId: SessionId("recall-parent"),
           endSeq: SessionLogOffset(6),
-          events: prefix,
+          continuation: [],
         },
       },
     );

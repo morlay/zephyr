@@ -116,7 +116,7 @@ describe("per-agent 装配的触发点", () => {
           .create(SessionId("per-agent-forked"), { cwd: appEnv.values.dataDir });
         if (!isWritableSessionData(created))
           throw new Error("sessionData.create() 没交回可写数据面");
-        await app.get(Agents).createFromData(created, { mode: "create" });
+        await app.get(Agents).createFromData(created);
         expect(installed, "fork 出来的 agent 同样一份").toEqual(["probe"]);
       } finally {
         await app.dispose();

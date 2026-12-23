@@ -44,7 +44,7 @@ await bootstrapClient({ providers: [...provideWorkspaceUi()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.4.0-alpha.1 < 0.4.1`（`engines`）。
 - 宿主半要 `AppEnv` 与沙箱域的 `sandboxPolicy`；`provideWorkspaceServer()` 要排在会话控制器的宿主行之前。
 
 ## 链接

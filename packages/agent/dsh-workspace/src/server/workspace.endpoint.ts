@@ -18,6 +18,10 @@ import { WorkspaceCommands } from "@deepseek-ai/dsh-api-workspace-controller/src
 import { defaultWorkspaceDirectory } from "@deepseek-ai/dsh-api-workspace-controller/src/default-directory.ts";
 import { workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
 import type {
+  EnvironmentResourcesCheckRequest,
+  EnvironmentResourcesCheckValue,
+  EnvironmentUpdateRequest,
+  EnvironmentValue,
   WorkspaceArchiveAllSessionsRequest,
   WorkspaceArchiveAllSessionsValue,
   WorkspaceArchiveSessionRequest,
@@ -52,6 +56,8 @@ import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 type WorkspaceCommandsFace = Pick<
   WorkspaceCommands,
   | "create"
+  | "checkResources"
+  | "updateEnvironment"
   | "rename"
   | "delete"
   | "insertBefore"
@@ -92,6 +98,8 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
 
   override async create(request: WorkspaceCreateRequest): Promise<WorkspaceCreateValue> {
     const value = await this.commands().create(request);
+    // 上游 wire 语义：一个 generation 首次投递的工作区，它的默认环境先于工作区行到达（客户端按环境算主目录）。
+    if (value.created) this.broadcaster.broadcastEnvironment(value.workspace.defaultEnvironmentId);
     this.broadcaster.broadcast({ type: "upsert", workspace: value.workspace });
     return value;
   }
@@ -103,8 +111,13 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
   }
 
   override async delete(request: WorkspaceDeleteRequest): Promise<WorkspaceDeleteValue> {
+    const workspace = this.workspaceRegistry.get(request.workspaceId);
     const value = await this.commands().delete(request);
     this.broadcaster.broadcast({ type: "remove", workspaceId: request.workspaceId });
+    // 注册表把工作区的默认环境一起删（见上游 `WorkspaceRegistry.delete` 的契约）。
+    if (workspace !== undefined) {
+      this.broadcaster.broadcastEnvironmentRemoved(workspace.defaultEnvironmentId);
+    }
     return value;
   }
 
@@ -167,6 +180,24 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
     return value;
   }
 
+  override async checkResources(
+    request: EnvironmentResourcesCheckRequest,
+  ): Promise<EnvironmentResourcesCheckValue> {
+    return this.commands().checkResources(request);
+  }
+
+  override async updateEnvironment(request: EnvironmentUpdateRequest): Promise<EnvironmentValue> {
+    const value = await this.commands().updateEnvironment(request);
+    this.broadcaster.broadcast({ type: "environment", environment: value.environment });
+    // 环境的目录列表改了：默认它是环境的那些工作区的 `path` / `updatedAt` 跟着变，补一帧 upsert。
+    for (const workspace of this.workspaceRegistry.list()) {
+      if (workspace.defaultEnvironmentId === value.environment.environmentId) {
+        this.broadcaster.broadcastUpsert(String(workspace.id));
+      }
+    }
+    return value;
+  }
+
   /**
    * 首次使用的工作区（`workspace/initializeDefault`）。
    *
@@ -182,6 +213,7 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
   override async initializeDefault(_signal?: AbortSignal): Promise<WorkspaceValue | undefined> {
     const value = await this.initializeDefaultOf(new AbortController().signal);
     if (value !== undefined) {
+      this.broadcaster.broadcastEnvironment(value.workspace.defaultEnvironmentId);
       this.broadcaster.broadcast({ type: "upsert", workspace: value.workspace });
     }
     return value;
@@ -210,6 +242,8 @@ export class WorkspaceControllerRow extends WorkspaceEndpoint implements OnInit 
     const workspace = await this.workspaceRegistry.initializeDefault(() =>
       defaultWorkspaceDirectory(undefined, signal),
     );
-    return workspace === undefined ? undefined : { workspace: workspaceView(workspace) };
+    return workspace === undefined
+      ? undefined
+      : { workspace: workspaceView(workspace, this.workspaceRegistry.environments) };
   }
 }

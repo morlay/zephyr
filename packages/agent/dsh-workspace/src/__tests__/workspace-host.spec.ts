@@ -11,7 +11,7 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { onTestFinished } from "vitest";
 import { WorkspaceBroadcaster } from "../workspace-broadcaster.service.ts";
 import { WorkspaceControllerRow } from "../server/workspace.endpoint.ts";
-import { FakeWorkspaceRegistry, workspaceOf } from "@morlay/dsh-workspace/testing";
+import { FakeWorkspaceRegistry } from "@morlay/dsh-workspace/testing";
 import { at, streamOf } from "./support/wire.ts";
 
 /**
@@ -55,7 +55,7 @@ async function boot(rows: string[]): Promise<AppHandles> {
   });
   // 替身的令牌是它继承的那个契约：按替身类取，拿到的就是同一个实例。
   const registry = app.get(FakeWorkspaceRegistry);
-  for (const path of rows) registry.rows.push(workspaceOf(path));
+  for (const path of rows) registry.seed(path);
   const handle = { handlers: app.get(RemoteHandlers), registry, app };
   onTestFinished(() => handle.app.dispose().catch(() => {}));
   return handle;
@@ -87,7 +87,9 @@ describe("host 侧 workspace 面", { timeout: 15_000 }, () => {
     });
     expect(at(result, "created"), "裸值协议：结果本身就是 `{ created, workspace }`").toBe(true);
     expect(at(result, "workspace", "path")).toBe("/tmp/new");
-    expect(registry.rows.map((row) => row.path)).toEqual(["/tmp/new"]);
+    expect(
+      registry.rows.map((row) => registry.environments.mainDirectory(row.defaultEnvironmentId)),
+    ).toEqual(["/tmp/new"]);
   });
 
   test("create 之后，活跃的 follow 流收到 upsert 帧（列表才会出现新工作区）", async () => {
@@ -104,6 +106,11 @@ describe("host 侧 workspace 面", { timeout: 15_000 }, () => {
     expect(at(baseline, "value", "value", "items")).toEqual([]);
 
     await handlers.invoke("workspace/create", { request: { path: "/tmp/new" } });
+
+    // 上游 wire 语义：一个 generation 首次投递的工作区，它的默认环境先于工作区行到达。
+    const environment = await iterator.next();
+    expect(at(environment, "value", "type")).toBe("environment");
+    expect(at(environment, "value", "environment", "environmentId")).toBe("e-/tmp/new");
 
     const upsert = await iterator.next();
     expect(at(upsert, "value", "type")).toBe("upsert");

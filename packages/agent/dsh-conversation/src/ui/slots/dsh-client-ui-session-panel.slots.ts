@@ -77,16 +77,17 @@ export const ConversationSessionPanelActivityItemActionsEntries = {
   key: "conversation.session.panel.environment.row",
   kind: "list",
   scope: "session",
-  entries: ["project"],
+  entries: ["environment", "project"],
 })
 export abstract class ConversationSessionPanelEnvironmentRowSlot extends ScopedSlotPosition<
   SessionPanelSectionOwnerProps,
   GlobalSeats,
-  "project"
+  "environment" | "project"
 > {}
 
 /** `conversation.session.panel.environment.row` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
 export const ConversationSessionPanelEnvironmentRowEntries = {
+  environment: "environment",
   project: "project",
 } as const;
 

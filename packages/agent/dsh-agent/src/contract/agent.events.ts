@@ -2,16 +2,16 @@
 // do not edit —— 事件由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type {
+  AgentPauseId,
   AgentStatus as AgentStatusPayload,
   AssistantStreamFrame,
   PreStepDecision,
-  RequestErrorAction,
+  RequestFinishAction,
+  RequestFinishPayload,
   SessionStartSource,
 } from "@deepseek-ai/dsh-agent/src/runtime-types.ts";
 import type { Agent, ModelSelection } from "@deepseek-ai/dsh-agent/types";
 import type { LlmCallConfig } from "@deepseek-ai/dsh-llm";
-import type { ResolvedRetryPolicy } from "@deepseek-ai/dsh-llm/src/retry-policy.ts";
-import type { LlmFailure } from "@deepseek-ai/dsh-llm/types";
 import type { UserMessage } from "@deepseek-ai/dsh-session";
 import { EventEmitter } from "@morlay/zephyr";
 
@@ -117,6 +117,20 @@ export class AgentInboxInserted extends EventEmitter<
   }
 }
 
+/** 上游 `agent/paused`（@mode serial）。 */
+export class AgentPaused extends EventEmitter<
+  [
+    {
+      agent: Agent;
+      id: AgentPauseId;
+    },
+  ]
+> {
+  constructor() {
+    super("agent/paused");
+  }
+}
+
 /** 上游 `agent/pre-step`（@mode serial）。 */
 export class AgentPreStep extends EventEmitter<
   [
@@ -155,24 +169,28 @@ export class AgentRequest extends EventEmitter<
   }
 }
 
-/** 上游 `agent/request-error`（@mode serial）。 */
-export class AgentRequestError extends EventEmitter<
+/** 上游 `agent/request-finish`（@mode serial）。 */
+export class AgentRequestFinish extends EventEmitter<
+  [RequestFinishPayload, () => Promise<RequestFinishAction>],
+  Promise<RequestFinishAction>
+> {
+  constructor() {
+    super("agent/request-finish");
+  }
+}
+
+/** 上游 `agent/resumed`（@mode serial）。 */
+export class AgentResumed extends EventEmitter<
   [
     {
       agent: Agent;
-      turn: number;
-      step: number;
-      provider: string;
-      failure: LlmFailure;
-      retryPolicy: ResolvedRetryPolicy | undefined;
-      signal: AbortSignal;
+      id: AgentPauseId;
+      cancelled?: boolean;
     },
-    () => Promise<RequestErrorAction>,
-  ],
-  Promise<RequestErrorAction>
+  ]
 > {
   constructor() {
-    super("agent/request-error");
+    super("agent/resumed");
   }
 }
 

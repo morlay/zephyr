@@ -529,7 +529,55 @@ const BUILTIN: Record<string, (args: Node[], context: EmitContext) => string> = 
   Required: (args, context) => mappedObject(args[0], context, { required: true }),
   Omit: (args, context) => subsetObject(args[0], args[1], context, false),
   Pick: (args, context) => subsetObject(args[0], args[1], context, true),
+  Exclude: (args, context) => excludeLiteralUnion(args[0], args[1], context),
 };
+
+/** 字面量联合的成员（顺着命名类型别名展开）：字面量源码与比较用的值文本。 */
+function literalMembersOf(
+  node: Node | undefined,
+  context: EmitContext,
+): { readonly source: string; readonly value: string }[] | undefined {
+  if (node === undefined) return undefined;
+  const kind = kindOf(node);
+  if (kind === "TSLiteralType") {
+    const literal = fieldNode(node, "literal");
+    const source = literalSourceOf(literal);
+    if (source === undefined) return undefined;
+    return [{ source, value: String(fieldValue(literal, "value")) }];
+  }
+  if (kind === "TSUnionType") {
+    const merged: { readonly source: string; readonly value: string }[] = [];
+    for (const part of fieldNodes(node, "types")) {
+      const inner = literalMembersOf(part, context);
+      if (inner === undefined) return undefined;
+      merged.push(...inner);
+    }
+    return merged;
+  }
+  if (kind === "TSTypeReference") {
+    const name = nameOf(fieldNode(node, "typeName"));
+    const declared =
+      name === undefined ? undefined : (viaAlias(name, context) ?? context.index.get(name));
+    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration") return undefined;
+    return literalMembersOf(fieldNode(declared.node, "typeAnnotation"), context);
+  }
+  return undefined;
+}
+
+/** `Exclude<T, U>`：从 T 的字面量联合里去掉 U 的字面量；解析不了就原样展开 T（不拒合法值）。 */
+function excludeLiteralUnion(
+  base: Node | undefined,
+  removed: Node | undefined,
+  context: EmitContext,
+): string {
+  const members = literalMembersOf(base, context);
+  const excluded = keyNamesOf(removed, context);
+  if (members === undefined || excluded === undefined) return zodOf(base, context);
+  const kept = members.filter((member) => !excluded.has(member.value));
+  if (kept.length === 0) return "z.never()";
+  const parts = kept.map((member) => `z.literal(${member.source})`);
+  return parts.length === 1 ? (parts[0] ?? "z.never()") : `z.union([${parts.join(", ")}])`;
+}
 
 /** 对对象类型的每个字段施加修饰符（`Partial<T>` / `Readonly<T>` / `Required<T>`）。 */
 function mappedObject(

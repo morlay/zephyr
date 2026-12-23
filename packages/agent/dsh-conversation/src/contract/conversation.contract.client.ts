@@ -15,6 +15,7 @@ export abstract class ConversationClient {
   abstract readonly blocks: ComposerBlocks;
   abstract send(text: string): Promise<void>;
   abstract updateQueue(itemId: MessageId, action: QueueAction): Promise<void>;
+  abstract resumeQueue(): Promise<void>;
   abstract cancel(): Promise<void>;
   abstract loadOlder(): Promise<void>;
 }

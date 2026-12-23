@@ -383,6 +383,9 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
         const data = await app.get(SessionData).create(sourceId, meta(sourceId, tmpdir), {
           seed: [...turnLog(0, 1), ...turnLog(6, 2)],
         });
+        // 0.4：`session/fork` 要求父会话的切点已经落盘（`SESSION_FORK_PREFIX_NOT_PERSISTED`）；
+        // seed 事件由数据面的 `flush()` 落盘（`store.flush` 的 `session/flush` 只冲 live 事件）。
+        await data.flush();
         const live = Session.fromData(data, { mode: "create" });
         store.enter(live);
         store.announce(live);

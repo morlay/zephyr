@@ -19,6 +19,7 @@ import {
   ConversationInputModelLabelSlot,
   ConversationInputModelOptionsSlot,
   ConversationInputModelPaneSlot,
+  ConversationInputModelTeamIconSlot,
 } from "./dsh-client-ui-model-selection.slots.ts";
 import { ConversationSessionPanelActivityIconSlot } from "./dsh-client-ui-session-panel.slots.ts";
 import { ConversationTrajectoryImagesSlot } from "./dsh-client-ui-trajectory.slots.ts";
@@ -210,9 +211,27 @@ export abstract class ConversationHeroFrameSlot extends SlotPosition<HeroFrameOw
 @Slot({ key: "conversation.hero.brand.mark", kind: "single", scope: "root" })
 export abstract class ConversationHeroBrandMarkSlot extends SlotPosition<HeroBrandMarkOwnerProps> {}
 
+/** `conversation.hero.headline`（hoc / root）。 */
+@Slot({
+  key: "conversation.hero.headline",
+  kind: "hoc",
+  scope: "root",
+  inline: true,
+})
+export abstract class ConversationHeroHeadlineSlot extends SlotPosition<object> {}
+
 /** `conversation.hero.agentPreset`（single / session-maybe）。 */
 @Slot({ key: "conversation.hero.agentPreset", kind: "single", scope: "session-maybe" })
 export abstract class ConversationHeroAgentPresetSlot extends ScopedSlotPosition<HeroAgentPresetOwnerProps> {}
+
+/** `conversation.hero.workspace.mark`（list / session）。 */
+@Slot({
+  key: "conversation.hero.workspace.mark",
+  kind: "list",
+  scope: "session",
+  inline: true,
+})
+export abstract class ConversationHeroWorkspaceMarkSlot extends ScopedSlotPosition<object> {}
 
 /** `conversation.hero.options`（list / session）。 */
 @Slot({ key: "conversation.hero.options", kind: "list", scope: "session" })
@@ -301,6 +320,7 @@ export abstract class ConversationInputAttachmentsSlot extends ScopedSlotPositio
     "conversation.input.model.label": ConversationInputModelLabelSlot,
     "conversation.input.model.options": ConversationInputModelOptionsSlot,
     "conversation.input.model.pane": ConversationInputModelPaneSlot,
+    "conversation.input.model.teamIcon": ConversationInputModelTeamIconSlot,
   },
 })
 export abstract class ConversationInputModelSlot extends ScopedSlotPosition<InputControlOwnerProps> {}

@@ -77,6 +77,11 @@ export const DEFAULT_CONFIG: RdbConfig = { type: "sqlite" };
 
 const { SessionCreated, SessionEvent, SessionFlush, SessionDisposed } = SessionEvents;
 
+// 删除预留的两个词汇（`capabilities` 的返回值与 `reserveDeletion` 的兑现值）：契约面还没有它们的转出，
+// 从契约方法签名派生，不另引一份上游类型（与 `agent-loop` 的 `AgentSetup` 同一手）。
+type PersistenceCapabilities = ReturnType<SessionPersistence["capabilities"]>;
+type DeletionReservation = Awaited<ReturnType<SessionPersistence["reserveDeletion"]>>;
+
 /** 会话落盘的数据面核心（装配 + 契约转发）。 */
 export abstract class RdbPersistenceCore extends SessionPersistence {
   constructor(readonly rowConfig: RdbConfig = DEFAULT_CONFIG) {
@@ -327,6 +332,31 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
 
   list(options?: SessionPersistenceListOptions) {
     return this.handles.list(options);
+  }
+
+  /**
+   * 本后端不支持契约的删除预留：fork 的子会话与父会话共用同一批事件行（前缀共享），
+   * 单个会话的事件行删不掉（与上游 SQLite 后端同口径）。删除会话走管理面 `deleteSession`，
+   * 它只删桥接行，孤儿事件行交给「整理数据」回收。
+   * @returns `delete: false`。
+   */
+  capabilities(): PersistenceCapabilities {
+    return { delete: false };
+  }
+
+  /**
+   * 拒绝删除预留（`capabilities()` 报 `delete: false`）：理由见 `capabilities`。
+   * @param id - 请求预留的会话。
+   * @returns 永不兑现；总是拒绝。
+   * @throws Error 带 `SESSION_DELETE_UNSUPPORTED` 码（上游契约的拒绝码）。
+   */
+  reserveDeletion(id: SessionId): Promise<DeletionReservation> {
+    return Promise.reject(
+      Object.assign(
+        new Error("session " + id + " cannot be deleted: session-rdb does not support deletion"),
+        { code: "SESSION_DELETE_UNSUPPORTED" },
+      ),
+    );
   }
 
   headerOf(id: string, signal?: AbortSignal) {

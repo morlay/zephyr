@@ -2,6 +2,10 @@
 // do not edit —— 端点由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type {
+  EnvironmentResourcesCheckRequest,
+  EnvironmentResourcesCheckValue,
+  EnvironmentUpdateRequest,
+  EnvironmentValue,
   WorkspaceArchiveAllSessionsRequest,
   WorkspaceArchiveAllSessionsValue,
   WorkspaceArchiveSessionRequest,
@@ -36,6 +40,12 @@ export class WorkspaceEndpoint {
   }
   @RemoteMethod({ parameters: ["request"] })
   archiveSession(_request: WorkspaceArchiveSessionRequest): Promise<WorkspaceArchiveValue> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: ["request"] })
+  checkResources(
+    _request: EnvironmentResourcesCheckRequest,
+  ): Promise<EnvironmentResourcesCheckValue> {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: ["request"] })
@@ -76,6 +86,10 @@ export class WorkspaceEndpoint {
   }
   @RemoteMethod({ parameters: ["request"] })
   unpinSession(_request: WorkspaceUnpinSessionRequest): Promise<WorkspacePinValue> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: ["request"] })
+  updateEnvironment(_request: EnvironmentUpdateRequest): Promise<EnvironmentValue> {
     throw new Error("契约类未实现");
   }
 }

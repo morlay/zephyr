@@ -80,31 +80,25 @@ index 4df2d81b29..cdddca0770 100644
    color: var(--dsw-alias-label-caption);
  }
 diff --git a/packages/client/ui-user-questions/src/client/QuestionComposer.tsx b/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
-index 1e60dbad67..8f1fa542dc 100644
+index ce8ac59bd9..8f1fa542dc 100644
 --- a/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
 +++ b/packages/client/ui-user-questions/src/client/QuestionComposer.tsx
-@@ -155,28 +155,30 @@ function CustomAnswerField({ index, answered, ...field }: Omit<AnswerFieldProps,
+@@ -154,19 +154,31 @@ function CustomAnswerField({ index, answered, ...field }: Omit<AnswerFieldProps,
+ }
  
  /**
-  * Auto-growing free-text answer: a textarea, so a long answer soft-wraps and
-- * Shift+Enter breaks a line, over a hidden mirror that owns the height.
+- * A hidden mirror sizes the answer field for soft wraps and trailing newlines. Keep typography,
+- * padding and wrapping identical. Only the textarea scrolls after the height cap.
++ * Auto-growing free-text answer: a textarea, so a long answer soft-wraps and
 + * Shift+Enter breaks a line.
-  *
-- * The mirror renders the draft plus a trailing newline in normal flow and so
-- * sizes the grid row (counting rows by '\n' cannot see soft wraps); the
-- * textarea shares that one cell and stretches to it, and `rows={1}` keeps the
-- * control's own intrinsic height out of the row sizing so the mirror alone
-- * decides. Past the mirror's cap the textarea scrolls itself — it is the only
-- * scrollport in the stack, there being no second glyph layer to keep aligned.
-- * Mirror and textarea MUST share font, line-height, padding and wrapping rules
-- * or the two heights diverge.
++ *
 + * The control sizes itself from its content (`field-sizing: content` in the
 + * stylesheet): no hidden mirror layer renders the draft a second time on every
 + * keystroke, and no second glyph layer has to stay aligned. `rows={1}` keeps
 + * the resting height at one line; past the cap the textarea scrolls itself —
 + * it is the only scrollport in the stack. Engines without `field-sizing` keep
 + * that one-row control and scroll it.
-  *
++ *
   * @param props - visual variant, draft text, and the field's event handlers.
 - * @returns The mirrored auto-growing field.
 + * @returns The auto-growing field.

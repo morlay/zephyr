@@ -14,6 +14,7 @@
 import type {
   AgentPresetDocument,
   AgentPresetRoster,
+  PresetDisplaySource,
 } from "@deepseek-ai/dsh-agent-preset-registry/types";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/zephyr";
@@ -23,7 +24,7 @@ import { AgentPresetsEndpoint } from "@morlay/dsh-agent/endpoint";
 
 // 回**裸值**：`RemoteResult` 由桥与客户端面各包一层，宿主再包就是双包。失败是抛异常。
 
-/** `agentPresets` 组的宿主实现（四个方法都在契约上：`composed` / `list` / `read` / `select`）。 */
+/** `agentPresets` 组的宿主实现（五个方法都在契约上：`composed` / `label` / `list` / `read` / `select`）。 */
 @RemoteGroup()
 @Injectable()
 export class AgentPresetsEndpointRow extends AgentPresetsEndpoint implements OnInit {
@@ -79,6 +80,29 @@ export class AgentPresetsEndpointRow extends AgentPresetsEndpoint implements OnI
    */
   override async list(): Promise<AgentPresetRoster> {
     return await this.face().remoteExportList();
+  }
+
+  /**
+   * 某个会话记的那份 preset 的展示元数据（`agentPresets/label`）。
+   *
+   * 上游这个方法就是 `remoteLabel(agent)`（见
+   * `vendor/deepseek-harness/packages/preset/agent-preset-registry/src/index.ts:377`）：按会话记录的 preset id
+   * 读那份发布的 name / description，读不到定义答 `null`。wire 上给的是会话 id，agent 由它换（与 `composed`
+   * 同一条判定）。
+   * @param agentId - 会话 id（wire 上是裸字符串，这里铸成品牌身份）。
+   * @returns 那份 preset 的展示元数据；读不出定义时是 `null`。
+   * @throws Error 这个会话没有活着的 agent（读展示要一个已注册的 agent，与 `composed` 同一条判定）。
+   */
+  override async label(agentId: SessionId): Promise<PresetDisplaySource | null> {
+    const agent = this.agents?.get(SessionId(agentId));
+    if (agent === undefined) {
+      throw new Error(
+        "agentPresets/label：这个会话没有活着的 agent（`agents.get(" +
+          agentId +
+          ")` 是 undefined）——读 preset 的展示元数据要一个已注册的 agent。",
+      );
+    }
+    return this.face().remoteLabel(agent);
   }
 
   /**

@@ -9,9 +9,10 @@
 # 销账条件：上游自己给 resume 的窗口构造（按压缩段地板装日志）时删。
 # 拆分自 vendor/patches/session-resume-window/resume-window-read.patch：本文件只改 session/session-data-persisted（packages/session/session-data-persisted/src/index.ts）。
 diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/session/session-data-persisted/src/index.ts
+index 73d2d5d73e..edd77d2a1c 100644
 --- a/packages/session/session-data-persisted/src/index.ts
 +++ b/packages/session/session-data-persisted/src/index.ts
-@@ -13,8 +13,8 @@
+@@ -6,8 +6,8 @@
   */
  
  import { HarnessError } from '@deepseek-ai/dsh-error'
@@ -22,10 +23,11 @@ diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/ses
  import { appendInheritedSeedMarker, SESSION_DATA_CORRUPT, SessionDataService } from '@deepseek-ai/dsh-session-data'
  import type {
    ReadonlySessionData, SessionData, SessionDataCreateOptions, SessionDataReadOptions, SessionDataWriteOptions,
-@@ -27,6 +27,21 @@
+@@ -19,6 +19,21 @@ import type { CachedSnapshotOptions } from '@deepseek-ai/dsh-session-projection-
+ import { validateSessionLog } from '@deepseek-ai/dsh-session-store'
  import { ReadonlyPersistedSessionData, PersistedSessionData } from './data.ts'
  
- /**
++/**
 + * 本地 patch（session-resume-window）：窗口开头那次压缩的 `compaction/end` 记的 turn。
 + * 窗口缺它的 `turn/start`，这份 prior 让崩溃收尾（interrupted closers）接得上。
 + */
@@ -40,22 +42,19 @@ diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/ses
 +  return undefined
 +}
 +
-+/**
+ /**
   * {@link SessionDataService} whose data stores events through
   * `ctx.sessionPersistence` when it is mounted, and whose persisted states are
-  * read from `ctx.sessionProjectionCache` when it is mounted; neither service is
-@@ -60,7 +75,9 @@
-   async open(id: SessionId, options: SessionDataWriteOptions | SessionDataReadOptions): Promise<ReadonlySessionData> {
-     // Checked before the handle opens so that an expired service touches no storage.
-     this.assertLive(id)
--    return options.mode === 'write' ? await this.openWrite(id, options.signal) : await this.openRead(id, options.signal)
-+    return options.mode === 'write'
-+      ? await this.openWrite(id, options.signal, options.compactionFloor === true)
-+      : await this.openRead(id, options.signal)
+@@ -56,7 +71,7 @@ export class PersistedSessionDataService extends SessionDataService {
+     if (options.mode === 'read') return this.openRead(id, options.signal)
+     const { signal } = options
+     signal?.throwIfAborted()
+-    return this.waitForWriter(id, this.openWrite(id, signal), signal)
++    return this.waitForWriter(id, this.openWrite(id, signal, options.compactionFloor === true), signal)
    }
  
    /** Open a stored Session through the persistence backend mounted in this service's domain; the caller owns the handle. */
-@@ -70,21 +87,32 @@
+@@ -66,7 +81,7 @@ export class PersistedSessionDataService extends SessionDataService {
      return persistence.open(id, access, signal === undefined ? {} : { signal })
    }
  
@@ -63,7 +62,8 @@ diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/ses
 +  private async openWrite(id: SessionId, signal: AbortSignal | undefined, compactionFloor = false): Promise<SessionData> {
      const handle = await this.openHandle(id, 'write', signal)
      try {
-       // The read, crash repair, and closer write of the agent loop's resume
+       signal?.throwIfAborted()
+@@ -74,14 +89,25 @@ export class PersistedSessionDataService extends SessionDataService {
        // path. Semantic crash repair belongs above storage: persistence returns
        // the physically valid log; an interrupted final turn receives synthetic
        // closers that are validated with the log and stored before the Session exists.
@@ -91,9 +91,9 @@ diff --git a/packages/session/session-data-persisted/src/index.ts b/packages/ses
 -      return new PersistedSessionData(log, this, { handle, storedCount: log.events.length })
 +      return data
      } catch (error: unknown) {
-       await handle.close().catch((_closeError: unknown) => {
-         // The open failure remains primary when releasing the write handle fails.
-@@ -93,6 +121,54 @@
+       try {
+         await handle.close()
+@@ -92,6 +118,54 @@ export class PersistedSessionDataService extends SessionDataService {
      }
    }
  

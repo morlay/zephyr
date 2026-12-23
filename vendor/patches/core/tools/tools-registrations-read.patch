@@ -5,15 +5,15 @@
 # 而 `registrations.getAll(scope)`（`visible(scope)`）与根的选择无关，正是「这个作用域注册了哪些工具」。
 # 拆分自 vendor/patches/web-host-seams/tools-registrations-read.patch：本文件只改 core/tools（packages/core/tools/src/index.ts）。
 diff --git a/packages/core/tools/src/index.ts b/packages/core/tools/src/index.ts
-index 5e38e97ddb..0b7f7c68c7 100644
+index 8b55bdb323..52a9e3ecad 100644
 --- a/packages/core/tools/src/index.ts
 +++ b/packages/core/tools/src/index.ts
-@@ -133,7 +133,7 @@ export class ToolsService extends Service implements ToolRegistry {
+@@ -135,7 +135,7 @@ export class ToolsService extends Service implements ToolRegistry {
    /** Registered tools with guidance by section name; their registrations render the shared section. */
    private readonly guidanceTools = new Map<string, ToolDefinition[]>()
    /** The registrations each scope sees, which every selected root includes. */
 -  private readonly registrations: ToolSource = {
 +  readonly registrations: ToolSource = {
-     get: (name, scope) => this.registered(name, scope),
+     get: (name, scope) => this.getRegistration(name, scope),
      getAll: scope => listToolCandidates(this.visible(scope)),
    }

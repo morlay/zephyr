@@ -27,17 +27,15 @@ async function seedParent(mounted: MountedRow, id: string): Promise<void> {
   }
 }
 
-// 上游 `create` 收到的就是这一份：前缀（`prefixLength` 条）+ 一条继承标记（`session/end-seed`）。
+// 上游 `create` 收到的就是这一份：共享的父前缀（`prefixLength` 条）+ 续写批次里的一条继承标记（`session/end-seed`）。
 async function forkChild(
   mounted: MountedRow,
   parentId: string,
   childId: string,
   prefixLength: number,
-  /** 拼接 prefix 之后的钩子：用例在**建子会话之前**装探针（拼 prefix 的读是它自己的，不算 fork 的读）。 */
+  /** 建子会话之前的钩子：用例在这时装探针，之后的读全部算 fork 的读。 */
   beforeCreate: () => void = () => undefined,
 ): Promise<void> {
-  const parent = await mounted.persistence.load(SessionId(parentId));
-  const prefix = parent.events.slice(0, prefixLength);
   const marker: SessionEvent = {
     type: "session/end-seed",
     seq: SessionSeq(prefixLength),
@@ -52,7 +50,7 @@ async function forkChild(
       parentSource: {
         sessionId: SessionId(parentId),
         endSeq: SessionLogOffset(prefixLength),
-        events: [...prefix, marker],
+        continuation: [marker],
       },
     },
   );

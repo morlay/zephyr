@@ -56,8 +56,6 @@ class FakeAgentDirectory extends Agents {
 
   readonly resume: Agents["resume"] = this.notWired;
 
-  readonly register: Agents["register"] = this.notWired;
-
   readonly enter: Agents["enter"] = this.notWired;
 
   readonly announce: Agents["announce"] = this.notWired;

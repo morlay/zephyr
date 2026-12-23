@@ -23,6 +23,7 @@ export abstract class Tools {
   abstract register(tool: ToolDefinition): () => void;
   abstract include(registry: Pick<ToolRegistry, "get" | "getAll">): () => void;
   abstract restrict(filter: ToolRestriction): () => void;
+  abstract getRegistration(name: string, scope?: ScopeKey): ToolDefinition | undefined;
   abstract get(name: string, scope?: ScopeKey): ToolDefinition | undefined;
   abstract getAll(scope?: ScopeKey): readonly ToolDefinition[];
   abstract setRoot(registry: ToolRegistry): () => void;

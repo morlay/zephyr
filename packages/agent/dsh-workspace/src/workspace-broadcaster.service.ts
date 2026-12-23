@@ -6,13 +6,14 @@
 //
 // 另一个入口是「新会话归属到工作区」（`SessionWorkspaceHost.attachCreated`）：它不走 workspace 命令，
 // 所以由它调 `broadcastUpsert`。
-import { workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
+import { environmentView, workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
 import type {
   WorkspaceBaseline,
   WorkspaceFollowFrame,
   WorkspaceFollowIncrement,
 } from "@deepseek-ai/dsh-api-workspace-controller/types";
 import { WorkspaceId } from "@deepseek-ai/dsh-workspace";
+import type { EnvironmentId } from "@deepseek-ai/dsh-workspace/types";
 import { inject, Injectable } from "@morlay/zephyr";
 import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 
@@ -25,8 +26,13 @@ export class WorkspaceBroadcaster {
 
   /** 一帧 `baseline`：注册表的当前全量（列表顺序即 `registry.list()` 的顺序）。 */
   baseline(): WorkspaceBaseline {
+    const environments = this.registry.environments;
+    const workspaces = this.registry.list();
     return {
-      items: this.registry.list().map((workspace) => workspaceView(workspace)),
+      items: workspaces.map((workspace) => workspaceView(workspace, environments)),
+      environments: workspaces.map((workspace) =>
+        environmentView(environments.require(workspace.defaultEnvironmentId)),
+      ),
       archivedSessionIds: [...this.registry.archivedSessionIds],
       pinnedSessionIds: [...this.registry.pinnedSessionIds],
     };
@@ -84,6 +90,27 @@ export class WorkspaceBroadcaster {
     // 品牌在边界铸造一次（调用方拿到的是裸字符串）：注册表按 `WorkspaceId` 索引。
     const workspace = this.registry.get(WorkspaceId(workspaceId));
     if (workspace === undefined) return;
-    this.broadcast({ type: "upsert", workspace: workspaceView(workspace) });
+    this.broadcast({
+      type: "upsert",
+      workspace: workspaceView(workspace, this.registry.environments),
+    });
+  }
+
+  /**
+   * 广播一帧环境变更（`environment` 帧）：命令改了一个环境的目录列表。
+   * @param environmentId - 环境身份。
+   */
+  broadcastEnvironment(environmentId: EnvironmentId): void {
+    const environment = this.registry.environments.get(environmentId);
+    if (environment === undefined) return;
+    this.broadcast({ type: "environment", environment: environmentView(environment) });
+  }
+
+  /**
+   * 广播一帧环境删除（`environmentRemoved` 帧）：工作区删除时它的默认环境一起删。
+   * @param environmentId - 环境身份。
+   */
+  broadcastEnvironmentRemoved(environmentId: EnvironmentId): void {
+    this.broadcast({ type: "environmentRemoved", environmentId });
   }
 }

@@ -9,5 +9,4 @@ export { OpenInApp, OpenInAppSlots } from "./open-in-app-slots.ts";
 export { SecretMaskSlot } from "./secret-mask-slot.ts";
 export { SubagentSlots } from "./subagent-slots.ts";
 export { TrajectorySlot } from "./trajectory-slot.ts";
-export { WorkflowRunSlot } from "./workflow-run-slot.ts";
 export { FileUploadClient, UiConversation } from "./conversation.token.ts";

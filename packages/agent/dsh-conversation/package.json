@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@deepseek-ai/dsh-brand": "workspace:^",
+    "@deepseek-ai/dsh-client-store": "workspace:^",
     "@deepseek-ai/dsh-client-ui-sidebar-browser": "workspace:^",
     "@deepseek-ai/dsh-client-ui-sidebar-right": "workspace:^",
     "@morlay/dsh-agent": "workspace:^",
@@ -141,7 +142,6 @@
     "@deepseek-ai/dsh-client-ui-tool": "workspace:^",
     "@deepseek-ai/dsh-client-ui-trajectory": "workspace:^",
     "@deepseek-ai/dsh-client-ui-user-questions": "workspace:^",
-    "@deepseek-ai/dsh-client-ui-workflow-run": "workspace:^",
     "@deepseek-ai/dsh-client-ui-workspace": "workspace:^",
     "@deepseek-ai/dsh-file-reference": "workspace:^",
     "@deepseek-ai/dsh-file-reference-local": "workspace:^",
@@ -154,6 +154,6 @@
     "react": "catalog:"
   },
   "engines": {
-    "dsh": ">= 0.3.0-rc.4 < 0.3.1"
+    "dsh": ">= 0.4.0-alpha.1 < 0.4.1"
   }
 }

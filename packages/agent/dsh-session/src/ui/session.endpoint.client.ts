@@ -75,15 +75,16 @@ export class SessionEndpointClient extends remoteClientOf(SessionEndpoint) {
   }
 
   /**
-   * 读一页历史（上游 `SessionManager` 按这个名字取用；wire 上仍走 `session/page`）。
+   * 读一页时间正序历史（上游 `SessionManager` 按这个名字取用；wire 上走 `session/events`）。
    *
    * 客户端 API 名 ≠ wire 方法名，这层差异由**客户端形态**负责：`LiveSessionRemotes` 与其它消费方
-   * 直通，不必各自知道这个别名。
-   * @param args - 与 `page` 相同的实参。
-   * @returns 与 `page` 相同的应答。
+   * 直通，不必各自知道这个别名。上游 0.4 移除了 `session/page`（请求/应答的形状不变，仍是
+   * `SessionPageRequest` → `SessionEventsPage`），wire 名改成 `session/events`。
+   * @param args - 与 `events` 相同的实参。
+   * @returns 与 `events` 相同的应答。
    */
-  readPage(...args: Parameters<SessionEndpoint["page"]>): ReturnType<SessionEndpoint["page"]> {
-    return this.page(...args);
+  readPage(...args: Parameters<SessionEndpoint["events"]>): ReturnType<SessionEndpoint["events"]> {
+    return this.events(...args);
   }
 
   /**

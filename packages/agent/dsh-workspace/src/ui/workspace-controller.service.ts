@@ -44,6 +44,14 @@ type FollowFrame =
   | {
       readonly type: "pinned";
       readonly pinnedSessionIds: Parameters<ClientWorkspaceModel["replacePinned"]>[0];
+    }
+  | {
+      readonly type: "environment";
+      readonly environment: Parameters<ClientWorkspaceModel["upsertEnvironment"]>[0];
+    }
+  | {
+      readonly type: "environmentRemoved";
+      readonly environmentId: Parameters<ClientWorkspaceModel["removeEnvironment"]>[0];
     };
 
 @Injectable()
@@ -63,6 +71,18 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
   get list(): WorkspacesClient["list"] {
     return this.modelOf();
   }
+
+  /** 保存的环境（`IWorkspaces.environments`）：读口与订阅都转给模型（对象身份稳定，订阅不抖动）。 */
+  readonly environments: WorkspacesClient["environments"] = {
+    getSnapshot: () => this.modelOf().getEnvironments(),
+    subscribe: (listener) => this.modelOf().subscribe(listener),
+  };
+
+  /** 最近一次资源检查判为不可用的目录（`IWorkspaces.unavailableDirectories`）。 */
+  readonly unavailableDirectories: WorkspacesClient["unavailableDirectories"] = {
+    getSnapshot: () => this.modelOf().getUnavailableDirectories(),
+    subscribe: (listener) => this.modelOf().subscribeUnavailableDirectories(listener),
+  };
 
   /** 这条行自己的取消信号（follow 流跟着它一起收尾）。 */
   private readonly lifetime = new AbortController();
@@ -131,6 +151,12 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
         return;
       case "pinned":
         this.modelOf().replacePinned(frame.pinnedSessionIds);
+        return;
+      case "environment":
+        this.modelOf().upsertEnvironment(frame.environment);
+        return;
+      case "environmentRemoved":
+        this.modelOf().removeEnvironment(frame.environmentId);
     }
   }
 
@@ -144,6 +170,21 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
     const result = await this.modelOf().initializeDefault(signal);
     if (!result.ok) throw new WorkspaceCreateError(result.error);
     return result.value?.workspace;
+  }
+
+  async updateEnvironment(
+    environmentId: Parameters<WorkspacesClient["updateEnvironment"]>[0],
+    resources: Parameters<WorkspacesClient["updateEnvironment"]>[1],
+  ): ReturnType<WorkspacesClient["updateEnvironment"]> {
+    const result = await this.modelOf().updateEnvironment({ environmentId, resources });
+    if (!result.ok) throw commandError("environment update", result.error);
+    return result.value.environment;
+  }
+
+  async checkResources(
+    resources: Parameters<WorkspacesClient["checkResources"]>[0],
+  ): ReturnType<WorkspacesClient["checkResources"]> {
+    return (await this.modelOf().checkResources({ resources })).ok;
   }
 
   async rename(

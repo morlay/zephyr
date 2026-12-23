@@ -2,6 +2,10 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type {
+  EnvironmentResourcesCheckRequest,
+  EnvironmentResourcesCheckValue,
+  EnvironmentUpdateRequest,
+  EnvironmentValue,
   WorkspaceArchiveAllSessionsRequest,
   WorkspaceArchiveAllSessionsValue,
   WorkspaceArchiveSessionRequest,
@@ -28,6 +32,10 @@ export abstract class WorkspaceController {
   abstract create(request: WorkspaceCreateRequest): Promise<WorkspaceCreateValue>;
   abstract initializeDefault(signal: AbortSignal): Promise<WorkspaceValue | undefined>;
   abstract rename(request: WorkspaceRenameRequest): Promise<WorkspaceValue>;
+  abstract updateEnvironment(request: EnvironmentUpdateRequest): Promise<EnvironmentValue>;
+  abstract checkResources(
+    request: EnvironmentResourcesCheckRequest,
+  ): Promise<EnvironmentResourcesCheckValue>;
   abstract delete(request: WorkspaceDeleteRequest): Promise<WorkspaceDeleteValue>;
   abstract insertBefore(request: WorkspaceInsertBeforeRequest): Promise<WorkspaceOrderValue>;
   abstract insertSessionBefore(

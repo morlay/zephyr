@@ -2,9 +2,14 @@
 //
 // 这里不用 `as never` 抹类型：契约新增/改名时这个替身应当编译失败（它是接口漂移的第二重保障）。
 // 行的形状同样取自契约（`get` 的返回类型），所以 `Workspace` 的成员变了也会在这里红。
-import { WorkspaceId } from "@deepseek-ai/dsh-workspace";
+import type {
+  Environment,
+  EnvironmentResource,
+  EnvironmentStore,
+} from "@deepseek-ai/dsh-workspace/types";
+import { stat } from "node:fs/promises";
 import { Injectable } from "@morlay/zephyr";
-import { WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
+import { EnvironmentId, WorkspaceId, WorkspaceRegistry } from "@morlay/dsh-workspace/contract";
 
 /** 一行工作区：形状直接取契约 `get` 的返回类型（不另抄一份）。 */
 export type FakeWorkspace = NonNullable<ReturnType<WorkspaceRegistry["get"]>>;
@@ -15,9 +20,93 @@ export interface AttachRecord {
   readonly sessionId: string;
 }
 
+const STAMP = "2026-01-01T00:00:00.000Z";
+
+/**
+ * 目录路径 → 替身环境的身份（按路径派生，不生成 uuid）。
+ * @param path - 工作区的主目录。
+ * @returns 环境的品牌身份。
+ */
+export function environmentIdOf(path: string): EnvironmentId {
+  return EnvironmentId(`e-${path}`);
+}
+
+/** 一个目录的默认环境（资源只有主目录一项）。 */
+function environmentOf(path: string): Environment {
+  return {
+    id: environmentIdOf(path),
+    resources: [{ kind: "dir", path }],
+    createdAt: STAMP,
+    updatedAt: STAMP,
+  };
+}
+
+/** 内存环境表：替身注册表 `environments` 成员的实现。 */
+export class FakeEnvironmentStore implements EnvironmentStore {
+  private readonly rows = new Map<EnvironmentId, Environment>();
+
+  /**
+   * 登记一个目录的默认环境。
+   * @param path - 目录路径。
+   * @returns 登记的环境。
+   */
+  put(path: string): Environment {
+    const environment = environmentOf(path);
+    this.rows.set(environment.id, environment);
+    return environment;
+  }
+
+  get(id: EnvironmentId): Environment | undefined {
+    return this.rows.get(id);
+  }
+
+  require(id: EnvironmentId): Environment {
+    const environment = this.rows.get(id);
+    if (environment === undefined) throw new Error(`[fake-workspace] 没有环境 ${String(id)}`);
+    return environment;
+  }
+
+  mainDirectory(id: EnvironmentId): string {
+    const main = this.require(id).resources[0];
+    return main.path;
+  }
+
+  async setResources(
+    id: EnvironmentId,
+    resources: readonly EnvironmentResource[],
+  ): Promise<Environment> {
+    const current = this.require(id);
+    const first = resources[0];
+    if (first === undefined) throw new Error("[fake-workspace] 环境的资源列表不能为空");
+    const next: Environment = {
+      ...current,
+      resources: [first, ...resources.slice(1)],
+      updatedAt: STAMP,
+    };
+    this.rows.set(id, next);
+    return next;
+  }
+
+  async unavailable(resources: readonly EnvironmentResource[]): Promise<EnvironmentResource[]> {
+    const missing: EnvironmentResource[] = [];
+    for (const resource of resources) {
+      if (!(await isDirectory(resource.path))) missing.push(resource);
+    }
+    return missing;
+  }
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 造一行工作区。
- * @param path - 工作区目录（同时派生 id 与标题）。
+ * @param path - 工作区目录（同时派生 id、默认环境身份与标题）。
  * @param onAttach - `attachSession` 被调用时收到通知（记录到注册表里）。
  * @returns 满足 `Workspace` 形状的行。
  */
@@ -27,11 +116,11 @@ export function workspaceOf(path: string, onAttach?: (sessionId: string) => void
   const sessionIds: FakeWorkspace["sessionIds"][number][] = [];
   return {
     id: WorkspaceId(`w-${path}`),
-    path,
+    defaultEnvironmentId: environmentIdOf(path),
     title: path.split("/").at(-1) ?? path,
     sessionIds,
-    createdAt: "2026-01-01T00:00:00.000Z",
-    updatedAt: "2026-01-01T00:00:00.000Z",
+    createdAt: STAMP,
+    updatedAt: STAMP,
     setTitle: async (): Promise<void> => {},
     attachSession: async (sessionId): Promise<void> => {
       onAttach?.(sessionId);
@@ -41,7 +130,6 @@ export function workspaceOf(path: string, onAttach?: (sessionId: string) => void
     detachSession: async (): Promise<void> => {},
     // 上游 0.2.3：按 `sessionIds` 顺序返回已索引的 header，不做持久化 I/O（这里没有索引，返回空）。
     getSessionHeaders: () => [],
-    status: async (): Promise<"ok" | "missing-dir"> => "ok",
   };
 }
 
@@ -57,18 +145,44 @@ export class FakeWorkspaceRegistry extends WorkspaceRegistry {
 
   readonly pinnedSessionIds: WorkspaceRegistry["pinnedSessionIds"] = [];
 
-  readonly initializeDefault: WorkspaceRegistry["initializeDefault"] = async () => undefined;
+  private readonly environmentStore = new FakeEnvironmentStore();
 
-  readonly create: WorkspaceRegistry["create"] = async (path) => {
-    const workspace = workspaceOf(path, (sessionId) => {
-      this.attached.push({ workspaceId: `w-${path}`, sessionId });
-    });
+  readonly environments: WorkspaceRegistry["environments"] = this.environmentStore;
+
+  /**
+   * 播种一行工作区（连同它的默认环境）。
+   * @param path - 工作区目录。
+   * @param onAttach - `attachSession` 被调用时收到通知。
+   * @returns 新行。
+   */
+  seed(path: string, onAttach?: (sessionId: string) => void): FakeWorkspace {
+    this.environmentStore.put(path);
+    const workspace = workspaceOf(path, onAttach);
     this.rows.push(workspace);
     return workspace;
+  }
+
+  readonly initializeDefault: WorkspaceRegistry["initializeDefault"] = async () => undefined;
+
+  readonly create: WorkspaceRegistry["create"] = async (path) =>
+    this.seed(path, (sessionId) => {
+      this.attached.push({ workspaceId: `w-${path}`, sessionId });
+    });
+
+  readonly resolveByPath: WorkspaceRegistry["resolveByPath"] = async (path) => {
+    const id = environmentIdOf(path);
+    return this.rows.find((row) => row.defaultEnvironmentId === id);
   };
 
-  readonly resolveByPath: WorkspaceRegistry["resolveByPath"] = async (path) =>
-    this.rows.find((row) => row.path === path);
+  readonly findByMainDirectory: WorkspaceRegistry["findByMainDirectory"] = async (path) =>
+    this.rows.filter((row) => {
+      const environment = this.environmentStore.get(row.defaultEnvironmentId);
+      const main = environment?.resources[0];
+      return main !== undefined && main.path === path;
+    });
+
+  readonly resolveBySession: WorkspaceRegistry["resolveBySession"] = (sessionId) =>
+    this.rows.find((row) => row.sessionIds.includes(sessionId));
 
   readonly get: WorkspaceRegistry["get"] = (id) => this.rows.find((row) => row.id === id);
 

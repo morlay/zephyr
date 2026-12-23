@@ -32,7 +32,7 @@ async function waitFor<T>(read: () => T | undefined, timeoutMs = 3000): Promise<
 // 注册表的读面**取自契约**，不手抄：成员或行形状变了，这里编译失败而不是静默漂移。
 type WorkspaceFace = Pick<
   WorkspaceRegistry,
-  "create" | "list" | "archivedSessionIds" | "archiveSession"
+  "create" | "list" | "resolveByPath" | "archivedSessionIds" | "archiveSession"
 >;
 
 /**
@@ -48,14 +48,17 @@ function workspaceFaceOf(value: unknown): WorkspaceFace | undefined {
   if (face === undefined) return undefined;
   const create = face["create"];
   const list = face["list"];
+  const resolveByPath = face["resolveByPath"];
   const archiveSession = face["archiveSession"];
   if (typeof create !== "function" || typeof list !== "function") return undefined;
+  if (typeof resolveByPath !== "function") return undefined;
   if (typeof archiveSession !== "function") return undefined;
   if (!Array.isArray(face["archivedSessionIds"])) return undefined;
   // 每个成员都按原绑定转发（`Reflect.apply` 的返回原样给调用方：同步/异步由契约那一侧决定）。
   return {
     create: (path) => Reflect.apply(create, face, [path]),
     list: () => Reflect.apply(list, face, []),
+    resolveByPath: (path) => Reflect.apply(resolveByPath, face, [path]),
     archiveSession: (sessionId) => Reflect.apply(archiveSession, face, [sessionId]),
     // `archivedSessionIds` 是**活的**（注册表每次现读），所以这里也得是取值器：
     // 建成数组快照的话，之后归档的会话永远读不到。
@@ -250,7 +253,10 @@ describe("official workspace registry over the rdb storage backend", () => {
     const second = await harness(dbPath, project);
     try {
       const [workspace] = second.registry.list();
-      expect(workspace?.path).toBe(second.canonical);
+      expect(
+        (await second.registry.resolveByPath(second.canonical))?.id,
+        "重启后按主目录仍能找到同一个 workspace（`Workspace` 不再带 `path`）",
+      ).toBe(workspace?.id);
 
       expect(workspace?.sessionIds.map(String)).toEqual(["c", "b", "a"]);
       expect(second.registry.archivedSessionIds.map(String)).toEqual(["b"]);

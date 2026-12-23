@@ -26,6 +26,8 @@ import type {
   SessionPromptValue,
   SessionRenameRequest,
   SessionRenameValue,
+  SessionResumeQueueRequest,
+  SessionResumeQueueValue,
   SessionSearchRequest,
   SessionSearchValue,
   SessionSelectModelRequest,
@@ -95,10 +97,6 @@ export class SessionEndpoint {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: ["request"] })
-  page(_request: SessionPageRequest, _signal?: AbortSignal): Promise<SessionEventsPage> {
-    throw new Error("契约类未实现");
-  }
-  @RemoteMethod({ parameters: ["request"] })
   projections(
     _request: SessionProjectionsRequest,
     _signal?: AbortSignal,
@@ -111,6 +109,10 @@ export class SessionEndpoint {
   }
   @RemoteMethod({ parameters: ["request"] })
   rename(_request: SessionRenameRequest): Promise<SessionRenameValue> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: ["request"] })
+  resumeQueue(_request: SessionResumeQueueRequest): Promise<SessionResumeQueueValue> {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: ["request"] })

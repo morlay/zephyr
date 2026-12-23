@@ -50,7 +50,7 @@ await bootstrapClient({ providers: [...provideConversationUi()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）；浏览器半要 React 渲染栈（`@morlay/zephyr-ui` 与上游 `dsh-client-ui-*`）。
+- 上游：`dsh >= 0.4.0-alpha.1 < 0.4.1`（`engines`）；浏览器半要 React 渲染栈（`@morlay/zephyr-ui` 与上游 `dsh-client-ui-*`）。
 - 装配顺序：宿主半的依赖域（agent / 附件 / 上传 / 工作区 / 沙箱）经依赖表（上游名 → 令牌）声明，顺序由依赖边定。
 
 ## 链接

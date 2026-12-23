@@ -2,7 +2,10 @@
 // do not edit —— 位置定义由上游 SlotMap / SlotFactoryMap 的声明投影而来，改它请改上游或扩批次
 
 import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
-import type { ModelLabelOwner } from "@deepseek-ai/dsh-client-ui-model-selection/client";
+import type {
+  ModelLabelOwner,
+  ModelTeamIconOwner,
+} from "@deepseek-ai/dsh-client-ui-model-selection/client";
 import type {
   ModelMenuControls,
   ModelMenuOptions,
@@ -24,3 +27,12 @@ export abstract class ConversationInputModelPaneSlot extends ScopedSlotPosition<
   inline: true,
 })
 export abstract class ConversationInputModelLabelSlot extends ScopedSlotPosition<ModelLabelOwner> {}
+
+/** `conversation.input.model.teamIcon`（single / session）。 */
+@Slot({
+  key: "conversation.input.model.teamIcon",
+  kind: "single",
+  scope: "session",
+  inline: true,
+})
+export abstract class ConversationInputModelTeamIconSlot extends ScopedSlotPosition<ModelTeamIconOwner> {}

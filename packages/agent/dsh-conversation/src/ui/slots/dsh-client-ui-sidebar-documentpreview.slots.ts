@@ -67,6 +67,12 @@ export abstract class SidebarRightTabDocumentOfficeNativeActionSlot extends Scop
   readonly content: DocumentContent;
 }> {}
 
+/** `sidebar.right.tab.document.office.pdf.action`（keyed / session）。 */
+@Slot({ key: "sidebar.right.tab.document.office.pdf.action", kind: "keyed", scope: "session" })
+export abstract class SidebarRightTabDocumentOfficePdfActionSlot extends ScopedSlotPosition<{
+  readonly content: DocumentContent;
+}> {}
+
 /** `sidebar.right.tab.document.action`（keyed / session）。 */
 @Slot({
   key: "sidebar.right.tab.document.action",
@@ -75,6 +81,7 @@ export abstract class SidebarRightTabDocumentOfficeNativeActionSlot extends Scop
   children: {
     "sidebar.right.tab.document.office.native.action":
       SidebarRightTabDocumentOfficeNativeActionSlot,
+    "sidebar.right.tab.document.office.pdf.action": SidebarRightTabDocumentOfficePdfActionSlot,
   },
 })
 export abstract class SidebarRightTabDocumentActionSlot extends ScopedSlotPosition<{

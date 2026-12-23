@@ -82,11 +82,18 @@ minimumReleaseAge: 0
 # 上游对第三方依赖的补丁（文件在 vendor 内，随 DEEPSEEK_HARNESS_VERSION 一起换版）：
 # 同一个依赖我们与上游只应有一份实现，所以照抄上游的补丁清单，而不是各自绕行。
 patchedDependencies:
-  "@earendil-works/pi-ai@1.9.0": vendor/deepseek-harness/patches/@earendil-works__pi-ai@1.9.0.patch
+  "@botiverse/oar@0.67.0": vendor/deepseek-harness/patches/@botiverse__oar@0.67.0.patch
+  "@earendil-works/pi-ai@1.11.0": vendor/deepseek-harness/patches/@earendil-works__pi-ai@1.11.0.patch
+  "@electron/osx-sign@1.3.3": vendor/deepseek-harness/patches/@electron__osx-sign@1.3.3.patch
   "@fortune-sheet/core@1.0.4": vendor/deepseek-harness/patches/@fortune-sheet__core@1.0.4.patch
   "@fortune-sheet/react@1.0.4": vendor/deepseek-harness/patches/@fortune-sheet__react@1.0.4.patch
   exceljs@4.4.0: vendor/deepseek-harness/patches/exceljs@4.4.0.patch
+  lexical@0.49.0: vendor/deepseek-harness/patches/lexical@0.49.0.patch
+  mdast-util-gfm-autolink-literal@2.0.1: vendor/deepseek-harness/patches/mdast-util-gfm-autolink-literal@2.0.1.patch
+  micromark-extension-gfm-autolink-literal@2.1.0: vendor/deepseek-harness/patches/micromark-extension-gfm-autolink-literal@2.1.0.patch
   node-pty@1.2.0-beta.15: vendor/deepseek-harness/patches/node-pty@1.2.0-beta.15.patch
+  # 上游这两份补丁本仓不照抄：`@yao-pkg/pkg` 是上游 CLI 二进制打包的依赖（本仓没有），
+  # `app-builder-lib@26.17.0` 的补丁（DMG 增 ULMO）与本仓 electron-builder 解析的 26.18.0 不匹配。
 
 catalog:
   unused: prune
@@ -136,7 +143,9 @@ catalog:
     # `tsrs` 报 `vendor/…/mcp-client/src/oauth-credentials.ts` 的 TS2883（inferred type 指不到哪一份 zod）。
     zod: "4.6.6"
     # `patchedDependencies` 里那份补丁只钉在一个版本：不收窄范围就会并存另一份（未打补丁的第二份实现）。
-    "@earendil-works/pi-ai": "1.9.0"
+    "@earendil-works/pi-ai": "1.11.0"
+    # 同上：上游那份补丁钉在 2.0.1（CJK 标点截断 autolink），本仓照抄上游、用同一个版本。
+    mdast-util-gfm-autolink-literal: "2.0.1"
     # 钉死 1.4.0：1.5.0 的 minify 输出在 `client-minify.spec.ts` 里加载即 `SyntaxError: Invalid or unexpected token`
     # （三个用例中两个红）。那是上游回归，不是我们的打包配置问题；升级前先跑那三个用例。
     rolldown: 1.4.0
@@ -151,3 +160,4 @@ overrides:
   react-dom: "catalog:"
   zod: "catalog:"
   "@earendil-works/pi-ai": "catalog:"
+  mdast-util-gfm-autolink-literal: "catalog:"

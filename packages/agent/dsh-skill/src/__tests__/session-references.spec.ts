@@ -241,19 +241,19 @@ describe("@ 引用的候选端点", { timeout: 30_000 }, () => {
     expect(arrayOf(unwrapValue(files)).length).toBeGreaterThan(0);
   });
 
-  test("`session/page`（历史窗口）由上游提供：真实会话读得回一页", async () => {
+  test("`session/events`（历史窗口，0.4 起由 `session/page` 改名）由上游提供：真实会话读得回一页", async () => {
     const { handlers } = await boot();
     const sessionId = await createSession(handlers);
-    // 上游 `SessionController.page(request)`：descriptor 的 wire 是 `{ request }`。
+    // 上游 `SessionController.events(request)`：descriptor 的 wire 是 `{ request }`。
     // 上游 `SessionPageRequest` 用 **durable address**（`{ kind: 'session', sessionId }`），
     // 不是裸 `sessionId`——传错形状会在 history controller 里读 `address.kind` 时崩。
     const page = unwrapValue(
-      await handlers.invoke("session/page", {
+      await handlers.invoke("session/events", {
         request: { address: { kind: "session", sessionId } },
       }),
     );
     // 新会话没有事件，但**端点必须是活的**——返回确定的空页，而不是"没有实现"。
-    expect(arrayFieldOf(page, "records"), "`session/page` 必须回 records 数组").toEqual([]);
+    expect(arrayFieldOf(page, "records"), "`session/events` 必须回 records 数组").toEqual([]);
   });
 
   test("`sessionReferenceResolver/candidates`：另一会话成为带 mention 的候选", async () => {

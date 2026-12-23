@@ -6,9 +6,12 @@ import type {
   SessionHandle,
 } from "@deepseek-ai/dsh-session-persistence/src/handle.ts";
 import type {
+  SessionDeletionReservation,
+  SessionPersistenceCapabilities,
   SessionPersistenceCreateOptions,
   SessionPersistenceListOptions,
   SessionPersistenceOpenOptions,
+  SessionPersistenceReserveDeletionOptions,
   SessionPersistenceSnapshot,
   SessionPersistenceStatOptions,
 } from "@deepseek-ai/dsh-session-persistence/src/index.ts";
@@ -35,4 +38,9 @@ export abstract class SessionPersistence {
   abstract list(
     options?: SessionPersistenceListOptions,
   ): Promise<readonly SessionPersistenceSnapshot[]>;
+  abstract capabilities(): SessionPersistenceCapabilities;
+  abstract reserveDeletion(
+    id: SessionId,
+    options?: SessionPersistenceReserveDeletionOptions,
+  ): Promise<SessionDeletionReservation>;
 }

@@ -47,8 +47,6 @@ export abstract class SessionsClient {
     onCreated?: (childId: SessionId) => void;
     /** False refuses source migration; omission preserves the Host default. */
     allowMigration?: boolean;
-    /** `side` records the child as a side conversation; omission creates an ordinary Session. */
-    origin?: "side";
   }): Promise<SessionId>;
   abstract scope(id: SessionId): AgentContext | undefined;
   abstract scopeOf(ctx: Context): SessionId | undefined;

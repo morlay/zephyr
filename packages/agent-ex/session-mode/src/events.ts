@@ -4,8 +4,8 @@
 // 声明成 Provider 的**字段**（`readonly assemble$ = new SystemPromptAssemble()`）：框架在填充注入后对每个
 // `EventEmitter` 字段调 `onInit(ctx)`，不需要额外的接线。
 import type { Agent } from "@morlay/dsh-agent/contract";
-import type { LlmFailure, MessageSource, ModelSelection } from "@morlay/dsh-agent/contract";
-import type { ResolvedRetryPolicy } from "@morlay/dsh-agent/contract";
+import type { MessageSource, ModelSelection } from "@morlay/dsh-agent/contract";
+import type { RequestFinishAction } from "@morlay/dsh-agent/contract";
 import type { UserMessage } from "@morlay/dsh-agent/contract";
 import type {
   AssembleContext,
@@ -25,9 +25,6 @@ export interface PromptPresentation {
 export type PreStepDecision =
   | { readonly kind: "enter"; readonly messages: UserMessage[] }
   | { readonly kind: "reject"; readonly reason?: string };
-
-// 一次失败的模型请求：`retry` 表示接管重试。
-export type RequestErrorAction = { readonly kind: "retry" } | undefined;
 
 // 会话建好了（晚于它的 preset 行挂载，早于第一次装配）。
 export class AgentCreated extends EventEmitter<[{ readonly agent: Agent }]> {
@@ -65,26 +62,23 @@ export class AgentPreStep extends EventEmitter<[PreStepPayload], Promise<PreStep
   }
 }
 
-// 一次模型请求失败（瀑布）：返回 `retry` 表示接管重试。
+// 一次模型请求结束（瀑布）：返回 `{ kind: "retry" }` 表示接管重试。
 //
-// 七个字段与上游 `Events['agent/request-error']` 的 payload 一一对应：失败本身（`provider` / `failure`）、
-// 它发生在哪一步（`turn` / `step`）、以及当时生效的重试策略——判定"这一次该不该接管"要用到它们。
-export interface RequestErrorPayload {
+// 上游 0.4 用 `agent/request-finish` 取代了 `agent/request-error`：每次尝试结束（成功或失败）都触发，
+// 载荷是上游 `RequestFinishPayload`（`agent` / `reason` / `retryPolicy` / `signal` 等）；`beforeResend`
+// 在 loop 把被丢弃的尝试写入日志之后、重发之前运行。这里只声明本包读到的那两格——上游那个载荷类型
+// 只住在 `src/runtime-types.ts`（包根不导出），契约面不许转出。
+export interface RequestFinishPayload {
   readonly agent: Agent;
-  readonly turn: number;
-  readonly step: number;
-  readonly provider: string;
-  readonly failure: LlmFailure;
-  readonly retryPolicy: ResolvedRetryPolicy | undefined;
   readonly signal: AbortSignal;
 }
 
-export class AgentRequestError extends EventEmitter<
-  [RequestErrorPayload],
-  Promise<RequestErrorAction>
+export class AgentRequestFinish extends EventEmitter<
+  [RequestFinishPayload],
+  Promise<RequestFinishAction>
 > {
   constructor() {
-    super("agent/request-error");
+    super("agent/request-finish");
   }
 }
 

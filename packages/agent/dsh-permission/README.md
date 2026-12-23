@@ -40,7 +40,7 @@ await bootstrapApplication({
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.4.0-alpha.1 < 0.4.1`（`engines`）。
 - `cuaAccess` 组只做「有行 + 显式报错」：本仓没装上游 `@deepseek-ai/dsh-cua`，浏览器调到它会拿到指名道姓的错误，而不是没人应答的 404。
 
 ## 链接

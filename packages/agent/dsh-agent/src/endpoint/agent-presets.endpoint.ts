@@ -4,6 +4,7 @@
 import type {
   AgentPresetDocument,
   AgentPresetRoster,
+  PresetDisplaySource,
 } from "@deepseek-ai/dsh-agent-preset-registry/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
@@ -15,6 +16,10 @@ import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
 export class AgentPresetsEndpoint {
   @RemoteMethod({ parameters: ["agentId"] })
   composed(_agentId: SessionId): Promise<string | null> {
+    throw new Error("契约类未实现");
+  }
+  @RemoteMethod({ parameters: ["agentId"] })
+  label(_agentId: SessionId): Promise<PresetDisplaySource | null> {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: [] })

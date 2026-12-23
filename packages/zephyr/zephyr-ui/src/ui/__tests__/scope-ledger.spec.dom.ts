@@ -149,6 +149,8 @@ class RightbarSeatProbe implements OnInit {
             hooks: { views: this.views.source },
             mountView: (reference: Parameters<SidebarSessionViews["mount"]>[0]) =>
               this.views.mount(reference),
+            // 上游 0.4 的 `RightbarRootInjected` 多了这一位（自动全屏上报）：`RightbarRoot` 渲染期会调它。
+            reportAutoFullscreen: (_autoFullscreen: boolean) => {},
           }),
         },
         RightbarRoot,

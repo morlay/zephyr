@@ -2,6 +2,7 @@
 // do not edit —— 事件由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
+import type { WorkingDirectoryHost } from "@deepseek-ai/dsh-working-directory/types";
 import { EventEmitter } from "@morlay/zephyr";
 
 /** 上游 `working-directory/access`（@mode waterfall）。 */
@@ -11,6 +12,11 @@ export class WorkingDirectoryAccess extends EventEmitter<
       agent: Agent;
       path: string | null;
       signal: AbortSignal;
+      /**
+       * Execution host the access would select for the Session's following tool calls: `null` for the local
+       * machine, and absent when the access names none.
+       */
+      host?: WorkingDirectoryHost | null;
     },
   ],
   Promise<string>

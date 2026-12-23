@@ -71,6 +71,7 @@ function summaryOf(id: string, blank: boolean, cwd: string): Summary {
 function workspaceViewOf(root: string, sessionIds: readonly string[]): DeriveArgs[1][number] {
   return {
     workspaceId: brandString<DeriveArgs[1][number]["workspaceId"]>("w1"),
+    defaultEnvironmentId: brandString<DeriveArgs[1][number]["defaultEnvironmentId"]>("e1"),
     path: root,
     title: "dsh-plugin",
     sessionIds: sessionIds.map((id) => SessionId(id)),

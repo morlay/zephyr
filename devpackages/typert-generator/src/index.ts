@@ -1401,15 +1401,31 @@ export async function packageSurfaces(
   const exports = new Map<string, Map<string, { node: Node; file: string; text: string }>>();
   const aliases = new Map<string, Map<string, AliasEntry>>();
   const byName = new Map(packages.map((pkg) => [pkg.name, pkg.root]));
-  const entryByPkg = new Map<string, string>();
+  const entriesByPkg = new Map<string, string[]>();
   for (const pkg of packages) {
+    const entries: string[] = [];
     const candidates = [join(pkg.root, "src", "index.ts"), join(pkg.root, "src", "index.tsx")];
     for (const candidate of candidates) {
       if (await pathExists(candidate)) {
-        entryByPkg.set(pkg.name, candidate);
+        entries.push(candidate);
         break;
       }
     }
+    // 包 `exports` 的子路径（`./types` 等）同样进出口表：0.4 起上游的跨包类型引用也走子路径
+    // （`import type { AuxiliarySlotDescriptor } from '@deepseek-ai/dsh-auxiliary-model/types'`）。
+    const manifest = await readManifest(join(pkg.root, "package.json")).catch(() => undefined);
+    for (const value of Object.values(fieldNode(manifest, "exports") ?? {})) {
+      const resolved = typeof value === "string"
+        ? value
+        : isRecord(value)
+          ? (value["default"] ?? value["types"])
+          : undefined;
+      if (typeof resolved !== "string" || !resolved.startsWith("./src/") || !/\.[jt]sx?$/u.test(resolved)) continue;
+      const file = join(pkg.root, resolved.slice(2));
+      if (entries.includes(file) || !(await pathExists(file))) continue;
+      entries.push(file);
+    }
+    if (entries.length > 0) entriesByPkg.set(pkg.name, entries);
   }
   const collect = async (pkgName: string, file: string, seen: Set<string>): Promise<void> => {
     if (seen.has(file)) return;
@@ -1502,8 +1518,7 @@ export async function packageSurfaces(
     }
   };
   for (const pkg of packages) {
-    const entry = entryByPkg.get(pkg.name);
-    if (entry !== undefined) await collect(pkg.name, entry, new Set());
+    for (const entry of entriesByPkg.get(pkg.name) ?? []) await collect(pkg.name, entry, new Set());
   }
 
   for (const pkg of packages) {
@@ -1516,11 +1531,12 @@ export async function packageSurfaces(
         if (typeof source !== "string") continue;
         // 跨包导入用包名当目标；同包的相对导入（`import { A as B } from './types.ts'`）记文件路径，
         // 解析时顺着那个文件找导出。
-        const target = byName.has(source)
-          ? source
-          : ((await resolveRelative(file, source)) ?? undefined);
+        // 子路径说明符（`@scope/pkg/types`）归到包名：出口表按包合并了各子路径的导出。
+        const bare = source.startsWith("@") ? source.split("/").slice(0, 2).join("/") : (source.split("/")[0] ?? "");
+        const pkgSource = byName.has(source) ? source : byName.has(bare) ? bare : undefined;
+        const target = pkgSource ?? ((await resolveRelative(file, source)) ?? undefined);
         if (target === undefined) continue;
-        const isPackage = byName.has(target);
+        const isPackage = pkgSource !== undefined;
         for (const specifier of fieldNodes(statement, "specifiers")) {
           const local = nameOf(fieldNode(specifier, "local"));
           if (local === undefined) continue;

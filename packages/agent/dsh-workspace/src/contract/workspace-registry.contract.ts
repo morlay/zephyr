@@ -2,12 +2,13 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ArchiveSessionOptions } from "@deepseek-ai/dsh-workspace/src/index.ts";
-import type { Workspace, WorkspaceId } from "@deepseek-ai/dsh-workspace/types";
+import type { EnvironmentStore, Workspace, WorkspaceId } from "@deepseek-ai/dsh-workspace/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "workspaceRegistry" })
 export abstract class WorkspaceRegistry {
+  abstract readonly environments: EnvironmentStore;
   abstract create(path: string, title?: string): Promise<Workspace>;
   abstract initializeDefault(
     resolveDirectory: () => Promise<string>,
@@ -24,4 +25,6 @@ export abstract class WorkspaceRegistry {
   abstract pinSession(sessionId: SessionId): Promise<void>;
   abstract unpinSession(sessionId: SessionId): Promise<void>;
   abstract resolveByPath(path: string): Promise<Workspace | undefined>;
+  abstract findByMainDirectory(path: string): Promise<readonly Workspace[]>;
+  abstract resolveBySession(sessionId: SessionId): Workspace | undefined;
 }

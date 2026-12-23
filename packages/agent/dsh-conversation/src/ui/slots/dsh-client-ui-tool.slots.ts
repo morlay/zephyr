@@ -43,7 +43,6 @@ export abstract class ToolCallImagesSlot extends ScopedSlotPosition<ToolImagesOw
     "office_convert",
     "office_recalculate",
     "office_render",
-    "ralph",
     "read",
     "read_image",
     "run_code",
@@ -77,7 +76,6 @@ export abstract class ToolCallImagesSlot extends ScopedSlotPosition<ToolImagesOw
     "wait_agent",
     "web_fetch",
     "web_search",
-    "workflow",
     "write",
     "cua",
     "timeline_tasks",
@@ -116,7 +114,6 @@ export abstract class ToolCallToolviewSlot extends ScopedSlotPosition<
   | "office_convert"
   | "office_recalculate"
   | "office_render"
-  | "ralph"
   | "read"
   | "read_image"
   | "run_code"
@@ -150,7 +147,6 @@ export abstract class ToolCallToolviewSlot extends ScopedSlotPosition<
   | "wait_agent"
   | "web_fetch"
   | "web_search"
-  | "workflow"
   | "write"
   | "cua"
   | "timeline_tasks"
@@ -185,7 +181,6 @@ export const ToolCallToolviewEntries = {
   officeConvert: "office_convert",
   officeRecalculate: "office_recalculate",
   officeRender: "office_render",
-  ralph: "ralph",
   read: "read",
   readImage: "read_image",
   runCode: "run_code",
@@ -219,7 +214,6 @@ export const ToolCallToolviewEntries = {
   waitAgent: "wait_agent",
   webFetch: "web_fetch",
   webSearch: "web_search",
-  workflow: "workflow",
   write: "write",
   cua: "cua",
   timelineTasks: "timeline_tasks",

@@ -9,15 +9,16 @@
 # 销账条件：上游自己给 resume 的窗口构造（按压缩段地板装日志）时删。
 # 拆分自 vendor/patches/session-resume-window/resume-window-read.patch：本文件只改 core/agent-loop（packages/core/agent-loop/src/index.ts）。
 diff --git a/packages/core/agent-loop/src/index.ts b/packages/core/agent-loop/src/index.ts
+index 2989772737..3526670567 100644
 --- a/packages/core/agent-loop/src/index.ts
 +++ b/packages/core/agent-loop/src/index.ts
-@@ -588,7 +588,8 @@
-           // Taking write ownership FIRST excludes a concurrent resume of the
-           // same id (in this process, a live agent's handle holds the claim).
-           data = await raceAbortCall(
--            () => this.runtime.ctx.sessionData.open(id, { mode: 'write', signal: fused }),
-+            // 本地 patch（session-resume-window）：重载只装权威地板（最后一个压缩段摘要）之后的日志。
-+            () => this.runtime.ctx.sessionData.open(id, { mode: 'write', signal: fused, compactionFloor: true }),
-             fused,
-             id,
-             (abandoned) => { void abandoned.close() },
+@@ -445,7 +445,8 @@ export class AgentLoop extends Service {
+     }, 'agentLoop.acquire()')
+     try {
+       fused.throwIfAborted()
+-      if (request.kind === 'resume') return await ctx.sessionData.open(sessionId, { mode: 'write', signal: fused })
++      // 本地 patch（session-resume-window）：重载只装权威地板（最后一个压缩段摘要）之后的日志。
++      if (request.kind === 'resume') return await ctx.sessionData.open(sessionId, { mode: 'write', signal: fused, compactionFloor: true })
+       return await ctx.sessionData.create(sessionId, { ...request.meta }, { signal: fused })
+     } catch (error) {
+       if (fused.aborted && error === fused.reason) throw creationAborted(sessionId, error)

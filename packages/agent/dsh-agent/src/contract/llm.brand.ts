@@ -5,6 +5,7 @@ export type {
   LlmAttemptId,
   MessageId,
   ProviderRequestId,
+  ProviderTraceId,
   ReasoningEffortId,
   ToolCallId,
 } from "@deepseek-ai/dsh-llm/types";

@@ -208,6 +208,11 @@ export class RightbarSeats implements OnInit, OnDispose {
                 hooks: { views: views.source },
                 // 上游 `RightbarRoot` 的 `mountView(reference)` 收的就是渲染器给的 `SessionReference`。
                 mountView: (reference: SessionReference) => views.mount(reference),
+                // 上游 0.4 把「自动全屏」上报挪到根座位（`RightbarRootInjected`）：`RightbarContainer` 照同一
+                // 规则算（`isAutoFullscreen(viewportWidth)`），经这里写回控制器。
+                reportAutoFullscreen: (value: boolean) => {
+                  this.surfaces.reportAutoFullscreen(value);
+                },
               }),
             },
             RightbarContainer,
@@ -357,19 +362,15 @@ export class RightbarSeats implements OnInit, OnDispose {
    */
   private injected(): Pick<
     SidebarRightInjected,
-    "syncPresentation" | "reportAutoFullscreen" | "openTab" | "splitPane" | "toggleFullscreen"
+    "syncPresentation" | "openTab" | "splitPane" | "toggleFullscreen"
   > {
     return {
-      // 三个参数都要转：漏了 `fullscreen`（写死 `false`）时「全屏」这个状态推不到布局层
-      // （上游 `index.ts:221-224` 是 `openRightbar(track, fullscreen)`）。
-      syncPresentation: ({ shown, track, fullscreen }) => {
+      // 上游 0.4 起签名是 `syncPresentation(sessionId, presentation)`：只有当前在屏的会话的那次上报
+      // 才写进布局层（座位离屏时，注册表已经呈现了下一个会话，迟到的那次上报要丢掉）。
+      syncPresentation: (sessionId, { shown, track, fullscreen }) => {
+        if (this.row.mounted.getSnapshot() !== sessionId) return;
         if (shown) this.layout.openRightbar(track, fullscreen);
         else this.layout.closeRightbar();
-      },
-      // 控制器真的读这个值：`toggleFullscreen` 判「是不是已经全屏」时走 `host.autoFullscreen()`
-      // （上游 `service.ts:777`）。写 no-op 就等于那条判定永远按 `false` 走。
-      reportAutoFullscreen: (value) => {
-        this.surfaces.reportAutoFullscreen(value);
       },
       openTab: (kind, options) => {
         this.row.openTab(kind, options);

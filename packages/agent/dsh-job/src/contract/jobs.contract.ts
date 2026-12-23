@@ -27,6 +27,7 @@ export abstract class Jobs {
     caller?: SessionId,
     signal?: AbortSignal,
   ): Promise<JobView>;
+  abstract detach(id: JobId, caller?: SessionId): void;
   abstract remove(id: JobId, caller?: SessionId): void;
   abstract attachController(name: string): () => void;
 }

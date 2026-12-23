@@ -7,7 +7,7 @@ import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/
 import { ContextAssembler } from "@morlay/session-mode/contract";
 import { ContextAssemblerDefault } from "./context-assembler.service.ts";
 import { DEFAULT_KEEP, DEFAULT_SUPPRESS } from "./defaults.ts";
-import { AgentPreStep, AgentRequestError, SystemPromptAssemble } from "./events.ts";
+import { AgentPreStep, AgentRequestFinish, SystemPromptAssemble } from "./events.ts";
 import { latestReminderText, reminderMessage, RULES_SECTION } from "./reminder.ts";
 import { RULES_TEXT } from "./rules.ts";
 
@@ -44,7 +44,7 @@ export class ContextChannel implements OnInit {
 
   readonly preStep$ = new AgentPreStep();
 
-  readonly requestError$ = new AgentRequestError();
+  readonly requestFinish$ = new AgentRequestFinish();
 
   private readonly prompt = inject(SystemPrompt);
 
@@ -119,15 +119,24 @@ export class ContextChannel implements OnInit {
     });
 
     // 上游只在首次尝试落库 `decision.messages`，重试是同一批消息的再请求：压缩会吃掉早期 reminder，
-    // 重试不重跑 `pre-step`，所以这里补写进会话。
-    this.requestError$.onWaterfall(
+    // 重试不重跑 `pre-step`，所以这里补写进会话。上游 0.4 用 `agent/request-finish` 取代了
+    // `agent/request-error`：重发前 loop 先落被丢弃的尝试，再跑 `beforeResend`——补写挂在 `beforeResend`
+    // 里（压缩的恢复也在那儿，先让它跑完再写，免得又被吃掉）。
+    this.requestFinish$.onWaterfall(
       async ({ agent, signal }, next) => {
         const action = await next();
         if (action?.kind !== "retry" || signal.aborted) return action;
-        for (const [id, text] of this.pendingEntries(agent)) {
-          agent.session.append("user/message", reminderMessage(id, text), { surfaceOp: "append" });
-        }
-        return action;
+        const previous = action.beforeResend;
+        return {
+          kind: "retry",
+          beforeResend: async () => {
+            await previous?.();
+            if (signal.aborted) return;
+            for (const [id, text] of this.pendingEntries(agent)) {
+              agent.session.append("user/message", reminderMessage(id, text), { surfaceOp: "append" });
+            }
+          },
+        };
       },
       // 抢在压缩那一侧的重试监听之前：补写要落在同一次重试决策里（源包同一位置）。
       { prepend: true },

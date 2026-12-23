@@ -13,6 +13,13 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class ToolResultPruner {
   abstract readonly config: ResolvedConfig;
   abstract measureContent(blocks: readonly ContentBlock[]): number;
-  abstract pruneContent(blocks: readonly ContentBlock[]): ContentBlock[] | null;
+  abstract pruneContent(
+    blocks: readonly ContentBlock[],
+    limits?: {
+      thresholdChars: number;
+      headChars: number;
+      tailChars: number;
+    },
+  ): ContentBlock[] | null;
   abstract pruneSession(session: Session): PruneResult;
 }

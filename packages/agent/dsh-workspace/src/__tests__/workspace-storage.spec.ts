@@ -93,6 +93,9 @@ describe("workspace/create 的真装配", { timeout: 30_000 }, () => {
     expect(at(result, "workspace", "path")).toBe(canonical);
 
     // 列表要能看见：upsert 帧必须到达活跃的 follow 流。
+    // 0.4 的上游 wire 语义：一个新工作区的默认环境先于工作区行到达（`environment` 帧在前）。
+    const environment = await iterator.next();
+    expect(at(environment, "value", "type")).toBe("environment");
     const upsert = await iterator.next();
     expect(at(upsert, "value", "type")).toBe("upsert");
     expect(at(upsert, "value", "workspace", "path")).toBe(canonical);

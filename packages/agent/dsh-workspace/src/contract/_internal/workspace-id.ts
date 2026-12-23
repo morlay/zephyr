@@ -1,7 +1,7 @@
 // 类型从**包根**取（`import type`，运行期零边）：上游 `./types` 子路径与包根导出的是同一个
 // `WorkspaceId`，但按名字解析类型的工具（typert 生成器）只按「包入口图的导出」建索引——子路径出口
 // 不在那张表里，于是 `…/types` 这条引用解析不到（rc.3 新增 schema 首次引用到它时暴露）。
-import type { WorkspaceId as WorkspaceIdType } from "@deepseek-ai/dsh-workspace";
+import type { EnvironmentId as EnvironmentIdType, WorkspaceId as WorkspaceIdType } from "@deepseek-ai/dsh-workspace";
 
 /**
  * 工作区身份：品牌类型（上游 `WorkspaceId` 的等价副本）。
@@ -32,6 +32,33 @@ function isWorkspaceId(value: unknown): value is WorkspaceId {
 export function WorkspaceId(id: unknown): WorkspaceId {
   if (!isWorkspaceId(id)) {
     throw new TypeError(`[workspace] 工作区 id 必须是字符串，拿到 ${typeof id}`);
+  }
+  return id;
+}
+
+/**
+ * 环境身份：品牌类型（上游 `EnvironmentId` 的等价副本）。
+ */
+export type EnvironmentId = EnvironmentIdType;
+
+/**
+ * 一个值够不够当环境身份：判据同 {@link isWorkspaceId}。
+ * @param value - 待判的值（来自替身或注册表的记录）。
+ * @returns 是字符串为 `true`。
+ */
+function isEnvironmentId(value: unknown): value is EnvironmentId {
+  return typeof value === "string";
+}
+
+/**
+ * 把字符串铸成环境身份（与 {@link WorkspaceId} 同一手法：守卫收窄后是真类型，零运行期行为）。
+ * @param id - 环境标识（来自替身或注册表的记录）。
+ * @returns 同一个字符串，带 `EnvironmentId` 品牌。
+ * @throws TypeError 不是字符串时抛。
+ */
+export function EnvironmentId(id: unknown): EnvironmentId {
+  if (!isEnvironmentId(id)) {
+    throw new TypeError(`[workspace] 环境 id 必须是字符串，拿到 ${typeof id}`);
   }
   return id;
 }

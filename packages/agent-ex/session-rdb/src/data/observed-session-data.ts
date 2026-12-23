@@ -15,8 +15,9 @@
 // **为什么自己落库、不走 `sessionData.create`**：上游那条路会对同一份日志再跑一遍
 // `validateSessionLog(..., "shared-frozen")`——结构校验 + 逐事件的 surface replay（19693 条实测数秒）。
 // 这份前缀来自**已存储、已被上游校验过**的父会话日志（观测读的就是它），重放一遍是把同一份事实算第二次。
-// 这里保留便宜的结构校验（`checkSessionLog`）与继承标记，直接把完整子日志交给持久化面，
-// 再由本包的写实现按前缀共享落库（见 `data/store/write-path.ts` 的 `createFork`）。
+// 这里保留便宜的结构校验（`checkSessionLog`）与继承标记，把切点之后的续写批次交给持久化面
+// （`parentSource` = 共享的父前缀 `endSeq` + `continuation`），再由本包的写实现按前缀共享落库
+// （见 `data/store/write-path.ts` 的 `createFork`）。
 //
 // 为什么是**继承** `ReadonlyArraySessionData` / `ArraySessionData` 而不是手工委托：只读面按构造与数组实现同一份
 // （`snapshotEvents` / `eventAt` / `evaluateState` 不会漏委托、也不会各自漂）。
@@ -174,7 +175,11 @@ async function forkedDataOf(
     ...(parent === undefined
       ? {}
       : {
-          parentSource: { sessionId: parent.sessionId, endSeq: parent.endSeq, events: log.events },
+          parentSource: {
+            sessionId: parent.sessionId,
+            endSeq: parent.endSeq,
+            continuation: log.events.slice(Number(parent.endSeq)),
+          },
         }),
   });
   return new ForkedSessionData(log, handle, deps);

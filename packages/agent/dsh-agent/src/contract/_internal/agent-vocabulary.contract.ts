@@ -24,11 +24,12 @@ export type {
   PromptSectionOrderName,
 } from "@deepseek-ai/dsh-system-prompt";
 
-// agent 本体（上游 `Agent` 接口）、它的运行期选择（provider / model / 推理强度）与两个步进决策：
-// `AgentEvents` 的载荷与投影状态。
+// agent 本体（上游 `Agent` 接口）、它的运行期选择（provider / model / 推理强度）与两步决策：
+// `AgentEvents` 的载荷与投影状态（`agent/pre-step` 的 `PreStepDecision`、`agent/request-finish` 的
+// `RequestFinishAction`——0.4 起取代 `agent/request-error` 的 `RequestErrorAction`）。
 export type {
   Agent,
   ModelSelection,
   PreStepDecision,
-  RequestErrorAction,
+  RequestFinishAction,
 } from "@deepseek-ai/dsh-agent";

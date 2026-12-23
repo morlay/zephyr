@@ -71,15 +71,24 @@ describe("workspace domain on the rdb storage backend", () => {
       const workspace = recordView(created);
 
       const canonical = await realpath(project);
-      expect(workspace?.["path"]).toBe(canonical);
 
       const db = new DatabaseSync(dbPath);
       try {
         // 域表就是 `u_<unit>_<table>`（形状照上游）：一个工作区一行，`value` 是整份文档。
+        // 上游 0.4 起 workspace 记录不再带 `path`：目录挂在 `environments` 表的资源清单上，
+        // workspace 只记 `defaultEnvironmentId`。
         const records = db.prepare("SELECT key, value FROM u_workspace_workspaces").all();
         expect(records).toHaveLength(1);
         const record = recordView(JSON.parse(textOf(records[0], "value")));
-        expect(record?.["path"]).toBe(canonical);
+        expect(record?.["defaultEnvironmentId"]).toBe(workspace?.["defaultEnvironmentId"]);
+        const environments = db.prepare("SELECT key, value FROM u_workspace_environments").all();
+        expect(environments).toHaveLength(1);
+        expect(environments.map((row) => textOf(row, "key"))).toEqual([
+          record?.["defaultEnvironmentId"],
+        ]);
+        expect(recordView(JSON.parse(textOf(environments[0], "value")))?.["resources"]).toEqual([
+          { kind: "dir", path: canonical },
+        ]);
         expect(record?.["sessionIds"]).toEqual([]);
         const globalRow = db
           .prepare("SELECT value FROM unit_globals WHERE unit = 'workspace'")
@@ -99,7 +108,7 @@ describe("workspace domain on the rdb storage backend", () => {
         expect(archived.map((row) => textOf(row, "f_session_id"))).toEqual(["archive-me"]);
 
         const unit = db.prepare("SELECT version FROM units WHERE name = 'workspace'").get();
-        expect(numberOf(unit, "version")).toBe(2);
+        expect(numberOf(unit, "version")).toBe(3);
       } finally {
         db.close();
       }
@@ -128,10 +137,17 @@ describe("workspace domain table on the rdb storage backend", () => {
     const root = await tempDir("workspace-domain-table-");
     const dbPath = join(root, "sessions.sqlite");
     const id = WorkspaceId("ws-domain-table");
-    // 记录形状即 workspace 域的 durable 形状（`workspaceDomainSpec` 的 zod schema）。
+    const environmentId = "ws-domain-table-environment";
+    // 记录形状即 workspace 域的 durable 形状（`workspaceDomainSpec` 的 zod schema，v3）：
+    // 目录挂在 `environments` 表上，workspace 只记 `defaultEnvironmentId`。
+    const environment = {
+      resources: [{ kind: "dir", path: "/tmp/ws-domain-table" }],
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
     const record = {
-      path: "/tmp/ws-domain-table",
       title: "domain table",
+      defaultEnvironmentId: environmentId,
       sessionIds: [],
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
@@ -140,6 +156,7 @@ describe("workspace domain table on the rdb storage backend", () => {
     const first = await mount(dbPath);
     try {
       const domain = await waitFor(() => first.storageDomain.get("workspace"));
+      await domain.table("environments").put(environmentId, environment);
       await domain.table("workspaces").put(id, record);
       // workspace 域的 global 是注册表的顺序账：表里有记录、顺序里没有，重开时 registry 会判
       // "absent from registry order"。样本一并写，域才是可重开的合法状态。
@@ -155,7 +172,7 @@ describe("workspace domain table on the rdb storage backend", () => {
         const rows = db.prepare("SELECT key, value FROM u_workspace_workspaces").all();
         expect(rows.map((row) => textOf(row, "key"))).toEqual(["ws-domain-table"]);
         expect(JSON.parse(textOf(rows[0], "value"))).toMatchObject({
-          path: record.path,
+          defaultEnvironmentId: record.defaultEnvironmentId,
           title: record.title,
           sessionIds: [],
         });
@@ -171,6 +188,7 @@ describe("workspace domain table on the rdb storage backend", () => {
     try {
       const reopened = await waitFor(() => second.storageDomain.get("workspace"));
       expect(reopened.table("workspaces").get(id)).toMatchObject(record);
+      expect(reopened.table("environments").get(environmentId)).toMatchObject(environment);
 
       await reopened.table("workspaces").delete(id);
       expect([...reopened.table("workspaces").entries()]).toEqual([]);

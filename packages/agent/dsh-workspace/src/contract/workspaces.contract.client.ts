@@ -2,17 +2,31 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type {
+  EnvironmentSource,
+  EnvironmentView,
+  UnavailableDirectorySource,
   WorkspaceSource,
   WorkspaceView,
 } from "@deepseek-ai/dsh-api-workspace-controller/client";
-import type { WorkspaceId } from "@deepseek-ai/dsh-workspace/types";
+import type {
+  EnvironmentId,
+  EnvironmentResource,
+  WorkspaceId,
+} from "@deepseek-ai/dsh-workspace/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "workspaces" })
 export abstract class WorkspacesClient {
   abstract readonly list: WorkspaceSource;
+  abstract readonly environments: EnvironmentSource;
   abstract create(input: { path: string }): Promise<WorkspaceView>;
+  abstract updateEnvironment(
+    environmentId: EnvironmentId,
+    resources: readonly EnvironmentResource[],
+  ): Promise<EnvironmentView>;
+  abstract readonly unavailableDirectories: UnavailableDirectorySource;
+  abstract checkResources(resources: readonly EnvironmentResource[]): Promise<boolean>;
   abstract initializeDefault(signal?: AbortSignal): Promise<WorkspaceView | undefined>;
   abstract rename(workspaceId: WorkspaceId, title: string): Promise<WorkspaceView>;
   abstract delete(workspaceId: WorkspaceId): Promise<void>;

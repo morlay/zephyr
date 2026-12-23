@@ -11,6 +11,6 @@ export abstract class LayoutClient {
   abstract selectPanel(panelId: MainPanelId | null): void;
   abstract beginNavigation(): AbortSignal;
   abstract toggleSidebar(): void;
-  abstract openRightbar(track: boolean, fullscreen: boolean): void;
-  abstract closeRightbar(): void;
+  abstract openRightbar(track: boolean, fullscreen: boolean, instant?: boolean): void;
+  abstract closeRightbar(instant?: boolean): void;
 }

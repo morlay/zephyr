@@ -12,6 +12,7 @@ import type { AgentPreset, Config } from "@deepseek-ai/dsh-agent-preset-registry
 import type {
   AgentPresetDocument,
   AgentPresetRoster,
+  PresetDisplaySource,
 } from "@deepseek-ai/dsh-agent-preset-registry/types";
 import type { Agent } from "@deepseek-ai/dsh-agent/types";
 import type { Session } from "@morlay/dsh-session/contract";
@@ -32,6 +33,7 @@ export abstract class AgentPresets {
   abstract composeFrom(ctx: Context, parent: Context): string | undefined;
   abstract composedPreset(ctx: Context): string | undefined;
   abstract remoteComposedPreset(agent: Agent): Promise<string | null>;
+  abstract remoteLabel(agent: Agent): PresetDisplaySource | null;
   abstract serviceFor(
     ...args: Parameters<AgentPresetRegistry["serviceFor"]>
   ): ReturnType<AgentPresetRegistry["serviceFor"]>;

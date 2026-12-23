@@ -247,14 +247,19 @@ function mountPanel(
         "conversation.input.dock": { kind: "list", scope: "session" },
         "conversation.hero.frame": { kind: "hoc", scope: "root" },
         "conversation.hero.brand.mark": { kind: "single", scope: "root" },
+        "conversation.hero.headline": { kind: "hoc", scope: "root", inline: true },
         "conversation.hero.workspace": { kind: "single", scope: "root" },
+        "conversation.hero.workspace.mark": { kind: "list", scope: "session", inline: true },
         "conversation.hero.agentPreset": { kind: "single", scope: "session-maybe" },
         "conversation.hero.options": { kind: "list", scope: "session" },
       },
       slots: { views: { scope: "session" }, widthControls: { scope: "root" } },
       // 注入面：本 spec 不读草稿块、不切会话，给最小面。
       inject: () => ({
-        hooks: { composerBlock: { getSnapshot: () => undefined, subscribe: () => () => {} } },
+        hooks: {
+          composerBlock: { getSnapshot: () => undefined, subscribe: () => () => {} },
+          workspaceMark: { getSnapshot: () => false, subscribe: () => () => {} },
+        },
         moveDraft: () => {},
       }),
     },

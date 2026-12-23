@@ -95,19 +95,18 @@ export abstract class SettingsGeneralGroupSlot extends SlotPosition<SettingsGene
   key: "settings.general.group.display.item",
   kind: "list",
   scope: "root",
-  entries: ["performance-usage", "transcript-view", "new-file-preview"],
+  entries: ["performance-usage", "transcript-view"],
 })
 export abstract class SettingsGeneralGroupDisplayItemSlot extends SlotPosition<
   SettingsGeneralItemOwnerProps,
   GlobalSeats,
-  "performance-usage" | "transcript-view" | "new-file-preview"
+  "performance-usage" | "transcript-view"
 > {}
 
 /** `settings.general.group.display.item` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
 export const SettingsGeneralGroupDisplayItemEntries = {
   performanceUsage: "performance-usage",
   transcriptView: "transcript-view",
-  newFilePreview: "new-file-preview",
 } as const;
 
 /** `settings.general.group.interaction.item`（list / root）。 */

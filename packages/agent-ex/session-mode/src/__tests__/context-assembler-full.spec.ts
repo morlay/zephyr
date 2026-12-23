@@ -450,9 +450,14 @@ describe("压缩后的首次请求", () => {
       order: 1000,
       text: "Check the [exit code: N] marker.",
     });
-    const { agent } = await ctx.agents.create({
-      sessionId: SessionId(`reminder-overflow-${Date.now()}-${Math.random()}`),
-      seed: overflowHistorySeed(),
+    // 上游 0.4 的 `agents.create()` 只起空会话：带历史起 agent 走 `createFromData`，
+    // 数据面由 `checkSessionLog` 把这份 seed 收成一份可写数据。
+    const id = SessionId(`reminder-overflow-${Date.now()}-${Math.random()}`);
+    const data = new ArraySessionData(
+      checkSessionLog(id, meta(id), overflowHistorySeed(), SessionLogOffset(0), "detached"),
+      detachedSessionDataBinding(),
+    );
+    const { agent } = await ctx.agents.createFromData(data, {
       agentOptions: { provider: "mock", model: "mock" },
     });
     const ask = (text: string) =>

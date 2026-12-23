@@ -18,6 +18,7 @@ export abstract class UiWorkspaceClient {
     beforeOpen?: (sessionId: SessionId) => void,
     options?: Pick<StartSessionOptions, "agentPreset">,
   ): Promise<void>;
+  abstract editProject(workspaceId: WorkspaceId): void;
   abstract forkSession(
     sessionId: SessionId,
     onCreated?: (childId: SessionId) => void,

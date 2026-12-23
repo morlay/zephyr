@@ -47,11 +47,10 @@ export const steps: Step[] = [
   { type: "git", patch: "client/ui-conversation/sidebar-toggle-recalc.patch" },
   { type: "git", patch: "client/ui-layout/sidebar-toggle-recalc.patch" },
   // conversation-recalc-scope：根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量
+  // （0.4.0-alpha.1 销账两张：ui-dockkit 与 ui-sidebar-browser——上游改用 gestureShield 覆盖，根级 :has 选择器已删）
   { type: "git", patch: "client/ui-chat/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-conversation/conversation-recalc-scope.patch" },
-  { type: "git", patch: "client/ui-dockkit/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-session-panel/conversation-recalc-scope.patch" },
-  { type: "git", patch: "client/ui-sidebar-browser/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-sidebar/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-trajectory/conversation-recalc-scope.patch" },
   { type: "git", patch: "experimental/client-ui-stats/conversation-recalc-scope.patch" },

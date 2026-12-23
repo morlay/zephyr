@@ -22,8 +22,9 @@ abstract class Registry {
 class FakeService {
   static readonly init: unique symbol = Symbol("service.init");
 
-  constructor(ctx: Context, name: string) {
-    ctx.reflect.provide(name, this);
+  constructor(ctx: Context) {
+    // 服务名固定：cordis 0.4 的 `provide(name)` 不再容忍 `undefined`（上游 `Service` 子类的第二参是 config，不是名字）。
+    ctx.reflect.provide("registry", this);
   }
 
   list(): readonly string[] {

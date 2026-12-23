@@ -6,6 +6,7 @@ import type {
   DirectoryFlowOwnerProps,
   SessionRowOwnerProps,
   SessionRowScheduleOwnerProps,
+  WorkspaceHeaderActionOwnerProps,
 } from "@deepseek-ai/dsh-client-ui-workspace/client";
 import type { SessionRowTrailingOwnerProps } from "@deepseek-ai/dsh-client-ui-workspace/src/client/contract/slots.ts";
 import type { WorkspaceToastOwnerProps } from "@deepseek-ai/dsh-client-ui-workspace/src/client/contract/toast.ts";
@@ -19,9 +20,17 @@ export abstract class ConversationHeroWorkspaceDirectoryFlowSlot extends SlotPos
 @Slot({ key: "sidebar.workspaces.directoryFlow", kind: "single", scope: "root" })
 export abstract class SidebarWorkspacesDirectoryFlowSlot extends SlotPosition<DirectoryFlowOwnerProps> {}
 
+/** `sidebar.workspaces.header.action`（list / root）。 */
+@Slot({ key: "sidebar.workspaces.header.action", kind: "list", scope: "root" })
+export abstract class SidebarWorkspacesHeaderActionSlot extends SlotPosition<WorkspaceHeaderActionOwnerProps> {}
+
 /** `workspace.picker.directoryFlow`（single / root）。 */
 @Slot({ key: "workspace.picker.directoryFlow", kind: "single", scope: "root" })
 export abstract class WorkspacePickerDirectoryFlowSlot extends SlotPosition<DirectoryFlowOwnerProps> {}
+
+/** `workspace.dialogs.directoryFlow`（single / root）。 */
+@Slot({ key: "workspace.dialogs.directoryFlow", kind: "single", scope: "root" })
+export abstract class WorkspaceDialogsDirectoryFlowSlot extends SlotPosition<DirectoryFlowOwnerProps> {}
 
 /** `sidebar.session.row.leading`（list / root）。 */
 @Slot({

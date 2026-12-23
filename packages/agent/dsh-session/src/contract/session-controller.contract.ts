@@ -2,6 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ApiSessionAgentResult } from "@deepseek-ai/dsh-api-session-controller/src/agent.ts";
+import type { ForkPlanner } from "@deepseek-ai/dsh-api-session-controller/src/commands.ts";
 import type {
   SessionAttachmentRequest,
   SessionAttachmentValue,
@@ -27,6 +28,8 @@ import type {
   SessionPromptValue,
   SessionRenameRequest,
   SessionRenameValue,
+  SessionResumeQueueRequest,
+  SessionResumeQueueValue,
   SessionSearchRequest,
   SessionSearchValue,
   SessionSelectModelRequest,
@@ -50,11 +53,12 @@ export abstract class SessionController {
   abstract selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue>;
   abstract rename(request: SessionRenameRequest): Promise<SessionRenameValue>;
   abstract fork(request: SessionForkRequest): Promise<SessionForkValue>;
+  abstract forkSession(sessionId: SessionId, plan: ForkPlanner): Promise<SessionForkValue>;
   abstract prompt(request: SessionPromptRequest, signal: AbortSignal): Promise<SessionPromptValue>;
   abstract attachment(request: SessionAttachmentRequest): Promise<SessionAttachmentValue>;
   abstract updateQueue(request: SessionUpdateQueueRequest): Promise<SessionUpdateQueueValue>;
+  abstract resumeQueue(request: SessionResumeQueueRequest): Promise<SessionResumeQueueValue>;
   abstract cancel(request: SessionCancelRequest): SessionCancelValue;
-  abstract page(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage>;
   abstract events(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage>;
   abstract observeEvent(
     request: SessionObserveEventRequest,

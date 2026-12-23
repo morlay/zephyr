@@ -10,7 +10,6 @@ import {
   ConversationSlots,
   ToolSlots,
   TrajectorySlot,
-  WorkflowRunSlot,
 } from "./conversation/index.ts";
 import {
   CommandUiSlot,
@@ -77,7 +76,6 @@ export const provideSessionSlots = provide([
   // 排在 `TrajectorySlot`（装的就是那一行）之前。
   ToolResultsEndpointClient,
   TrajectorySlot,
-  WorkflowRunSlot,
 ]);
 
 /** 输入区：触发器与 `@` 引用（要会话界面各行之后）。附件上传运行时在 `@morlay/dsh-upload/ui`。 */

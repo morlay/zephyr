@@ -11,6 +11,7 @@ export abstract class SandboxPolicy {
   abstract readonly defaultMode: SandboxMode;
   abstract readonly workspaceRoot: string;
   abstract readonly additionalWritableRoots: readonly string[] | undefined;
+  abstract registerExecutionMode(token: symbol, mode: SandboxMode): () => void;
   abstract resolve(request?: SandboxPolicyRequest): SandboxExecutionPolicy;
   abstract registerWritableRoot(session: Session, directory: string): () => void;
   abstract overrideOf(session: Session): SandboxMode | undefined;

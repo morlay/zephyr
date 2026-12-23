@@ -65,6 +65,7 @@ function agentOf(session: Session): AgentHandle {
     cancel: () => notTouched("cancel"),
     whenIdle: () => notTouched("whenIdle"),
     runMaintenance: () => notTouched("runMaintenance"),
+    wake: () => notTouched("wake"),
     send: () => notTouched("send"),
     followup: () => notTouched("followup"),
     steer: () => notTouched("steer"),
@@ -104,8 +105,6 @@ class FakeAgentDirectory extends Agents {
   readonly createFromData: Agents["createFromData"] = unused;
 
   readonly resume: Agents["resume"] = unused;
-
-  readonly register: Agents["register"] = unused;
 
   readonly enter: Agents["enter"] = unused;
 

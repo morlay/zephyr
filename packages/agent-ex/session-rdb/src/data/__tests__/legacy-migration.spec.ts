@@ -91,8 +91,7 @@ async function seedV3(): Promise<Seeded> {
         parentSource: {
           sessionId: SessionId("p"),
           endSeq: SessionLogOffset(6),
-          events: [
-            ...parentLog(100).slice(0, 6),
+          continuation: [
             { type: "session/end-seed", seq: SessionSeq(6), time: 1, data: { inherited: true } },
           ],
         },

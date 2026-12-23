@@ -66,6 +66,7 @@ function renderContainer(options: Options = {}): Rendered {
       mounted.push(value);
       return () => {};
     }),
+    reportAutoFullscreen: vi.fn((_autoFullscreen: boolean) => {}),
     width,
     viewportWidth: 1200,
     canShow,

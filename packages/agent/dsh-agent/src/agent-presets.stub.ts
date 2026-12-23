@@ -169,6 +169,25 @@ export class AgentPresetsStub extends AgentPresets {
   }
 
   /**
+   * 浏览器 roster 面读的「这个会话记的那份 preset 的展示元数据」（remote 方法 `agentPresets/label`）。
+   *
+   * 与上游同一口径：先按 `presetForSession` 取 id，再回 roster 里查那一行，取它发布的 name / description；
+   * 查不到定义就答 `null`（wire 的「没有」）。
+   * @param agent - 目标 agent。
+   * @returns 那份 preset 的展示元数据，或 `null`。
+   */
+  remoteLabel(agent: Parameters<AgentPresets["remoteLabel"]>[0]): ReturnType<AgentPresets["remoteLabel"]> {
+    const id = this.presetForSession(agent.session);
+    const preset = DEPLOYMENT_PRESETS.find((row) => row.id === id);
+    if (preset === undefined) return null;
+    return {
+      id: preset.id,
+      ...(preset.name === undefined ? {} : { name: preset.name }),
+      ...(preset.description === undefined ? {} : { description: preset.description }),
+    };
+  }
+
+  /**
    * 子链继承哪份 preset（上游 `applyChildComposition` 用）。
    * @param _ctx - 子链 ctx。
    * @param _parent - 父链 ctx。

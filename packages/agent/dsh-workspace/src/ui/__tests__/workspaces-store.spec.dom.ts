@@ -19,7 +19,7 @@ import {
 import { bootTwoSided, clientWithTransport } from "@morlay/zephyr-app/testing";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { DirectoryPicker } from "@morlay/dsh-workspace/contract";
-import { FakeWorkspaceRegistry, workspaceOf } from "@morlay/dsh-workspace/testing";
+import { FakeWorkspaceRegistry } from "@morlay/dsh-workspace/testing";
 import { WorkspacesClient } from "../../contract/index.ts";
 import { WorkspaceBroadcaster } from "../../workspace-broadcaster.service.ts";
 import { WorkspaceControllerRow } from "../../server/workspace.endpoint.ts";
@@ -58,7 +58,7 @@ async function boot(seed: readonly string[] = []): Promise<{
     createClient: (host) => {
       // 播种在 client 起来之前：`workspace/follow` 的首帧 baseline 就是注册表的当前全量。
       const registry = host.get(FakeWorkspaceRegistry);
-      for (const path of seed) registry.rows.push(workspaceOf(path));
+      for (const path of seed) registry.seed(path);
       return clientWithTransport(host, [WorkspaceEndpointClient, WorkspaceControllerDefault]);
     },
   });

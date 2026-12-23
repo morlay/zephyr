@@ -37,7 +37,7 @@ await bootstrapApplication({ providers: [...provideAgentTeam()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.3.0-rc.4 < 0.3.1`（`engines`）。
+- 上游：`dsh >= 0.4.0-alpha.1 < 0.4.1`（`engines`）。
 
 ## 链接
 

@@ -50,7 +50,3 @@ export class SidebarOfficeDictionary extends LocaleDictionary<OfficePreviewKey> 
 /** 字典命名空间 `sidebarPdf`。 */
 @LocaleNamespace({ ns: "sidebarPdf", locales: { zh, en, ja, es, fr, de, ru, pt } })
 export class SidebarPdfDictionary extends LocaleDictionary<PdfLocaleKey> {}
-
-/** 字典命名空间 `sidebarSourcePreview`。 */
-@LocaleNamespace({ ns: "sidebarSourcePreview", locales: { zh, en, ja, es, fr, de, ru, pt } })
-export class SidebarSourcePreviewDictionary extends LocaleDictionary {}

@@ -26,8 +26,6 @@ async function forkChild(
   childId: string,
   prefixLength: number,
 ): Promise<void> {
-  const parent = await mounted.persistence.load(SessionId(parentId));
-  const prefix = parent.events.slice(0, prefixLength);
   const marker: SessionEvent = {
     type: "session/end-seed",
     seq: SessionSeq(prefixLength),
@@ -41,7 +39,7 @@ async function forkChild(
       parentSource: {
         sessionId: SessionId(parentId),
         endSeq: SessionLogOffset(prefixLength),
-        events: [...prefix, marker],
+        continuation: [marker],
       },
     },
   );

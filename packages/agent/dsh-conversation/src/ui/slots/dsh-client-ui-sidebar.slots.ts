@@ -7,6 +7,7 @@ import {
   SidebarSessionRowLeadingSlot,
   SidebarSessionRowTrailingSlot,
   SidebarWorkspacesDirectoryFlowSlot,
+  SidebarWorkspacesHeaderActionSlot,
   SidebarWorkspacesSessionRowActionSlot,
 } from "./dsh-client-ui-workspace.slots.ts";
 import type {
@@ -60,6 +61,7 @@ export abstract class SidebarPanellistActionsSlot extends SlotPosition<SidebarPa
     "sidebar.session.row.leading": SidebarSessionRowLeadingSlot,
     "sidebar.session.row.trailing": SidebarSessionRowTrailingSlot,
     "sidebar.workspaces.directoryFlow": SidebarWorkspacesDirectoryFlowSlot,
+    "sidebar.workspaces.header.action": SidebarWorkspacesHeaderActionSlot,
     "sidebar.workspaces.session.row.action": SidebarWorkspacesSessionRowActionSlot,
   },
 })

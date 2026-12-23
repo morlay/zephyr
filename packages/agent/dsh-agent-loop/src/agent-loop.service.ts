@@ -51,7 +51,7 @@ function isAgentCreationEntries(value: unknown): value is AgentCreationEntries {
   );
 }
 /** 上游 `AgentSetup`：`(agentCtx, agent) => commit | void`（从注册表的创建入口派生，不另引一份上游类型）。 */
-type AgentSetup = NonNullable<Parameters<Agents["create"]>[0]["setup"]>;
+type AgentSetup = NonNullable<NonNullable<Parameters<Agents["create"]>[0]>["setup"]>;
 
 /**
  * 上游 agent ctx → `ScopedRows.install` 收的那型 ctx。
@@ -138,10 +138,10 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService, {
     // 从**原始实现**重新组合：HMR 重启会再跑一次 `onInit`，而注册表上还挂着上一轮的包装。
     const originals = originalEntriesOf(agents);
     agents.create = (options) =>
-      originals.create({ ...options, setup: this.withAgentRows(options.setup) });
+      originals.create({ ...options, setup: this.withAgentRows(options?.setup) });
     // fork 的唯一入口：子会话的数据已由源会话切好，这里只补这一轮行（不碰数据的来历）。
     agents.createFromData = (data, options) =>
-      originals.createFromData(data, { ...options, setup: this.withAgentRows(options.setup) });
+      originals.createFromData(data, { ...options, setup: this.withAgentRows(options?.setup) });
     agents.resume = (options) =>
       originals.resume({ ...options, setup: this.withAgentRows(options.setup) });
   }

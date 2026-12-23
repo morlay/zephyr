@@ -10,6 +10,7 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import type { SessionReference } from "@deepseek-ai/dsh-api-session-controller/client";
+import { isAutoFullscreen } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/SidebarRight.tsx";
 import css from "./rightbar-container.module.css";
 
 /** 一个右栏会话视图（`SidebarSessionViews` 的快照元素里本容器读的几项；`reference` 由渲染器给，按判据收窄）。 */
@@ -45,6 +46,7 @@ interface RightbarContainerProps {
   // 渲染面按擦除面收：`PropsRenderSlots<'rightbar.session'>` 的键域是窄联合，运行时 `renderSlot` 收的就是键字符串。
   readonly renderSlot: (...args: never[]) => ReactNode;
   readonly mountView: (reference: SessionReference) => () => void;
+  readonly reportAutoFullscreen: (autoFullscreen: boolean) => void;
   readonly width: number;
   readonly viewportWidth: number;
   readonly canShow: boolean;
@@ -91,6 +93,12 @@ function RightbarSessionView(
 export function RightbarContainer(props: RightbarContainerProps): ReactNode {
   const visible = props.usePanelInfo((info) => info.activePanelId === null);
   const views = props.useViews((value) => value);
+  const { reportAutoFullscreen } = props;
+  // 上游 `RightbarRoot` 同此：自动全屏由根座位按视口宽度算（列在任何宽度都渲染，与会话无关）。
+  const autoFullscreen = isAutoFullscreen(props.viewportWidth);
+  useLayoutEffect(() => {
+    reportAutoFullscreen(autoFullscreen);
+  }, [reportAutoFullscreen, autoFullscreen]);
   return (
     <>
       {views.map((view) => (

@@ -17,7 +17,7 @@ import { SessionWorkspaceAttach } from "../server/session-workspace-attach.ts";
 import { SessionWorkspaceHost } from "../server/session-workspace.host.ts";
 import { WorkspaceBroadcaster } from "../workspace-broadcaster.service.ts";
 import { WorkspaceControllerRow } from "../server/workspace.endpoint.ts";
-import { FakeWorkspaceRegistry, workspaceOf } from "@morlay/dsh-workspace/testing";
+import { FakeWorkspaceRegistry } from "@morlay/dsh-workspace/testing";
 
 /** 一条 follow 帧：本文件只读 `type` 与 `workspace` 的两个字段。 */
 interface FollowFrame {
@@ -120,11 +120,9 @@ async function boot(paths: string[]): Promise<Booted> {
   // 替身的令牌是它继承的那个契约：按替身类取，拿到的就是同一个实例。
   const registry = app.get(FakeWorkspaceRegistry);
   for (const path of paths) {
-    registry.rows.push(
-      workspaceOf(path, (sessionId) => {
-        registry.attached.push({ workspaceId: `w-${path}`, sessionId });
-      }),
-    );
+    registry.seed(path, (sessionId) => {
+      registry.attached.push({ workspaceId: `w-${path}`, sessionId });
+    });
   }
   return {
     app,
