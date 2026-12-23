@@ -1,0 +1,36 @@
+# `/open-in-app/*` 的三条宿主路由挪到 `/api/open-in-app/*`。
+# 做什么：`host/open-in-app/src/shared.ts` 的三条绝对路径常量（`OPEN_IN_APP_APPS_PATH` /
+# `OPEN_IN_APP_ICON_PREFIX_PATH` / `OPEN_IN_APP_OPEN_PATH`）各加 `/api` 前缀；三个 `*_ROUTE` 是
+# `slice(1)` 派生的，前端调用点（`client/ui-open-in-app` 的 `controller.ts` / `session-open-with.ts` /
+# `index.ts`）跟着走，不用另改。只改 `host/open-in-app/src/shared.ts`。
+# 为什么：这三条是本仓宿主 HTTP 路由里唯一不在 `/api` 下的，`/api` 正是「不是页面」的归属前缀；
+# 挪进去之后服务端与前端落在同一归属里，不再为它单列例外。
+# 上游同步时怎么看：`shared.ts` 三条常量的值；上游自己把路由挪进 `/api/*`（或给出前缀配置）时删本补丁。
+# 关联债：vendor/.agents/debts/20261223-open-in-app三条宿主路由不在api前缀下.md
+diff --git a/packages/host/open-in-app/src/shared.ts b/packages/host/open-in-app/src/shared.ts
+index 353941c321..7ac6e3413d 100644
+--- a/packages/host/open-in-app/src/shared.ts
++++ b/packages/host/open-in-app/src/shared.ts
+@@ -8,19 +8,19 @@
+  */
+ 
+ /** GET route path serving the probed application ids. */
+-export const OPEN_IN_APP_APPS_PATH = '/open-in-app/apps'
++export const OPEN_IN_APP_APPS_PATH = '/api/open-in-app/apps'
+ 
+ /** Browser-relative form of {@link OPEN_IN_APP_APPS_PATH}. */
+ export const OPEN_IN_APP_APPS_ROUTE = OPEN_IN_APP_APPS_PATH.slice(1)
+ 
+ /** GET prefix path serving one PNG bundle icon per application id. */
+-export const OPEN_IN_APP_ICON_PREFIX_PATH = '/open-in-app/icon'
++export const OPEN_IN_APP_ICON_PREFIX_PATH = '/api/open-in-app/icon'
+ 
+ /** Browser-relative form of {@link OPEN_IN_APP_ICON_PREFIX_PATH}. */
+ export const OPEN_IN_APP_ICON_PREFIX_ROUTE = OPEN_IN_APP_ICON_PREFIX_PATH.slice(1)
+ 
+ /** POST route path launching one application on one workspace directory. */
+-export const OPEN_IN_APP_OPEN_PATH = '/open-in-app/open'
++export const OPEN_IN_APP_OPEN_PATH = '/api/open-in-app/open'
+ 
+ /** Browser-relative form of {@link OPEN_IN_APP_OPEN_PATH}. */
+ export const OPEN_IN_APP_OPEN_ROUTE = OPEN_IN_APP_OPEN_PATH.slice(1)

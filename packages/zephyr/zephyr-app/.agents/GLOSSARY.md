@@ -5,6 +5,15 @@
 
 ## 术语
 
+### 页面兜底
+
+**页面兜底**：
+服务端对页面地址回页面骨架的那条路：例外前缀与文件形态（末段带 `.`）之外，GET / HEAD 一律回 `index.html`（dev 注入入口与 HMR，并下发浏览器 cookie）。见[页面兜底与例外前缀](./designs/20261222-页面兜底与例外前缀.md)。
+_避免使用_：页面前缀、页面注册口
+
+**例外前缀**：
+不走页面兜底的地址段：`/api`、`/_zephyr`，按段相等判（`/apix` 不算 `/api` 下）；dev 另有 vite 的 URL 空间 `/@`（对外写法是 `/_zephyr/@…`）。例外前缀仍由资产投递（`/_zephyr/@modules/*` 的联邦产物、vite 的 `/@`），投不到就 404。**不**算例外前缀、各自单列的两处：`/.well-known/`（204 空应答）与仓库路径（`/packages`、`/vendor`、`/apps`、`/devpackages`、`/node_modules`，404）。
+
 ### api-group
 
 **api-group**（`@ApiGroup`）：一个 REST API 契约集合的基路径单位，`group` 与 `version` 显式写在装饰器上，路径是 `/api/{group}/{version}`。与 remote 组（`@RemoteGroup` 的 `<ns>/<method>`）是两套声明面，靠基路径隔离，见[设计](./designs/20261217-api-group与openapi.md)。

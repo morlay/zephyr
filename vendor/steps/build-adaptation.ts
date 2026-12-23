@@ -67,4 +67,7 @@ export const steps: Step[] = [
   { type: "git", patch: "client/ui-subagent/activity-name.patch" },
   // task-id-title：timeline 任务树行与任务详情标题带 `{id}: {title}`
   { type: "git", patch: "experimental/timeline/task-id-title.patch" },
+  // api-prefix：`/open-in-app/*` 的三条宿主路由挪到 `/api/open-in-app/*`（宿主与浏览器共用 `shared.ts` 的常量，一起跟）
+  // 无同文件叠加，排在末尾。
+  { type: "git", patch: "host/open-in-app/api-prefix.patch" },
 ];

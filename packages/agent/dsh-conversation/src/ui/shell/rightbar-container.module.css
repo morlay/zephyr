@@ -1,0 +1,10 @@
+/* 右栏的按会话容器：与上游 `RightbarRoot` 的 `.session` 同形（`display: contents`）。
+ * `rightbar.session` 仍由上游 `RightbarSeat` 的上游样式承担（`.panel` 绝对定位在 frame 右缘），
+ * 右栏里只有 tab 那一段（会话面板归上游 `ui-session-panel` 的 `conversation.chat.aside`）。 */
+.session {
+  display: contents;
+}
+
+.session[hidden] {
+  display: none;
+}

@@ -2,8 +2,8 @@
 // **联邦地址**——改完页面只认地址，不认源码。
 //
 // 规则与 dev 期同一条（`ServeDefault.replyPage` 那条「本地入口 → 交付地址」），所以这里不分文件名：
-// 页面里那个 `type="module"` + 相对 src 的 script 就是入口。唯一变量是文件名（`index.html` /
-// `index.ts`），改文件名等于造第二条规则。
+// 页面里那个 `type="module"` + 相对 src 的 script 就是入口（入口叫什么由页面自己写，`./app-boot.ts`
+// 是约定，不是机制）。两处都不看文件名，改文件名不造第二条规则。
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

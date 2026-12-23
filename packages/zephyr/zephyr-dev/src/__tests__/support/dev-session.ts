@@ -24,7 +24,7 @@ import {
 import { devProviders } from "../../dev/provide.ts";
 import { FederationDefault } from "../../federation/federation.service.ts";
 
-/** 夹具应用目录（`src/client/index.html` + `index.ts`）。 */
+/** 夹具应用目录（`src/client/index.html` + 它 `type="module"` 那个相对 src 指的入口 `app-boot.ts`）。 */
 export const DEV_FIXTURE = new URL("../fixtures/dev-app/", import.meta.url).pathname;
 
 /** 一次装配好、但还没起来的 dev 环境（树里已经带了全部部署事实，用例不用再给第二份）。 */

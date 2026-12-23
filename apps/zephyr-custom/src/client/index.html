@@ -3,6 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 浏览器对**相对 URL** 的解析基准 = 站点根：上游 `ui-deliverables` 拼的是相对地址
+         （`api/present.host`、`api/changes.summary?…`），页面 URL 是 `/` 时它们恰好是 `/api/...`，
+         路由化到 `/conversations/<id>` 后会解析成 `/conversations/api/...`。`replyPage` 与 `writePage`
+         注入的入口 / HMR / 联邦地址都是绝对路径（`/_zephyr/@fs/…`、`/_zephyr/@vite/client`、
+         `/_zephyr/@modules/…`），不受这条 `<base>` 影响。 -->
+    <base href="/" />
     <title>DSH Local Build</title>
     <!-- vite 8 的客户端脚本（`/@vite/client`）读这个注入的全局；它不走源码转换，`define` 替换不到，
          所以在任何模块脚本之前先声明。 -->

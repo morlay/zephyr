@@ -10,8 +10,8 @@ export {
   type ConversationManagerRowsPage,
 } from "./conversation-manager/conversation-manager.controller.ts";
 export {
-  ConversationManagerPageView,
   ConversationManagerPanellistContribution,
+  ConversationsPage,
 } from "./conversation-manager/conversation-manager.view.tsx";
 export {
   ConversationManagerLocales,

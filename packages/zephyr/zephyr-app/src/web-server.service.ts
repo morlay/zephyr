@@ -241,9 +241,13 @@ export class WebServerDefault extends WebServer implements OnInit, OnDispose {
 
   private async dispatch(res: ServerResponse, req: IncomingMessage): Promise<void> {
     const path = pathOf(req);
-    const entry = this.entries.find((candidate) =>
-      candidate.kind === "exact" ? candidate.path === path : path.startsWith(candidate.path),
-    );
+    // **exact 先于 prefix**：`/api` 的 prefix 由 `connection` 先挂上，若按注册顺序取第一个匹配，
+    // 挂在它之后的上游 exact 路由（如 `/api/open-in-app/apps`）永远拿不到请求。同类仍按注册顺序。
+    const entry =
+      this.entries.find((candidate) => candidate.kind === "exact" && candidate.path === path) ??
+      this.entries.find(
+        (candidate) => candidate.kind === "prefix" && path.startsWith(candidate.path),
+      );
     if (entry !== undefined) {
       // 上游 0.2.3：`auth: "required"` 的路由要 owner Peer。准入走`Connection.admit`（与 upgrade 同一判定），
       // 被拒就回 rejection；通过就把这次请求代表的 peer 交给 handler（上游据此判 `peer.principal.kind`）。

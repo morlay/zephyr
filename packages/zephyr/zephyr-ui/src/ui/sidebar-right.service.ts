@@ -10,11 +10,20 @@
 // 框架不认识具体域，装会话域的一方给 `session`。缺配置在构造期就抛——退化成「不绑在屏」的症状
 // 是「右栏空着却不报错」，那正是排查了八轮的那个坑。
 import type { SidebarRightController } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/service.ts";
-import { defaultSeed } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/contract/seed.ts";
-import { createSidebarRightStore } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/stores.ts";
+import type { LayoutState } from "@deepseek-ai/dsh-client-ui-dockkit/client";
+import {
+  defaultSeed,
+  GUIDE_KIND,
+  pageAddress,
+} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/contract/seed.ts";
+import {
+  createSidebarRightStore,
+  soleDockedTab,
+} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/stores.ts";
 import type { PinResource } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-domain.ts";
 import {
   createSidebarRightController,
+  type SidebarRightPlacement,
   type SidebarRightHost,
   type SidebarRightSurfaceStore,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/service.ts";
@@ -30,6 +39,7 @@ import {
   SidebarRightClient as SidebarRight,
   SidebarRightSurfaces,
 } from "@morlay/zephyr-ui/contract";
+import { Router, type RouterQueryZone } from "@morlay/zephyr-ui/contract";
 import { SidebarRightTabsHandle } from "@morlay/zephyr-ui/contract";
 
 /**
@@ -56,6 +66,54 @@ function isSessionKey(value: unknown): value is SessionKey {
 
 /** 一个 tab 的 id（同上）。 */
 type TabKey = Parameters<SidebarRightController["close"]>[0];
+
+/** 右栏旁路在 query 里的命名空间（`right.*`）。 */
+const RIGHT_QUERY_NAMESPACE = "right";
+
+/** 右栏进地址的四项（展开、呈现、打开的 tab、激活 tab）。 */
+const RIGHT_QUERY_KEYS = ["expanded", "mode", "tabs", "active"] as const;
+
+/**
+ * 一个会话布局里激活的那个 tab（active pane 的 `activeTabId`）。
+ * @param layout - dockkit 的布局状态。
+ * @returns 激活的 tab id，或 `undefined`。
+ */
+function activeTabOf(layout: LayoutState): string | undefined {
+  const node = layout.nodes[layout.activePaneId];
+  return node?.kind === "pane" ? node.activeTabId : undefined;
+}
+
+/**
+ * 一个 tab 在 URL 里的身份：**内容身份**（`contentId`，如 `sidebar://guide` / `session://<id>`），
+ * 不是 minted 的 `tab<N>`——`tab<N>` 是每次装配重新铸的序号，刷新与分享都认不回那一格。
+ *
+ * **写裸值**：`query.write` 里的 `URLSearchParams` 会编码一次，这里再 `encodeURIComponent` 就是双重编码
+ * （地址里变成 `sidebar%253A%252F%252Fguide`，读回来对不上）；读也裸读（`get` 已经解过一次）。
+ */
+
+/**
+ * `right.tabs` 的名单是否写坏了（孤立的 `%`，不是 `%XX` 那种合法百分号编码）：
+ * 地址被手改 / 来自旧链接时整条键当没有——不猜、不关已开的 tab、不抛。
+ * @param value - 地址里读到的 `right.tabs`。
+ * @returns 写法合法为 true。
+ */
+function validContentList(value: string): boolean {
+  return !/%($|[^0-9A-Fa-f])|%[0-9A-Fa-f]($|[^0-9A-Fa-f])/u.test(value);
+}
+
+/**
+ * 一个会话布局里激活的那一格的内容身份（进 `right.active`）。
+ * @param layout - dockkit 的布局状态。
+ * @returns 编码后的内容身份，或 `undefined`。
+ */
+function activeContentOf(layout: LayoutState): string | undefined {
+  const tabId = activeTabOf(layout);
+  const tab =
+    tabId === undefined
+      ? undefined
+      : Object.values(layout.tabs).find((candidate) => candidate.id === tabId);
+  return tab?.contentId;
+}
 
 /** 右栏自己的文案（容器与 guide 读；上游组件的文案在 `sidebarRight` 命名空间）。 */
 const DICTS = {
@@ -172,6 +230,24 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
   /** 每个会话的 adopt 撤销函数。 */
   private readonly releases = new Map<string, () => void>();
 
+  /** 每个会话 store 的订阅（把布局投影到地址的 `right.*`）。 */
+  private readonly projections = new Map<string, () => void>();
+
+  /** 路由行（可选：不装路由行时不写地址，右栏行为不变）。 */
+  private router: Router | undefined;
+
+  /** 路由行变化的订阅（`bindRouter` 建、`unbindRouter` 撤）。 */
+  private disposeRouter: (() => void) | undefined;
+
+  /** 正在把 store 的布局写进地址（这期间不把地址回灌给 store）。 */
+  private projecting = false;
+
+  /** 正在把地址的 `right.*` 应用给 store（这期间不把 store 写回地址）。 */
+  private applying = false;
+
+  /** 地址里的 `right.*` 已经消费过（首次建出会话 store 时以 URL 为准；之后切会话只投影）。 */
+  private urlApplied = false;
+
   /** 字典与菜单的撤销函数。 */
   private readonly disposers: (() => void)[] = [];
 
@@ -218,6 +294,196 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
     const adapter = this.scopes?.scopeOf(this.onScreenScope);
     const key = adapter?.current.getSnapshot().key;
     this.factory?.show(isSessionKey(key) ? key : undefined);
+    if (isSessionKey(key)) {
+      // 在屏会话出现（装配晚于路由行 / 切会话）：先把地址里点名的 `right.*` 应用给它（深链 / 刷新
+      // 恢复 tab），再把自己的布局投影回去。
+      this.applyUrlTo(key);
+      this.project(key);
+    }
+  }
+
+  /**
+   * 接上路由行（状态层接线，URL 为真源的右栏那一半）：地址变化时把 `right.*` 应用给在屏会话。
+   *
+   * 由**路由行**在它自己的 `onInit` 里调（`RouterDefault` 可选注入本行）：这一行不注入 `Router`——
+   * 那会让它依赖路由条目、把路由行排到页面座位之前（路由行的装配期校验就读不到 `main` 的条目）。
+   * 不装路由行时没人调它，地址不被写（行为不变）。
+   * @param router - 路由行的对外面。
+   */
+  bindRouter(router: Router): void {
+    // 可重复接：换一份（路由行重装）就把旧的那份退订掉，再订阅新的。
+    this.unbindRouter();
+    this.router = router;
+    this.disposeRouter = router.onChange(this.onUrlChange);
+    this.onUrlChange();
+  }
+
+  /** 松开路由行（退订它的变化；卸载与换绑都走它）。 */
+  unbindRouter(): void {
+    this.disposeRouter?.();
+    this.disposeRouter = undefined;
+    this.router = undefined;
+  }
+
+  /** 在屏会话的 owner 键（`onScreenScope` 的 adapter 当前绑定）。 */
+  private onScreenSessionId(): string | undefined {
+    const key = this.scopes?.scopeOf(this.onScreenScope)?.current.getSnapshot().key;
+    return isSessionKey(key) ? key : undefined;
+  }
+
+  /** 地址变了（或初始一次）：把 `right.*` 应用给在屏会话的 store（URL 优先）。 */
+  private readonly onUrlChange = (): void => {
+    const sessionId = this.onScreenSessionId();
+    if (sessionId === undefined || this.projecting || this.applying) return;
+    this.applyUrlTo(sessionId);
+  };
+
+  /**
+   * 把地址里的 `right.*` 应用给一个会话的 store：展开了没有、呈现模式、URL 点名了哪些 tab
+   * （持久化里有而 URL 里没有的关掉）、激活哪个 tab。URL 没带的项保持 store 的原值（持久化回填）。
+   * @param sessionId - 会话 id。
+   */
+  private applyUrlTo(sessionId: string): void {
+    const router = this.router;
+    const instance = this.surfaces.get(sessionId);
+    if (router === undefined || instance === undefined || this.applying) return;
+    if (!isSessionKey(sessionId)) return;
+    const zone = router.query(RIGHT_QUERY_NAMESPACE);
+    this.applying = true;
+    try {
+      const expanded = zone.read("expanded");
+      if (expanded !== undefined) instance.actions.setExpanded(sessionId, expanded === "1");
+      const mode = zone.read("mode");
+      if (mode === "push" || mode === "fullscreen") instance.actions.setMode(sessionId, mode);
+      // `right.tabs` / `right.active` 记的是**内容身份**（`contentId`，编码过），不是 minted 的 tab 序号。
+      const tabs = zone.read("tabs");
+      if (tabs !== undefined) {
+        // 地址可能被手改 / 来自旧链接：百分号写法不合法就整条键当没有（不猜、也不关任何 tab）。
+        const wanted = tabs === "" ? [] : validContentList(tabs) ? tabs.split(",") : undefined;
+        if (wanted === undefined) return;
+        // 地址点名了起始页（guide）就留着它；没点名时，自动播种的起始页给第一个恢复出来的 tab 让位
+        // （与对外打开同一条规则，见 `guideToYield`）。
+        const keepGuide = wanted.includes(pageAddress(GUIDE_KIND));
+        // URL 点名而 store 里没有的（刷新 / 深链时 store 是新布局，只有默认页）：按 tab 注册表认领
+        // （`candidates` 匹配 → `claim` 得 kind / title）后走 `openContent` 打开（与点击打开同一条路）；
+        // 不认识的 contentId 忽略（不开、不报错）。
+        for (const contentId of wanted) {
+          if (this.openTabsOf(sessionId).some((tab) => tab.contentId === contentId)) continue;
+          const [chosen] = this.tabs.face.candidates(contentId);
+          if (chosen === undefined) continue;
+          const claim = this.tabs.face.claim(contentId, chosen.kind);
+          const replace = keepGuide ? undefined : this.seededGuideOf(sessionId);
+          // `settled` 里不 `focusTab`：那一刻 tab 还没落进 pane（dockkit 会报「tab has no pane」）；
+          // 激活交给下面的 `right.active` 那一支（那时 tab 已在布局里）。
+          instance.actions.openContent(
+            sessionId,
+            {
+              kind: claim.kind,
+              contentId: claim.contentId,
+              title: claim.title,
+              ...(replace === undefined ? {} : { replaceTab: replace }),
+            },
+            () => {},
+          );
+        }
+        for (const tab of this.openTabsOf(sessionId)) {
+          if (!wanted.includes(tab.contentId)) instance.actions.closeTab(sessionId, tab.id);
+        }
+      }
+      const active = zone.read("active");
+      if (active !== undefined) {
+        const found = this.openTabsOf(sessionId).find((tab) => tab.contentId === active);
+        if (found !== undefined) instance.actions.focusTab(sessionId, found.id);
+      }
+    } finally {
+      this.applying = false;
+    }
+  }
+
+  /**
+   * 把 store 的布局投影到地址的 `right.*`（`replaceState`，不新增后退项）。
+   *
+   * 关掉最后一个 tab 时把该会话的 `right.*` 键清掉；切主路由时它们自然保留（`push` 保留 query）。
+   * @param sessionId - 会话 id。
+   */
+  private project(sessionId: string): void {
+    const router = this.router;
+    if (router === undefined || this.applying || this.projecting || !isSessionKey(sessionId))
+      return;
+    const instance = this.surfaces.get(sessionId);
+    // 这个会话还没建出 store（渲染期懒建）：不知道它的布局，地址不动（别把 URL 清空）。
+    if (instance === undefined) return;
+    const layout = instance.getSnapshot().bySession[sessionId]?.layout;
+    const zone: RouterQueryZone = router.query(RIGHT_QUERY_NAMESPACE);
+    const tabs = this.openTabsOf(sessionId);
+    this.projecting = true;
+    try {
+      // 这个会话还没有布局（没打开过右栏），或一个 tab 都没有：`right.*` 清掉。
+      if (layout === undefined || tabs.length === 0) {
+        for (const key of RIGHT_QUERY_KEYS) zone.write(key, undefined);
+        return;
+      }
+      zone.write("expanded", layout.expanded ? "1" : "0");
+      zone.write("mode", layout.mode);
+      zone.write("tabs", tabs.map((tab) => tab.contentId).join(","));
+      zone.write("active", activeContentOf(layout));
+    } finally {
+      this.projecting = false;
+    }
+  }
+
+  /**
+   * 这个会话里**自动播种的起始页**（guide）：它是 docked 面唯一的 tab 时返回它的 id，否则 `undefined`。
+   *
+   * 起始页不是用户点名要的内容，是列首次展开且空时 settle 播下的默认页（上游 `planSettle`）。
+   * 别的 tab 到来时它让位（被新内容按 `replaceTab` 换掉），所以「别的 tabs 在时起始页不显示」；
+   * 用户手动点 `+` 打开的 guide 走 {@link guideToYield} 的起始页豁免，与新内容并存。
+   * @param sessionId - 会话 id。
+   * @returns 该让位的 guide tab id（不是「唯一 docked tab」的 guide 不参与，`undefined`）。
+   */
+  private seededGuideOf(sessionId: string): TabKey | undefined {
+    const layout = this.surfaces.get(sessionId)?.getSnapshot().bySession[sessionId]?.layout;
+    if (layout === undefined) return undefined;
+    const guide = Object.values(layout.tabs).find(
+      (tab) => tab.kind === GUIDE_KIND && tab.contentId === pageAddress(GUIDE_KIND),
+    );
+    return guide !== undefined && soleDockedTab(layout, guide.id) ? guide.id : undefined;
+  }
+
+  /**
+   * 起始页让位判据：这一次对外打开要不要把自动播种的起始页换掉（新内容占它的格，起始页在同一 entry 关掉）。
+   *
+   * 不插手的情形：打开的就是起始页本身（`+` 手动打开 guide）；调用方已点名放置方式
+   * （`replaceTab` / `paneId` / `destination`）或要新分栏（`preferNewPane`）——那些是上游 tab 动作
+   * 与深链的显式意愿。
+   * @param isGuide - 这次打开的是不是起始页本身。
+   * @param placement - 调用方给的放置选项（有没有都行）。
+   * @returns 该让位的 guide tab id，或 `undefined`（不换）。
+   */
+  private guideToYield(
+    isGuide: boolean,
+    placement: (SidebarRightPlacement & { readonly destination?: unknown }) | undefined,
+  ): TabKey | undefined {
+    if (isGuide) return undefined;
+    if (
+      placement?.replaceTab !== undefined ||
+      placement?.paneId !== undefined ||
+      placement?.destination !== undefined ||
+      placement?.preferNewPane === true
+    )
+      return undefined;
+    const sessionId = this.core.mounted.getSnapshot();
+    if (sessionId === undefined) return undefined;
+    return this.seededGuideOf(sessionId);
+  }
+
+  /**
+   * 一个会话当前打开的 tab（dock 顺序）。
+   * @param sessionId - 会话 id（已收窄成上游 `SessionKey`）。
+   * @returns tab 记录。
+   */
+  private openTabsOf(sessionId: SessionKey): ReturnType<SidebarRightController["tabsIn"]> {
+    return this.core.tabsIn(sessionId);
   }
 
   /** 上游控制器（`onInit` 之前读到就是装配顺序错误）。 */
@@ -281,7 +547,20 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
   private attach(sessionId: string, instance: SidebarRightSurfaceStore): void {
     if (this.surfaces.has(sessionId)) return;
     this.surfaces.set(sessionId, instance);
+    // URL 优先：**先**按地址里的 `right.*` 定这个会话的布局，再 adopt / 订阅——上游 `adopt` 会立刻
+    // 动一次 store，那时若已订阅就会把持久化的布局投影回地址、盖掉 URL。
+    if (!this.urlApplied) {
+      this.urlApplied = true;
+      this.applyUrlTo(sessionId);
+    }
     this.releases.set(sessionId, this.adopt(sessionId, instance));
+    this.projections.set(
+      sessionId,
+      instance.subscribe(() => {
+        this.project(sessionId);
+      }),
+    );
+    this.project(sessionId);
   }
 
   /**
@@ -374,7 +653,12 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
   }
 
   readonly openResource: SidebarRight["openResource"] = (address, options) => {
-    this.core.openResource(address, options);
+    // 起始页让位：打开文件 / 资源时把自动播种的起始页换掉（`right.expanded` 之外的 tab 层规则，见 `guideToYield`）。
+    const replace = this.guideToYield(address === pageAddress(GUIDE_KIND), options);
+    this.core.openResource(
+      address,
+      replace === undefined ? options : { ...options, replaceTab: replace },
+    );
   };
 
   readonly openContent: SidebarRight["openContent"] = (kind, content, options) => {
@@ -382,7 +666,9 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
   };
 
   readonly openTab: SidebarRight["openTab"] = (kind, options) => {
-    this.core.openTab(kind, options);
+    // `+`（`openTab(GUIDE_KIND)`）打开起始页自己：豁免让位，其余 kind 照同一条规则让位。
+    const replace = this.guideToYield(kind === GUIDE_KIND, options);
+    this.core.openTab(kind, replace === undefined ? options : { ...options, replaceTab: replace });
   };
 
   readonly close: SidebarRight["close"] = (tabId) => {
@@ -525,6 +811,8 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
     this.adapterSubscription = undefined;
     this.factory?.show(undefined);
     for (const dispose of this.disposers.splice(0)) dispose();
+    for (const dispose of this.projections.values()) dispose();
+    this.projections.clear();
     for (const release of this.releases.values()) release();
     this.releases.clear();
     for (const sessionId of this.surfaces.keys()) {

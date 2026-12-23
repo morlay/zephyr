@@ -1,0 +1,88 @@
+/* 两档行按钮：`card`（卡片里的列表行）与 `panel`（右栏 / 面板的行按钮）。
+   取值照上游：卡片行照 `ui-session-panel` 的活动行（`ActivitySection.module.css` 的行容器 `.rowLine`
+   与可点的行主体 `.rowBody`），面板行照 `ui-sidebar` 的 `SidebarRoot.module.css` 的 `.panelRow`。
+   与本包的差异：上游把一行拆成「行容器 + 行主体按钮」，本包并成这一个行按钮（`.row` 取 `.rowBody`
+   那组布局声明），卡片行的内距与圆角按本包卡片容器给（`padding: 6px 8px`、`--dsw-radius-md`；上游
+   `.rowLine` 是 `4px 6px`、`--dsw-radius-sm`），`gap: 8px` 与上游一致。两份出处都在上游的 client 包里，
+   跨包样式不共享，框架层也不依赖业务包（红线「不认识域」），所以行本身落在本包；容器（卡片 / 面板）
+   的内距与业务变量仍归业务包。颜色与圆角只引 `--dsw-*` token。 */
+
+.row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card {
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-md);
+}
+
+/* 取值照上游 `panelRow`：`--dsh-sidebar-label-gap: 6px`、`--dsh-sidebar-row-padding: 12px` 减去
+   `--dsh-sidebar-paint-inset: 3px`（那三个变量在上游侧栏根上定义，本包没有，落成具体值）。 */
+.panel {
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border-inline: 3px solid transparent;
+  border-radius: var(--dsw-radius-md);
+  background-clip: padding-box;
+  color: var(--dsw-alias-label-primary);
+  line-height: 22px;
+}
+
+@media (hover: hover) {
+  .card:hover,
+  .panel:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 禁用的行仍可聚焦，只是不装作能按。 */
+.row[aria-disabled="true"] {
+  cursor: default;
+}
+
+.glyph {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+/* 面板行的行首图形跟着行文字的颜色（照上游 `panelGlyph` 的继承色），不带业务蓝。 */
+.panel .glyph {
+  color: inherit;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card .label {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}

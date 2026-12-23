@@ -13,8 +13,7 @@ import { clientModulesAlias, type NodeEnv } from "../federation/bundle.ts";
 import { dshClientPlugin } from "./vite-plugin.ts";
 import { packageRootOf } from "./resolve.ts";
 import { nodeStubEsmPathOf } from "./package-root.ts";
-import { addZephyrPrefix, attachUrlRewriting, stripZephyrPrefix } from "./hmr-path.ts";
-import { HMR_PATH } from "./hmr-path.ts";
+import { HMR_WS_PATH, ZEPHYR_BASE } from "./hmr-path.ts";
 
 /** vite 期望的 http server 类型（`server.hmr.server`）：HMR 的 WebSocket 挂在它的 `upgrade` 上。 */
 type HmrServer = NonNullable<
@@ -64,8 +63,6 @@ export interface ViteDevOptions {
   /** 页面与入口所在目录（`AppEnv.appBootDir`：应用自己的 `src/client`）。 */
   appRoot: string;
   base: string;
-  /** 页面响应的前置认证（host 的 `connection.authorizeIndex`，负责下发浏览器 cookie）。 */
-  authorizeIndex?: (req: IncomingMessage, res: ServerResponse) => boolean;
   /**
    * **当文件**的包名（glob，如 `@morlay/*`）：命中走 vite 逐文件（改它要 HMR）；其余一律 prebundle
    * （见 {@link ClientPluginOptions.devFiles}）。
@@ -120,12 +117,10 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
     // ——URL 空间只剩 `@` 前缀（`@/…`、`@client-modules/…`、`/@fs/…`、`/@id/…`、`/@vite/…`），不会有
     // 裸的 `/packages/…`、`/vendor/…` 混进来。页面与入口就是这个目录里的两个文件。
     root: appRoot,
-    // 先让 vite 用**它自己的 URL 空间**（`/@vite`、`/@id`、`/@fs` 都在根上）；对外那层 `/plugins/...`
-    // 等页面跑起来再作为映射加回来。
-    //
-    // **不要**把 base 改成 `/@/` 去"统一前缀"：vite 会给所有不以 base 开头的绝对 URL 再补一层，
-    // 联邦地址（`/_zephyr/@modules/…`）会变成 `/@/_zephyr/@modules/…`，两条链全断。
-    base: "/",
+    // **base 就是对外的那层前缀** `/_zephyr/`：vite 自己会把 root 内文件的相对引用、`/@fs`、`/@vite`、
+    // `/@id` 都写成带 base 的地址（浏览器只看得到一个前缀），入站也由 vite 的 base 中间件自己剥掉，
+    // 我们不再做文本级重写（那会把正则字面量里的 `/@vite` 也改掉）。
+    base: ZEPHYR_BASE,
     // 浏览器没有 `process`：客户端半常读 `process.env.NODE_ENV`（上游 client 打包也做同样的替换）。
     define: {
       "process.env.NODE_ENV": JSON.stringify(
@@ -184,7 +179,8 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
         : {
             ws: {
               server: options.httpServer,
-              path: HMR_PATH,
+              // 相对 `base` 的写法：vite 用 `path.posix.join(base, path)` 拼成 `/_zephyr/hmr`（与 upgrade 路由同值）。
+              path: HMR_WS_PATH,
               ...(pagePort === undefined ? {} : { clientPort: pagePort }),
             },
           }),
@@ -211,25 +207,13 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
   });
   current = server;
   ctx.logger.info("client-modules: vite dev server 就绪（root=%s）", repoRoot);
-  /** 页面入口（root=app-boot，所以就是 `/index.html`）。 */
-  const pageEntry = "/index.html";
   const serve = (req: IncomingMessage, res: ServerResponse): boolean => {
-    // 对外统一 `/_zephyr/@…`，交给 vite 之前 strip 回它自己的 URL 空间。
-    if (req.url !== undefined) req.url = stripZephyrPrefix(req.url);
-    if ((req.url ?? "").split("?")[0] === "/" || (req.url ?? "").split("?")[0] === "/index.html") {
-      // 页面由 vite 出（不是上游 `frontend-static`）：浏览器的认证 cookie 得在这里下发——
-      // 少了它，client 的 `/api/remote.mux` WebSocket 会被 `admitConnection` 拒掉（表现为无限重连）。
-      if (options.authorizeIndex !== undefined && !options.authorizeIndex(req, res)) return true;
-      req.url = pageEntry;
-    }
     // 到这里说明 host 那边的路由（`/plugins/*` 等）已经先处理过了：**其余全交给 vite**——
     // 它要服务的形态很多（虚拟模块 `/@id`、取文件 `/@fs`、预打包 `/node_modules/.vite/deps`、HMR 通道），
     // 白名单只会不断漏。
     // 单次请求出错不该把宿主带走：vite 的 middlewares 里任何未捕获异常都只记一条 500。
     try {
       // 访问日志的 home 是 `WebServer`（每个请求一行），这层不再自己打。
-      // 出站 body 的 URL 前缀重写（gzip 包装之内：我们写明文，压缩由外层负责）。
-      attachUrlRewriting(res);
       (current ?? server).middlewares(req, res, () => {
         // vite 没接住：留下线索（桌面形态经自定义协议进来，请求形态与 http 不同，这条日志能立刻定位）。
         trace("miss %s %s", req.method ?? "", req.url ?? "");
@@ -249,8 +233,7 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
     close: async () => {
       await (current ?? server).close();
     },
-    transformHtml: async (html: string) =>
-      addZephyrPrefix(await server.transformIndexHtml(`${base}/`, html)),
+    transformHtml: async (html: string) => await server.transformIndexHtml(`${base}/`, html),
     // 通道真挂着才算有 HMR：关掉开关与没有同源 http server 是同一件事（页面都不该注入客户端）。
     hmr: options.hmr !== false && options.httpServer !== undefined,
     // `ViteDevServer` 的 `restart()` 会换实例：用 getter 现取，不然拿到的是旧的那个。

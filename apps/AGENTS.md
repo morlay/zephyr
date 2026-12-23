@@ -31,9 +31,9 @@ rg -n '^class |@Injectable|implements ' apps -g '*.ts' | grep -v __tests__      
 ```
 
 3. **部署值的读点唯一**：`rg -n 'process\.env' apps -g '*.ts'` 必须零命中 —— 部署值只经启动器传进来的 `options`（`dataDir` / `defaultWorkingDirectory` …）写进 `AppEnv`，行自己 inject 它取值；装配面不读环境变量、也不逐行传路径。档位这类「装配选择」用 `provideXxx(configure(...))` 表达，不进 `AppEnv`。
-4. **清单：不撞名 + 两份都真的装得起来**：`pnpm exec vitest run apps/zephyr-custom`（`pnpm exec vitest list --filesOnly apps/zephyr-custom` 列出的就是这三个文件，少一个 = 那一半又没人装过）；判据分层与验证口径见[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)
+4. **清单：不撞名 + 两份都真的装得起来**：`pnpm exec vitest run apps/zephyr-custom`（`pnpm exec vitest list --filesOnly apps/zephyr-custom` 列出的都要跑——`vitest run` 的口径就是这个目录，别按文件数写死；少一个 = 那一半又没人装过）；判据分层与验证口径见[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)
 
-   - `assembly-duplicates.spec.ts`：只算名字（`provide` 严格：同名再注册直接抛），不 boot；
+   - `assembly-duplicates.spec.ts`：只算名字（`provide` 严格：同名再注册直接抛），不 boot；`__tests__/page-skeleton.spec.ts`：页面骨架的 `<base href="/">` 与入口 script 的相对 src（只读 `src/client/index.html`，不 boot）；
    - `client/__tests__/client-boot.spec.dom.ts` 与 `__tests__/host-boot.spec.ts`：`appClientProviders()` /
      `customProvidersOf()` 各 boot 两次 —— rows 全 started、能干净卸载（第二次能成 = 第一次真撤销了），
      宿主半用端口 `0` 与本次 tmpdir（`sandbox.toml` 落在 `dataDir` 下），卸载后端口真的关；

@@ -79,8 +79,8 @@ export { provideFrameworkHost } from "./framework.provide.ts";
 // unary 的 wire 结果形状从契约面取（`@morlay/zephyr-app/contract`）：它两端共用，不是宿主装配的面。
 
 export { Typert } from "@morlay/zephyr-app/contract";
-// **显式命名导出，不用 `export *`**：这份面还带着「待生成」的账（见契约文件的 `契约归属`），
-// 具名导出让「往它加一个导出」必须改这一行；面迁到生成物之后这一行随文件一起消失。
+// **显式命名导出，不用 `export *`**：这份面是本仓自造（见契约文件的 `契约归属`），
+// 具名导出让「往它加一个导出」必须改这一行。
 export {
   WebServer,
   type HttpHost,

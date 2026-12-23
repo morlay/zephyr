@@ -19,6 +19,15 @@ import {
   ReferenceSlot,
 } from "./input/index.ts";
 import { SessionLayout } from "./session-layout.ts";
+import {
+  ConversationPageSeat,
+  ConversationViewPageSeat,
+} from "./conversation/conversation-page.seat.tsx";
+import { ConversationSessionSeat } from "./conversation/conversation-session.seat.tsx";
+import { ConversationSessionHeaderSeat } from "./conversation/conversation-session-header.seat.tsx";
+import { ConversationShellStore } from "./conversation/conversation-shell.store.ts";
+import { SubagentActivities } from "./conversation/subagent-activities.ts";
+import { SubagentReadOnlySeat } from "./conversation/subagent-readonly.seat.tsx";
 import { ToolResultsEndpointClient } from "./tool-results.endpoint.client.ts";
 import { SessionStatusEndpointClient } from "./session-status.endpoint.client.ts";
 import { SessionStatusSlots } from "./session-status-slots.ts";
@@ -42,6 +51,16 @@ export const provideSessionSlots = provide([
   FileActionsSlots,
   OpenInAppSlots,
   ConversationSlots,
+  // 会话页的座位（影子 `main` 的 `conversation` 键）：只为挂 `@PageRoute("/conversations/{id}")` 与 `scope`。
+  ConversationPageSeat,
+  // 会话子视图页的座位（`conversation-view` 键，`/conversations/{id}/{view}`，`strict` 校验 `view`）。
+  ConversationViewPageSeat,
+  // 会话壳的 store 与视图清单源（`conversation.session` 与 `conversation.session.header` 两格共用）。
+  ConversationShellStore,
+  // 会话体（视图区）的座位（影子 `conversation.session`）：视图 id 取地址 / store，`conversation.view` 按 `only` 渲染。
+  ConversationSessionSeat,
+  // 会话头部的座位（影子 `conversation.session.header`）：四个各域位置 + 视图 tab 行走 `Router.push`。
+  ConversationSessionHeaderSeat,
   ToolSlots,
   AttachmentSlots,
   ChatSlots,
@@ -49,7 +68,11 @@ export const provideSessionSlots = provide([
   // 上面那两行声明，所以排在 `ConversationSlots` / `ChatSlots` 之后。
   MessageQuotesSlot,
   SecretMaskSlot,
+  // 子代理：字典行、会话面板的活动行（`sessionPanelActivities` 的 `subagents` 一节）与只读 composer 座位。
+  // 活动行要排在 `SessionPanelSlots` 之后（`provideConversationUi()` 里 `provideSessionShellSlots()` 在本清单之前）。
   SubagentSlots,
+  SubagentActivities,
+  SubagentReadOnlySeat,
   // `toolResults` 组的客户端形态：上游 `ui-trajectory` 按 cordis 服务名读这一面，
   // 排在 `TrajectorySlot`（装的就是那一行）之前。
   ToolResultsEndpointClient,

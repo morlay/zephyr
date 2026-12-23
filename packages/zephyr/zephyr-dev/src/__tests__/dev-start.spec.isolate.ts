@@ -45,10 +45,10 @@ describe("startDev", () => {
 
     const page = await fetch(session.url);
     expect(page.status).toBe(200);
-    // 页面骨架来自夹具应用（`index.html`），入口 script 已被改写成 vite 的 `/@fs/<绝对路径>`。
+    // 页面骨架来自夹具应用（`index.html`），入口 script 已被改写成绝对地址 `/_zephyr/@fs/<bootDir>/<entry>`。
     const html = await page.text();
     expect(html).toContain("<title>dev fixture</title>");
-    expect(html).toContain("/@fs/");
+    expect(html).toContain("/_zephyr/@fs/");
 
     // close 之后端口释放：**同一个地址**再连必须失败（`fetch` 抛 ECONNREFUSED）。
     // 地址先存下来：`session` 之后会被清掉，用它的 `url` 就变成「fetch 一个空串」——那是另一种失败，
@@ -102,10 +102,10 @@ describe("startDev", () => {
       await writeFile(join(root, "package.json"), '{"name":"other-root","type":"module"}', "utf8");
       await writeFile(
         join(root, "src", "client", "index.html"),
-        '<!doctype html><html><head><title>other root</title></head><body><script type="module" src="./index.ts"></script></body></html>',
+        '<!doctype html><html><head><title>other root</title></head><body><script type="module" src="./app-boot.ts"></script></body></html>',
         "utf8",
       );
-      await writeFile(join(root, "src", "client", "index.ts"), "export {};", "utf8");
+      await writeFile(join(root, "src", "client", "app-boot.ts"), "export {};", "utf8");
 
       const fixture = await mountDev({ profileDir: root });
       const session = await startDev({ app: fixture.app });
@@ -197,7 +197,7 @@ async function moduleEnvOf(session: DevSession): Promise<string> {
  */
 async function entryCodeOf(session: DevSession): Promise<string> {
   const html = await (await fetch(session.url)).text();
-  // 页面里除了入口还有 vite 的 `/@vite/client`：按「指向 /@fs/ 源文件」挑入口那一条。
+  // 页面里除了入口还有 vite 的 `/_zephyr/@vite/client`：按「指向 `/_zephyr/@fs/` 源文件」挑入口那一条。
   const src = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gu)]
     .map((match) => match[1])
     .find((value) => value?.includes("/@fs/") === true);

@@ -28,6 +28,7 @@ import {
   type InjectFace,
   type LocaleDictionaryClass,
   type LocaleSeat,
+  type SlotSpec,
   type OwnerOfSlot,
   type RegisterOptions,
   type RenderOpts,
@@ -36,6 +37,8 @@ import {
   type SlotComponent,
   type SlotDeclared,
   type SlotEntry,
+  type SeatLoaderRegistration,
+  type PageRouteRegistration,
   type SlotFactoryClassLike,
   type SlotPositionFace,
 } from "@morlay/zephyr-ui/contract";
@@ -81,6 +84,12 @@ function entryOf(stored: StoredEntry, winners: ReadonlySet<StoredEntry>): SlotEn
 export class SlotRegistrarDefault extends SlotRegistrar {
   private readonly slots: SlotsRuntimeFace = inject(Slots);
 
+  /** 按需加载的登记：位置键 → 那个位置上带 loader 的座位（装配行生命周期，卸载即清）。 */
+  private readonly seatLoaders = new Map<string, Set<SeatLoaderRegistration>>();
+
+  /** 页面路由的登记（`@PageRoute` 的地址模式 + `slots` 关联 + `main` 条目键），按装配序。 */
+  private readonly pageRoutes: PageRouteRegistration[] = [];
+
   override register<
     P extends SlotClassLike,
     I extends object = object,
@@ -100,21 +109,35 @@ export class SlotRegistrarDefault extends SlotRegistrar {
     options?: RegisterOptions<I, St, D, A>,
   ): () => void {
     const key = slotKeyOf(target);
-    const children = childrenSpecOf(target);
+    // 位置类元数据的 children + 注册项自己给的 children（座位 `seatChildren()` 交的那份）：合并。
+    const baseChildren = childrenSpecOf(target);
+    const children =
+      options?.children === undefined ? baseChildren : { ...baseChildren, ...options.children };
     const childKeys = Object.keys(children);
     const entry = options?.entry;
     // 位置由父注册项的 children 声明（可能晚于本行）：等声明出现再注册，父条目撤掉时随它撤。
-    // **children 只由第一个声明者声明**，判据要放在回调里（执行时才算）：两个座位在父声明出现前
-    // 都同步算出「还没声明」的话，回调里都会带 children → 上游抛 already declared。
     return this.slots.inject(key, () => {
-      const declaresChildren =
-        childKeys.length > 0 &&
-        childKeys.every((childKey) => this.slots.spec(childKey) === undefined);
-      return registerAtRuntime(
+      // 已声明的子位置不能在上游 `register` 的 `children` 里重声明（上游抛 already declared）；
+      // 但渲染器只在 `entry.children !== undefined` 时给 `kit.renderSlot` / `renderSlotChain`——
+      // 影子覆盖（子位置已由上游那一条声明）也要拿到渲染入口，否则座位里 `renderSlot is not a function`。
+      // 所以：注册时只带「还没声明的」子位置（那份由本条目声明），注册成功后把「已声明的」补进这条
+      // entry 的 `children`（授权面，不重声明）。判据放在回调里（执行时才算）：两个座位在父声明出现前
+      // 都同步算出「还没声明」会撞 already declared。
+      const pending: Record<string, SlotSpec> = {};
+      const granted: Record<string, SlotSpec> = {};
+      for (const childKey of childKeys) {
+        const spec = children[childKey];
+        if (spec === undefined) continue;
+        if (this.slots.spec(childKey) === undefined) pending[childKey] = spec;
+        else granted[childKey] = spec;
+      }
+      // 注册前的那一份：注册后用差集定位「刚注册的那条」（同基类的座位组件相同，按组件找会认错）。
+      const before = new Set(this.slots.entries(key));
+      const dispose = registerAtRuntime(
         this.slots,
         {
           name: key,
-          ...(declaresChildren ? { children } : {}),
+          ...(childKeys.length === 0 ? {} : { children: pending }),
           ...(entry?.entry === undefined ? {} : { key: entry.entry }),
           ...(entry?.id === undefined ? {} : { id: entry.id }),
           ...(entry?.order === undefined ? {} : { order: entry.order }),
@@ -129,6 +152,18 @@ export class SlotRegistrarDefault extends SlotRegistrar {
         },
         component,
       );
+      if (Object.keys(granted).length > 0) {
+        // 刚注册的那一条：同一个组件引用（同位置里组件相同的只有它）。
+        const stored = this.slots.entries(key).find((item) => !before.has(item));
+        const existing = stored?.children;
+        if (stored !== undefined)
+          Reflect.set(
+            stored,
+            "children",
+            existing === undefined ? granted : { ...existing, ...granted },
+          );
+      }
+      return dispose;
     });
   }
 
@@ -159,6 +194,36 @@ export class SlotRegistrarDefault extends SlotRegistrar {
 
   override provideRoot(contribution: RootStandardSourceContribution): () => void {
     return this.slots.provideRoot(contribution);
+  }
+
+  override registerSeatLoader(registration: SeatLoaderRegistration): () => void {
+    const set = this.seatLoaders.get(registration.positionKey) ?? new Set<SeatLoaderRegistration>();
+    set.add(registration);
+    this.seatLoaders.set(registration.positionKey, set);
+    return () => {
+      set.delete(registration);
+    };
+  }
+
+  override seatLoadersOf(positionKey: string): readonly SeatLoaderRegistration[] {
+    return [...(this.seatLoaders.get(positionKey) ?? [])];
+  }
+
+  override registerPageRoute(registration: PageRouteRegistration): () => void {
+    const clash = this.pageRoutes.find((existing) => existing.path === registration.path);
+    if (clash !== undefined)
+      throw new Error(
+        `[router] 同一个 path 只能有一条 @PageRoute（"${registration.path}"：${clash.key} 与 ${registration.key}）`,
+      );
+    this.pageRoutes.push(registration);
+    return () => {
+      const index = this.pageRoutes.indexOf(registration);
+      if (index >= 0) this.pageRoutes.splice(index, 1);
+    };
+  }
+
+  override pageRoutesOf(): readonly PageRouteRegistration[] {
+    return [...this.pageRoutes];
   }
 
   override positionOf<P extends SlotClassLike>(position: P): SlotPositionFace<P> {

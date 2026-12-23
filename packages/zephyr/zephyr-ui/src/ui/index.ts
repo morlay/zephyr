@@ -3,6 +3,19 @@
 //
 // 服务的实现在本目录，不逐个出出口。
 export { provideUi } from "./provide.ts";
+// 路由行是装配选择性的机制行：不在 `provideUi()` 的清单里，装配面显式装（排在页面座位之后）。
+export { provideRouter } from "./router.provide.ts";
+export { RouterDefault } from "./router/router.service.ts";
+// 设置页（`/settings/{section}`）：页面座位、分节视图工厂行与分节读口（侧栏入口与路由行共用）。
+export { SettingsPageSeat } from "./settings/page.tsx";
+export { SettingsSectionViewRow } from "./settings/section-view.row.tsx";
+export {
+  SETTINGS_SECTION_KEY,
+  SETTINGS_SECTION_VIEW_KEY,
+  defaultSettingsSection,
+  settingsSectionsOf,
+  type SettingsSectionRow,
+} from "./settings/defaults.ts";
 
 // 「位置名只有运行期才知道」的注册口：`register` 是按 key 推断 props 的类型面（key 必须写死），装配器与
 // 装饰器那条路走的是上游的**擦除面**。适配与形状校验在 `slot-registration.ts` 里做一次。

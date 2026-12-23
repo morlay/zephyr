@@ -1,90 +1,126 @@
-// 上游实验包 sidechat 的浏览器半：composer 的 `/side` 命令 + 右栏「旁支会话」页签。
+// 旁支会话（`/side`）的浏览器半：**本仓重写行**（不再 `fromCordis` 上游整行、不再深引上游组件）。
 //
-// 它把当前会话在**最近一个完成的 Turn** 处 fork 成子会话（子会话头记 `origin: 'side'`，左侧会话列表不列它），
-// 并在右栏为子会话开一个页签。一次 `apply` 注册四件事：`commandUi` 的 `/side`、`resources` 的
-// `dsh-resource://sidechat/session/<id>` 资源、`sidebarRightTabs` 的 kind `sidechat`，以及
-// `sidebar.right.pane.tab` / `sidebar.right.pane.tab.title` 两个座位 —— 正文里的子会话由
-// `sidechat.conversation` 子槽渲染（宿主是上游 `ui-conversation` 的 `conversation.content`）。
-//
-// 上游服务名按名字交进 `mount` 的 deps（与本目录 `shell/sidebar-document-preview-slots.ts` 同一写法）：
-// 依赖边由 deps 给，不靠清单位置。但仍有**一条行序约束**，两边都是「注册表由别人建」：
-// `sidebarRightTabs` 由 `provideSessionShellSlots()` 的右栏行发布，`commandUi` 由
-// `provideSessionInputSlots()` 的 `CommandUiSlot` 发布 —— 所以本行排在两者之后。
-import * as SidechatPlugin from "@deepseek-ai/dsh-client-ui-sidechat/client";
-import { inject, Injectable, provide, type Context, type ProviderList } from "@morlay/zephyr";
-import { fromCordis } from "@morlay/zephyr/compat";
-import { ResourcesClient } from "@morlay/zephyr-app/ui";
+// 这一行只做两件事（组件与通知在三座位，见 `sidechat/sidechat.view.tsx`；控制面在 `sidechat/sidechat.control.ts`）：
+// 注册 `sidechat` 字典的数据（八语言），以及 `/side` 命令与 `sidechat.new` 快捷键（照上游调用面）。
+// 侧边会话的右栏页签归 `session://<id>`（`conversation/session-side-tab.tsx` 的 provider 与 `kind=session` tab）；
+// 归档、改名、guide、活动分节与三条右键菜单都不在本仓。
+import { IconQueueOutlineRegular } from "@deepseek-ai/dsh-client-ui-primitives/client";
+import {
+  inject,
+  Injectable,
+  provide,
+  type OnDispose,
+  type OnInit,
+  type ProviderList,
+} from "@morlay/zephyr";
 import { CommandUiClient } from "@morlay/dsh-command/contract";
-import type { ConversationClient } from "@morlay/dsh-conversation/contract";
-import { SessionController, UiWorkspaceClient } from "@morlay/dsh-conversation/contract";
-import { WorkspacesClient } from "@morlay/dsh-workspace/contract";
-import { UiConversation } from "./conversation/conversation.token.ts";
-import { conversationControllerOf } from "./conversation/conversation.controller.ts";
-import { Locale, SidebarRight, SidebarRightTabs, Slots } from "@morlay/zephyr-ui/contract";
+import {
+  dictionaryTranslateOf,
+  LocaleRegistrar,
+  ShortcutCommandIdOf,
+  ShortcutsClient,
+  SidebarRight,
+} from "@morlay/zephyr-ui/contract";
+import { SidechatEndpointClient } from "./sidechat.endpoint.client.ts";
+import { SidechatControl } from "./sidechat/sidechat.control.ts";
+import {
+  SIDECHAT_LOCALES,
+  SidechatDictionary,
+  type SidechatKey,
+} from "./sidechat/sidechat.locales.ts";
+import {
+  SidechatInsertSeat,
+  SidechatNoticeSeat,
+  SidechatSelectionSeat,
+} from "./sidechat/sidechat.view.tsx";
 
-/** sidechat 的浏览器半行。 */
+/** 旁支会话的快捷键命令 id（与上游 `ui-sidechat` 同一个字符串 `sidechat.new`）。 */
+const SIDECHAT_SHORTCUT = ShortcutCommandIdOf("sidechat.new");
+
+/** 旁支会话的行：字典数据、`/side` 命令与 `sidechat.new` 快捷键。 */
 @Injectable()
-export class SidechatSlots extends fromCordis(SidechatPlugin) {
-  private readonly slots = inject(Slots);
+export class SidechatSlots implements OnInit, OnDispose {
+  private readonly localeRegistrar: LocaleRegistrar = inject(LocaleRegistrar);
 
-  private readonly locale = inject(Locale);
+  private readonly commandUi: CommandUiClient = inject(CommandUiClient);
 
-  private readonly resources = inject(ResourcesClient);
+  private readonly shortcuts: ShortcutsClient = inject(ShortcutsClient);
 
-  private readonly sidebarRight = inject(SidebarRight);
+  private readonly sidebarRight: SidebarRight = inject(SidebarRight);
 
-  private readonly sidebarRightTabs = inject(SidebarRightTabs);
+  private readonly control: SidechatControl = inject(SidechatControl);
 
-  private readonly sessions = inject(SessionController);
+  /** 字典令牌（`.t` 读经 `LocaleRegistrar` 注册的那份数据）。 */
+  private readonly dictionary: SidechatDictionary = inject(SidechatDictionary);
 
-  private readonly commandUi = inject(CommandUiClient);
+  private readonly disposers: (() => void)[] = [];
 
-  /**
-   * 会话绑定面：上游那一行用它把子会话的「继承历史折叠」打开/收起（`sidechat` 资源打开时）。
-   * 与同目录其它行一样按令牌注入（它由会话界面那一行发布，名字 `uiConversation`）。
-   */
-  private readonly uiConversation = inject(UiConversation);
+  /** 装配期：注册字典数据、`/side` 命令与快捷键（三件都随行撤销）。 */
+  onInit(): void {
+    this.disposers.push(this.localeRegistrar.register(SidechatDictionary, SIDECHAT_LOCALES));
+    const t = (key: SidechatKey): string => this.dictionary.t(key);
+    this.disposers.push(
+      this.commandUi.register({
+        name: "side",
+        label: () => t("command"),
+        description: () => t("command.description"),
+        icon: IconQueueOutlineRegular,
+        available: () => true,
+        ui: {
+          kind: "action",
+          run: (session) => {
+            void this.control.fork(session.sessionId);
+          },
+        },
+      }),
+    );
+    const defaultShortcut = { code: "KeyS", modifiers: ["primary", "alt"] } as const;
+    this.disposers.push(
+      this.shortcuts.register({
+        id: SIDECHAT_SHORTCUT,
+        label: () => t("title"),
+        aliases: ["side conversation", "sidechat", "side"],
+        regions: ["page", "editable", "terminal"],
+        modals: [],
+        defaults: {
+          "desktop:macos": defaultShortcut,
+          "desktop:windows": defaultShortcut,
+          "desktop:linux": defaultShortcut,
+          "web:macos": defaultShortcut,
+          "web:windows": defaultShortcut,
+        },
+        resolve: ({ target: element }) => {
+          const target = this.sidebarRight.commandTarget(element);
+          if (target === undefined) return { status: "blocked", reason: t("shortcut.noSession") };
+          return {
+            status: "handled",
+            run: () => {
+              this.control.forkFromTarget(target);
+            },
+          };
+        },
+      }),
+    );
+  }
 
-  /** 工作区列表面（旁支会话要判子会话是否已归档，归档/未归档也走它）：上游按 ctx.workspaces 读。 */
-  private readonly workspaces = inject(WorkspacesClient);
-
-  /** 工作区界面面（打开父会话、未归档子会话）：上游按 ctx.uiWorkspace 读。 */
-  private readonly uiWorkspace = inject(UiWorkspaceClient);
-
-  /**
-   * 装上游 `apply`。
-   *
-   * `conversation`（输入区面：搬草稿、取消、翻旧）**按名字取，不是令牌依赖**：那个名字归上游
-   * `ConversationController`（会话主视图行自行注册），本仓再立一条同名契约行会把名字占掉、把控制器挤掉
-   * （见 `conversation/conversation.controller.ts`）。顺序由 `inject(UiConversation)` 保证——那是发布它的那一行。
-   *
-   * 这一项走 `mount` 的第三参逃生口：它**运行期才拿得到**（从行 ctx 按名字取控制器），而依赖表在类声明处
-   * 求值、读不到 ctx——表里能表达的令牌一律进表。
-   * @param ctx - 行 ctx。
-   */
-  override async onInit(ctx: Context): Promise<void> {
-    const conversation: ConversationClient = conversationControllerOf(ctx);
-    await this.mount(ctx, undefined, {
-      slots: this.slots,
-      locale: this.locale,
-      resources: this.resources,
-      sidebarRight: this.sidebarRight,
-      sidebarRightTabs: this.sidebarRightTabs,
-      sessions: this.sessions,
-      commandUi: this.commandUi,
-      // 字面键：上游按 `ctx.uiConversation` 读它。
-      uiConversation: this.uiConversation,
-      workspaces: this.workspaces,
-      uiWorkspace: this.uiWorkspace,
-      conversation,
-    });
+  /** 卸载：撤掉三件注册。 */
+  onDispose(): void {
+    for (const off of this.disposers.splice(0)) off();
   }
 }
 
 /**
- * 旁支会话（`/side`）的行。
+ * 旁支会话（`/side`）的行与三个座位。
  * @returns provider 清单。
  */
 export function provideSidechatUi(): ProviderList {
-  return provide([SidechatSlots])();
+  return provide([
+    SidechatEndpointClient,
+    { provide: SidechatDictionary, useFactory: dictionaryTranslateOf(SidechatDictionary) },
+    SidechatControl,
+    SidechatSlots,
+    SidechatNoticeSeat,
+    SidechatInsertSeat,
+    SidechatSelectionSeat,
+  ])();
 }

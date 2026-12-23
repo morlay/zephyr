@@ -15,17 +15,20 @@ import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideJobUi } from "@morlay/dsh-job/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
-import { SidebarRightDefault } from "@morlay/zephyr-ui/ui";
+import { provideRouter, SidebarRightDefault } from "@morlay/zephyr-ui/ui";
 
 /**
  * 应用侧 client 清单：框架链 + 各域前端入口。
  *
  * 顺序**不是**手写的硬约束：`bootstrapApplication` 按 `inject` 声明做拓扑排序（`bootstrap.ts` 的
  * `orderByDependencies`），提供者一定排在消费者之前；清单里的位置只是**同层基准**（排序保持原序），
- * 写出来是为了读得懂。跨包的两条边也由排序保证：
+ * 写出来是为了读得懂。跨包的几条边也由排序保证：
  * - `provideUi()` 里的主题 / 布局要 `configForms`，`provideConversationUi()` 里的设置入口行给；
  * - `provideConversationUi()` 的侧栏要 `uiWorkspace`（`provideWorkspaceUi()`），输入区的 `CommandUiSlot`
  *   要 `remote.commands`（`provideCommandUi()`）。
+ * - 路由行（本节末尾的 `provideRouter()`）的装配期校验要 `main` 的页面座位已注册：它的 `onInit` 从座位的
+ *   `@PageRoute` 登记表建地址表并对照 `main` 的条目，而 `Router` 的消费方（会话界面里的设置入口行）会把
+ *   路由行提前——所以 `provideBetterSessionUi()`（装对话管理页那两个页面座位）写在会话界面之前。
  * @param features - 叠加在 framework 链上的清单变换（把连接指向别的宿主时用；应用本身不传）。
  * @returns provider 清单。
  */
@@ -45,6 +48,14 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // 输入区要 `remote.commands`（`CommandUiSlot` 注入它）。装配顺序不靠位置，靠那两条 `inject` 边。
     ...provideWorkspaceUi(),
     ...provideCommandUi(),
+
+    // 会话扩展的浏览器半（编辑 / 重试两个消息动作 + 对话管理页等页面座位）：
+    // 它注入 `SessionController`（`provideConversationUi()` 给），所以**依赖上**本来就排在会话界面之后；
+    // 写在会话界面**前面**是为了路由行的装配期校验：地址声明在各域座位的
+    // `@PageRoute(path, { slots?, scope? })` 上，路由行（见本节末尾）`onInit` 从登记表建地址表并对照
+    // `main` 的条目；它会被 `Router` 的消费方（会话界面里的设置入口行）提前——这条清单位置让它的 `onInit`
+    // 落在对话管理页的页面座位注册之后，否则校验读不到那个座位占的 `main` 条目、装配期就起不来。
+    ...provideBetterSessionUi(),
 
     // 对话域的**浏览器半整装入口**：会话目录数据面、壳（`uiSession`）、未读标记、侧栏与主视图、输入区、
     // 旁支会话、交付物卡片、设置入口行与页面位置、权限面与批准 / 用户提问两个位置——行与行的先后在它内部。
@@ -69,13 +80,20 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // 唯一后果是本行的设置表单无处可去，其余全在。
     ...provideTimelineUi(),
 
-    // 我们的会话扩展：模式 chip（composer 工具行左侧）+ 右栏模式面板；消息动作（编辑 / 重试）
-    // + 对话管理页（`main` 的 conversations 键 + 侧栏面板列）。都注册在官方行已声明的位置上。
+    // 会话模式的浏览器半：模式 chip（输入区工具行左侧）+ 右栏模式面板。都注册在官方行已声明的位置上。
     ...provideSessionModeUi(),
-    ...provideBetterSessionUi(),
     // Agent Teams 的浏览器半：模型选择那一行的「团队模式」开关（`conversation.input.model.options`）
     // + 团队消息卡（`conversation.chat.commandview` 的 `team`）+ 关闭确认（`shell.overlay`）。
     // 宿主半 `provideAgentTeam()` 已在 `zephyr.provide.ts` 里；两者缺一，模型选择里就看不到那个开关。
     ...provideAgentTeamUi(),
+
+    // 页面路由行（装配选择性的机制行，`provideUi()` 不含）：**装配面不写地址表**——每条地址声明在
+    // 各域页面座位类的 `@PageRoute(path, { slots?, scope? })` 上，座位的 `onInit` 装配期把它登记到
+    // `SlotRegistrar`，这一行的 `onInit` 从登记表建地址表并校验 `main` 的条目。带参数段且声明 `scope`
+    // 的路由，这一行会把第一个参数段的值投射给该作用域的 opener（路由行因此不认任何 `main` 键）。
+    // 所以它要**排在页面座位之后**
+    // （`SettingsPageSeat` 由 `provideConversationUi()` 装、对话管理页的两个页面座位由
+    // `provideBetterSessionUi()` 装）。不装这一行时上游行为不变：地址恒为 `/`，面板与会话选择照旧。
+    ...provideRouter(),
   ];
 }

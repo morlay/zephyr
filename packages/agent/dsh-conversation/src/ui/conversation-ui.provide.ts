@@ -1,4 +1,4 @@
-import { type ProviderList } from "@morlay/zephyr";
+import { type ProviderFeature, type ProviderList } from "@morlay/zephyr";
 import { LlmEndpointClient, SubagentsEndpointClient } from "@morlay/dsh-agent/ui";
 import { AgentScopesDefault } from "./agent-scopes.service.ts";
 import { provideApproval } from "./approval.provide.ts";
@@ -11,11 +11,13 @@ import {
   provideSessionSlots,
   provideSessionStatusUi,
 } from "./session-ui.provide.ts";
+import { SessionOpenerDefault } from "./session-opener.service.ts";
 import { provideSessions } from "./sessions.provide.ts";
 import { provideSettingHost, provideSettingUi } from "./setting-ui.provide.ts";
 import { provideSessionShellSlots } from "./shell/index.ts";
 import { provideSidechatUi } from "./sidechat.provide.ts";
 import { CommandPaletteSeat } from "./conversation/command-palette.seat.tsx";
+import { SessionSideTab, SessionSideTabBodySeat } from "./conversation/session-side-tab.tsx";
 
 /**
  * 对话域的**浏览器半**：一个入口装完本包的界面面（装配面只写 `[...provideConversationUi()]`）。
@@ -29,14 +31,18 @@ import { CommandPaletteSeat } from "./conversation/command-palette.seat.tsx";
  * 5. 旁支会话（`/side`）：往 `commandUi` 与 `sidebarRightTabs` 两张**别人建的注册表**里注册，所以排在 4 之后；
  * 6. 交付物卡片 + 右栏「交付物」页签；
  * 7. 设置入口行（`configForms` / `settingsSchema` 的真实现）与页面位置（通用页 / 模型页 / 模型选择器）；
- * 8. 权限面、批准弹层、用户提问与批准两个位置；
+ *    设置面的**两形态**（zephyr 页面壳形态 / 上游 `ui-settings-general` 形态）由调用方传 feature 切：
+ *    不装路由行的装配写 `provideConversationUi(upstreamSettingsShell)`，装路由行的写 `provideConversationUi()`；
+ * 8. 会话作用域的 opener 行（装配期注册进 `ScopeOpeners` 的 `session` 那条；前置 `uiWorkspace` 由调用方的那一行给）；
+ * 9. 权限面、批准弹层、用户提问与批准两个位置；
  *
  * **跨包的先后不在这一层**：`provideWorkspaceUi()`（侧栏要 `uiWorkspace`）与 `provideCommandUi()`（输入区要
  * `remote.commands`）排在调用方之前即可——那两条边是 `inject` 声明，拓扑排序另有保证。
  *
+ * @param features - 设置面的形态 feature（`upstreamSettingsShell` 切回上游形态；省略即 zephyr 页面壳形态）。
  * @returns provider 清单。
  */
-export function provideConversationUi(): ProviderList {
+export function provideConversationUi(...features: ProviderFeature[]): ProviderList {
   return [
     // 转发请求（审批、用户提问）到浏览器只剩 `agentId`：这张表把它解析回会话作用域，
     // 否则 listener 认不出会话、直接 `next()`——界面上是一张卡都不弹。
@@ -49,6 +55,8 @@ export function provideConversationUi(): ProviderList {
     ...provideSessions(),
     ...provideSessionShell(),
     ...provideSessionStatusUi(),
+    // 路由行把地址里的会话参数落到「当前会话」的那一缝（不装路由行时没有调用方）。
+    SessionOpenerDefault,
     ...provideSessionShellSlots(),
     ...provideSessionSlots(),
     ...provideSessionInputSlots(),
@@ -59,8 +67,12 @@ export function provideConversationUi(): ProviderList {
     CommandPaletteSeat,
     ...provideSidechatUi(),
     ...provideDeliverablesUi(),
+    // 右栏会话 tab（`session://<id>`）：资源 provider + `kind=session` 的 tab 定义 + body 座位。
+    SessionSideTab,
+    SessionSideTabBodySeat,
     ...provideSettingHost(),
-    ...provideSettingUi(),
+    // 形态 feature 原样交给设置面那一段（两形态的切换口在 `provideSettingUi`）。
+    ...provideSettingUi(...features),
     ...providePermissionUi(),
     ...provideApproval(),
     ...provideUserQuestionsSlots(),

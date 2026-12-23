@@ -11,6 +11,7 @@ import type { Plugin, ViteDevServer } from "vite";
 import { globToRegExp, isDevFile } from "../rows/dev-files.ts";
 import { CLIENT_MODULES_PREFIX } from "../federation/bundle.ts";
 import { clientHalfOf, packageNameOf, packageRootOf } from "./resolve.ts";
+import { stripZephyrBase } from "./hmr-path.ts";
 
 export interface ClientPluginOptions {
   /**
@@ -84,7 +85,8 @@ export function dshClientPlugin(options: ClientPluginOptions): Plugin {
       // 缓存），vite 只把它当**外部**留着。`external: "absolute"` 而不是 `true`：这是以 `/` 开头的地址，
       // vite 的预转换会把它当仓库文件去加载（日志里一串 `Failed to load url /_zephyr/@modules/…` 就是它）。
       if (source.startsWith(`${CLIENT_MODULES_PREFIX}/`))
-        return { id: source, external: "absolute" };
+        // 去掉对外前缀再交出去：vite 会用 `base`（`/_zephyr/`）把它拼回来。
+        return { id: stripZephyrBase(source), external: "absolute" };
       // `@/…` = **仓库内的本地文件**（页面与源码都用它引用仓库里别处的文件）：交给 alias，绝不外置。
       if (source.startsWith("@/")) return null;
       // 虚拟模块（\0 前缀）返回内部 id：`return null` 会被 vite 当外部地址，`load` 就轮不到。
@@ -130,7 +132,8 @@ export function dshClientPlugin(options: ClientPluginOptions): Plugin {
       // 实例，hook 分发立刻报 `Invalid hook call`。
       if (options.depsUrl !== undefined) {
         const url = await options.depsUrl(source, importer);
-        if (url !== undefined) return { id: url, external: true };
+        // 同上：地址带前缀，先剥掉、由 vite 按 `base` 拼回来（否则会叠成 `/_zephyr/_zephyr/@modules/…`）。
+        if (url !== undefined) return { id: stripZephyrBase(url), external: true };
       }
       // prebundle 也答不上来（解析不到包）：交回 vite 自己按 `exports` 解析。
       return null;

@@ -25,6 +25,7 @@
     ".": "./src/index.ts",
     "./contract": "./src/contract/index.ts",
     "./ui": "./src/ui/index.ts",
+    "./slots": "./src/ui/slots/index.ts",
     "./testing": "./src/testing/index.ts",
     "./brand-font.css": "./src/ui/global.css",
     "./package.json": "./package.json",
@@ -44,6 +45,10 @@
         "types": "./dist/ui.d.mts",
         "default": "./dist/ui.mjs"
       },
+      "./slots": {
+        "types": "./dist/slots.d.mts",
+        "default": "./dist/slots.mjs"
+      },
       "./testing": {
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
@@ -60,6 +65,7 @@
     "@morlay/zephyr": "workspace:^",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
+    "history": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

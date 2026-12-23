@@ -1,4 +1,5 @@
-// 右栏座位（归会话域）：**直接渲染上游组件** `RightbarRoot` / `RightbarSeat`，不再自己实现壳。
+// 右栏座位（归会话域）：`rightbar` 的 occupant 是**本仓容器**（`rightbar-container.tsx`：只渲 `rightbar.session` 那一段），
+// `rightbar.session` 的 occupant 仍直接渲染上游 `RightbarSeat`（tab 栏、dockkit 的 pane、拆分布局与标签条都是上游的）。
 //
 // 之前不敢用的原因是它们依赖 `sessions`；现在座位本来就在会话域（`inject(SessionController)`），那个阻塞消失。
 // 我们只做装配：`SidebarSessionViews`（每会话 reference）、store（控制器 adopt 的那一份）、`SidebarRightInjected`、
@@ -13,11 +14,8 @@ import {
   RightbarSeat,
   type SidebarRightInjected,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/SidebarRight.tsx";
-import {
-  RightbarRoot,
-  type RightbarRootInjected,
-} from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/RightbarRoot.tsx";
 import { brandString } from "@deepseek-ai/dsh-brand";
+import type { SessionReference } from "@deepseek-ai/dsh-api-session-controller/client";
 import { ExpandButton } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/ExpandButton.tsx";
 import {
   GuideBody,
@@ -34,6 +32,7 @@ import {
   tabInfoFactory,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-info.ts";
 import { SidebarSessionViews } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/session-views.ts";
+import { RightbarContainer } from "./rightbar-container.tsx";
 import { SessionController } from "@morlay/dsh-conversation/contract";
 import {
   ContextMenusClient,
@@ -198,19 +197,28 @@ export class RightbarSeats implements OnInit, OnDispose {
           this.slots.register(
             {
               name: "rightbar",
-              children: { "rightbar.session": { kind: "single", scope: "session" } },
-              inject: (): RightbarRootInjected => ({
+              // 影子覆盖（越小越先）：同格还有上游 `ui-sidebar-right` 的 `RightbarRoot`，不带 priority 就是它赢。
+              priority: -1,
+              // 每个会话的右栏子树只渲 `rightbar.session` 那一段（子代理列表已归 `conversation.chat.aside`）。
+              children: {
+                "rightbar.session": { kind: "single", scope: "session" },
+              },
+              // 两处接线必须留着：`views.source`（视图清单）与 `mountView`（每会话 reference 的保留）。
+              inject: () => ({
                 hooks: { views: views.source },
-                mountView: (reference) => views.mount(reference),
+                // 上游 `RightbarRoot` 的 `mountView(reference)` 收的就是渲染器给的 `SessionReference`。
+                mountView: (reference: SessionReference) => views.mount(reference),
               }),
             },
-            RightbarRoot,
+            RightbarContainer,
           ),
         );
         undo.push(
           this.slots.register(
             {
               name: "rightbar.session",
+              // 影子覆盖（越小越先）：上游 `ui-sidebar-right` 那一格若在，本仓的注入面（`SidebarRightInjected`）要靠它赢。
+              priority: -1,
               locale: NS,
               store: this.store,
               children: {

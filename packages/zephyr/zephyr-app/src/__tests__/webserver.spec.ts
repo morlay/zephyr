@@ -313,6 +313,49 @@ describe("webserver listen（单 Provider 入口）", { timeout: 10_000 }, () =>
   });
 });
 
+describe("路由匹配优先级（exact 先于 prefix，同类按注册顺序）", { timeout: 10_000 }, () => {
+  test("exact 不被先注册的 prefix 抢走；其它路径仍落 prefix", async () => {
+    const app = await bootstrapApplication({
+      providers: [Startup0, WebServerDefault],
+      timeoutMs: 8_000,
+    });
+    onTestFinished(() => app.dispose().catch(() => {}));
+    const server = app.get(WebServer);
+    // 注册顺序与真装配一致：`connection` 先挂 `prefix: /api`，上游 `open-in-app` 的 exact 路由在后。
+    server.register({
+      kind: "prefix",
+      path: "/api",
+      handler: (_q, s) => {
+        s.end("prefix");
+      },
+    });
+    server.register({
+      kind: "prefix",
+      path: "/api/open-in-app",
+      handler: (_q, s) => {
+        s.end("prefix-deep");
+      },
+    });
+    server.register({
+      kind: "exact",
+      path: "/api/open-in-app/apps",
+      handler: (_q, s) => {
+        s.end("exact");
+      },
+    });
+    const base = `http://127.0.0.1:${String(server.port)}`;
+
+    expect(await (await fetch(`${base}/api/open-in-app/apps`)).text(), "exact 优先").toBe("exact");
+    expect(
+      await (await fetch(`${base}/api/open-in-app/icon`)).text(),
+      "没有 exact 命中时落先注册的 prefix（同类仍按注册顺序）",
+    ).toBe("prefix");
+    expect(await (await fetch(`${base}/api/x`)).text(), "其它 /api/... 仍落 prefix:/api").toBe(
+      "prefix",
+    );
+  });
+});
+
 describe("端口协商", () => {
   test("期望端口被占用时顺延到下一个能用的端口，并报出实际地址", async () => {
     // 先占住一个随机端口（不指定具体值：并行跑的用例也在抢端口）。

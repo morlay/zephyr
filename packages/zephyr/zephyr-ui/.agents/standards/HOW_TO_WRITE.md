@@ -7,16 +7,16 @@
 - **样式一律走上游那套 CSS Modules，本包是唯一写样式的地方**：每件组件一个 `X.module.css`（lightningcss 在构建期编译并内联，实现在 `packages/zephyr/zephyr-dev/src/cordis-assets/styles.ts`），token 直接写 `var(--dsw-*)`。**业务插件只组合、不写样式**：不定义 `.module.css`、不写 `.styles.ts`、不写 inline `style`，间距 / 内距 / 文本档位一律从本包的布局原语（`Stack` / `Row` / `Text`）与控件 props 里选。缺档位就在本包补一件或补一档。
   - 判据：同一份视觉在两个页面上长得一样；改视觉只改本包一处。取舍见 [ADR-样式走上游的 CSS Modules](../adrs/20261003-样式改用上游的CSS-Modules.md)。
   - 反例：业务包里 `.styles.ts` / `.module.css` / `style={…}`；业务给上游组件传 `contentClassName` 这类「覆盖用」的类。
-- **公共 UI 组件住在本包（`src/components/`），业务包只做组合**：`Button` / `Input` / `Switch` / `SegmentedControl` / `Tag` / `Tooltip` / `Toast` / `Modal` / `Menu`（+ `MenuItemButton`）/ 图标（`src/components/icons/`）由 `src/index.ts` 显式转出（星号导出之间同名的项会被判成歧义、两边都不导出）。
-  - **行为走 `@ui-sdk/core`（经 `@ui-sdk/react` 的 parts 绑定），视觉直接吃上游 `ui-primitives` 的同名 `*.module.css`**（`import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/<Name>.module.css"`），DOM 结构与 class 键名照上游那个组件对齐；本包只写**差异**在 `<Name>.extra.module.css`（top layer 定位、`aria-checked` vs `aria-selected`、ui-sdk 默认层漏出来的属性复位）。**不抄整份样式**；真对不上（如 `Tooltip` 的定位模型不同）那一件才写本包样式并说明差在哪。
-  - **框架无关的行为函数住 `src/components/behavior/`**（node 用例）：`relativeTime`、`menuRowsOf`；渲染层的 `data-role` 与交互在 `src/components/components/__tests__/*.spec.dom.tsx` 里断言。
+- **公共 UI 组件住在本包（`src/components/`），业务包只做组合**：`Button` / `Input` / `Switch` / `SegmentedControl` / `Tag` / `Tooltip` / `Toast` / `Modal` / `Menu`（+ `MenuItemButton`）/ `Tabs`（+ `TabsPanel`）/ `ListRowButton` / 图标（`src/components/icons/`）由 `src/index.ts` 显式转出（星号导出之间同名的项会被判成歧义、两边都不导出）。
+  - **行为走 `@ui-sdk/core`（经 `@ui-sdk/react` 的 parts 绑定），视觉直接吃上游 `ui-primitives` 的同名 `*.module.css`**（`import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/<Name>.module.css"`），DOM 结构与 class 键名照上游那个组件对齐；本包只写**差异**在 `<Name>.extra.module.css`（top layer 定位、`aria-checked` vs `aria-selected`、ui-sdk 默认层漏出来的属性复位）。**不抄整份样式**；真对不上（如 `Tooltip` 的定位模型不同）那一件才写本包样式并说明差在哪。要吃的上游类若在**业务包**里（如会话头的 tab 类在 `ui-conversation`、面板行类在 `ui-sidebar`），框架层不依赖业务包——那几条搬进本包 `X.module.css` 并注明出处（`Tabs.module.css` / `ListRowButton.module.css` 是先例），容器内距与业务变量归业务包。
+  - **框架无关的行为函数住 `src/components/behavior/`**（node 用例）：`relativeTime`、`menuRowsOf`、`tabsViewOf` / `tabsNextValue`（tab 行的选中模型：state + attrs）；渲染层的 `data-role` 与交互在 `src/components/components/__tests__/*.spec.dom.tsx` 里断言。
   - **同一个控件被第二个页面需要时上提到本包**：业务包之间不互相 import 组件。
 - **按钮只从 `Button` / `IconButton` / `SeatButton` 三件里选，业务不写裸 `<button>`**：`Button` 是有文字的（危险动作给 `tone="danger"`）；`IconButton` 只有图标、只有一种形态（对话动作行那一个：几何与色阶照上游 ui-chat 的 `.action`，见它的 `.module.css`）；`SeatButton` 是工具行里的「座位」（窄 composer 行 ≤620px 时文字先让位：图标与箭头留着，标签视觉隐藏但仍在可访问性树里）。
-- **每个内容组件带一个稳定的 `data-role`**：`button` / `icon-button` / `input` / `switch` / `segmented-control` / `tag` / `tooltip` / `toast` / `modal` / `menu` / `menu-item` / `menu-anchor` / `multiline-field` ——它是「这是个什么控件」的身份，供样式、测试与自动化定位。业务自己的标记另起专名（如 `data-mode-role`）。
+- **每个内容组件带一个稳定的 `data-role`**：`button` / `icon-button` / `input` / `switch` / `segmented-control` / `tag` / `tooltip` / `toast` / `modal` / `menu` / `menu-item` / `menu-anchor` / `tabs` / `tablist` / `tab` / `tab-panel` / `row-button` / `multiline-field` / `seat-skeleton` / `seat-load-error` / `settings-page` / `settings-nav` / `settings-content` / `settings-page-error` / `settings-section-error` ——它是「这是个什么控件 / 这一格是什么」的身份，供样式、测试与自动化定位。业务自己的标记另起专名（`data-*-role`，如 `data-mode-role`、`data-section-role`），不挤进 `data-role`。
 
 ## 包面与 client 半
 
-- **本包不是装配行**：出口是 `.`（公共 UI 组件、图标、布局原语与 `uiSdk`）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面：令牌 + 插槽位置类 / 座位基类与装饰器 + 字典命名空间）、`./ui`（机制面与生成物，`provideUi` 在这里）、`./testing`（测试面）与 `./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi`）由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
+- **本包不是装配行**：出口是 `.`（公共 UI 组件、图标、布局原语与 `uiSdk`）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面：令牌 + 插槽位置类 / 座位基类与装饰器 + 字典命名空间）、`./ui`（机制面与生成物，`provideUi` 在这里）、`./slots`（位置定义生成物：位置类与条目身份常量；给宿主半与 Node 侧读，不含 CSS / React，不进 `./ui` barrel）、`./testing`（测试面）与 `./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi`）由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
 - **装配是清单，不是自装**：装配函数只出条目（`provide([...])`），顺序由 `inject` 拓扑与清单位置决定；`provideUi()` 要排在 UI 消费者之前。
 - **client 半的运行时依赖写进 `dependencies`（React / react-dom），上游 client 包是 `peerDependencies`**：产物里它们都是裸说明符，由联邦链打成**独立产物**并按 `/_zephyr/@modules/…` 的地址外置。没有「平台基线替你提供某个包」这回事：漏声明就是解析不到。
 - **照抄上游的 token 引用**：官方卡片的 hover 底色、失败文案色这类都直接引用 `var(--dsw-*)`；照抄引用、不换近义 token、也不加 fallback——官方主题哪天定义它们，这里自动跟着生效。
@@ -70,3 +70,11 @@ private readonly binding = new SessionBinding(() => this.sessions);
 - 症状：运行期 `xxx is not a function` / `undefined is not an object`，而**类型检查与单测全绿**（单测直接 `new` 时注入的是真对象，永远复现不到）；
 - 安全形态：thunk（`() => this.svc`）、箭头函数字段（`pin = (a, s) => this.resources.pin(a, s)`）、getter、或在 `onInit` 里再构造；
 - 判据：**审代码时对每个「字段初始化里 `new X(this.svc)`」都问一句「这里拿到的是不是占位符」**。
+
+## 按需加载的座位
+
+- 组件要迟到就重写 `seatLoader()`（与 `seatComponent()` 二选一，都给装配期抛）：返回 `Promise<组件 | { default: 组件 }>`（`import()` 的自然产物），**首次渲染才被调**；骨架 / 错误态与重试 / 缓存由加载壳（`contract/_internal/slots/seat-loader.ts`）给。
+
+## 上游升版时要跟的重写处
+
+- **布局壳与它的 store**住 `src/ui/layout/`（`Frame` / `columns` / `stores` / `theme-presenter` / `DocumentTitle`），对齐上游 `ui-layout` 的 `AppFrame` 一族（拿不到 store 写口才有这一处，见[前端路由机制](../designs/20261222-前端路由机制.md)）；设置壳随[设置由弹窗改页面](../adrs/20261222-设置由弹窗改页面.md)落在 `src/ui/settings/`。上游升版时逐条对照这两处；验证判据是**外观回归（人工）**，见[如何验证](./HOW_TO_VERIFY.md)的「外观回归」一条。

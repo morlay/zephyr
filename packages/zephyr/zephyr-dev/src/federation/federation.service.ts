@@ -282,6 +282,10 @@ export class FederationDefault extends Federation {
     if (match === null) return undefined;
     const [, name, subpath] = match;
     if (name === undefined) return undefined;
+    // **vite 自己不进联邦链**：`@vite/client` 里那句 `import "…/node_modules/vite/dist/client/env.mjs"` 会
+    // 走这条（`redirectNodeModules` 的 302）——vite 包没有可打包的出口，联邦链只会 `bundle-skip` 后回一个
+    // 空模块（浏览器等到超时），而 vite 自己的文件链本来就能服务它。
+    if (name === "vite") return undefined;
     // 从**引用方**解析（node 的规则）：从 importer 向上找最近的 `package.json`——它的依赖树才是这个
     // 说明符的可见面（pnpm 严格布局下 `react-dom` 的 `scheduler` 只在自己的 node_modules 里）。
     const from = await nearestManifest(importer);

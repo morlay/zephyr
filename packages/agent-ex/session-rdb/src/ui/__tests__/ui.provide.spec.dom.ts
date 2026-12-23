@@ -184,7 +184,8 @@ describe("浏览器半的装配面", () => {
       // 反向：chat-node 的 `user` / `steering` 不再被我们覆盖（渲染归上游）。
       expect(slots.entries("conversation.chat.node")).toEqual([]);
 
-      // nav 行与主面板同一个 id：layout 点 nav 行时要能在 main 里找到这个 key。
+      // nav 行与主面板的管理页同一个 id：layout 点 nav 行时要能在 main 里找到这个 key。
+      // 管理页只占 `/conversations` 一格（会话地址归会话壳）。
       expect(slots.entries("main").map((entry) => entry.options.key)).toEqual(["conversations"]);
       const rows = slots.entriesOfSlot("sidebar.panellist");
       expect(rows.map((entry) => entry.options.id)).toEqual(["conversations"]);

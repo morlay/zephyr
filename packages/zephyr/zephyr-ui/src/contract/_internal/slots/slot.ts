@@ -11,6 +11,7 @@
 // 不做「从形状算类型」的推导：owner / seats / 子表都是显式类型实参，只有「从位置类取 owner 与 seats」两处推断。
 // 上游词汇不出这个面：`StoredEntry` / `spec` 在这里是 `SlotEntry` / `SlotDeclared`，由适配层翻译。
 import type {
+  ChainRenderOpts,
   GlobalStandardProps,
   InjectFace,
   PropsRenderSlots,
@@ -24,6 +25,19 @@ import type {
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 import type { ReactNode } from "react";
 import type { LocaleDictionaryClass, TranslateOfDictionary } from "../locale.ts";
+import {
+  ROOT_PAGE_PATH,
+  isSlotScopeName,
+  pageRouteDeclarationOf,
+  type PageRouteRegistration,
+} from "../page-route.ts";
+// 加载壳与 `SlotSeat` 同在 contract 面（跨到 `ui/` 既无合法说明符，又会与 `ui → contract` 成环）。
+import {
+  seatLoaderShellOf,
+  type SeatLoaderRegistration,
+  type SeatLoaderCache,
+  type SeatLoaderLoad,
+} from "./seat-loader.ts";
 
 /** 基数与作用域名是双方共享的词（上游 `SlotMap` 里那两档）。作用域名另叫 `SlotScopeName`：`SlotScope` 是作用域声明装饰器的名字。 */
 export type { SlotKind, SlotScope as SlotScopeName };
@@ -160,6 +174,12 @@ export type SlotSeatClass<Position extends SlotClassLike> = abstract new (
 /** 座位实例进组件 props 的键（注册项的 inject face 里放这一个键）。 */
 const kSeatInstance = Symbol.for("zephyr.slot-seat-instance");
 
+/** 页面路由的座位必须标在 `main` 位置（上游 `SlotMap` 的稳定键；框架层不依赖生成物的位置类）。 */
+const PAGE_ROUTE_POSITION_KEY = "main";
+
+/** 一条 `path` 里有没有参数段（`scope` 只在带参数段的地址上有意义）。 */
+const PARAM_SEGMENT_IN_PATH = /\{[A-Za-z_][A-Za-z0-9_]*\}/u;
+
 /** 座位里渲染子位置的入口：收**子位置类**（不是字符串键），键到上游的翻译在代理层做。 */
 export type RenderSlotOf = <C extends SlotClassLike>(
   child: C,
@@ -167,9 +187,19 @@ export type RenderSlotOf = <C extends SlotClassLike>(
   opts?: RenderOpts,
 ) => ReactNode;
 
-/** 座位收到的 props：owner + 该位置的标准 seats + 类型安全的 `renderSlot(子位置, …)`。 */
+/** 座位里渲染 `chain` 子位置的入口：chain 位置不是「直接渲染」，按各条目的 `select` 认领（上游 `renderSlotChain`）。 */
+export type RenderSlotChainOf = <C extends SlotClassLike>(
+  child: C,
+  owner: OwnerOfSlot<C>,
+  opts?: ChainRenderOpts,
+) => ReactNode;
+
+/** 座位收到的 props：owner + 该位置的标准 seats + 类型安全的 `renderSlot(子位置, …)` 与 `renderSlotChain`。 */
 export type SlotSeatProps<Position extends SlotClassLike> = OwnerOfSlot<Position> &
-  SeatsOf<Position> & { readonly renderSlot: RenderSlotOf };
+  SeatsOf<Position> & {
+    readonly renderSlot: RenderSlotOf;
+    readonly renderSlotChain: RenderSlotChainOf;
+  };
 
 export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
   implements OnInit, OnDispose
@@ -177,6 +207,14 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
   private readonly slotRegistrar = inject(SlotRegistrar);
 
   private disposeRegistration: (() => void) | undefined;
+
+  private disposeLoaderRegistration: (() => void) | undefined;
+
+  /** `@PageRoute` 登记的撤销（没标 `@PageRoute` 的座位没有）。 */
+  private disposePageRoute: (() => void) | undefined;
+
+  /** 按需加载的已解析组件（跟着这个座位实例：同一座位多次渲染不重复请求，卸载随实例一起丢）。 */
+  private readonly loaderCache: SeatLoaderCache = {};
 
   /**
    * 渲染这个座位。
@@ -192,6 +230,17 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
    * @returns 组件，或 `undefined`。
    */
   protected seatComponent(): SlotComponent<never> | undefined {
+    return undefined;
+  }
+
+  /**
+   * 按需加载这个座位的组件（与 {@link seatComponent} 二选一）：装配期只挂加载壳，首次渲染才拉这一格。
+   *
+   * 给了它就不要再给 `seatComponent()`：两边都给在装配期抛。加载中的骨架、失败的错误态与重试
+   * 由加载壳给（`seatLoader()` 只负责返回那一份模块）。
+   * @returns 组件模块，或 `undefined`（缺省：不走按需加载）。
+   */
+  protected seatLoader(): Promise<SeatLoaderModule> | undefined {
     return undefined;
   }
 
@@ -211,6 +260,29 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
   }
 
   /**
+   * 这个座位的条目要声明的**子位置**表（与 `@Slot` 元数据的 `children` 同形）。
+   *
+   * 条目自带子位置的注册（`main` 的 `conversation` 键声明 `main.conversation` 那种）用影子座位覆盖
+   * 同一格时，靠它把同一份 children 补上：合并进注册项的 children，**只在子位置还没被声明过**时
+   * 由本座位声明（上游那一份还在注册表里就不会重复声明，不撞「already declared」）。
+   * @returns 子位置表，或 `undefined`（缺省无）。
+   */
+  protected seatChildren(): Readonly<Record<string, SlotSpec>> | undefined {
+    return undefined;
+  }
+
+  /**
+   * `chain` 位置的认领函数（上游 `register` 的 `select`: 返回非 `null` / 非 `undefined` 即由这一项渲染）。
+   *
+   * 与 {@link seatEntry} 的 `select` 同一个口径，单独一个钩子是为了让 chain 座位的认领判据住在本子类里
+   * （与 `seatLoader` / `seatChildren` 同形）；缺省无。
+   * @returns 认领函数，或 `undefined`（缺省无）。
+   */
+  protected seatSelect(): ((owner: object) => unknown) | undefined {
+    return undefined;
+  }
+
+  /**
    * 这个座位的条目身份（**实例期**求值：`label` 可能要读注入的字典）。
    *
    * 返回 `undefined` 时用 `@Seat` 的静态 `entry` 选项。
@@ -225,7 +297,11 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
     const declaration = seatDeclarationOf(this.constructor);
     if (declaration === undefined)
       throw new Error(`[slots] ${this.constructor.name} 没有 @Seat 声明，不能作为座位注册`);
-    const children = childrenSpecOf(declaration.position);
+    // 位置类元数据的 children + 座位自己 `seatChildren()` 补的那份（影子覆盖同格时用它补子位置）。
+    const metaChildren = childrenSpecOf(declaration.position);
+    const extraChildren = this.seatChildren();
+    const children =
+      extraChildren === undefined ? metaChildren : { ...metaChildren, ...extraChildren };
     const seatName = this.constructor.name;
     const parentKey = slotKeyOf(declaration.position);
     const SeatView = (props: Record<string, unknown>): ReactNode => {
@@ -245,36 +321,130 @@ export abstract class SlotSeat<Position extends SlotClassLike = SlotClassLike>
           throw new Error(`[slots] ${seatName} 的 props 里没有上游的 renderSlot`);
         return Reflect.apply(upstream, props, [childKey, owner, opts]);
       };
-      return Reflect.apply(renderSeat, seat, [{ ...props, renderSlot }]);
+      const upstreamChain: unknown = Reflect.get(props, "renderSlotChain");
+      // `chain` 位置不是「直接渲染」：按各条目的 `select` 认领（上游 `renderSlotChain`），这里只把位置类
+      // 翻成键并点名「父位置没声明这个子位置」。
+      const renderSlotChain: RenderSlotChainOf = (child, owner, opts) => {
+        const childKey = slotKeyOf(child);
+        if (!(childKey in children))
+          throw new Error(`[slots] ${seatName} 所在的位置 ${parentKey} 没有声明子位置 ${childKey}`);
+        if (typeof upstreamChain !== "function")
+          throw new Error(`[slots] ${seatName} 的 props 里没有上游的 renderSlotChain`);
+        return Reflect.apply(upstreamChain, props, [childKey, owner, opts]);
+      };
+      return Reflect.apply(renderSeat, seat, [{ ...props, renderSlot, renderSlotChain }]);
     };
     const component = this.seatComponent();
+    const hasLoader = hasSeatLoader(this);
+    if (component !== undefined && hasLoader)
+      throw new Error(`[slots] ${seatName} 同时给了 seatComponent 与 seatLoader（二选一）`);
+    // loader 取成 thunk：装配期**不调** `seatLoader()`（一调就发起请求），首次渲染那一格才真正调。
+    const load: SeatLoaderLoad | undefined = hasLoader
+      ? () => {
+          const pending = this.seatLoader();
+          if (pending === undefined)
+            throw new Error(`[slots] ${seatName} 重写了 seatLoader 但没有返回 Promise`);
+          return pending;
+        }
+      : undefined;
     const locale = this.seatLocale();
     const store = this.seatStore();
     const injected = this.seatInject();
+    const seatChildren = this.seatChildren();
     const entry =
       this.seatEntry() ?? declaration.entry ?? defaultEntryOf(declaration.position, seatName);
-    this.disposeRegistration = this.slotRegistrar.register(
-      declaration.position,
-      component ?? SeatView,
-      {
-        ...(entry === undefined ? {} : { entry }),
-        ...(declaration.priority === undefined ? {} : { priority: declaration.priority }),
-        ...(store === undefined ? {} : { store }),
-        ...(locale === undefined ? {} : { locale }),
-        // 注入面两个分支都要带：座位组件（`seatComponent` 给的上游组件）也要吃 `seatInject()` 交的
-        // 业务面与 `hooks` 隔间；只有 `seatComponent` 缺省时才多带座位实例（`SeatView` 拿它调 `renderSeat`）。
-        inject: () => ({
-          ...(component === undefined ? { [kSeatInstance]: this } : {}),
-          ...injected,
-        }),
-      },
-    );
+    const select = this.seatSelect();
+    // `chain` 位置的认领函数并进条目身份里（`SlotEntryKeys.select`），注册时由代理层透传给上游。
+    const entrySpec =
+      select === undefined ? entry : entry === undefined ? { select } : { ...entry, select };
+    this.registerPageRoute(declaration, entry);
+    const rendered: SlotComponent<never> =
+      component ??
+      (load === undefined ? SeatView : seatLoaderShellOf(seatName, load, this.loaderCache));
+    this.disposeRegistration = this.slotRegistrar.register(declaration.position, rendered, {
+      ...(entrySpec === undefined ? {} : { entry: entrySpec }),
+      ...(declaration.priority === undefined ? {} : { priority: declaration.priority }),
+      ...(store === undefined ? {} : { store }),
+      ...(locale === undefined ? {} : { locale }),
+      ...(seatChildren === undefined ? {} : { children: seatChildren }),
+      // 注入面两个分支都要带：座位组件（`seatComponent` 给的上游组件）也要吃 `seatInject()` 交的
+      // 业务面与 `hooks` 隔间；只有走 `SeatView`（既没给组件也没给 loader）时才多带座位实例
+      // （`SeatView` 拿它调 `renderSeat`）。加载壳那一支把 props 原样转给解析出的组件。
+      inject: () => ({
+        ...(component === undefined && load === undefined ? { [kSeatInstance]: this } : {}),
+        ...injected,
+      }),
+    });
+    // 按需加载的登记：加载壳与路由预取共用同一份 loader 与缓存（预取发起后渲染不重复请求）。
+    if (load !== undefined) {
+      this.disposeLoaderRegistration = this.slotRegistrar.registerSeatLoader({
+        positionKey: parentKey,
+        entry: entry === undefined ? undefined : (entry.entry ?? entry.id),
+        load,
+        cache: this.loaderCache,
+      });
+    }
   }
 
   onDispose(): void {
     this.disposeRegistration?.();
     this.disposeRegistration = undefined;
+    this.disposeLoaderRegistration?.();
+    this.disposeLoaderRegistration = undefined;
+    this.disposePageRoute?.();
+    this.disposePageRoute = undefined;
   }
+
+  /**
+   * 页面路由的**装配期登记**：`@PageRoute` 标过的座位把自己的地址模式与 `slots` 关联登记给插槽注册面，
+   * 路由行从那张登记表建内存地址表（地址的声明只有这一份真源）。
+   *
+   * 座位侧当场校验：来源必须是 `main` 位置的座位类、`main` 的条目键来自 `@Seat(MainSlot, { entry })`、
+   * `path` 以 `/` 开头或为 `""`、**不支持 `.`**。同 `path` 两条与段级写法由登记处 / 路由行判（也抛）。
+   * @param declaration - 这个座位的 `@Seat` 声明。
+   */
+  private registerPageRoute(
+    declaration: SeatDeclaration,
+    entry: { readonly entry?: string | undefined } | undefined,
+  ): void {
+    const page = pageRouteDeclarationOf(this.constructor);
+    if (page === undefined) return;
+    const seatName = this.constructor.name;
+    if (slotKeyOf(declaration.position) !== PAGE_ROUTE_POSITION_KEY)
+      throw new Error(
+        `[slots] ${seatName} 的 @PageRoute 只能标在 ${PAGE_ROUTE_POSITION_KEY} 位置的座位上`,
+      );
+    const key = entry?.entry;
+    if (key === undefined)
+      throw new Error(
+        `[slots] ${seatName} 标了 @PageRoute 但没有 ${PAGE_ROUTE_POSITION_KEY} 的条目键`,
+      );
+    if (page.path !== ROOT_PAGE_PATH && !page.path.startsWith("/"))
+      throw new Error(
+        `[router] ${seatName} 的 @PageRoute path 必须以 "/" 开头或为 ""（拿到 "${page.path}"）`,
+      );
+    if (page.path.includes("."))
+      throw new Error(`[router] ${seatName} 的 @PageRoute path 不支持 "."（拿到 "${page.path}"）`);
+    if (page.scope !== undefined) {
+      // `scope` 的取值域由 `pageRouteDeclarationOf` 在读取时校验（非法就抛）；这里只查「有没有参数段」。
+      if (!PARAM_SEGMENT_IN_PATH.test(page.path))
+        throw new Error(
+          `[router] ${seatName} 的 @PageRoute 标了 scope "${page.scope}"，但 path 没有参数段（拿到 "${page.path}"）`,
+        );
+    }
+    this.disposePageRoute = this.slotRegistrar.registerPageRoute({ ...page, key });
+  }
+}
+
+/**
+ * 座位有没有重写 `seatLoader()`——**不调它**：调一次就发一次请求，而装配期不该发请求。
+ * @param seat - 座位实例。
+ * @returns 重写过为 true。
+ */
+function hasSeatLoader(seat: object): boolean {
+  const inherited: unknown = Reflect.get(SlotSeat.prototype, "seatLoader");
+  const own: unknown = Reflect.get(seat, "seatLoader");
+  return own !== inherited;
 }
 
 /**
@@ -379,8 +549,7 @@ export function slotFactoryMetaOf(target: SlotClassLike): SlotFactoryMeta | unde
   if (typeof key !== "string") return undefined;
   const scope: unknown = Reflect.get(found, "scope");
   const inline: unknown = Reflect.get(found, "inline");
-  const scopeName =
-    scope === "root" || scope === "session" || scope === "session-maybe" ? scope : undefined;
+  const scopeName = isSlotScopeName(scope) ? scope : undefined;
   return {
     key,
     ...(scopeName === undefined ? {} : { scope: scopeName }),
@@ -491,6 +660,9 @@ function isSlotMeta(value: unknown): value is SlotMeta {
 /** 注册进一个位置的组件（运行时那条路；声明式那条路用 `@Seat`）。 */
 export type SlotComponent<P extends object> = (props: P) => ReactNode;
 
+/** 按需加载出来的组件模块：组件本身，或带 `default` 的模块命名空间（`import()` 的自然产物）。 */
+export type SeatLoaderModule = SlotComponent<never> | { readonly default: SlotComponent<never> };
+
 /** 声明了字典类才有的 `t` 座位（键域从字典类取）。 */
 export type LocaleSeat<D> = D extends LocaleDictionaryClass
   ? {
@@ -547,6 +719,13 @@ export interface RegisterOptions<
   readonly registrant?: string;
   /** list 条目的显示名（字符串或 thunk）。 */
   readonly label?: string | (() => string) | undefined;
+  /**
+   * 这个注册项的条目要声明的**子位置**表（与 `@Slot` 元数据的 `children` 同形）。
+   *
+   * 与位置类元数据的 children 合并：合并后**只在子位置还没被声明过**时由本注册项声明（已被别人声明
+   * 就跳过，不撞「already declared」）。座位用 {@link SlotSeat.seatChildren} 给这份表。
+   */
+  readonly children?: Readonly<Record<string, SlotSpec>> | undefined;
 }
 
 /** 位置的渲染面（`registrar.positionOf(位置)` 拿到的就是它）：成员与 `SlotPosition` 同形，按位置类收窄 owner。 */
@@ -610,6 +789,34 @@ export abstract class SlotRegistrar {
    * @returns 撤销函数。
    */
   abstract provideRoot(contribution: RootStandardSourceContribution): () => void;
+
+  /**
+   * 登记一个座位的按需加载（加载壳与路由预取共用同一份 loader 与缓存）。
+   * @param registration - 这次登记（位置键、条目身份、loader 与缓存）。
+   * @returns 撤销函数。
+   */
+  abstract registerSeatLoader(registration: SeatLoaderRegistration): () => void;
+
+  /**
+   * 一个位置当前的按需加载登记（路由层进入页面时按它预取）。
+   * @param positionKey - 位置键。
+   * @returns 登记清单（没有就是空表）。
+   */
+  abstract seatLoadersOf(positionKey: string): readonly SeatLoaderRegistration[];
+
+  /**
+   * 登记一个座位的页面路由（`@PageRoute` 的地址模式 + `slots` 关联 + 它的 `main` 条目键）。
+   * @param registration - 这次登记。
+   * @returns 撤销函数。
+   * @throws 同一个 `path` 模式已经登记过。
+   */
+  abstract registerPageRoute(registration: PageRouteRegistration): () => void;
+
+  /**
+   * 当前的页面路由登记（路由行装配期按它建内存地址表）。
+   * @returns 登记清单（同序于装配）。
+   */
+  abstract pageRoutesOf(): readonly PageRouteRegistration[];
 
   /**
    * 一个位置的渲染面（渲染 / 注册项 / 声明读数 / 版本 / 订阅）：实现代理上游 `SlotRegistry` 的同名读数。

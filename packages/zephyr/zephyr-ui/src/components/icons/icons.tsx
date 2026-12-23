@@ -12,9 +12,19 @@ export interface IconProps {
   className?: string | undefined;
 }
 
-/** 一个字形只画一次：符号 id 与默认尺寸在工厂里定，组件只把 `size` 铺到 svg 上。 */
-function productIcon(glyph: string, defaultSize: number): (props: IconProps) => ReactNode {
-  const id = `dsw-icon-${glyph}-regular`;
+/**
+ * 一个字形只画一次：符号 id（含档位）与默认尺寸在工厂里定，组件只把 `size` 铺到 svg 上。
+ * @param glyph - 字形名（与主题精灵同一个）。
+ * @param defaultSize - 默认边长（CSS px）。
+ * @param weight - 描边档位（`regular` 一像素 / `medium` 1.3 像素，符号名后缀）。
+ * @returns 图标组件。
+ */
+function productIcon(
+  glyph: string,
+  defaultSize: number,
+  weight: "regular" | "medium" = "regular",
+): (props: IconProps) => ReactNode {
+  const id = `dsw-icon-${glyph}-${weight}`;
   return function Icon({ size = defaultSize, className }: IconProps): ReactNode {
     return (
       <svg width={size} height={size} className={className} data-icon={id} aria-hidden="true">
@@ -47,6 +57,9 @@ export const IconRefreshOutlineRegular = productIcon("refresh-outline", 16);
 
 /** Search：搜索框与搜索动作。 */
 export const IconSearchOutlineRegular = productIcon("search-outline", 16);
+
+/** Settings：设置入口的齿轮（`medium` 档，与上游 `IconSettingsOutlineMedium` 同一个符号、默认 16px）。 */
+export const IconSettingsOutlineMedium = productIcon("settings-outline", 16, "medium");
 
 /** Warning：警告档的弹窗标题图标。 */
 export const IconWarningOutlineRegular = productIcon("warning-outline", 16);

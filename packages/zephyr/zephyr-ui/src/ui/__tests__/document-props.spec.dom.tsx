@@ -4,7 +4,7 @@
  * 上游 `ui-renderer` 的组件按 `GlobalStandardProps` 读这两个 hook（`ui-renderer/src/client/index.ts` 的
  * `declare module … GlobalStandardProps`），它们由挂载时的 `slots.provideRoot({ props })` 提供
  * （`renderer.ts:80-83`）。漏了这条，任何读到它们的座位在真机里直接崩：
- * `TypeError: useDocumentPortal is not a function`（本次是 `conversation.session.header.lineage`）。
+ * `TypeError: useDocumentPortal is not a function`（任何读它们的座位都会崩）。
  *
  * 判据落在**组件入参**上：座位组件拿到的 props 里这两个必须是函数——那正是上游组件调它们的地方。
  */

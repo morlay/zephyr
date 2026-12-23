@@ -1,16 +1,12 @@
 // 服务端 HTTP 宿主契约：令牌按服务语义命名（上游注册名 `webServer`）。
 //
-// 契约归属：待生成 —— 生成器缺的那一步是「清单里 `shape: impl` 的包也算契约承载者」：
-// `vendor/deepseek-harness/package-exports.json` 里 `@deepseek-ai/dsh-host-webserver` 的 `shape` 是 `impl`
-// （`usage: superseded`：整包由本仓实现接手），生成器只在 `shape ∈ {contract, mixed}` 时要求 owner、才产契约面，
-// 于是 `contextServices.host.webServer: WebServer` 这条事实读得到、却不会被投影。把该包加进
-// `devpackages/contract-generator/src/domains.ts` 就能产出（已实测），剩下的门是**实现对齐**：
-// 生成物是上游**全量**面（`readResource` / `collectIndexInjections` / `renderIndex` / `port: number | undefined`），
-// 而本形态不装配 resource 轴、`port` 在 listen 后恒为数字——那是我方的窄化，属于实现要补的事，不是契约能省的事。
-// 销账条件：生成器产出 `web-server.contract.ts` 且 `WebServerDefault` 按它逐成员实现，本文件删除。
+// 契约归属：本仓自造 —— 上游 `@deepseek-ai/dsh-host-webserver` 在 `vendor/deepseek-harness/package-exports.json`
+// 里 `shape: "impl"`、`usage: "superseded"`（整包由本仓实现接手），它的服务面随包退场，没有可投影的上游
+// 契约对象（生成器只对契约承载者产面，见 `devpackages/contract-generator/src/domains.ts`）；这份面是本仓自己
+// 的定义，比上游那个类窄：不装 resource 轴与 TLS / gzip 配置，`port` 在 listen 后恒为数字。
+// 服务名沿用上游的 `webServer`——上游包既然由本仓接手，`WebServerDefault` 就是它的实现方，不是桥接方。
 //
-// 这份面里**我们多出来**的两个成员（`server` / `routesOf`）是 dev server 的交接缝，不是上游面：
-// 按红线④要另立独立 `@Injectable`；它们今天还写在同一份面里，是同一条销账条件的一部分。
+// 这两个成员是**本仓多出来**的（上游那一面没有它们）：`server` / `routesOf` 是 dev server 的交接缝。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { PeerScope } from "@deepseek-ai/dsh-client-connection";

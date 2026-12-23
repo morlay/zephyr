@@ -1,0 +1,66 @@
+/* 视图 tab 行：取值照上游 `ui-conversation` 的 `ConversationRoot.module.css`
+   （`.viewTabs` / `.tab` / `.tabActive` / `.tabLabel`）。上游那份在业务包里，框架层不依赖业务包
+   （框架层红线「不认识域」），所以这几条落在本包；与上游差的一处是选中态：上游用 `.tabActive` 类，
+   这里读 `[aria-selected='true']`——状态在 attrs 上，样式只认 attrs。 */
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  min-width: 0;
+  min-height: 25px;
+}
+
+/* 文字占 16px 的行高：按下区往上方条带的边距里伸 10px、往两侧各伸 10px（与侧栏 tab 的内距对齐），
+   负外边距让布局盒仍留在 25px 那一行。选中条跨满文字并越过 1px 盖住头部的分隔线。 */
+.tab {
+  --dsh-tab-hit-inline: 10px;
+
+  position: relative;
+  box-sizing: border-box;
+  min-height: 35px;
+  margin: -10px calc(-1 * var(--dsh-tab-hit-inline)) 0;
+  padding: 10px var(--dsh-tab-hit-inline) 9px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  right: var(--dsh-tab-hit-inline);
+  bottom: -1px;
+  left: var(--dsh-tab-hit-inline);
+  height: 2px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+/* 选中的 tab 用业务蓝，不换墨色：`--dsw-alias-brand-primary` 在那套 token 里解析成中性黑，
+   选中态走那条两套主题都保持蓝的最接近语义 token（照上游注释）。 */
+.tab[aria-selected="true"] {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.tab[aria-selected="true"]::after {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+/* 禁用的 tab 仍可聚焦（tabs pattern），只是不装作能按。 */
+.tab[aria-disabled="true"] {
+  cursor: default;
+}
+
+.tabLabel {
+  display: block;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -78,6 +78,8 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
     "上游 `ui-user-questions`（`inject: ['remote.userQuestions']`，`attachWait` / `answer` 读那一面）与我们的用户提问位置（`user-questions-slots.ts`）；挂载归装载行，客户端形态是 `dsh-permission` 的 `user-questions.endpoint.client.ts`",
   toolResults:
     "上游 `ui-trajectory`（`inject: [... 'remote.toolResults']`，`watch-tool-result.ts` 的 `remote.toolResults.watch(...)`）；挂载归装载行，客户端形态是 `dsh-conversation` 的 `tool-results.endpoint.client.ts`（本仓自造的 wire 组，descriptor 由契约编译）",
+  sidechat:
+    "我们的旁支会话行（`dsh-conversation` 的 `sidechat.provide.ts`：`SidechatSlots` 注入契约令牌 `SidechatEndpoint`，`fork` / `archiveUnused` 读那一面；上游 `client-ui-sidechat` 的 `apply` 不再装）；挂载归装载行，客户端形态是 `dsh-conversation` 的 `sidechat.endpoint.client.ts`",
 };
 
 /**

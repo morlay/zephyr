@@ -71,6 +71,14 @@ function isComponentLike(value: unknown): boolean {
 export interface SlotEntryChildSpec {
   readonly kind: SlotKind;
   readonly scope?: SlotScope | undefined;
+  /**
+   * 内联位置（占位内容直接铺在父的格子里，不另包一层；与 `@Slot` 元数据的 `inline` 同一档）。
+   *
+   * 上游 `SlotSpec` 写的是 `true`；这里收 `boolean`：注册项写成对象字面量时 `true` 会被拓宽成
+   * `boolean`（`children: { x: { kind: "list", inline: true } }` 存进变量再传就是这样），收紧成 `true`
+   * 会让那些注册项编译不过；真正生效的只有 `true`（上游按 `inline === true` 认）。
+   */
+  readonly inline?: boolean | undefined;
 }
 
 /** 上游 `register` 的**擦除选项**：重载只服务静态推断，运行期收的就是这一份（`ErasedOptions`）。 */
@@ -79,6 +87,8 @@ export interface RuntimeSlotEntry {
   readonly key?: string | undefined;
   readonly id?: string | undefined;
   readonly order?: number | undefined;
+  /** 条目显示名（字符串或取时求值的 thunk；`list` 位置的导航项读它）。 */
+  readonly label?: string | (() => string) | undefined;
   readonly priority?: number | undefined;
   readonly select?: ((owner: object) => unknown) | undefined;
   readonly children?: Record<string, SlotEntryChildSpec> | undefined;

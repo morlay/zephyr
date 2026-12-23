@@ -1,9 +1,13 @@
 import { provide } from "@morlay/zephyr";
+import { dictionaryTranslateOf } from "@morlay/zephyr-ui/contract";
 import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
+import { SettingsPageSeat, SettingsSectionViewRow } from "@morlay/zephyr-ui/ui";
 // `settings` 组的客户端形态：挂载归装载行，装配面只把这一行放进去。
 import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
 import { ModelSelectionSlots } from "./model-selection-slots.ts";
-import { SettingsGeneralSlots } from "./settings-general-slots.ts";
+import { SettingsContentSlots, SettingsSidebarSlots } from "./settings-content-slots.ts";
+import { SettingsDictionary } from "./settings-dictionary.ts";
+import { SettingsEntrySeat } from "./settings-general-slots.tsx";
 import { SettingsHost } from "./settings-host.ts";
 import { SettingsModelsSlots } from "./settings-models-slots.ts";
 
@@ -18,7 +22,8 @@ import { SettingsModelsSlots } from "./settings-models-slots.ts";
  * 清单顺序），所以 `Locale` / `Theme` 对 `ConfigForms` 的依赖会自动把本行排到它们前面。
  *
  * 与 `provideSettingUi()` 分成两段是**职责**（一个是面、一个是页面），不是给调用方的顺序约束：
- * 两段都由 `provideConversationUi()` 按依赖顺序组合，**不从 barrel 转出**。
+ * 两段都由 `provideConversationUi()` 按依赖顺序组合。入口行这一段与 `/ui` 出口无关（出口只出
+ * `provideSettingUi` 与两形态 feature `upstreamSettingsShell`）。
  */
 export const provideSettingHost = provide([
   // 客户端形态排在最前：装载行扫到它才挂 `remote.settings`，`SettingsHost` 的 apply 期就要读那一面。
@@ -28,15 +33,32 @@ export const provideSettingHost = provide([
 ]);
 
 /**
- * 设置的**页面位置与模型选择器**：通用页 / 模型页的槽位，以及输入区的模型选择器。
+ * 设置的**页面、内容与侧栏入口**：zephyr 页面壳（`/settings/{section}`）、上游 `ui-settings-general` 的内容
+ * 贡献与侧栏入口座位，以及输入区的模型选择器。
  *
- * 内部顺序：页面位置（通用页 + 模型页）→ 输入区的模型选择器（后者要 `commandUi` 有提供者）。
+ * **默认形态不装上游 `SettingsGeneralSlots` 行**（那一行整插件：内容与 dialog 壳一起，壳与页面座位二选一）；
+ * 不装路由行的装配传 `upstreamSettingsShell` 换回上游形态（那时 `SettingsSectionViewRow` 不在场）。
+ *
+ * - `SettingsPageSeat` / `SettingsSectionViewRow`：设置页是 `main` 的 `settings` 一格；`settings.section.view`
+ *   工厂与 `settings.section` 子位置声明由这两行给（与上游那一行同名，只能装一个）。
+ * - `SettingsContentSlots`：只重放上游那一行的**内容**（字典、通用分节与六组、组里的条目、徽章与两条 overlay）。
+ * - `SettingsSidebarSlots`：`sidebar.settings` 的 8 个子位置声明（上游挂在 `SettingsRoot` 的 children 上）。
+ * - `SettingsEntrySeat`：侧栏设置入口（影子 `sidebar.settings` 的 dialog 壳），点后导航到第一个分节；文案取
+ *   `SettingsDictionary` 令牌（清单里那条 `useFactory` 给 `.t`，字典数据由 `SettingsContentSlots` 注册）。
  *
  * 顺序同样由内核的拓扑排序决定（它读 `configForms` 与 `commandUi` 的面）；与其它清单的相对位置
- * 不靠清单位置。要剔某一行用 `without(实现类)`。同样只被 `provideConversationUi()` 组合，不转出。
+ * 不靠清单位置。要剔某一行用 `without(实现类)`。两形态由 feature 切（`upstreamSettingsShell`），本段从
+ * `/ui` 出口出（装配面写 `provideConversationUi(upstreamSettingsShell)` 或直接 `provideSettingUi(...)`）。
  */
 export const provideSettingUi = provide([
-  SettingsGeneralSlots,
+  SettingsPageSeat,
+  SettingsSectionViewRow,
+  SettingsContentSlots,
+  SettingsSidebarSlots,
+  // 侧栏设置入口的座位（影子 `sidebar.settings`）：不装路由行时它自己不注册。
+  SettingsEntrySeat,
+  // 设置面字典的令牌（`inject(SettingsDictionary)` 得 `.t`）：入口座位与通用分节的文案经它取。
+  { provide: SettingsDictionary, useFactory: dictionaryTranslateOf(SettingsDictionary) },
   SettingsModelsSlots,
   ModelSelectionSlots,
 ]);

@@ -30,6 +30,6 @@ export const provideSessionRemote = provide([
   // 「装上游」与「接 wire」是两行：前者发布 `SessionToolResults` 的 `watch`，后者继承契约把它注册到 wire 上。
   ToolResultsDefault,
   ToolResultsEndpointRow,
-  // 「打开方式」的 HTTP 端点（`/open-in-app/apps|icon|open`）：不装它，界面上按钮在、点开是空的。
+  // 「打开方式」的 HTTP 端点（`/api/open-in-app/apps|icon|open`）：不装它，界面上按钮在、点开是空的。
   OpenInAppHostRow,
 ]);

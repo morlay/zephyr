@@ -4,6 +4,7 @@
 export { Button, type ButtonProps, type ButtonTone } from "./Button.tsx";
 export { IconButton, type IconButtonProps } from "./IconButton.tsx";
 export { Input, type InputProps } from "./Input.tsx";
+export { ListRowButton, type ListRowButtonProps, type ListRowVariant } from "./ListRowButton.tsx";
 export {
   Menu,
   MenuItemButton,
@@ -24,6 +25,7 @@ export {
 } from "./SegmentedControl.tsx";
 export { Spinner, type SpinnerProps } from "./Spinner.tsx";
 export { Switch, type SwitchProps } from "./Switch.tsx";
+export { Tabs, TabsPanel, type TabsOption, type TabsPanelProps, type TabsProps } from "./Tabs.tsx";
 export { Tag, type TagProps, type TagTone } from "./Tag.tsx";
 export { Toast, type ToastAction, type ToastProps } from "./Toast.tsx";
 export { Tooltip, type TooltipProps, type TooltipSide } from "./Tooltip.tsx";

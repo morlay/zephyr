@@ -1,0 +1,67 @@
+/* 设置页（`/settings/{section}`）的壳：左侧分节导航 + 右侧内容区。
+   数值照上游 `ui-settings-general/src/client/SettingsRoot.module.css` 的导航列（212px / gap 4 /
+   格子高 40、r12、pad 9 16 9 12、14px 字号、选中底 `--dsw-specific-sidebar-nav-item-active`）；
+   对话框壳的遮罩、居中 panel 与关闭按钮那部分**没有**——设置是 `main` 的一页。 */
+
+.page {
+  display: grid;
+  grid-template-columns: 212px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--dsw-alias-bg-base);
+}
+
+.nav {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 0;
+  box-sizing: border-box;
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.navCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 9px 16px 9px 12px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-text-base);
+  text-align: left;
+}
+
+.navCell.active {
+  background: var(--dsw-specific-sidebar-nav-item-active);
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.content {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+  box-sizing: border-box;
+}

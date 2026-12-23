@@ -9,7 +9,9 @@ import iconCss from "../components/IconButton.module.css";
 import buttonExtraCss from "../components/Button.extra.module.css";
 import { Button } from "../components/Button.tsx";
 import { IconButton } from "../components/IconButton.tsx";
+import { ListRowButton } from "../components/ListRowButton.tsx";
 import { MultilineField } from "../components/MultilineField.tsx";
+import { Tabs } from "../components/Tabs.tsx";
 
 describe("图标按钮", () => {
   test("没有文字，名字走无障碍名；它只服务对话动作行，没有形状 / 尺寸档位", () => {
@@ -50,6 +52,13 @@ describe("内容组件的身份标记", () => {
           <span />
         </IconButton>
         <MultilineField aria-label="提示词" />
+        <Tabs
+          label="视图"
+          value="chat"
+          tabs={[{ value: "chat", label: "对话" }]}
+          onChange={() => {}}
+        />
+        <ListRowButton>子智能体</ListRowButton>
       </>,
     );
 
@@ -58,6 +67,11 @@ describe("内容组件的身份标记", () => {
       "icon-button",
     );
     expect(screen.getByLabelText("提示词").getAttribute("data-role")).toBe("multiline-field");
+    expect(screen.getByRole("tablist", { name: "视图" }).getAttribute("data-role")).toBe("tablist");
+    expect(screen.getByRole("tab", { name: "对话" }).getAttribute("data-role")).toBe("tab");
+    expect(screen.getByRole("button", { name: "子智能体" }).getAttribute("data-role")).toBe(
+      "row-button",
+    );
   });
 });
 

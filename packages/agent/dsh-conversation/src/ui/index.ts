@@ -3,8 +3,10 @@
 // 这一面原本在 `@morlay/dsh-session/ui`：界面属于对话域，所以整块搬到了这里（数据面留在 `dsh-session`）。
 // **装配面只从这里取一个入口**：`provideConversationUi()` 内部按依赖顺序组合本包浏览器半的全部行
 // （数据面 / 壳 / 侧栏与主视图 / 输入区 / 旁支会话 / 交付物 / 设置 / 权限与提问）。
-// 包内自用的细分（会话目录数据面 / 壳 / 设置入口行 / 页面位置 / 权限与提问位置 …）只在本包的用例里
+// 包内自用的细分（会话目录数据面 / 壳 / 设置入口行 / 权限与提问位置 …）只在本包的用例里
 // 按相对路径取，**不从 barrel 转出**：转出去只会让装配面按行拼、还得记住先后。
+// 唯一的例外是设置面的两形态切换口：`provideSettingUi` 与 feature `upstreamSettingsShell`
+// （装配面写 `provideConversationUi(upstreamSettingsShell)`，或直接 `[...provideSettingUi(...)]`）。
 // 契约面走**包出口**（`./contract`）而不是相对路径：预编译时 `ui.js` 才会 external `contract.js`，
 // 不把 `class SessionController` 再定义一份（两份定义 = 两个令牌身份，跨包按令牌注入就会找不到）。
 export {
@@ -38,9 +40,13 @@ export { provideConversationUi } from "./conversation-ui.provide.ts";
 // 上游实验包 sidechat 的浏览器半行（`/side` 与右栏「旁支会话」页签）。
 export { SidechatSlots } from "./sidechat.provide.ts";
 
-// 设置面板（模型选择 / 通用 / 外观）：界面属于会话域，数据面在 `@morlay/dsh-setting`。
+// 设置面板（侧栏入口座位 / 模型选择 / 通用 / 外观）：界面属于会话域，数据面在 `@morlay/dsh-setting`。
+// 设置页的壳、内容重放行与 `sidebar.settings` 子位置声明由 `provideSettingUi()` 内部组合，不单独转出。
 export * from "./model-selection-slots.ts";
-export * from "./settings-general-slots.ts";
+// 设置面的行（上游行 `SettingsGeneralSlots`、入口座位 `SettingsEntrySeat`、内容重放与子位置声明）都在包内，不转出；
+// 出去的是两形态切换口：页面段的装配函数与切回上游形态的 feature。
+export { provideSettingUi } from "./setting-ui.provide.ts";
+export { upstreamSettingsShell } from "./settings-content-slots.ts";
 export * from "./settings-models-slots.ts";
 export * from "./settings-host.ts";
 export * from "./ui-settings.token.ts";

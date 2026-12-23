@@ -54,7 +54,8 @@ export function provideSessionShellSlots(): ProviderList {
     // 由装配面作为 feature 传给链。
     RightbarSeats,
 
-    // 会话面板：`panel.section` / `panel.indicator` 等槽位的声明方（job / subagent 的条目挂在它下面）。
+    // 会话面板：`conversation.chat.aside` 的原版面板（环境 + 活动分区）与 `sessionPanelActivities` 的发布方；
+    // 本仓的 `SubagentActivities` 与 `JobListSlots` / `AgentTeamUi` 的活动源都挂在它下面。
     SessionPanelSlots,
     ...provideShellUi(),
     // 上游 `ui-workspace` 的适配行：工作区与会话树（要 `uiSession` / `contextMenus` / `workspaces`）。

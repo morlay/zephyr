@@ -7,6 +7,7 @@
 // （`ui-session` 的 adapter 因此拿不到 selected）。补它 = 为一条夹具给契约开洞（产品侧无消费方，
 // 真机已确认 panel 出现）。触发条件是 `ui-session` 真要按「当前会话」选 panel 时——那时再给契约补读面。
 import { bootstrapApplication, configure, without } from "@morlay/zephyr";
+import { propertyOf } from "@morlay/zephyr-app/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
 import { ConfigFormsInMemory, provideClientChain } from "@morlay/zephyr-app/ui";
@@ -130,4 +131,39 @@ describe("右栏端到端（装配级）", { timeout: 60_000 }, () => {
       }
     });
   }
+
+  // 票 44 ①：`rightbar` 的 occupant 是本仓容器（照上游 `RightbarRoot` 的循环，只渲 `rightbar.session`）——
+  // 两处接线丢了任何一处，右栏每会话的保留就断（`views.source` 给清单、`mountView` 保留 reference）。
+  // 票 53：常驻子代理列表归上游 `conversation.chat.aside`，`rightbar` 的 children 不再声明 `rightbar.aside`。
+  test("`rightbar` 的 occupant 只声明 `rightbar.session`，`views.source` 与 `mountView` 接线在", async () => {
+    const handle = await mountRightbar(true);
+    try {
+      const entries = handle.slots.entries("rightbar");
+      expect(entries, "rightbar 座位").toHaveLength(1);
+      expect(
+        entries[0]?.options.priority,
+        "影子优先级 -1（同格还有上游 `RightbarRoot` 缺省 0：不带它赢的就是上游）",
+      ).toBe(-1);
+      const children = Object.keys(entries[0]?.children ?? {});
+      expect(children, "右栏里只有 tab 那一段（`rightbar.session`）").toEqual(["rightbar.session"]);
+      expect(
+        handle.slots.entries("rightbar.session")[0]?.options.priority,
+        "`rightbar.session` 也是影子 -1（本仓的注入面靠它赢）",
+      ).toBe(-1);
+      const factory = entries[0]?.inject;
+      if (factory === undefined) throw new Error("rightbar 注册项缺 inject 工厂");
+      const face: unknown = Reflect.apply(factory, undefined, []);
+      const views: unknown = propertyOf(propertyOf(face, "hooks"), "views");
+      expect(
+        typeof propertyOf(views, "getSnapshot"),
+        "views.source 的接线（右栏每会话视图清单）",
+      ).toBe("function");
+      expect(
+        typeof propertyOf(face, "mountView"),
+        "mountView 的接线（每会话 reference 的保留）",
+      ).toBe("function");
+    } finally {
+      await handle.dispose();
+    }
+  });
 });

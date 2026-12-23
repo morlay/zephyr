@@ -1,6 +1,6 @@
 /**
- * 设置面的**两段**：入口行（`configForms` / `settingsSchema` 的真实现）与页面位置（通用页 / 模型页 /
- * 模型选择器）。
+ * 设置面的**两段**：入口行（`configForms` / `settingsSchema` 的真实现）与页面（zephyr 页面壳、上游内容重放、
+ * 侧栏入口与模型选择器）。
  *
  * 两段都只被本包浏览器半的整装入口 `provideConversationUi()` 组合，装配面看到的是那一个入口：
  * 「入口行在前、页面在后」由入口内部按依赖顺序写死，调用方不再安排。
@@ -14,12 +14,30 @@ import { join } from "node:path";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
 import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
+import { SettingsPageSeat, SettingsSectionViewRow } from "@morlay/zephyr-ui/ui";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
-import { SettingsGeneralSlots } from "../settings-general-slots.ts";
+import {
+  SettingsContentSlots,
+  SettingsSidebarSlots,
+  upstreamSettingsShell,
+} from "../settings-content-slots.ts";
+import { SettingsDictionary } from "../settings-dictionary.ts";
+import { SettingsEntrySeat, SettingsGeneralSlots } from "../settings-general-slots.tsx";
 import { SettingsHost } from "../settings-host.ts";
 import { SettingsModelsSlots } from "../settings-models-slots.ts";
 import { provideConversationUi } from "../conversation-ui.provide.ts";
+import type { ProviderEntry } from "@morlay/zephyr";
 import { provideSettingHost, provideSettingUi } from "../setting-ui.provide.ts";
+
+/**
+ * 清单里的**类条目**（`provide([...])` 里直接写类名的那几条）：`{ provide, useFactory }` 这类值条目不算
+ * （它的工厂函数每次构造都是新引用，按类条目比才稳定）。
+ * @param list - provider 清单。
+ * @returns 类条目。
+ */
+function classRowsOf(list: readonly ProviderEntry[]): readonly unknown[] {
+  return list.filter((entry) => typeof entry === "function");
+}
 
 describe("设置面的两段", () => {
   test("入口行装 `settings` 组的客户端形态、上游行本身与 `settingsSchema` 的令牌拥有者", () => {
@@ -32,32 +50,88 @@ describe("设置面的两段", () => {
       SettingsSchemaDefault,
     ]);
     // 页面位置不许混进入口行：两段是两件事（面 / 页面），混在一起就没有「谁提供 configForms」这层边。
-    expect(provideSettingHost()).not.toContain(SettingsGeneralSlots);
+    expect(provideSettingHost()).not.toContain(SettingsPageSeat);
+    expect(provideSettingHost()).not.toContain(SettingsContentSlots);
     expect(provideSettingHost()).not.toContain(SettingsModelsSlots);
     expect(provideSettingHost()).not.toContain(ModelSelectionSlots);
   });
 
-  test("页面段只装页面位置与模型选择器", () => {
-    expect(provideSettingUi()).toEqual([
-      SettingsGeneralSlots,
+  test("页面段：zephyr 页面壳 + 上游内容重放 + 子位置声明 + 侧栏入口座位 + 模型选择器", () => {
+    // **不装上游 `ui-settings-general` 那一行**（整插件：内容与 dialog 壳一起，而壳与页面座位二选一——
+    // 它与 `SettingsSectionViewRow` 都注册 `settings.section.view`）。内容由 `SettingsContentSlots` 重放。
+    expect(classRowsOf(provideSettingUi())).toEqual([
+      SettingsPageSeat,
+      SettingsSectionViewRow,
+      SettingsContentSlots,
+      SettingsSidebarSlots,
+      // 侧栏设置入口的座位（影子 `sidebar.settings`）：不装路由行时它自己不注册。
+      SettingsEntrySeat,
       SettingsModelsSlots,
       ModelSelectionSlots,
     ]);
+    // 字典令牌的工厂条目（`inject(SettingsDictionary)` 得 `.t`）：入口座位与通用分节的文案经它取。
+    expect(provideSettingUi(), "设置面字典的令牌由本段提供").toContainEqual({
+      provide: SettingsDictionary,
+      useFactory: expect.any(Function),
+    });
     expect(provideSettingUi()).not.toContain(SettingsHost);
+  });
+
+  test("`upstreamSettingsShell`：设置面切回上游形态（换回上游那一行，只切壳与内容）", () => {
+    // 不装路由行的装配用它：上游 `ui-settings-general` 一次注册内容与 dialog 壳（`SettingsRoot`），
+    // 于是「不装路由行时上游行为不变」成立。
+    const upstream = provideSettingUi(upstreamSettingsShell);
+    expect(upstream).toContain(SettingsGeneralSlots);
+    // zephyr 形态那几行全剔（上游那一行自己注册 `settings.section.view`，与 `SettingsSectionViewRow` 同 key）。
+    for (const row of [
+      SettingsPageSeat,
+      SettingsSectionViewRow,
+      SettingsContentSlots,
+      SettingsSidebarSlots,
+      SettingsEntrySeat,
+    ]) {
+      expect(upstream).not.toContain(row);
+    }
+    // 模型那两行两种形态都在（feature 只切设置面的壳与内容）。
+    expect(upstream).toContain(SettingsModelsSlots);
+    expect(upstream).toContain(ModelSelectionSlots);
+    expect(provideSettingUi()).not.toContain(SettingsGeneralSlots);
   });
 
   test("整装入口按依赖顺序组合两段：入口行在前、页面在后", () => {
     const entry = provideConversationUi();
     const hostAt = entry.indexOf(SettingsHost);
-    const pageAt = entry.indexOf(SettingsGeneralSlots);
+    const pageAt = entry.indexOf(SettingsContentSlots);
     expect(hostAt, "整装入口要装设置入口行").toBeGreaterThanOrEqual(0);
-    expect(pageAt, "整装入口要装设置页位置").toBeGreaterThan(hostAt);
+    expect(pageAt, "整装入口要装设置页内容").toBeGreaterThan(hostAt);
   });
 
-  test("两段都不从 barrel 转出（包内自用，装配面只认整装入口）", async () => {
+  test("形态 feature 从整装入口传下去：`provideConversationUi(upstreamSettingsShell)` 是上游形态", () => {
+    // 装配面只写一个入口：不装路由行的装配写 `provideConversationUi(upstreamSettingsShell)`。
+    const upstream = classRowsOf(provideConversationUi(upstreamSettingsShell));
+    expect(upstream).toContain(SettingsGeneralSlots);
+    for (const row of [
+      SettingsPageSeat,
+      SettingsSectionViewRow,
+      SettingsContentSlots,
+      SettingsSidebarSlots,
+      SettingsEntrySeat,
+    ]) {
+      expect(upstream).not.toContain(row);
+    }
+    // 默认（zephyr 形态）：页面壳那几行在，上游行不在。
+    const zephyr = classRowsOf(provideConversationUi());
+    expect(zephyr).toContain(SettingsContentSlots);
+    expect(zephyr).not.toContain(SettingsGeneralSlots);
+  });
+
+  test("两形态切换口从 barrel 出；入口行段不出（包内自用）", async () => {
     const barrel = await readFile(join(import.meta.dirname, "../index.ts"), "utf8");
     expect(barrel, "装配面只从 barrel 取整装入口").toContain("provideConversationUi");
-    // 判「那个模块有没有被 barrel 转出」而不是判名字：注释里会提到它（说明它为什么留在这里）。
-    expect(barrel, "细分入口转出去 = 装配面按行拼").not.toContain("./setting-ui.provide.ts");
+    expect(barrel, "页面段的装配函数与形态 feature 是装配面的切换口").toContain("provideSettingUi");
+    expect(barrel, "切回上游形态的 feature").toContain("upstreamSettingsShell");
+    expect(barrel, "入口行段（`configForms` / `settingsSchema`）不从 barrel 出").not.toContain(
+      "provideSettingHost",
+    );
   });
 });

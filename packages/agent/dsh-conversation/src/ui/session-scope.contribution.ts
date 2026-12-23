@@ -13,6 +13,7 @@ import { UiSession } from "@morlay/dsh-conversation/contract";
 import {
   RootStandard,
   RootStandardSource,
+  SESSION_SCOPE_NAME,
   SlotScopes,
   SlotsClient as Slots,
   type RootStandardSourceContribution,
@@ -71,7 +72,7 @@ export class SessionScopeContribution extends RootStandardSource {
     // `session` scope 由上游行自己管，本行不介入：硬装会撞它的 adapter。
     if (this.scopes === undefined) return;
     // 真 adapter 已装（排序边保证真行先跑）：让位，不重复装。
-    if (this.scopes.scopeOf("session") !== undefined) return;
+    if (this.scopes.scopeOf(SESSION_SCOPE_NAME) !== undefined) return;
     // 真行在、台账却没有它——那是台账漏记。此时装空投影会把真 adapter 顶掉，症状是「有会话、右栏却恒空」。
     // 停在这里，把排查点指到台账那一笔。
     if (this.uiSession !== undefined)
@@ -80,7 +81,7 @@ export class SessionScopeContribution extends RootStandardSource {
           "此时装空投影会占掉这个 scope（上游 installScope 随后撞 already has an adapter）。" +
           "查 SlotsRegistry.installScope 里记台账的那一笔。",
       );
-    this.slots.installScope("session", absentSessionAdapter());
+    this.slots.installScope(SESSION_SCOPE_NAME, absentSessionAdapter());
     super.onInit();
   }
 }

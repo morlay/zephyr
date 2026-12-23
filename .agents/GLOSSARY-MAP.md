@@ -88,7 +88,7 @@
 
 - 定义处：[packages/zephyr/zephyr-app/.agents/GLOSSARY.md](../packages/zephyr/zephyr-app/.agents/GLOSSARY.md)
 - 定位：框架层的运行时：宿主与浏览器双态的装配行、契约投影与 wire 载体；不含任何域，不含开发态（vite / 联邦 / 页面兜底在 `zephyr-dev`）。各域按它声明 REST 契约（消费）。
-- 词条：**api-group** · **api 契约** · **出站发送器** · **openapi 文档**
+- 词条：**页面兜底** · **例外前缀** · **api-group** · **api 契约** · **出站发送器** · **openapi 文档**
 
 ### zephyr-cli（启动器与命令树）
 
@@ -112,4 +112,4 @@
 
 - 定义处：[packages/zephyr/zephyr-ui/.agents/GLOSSARY.md](../packages/zephyr/zephyr-ui/.agents/GLOSSARY.md)
 - 定位：框架层的 UI 机制与呈现：插槽位置定义、注册与渲染、装饰器与座位，布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，官方组件的统一出口、布局原语与自有控件，以及 UI 令牌契约面。普通库加装配函数（`provideUi`），不是装配行；不拥有任何域的座位、数据与文案。
-- 词条：**插槽位置** · **owner props** · **部件** · **座位** · **作用域** · **`provideUi()`** · **布局原语** · **公共 UI 组件** · **data-role** · **`.` / `./client`** · **`./contract`** · **`./ui`** · **`./testing`** · **普通库加装配函数**
+- 词条：**插槽位置** · **owner props** · **部件** · **座位** · **作用域** · **`provideUi()`** · **页面路由** · **路由表** · **旁路** · **路由状态** · **`slots` 关联** · **条目的 loader** · **`provideRouter(...features)`** · **布局原语** · **公共 UI 组件** · **data-role** · **`.` / `./client`** · **`./contract`** · **`./ui`** · **`./testing`** · **普通库加装配函数**

@@ -5,12 +5,7 @@
 import { bootstrapApplication } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { vi } from "vitest";
-import {
-  SlotsClient as Slots,
-  UiRendererClient,
-  isRecord,
-  propertyOf,
-} from "@morlay/zephyr-ui/contract";
+import { UiRendererClient } from "@morlay/zephyr-ui/contract";
 import { provideUi } from "../provide.ts";
 import { RootStandardFallback } from "../root-standard-fallback.ts";
 import { provideAbsentScope } from "../../testing/absent-scope.ts";
@@ -37,12 +32,6 @@ describe("root 标准源可以单独声明", { timeout: 30_000 }, () => {
     });
     let unmount: (() => void) | undefined;
     try {
-      const slots = app.get(Slots);
-      const tree: unknown = slots.renderSlot("root", {});
-      const props = propertyOf(tree, "props");
-      process.stderr.write(
-        "[probe] root kit keys=" + Object.keys(isRecord(props) ? props : {}).join(",") + "\n",
-      );
       unmount = app.get(UiRendererClient).mount(container);
       await vi.waitFor(
         () => {

@@ -2,10 +2,11 @@
 //
 // 它是 dev 的 `ServeDefault`（在开发运行时那个包，要认 vite 的 URL 空间）在生产形态的对应物：
 // 不认 `/@fs`、不认 `/@vite/client`、不认识联邦的按请求构建——那些全是开发态的事。
-// 这里只做三件事：`/.well-known/` 空应答、页面骨架、其余交给 `ClientAssets`（静态目录）。
+// 兜底顺序：`/.well-known/` 空应答 → 仓库路径 404 → 资产（静态目录）→ 例外前缀 404 →
+// 末段带 `.` 的 404 → 其余 GET / HEAD 回页面骨架（`/index.html` 回页面）→ 别的方法 404。
 //
 // 它注册在 `WebServer` 上（生产态没有开发运行时的那条路由装配）：
-// prefix `/_zephyr/@modules` + fallback，其余路径一律 404。
+// prefix `/_zephyr/@modules` + fallback。
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { inject, Injectable, type Context, type OnDispose, type OnInit } from "@morlay/zephyr";
 import { CLIENT_MODULES_PREFIX, ClientAssets } from "@morlay/zephyr-app/contract";
@@ -13,6 +14,27 @@ import { WebServer } from "@morlay/zephyr-app/contract";
 
 /** 仓库路径（打包形态下不存在，放过去只会让人在几百条请求里猜）。 */
 const REPO_PATH = /^\/(?:packages|vendor|apps|devpackages|node_modules)(?:\/|$)/u;
+
+/** 例外前缀：这些段下的路径不走页面兜底（`/api` 是 REST 面，`/_zephyr` 是联邦与 HMR 的地址空间）。 */
+const EXCEPTION_PREFIXES = ["/api", "/_zephyr"] as const;
+
+/**
+ * 路径是不是在例外前缀之下（按段相等：`/apix` 不算 `/api` 下）。
+ * @param path - 已去掉 query 的路径。
+ * @returns 是不是例外前缀下的路径。
+ */
+function isExceptionPath(path: string): boolean {
+  return EXCEPTION_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
+
+/**
+ * 末段带 `.`：这条路径看起来是一个文件（`/foo.json`、`/a/b.js`），不是页面地址。
+ * @param path - 已去掉 query 的路径。
+ * @returns 末段有没有 `.`。
+ */
+function lastSegmentHasDot(path: string): boolean {
+  return path.slice(path.lastIndexOf("/") + 1).includes(".");
+}
 
 @Injectable()
 export class ServeStatic implements OnInit, OnDispose {
@@ -47,7 +69,7 @@ export class ServeStatic implements OnInit, OnDispose {
   }
 
   /**
-   * 一个请求：页面 → 骨架；其余 → 静态目录；都没有就是 404。
+   * 一个请求：例外前缀与文件形态之外，GET / HEAD 回页面骨架。
    * @param req - 进来的请求。
    * @param res - 应答的对象。
    */
@@ -67,11 +89,33 @@ export class ServeStatic implements OnInit, OnDispose {
       res.end("这是仓库里的路径（打包形态下不存在）\n");
       return;
     }
-    if (path === "/" || path === "/index.html") {
-      await this.replyPage(req, res);
+    // 例外前缀**先判**：它们不归页面兜底——`/_zephyr` 的联邦资产（`/_zephyr/@modules/*`）仍由资产投递，
+    // 投不到就 404（`/api` 的 REST 面由 `Connection` 的前缀路由接，到这里的 `/api/...` 就没有归属）。
+    if (isExceptionPath(path)) {
+      if (await this.assets.serve(req, res)) return;
+      this.notFound(res);
       return;
     }
+    // 资产（静态目录的 URL ↔ 文件）：命中就回文件（`/index.html` 也走这里）。
     if (await this.assets.serve(req, res)) return;
+    // 末段带 `.` 的看起来是文件：资产里没有就 404（`/index.html` 是页面骨架自己，除外）。
+    if (path !== "/index.html" && lastSegmentHasDot(path)) {
+      this.notFound(res);
+      return;
+    }
+    // 其余：GET / HEAD 回页面骨架；别的方法（POST 一类）没有页面可回。
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      this.notFound(res);
+      return;
+    }
+    await this.replyPage(req, res);
+  }
+
+  /**
+   * 资产里没有这条路由：一行 404。
+   * @param res - 应答的对象。
+   */
+  private notFound(res: ServerResponse): void {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     res.end("client_modules: 前端资产没有这条路由\n");
   }

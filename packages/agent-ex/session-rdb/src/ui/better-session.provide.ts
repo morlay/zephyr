@@ -3,8 +3,8 @@ import { ConversationManagerController } from "./conversation-manager/conversati
 import { ConversationManagerLocales } from "./conversation-manager/conversation-manager-locales.contribution.ts";
 import { BetterSessionApi } from "./better-session.api.ts";
 import {
-  ConversationManagerPageView,
   ConversationManagerPanellistContribution,
+  ConversationsPage,
 } from "./conversation-manager/conversation-manager.view.tsx";
 import { EditMessageActionSeat, RetryTurnActionSeat } from "./session-editor/user-actions.seat.tsx";
 import { SessionEditorLocales } from "./session-editor/locales.ts";
@@ -25,6 +25,6 @@ export const provideBetterSessionUi = provide([
   EditMessageActionSeat,
   RetryTurnActionSeat,
   ConversationManagerController,
-  ConversationManagerPageView,
+  ConversationsPage,
   ConversationManagerPanellistContribution,
 ]);

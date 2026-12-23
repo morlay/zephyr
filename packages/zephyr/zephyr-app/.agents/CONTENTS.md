@@ -11,3 +11,4 @@
 - [remote 组：一个声明面，两个消费入口](designs/20261206-remote组的一个声明面与一个消费入口.md)
 - [wire 组的声明面](designs/20261208-wire组的声明面.md)
 - [api-group 与 openapi](designs/20261217-api-group与openapi.md)
+- [页面兜底与例外前缀](designs/20261222-页面兜底与例外前缀.md)

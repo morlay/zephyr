@@ -24,6 +24,16 @@ export * from "./shape.ts";
 // 插槽机制（位置令牌 / 座位 / 作用域 / 注册面）：类型面与运行期都在 `./slots/`，机制不属于某一条上游服务面，
 // 所以走手写契约这一面（`_internal`）而不是投影。
 export * from "./slots/index.ts";
+// 页面路由的类型面（路由表值 + `@PageRoute`）：上游没有「页面」这一层（它的主面板是内存选择），
+// 是本仓另立的机制、不是投影。
+export * from "./page-route.ts";
+// 路由行的对外面（匹配结果 / query 键域 / 导航）与 `provideRouter` 的签名：地址面同样是本仓另立的能力，
+// 上游 `ui-layout` 的服务面里没有它。
+export * from "./router.ts";
+// 路由行要「把地址里的会话设为当前会话」的缝：会话能力归上层（本层不认识域），所以这一格只声明令牌，
+// 由装配侧的适配行桥接（与 `ResourcePinner` 同一条模型）。
+export * from "./scope-openers.ts";
+export * from "./shortcuts.ts";
 // 上游 `dsh-client-ui-slots` 的**槽位词汇**（props 派生、运行时 props、翻译 NS、标准源绑定）：渲染器与
 // slot 机制都在本包，这一面是那个上游面的本地承载者；消费方要这些类型就从本包契约面取。
 export type {

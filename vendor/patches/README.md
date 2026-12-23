@@ -30,6 +30,7 @@
 - [`core/tools/`](./core/tools/) —— [`tools-registrations-read`](./core/tools/tools-registrations-read.patch)（宿主注册项读口（等上游开公开读口））。
 - [`experimental/client-ui-stats/`](./experimental/client-ui-stats/) —— [`conversation-recalc-scope`](./experimental/client-ui-stats/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）。
 - [`experimental/timeline/`](./experimental/timeline/) —— [`conversation-recalc-scope`](./experimental/timeline/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）、[`task-id-title`](./experimental/timeline/task-id-title.patch)（任务树行与详情标题带 `{id}: {title}`）。
+- [`host/open-in-app/`](./host/open-in-app/) —— [`api-prefix`](./host/open-in-app/api-prefix.patch)（`/open-in-app/*` 的三条宿主路由挪到 `/api/open-in-app/*`，落在 `/api` 的归属前缀里）。
 - [`ptc-runtime/ptc-runtime-node/`](./ptc-runtime/ptc-runtime-node/) —— [`source-loader`](./ptc-runtime/ptc-runtime-node/source-loader.patch)（源码面转译器只由部署侧注入（DSH_SOURCE_LOADER）+ 桌面 ELECTRON_RUN_AS_NODE 接缝）。
 - [`session-query/session-query/`](./session-query/session-query/) —— [`session-window-observation`](./session-query/session-query/session-window-observation.patch)（会话读路径窗口化（查询面））、[`list-filter`](./session-query/session-query/list-filter.patch)（`api/session/list` 只列顶层会话（`topLevel`）与归档口径（`archived`）下推到 `SessionQuery.listSessions` 的可选 filter）。
 - [`session/session-data-persisted/`](./session/session-data-persisted/) —— [`resume-window-read`](./session/session-data-persisted/resume-window-read.patch)（读窗口地基：openWrite 从持久化尾部发现权威地板（compactionFloor））。

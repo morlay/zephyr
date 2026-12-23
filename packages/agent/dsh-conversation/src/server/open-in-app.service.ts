@@ -1,7 +1,9 @@
 // 上游 `ui-open-in-app` 的 **host 半**（`@deepseek-ai/dsh-host-open-in-app`）：三条 HTTP 路由。
 //
 // 浏览器那次「打开方式」是一次 **HTTP 读**（`controller.ts` 的 `apps`），不是 remote 方法；
-// 端点就在这个包里：`GET /open-in-app/apps`、`GET /open-in-app/icon…`、`POST /open-in-app/open`。
+// 端点就在这个包里：`GET /api/open-in-app/apps`、`GET /api/open-in-app/icon…`、`POST /api/open-in-app/open`
+// （前缀 `/api` 来自 vendor patch `host/open-in-app/api-prefix`：上游 `shared.ts` 的三条路径常量，宿主注册与
+// 浏览器调用点共用那一份；关联债 `vendor/.agents/debts/20261223-open-in-app三条宿主路由不在api前缀下.md`）。
 // 不装它的表现是——按钮在、点开是空的（读失败被静默当成空数组）。
 //
 // 上游的 `export const inject` 是 `['webServer', 'connection', 'subprocess']`：三个都按下文**显式交给上游**。
