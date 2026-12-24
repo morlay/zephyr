@@ -1,6 +1,6 @@
 {
   "name": "@morlay/dsh-terminal",
-  "version": "0.2.4",
+  "version": "0.2.5-alpha.1",
   "private": false,
   "description": "上游实验终端（experimental terminal-bundle）的三条宿主装配行：持久终端注册表、侧栏终端后端与用户终端工具、六个 PTY 工具。",
   "repository": {
