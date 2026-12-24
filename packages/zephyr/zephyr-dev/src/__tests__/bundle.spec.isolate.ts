@@ -20,6 +20,7 @@ import {
   realpath,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -722,6 +723,59 @@ describe("外置只认能解析到入口的说明符", () => {
     const code = await codeOf();
     expect(code).not.toContain("plain-pkg@1.0.0/src/");
     expect(code).toContain("INLINED_MARKER");
+  });
+});
+// ── 软链布局下，非直接依赖也要外置（不能内联出一份实例） ──────────────────────────────────────────
+//
+// 约束：pnpm 的严格布局把同一个包的依赖摆在 `.pnpm/<pkg>@<ver>/node_modules` 里，包自己只以软链出现
+// （`node_modules/<pkg>` → `.pnpm/<pkg>@<ver>/node_modules/<pkg>`）。外置依赖的版本表必须从**解软链后的**
+// 清单向上找：按软链路径找，非直接依赖（不在引用方 `node_modules` 里的那些，如 `@lezer/highlight` 的
+// `@lezer/common`）解析不到，于是被内联进每个引用方的产物——同一个包在页面里就有多个模块实例，
+// 模块内状态（`NodeProp` 的 id）各算各的、互相撞上（症状：`HighlightStyle.style` 报 `tags is not iterable`）。
+describe("软链布局下非直接依赖也要外置", () => {
+  test("引用方产物里是依赖的联邦地址，依赖的代码不被内联", async () => {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "dsh-bundle-symlink-")));
+    onTestFinished(() => rm(work, { recursive: true, force: true }));
+    const cacheRoot = join(work, ".cache");
+    const pnpm = join(work, "node_modules", ".pnpm");
+    const leafDir = join(pnpm, "leaf@1.0.0", "node_modules", "leaf");
+    const innerDir = join(pnpm, "inner@1.0.0", "node_modules", "inner");
+    await mkdir(leafDir, { recursive: true });
+    await mkdir(innerDir, { recursive: true });
+    await writeFile(
+      join(leafDir, "package.json"),
+      `${JSON.stringify({ name: "leaf", version: "1.0.0", type: "module", exports: { import: "./index.js" } })}\n`,
+      "utf8",
+    );
+    await writeFile(join(leafDir, "index.js"), 'export const LEAF = "LEAF_INLINE_MARKER";\n', "utf8");
+    await writeFile(
+      join(innerDir, "package.json"),
+      `${JSON.stringify({ name: "inner", version: "1.0.0", type: "module", dependencies: { leaf: "^1.0.0" } })}\n`,
+      "utf8",
+    );
+    await writeFile(
+      join(innerDir, "index.js"),
+      ['import { LEAF } from "leaf";', "export const value = LEAF;", ""].join("\n"),
+      "utf8",
+    );
+    // 引用方（应用视角）只看得见 inner；leaf 只在 inner 的真实目录的兄弟位（pnpm 的摆法）。
+    await symlink(innerDir, join(work, "node_modules", "inner"), "dir");
+    await symlink(leafDir, join(pnpm, "inner@1.0.0", "node_modules", "leaf"), "dir");
+    const built = await bundlePackage({
+      nodeStub: join(dirname(fileURLToPath(import.meta.url)), "..", "node-stub", "node-stub.cjs"),
+      cacheRoot,
+      repoRoot: work,
+      alias: [],
+      name: "inner",
+      version: "1.0.0",
+      input: { index: join(work, "node_modules", "inner", "index.js") },
+      watch: [join(work, "node_modules", "inner")],
+      // 软链路径：路由侧给的正是这个形态。
+      manifestOf: join(work, "node_modules", "inner", "package.json"),
+    });
+    const code = await readFile(join(cacheRoot, built?.files.get("index") ?? ""), "utf8");
+    expect(code).toContain("leaf@1.0.0/index.js");
+    expect(code).not.toContain("LEAF_INLINE_MARKER");
   });
 });
 // ── 入口条件只有一份规则（两条链对照） ──────────────────────────────────────────────────────────

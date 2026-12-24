@@ -9,7 +9,7 @@
  * 两者产出的地址同构（`@client-modules/<pkg>@<version>/<file>`），所以运行时按 URL 取即可。
  */
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { findPackageJSON } from "node:module";
 import { dirname, extname, join, relative, sep } from "node:path";
@@ -187,7 +187,7 @@ export function clientModulesAlias(options: {
  * 规则变了、源码没变时，旧产物必须作废，否则会继续复用带着老 URL 的字节。
  */
 /** 构建器**规则**版本：改解析 / 改写规则就 bump（见 {@link BUNDLER_REV}）。 */
-const BUNDLER_RULES = "32";
+const BUNDLER_RULES = "33";
 
 /**
  * 地址里的 `?v=`（与 vite 同一个写法）：构建器**规则指纹**（`BUNDLER_RULES` 的哈希，形如 vite 的 `?v=`）。
@@ -472,7 +472,12 @@ export async function resolvableVersionsOf(
 ): Promise<Map<string, string>> {
   const versions = new Map<string, string>();
   if (manifestPath === undefined) return versions;
-  const here = pathToFileURL(manifestPath).href;
+  // **清单先解软链，再从真实位置向上找依赖**：pnpm 的严格布局把同一个包的依赖摆在
+  // `.pnpm/<pkg>@<ver>/node_modules` 里，软链路径那一侧的上级目录里没有它们。按软链路径解析，
+  // 非直接依赖（`@lezer/highlight` 的 `@lezer/common` 就是这种）解析不到，于是被**内联**进每个
+  // 引用方的产物——同一个包在页面里出现多个模块实例，模块内的状态（`NodeProp` 的 id）各算各的，
+  // 撞在一起读到的就不是自己的 prop（症状：`HighlightStyle.style` 报 `tags is not iterable`）。
+  const here = pathToFileURL(await realpath(manifestPath).catch(() => manifestPath)).href;
   const manifest = await jsonFileOf(manifestPath);
   // **可选 peer 不是候选**：它可以不被任何消费方提供（`zustand` 的 `@types/react`、`immer` 都是这种），
   // 声明它只是"你若提供我就用"。
@@ -495,11 +500,12 @@ export async function resolvableVersionsOf(
       continue;
     }
     if (found === undefined) continue;
-    const parsed = await jsonFileOf(found);
+    const root = await realpath(found).catch(() => found);
+    const parsed = await jsonFileOf(root);
     const version = stringOf(parsed, "version");
     if (version !== undefined) {
       versions.set(name, version);
-      onResolved?.(name, version, dirname(found));
+      onResolved?.(name, version, dirname(root));
     }
   }
   return versions;
