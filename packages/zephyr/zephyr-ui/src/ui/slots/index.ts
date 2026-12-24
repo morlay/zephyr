@@ -3,6 +3,7 @@
 
 export * from "./dsh-client-ui-context-menu.slots.ts";
 export * from "./dsh-client-ui-layout.slots.ts";
+export * from "./dsh-client-ui-plugin-manager.slots.ts";
 export * from "./dsh-client-ui-renderer.slots.ts";
 export * from "./dsh-client-ui-settings.slots.ts";
 export * from "./dsh-client-ui-sidebar-right.slots.ts";

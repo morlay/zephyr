@@ -1,4 +1,4 @@
-// 判据（票 12 / 票 22）：设置是 `main` 的一页（`/settings/{section}`）——壳里没有 `aria-modal`、没有遮罩、
+// 判据（票 12 / 票 22）：设置是 `main` 的一页（`/settings/{domain}`）——壳里没有 `aria-modal`、没有遮罩、
 // 没有关闭按钮；分节导航读 `settings.section` 位置的条目（换成任意 id 壳跟着变）；`/settings` 缺分节
 // 落到按 `order` 排的第一个分节（与 `defaultSettingsSection` 同一口径）；未注册分节保留地址并渲染错误态；
 // 点分节导航走 `Router` 契约（保留 query、新增后退项）。
@@ -123,7 +123,7 @@ async function mountApp(
   return { app, slots: app.get(Slots), router: app.get(Router), history };
 }
 
-describe("设置是 main 的一页（`/settings/{section}`）", () => {
+describe("设置是 main 的一页（`/settings/{domain}`）", () => {
   test('壳里没有 `aria-modal` / `role="dialog"` / 遮罩；分节内容照常渲染', async () => {
     const { slots } = await mountApp("/settings/models");
     const view = render(<>{slots.renderSlot("root", {})}</>);
@@ -199,8 +199,17 @@ describe("设置是 main 的一页（`/settings/{section}`）", () => {
     if (general !== null) fireEvent.click(general);
     expect(history.location.pathname).toBe("/settings/general");
     expect(new URLSearchParams(history.location.search).get("probe"), "query 不被丢掉").toBe("1");
-    expect(router.match()?.params).toEqual({ section: "general" });
+    expect(router.match()?.params).toEqual({ domain: "general" });
     expect(history.index, "用户动作导航新增后退项").toBe(before + 1);
+    view.unmount();
+  });
+
+  test("`plugin:*` 域是插件详情：不报未注册分节，右侧给空态（入口项没有高亮）", async () => {
+    const { slots } = await mountApp("/settings/plugin:web-search");
+    const view = render(<>{slots.renderSlot("root", {})}</>);
+    expect(view.container.querySelector('[data-role="settings-section-error"]')).toBeNull();
+    expect(view.container.querySelector('[data-role="plugins-empty"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-section-role][aria-current="true"]')).toBeNull();
     view.unmount();
   });
 });

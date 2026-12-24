@@ -61,7 +61,8 @@
     "@morlay/dsh-setting": "workspace:^",
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
-    "@morlay/zephyr-ui": "workspace:^"
+    "@morlay/zephyr-ui": "workspace:^",
+    "@testing-library/react": "catalog:"
   },
   "devDependencies": {
     "@morlay/dsh-auth": "workspace:^",
@@ -69,7 +70,8 @@
     "@morlay/dsh-session": "workspace:^",
     "@morlay/dsh-setting": "workspace:^",
     "@morlay/zephyr": "workspace:^",
-    "@morlay/zephyr-app": "workspace:^"
+    "@morlay/zephyr-app": "workspace:^",
+    "@morlay/zephyr-ui": "workspace:^"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:^",
@@ -78,6 +80,7 @@
     "@deepseek-ai/dsh-agent-default-model": "workspace:^",
     "@deepseek-ai/dsh-agent-preset-registry": "workspace:^",
     "@deepseek-ai/dsh-attachment": "workspace:^",
+    "@deepseek-ai/dsh-auxiliary-model": "workspace:^",
     "@deepseek-ai/dsh-client-ui-subagent": "workspace:^",
     "@deepseek-ai/dsh-deepseek-llm-api-extensions": "workspace:^",
     "@deepseek-ai/dsh-fs-local": "workspace:^",
@@ -87,6 +90,7 @@
     "@deepseek-ai/dsh-llm-pi-ai": "workspace:^",
     "@deepseek-ai/dsh-llm-retry": "workspace:^",
     "@deepseek-ai/dsh-mcp-client": "workspace:^",
+    "@deepseek-ai/dsh-mcp-manager": "workspace:^",
     "@deepseek-ai/dsh-mcp-resources": "workspace:^",
     "@deepseek-ai/dsh-scope": "workspace:^",
     "@deepseek-ai/dsh-session": "workspace:^",
@@ -95,7 +99,8 @@
     "@deepseek-ai/dsh-subagent": "workspace:^",
     "@deepseek-ai/dsh-system-prompt": "workspace:^",
     "@deepseek-ai/dsh-tools": "workspace:^",
-    "@deepseek-ai/dsh-working-directory": "workspace:^"
+    "@deepseek-ai/dsh-working-directory": "workspace:^",
+    "react": "catalog:"
   },
   "engines": {
     "dsh": ">= 0.4.0-alpha.1 < 0.4.1"

@@ -8,6 +8,7 @@ import { Federation } from "../federation/federation.contract.ts";
 import { callableOf } from "../shape.ts";
 import { appBootDirOf } from "../internal/package-root.ts";
 import { ZEPHYR_PREFIX, stripZephyrPrefix } from "../internal/hmr-path.ts";
+import { globToRegExp, isDevFile } from "../rows/dev-files.ts";
 import { WebServe } from "./serve.contract.ts";
 
 /** 仓库路径（打包形态下不存在，放过去只会让人在几百条请求里猜）。 */
@@ -137,7 +138,17 @@ export class ServeDefault extends WebServe implements OnInit {
     res.end("client-modules: 前端资产没有这条路由\n");
   }
 
-  /** `/@fs/…/node_modules/<pkg>/…`（含 `/_zephyr/@fs/…` 的对外写法）→ 302 到联邦地址（解析不到就交给 vite）。 */
+  /**
+   * `/@fs/…/node_modules/<pkg>/…`（含 `/_zephyr/@fs/…` 的对外写法）→ 302 到联邦地址（解析不到就交给 vite）。
+   *
+   * **当文件名单里的包不 302**：dev 形态点名的包（`dev.include`，本部署是 `@morlay/*`）走 vite 逐文件，
+   * 它的源码文件（`node_modules/<pkg>/src/…`）必须由 vite 自己服务。302 会把「`src/ui/index.ts` 这种实现
+   * 文件路径」当出口名再造一份产物——同一个包于是有 `ui.js` 与 `src/ui/index.ts.js` 两套 chunk，各定义一遍
+   * 同一个类（`RemoteGroupFaces` 成两个令牌，装配期报「没有提供者」）。
+   * @param path - 请求路径（已去 query）。
+   * @param res - 应答的对象。
+   * @returns 是否已 302 应答。
+   */
   private async redirectNodeModules(path: string, res: ServerResponse): Promise<boolean> {
     // 入站有两条写法：`/@fs/…`（strip 之后）与 `/_zephyr/@fs/…`（浏览器看到的对外形式）。
     const stripped = stripZephyrPrefix(path);
@@ -147,11 +158,17 @@ export class ServeDefault extends WebServe implements OnInit {
     if (match === null) return false;
     const [, name, subpath] = match;
     if (name === undefined || subpath === undefined) return false;
+    if (isDevFile(name, this.devFilePatterns())) return false;
     const url = await this.federation.depsUrl(`${name}/${subpath}`);
     if (url === undefined) return false;
     res.writeHead(302, { location: url, "cache-control": "no-store" });
     res.end();
     return true;
+  }
+
+  /** 当文件名单的 glob（每次读 `Federation.config`：装配面的配置是唯一真相）。 */
+  private devFilePatterns(): RegExp[] {
+    return this.federation.config.dev.include.map(globToRegExp);
   }
 
   private async replyPage(req: IncomingMessage, res: ServerResponse): Promise<void> {

@@ -1,6 +1,7 @@
 import { provide } from "@morlay/zephyr";
 import { provideAgent } from "@morlay/dsh-agent";
 import { AgentPresetsEndpointRow } from "./agent-presets.endpoint.ts";
+import { McpManagerEndpointDefault } from "./mcp-manager.endpoint.ts";
 import { LlmEndpointDefault } from "./llm.endpoint.ts";
 import { WorkingDirectoryDefault } from "@morlay/dsh-agent";
 
@@ -17,5 +18,6 @@ export const provideAgentServer = provide([
   ...provideAgent(),
   LlmEndpointDefault,
   AgentPresetsEndpointRow,
+  McpManagerEndpointDefault,
   WorkingDirectoryDefault,
 ]);

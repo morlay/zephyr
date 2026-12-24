@@ -90,10 +90,7 @@ function isCoreFace(value: Record<string, unknown>): value is CoreFace {
 }
 
 /** 座位注入面里本 spec 用到的那几个成员（上游 `SidebarRightInjected` 的子集）。 */
-type SeatFace = Pick<
-  SidebarRightInjected,
-  "splitPane" | "toggleFullscreen" | "measureRoom"
->;
+type SeatFace = Pick<SidebarRightInjected, "splitPane" | "toggleFullscreen" | "measureRoom">;
 
 /**
  * 座位注册出来的注入面（`RightbarSeat` 拿到的 `SidebarRightInjected`）。
@@ -128,9 +125,7 @@ function seatFaceOf(face: Record<string, unknown>): SeatFace {
     typeof toggleFullscreen !== "function" ||
     typeof measureRoom !== "function"
   ) {
-    throw new Error(
-      "座位注入面不完整：`splitPane` / `toggleFullscreen` / `measureRoom` 都得在",
-    );
+    throw new Error("座位注入面不完整：`splitPane` / `toggleFullscreen` / `measureRoom` 都得在");
   }
   return {
     splitPane: (paneId) => {
@@ -172,7 +167,10 @@ describe("右栏座位的注入面", { timeout: 60_000 }, () => {
    * @param seats - 座位行（它注册了 `rightbar`）。
    * @returns 带 `reportAutoFullscreen` 的注入面。
    */
-  function rootFaceOf(app: App, seats: RightbarSeats): { readonly reportAutoFullscreen: (value: boolean) => void } {
+  function rootFaceOf(
+    app: App,
+    seats: RightbarSeats,
+  ): { readonly reportAutoFullscreen: (value: boolean) => void } {
     for (const entry of app.get(Slots).entries("rightbar")) {
       const inject = entry.inject;
       if (inject === undefined) continue;
@@ -180,7 +178,11 @@ describe("右栏座位的注入面", { timeout: 60_000 }, () => {
       if (!isRecord(face)) continue;
       const report: unknown = face.reportAutoFullscreen;
       if (typeof report !== "function") continue;
-      return { reportAutoFullscreen: (value) => { Reflect.apply(report, undefined, [value]); } };
+      return {
+        reportAutoFullscreen: (value) => {
+          Reflect.apply(report, undefined, [value]);
+        },
+      };
     }
     throw new Error("rightbar 槽没有带 reportAutoFullscreen 的注入面");
   }

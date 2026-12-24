@@ -1,0 +1,205 @@
+/* 设置页左列的插件导航（搜索 + 入口项 + 分组）与右栏详情（空态 / 卡片 / 连接器）。
+   尺寸与字形照上游 `ui-plugin-manager/src/client/MyPluginsWorkspace.module.css`：
+   侧栏 212px + 10px 起边距、搜索框 32px（内嵌图标）、条目行 34px（24px 插图位、13px 字号）、
+   分组标题 14px 三级色、空态图 148px + 标题 16px。 */
+
+.nav {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 12px;
+  box-sizing: border-box;
+  border-right: 0.5px solid var(--dsw-alias-border-l3);
+  overflow-y: auto;
+}
+
+.searchField {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 32px;
+  margin: 14px 4px;
+  padding: 0 4px 0 0;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-caption);
+}
+
+.searchLeading {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+}
+
+.entryList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.entryList + .group {
+  margin-top: 24px;
+}
+
+.search {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  margin-inline-start: -2px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.search::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 24px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 8px;
+}
+
+.groupAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 6px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .entry:not(.active):hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.entry.active {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.entry[data-enabled="false"] {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.entryArtwork {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+}
+
+.entryLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.detail {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: 16px 20px;
+  box-sizing: border-box;
+}
+
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-block: 24px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.empty > svg {
+  flex: none;
+  margin-bottom: 12px;
+}
+
+.empty h2 {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.empty p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}

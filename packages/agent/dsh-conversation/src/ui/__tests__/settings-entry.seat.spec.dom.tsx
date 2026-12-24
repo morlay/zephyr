@@ -1,12 +1,7 @@
-// 侧栏设置入口座位：点后走**页面导航**（`/settings/<第一个分节>`），不打开 dialog；
-// 不装路由行（没有 `Router` 令牌）时这座位**不影子**，`sidebar.settings` 留给别的 occupant；
-// 文案取 `SettingsDictionary` 令牌（清单给令牌、内容重放行注册数据）——没装令牌时装配就红；
-// 按钮带齿轮图标与快捷键提示（读快捷键目录里 `settings.open` 那一行），快捷键本身由
-// `SettingsContentSlots` 注册（命令 id / 缺省 `mod+,` / 放行语义照上游 `ui-settings-general`）。
-//
-// 装配：真 `provideUi(without(LayoutDefault))` + 真 `SettingsSectionViewRow` + 上游 `locale` 行；
-// `Router` 是契约面替身（本 spec 的被测面是「入口请求哪条地址」，地址由路由行写），
-// `sidebar.settings` 的父 occupant（上游 `ui-sidebar` 的 `SidebarRoot`）只替「它渲染这个位置」。
+// 侧栏设置入口的座位：注册在 `sidebar.panellist`（新会话下面那一列面板行的位置，与上游「插件」同一格），
+// 条目 id 取 `settings`（与 `main` 的 `settings` 条目同名：点它 `layout.selectPanel` 切到设置页那一格）、
+// 文案取 `SettingsDictionary` 令牌、图标是齿轮；不装路由行时这座位不影子（上游形态的设置入口是 `SettingsRoot`）。
+// `settings.open` 快捷键仍由 `SettingsContentSlots` 注册（命令 id / 缺省 `mod+,` / 推 `/settings/<缺省分节>`）。
 import { bootstrapApplication, Injectable, stub, without } from "@morlay/zephyr";
 import { ClientConnection, ConfigFormsInMemory } from "@morlay/zephyr-app/ui";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
@@ -30,7 +25,7 @@ import {
   type RouterQueryZone,
 } from "@morlay/zephyr-ui/contract";
 import type { PropsRenderSlots } from "@deepseek-ai/dsh-client-ui-slots/client";
-import { fireEvent, render } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { onTestFinished, vi } from "vitest";
 import { SettingsContentSlots } from "../settings-content-slots.ts";
@@ -44,7 +39,7 @@ import { SettingsEntrySeat } from "../settings-general-slots.tsx";
 @Injectable({ name: "remote" })
 class RemoteStub {}
 
-/** `Router` 契约的测试面：记下入口请求的地址（地址的写入与规范化是路由行的事）。 */
+/** `Router` 契约的测试面：记下快捷键请求的地址（地址的写入与规范化是路由行的事）。 */
 class RecordingRouter extends Router {
   readonly pushed: string[] = [];
 
@@ -72,13 +67,12 @@ class RecordingRouter extends Router {
 }
 
 /**
- * `sidebar.settings` 的父 occupant 替身（上游 `ui-sidebar` 的侧栏骨架）：它做两件事——
- * 声明这个子位置，并在渲染时把它渲染出来。
+ * `sidebar.panellist` 的父 occupant 替身（上游 `ui-sidebar` 的侧栏骨架）：它声明这个位置并把它渲染出来。
  * @param props - 根位置的 props（子位置的 `renderSlot` 由渲染器给）。
  * @returns 子位置节点。
  */
-function SidebarOwnerStub(props: PropsRenderSlots<"sidebar.settings">): ReactNode {
-  return props.renderSlot("sidebar.settings", { wide: true });
+function SidebarOwnerStub(props: PropsRenderSlots<"sidebar.panellist">): ReactNode {
+  return props.renderSlot("sidebar.panellist", { size: 20, active: true }, { only: "settings" });
 }
 
 /** 快捷键注册面收的命令声明（从 `ShortcutsClient.register` 派生，不引上游名）。 */
@@ -87,7 +81,7 @@ type ShortcutCommand = Parameters<ShortcutsClient["register"]>[0];
 /** 快捷键目录的一行（`ShortcutsClient.catalog` 的快照元素）。 */
 type CatalogRow = ReturnType<ShortcutsClient["catalog"]["getSnapshot"]>[number];
 
-/** 快捷键目录里 `settings.open` 那一行（入口的 `aria-keyshortcuts` 与 `title` 从它读）。 */
+/** 快捷键目录里 `settings.open` 那一行（快捷键测试用它判 `settings.open`）。 */
 const OPEN_SETTINGS_ROW: CatalogRow = {
   id: ShortcutCommandIdOf("settings.open"),
   label: "打开设置",
@@ -109,10 +103,10 @@ interface Mounted {
   readonly commands: readonly ShortcutCommand[];
 }
 
-/** 路由表值（入口的地址从这张表派生：`key: "settings"` 那条的 `path`）。 */
+/** 路由表值（`settings.open` 的地址从这张表派生：`key: "settings"` 那条的 `path`）。 */
 const TABLE: PageRouteTable = [
   { path: ROOT_PAGE_PATH, key: "conversation" },
-  { path: "/settings/{section}", key: "settings" },
+  { path: "/settings/{domain}", key: "settings" },
 ];
 
 /** 装配的可选项。 */
@@ -139,8 +133,6 @@ async function mount(withRouter: boolean, options: MountOptions = {}): Promise<M
     providers: [
       ConfigFormsInMemory,
       RemoteStub,
-      // 快捷键注册面用替身（真实现的平台检测在 jsdom 里给不出绑键，`settings.open` 的
-      // `aria-keyshortcuts` 与 `title` 就没法判）；目录里只有 `settings.open` 那一行。
       ...provideUi(without(LayoutDefault), without(ShortcutsDefault)),
       {
         provide: ShortcutsClient,
@@ -152,7 +144,6 @@ async function mount(withRouter: boolean, options: MountOptions = {}): Promise<M
           },
         }),
       },
-      // 内容重放行（`SettingsContentSlots`）读连接状态；本 spec 不判它，给一条已连接快照。
       {
         provide: ClientConnection,
         useValue: { state: { getSnapshot: () => "connected", subscribe: () => () => {} } },
@@ -161,7 +152,6 @@ async function mount(withRouter: boolean, options: MountOptions = {}): Promise<M
       ...(withRouter
         ? [
             { provide: Router, useValue: router },
-            // 路由表值的读口与 `Router` 同一张清单给：入口的地址从表里 `key: "settings"` 那条的 `path` 派生。
             { provide: PageRouteTableRef, useValue: { table } },
           ]
         : []),
@@ -182,32 +172,36 @@ async function mount(withRouter: boolean, options: MountOptions = {}): Promise<M
   slots.register(
     {
       name: "root",
-      children: { "sidebar.settings": { kind: "single", scope: "root" } },
+      children: { "sidebar.panellist": { kind: "list", scope: "root" } },
     },
     SidebarOwnerStub,
   );
-  // `@Seat` 与内容行的注册都走 `slots.inject(name, …)`（等位置声明 + 微任务），等它们落地。
   await vi.waitFor(() => {
-    expect(slots.entries("sidebar.settings"), "入口座位要等到声明之后才注册").toHaveLength(
+    expect(slots.entries("sidebar.panellist"), "入口座位要等到声明之后才注册").toHaveLength(
       withRouter ? 1 : 0,
     );
   });
   return { slots, router, app, commands };
 }
 
-describe("侧栏设置入口走页面导航", () => {
-  test("点入口：请求 `/settings/<第一个分节>`，控件可访问名取自字典，页面里不出现 `aria-modal`", async () => {
-    const { slots, router, app } = await mount(true);
-    const view = render(<>{slots.renderSlot("root", {})}</>);
-    const entry = view.container.querySelector('[data-settings-entry-role="entry"]');
-    expect(entry, "侧栏设置入口应渲出来").not.toBeNull();
-    expect(entry?.getAttribute("data-role"), "入口是 zephyr-ui 的按钮控件").toBe("button");
-    expect(entry?.getAttribute("aria-label"), "可访问名走字典（不是硬编码文案）").toBe(
+describe("侧栏设置入口注册在 sidebar.panellist", () => {
+  test("条目 id 是 `settings`（与 main 的 settings 条目同名）、位次 2、文案取字典、渲染齿轮图标", async () => {
+    const { slots, app } = await mount(true);
+    const entries = slots.entries("sidebar.panellist");
+    expect(entries).toHaveLength(1);
+    const options = entries[0]?.options;
+    expect(options?.id, "点它 selectPanel('settings') 才能切到设置页那一格").toBe("settings");
+    expect(options?.order).toBe(2);
+    const label = options?.label;
+    expect(typeof label === "function" ? label() : label, "可访问名走字典（不是硬编码文案）").toBe(
       app.get(SettingsDictionary).t("trigger"),
     );
-    if (entry !== null) fireEvent.click(entry);
-    expect(router.pushed, "入口点后应导航到第一个分节").toEqual(["/settings/general"]);
-    expect(document.body.querySelector("[aria-modal]"), "不打开 dialog").toBeNull();
+    const view = render(<>{slots.renderSlot("root", {})}</>);
+    expect(
+      view.container.querySelector('svg[data-icon="dsw-icon-settings-outline-medium"]'),
+      "面板行要渲出齿轮图标（与上游同一个符号）",
+    ).not.toBeNull();
+    view.unmount();
   });
 
   test("`settings.section` 里的分节注册得上（内容重放行注册上游的 `general` 分节）", async () => {
@@ -218,67 +212,6 @@ describe("侧栏设置入口走页面导航", () => {
         "settings.section 里要有分节条目",
       ).toEqual(["general"]);
     });
-  });
-
-  test("注册表里还没有分节时按 `/settings` 导航（缺分节由路由行规范化）", async () => {
-    const { slots, router } = await mount(true, { withContent: false });
-    const view = render(<>{slots.renderSlot("root", {})}</>);
-    const entry = view.container.querySelector('[data-settings-entry-role="entry"]');
-    if (entry === null) throw new Error("侧栏设置入口没有渲出来");
-    fireEvent.click(entry);
-    expect(router.pushed).toEqual(["/settings"]);
-  });
-
-  test("路由表把设置那条的 path 改了：入口推出新地址（不写死 `/settings/{section}`）", async () => {
-    const { slots, router } = await mount(true, {
-      table: [
-        { path: ROOT_PAGE_PATH, key: "conversation" },
-        { path: "/prefs/{section}", key: "settings" },
-      ],
-    });
-    const view = render(<>{slots.renderSlot("root", {})}</>);
-    const entry = view.container.querySelector('[data-settings-entry-role="entry"]');
-    if (entry === null) throw new Error("侧栏设置入口没有渲出来");
-    fireEvent.click(entry);
-    expect(router.pushed).toEqual(["/prefs/general"]);
-  });
-
-  test("路由表里没有设置那条：入口不推地址（地址不写死）", async () => {
-    const { slots, router } = await mount(true, {
-      table: [{ path: ROOT_PAGE_PATH, key: "conversation" }],
-    });
-    const view = render(<>{slots.renderSlot("root", {})}</>);
-    const entry = view.container.querySelector('[data-settings-entry-role="entry"]');
-    if (entry === null) throw new Error("侧栏设置入口没有渲出来");
-    fireEvent.click(entry);
-    expect(router.pushed).toEqual([]);
-  });
-
-  test("不装路由行（没有 `Router` 令牌）：入口座位不注册，`sidebar.settings` 留给上游", async () => {
-    const { slots } = await mount(false);
-    expect(
-      slots.entries("sidebar.settings"),
-      "没有 Router 令牌时我们这座位不该影子上游入口",
-    ).toHaveLength(0);
-  });
-
-  test("没装设置面字典的令牌：装配期就红（依赖是显式的，不靠兄弟行顺手注册）", async () => {
-    await expect(mount(true, { withDictionary: false })).rejects.toThrow(
-      "没有提供者：zephyr-settings-dictionary",
-    );
-  });
-
-  test("入口带齿轮图标、`aria-keyshortcuts` 与 `title` 快捷键提示（都读快捷键目录那一行）", async () => {
-    const { slots } = await mount(true);
-    const view = render(<>{slots.renderSlot("root", {})}</>);
-    const entry = view.container.querySelector('[data-settings-entry-role="entry"]');
-    expect(entry, "侧栏设置入口应渲出来").not.toBeNull();
-    expect(
-      entry?.querySelector('svg[data-icon="dsw-icon-settings-outline-medium"]'),
-      "入口没渲出齿轮图标（图标与上游同一个符号）",
-    ).not.toBeNull();
-    expect(entry?.getAttribute("aria-keyshortcuts"), "无障碍快捷键没接上").toBe("Meta+,");
-    expect(entry?.getAttribute("title"), "title 提示里没有 keycaps").toContain("⌘,");
   });
 
   test("`settings.open` 快捷键进注册表：缺省 `mod+,`，`run` 把设置页地址推给路由", async () => {
@@ -301,12 +234,18 @@ describe("侧栏设置入口走页面导航", () => {
     const resolution = command?.resolve({ region: "page", modal: null, target: null });
     expect(resolution?.status, "没有弹层时应当是 handled").toBe("handled");
     if (resolution?.status === "handled") resolution.run();
-    expect(router.pushed, "快捷键与入口按钮推同一条地址").toEqual(["/settings/general"]);
+    expect(router.pushed, "快捷键推 `/settings/<缺省分节>`").toEqual(["/settings/general"]);
   });
 
-  test("不装路由行（没有 `Router` 令牌）：不注册 `settings.open`（那一形态的入口是上游 `SettingsRoot`）", async () => {
+  test("不装路由行（没有 `Router` 令牌）：入口座位不注册，也不注册 `settings.open`", async () => {
     const { commands, slots } = await mount(false);
     expect(commands, "没有 Router 时不该注册 settings.open").toEqual([]);
-    expect(slots.entries("sidebar.settings"), "入口座位仍不影子").toHaveLength(0);
+    expect(slots.entries("sidebar.panellist"), "入口座位不影子").toHaveLength(0);
+  });
+
+  test("没装设置面字典的令牌：装配期就红（依赖是显式的，不靠兄弟行顺手注册）", async () => {
+    await expect(mount(true, { withDictionary: false })).rejects.toThrow(
+      "没有提供者：zephyr-settings-dictionary",
+    );
   });
 });

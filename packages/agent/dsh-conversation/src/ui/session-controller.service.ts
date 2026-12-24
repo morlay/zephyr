@@ -18,11 +18,7 @@ import {
   type OnInit,
 } from "@morlay/zephyr";
 import { CommandRunner } from "@morlay/dsh-command/contract";
-import {
-  ClientConnection,
-  RemoteClient,
-  RemoteGroupFaces,
-} from "@morlay/zephyr-app/ui";
+import { ClientConnection, RemoteClient, RemoteGroupFaces } from "@morlay/zephyr-app/ui";
 import {
   SessionController,
   type SessionCatalogState,
@@ -393,9 +389,7 @@ function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknow
   }
   const opened: unknown = control.call(face, signal);
   if (!isAsyncIterable(opened)) {
-    throw new Error(
-      "remote.session.control 没有返回逐帧面：服务端版本不配对？",
-    );
+    throw new Error("remote.session.control 没有返回逐帧面：服务端版本不配对？");
   }
   return opened;
 }

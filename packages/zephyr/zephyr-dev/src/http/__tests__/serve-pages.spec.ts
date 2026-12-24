@@ -75,17 +75,19 @@ class FakeClientAssets extends ClientAssets {
 }
 
 /** 联邦替身：`depsUrl` 一律给同一条联邦地址（`/@fs` 下的 `node_modules` 路径 302 的目标）。 */
-@Injectable()
-class FakeFederation extends Federation {
-  readonly config: FederationConfig = { dev: { include: [] }, nodeEnv: "development" };
+function federationOf(include: readonly string[]): Federation {
+  const fake = new (class extends Federation {
+    readonly config: FederationConfig = { dev: { include }, nodeEnv: "development" };
 
-  async serve(): Promise<boolean> {
-    return false;
-  }
+    async serve(): Promise<boolean> {
+      return false;
+    }
 
-  async depsUrl(): Promise<string | undefined> {
-    return FEDERATION_URL;
-  }
+    async depsUrl(): Promise<string | undefined> {
+      return FEDERATION_URL;
+    }
+  })();
+  return fake;
 }
 
 /** 一份 dev 兜底的装配：`serve` 是页面兜底那一行，`base` 是访问基址。 */
@@ -98,7 +100,7 @@ interface DevServe {
  * 起一份「真 `WebServer` + 真 `ServeDefault`」的装配（资产与联邦用替身，不起 vite）。
  * @returns 页面兜底行与访问基址（收尾由 `onTestFinished` 负责）。
  */
-async function bootDevServe(): Promise<DevServe> {
+async function bootDevServe(include: readonly string[] = []): Promise<DevServe> {
   const profileDir = await mkdtemp(join(tmpdir(), "zephyr-dev-serve-pages-"));
   onTestFinished(() => rm(profileDir, { recursive: true, force: true }));
   await mkdir(join(profileDir, "src", "client"), { recursive: true });
@@ -110,7 +112,7 @@ async function bootDevServe(): Promise<DevServe> {
       Startup0,
       WebServerDefault,
       FakeClientAssets,
-      FakeFederation,
+      { provide: Federation, useFactory: () => federationOf(include) },
       ServeDefault,
     ],
     timeoutMs: 10_000,
@@ -191,6 +193,20 @@ describe("页面兜底与例外前缀（dev）", { timeout: 20_000 }, () => {
       expect(reply.status, `${path} 应 302 到联邦地址`).toBe(302);
       expect(reply.location, `${path} 应 302 到联邦地址`).toBe(FEDERATION_URL);
     }
+  });
+
+  test("当文件名单命中的包不 302：`node_modules/<pkg>/src/…` 交给 vite（不再为实现文件路径造伪出口）", async () => {
+    const { base } = await bootDevServe(["@morlay/*"]);
+    const reply = await request(
+      base,
+      "/_zephyr/@fs/tmp/x/node_modules/@morlay/zephyr-app/src/ui/index.ts",
+    );
+    expect(reply.status, "当文件的包交给 vite").toBe(200);
+    expect(reply.body, "vite 收到的是 strip 之后的那份").toBe(
+      "asset:/@fs/tmp/x/node_modules/@morlay/zephyr-app/src/ui/index.ts",
+    );
+    const other = await request(base, "/_zephyr/@fs/tmp/x/node_modules/demo/client.js");
+    expect(other.status, "不在名单里的包仍 302").toBe(302);
   });
 
   test("末段带 `.` 的路径回 404（? 之后的串不参与判定）", async () => {

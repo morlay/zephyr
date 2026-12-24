@@ -3,4 +3,5 @@
 export * from "./_internal/index.ts";
 export * from "./agent-presets.endpoint.ts";
 export * from "./llm.endpoint.ts";
+export * from "./mcp-manager.endpoint.ts";
 export * from "./subagents.endpoint.ts";

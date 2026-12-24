@@ -1,114 +1,81 @@
-// 装配面守护：两条 MCP 客户端行同装不撞令牌、各自拿到自己的实例、configure 真的改到配置，
-// 以及缺 bin 时装配不失败（上游 failOnStartupError 默认 false 的语义）。
-//
-// **不起真的 agent-browser mcp 子进程**：这两条命令在测试机上不存在，stdio 一开就 ENOENT，
-// 上游把失败记进日志并进入重连循环（定时器 unref，不影响退出）——那正是要验的「缺 bin 不失败」。
+// 装配面守护：两条行把各自的 MCP 服务器注册到 `mcpManager`（设置页「连接器」组的两个入口），
+// 名字 / 命令 / 参数正确、`configure` 改得到、缺 `mcpManager` 时装配不失败、卸载时注销。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
-import { Tools } from "@morlay/dsh-agent/contract";
+import { McpManager } from "@morlay/dsh-agent/contract";
 import { describe, expect, test } from "@morlay/zephyr/testing";
-import { AgentBrowserUse, AgentDesktopUse } from "@morlay/agent-use";
-import { provideAgentUse } from "@morlay/agent-use";
+import { AgentBrowserUse, AgentDesktopUse, provideAgentUse } from "@morlay/agent-use";
 
-// 工具注册表：这两条行在连接失败前不会注册工具，给一个明确失败的替身即可
-// （真注册了就是测试该发现的事）。
-const toolRegistryStub = {
-  register: () => {
-    throw new Error("两条行都不该在这个测试里注册工具（连接会在 ENOENT 处失败）");
-  },
-};
+/** 记录注册调用的替身管理器（真管理器会去起子进程，这里只判行的行为）。 */
+class FakeMcpManager {
+  readonly registered: { name: string; entry: unknown }[] = [];
+  readonly disposed: string[] = [];
 
-/**
- * 行实例上的配置（上游 `Service` 基类在运行期挂着它）。
- *
- * 两条行都是空类 + `@McpClient(...)` 声明：`app.get` 交回的类型是那个空类，配置字段读不到类型，
- * 所以按运行期字段读一次，判据交给 `toMatchObject`。
- * @param row - `app.get` 交回的行实例。
- * @returns 配置（运行期的那个对象），没有则 `undefined`。
- */
-function configOf(row: object): unknown {
-  return Reflect.get(row, "config");
+  register(name: string, entry: unknown): () => void {
+    this.registered.push({ name, entry });
+    return () => {
+      this.disposed.push(name);
+    };
+  }
 }
 
-describe("agent-use 的两条 MCP 客户端行", () => {
-  test("两条同装：都能取到，且不是同一个实例", async () => {
+describe("agent-use 的两条 MCP 服务器行", () => {
+  test("注册到 mcpManager：agent_browser 与 agent_desktop，命令与参数正确，卸载时注销", async () => {
+    const manager = new FakeMcpManager();
     const app = await bootstrapApplication({
-      providers: [{ provide: Tools, useValue: toolRegistryStub }, ...provideAgentUse()],
+      providers: [{ provide: McpManager, useValue: manager }, ...provideAgentUse()],
       timeoutMs: 8_000,
     });
-    try {
-      const browser = app.get(AgentBrowserUse);
-      const desktop = app.get(AgentDesktopUse);
-      expect(browser).toBeInstanceOf(AgentBrowserUse);
-      expect(desktop).toBeInstanceOf(AgentDesktopUse);
-      expect(browser).not.toBe(desktop);
-      // 两条各自连自己的 server：serverName 不同，工具名才不会互相遮蔽。
-      expect(configOf(browser)).toMatchObject({
-        transport: "stdio",
-        serverName: "agent_browser",
-        command: "agent-browser",
-        args: ["mcp"],
-      });
-      expect(configOf(desktop)).toMatchObject({
-        transport: "stdio",
-        serverName: "agent_desktop",
-        command: "agent-desktop",
-        args: ["mcp"],
-      });
-    } finally {
-      await app.dispose();
-    }
+    expect(manager.registered).toEqual([
+      {
+        name: "agent_browser",
+        entry: { transport: "stdio", command: "agent-browser", args: ["mcp"] },
+      },
+      {
+        name: "agent_desktop",
+        entry: { transport: "stdio", command: "agent-desktop", args: ["mcp"] },
+      },
+    ]);
+    await app.dispose();
+    expect([...manager.disposed].sort()).toEqual(["agent_browser", "agent_desktop"]);
   });
 
-  test("configure 改 args：装出来的配置真的变了，没改的字段仍是默认值", async () => {
+  test("configure 改命令 / 参数 / 环境变量：注册的条目跟着变，另一条不受影响", async () => {
+    const manager = new FakeMcpManager();
     const app = await bootstrapApplication({
       providers: [
-        { provide: Tools, useValue: toolRegistryStub },
+        { provide: McpManager, useValue: manager },
         ...provideAgentUse(
           configure(AgentBrowserUse, {
             args: ["mcp", "--headed"],
             env: { AGENT_BROWSER_SESSION: "ci" },
           }),
+          configure(AgentDesktopUse, { command: "/opt/agent-desktop" }),
         ),
       ],
       timeoutMs: 8_000,
     });
-    try {
-      expect(configOf(app.get(AgentBrowserUse))).toMatchObject({
-        serverName: "agent_browser",
-        command: "agent-browser",
-        args: ["mcp", "--headed"],
-        env: { AGENT_BROWSER_SESSION: "ci" },
-      });
-      // 另一条不受影响。
-      expect(configOf(app.get(AgentDesktopUse))).toMatchObject({
-        args: ["mcp"],
-      });
-    } finally {
-      await app.dispose();
-    }
+    expect(manager.registered).toEqual([
+      {
+        name: "agent_browser",
+        entry: {
+          transport: "stdio",
+          command: "agent-browser",
+          args: ["mcp", "--headed"],
+          env: { AGENT_BROWSER_SESSION: "ci" },
+        },
+      },
+      {
+        name: "agent_desktop",
+        entry: { transport: "stdio", command: "/opt/agent-desktop", args: ["mcp"] },
+      },
+    ]);
+    await app.dispose();
   });
 
-  test("缺 bin 不失败：装配照常完成，两行都在", async () => {
-    // 命令指向必然不存在的可执行文件：ENOENT 由上游按 failOnStartupError: false 吞掉。
-    const app = await bootstrapApplication({
-      providers: [
-        { provide: Tools, useValue: toolRegistryStub },
-        ...provideAgentUse(
-          configure(AgentBrowserUse, {
-            command: "dsh-agent-use-missing-browser-bin",
-          }),
-          configure(AgentDesktopUse, {
-            command: "dsh-agent-use-missing-desktop-bin",
-          }),
-        ),
-      ],
-      timeoutMs: 8_000,
-    });
-    try {
-      expect(app.get(AgentBrowserUse)).toBeInstanceOf(AgentBrowserUse);
-      expect(app.get(AgentDesktopUse)).toBeInstanceOf(AgentDesktopUse);
-    } finally {
-      await app.dispose();
-    }
+  test("没有 mcpManager 的装配：两条行照常起来（注册跳过），不失败", async () => {
+    const app = await bootstrapApplication({ providers: [...provideAgentUse()], timeoutMs: 8_000 });
+    expect(app.get(AgentBrowserUse)).toBeInstanceOf(AgentBrowserUse);
+    expect(app.get(AgentDesktopUse)).toBeInstanceOf(AgentDesktopUse);
+    await app.dispose();
   });
 });

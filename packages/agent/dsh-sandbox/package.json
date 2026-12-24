@@ -39,6 +39,7 @@
     "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-fs": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
+    "@morlay/dsh-setting": "workspace:^",
     "@morlay/dsh-shell": "workspace:^",
     "@morlay/dsh-subprocess": "workspace:^",
     "@morlay/zephyr": "workspace:^",

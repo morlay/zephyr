@@ -4,6 +4,21 @@
 
 import { Slot, SlotPosition } from "@morlay/zephyr-ui/contract";
 import { ContextMenuContentSlot, ContextMenuIconSlot } from "./dsh-client-ui-context-menu.slots.ts";
+import {
+  PluginsAddActionsSlot,
+  PluginsBundleActivationSlot,
+  PluginsBundleConfigSlot,
+  PluginsBundleSettingsSlot,
+  PluginsDetailActionsSlot,
+  PluginsDetailBadgeSlot,
+  PluginsDetailSectionSlot,
+  PluginsItemControlSlot,
+  PluginsItemPreviewSlot,
+  PluginsItemSlot,
+  PluginsRowConfigSlot,
+  PluginsSectionDetailSlot,
+  PluginsTabSlot,
+} from "./dsh-client-ui-plugin-manager.slots.ts";
 import { RightbarSessionSlot } from "./dsh-client-ui-sidebar-right.slots.ts";
 import type {
   RightbarOwnerProps,
@@ -21,6 +36,21 @@ export abstract class SidebarSlot extends SlotPosition<SidebarOwnerProps> {}
   kind: "keyed",
   scope: "root",
   entries: ["conversation"],
+  children: {
+    "plugins.add.actions": PluginsAddActionsSlot,
+    "plugins.bundle.activation": PluginsBundleActivationSlot,
+    "plugins.bundle.config": PluginsBundleConfigSlot,
+    "plugins.bundle.settings": PluginsBundleSettingsSlot,
+    "plugins.detail.actions": PluginsDetailActionsSlot,
+    "plugins.detail.badge": PluginsDetailBadgeSlot,
+    "plugins.detail.section": PluginsDetailSectionSlot,
+    "plugins.item": PluginsItemSlot,
+    "plugins.item.control": PluginsItemControlSlot,
+    "plugins.item.preview": PluginsItemPreviewSlot,
+    "plugins.row.config": PluginsRowConfigSlot,
+    "plugins.section.detail": PluginsSectionDetailSlot,
+    "plugins.tab": PluginsTabSlot,
+  },
 })
 export abstract class MainSlot extends SlotPosition<object, GlobalSeats, "conversation"> {}
 
@@ -53,6 +83,7 @@ export abstract class ShellBottomSlot extends SlotPosition<object> {}
     "chat.quota-notice",
     "context-menu",
     "file-drag.feedback",
+    "plugin-manager.refresh-toast",
     "sidechat.notice",
     "subagent.session-drop",
     "workspace.edit-project",
@@ -72,6 +103,7 @@ export abstract class ShellOverlaySlot extends SlotPosition<
   | "chat.quota-notice"
   | "context-menu"
   | "file-drag.feedback"
+  | "plugin-manager.refresh-toast"
   | "sidechat.notice"
   | "subagent.session-drop"
   | "workspace.edit-project"
@@ -86,6 +118,7 @@ export const ShellOverlayEntries = {
   chatQuotaNotice: "chat.quota-notice",
   contextMenu: "context-menu",
   fileDragFeedback: "file-drag.feedback",
+  pluginManagerRefreshToast: "plugin-manager.refresh-toast",
   sidechatNotice: "sidechat.notice",
   subagentSessionDrop: "subagent.session-drop",
   workspaceEditProject: "workspace.edit-project",

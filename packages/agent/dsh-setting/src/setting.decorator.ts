@@ -118,7 +118,9 @@ export function settingRow<T extends new (...args: any[]) => object>(Base: T): T
     /** 设置文档：这一行的命名空间写着它的配置。 */
     private readonly setting = inject.optional(SettingDocumentSource);
 
-    private readonly schemas = inject(SettingSchema);
+    // 设置机制可选（与 `SettingDocumentSource` 同一档）：不在时只挂行、不注册 schema——
+    // 不装设置机制的装配（各域的最小装配测试）照样装得起来。
+    private readonly schemas = inject.optional(SettingSchema);
 
     async onInit(ctx: Context): Promise<void> {
       const options = settingOptionsOf(this.constructor);
@@ -133,7 +135,7 @@ export function settingRow<T extends new (...args: any[]) => object>(Base: T): T
       if (options?.config !== undefined) {
         // 注册**活 schema** + **行 config**（装配层）：设置页的视图按「schema 默认 → base → 用户层」
         // 算生效值。少了 base，装配里 `configure` 配好的 provider 在页面上永远是「未配置」。
-        this.schemas.register(options.ns, options.config, rowConfig);
+        this.schemas?.register(options.ns, options.config, rowConfig);
       }
     }
   }

@@ -6,9 +6,14 @@ export { provideUi } from "./provide.ts";
 // 路由行是装配选择性的机制行：不在 `provideUi()` 的清单里，装配面显式装（排在页面座位之后）。
 export { provideRouter } from "./router.provide.ts";
 export { RouterDefault } from "./router/router.service.ts";
-// 设置页（`/settings/{section}`）：页面座位、分节视图工厂行与分节读口（侧栏入口与路由行共用）。
+// 设置页（`/settings/{domain}`）：页面座位、分节视图工厂行与分节读口（侧栏入口与路由行共用）。
 export { SettingsPageSeat } from "./settings/page.tsx";
 export { SettingsSectionViewRow } from "./settings/section-view.row.tsx";
+export {
+  PluginsExtraGroups,
+  type PluginsExtraGroup,
+  type PluginsExtraGroupEntry,
+} from "./settings/plugins/plugins-groups.ts";
 export {
   SETTINGS_SECTION_KEY,
   SETTINGS_SECTION_VIEW_KEY,

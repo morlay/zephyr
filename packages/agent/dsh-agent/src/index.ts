@@ -53,7 +53,11 @@ export { default as AgentPresets } from "@deepseek-ai/dsh-agent-preset-registry"
 export * from "./mcp-client.decorator.ts";
 
 // 上游 system-prompt 的三个**纯渲染函数**（宿主侧拼提示词与 runtime context 用；前端不用值，只要类型）。
-export { renderContextSections, renderContextSnapshot, renderPrompt } from "@deepseek-ai/dsh-system-prompt";
+export {
+  renderContextSections,
+  renderContextSnapshot,
+  renderPrompt,
+} from "@deepseek-ai/dsh-system-prompt";
 
 // 上游 scope 的四个**纯函数**（作用域身份要两端同一套实现）：值是宿主侧的，契约面只出类型。
 export { bindScopeParent, createScope, scopeOf, scopeTarget } from "@deepseek-ai/dsh-scope";

@@ -150,10 +150,22 @@ export function renderContract(
      * 于是写成包根就是 TS2459（「声明了但没 export」）。调用方验证过才发现这点，把真入口传进来。
      */
     readonly serviceSpecifier?: string;
+    /**
+     * 服务类型是不是上游入口的 **default 导出**（`export default class X`）：
+     * 是就写 `import type X from "…"`（named import 会 TS2614：`has no exported member X`）。
+     */
+    readonly defaultExport?: boolean;
   },
 ): string {
-  const { className, shape, wrappedField, typeSpecifiers, serviceSpecifier, injectableName } =
-    options;
+  const {
+    className,
+    shape,
+    wrappedField,
+    typeSpecifiers,
+    serviceSpecifier,
+    injectableName,
+    defaultExport,
+  } = options;
   // **`import(...)` 型必须跟说明符走**：上游 `import type {} from "./model-selection-settings.ts"`
   // 是副作用导入、不 re-export，退到包根会 TS2305（`dsh-tool-subagent` 踩过）。
   const importSpecifier =
@@ -199,7 +211,12 @@ export function renderContract(
   const needsLocalType =
     shape === "wrap" ||
     members.some((member) => member.signature === undefined || cordisIndexed(member.signature));
-  if (needsLocalType) lines.push(`import type { ${importClause} } from "${importSpecifier}";`);
+  if (needsLocalType)
+    lines.push(
+      defaultExport === true
+        ? `import type ${service.typeName} from "${importSpecifier}";`
+        : `import type { ${importClause} } from "${importSpecifier}";`,
+    );
   // **签名里的类型要各自 import**：签名抄的是原文（`spec: JobSpec`），那些类型名得有来源，
   // 否则产物是「有签名、没 import」的半成品。按说明符分组，一组一行。
   // 服务自身的类型名排除在外（上面那行已经 import 了）。
@@ -738,7 +755,10 @@ export function renderEvents(
   for (const event of events) {
     const origins = typeOrigins?.get(event.name);
     for (const text of [...event.parameters, event.returned]) {
-      for (const match of text.matchAll(/\b[A-Z][A-Za-z0-9_]*\b/gu)) {
+      // **注释里的词不是类型引用**：载荷签名带注释切片（`host?: WorkingDirectoryHost` 的注释里写着
+      // "Session's following tool calls"），不剥注释会抽出 `Session` 写进 import——`no-unused-vars`。
+      const code = text.replace(/\/\*[\s\S]*?\*\//gu, " ").replace(/\/\/[^\n]*/gu, " ");
+      for (const match of code.matchAll(/\b[A-Z][A-Za-z0-9_]*\b/gu)) {
         const name = match[0];
         // 排除内置与已提供的名字。
         if (name === "Promise" || name === "ReadonlyArray" || name === "Array") continue;

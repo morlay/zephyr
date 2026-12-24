@@ -1,5 +1,6 @@
 // agent loop：上游 `AgentLoopService` 经 `fromCordis` 接管。
-import AgentLoopService from "@deepseek-ai/dsh-agent-loop";
+import { AgentLoop as AgentLoopService } from "@deepseek-ai/dsh-agent-loop";
+import { SettingDeclaration as Setting, settingRow } from "@morlay/dsh-setting";
 import { AgentScopedRows } from "@morlay/dsh-agent/contract";
 import { Injectable, inject, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
@@ -80,10 +81,15 @@ function isInstallContext(value: object): value is Context {
   );
 }
 
+// `agent-loop` 命名空间（设置页「Agent 循环」卡片：`maxParallelToolCalls`）由 `@Setting` 声明：
+// 持久化值作运行期 config，schema 进设置注册表。
 @Injectable()
-export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService, {
-  deps: { agents: Agents, sessions: Sessions, llm: Llm, sessionProjections: SessionProjections },
-}) {
+@Setting({ ns: "agent-loop", config: AgentLoopService.Config })
+export class AgentLoopDefault extends settingRow(
+  fromCordis(AgentLoop, AgentLoopService, {
+    deps: { agents: Agents, sessions: Sessions, llm: Llm, sessionProjections: SessionProjections },
+  }),
+) {
   tools = inject(Tools);
   systemPrompt = inject(SystemPrompt);
   /** per-agent 装配的装行能力：声明了 scope 的行（`@AgentScoped()`）由它在每个 agent 的 scope 里装。 */
@@ -94,7 +100,8 @@ export class AgentLoopDefault extends fromCordis(AgentLoop, AgentLoopService, {
     // `agent.ctx.inject(['systemPrompt','tools'], …)` 注册 per-agent 段落，一旦这两个名字走了
     // deps 短路，回调里拿到的是**我们的契约实例**，调用方 ctx 变成行 ctx（没有 scope 标记），
     // 段落于是掉进 global 层，第二个 agent 再注册同名段落就撞。
-    await this.mount(ctx);
+    // `settingRow` 的 onInit：读持久化的 `agent-loop` 配置 → mount → 注册 schema。
+    await super.onInit(ctx);
     this.installAgentRowsOnCreate(ctx, this.agents);
   }
   /**

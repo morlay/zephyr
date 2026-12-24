@@ -1173,6 +1173,9 @@ importers:
       '@deepseek-ai/dsh-attachment':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/attachment/attachment
+      '@deepseek-ai/dsh-auxiliary-model':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/llm/auxiliary-model
       '@deepseek-ai/dsh-client-ui-subagent':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-subagent
@@ -1200,6 +1203,9 @@ importers:
       '@deepseek-ai/dsh-mcp-client':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/mcp/mcp-client
+      '@deepseek-ai/dsh-mcp-manager':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/mcp/mcp-manager
       '@deepseek-ai/dsh-mcp-resources':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/mcp/mcp-resources
@@ -1245,6 +1251,12 @@ importers:
       '@morlay/zephyr-ui':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-ui
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
     devDependencies:
       '@morlay/dsh-auth':
         specifier: workspace:^
@@ -1334,6 +1346,9 @@ importers:
       '@morlay/dsh-session-persistence':
         specifier: workspace:^
         version: link:../dsh-session-persistence
+      '@morlay/dsh-setting':
+        specifier: workspace:^
+        version: link:../dsh-setting
       '@morlay/zephyr':
         specifier: workspace:^
         version: link:../../zephyr/zephyr
@@ -1592,12 +1607,24 @@ importers:
       '@deepseek-ai/dsh-client-ui-session-status':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-session-status
+      '@deepseek-ai/dsh-client-ui-settings-agent-loop':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-agent-loop
       '@deepseek-ai/dsh-client-ui-settings-general':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-general
       '@deepseek-ai/dsh-client-ui-settings-models':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-models
+      '@deepseek-ai/dsh-client-ui-settings-shell':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-shell
+      '@deepseek-ai/dsh-client-ui-settings-subagent':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-subagent
+      '@deepseek-ai/dsh-client-ui-settings-web-search':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-settings-web-search
       '@deepseek-ai/dsh-client-ui-sidebar':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-sidebar
@@ -1700,6 +1727,9 @@ importers:
       '@morlay/dsh-upload':
         specifier: workspace:^
         version: link:../dsh-upload
+      '@morlay/dsh-web-access':
+        specifier: workspace:^
+        version: link:../dsh-web-access
       '@morlay/dsh-workspace':
         specifier: workspace:^
         version: link:../dsh-workspace
@@ -1937,6 +1967,9 @@ importers:
       '@morlay/dsh-session':
         specifier: workspace:^
         version: link:../dsh-session
+      '@morlay/dsh-setting':
+        specifier: workspace:^
+        version: link:../dsh-setting
       '@morlay/dsh-shell':
         specifier: workspace:^
         version: link:../dsh-shell
@@ -2348,6 +2381,9 @@ importers:
       '@morlay/dsh-auth':
         specifier: workspace:^
         version: link:../dsh-auth
+      '@morlay/dsh-setting':
+        specifier: workspace:^
+        version: link:../dsh-setting
       '@morlay/zephyr':
         specifier: workspace:^
         version: link:../../zephyr/zephyr
@@ -2719,6 +2755,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-layout':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-layout
+      '@deepseek-ai/dsh-client-ui-plugin-manager':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-plugin-manager
       '@deepseek-ai/dsh-client-ui-primitives':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-primitives

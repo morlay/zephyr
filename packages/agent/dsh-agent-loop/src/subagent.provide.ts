@@ -5,6 +5,7 @@ import { SubagentForkInProcess } from "./fork-in-process.service.ts";
 import { ToolSubagentControl } from "./subagent-control.tool.ts";
 import { ToolSubagent } from "./subagent.tool.ts";
 import { ToolSubagentFork } from "./subagent-fork.tool.ts";
+import { SubagentModelSelectionSettings } from "./subagent-model-selection-settings.service.ts";
 
 /**
  * **headless 子代理**：注册表 + 两种运行方式 + 三条工具行。
@@ -14,6 +15,7 @@ import { ToolSubagentFork } from "./subagent-fork.tool.ts";
 export const provideSubagent = provide(
   [
     SubagentRegistryDefault,
+    SubagentModelSelectionSettings,
     SubagentSpawnInProcess,
     SubagentForkInProcess,
     ToolSubagentControl,

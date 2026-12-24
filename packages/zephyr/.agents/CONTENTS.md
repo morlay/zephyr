@@ -14,6 +14,7 @@
     - [字典令牌与声明式贡献](../zephyr-ui/.agents/designs/20261215-字典令牌与声明式贡献.md)
     - [前端路由机制](../zephyr-ui/.agents/designs/20261222-前端路由机制.md)
       - [页面兜底与例外前缀](../zephyr-app/.agents/designs/20261222-页面兜底与例外前缀.md)
+    - [设置页插件分节与追加分组](../zephyr-ui/.agents/designs/20261224-设置页插件分节与追加分组.md)
   - [装配登记的可回收性](designs/20261221-装配登记的可回收性.md)
   - [宿主装配面](../zephyr-app/.agents/designs/20261022-宿主装配面.md)
   - [connection 的 /api 前缀：前缀与准入归我们，wire 载体归上游](../zephyr-app/.agents/designs/20261109-connection的api前缀.md)

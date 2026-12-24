@@ -74,10 +74,7 @@ export class DirectoryPickerNativeSlots implements OnInit, OnDispose {
     //   （上游 guide `workspace-client-environments` 要求目录选择器提供方把它填上）。
     // `conversation.hero.workspace.directoryFlow` 与 `workspace.picker.directoryFlow` 两个洞本仓自 0.3 起有意未填
     // （本仓的「选工作区」不走那两个目录流面）；换用 `auto` 那一行时四个洞一起交回它。
-    const holes = [
-      "sidebar.workspaces.directoryFlow",
-      "workspace.dialogs.directoryFlow",
-    ] as const;
+    const holes = ["sidebar.workspaces.directoryFlow", "workspace.dialogs.directoryFlow"] as const;
     for (const hole of holes) {
       this.disposers.push(
         this.slots.inject(hole, () =>

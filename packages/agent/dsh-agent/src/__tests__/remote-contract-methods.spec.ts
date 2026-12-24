@@ -47,6 +47,7 @@ function productOf(dir: string): string {
 /** 本包上游的 remote 产物（比对基准）：只列**本包**承载的那几份。 */
 const UPSTREAM_PRODUCTS = [
   productOf("llm/llm"), // `llm` 组（`@deepseek-ai/dsh-llm`）
+  productOf("mcp/mcp-manager"), // `mcpManager` 组（`@deepseek-ai/dsh-mcp-manager`）
   productOf("subagent/subagent"), // `subagents` 组（`@deepseek-ai/dsh-subagent`）
   productOf("preset/agent-preset-registry"), // `agentPresets` 组（`@deepseek-ai/dsh-agent-preset-registry`）；本包不声明那一组（自有实现见 `src/agent-presets.stub.ts`），列在这里是为了「上游多一个组、我们没声明」不被清单漏掉
 ];

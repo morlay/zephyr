@@ -11,6 +11,9 @@ import { ToolRegistrationsDefault } from "./tool-registrations.service.ts";
 import { AgentIdleGuard } from "./agent-idle-guard.service.ts";
 import { AgentScopedRowsDefault } from "./agent-scope.ts";
 import { AgentPresetsStub } from "./agent-presets.stub.ts";
+import { McpManagerDefault } from "./mcp-manager.service.ts";
+import { AuxiliaryModelDefault } from "./auxiliary-model.service.ts";
+import { AuxiliaryModelSessionTitle } from "./auxiliary-model-slot.service.ts";
 
 // **agent 的骨架装配面**。
 //
@@ -41,6 +44,11 @@ export const provideAgent = provide(
     // 部署级 preset roster：0.2.3 的会话创建在"带了 `agentPreset` 但没有 roster"时直接抛
     // `agent-preset/conflict`。本部署只有一份行清单，这里登记那一个 id（见该文件的说明）。
     AgentPresetsStub,
+    // 辅助模型（`auxiliary-model` 命名空间 + 任务偏好行）：设置页「会话标题」卡片的宿主面。
+    AuxiliaryModelDefault,
+    AuxiliaryModelSessionTitle,
+    // MCP 服务器管理器（`mcp` 命名空间 + `mcpManager` 契约）：设置页「连接器」组与装配行的 MCP 服务器都归它。
+    McpManagerDefault,
   ],
   [
     configure(SystemPromptDefault, { personaPrefix: "" }),

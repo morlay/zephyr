@@ -13,7 +13,13 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { SettingsSchemaDefault } from "@morlay/zephyr-app/ui";
-import { SettingsEndpointClient } from "@morlay/dsh-setting/ui";
+import {
+  CredentialsEndpointClient,
+  ModelsEndpointClient,
+  SettingsEndpointClient,
+} from "@morlay/dsh-setting/ui";
+import { ConnectorsExtraGroups, McpManagerEndpointClient } from "@morlay/dsh-agent/ui";
+import { WebEndpointClient } from "@morlay/dsh-web-access/ui";
 import { SettingsPageSeat, SettingsSectionViewRow } from "@morlay/zephyr-ui/ui";
 import { ModelSelectionSlots } from "../model-selection-slots.ts";
 import {
@@ -25,6 +31,12 @@ import { SettingsDictionary } from "../settings-dictionary.ts";
 import { SettingsEntrySeat, SettingsGeneralSlots } from "../settings-general-slots.tsx";
 import { SettingsHost } from "../settings-host.ts";
 import { SettingsModelsSlots } from "../settings-models-slots.ts";
+import {
+  SettingsAgentLoopCard,
+  SettingsShellCard,
+  SettingsSubagentCard,
+  SettingsWebSearchCard,
+} from "../settings-plugins-cards.ts";
 import { provideConversationUi } from "../conversation-ui.provide.ts";
 import type { ProviderEntry } from "@morlay/zephyr";
 import { provideSettingHost, provideSettingUi } from "../setting-ui.provide.ts";
@@ -46,6 +58,12 @@ describe("设置面的两段", () => {
     // 形态行必须在 `SettingsHost` 之前：后者的 apply 期就读 `ctx.remote.settings`。
     expect(provideSettingHost()).toEqual([
       SettingsEndpointClient,
+      // 三组设置页卡片要的关联服务（`remote:web` / `remote:credentials` / `remote:models`）。
+      CredentialsEndpointClient,
+      ModelsEndpointClient,
+      McpManagerEndpointClient,
+      WebEndpointClient,
+      ConnectorsExtraGroups,
       SettingsHost,
       SettingsSchemaDefault,
     ]);
@@ -75,6 +93,19 @@ describe("设置面的两段", () => {
       useFactory: expect.any(Function),
     });
     expect(provideSettingUi()).not.toContain(SettingsHost);
+  });
+
+  test("整装入口装 4 张内置配置卡片（注册在 `plugins.item`；要 `provideSettingHost()` 挂的 remote 组）", () => {
+    expect(classRowsOf(provideConversationUi())).toEqual(
+      expect.arrayContaining([
+        SettingsWebSearchCard,
+        SettingsSubagentCard,
+        SettingsAgentLoopCard,
+        SettingsShellCard,
+      ]),
+    );
+    // 卡片不在页面段里：那一层没有 remote 组，卡片行装不上。
+    expect(classRowsOf(provideSettingUi())).not.toContain(SettingsWebSearchCard);
   });
 
   test("`upstreamSettingsShell`：设置面切回上游形态（换回上游那一行，只切壳与内容）", () => {

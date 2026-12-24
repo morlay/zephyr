@@ -32,6 +32,12 @@ if (factoryKeyOf(SettingsSectionViewFactory) !== SETTINGS_SECTION_VIEW_KEY)
     "[settings] SettingsSectionViewFactory 的工厂键与 SETTINGS_SECTION_VIEW_KEY 不一致",
   );
 
+/** 插件域的公共前缀（`/settings/plugin:*`：`plugin:list` 未选中、`plugin:<条目 id>` 内置条目、`plugin:<分组 id>:<条目 id>` 追加分组的一条）。 */
+export const PLUGINS_DOMAIN_PREFIX = "plugin:";
+
+/** 插件域的未选中值（直达时右侧是空态）。 */
+export const PLUGINS_LIST_DOMAIN = "plugin:list";
+
 /** 设置页壳的文案（`settings.page` 命名空间；壳私有，随 `SettingsPageSeat` 注册）。 */
 const DICTS = {
   zh: {

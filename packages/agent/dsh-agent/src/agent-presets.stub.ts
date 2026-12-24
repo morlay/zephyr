@@ -176,7 +176,9 @@ export class AgentPresetsStub extends AgentPresets {
    * @param agent - 目标 agent。
    * @returns 那份 preset 的展示元数据，或 `null`。
    */
-  remoteLabel(agent: Parameters<AgentPresets["remoteLabel"]>[0]): ReturnType<AgentPresets["remoteLabel"]> {
+  remoteLabel(
+    agent: Parameters<AgentPresets["remoteLabel"]>[0],
+  ): ReturnType<AgentPresets["remoteLabel"]> {
     const id = this.presetForSession(agent.session);
     const preset = DEPLOYMENT_PRESETS.find((row) => row.id === id);
     if (preset === undefined) return null;

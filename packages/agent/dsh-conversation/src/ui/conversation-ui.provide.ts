@@ -14,6 +14,7 @@ import {
 import { SessionOpenerDefault } from "./session-opener.service.ts";
 import { provideSessions } from "./sessions.provide.ts";
 import { provideSettingHost, provideSettingUi } from "./setting-ui.provide.ts";
+import { provideSettingsPluginCards } from "./settings-plugins-cards.ts";
 import { provideSessionShellSlots } from "./shell/index.ts";
 import { provideSidechatUi } from "./sidechat.provide.ts";
 import { CommandPaletteSeat } from "./conversation/command-palette.seat.tsx";
@@ -73,6 +74,9 @@ export function provideConversationUi(...features: ProviderFeature[]): ProviderL
     ...provideSettingHost(),
     // 形态 feature 原样交给设置面那一段（两形态的切换口在 `provideSettingUi`）。
     ...provideSettingUi(...features),
+    // 设置页「内置」组的 4 张上游卡片（`plugins.item`）：它们要 `provideSettingHost()` 挂出来的
+    // `remote:web` / `remote:credentials` / `remote:models`，所以只在整装入口里装，不在 `provideSettingUi` 的页面段里。
+    ...provideSettingsPluginCards(),
     ...providePermissionUi(),
     ...provideApproval(),
     ...provideUserQuestionsSlots(),

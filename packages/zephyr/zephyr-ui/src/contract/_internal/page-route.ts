@@ -6,7 +6,7 @@
 import { Injectable } from "@morlay/zephyr";
 import type { SlotClassLike, SlotScopeName, SlotSeatClass } from "./slots/slot.ts";
 
-/** 位置元数据里「按哪个路由参数取条目」的那一项（`/settings/{section}` → `param: "section"`）。 */
+/** 位置元数据里「按哪个路由参数取条目」的那一项（`/settings/{domain}` → `param: "domain"`）。 */
 export interface PageRouteSlotSpec {
   /** 这个页面会渲染的位置。 */
   readonly position: SlotClassLike;
@@ -29,7 +29,7 @@ export interface PageRouteSpec {
   readonly scope?: SlotScopeName;
   /**
    * 严格参数校验：`slots` 关联里带 `param` 的参数值必须是该位置**已登记条目**的身份之一；
-   * 不在集合里就当成未匹配（`replace` 到 `/`）。不标就是宽松（如 `/settings/{section}` 保留地址显示错误态）。
+   * 不在集合里就当成未匹配（`replace` 到 `/`）。不标就是宽松（如 `/settings/{domain}` 保留地址显示错误态）。
    */
   readonly strict?: boolean;
   /**
@@ -92,7 +92,7 @@ export interface PageRouteOptions {
   readonly scope?: SlotScopeName;
   /**
    * 严格参数校验：`slots` 关联里带 `param` 的参数值必须是该位置**已登记条目**的身份之一；
-   * 不在集合里就当成未匹配（`replace` 到 `/`）。不标就是宽松（如 `/settings/{section}` 保留地址显示错误态）。
+   * 不在集合里就当成未匹配（`replace` 到 `/`）。不标就是宽松（如 `/settings/{domain}` 保留地址显示错误态）。
    */
   readonly strict?: boolean;
   /** 「这条页面等价于无全局面板」：`selectPanel(null)`（会话页 / 它的子视图用这一档）。 */

@@ -9,7 +9,7 @@ import * as UiSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-ge
 import { inject, Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
-import { Button, IconSettingsOutlineMedium } from "@morlay/zephyr-ui";
+import { IconSettingsOutlineMedium } from "@morlay/zephyr-ui";
 import {
   ConfigForms,
   Locale,
@@ -20,12 +20,10 @@ import {
   ShortcutsClient,
   SlotSeat,
   SlotsClient as Slots,
-  type SlotSeatProps,
 } from "@morlay/zephyr-ui/contract";
-import { defaultSettingsSection } from "@morlay/zephyr-ui/ui";
 import type { ReactNode } from "react";
 import { SettingsDictionary } from "./settings-dictionary.ts";
-import { SidebarSettingsSlot } from "./slots/dsh-client-ui-sidebar.slots.ts";
+import { SidebarPanellistSlot } from "./slots/dsh-client-ui-sidebar.slots.ts";
 
 /** 设置页在路由表里的 `main` 键（与 `SettingsPageSeat` 的 `@PageRoute("settings")` 同一格）。 */
 const SETTINGS_ROUTE_KEY = "settings";
@@ -103,78 +101,56 @@ export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin, {
   // 每行各挂一份的代价是同一份 descriptor 登记多次：上游 registry 按 package 查重，换个 remote 实现就撞。
 }
 
+/** 侧栏面板清单里的设置项 id：与 `main` 的 `settings` 条目同一个 id（点它 `layout.selectPanel` 切到那一格）。 */
+const SETTINGS_PANEL_ID = "settings";
+
+/** 设置项在侧栏面板清单里的位次（「对话管理」是 1，设置排在它后面）。 */
+const SETTINGS_PANEL_ORDER = 2;
+
 /**
- * 侧栏设置入口的座位（`sidebar.settings`，影子优先级 `-1`：上游 `SettingsRoot` 那一格是缺省 0）。
- *
- * 点后导航到设置页的第一个分节（分节注册表是 `settings.section` 位置的条目，壳里不写死分节 id）。
- * 缺省分节读 `defaultSettingsSection`（与路由行规范化缺分节用的是同一个读口）；**地址从路由表值派生**——
- * 路由表里 `key: "settings"` 那条的 `path` 模式，参数段换成第一个分节 —— 表把 path 改了入口跟着走。
- *
- * **不装路由行时这座位不注册**（`Router` 令牌缺席）：`sidebar.settings` 留给别的 occupant（上游那一形态是
- * `SettingsRoot`），上游行为不变（设计「不装路由行：上游行为不变」）。
- *
- * 控件用 zephyr-ui 的 `Button`（`data-role="button"`，ghost 档就是侧栏底部行那一档）+ 齿轮图标
- * （`IconSettingsOutlineMedium`，与上游同一个符号）；宽列带文案、窄轨只留可访问名；业务标记另起
- * `data-settings-entry-role`。文案取 `SettingsDictionary` 令牌（`provideSettingUi()` 的清单给令牌、
- * `SettingsContentSlots` 注册数据）；快捷键提示读快捷键目录里 `settings.open` 那一行（`aria-keyshortcuts`
- * 给无障碍、`title` 给 keycaps）。
+ * 设置入口的图标（侧栏面板行只画字形：尺寸由侧栏给，选中态由侧栏按钮承担）。
+ * @param props - 侧栏给的图标尺寸。
+ * @returns 图标元素。
  */
-@Seat(SidebarSettingsSlot, { priority: -1 })
-export class SettingsEntrySeat extends SlotSeat<typeof SidebarSettingsSlot> {
+function SettingsPanelIcon({ size }: { readonly size?: number }): ReactNode {
+  return <IconSettingsOutlineMedium size={size} />;
+}
+
+/**
+ * 侧栏「设置」入口的座位（`sidebar.panellist` 的 `settings` 条目：新会话下面那一列面板行的位置，
+ * 与上游 `ui-plugin-manager` 的「插件」同一格）。
+ *
+ * 侧栏的行由 `sidebar.panellist` 的注册生成，点击由侧栏走 `layout.selectPanel("settings")` → `main` 切到
+ * `settings` 那一格（`SettingsPageSeat`），路由行再把地址规范化成 `/settings/<缺省域>`；入口自己不推地址。
+ * 文案取 `SettingsDictionary` 令牌（可访问名与可见文案），图标是齿轮（`IconSettingsOutlineMedium`，与上游同一个符号）。
+ *
+ * **不装路由行时这座位不注册**（`Router` 令牌缺席）：那一形态的设置入口是上游 `SettingsRoot`。
+ */
+@Seat(SidebarPanellistSlot, { entry: { id: SETTINGS_PANEL_ID, order: SETTINGS_PANEL_ORDER } })
+export class SettingsEntrySeat extends SlotSeat<typeof SidebarPanellistSlot> {
   /** 路由行的对外面（可选：不装路由行时是 `undefined`）。 */
   private readonly router = inject.optional(Router);
-
-  /** 路由表值的装配期读口（可选：与 `Router` 同一张清单给）：入口的地址从这张表派生。 */
-  private readonly pageRoutes = inject.optional(PageRouteTableRef);
-
-  /** `slots` 契约面：缺省分节从 `settings.section` 位置的条目读。 */
-  private readonly slots: Slots = inject(Slots);
 
   /** 设置面的字典令牌（入口的可访问名与可见文案）。 */
   private readonly dictionary: SettingsDictionary = inject(SettingsDictionary);
 
-  /** 快捷键目录（`settings.open` 那一行给入口的 `aria-keyshortcuts` 与 `title` 提示）。 */
-  private readonly shortcuts: ShortcutsClient = inject(ShortcutsClient);
-
-  /** 装配期：没有 `Router` 令牌就不注册（不影子）；有就按影子优先级顶上。 */
+  /** 装配期：没有 `Router` 令牌就不注册（那一形态的设置入口是上游 `SettingsRoot`）。 */
   override onInit(): void {
     if (this.router === undefined) return;
     super.onInit();
   }
 
-  /**
-   * 渲染侧栏设置入口按钮。
-   * @param props - `sidebar.settings` 的 owner props（宽列 / 窄轨）。
-   * @returns 入口按钮。
-   */
-  override renderSeat(props: SlotSeatProps<typeof SidebarSettingsSlot>): ReactNode {
-    const label = this.dictionary.t("trigger");
-    // 快捷键文案读目录里 `settings.open` 那一行（缺省绑键由本仓注册、随平台解析）：没绑键时只给按钮名。
-    const shortcut = this.shortcuts.catalog
-      .getSnapshot()
-      .find((row) => row.id === SETTINGS_OPEN_SHORTCUT);
-    const keys = shortcut?.keys ?? [];
-    return (
-      <Button
-        type="button"
-        icon={<IconSettingsOutlineMedium />}
-        aria-label={label}
-        aria-keyshortcuts={shortcut?.aria}
-        title={keys.length === 0 ? label : `${label} (${keys.join("")})`}
-        data-settings-entry-role="entry"
-        onClick={() => {
-          this.open();
-        }}
-      >
-        {props.wide ? label : null}
-      </Button>
-    );
+  /** @returns 侧栏面板行的图标组件。 */
+  protected override seatComponent() {
+    return SettingsPanelIcon;
   }
 
-  /** 导航到设置页的第一个分节：地址由路由表里设置那条的 `path` 派生（表里没有它就不猜地址）。 */
-  private open(): void {
-    const address = settingsAddress(this.pageRoutes, defaultSettingsSection(this.slots));
-    if (address === undefined) return;
-    this.router?.push(address);
+  /** @returns 面板行的条目：id（与 `main` 条目同一个）、位次与文案。 */
+  protected override seatEntry() {
+    return {
+      id: SETTINGS_PANEL_ID,
+      order: SETTINGS_PANEL_ORDER,
+      label: () => this.dictionary.t("trigger"),
+    };
   }
 }

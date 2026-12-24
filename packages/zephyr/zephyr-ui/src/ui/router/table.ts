@@ -196,7 +196,7 @@ function endsWithParam(route: ParsedRoute): boolean {
  * 按地址匹配路由。
  *
  * 两种命中：段数与每段都对上；或地址比模式少最后一段、而那一段是参数段（`/settings` 命中
- * `/settings/{section}`，那个参数不出现在 `params` 里，由调用方规范化补上）。精确命中优先。
+ * `/settings/{domain}`，那个参数不出现在 `params` 里，由调用方规范化补上）。精确命中优先。
  * @param routes - 解析过的路由（`parseRouteTable` 的产物）。
  * @param pathname - `location.pathname`。
  * @returns 命中结果；未命中任何一条时是 `undefined`。

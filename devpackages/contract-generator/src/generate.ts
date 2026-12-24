@@ -850,6 +850,10 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
         // 上游构造里自己 `super(ctx, name)`；非适配行（自造实现）走 `bootstrap` 的 `provide(meta.name, instance)`
         // ——注册的正是契约名 = 键，也正是它要替代的那个服务。
         const faceShape = shapeOf(domainEntry, service.key);
+        // 服务类型是上游入口的 default 导出时，契约的 import 要写 `import type X from "…"`。
+        const defaultExport =
+          (serviceSpecifier === undefined || serviceSpecifier === entry.name) &&
+          (await declaresDefaultExportAtRoot(entry, service.typeName, upstreamRoot));
         const contractText = renderContract(entry, service, renderable, {
           className,
           shape: faceShape,
@@ -862,6 +866,7 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
           ...(faceShape === "wrap" ? {} : { injectableName: service.key }),
           wrappedField: wrappedFieldOf(domainEntry, service.key, service.typeName),
           ...(serviceSpecifier === undefined ? {} : { serviceSpecifier }),
+          ...(defaultExport ? { defaultExport: true } : {}),
           // **必须传**：签名叫的是原文（`spec: JobSpec`），那些类型名各自要有 import。
           // 上轮漏了这一步，产物「有签名、没 import」而 lint 不红（可选参数不传也合法）。
           ...(typeSpecifiers === undefined ? {} : { typeSpecifiers }),
@@ -1875,6 +1880,43 @@ export async function specifierOfDeclaredImport(
   }
   if (best === undefined) return naive;
   return best.key === "." ? packageName : packageName + "/" + best.key.replace(/^\.\//u, "");
+}
+
+/**
+ * 上游包根入口是不是以 default 形式导出这个类（`export default class X`）。
+ *
+ * 认两种写法：直接 default 声明（`export default class X`）与具名转出成 default（`export { X as default }`）。
+ * 名字只是声明在类上、但入口是 named 转出时不算——那时 named import 才对。
+ * @param entry - 上游包事实。
+ * @param typeName - 类名。
+ * @param upstreamRoot - 上游根。
+ * @returns default 导出时为 `true`。
+ */
+async function declaresDefaultExportAtRoot(
+  entry: UpstreamFacts,
+  typeName: string,
+  upstreamRoot: string,
+): Promise<boolean> {
+  if (entry.dir === null) return false;
+  const packageDir = join(upstreamRoot, entry.dir);
+  const packageJsonText = await readFile(join(packageDir, "package.json"), "utf8").catch(
+    () => undefined,
+  );
+  if (packageJsonText === undefined) return false;
+  const parsed: unknown = JSON.parse(packageJsonText);
+  const exportsTable: unknown =
+    typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "exports") : undefined;
+  const entryPath: unknown =
+    typeof exportsTable === "object" && exportsTable !== null
+      ? Reflect.get(exportsTable, ".")
+      : undefined;
+  if (typeof entryPath !== "string") return false;
+  const text = await readFile(join(packageDir, entryPath), "utf8").catch(() => undefined);
+  if (text === undefined) return false;
+  return (
+    new RegExp("^export default (?:abstract )?class " + typeName + "\\b", "mu").test(text) ||
+    new RegExp("^export \\{[^}]*\\b" + typeName + "\\b[^}]*as default", "mu").test(text)
+  );
 }
 
 /**

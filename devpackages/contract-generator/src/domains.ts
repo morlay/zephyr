@@ -139,6 +139,8 @@ export const DOMAINS: readonly DomainEntry[] = [
   },
   { upstream: "@deepseek-ai/dsh-llm-pi-ai", owner: "@morlay/dsh-agent" },
   { upstream: "@deepseek-ai/dsh-mcp-client", owner: "@morlay/dsh-agent" },
+  { upstream: "@deepseek-ai/dsh-auxiliary-model", owner: "@morlay/dsh-agent" },
+  { upstream: "@deepseek-ai/dsh-mcp-manager", owner: "@morlay/dsh-agent" },
   { upstream: "@deepseek-ai/dsh-mcp-resources", owner: "@morlay/dsh-agent" },
   {
     upstream: "@deepseek-ai/dsh-subagent",
@@ -397,6 +399,14 @@ export const DOMAINS: readonly DomainEntry[] = [
   // `configForms`（`configForms` 键）**先不填**：施工单 T2 说「丢 name 可能是改进」（占位实现不再占住上游名、
   // 真实现才装得进去），要先跑装 `SettingsHost` 的装配 spec 才知道——留着待核。
   { upstream: "@deepseek-ai/dsh-client-ui-settings", owner: "@morlay/zephyr-ui" },
+  // **只有位置定义面**：设置页「插件」分节的内置配置插槽（`plugins.item` 等）由本包自建的页面渲染；
+  // 上游那一包的 profile 管理宿主面（`pluginSections` / `pluginChanges` / `pluginNavigation` 与
+  // `pluginManager/*` 远端）本部署不承载。
+  {
+    upstream: "@deepseek-ai/dsh-client-ui-plugin-manager",
+    owner: "@morlay/zephyr-ui",
+    faces: ["slot-definitions"],
+  },
   { upstream: "@deepseek-ai/dsh-client-ui-sidebar-right", owner: "@morlay/zephyr-ui" },
   { upstream: "@deepseek-ai/dsh-client-ui-theme", owner: "@morlay/zephyr-ui" },
   // **只有位置定义面**：这几个上游包不声明 `Context` 服务、没有 remote 面，只往 `SlotMap` 里加键。
