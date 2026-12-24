@@ -18,10 +18,6 @@ export {
   type ConversationManagerTranslate,
 } from "./conversation-manager/conversation-manager-locales.contribution.ts";
 export {
-  ConversationManagerPage,
-  type ConversationManagerPageProps,
-} from "./conversation-manager/conversation-manager-page.tsx";
-export {
   NS as CONVERSATION_MANAGER_NS,
   PANEL_ID as CONVERSATION_MANAGER_PANEL_ID,
   PANEL_ORDER as CONVERSATION_MANAGER_PANEL_ORDER,
