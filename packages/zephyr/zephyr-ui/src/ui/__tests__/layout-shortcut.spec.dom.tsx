@@ -20,6 +20,14 @@ interface Mounted {
  * @returns 装配与 `shortcuts` 契约面。
  */
 async function mountApp(): Promise<Mounted> {
+  // 设备平台固定成 macOS（Web 档 `web:macos`）：缺省绑键按平台解析（`web:linux` 不给侧栏切换键），
+  // 不钉平台的话 Linux CI 上 `keys` 就是空的（`navigator.platform` 判成 linux）。
+  const device = Object.getOwnPropertyDescriptor(navigator, "platform");
+  Object.defineProperty(navigator, "platform", { value: "MacIntel", configurable: true });
+  onTestFinished(() => {
+    if (device === undefined) delete (navigator as { platform?: string }).platform;
+    else Object.defineProperty(navigator, "platform", device);
+  });
   const app = await bootstrapApplication({
     providers: [ConfigFormsStub, RemoteStub, ...provideUi()],
     timeoutMs: 20_000,
