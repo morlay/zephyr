@@ -123,6 +123,29 @@ export class RdbBackendTracker {
     if (errors.length > 0) throw new AggregateError(errors, `${this.name} flush failed`);
   }
 
+  /**
+   * 等一个会话的 open writer 把已接受的事件落盘（上游 jsonl `settleWriter` 的同一手）。
+   *
+   * fork 读父前缀之前要先做这一步：父在本进程有写句柄时，已接受的事件可能还在它的写缓冲里，
+   * 那时读库读到的是旧 head。没有写句柄的会话（冷会话 / 没开写句柄）直接返回——库里那份就是已存储日志。
+   * @param id - 会话。
+   */
+  async settleWriter(id: SessionId): Promise<void> {
+    const writer = this.writerOf(id);
+    if (writer === undefined) return;
+    await writer.drainLive();
+    try {
+      await writer.flush();
+    } catch (error: unknown) {
+      // 关闭中：close 自己会把 buffered 落完，等它——把「正在关」报成 fork 失败是假失败。
+      if (error instanceof SessionHandleClosedError) {
+        await writer.close();
+        return;
+      }
+      throw error;
+    }
+  }
+
   async closeAll(): Promise<void> {
     const errors: unknown[] = [];
     for (const handle of this.openHandles) {

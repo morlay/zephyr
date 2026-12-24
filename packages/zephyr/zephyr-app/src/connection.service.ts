@@ -143,7 +143,7 @@ interface SharedRpcChannel {
 class HostConnection extends HostConnectionService {
   /** @param ctx - 装这一行的 ctx（`fromCordis` 的 deps 代理）。 */
   constructor(ctx: Context) {
-    // 上游构造里 `this.authentication = ctx['connection.authentication']`（严格读）：注册表要先在。
+    // 上游构造里 `this.authentication = ctx['connection:authentication']`（严格读）：注册表要先在。
     // `super` 之前建它不碰 `this`，是合法的。
     void new ConnectionAuthentication(ctx);
     super(ctx, []);

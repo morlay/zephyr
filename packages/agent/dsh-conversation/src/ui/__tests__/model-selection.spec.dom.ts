@@ -260,7 +260,7 @@ async function boot(options: { baselineValues?: Record<string, unknown> } = {}):
           dismiss: () => {},
         }),
       },
-      // 座位的目录服务（上游 `ModelDirectoryResolver`）inject `remote.subagents`（alpha.3 起：子代理也能换模型），
+      // 座位的目录服务（上游 `ModelDirectoryResolver`）inject `remote:subagents`（alpha.3 起：子代理也能换模型），
       // 而这个名字要靠 `SubagentsEndpointClient` 把组挂上——真装配里它在 `conversation-ui.provide.ts` 里。
       SubagentsEndpointClient,
       // `models` 组的宿主实例：`RemoteGroupsClient` 只扫**已装配的实例**，没有它这一组挂不上，

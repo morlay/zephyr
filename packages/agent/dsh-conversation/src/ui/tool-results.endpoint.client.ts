@@ -5,7 +5,7 @@
 // `@RemoteGroup({ name: "toolResults" })`。
 //
 // **挂载归装载行**（`RemoteGroupsClient`）：本类的 `extends` 就是「这一组在浏览器里声明了」，类里不写 `$mount`。
-// 消费方：上游 `ui-trajectory`（`inject: [... 'remote.toolResults']`，`watch-tool-result.ts` 里
+// 消费方：上游 `ui-trajectory`（`inject: [... 'remote:toolResults']`，`watch-tool-result.ts` 里
 // `remote.toolResults.watch({ sessionId, seq }, signal)`）——没有这一行，那一面是 `undefined`，
 // 轨迹里的工具结果流永远是空的。
 import { remoteClientOf } from "@morlay/zephyr-app/contract";

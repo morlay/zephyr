@@ -27,9 +27,9 @@ export class SidebarDocumentPreviewSlots extends fromCordis(UiDocumentPreviewPlu
   },
 }) {
   override async onInit(ctx: Context): Promise<void> {
-    // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步：`office` / `excel` 两档上限，加上 0.3.0 新增的
-    // `newFilePreview`（右栏「新文件预览」开关，默认关；上游 `registerSource` 直接对它 `subscribe`，
-    // 不给通道就是拿 `undefined` 订阅、装配期崩）。没通道时三格都给「未配置」。
+    // 上游这份 client 的 `Config` 由 Host 同步：`office` / `excel` 两档上限，加上 `newFilePreview`
+    // （0.4 起该字段不再选择正文——代码预览固定走 `ui-code-viewer` 的 `code.viewer`、见 `CodeViewerSlots`；
+    // 字段仍接受两种取值且仍是 volatile 配置，所以同步通道保留）。没通道时三格都给「未配置」。
     await this.mount(ctx, fixedSyncedConfig(["office", "excel", "newFilePreview"]));
   }
 }

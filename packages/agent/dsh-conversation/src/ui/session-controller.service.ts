@@ -22,7 +22,6 @@ import {
   ClientConnection,
   RemoteClient,
   RemoteGroupFaces,
-  remoteNamespaceKey,
 } from "@morlay/zephyr-app/ui";
 import {
   SessionController,
@@ -390,12 +389,12 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
 function controlOf(face: SessionFace, signal: AbortSignal): AsyncIterable<unknown> {
   const control: unknown = Reflect.get(face, "control");
   if (typeof control !== "function") {
-    throw new Error(`${remoteNamespaceKey(SessionEndpoint)}.control 不存在：服务端版本不配对？`);
+    throw new Error("remote.session.control 不存在：服务端版本不配对？");
   }
   const opened: unknown = control.call(face, signal);
   if (!isAsyncIterable(opened)) {
     throw new Error(
-      `${remoteNamespaceKey(SessionEndpoint)}.control 没有返回逐帧面：服务端版本不配对？`,
+      "remote.session.control 没有返回逐帧面：服务端版本不配对？",
     );
   }
   return opened;

@@ -12,8 +12,8 @@ import { provideLocalTransport } from "./local-transport.ts";
 /**
  * client 侧的进程内传输：`Remote` 的实现是 `LocalRemote`，调用落到 host 的两个执行面。
  *
- * 按**类行**装（不是 `useValue`）：`LocalRemote` 的 `onInit` 要拿行 ctx 才能把 `remote.<namespace>`
- * 发布成嵌套服务名——上游好几行的 `static inject` 里写着它（`remote.job` / `remote.commands`），
+ * 按**类行**装（不是 `useValue`）：`LocalRemote` 的 `onInit` 要拿行 ctx 才能把 `remote:<namespace>`
+ * 发布成关联服务名——上游好几行的 `static inject` 里写着它（`remote:job` / `remote:commands`），
  * 名字不在 store 里它们的 fiber 永远停在待激活。
  * @param call - host 装配的 unary 执行面（`RemoteHandlers.invoke`）。
  * @param openStream - host 装配的流式执行面（`RemoteHandlers.stream`）；不传就只有 unary 可用。

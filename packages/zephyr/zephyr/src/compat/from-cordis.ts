@@ -143,7 +143,7 @@ function withDeps(
       // - 服务已经注册在 cordis 的 store 里（上游常见 `ctx.inject(['x'], cb)` 等本行刚 `new` 的服务）。
       //
       // 为什么后者必须当场跑：上游 0.2.3 起 `connection` 的 `HostConnectionService` 就是在上游
-      // `ctx.inject(['connection.authentication'])` 的回调里 `new` 的。交给 cordis 排队时它会在
+      // `ctx.inject(['connection:authentication'])` 的回调里 `new` 的。交给 cordis 排队时它会在
       // `apply` 返回**之后**才执行，`mount` 就取不到那个服务，契约面（`Connection` 令牌）只能留空，
       // 消费方（gateway / 上传 / 交付物）于是拿不到宿主面的 `rpc` / `fetch`。
       const ready =
@@ -167,7 +167,7 @@ function withDeps(
           : (scoped: CordisContext) => callback(withDeps(scoped, deps, onProvide)),
       );
       // `ctx.inject` 的回调也是子 fiber：上游 0.2.3 起把服务**建在回调里**（例如
-      // `connection` 的 `HostConnectionService` 在建在 `inject(['connection.authentication'])` 里），
+      // `connection` 的 `HostConnectionService` 在建在 `inject(['connection:authentication'])` 里），
       // 不把它记进待等清单，`mount` 返回时那个服务还没注册，契约面就会绑到先注册的另一个服务上。
       if (isPromiseLike(fiber)) onPlugin?.(fiber);
       return fiber;
@@ -177,7 +177,7 @@ function withDeps(
      *
      * **必须走 `reflect.provide`**：它除了把值放进 store，还会在 `reflect.props` 里登记这个名字——
      * cordis 的**属性读**（`ctx.a` 与子服务 `ctx.a.b`）走的就是 `props` 那张表。直接 `ctx.provide`
-     * 只写 store，读出来就是 `cannot get property "a.b" without inject`（`uiSession.sessionStatus`
+     * 只写 store，读出来就是 `cannot get property "a:b" without inject`（`uiSession:sessionStatus`
      * 就是这样挂的）。
      */
     const provide = (name: string, value: unknown, check?: unknown): unknown => {
@@ -448,11 +448,16 @@ function pickFace(
   const camel = contractName.replace(/-([a-z0-9])/g, (_match, char: string) => char.toUpperCase());
   const exact = provided.find((entry) => entry.name === contractName || entry.name === camel);
   if (exact !== undefined) return exact.value;
-  // 派生服务不算契约面：`connection.authentication` 是 `connection` 的派生服务（上游 0.2.3 在
-  // 契约服务之前先注册它），盲取第一个会把契约绑到错误的对象上。过滤后没有候选就交回调用方
-  // ——装配末尾的 `adoptNamedServices` 会按名字把真服务补进令牌表。
+  // 派生服务不算契约面：`connection:authentication` 是 `connection` 的派生服务（上游在契约服务之前
+  // 先注册它），盲取第一个会把契约绑到错误的对象上。关联服务键名 0.4 起用 `:`（旧 `.` 仍被 cordis
+  // 规范化兼容），两种分隔符都算派生。过滤后没有候选就交回调用方——装配末尾的 `adoptNamedServices`
+  // 会按名字把真服务补进令牌表。
   const unrelated = provided.filter(
-    (entry) => !entry.name.startsWith(`${contractName}.`) && !entry.name.startsWith(`${camel}.`),
+    (entry) =>
+      !entry.name.startsWith(`${contractName}.`) &&
+      !entry.name.startsWith(`${contractName}:`) &&
+      !entry.name.startsWith(`${camel}.`) &&
+      !entry.name.startsWith(`${camel}:`),
   );
   return unrelated.length === 1 ? unrelated[0]?.value : undefined;
 }
@@ -841,7 +846,7 @@ export function fromCordis(
       );
       // **应用根的行建在 root ctx 上**：cordis 的 `reflect.props` 是**每个 ctx 一张表**，属性读
       // （`ctx.a` 与子服务 `ctx.a.b`）按"定义处 ctx"查那张表。行 ctx 各自一张时，A 行注册的名字
-      // B 行按属性读不到（`uiSession.sessionStatus` 就是这样挂的），store 里明明有。
+      // B 行按属性读不到（`uiSession:sessionStatus` 就是这样挂的），store 里明明有。
       // `@AgentScoped()` 的行仍用行 ctx（注册落点必须留在 agentCtx）。
       const rootValue = propertyOf(ctx, rootContextKey);
       const rootCtx = isContextLike(rootValue) ? rootValue : undefined;

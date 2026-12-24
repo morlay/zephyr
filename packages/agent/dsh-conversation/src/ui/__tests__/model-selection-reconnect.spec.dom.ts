@@ -339,7 +339,7 @@ describe("断线重连后的模型选择（真 socket）", { timeout: 30_000 }, 
             dismiss: () => {},
           }),
         },
-        // 座位的目录服务 inject `remote.subagents`（alpha.3 起子代理也能换模型）：这个名字要靠
+        // 座位的目录服务 inject `remote:subagents`（alpha.3 起子代理也能换模型）：这个名字要靠
         // `SubagentsEndpointClient` 挂上组（真装配里在 `conversation-ui.provide.ts`）。
         SubagentsEndpointClient,
         // `models` 组的宿主实例：`RemoteGroupsClient` 只扫**已装配的实例**（没有它这一组挂不上，

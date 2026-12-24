@@ -176,8 +176,8 @@ describe("UiPermission 的装配", () => {
   test("两条 face 都跟着 `$mount` 就位（摊平后不能丢任何一条）", { timeout: 20_000 }, async () => {
     const app = await boot();
     const remote = app.get(RemoteClient);
-    // 装配没抛错本身也是一条判据：`fromCordis` 会逐条核对 `'remote.permissionPresets'` /
-    // `'remote.settings'`，缺一个当场失败。
+    // 装配没抛错本身也是一条判据：`fromCordis` 会逐条核对 `'remote:permissionPresets'` /
+    // `'remote:settings'`，缺一个当场失败。
     expect(groupFaceOf(remote, "permissionPresets")).toBeDefined();
     // `settings` 组由同一条装配里的 `SettingsHost` 挂（不在 `UiPermission` 里重复挂）。
     expect(

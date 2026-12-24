@@ -93,7 +93,7 @@ describe("一份 descriptor 两边都能挂", () => {
     try {
       await upstream.mount(SHARED);
       const result = await methodOf(
-        upstream.ctx.get("remote.sessionMode"),
+        upstream.ctx.get("remote:sessionMode"),
         "roster",
       )({
         sessionId: "s1",
@@ -171,7 +171,7 @@ describe("一份 descriptor 两边都能挂", () => {
         }
       }
       await upstream.mount(remoteDescriptorsOf(SpecEndpoint));
-      await methodOf(upstream.ctx.get("remote.specGroup"), "roster")({ sessionId: "s1" });
+      await methodOf(upstream.ctx.get("remote:specGroup"), "roster")({ sessionId: "s1" });
       expect(upstream.calls).toEqual([
         { endpoint: "specGroup/roster", payload: { args: { request: { sessionId: "s1" } } } },
       ]);
@@ -200,7 +200,7 @@ describe("一份 descriptor 两边都能挂", () => {
         }
       }
       await upstream.mount(remoteDescriptorsOf(SpecStreamEndpoint));
-      const face = upstream.ctx.get("remote.specStream");
+      const face = upstream.ctx.get("remote:specStream");
       const controller = new AbortController();
 
       // 上游 `prepareInvocation` 按 descriptor 的 `parameters.length` + `cancellation` 数实参：

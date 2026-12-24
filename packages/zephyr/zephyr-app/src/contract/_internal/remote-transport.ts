@@ -1,7 +1,7 @@
 // 传输契约：**所有组的请求都从这里出去**（我们自己的组与上游组同一条传输）。
 //
 // 分工（两者别混）：
-// - `Remote`：**上游组**的注册表适配层（`$mount` / `remote.<ns>` / `whenNamespace`）；
+// - `Remote`：**上游组**的注册表适配层（`$mount` / `remote:<ns>` / `whenNamespace`）；
 // - `RemoteTransport`：传输本身（`invoke` / `openStream` / 推送订阅），两套装配里都由我们提供。
 //
 // 为什么转发层注入这个而不是 `Remote`：`Remote` 在 B（dsh 宿主）里是上游那份实现，

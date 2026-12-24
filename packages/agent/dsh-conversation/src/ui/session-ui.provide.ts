@@ -35,7 +35,7 @@ import { SessionStatusSlots } from "./session-status-slots.ts";
 export const provideSessionShell = provide([SessionLayout]);
 
 /**
- * 未读标记那一行（产出 `uiSession.sessionStatus`）：要 `uiSession` 与 `remote.sessionStatus`。
+ * 未读标记那一行（产出 `uiSession:sessionStatus`）：要 `uiSession` 与 `remote:sessionStatus`。
  *
  * 客户端形态排在前：装载行扫到它才挂 `remote.sessionStatus`，而上游 `ui-session-status` 的 `apply` 里
  * `new SessionReadModel(ctx.remote.sessionStatus)` 紧接着读 `.follow`。

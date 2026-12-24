@@ -186,11 +186,11 @@ export function remoteGroupNameOf(cls: unknown): string | undefined {
  * 契约类的 wire 组名（`@RemoteGroup({ name })` 的实参）。
  *
  * 与 {@link remoteGroupNameOf} 的区别：那个返回 `string | undefined`（给「可选」的场景用），
- * 这个**取不到就抛**——deps 的键不能是空组名（`remoteNamespaceKey(undefined)` 会变成 `remote.`）。
+ * 这个**取不到就抛**——deps 的键不能是空组名（`remoteNamespaceKey(undefined)` 会变成 `remote:`）。
  * 消费方直接把它当参数传（`remoteNamespaceKey(契约类)` / `namespaceOf(remote, 契约类)`），不另立组名助手。
  * @param cls - 组契约类（或它的实例构造面）。
  * @returns wire 组名。
- * @throws 契约类漏了 `@RemoteGroup`：装配期就该发现，不能等到 deps 里出现 `remote.`。
+ * @throws 契约类漏了 `@RemoteGroup`：装配期就该发现，不能等到 deps 里出现 `remote:`。
  */
 export function groupNameOf(cls: unknown): string {
   const group = remoteGroupNameOf(cls);

@@ -199,7 +199,7 @@ export class RemoteDefault extends RemoteClient {
   /**
    * 记住根 ctx 与行 ctx。**不预发布任何 namespace**：那是各域自己的事实。
    *
-   * 上游好几行把依赖写成 `static inject: ['remote.<ns>']`（`ModelDirectoryResolver` /
+   * 上游好几行把依赖写成 `static inject: ['remote:<ns>']`（`ModelDirectoryResolver` /
    * `CommandUiRuntime` 这类），名字不在 store 里它们的 fiber 就停在待激活。但「哪个 ns 需要提前可读」
    * 由**装那个组的域**知道：该组的 client 行 `$mount` 之后调 {@link publishNamespace} 即可，
    * `$mount` 本身也会自动发布已登记的 namespace。框架里写死某个 ns 就是业务概念越界。
@@ -218,10 +218,10 @@ export class RemoteDefault extends RemoteClient {
   private rootCtx: Context | undefined;
 
   /**
-   * 把某个 namespace 的调用面发布成嵌套服务名（`remote.<namespace>`），见 {@link RemoteClient.publishNamespace}。
+   * 把某个 namespace 的调用面发布成关联服务名（`remote:<namespace>`），见 {@link RemoteClient.publishNamespace}。
    *
    * 发布的是**稳定的代理**而不是当时那张 face：`$mount` 可以来多次（多个 contribution、重连后重挂），
-   * 每次都 `provide` 同名会直接抛 `service "remote.<ns>" has been registered`。
+   * 每次都 `provide` 同名会直接抛 `service "remote:<ns>" has been registered`。
    * @param namespace - 已 `$mount` 的 namespace。
    */
   publishNamespace(namespace: string): void {
@@ -245,7 +245,7 @@ export class RemoteDefault extends RemoteClient {
       },
     );
     this.published.add(namespace);
-    root.provide(`remote.${namespace}`, face);
+    root.provide(`remote:${namespace}`, face);
   }
 
   /** 已经发布过嵌套服务名的 namespace（`provide` 重复会抛）。 */
@@ -315,7 +315,7 @@ export class RemoteDefault extends RemoteClient {
       this.namespaceWaiters.delete(namespace);
       for (const resolve of waiters ?? []) resolve();
     }
-    // 嵌套服务名跟着一起发布：`static inject: ['remote.<ns>']` 的行要按名字找到它，
+    // 关联服务名跟着一起发布：`static inject: ['remote:<ns>']` 的行要按名字找到它，
     // 否则 fiber 永远待激活（`ui-commands` 就是这样把整个装配卡住的）。
     for (const namespace of this.namespaceLive) this.publishNamespace(namespace);
     this.resolveMounted?.();

@@ -5,10 +5,11 @@
 // 交互归上游：占用项是上游 `NativeDirectoryFlow`（无渲染，`open` 上升沿调一次 pick），
 // pick 走 `uiWorkspace.pickDirectory()` → `remote.directoryPicker.pick()` → 宿主 native chooser。
 //
-// 为什么不用上游 `ui-directory-picker-native` 的 `apply`：它把「侧栏」与「`conversation.hero.workspace`」
-// 两个 directory-flow 洞绑成一个事务，外层要等 `conversation.hero` 的声明——那个位置属于 `ui-conversation`，
-// 我们还没装（位置只能由父条目的 children 表声明，`@View` 位置类声明不出来）。于是这里只注册侧栏那个洞。
-// 装 `ui-conversation` 之后，换成上游的 `apply` 即可，本行整份删除。
+// 为什么不用上游 `directory-picker-auto` 那一路：标准装配里四个 directory-flow 洞的占用项由
+// `dsh-host-directory-picker-auto` 的浏览器半（`DirectoryFlowOutlet`）注册，再按权限选 `directory.browser.native`
+// 这个 Factory；本仓不装 auto 那一行（见 `vendor/steps/prebuild.ts` 的 exclude 表），所以由本行直接拿上游
+// `NativeDirectoryFlow` 把洞占上。`ui-directory-picker-native` 自己的 `apply` 只注册那个 Factory、不占洞，
+// 所以这里不走它。
 import { NativeDirectoryFlow } from "@deepseek-ai/dsh-client-ui-directory-picker-native/src/client/flow.ts";
 import { inject, Injectable, type OnDispose, type OnInit } from "@morlay/zephyr";
 
@@ -67,15 +68,23 @@ export class DirectoryPickerNativeSlots implements OnInit, OnDispose {
   };
 
   onInit(): void {
-    // `WorkspaceBrowser` 的加号按钮看 `sidebar.workspaces.directoryFlow` 的占用数。
-    this.disposers.push(
-      this.slots.inject("sidebar.workspaces.directoryFlow", () =>
-        this.slots.register(
-          { name: "sidebar.workspaces.directoryFlow", inject: () => this.face },
-          NativeDirectoryFlow,
+    // 两个洞（都用同一个占用组件，各自的 `slots.inject` 等父条目的 children 声明）：
+    // - `sidebar.workspaces.directoryFlow`：`WorkspaceBrowser` 的加号按钮看它的占用数；
+    // - `workspace.dialogs.directoryFlow`：0.4 新增，编辑工作区对话框的「添加文件夹」——空着时对话框不显示它
+    //   （上游 guide `workspace-client-environments` 要求目录选择器提供方把它填上）。
+    // `conversation.hero.workspace.directoryFlow` 与 `workspace.picker.directoryFlow` 两个洞本仓自 0.3 起有意未填
+    // （本仓的「选工作区」不走那两个目录流面）；换用 `auto` 那一行时四个洞一起交回它。
+    const holes = [
+      "sidebar.workspaces.directoryFlow",
+      "workspace.dialogs.directoryFlow",
+    ] as const;
+    for (const hole of holes) {
+      this.disposers.push(
+        this.slots.inject(hole, () =>
+          this.slots.register({ name: hole, inject: () => this.face }, NativeDirectoryFlow),
         ),
-      ),
-    );
+      );
+    }
   }
 
   onDispose(): void {

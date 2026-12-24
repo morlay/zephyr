@@ -1,6 +1,6 @@
 // 会话界面里「未读标记」那一行：上游 `ui-session-status` 的 **client 行**。
 //
-// 它把子服务发布成 `uiSession.sessionStatus`（`super(ctx, 'uiSession.sessionStatus')`），下游
+// 它把子服务发布成 `uiSession:sessionStatus`（`super(ctx, 'uiSession:sessionStatus')`），下游
 // `ui-workspace`（未读标记）与 `ui-sidebar` 都按 `ctx.uiSession.sessionStatus` 读。
 // 装配顺序：`provideSessionShell()`（出 `uiSession`）之后、`provideWorkspaceUi()` 之前。
 import * as UiSessionStatusPlugin from "@deepseek-ai/dsh-client-ui-session-status/client";

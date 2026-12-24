@@ -9,7 +9,7 @@
 //   注册名一样、成员面一样（四个都是空令牌，上游那些服务没有公开成员），所以手写的那三份删掉。
 //   生成器照上游给的名字叫 `XxxClient`，而本包公开面一直叫 `Xxx`（包外按这个名字注入），转发时改回旧名。
 //   **不要再定义一份成员表**：两份定义 = 两个令牌身份，跨包按令牌注入就找不到。
-//   附带：`uiSessionStatus`（注册名 `uiSession.sessionStatus`）是上游 `uiSession` 的**子服务**，
+//   附带：`uiSessionStatus`（注册名 `uiSession:sessionStatus`）是上游 `uiSession` 的**子服务**，
 //   `clientServices` 里没有它的条目——上游压根没有这个 Context 服务，投影不出来。
 //
 // 二、**词汇面 / 跨包转出**：

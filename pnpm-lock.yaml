@@ -480,6 +480,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-chat':
         specifier: workspace:^
         version: link:../../vendor/deepseek-harness/packages/client/ui-chat
+      '@deepseek-ai/dsh-client-ui-code-viewer':
+        specifier: workspace:^
+        version: link:../../vendor/deepseek-harness/packages/client/ui-code-viewer
       '@deepseek-ai/dsh-client-ui-commands':
         specifier: workspace:^
         version: link:../../vendor/deepseek-harness/packages/client/ui-commands
@@ -1541,6 +1544,9 @@ importers:
       '@deepseek-ai/dsh-client-ui-chat':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-chat
+      '@deepseek-ai/dsh-client-ui-code-viewer':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/client/ui-code-viewer
       '@deepseek-ai/dsh-client-ui-context-menu':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/client/ui-context-menu

@@ -12,6 +12,7 @@ import { RightbarSeats } from "./rightbar-seats.ts";
 import { DirectoryPickerNativeSlots } from "./directory-picker-native-slots.ts";
 import { SessionPanelSlots } from "./session-panel-slots.ts";
 import { SidebarBrowserSlots } from "./sidebar-browser-slots.ts";
+import { CodeViewerSlots } from "./code-viewer-slots.ts";
 import { SidebarDocumentPreviewSlots } from "./sidebar-document-preview-slots.ts";
 
 import { SidebarSlots } from "./sidebar-slots.ts";
@@ -23,6 +24,7 @@ import { provideShellUi } from "@morlay/dsh-shell/ui";
 import { WorkspaceFilesResource } from "@morlay/dsh-workspace/ui";
 
 export { DirectoryPickerNativeSlots } from "./directory-picker-native-slots.ts";
+export { CodeViewerSlots } from "./code-viewer-slots.ts";
 export { SessionPanelSlots } from "./session-panel-slots.ts";
 export { SidebarDocumentPreviewSlots } from "./sidebar-document-preview-slots.ts";
 
@@ -69,6 +71,8 @@ export function provideSessionShellSlots(): ProviderList {
     // 又要排在预览之前（预览的 `useResource('file')` 靠它）。
     WorkspaceFilesResource,
     // 文件预览：claim 文件树里点出来的 `dsh-resource://file/…`。
+    // 代码查看器（`code.viewer` Factory）：排在预览之前——预览的代码正文经它渲染（0.4 起固定用它）。
+    CodeViewerSlots,
     SidebarDocumentPreviewSlots,
   ])();
 }

@@ -200,8 +200,8 @@ describe("设置页换成 zephyr 页面壳", () => {
   });
 });
 
-/** `remote.settings` 组的面（本 spec 只满足上游 inject 名单里有这个名字）。 */
-@Injectable({ name: "remote.settings" })
+/** `remote:settings` 关联服务（上游 `ui-settings` 的 inject 名单里有这个名字）。 */
+@Injectable({ name: "remote:settings" })
 class RemoteSettingsStub {}
 
 /**

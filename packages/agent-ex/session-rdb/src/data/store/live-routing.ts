@@ -153,6 +153,19 @@ export class LiveRouting {
   }
 
   /**
+   * 等一个活会话的写句柄就位（`ensureHandle` 结算）。
+   *
+   * fork 读父前缀之前先等它：活会话的句柄是异步建的，句柄还没就位时库里读不到它已接受的事件。
+   * 会话不是活的（没有 `ready` 记账）时直接返回；句柄建失败时把那次失败抛给调用方——
+   * 那时这份父日志不可信，fork 不该拿到空结果。
+   * @param id - 会话。
+   */
+  async settled(id: SessionId): Promise<void> {
+    const ready = this.ready.get(id);
+    if (ready !== undefined) await ready;
+  }
+
+  /**
    * 截断某个会话的 live 记账（rewind 之后：库的 head 已经复位，这里把内存侧的写水位与缓冲对齐）。
    *
    * 没有写句柄时**不静默**：说明这条会话的落库路径还没建立（或已失败），水位没法复位——

@@ -10,8 +10,9 @@ export * from "./session-persistence.provide.ts";
 // 消费方（含浏览器半）。
 //
 // 为什么这些是值：五个错误类（`instanceof` 分派）、版本品牌 `SessionPersistenceRevision`（铸造函数）、
-// 三个落盘纯函数（header / 批次 / 连续性，落盘口径要两端同一套）。
+// 落盘纯函数与常量（header / 批次 / 连续性 / fork 源校验，落盘口径要两端同一套）。
 export {
+  SESSION_FORK_INHERITED_COUNT_MISMATCH,
   SessionAlreadyExistsError,
   SessionAlreadyOwnedError,
   SessionHandleClosedError,
@@ -19,6 +20,9 @@ export {
   SessionPersistenceRevision,
   SessionReadOnlyError,
   assertContiguous,
+  assertStoredId,
+  assertVersion,
+  checkForkSource,
   materializeAppendBatch,
   materializeCreateHeader,
   validateStoredEvents,

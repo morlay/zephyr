@@ -90,10 +90,10 @@ describe("我们的组与宿主的上游 remote", () => {
       ctx: bootstrapContextOf(upstream.ctx),
     });
     try {
-      // 组名从契约继承，所以 `remote.probe` 必须**在**（按名字读的消费方靠它解析），
+      // 组名从契约继承，所以 `remote:probe` 必须**在**（按名字读的消费方靠它解析），
       // 而不撞上游保留名（`RemoteNamespaceService` 原型链上的 `remove`）。
-      const face: unknown = upstream.ctx.get("remote.probe");
-      expect(face, "装配之后 `remote.probe` 必须在（挂载是客户端行自己的职责）").toBeDefined();
+      const face: unknown = upstream.ctx.get("remote:probe");
+      expect(face, "装配之后 `remote:probe` 必须在（挂载是客户端行自己的职责）").toBeDefined();
       expect(Object.getOwnPropertyNames(Object(face))).not.toContain("remove");
     } finally {
       await client.dispose();

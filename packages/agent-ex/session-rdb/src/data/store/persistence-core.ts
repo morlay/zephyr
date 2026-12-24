@@ -49,6 +49,7 @@ import { createHandleModel } from "./handle-model.ts";
 import { createLogEntries } from "./log-entries.ts";
 import type { StorePorts } from "./store-ports.ts";
 import type { ReadModel } from "../backend.ts";
+import { SESSION_DELETE_UNSUPPORTED, upstreamCodedError } from "./upstream-errors.ts";
 
 // 行配置：两个方言二选一；sqlite 的 `path` 省略时落到 `<dataDir>/sessions/sessions.sqlite`。
 //
@@ -203,6 +204,8 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       logger: { warn: (message) => this.logger.warn(message) },
       // 配平规则归端点面（`endpoint/balance.ts`），写路径只调用：数据面不认识「什么算悬空的 step/start」。
       keepLength: rewindKeepLength,
+      // fork 读父前缀之前按会话汇合父的写者（上游 `create` 的「wait for an open writer of the parent」）。
+      settleWriter: (id) => this.settleWriterOf(id),
       // 活会话的 log 与派生水位一起收口（截断之后内存里的那段必须跟着短，否则读出来还是旧长度）。
       truncateLive: (id, newLength) => this.truncateLiveLogOf(id, newLength),
       truncateWriter: (id, newLength) => this.truncateWriterOf(id, newLength),
@@ -225,6 +228,12 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
   // 写句柄的已写水位跟着库的 head 一起复位（否则截断之后的写入会被当成「已经写过」整批丢掉）。
   private truncateWriterOf(id: SessionId, newLength: number): void {
     this.liveRouting?.truncate(id, newLength);
+  }
+
+  // 按会话汇合写者：先等活会话的写句柄就位（异步建的那一步），再等它把已接受的事件落盘。
+  private async settleWriterOf(id: SessionId): Promise<void> {
+    await this.liveRouting?.settled(id);
+    await this.tracker.settleWriter(id);
   }
 
   // 截断活会话的内存 log（读出来也要跟着短），并复位派生水位（投影 cell / token-meter）。
@@ -352,9 +361,9 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
    */
   reserveDeletion(id: SessionId): Promise<DeletionReservation> {
     return Promise.reject(
-      Object.assign(
-        new Error("session " + id + " cannot be deleted: session-rdb does not support deletion"),
-        { code: "SESSION_DELETE_UNSUPPORTED" },
+      upstreamCodedError(
+        SESSION_DELETE_UNSUPPORTED,
+        "session " + id + " cannot be deleted: session-rdb does not support deletion",
       ),
     );
   }

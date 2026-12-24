@@ -130,8 +130,8 @@ export class LocalRemote extends RemoteClient implements OnInit {
   private readonly openStream: StreamOpener | undefined;
 
   /**
-   * 行 ctx 的根（`onInit` 记下）：`$mount` 之后要往它上面发布嵌套服务名 `remote.<namespace>`。
-   * 上游好几行的 `static inject` 里写着 `"remote.job"` / `"remote.commands"`，名字不在 store 里
+   * 行 ctx 的根（`onInit` 记下）：`$mount` 之后要往它上面发布关联服务名 `remote:<namespace>`。
+   * 上游好几行的 `static inject` 里写着 `"remote:job"` / `"remote:commands"`，名字不在 store 里
    * 它们的 fiber 永远停在待激活——真 `RemoteDefault` 也是在同一时机发布的。
    */
   private rootCtx: Context | undefined;
@@ -219,7 +219,7 @@ export class LocalRemote extends RemoteClient implements OnInit {
   }
 
   /**
-   * 把某个 namespace 发布成嵌套服务名（`remote.<namespace>`），发布的是**稳定的代理**。
+   * 把某个 namespace 发布成关联服务名（`remote:<namespace>`），发布的是**稳定的代理**。
    * @param namespace - 已 `$mount` 的 namespace。
    */
   publishNamespace(namespace: string): void {
@@ -227,7 +227,7 @@ export class LocalRemote extends RemoteClient implements OnInit {
     if (root === undefined || this.published.has(namespace)) return;
     this.published.add(namespace);
     root.reflect.provide(
-      `remote.${namespace}`,
+      `remote:${namespace}`,
       new Proxy(
         {},
         {

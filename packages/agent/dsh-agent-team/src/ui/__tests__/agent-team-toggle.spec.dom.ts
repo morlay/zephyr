@@ -2,7 +2,7 @@
  * 模型菜单里的「启用智能体团队协作」开关**装上了没有**。
  *
  * 判据是这个开关的注册项（`conversation.input.model.options` 下的 `agent-team`）。它注册在
- * 上游 `ui-agent-team` 的 `ctx.inject(['remote','remote.agentTeams'], …)` 里——**那组 remote 没人 `$mount`
+ * 上游 `ui-agent-team` 的 `ctx.inject(['remote','remote:agentTeams'], …)` 里——**那组 remote 没人 `$mount`
  * 时，整块回调永不触发、且不报错**（cordis 的 inject fiber 停在待激活）。用户看到的就是
  * 「菜单里没有开关，也没有报错」。
  *

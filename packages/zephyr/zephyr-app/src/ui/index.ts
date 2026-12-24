@@ -16,7 +16,8 @@ export { ClientConnectionDefault } from "./connection.service.ts";
 // unary 的结果封装（纯类型）：界面拿远程方法的返回形状时用它，不必经宿主面 `@morlay/zephyr-app/remote`。
 export type { RemoteFailureWire, RemoteResultWire } from "@morlay/zephyr-app/contract";
 export * from "./remote-transport.ts";
-// 上游 `remote.<ns>` 那一面的**读口**（`remoteNamespaceOf` / `remoteMethodOf` / `remoteNamespaceKey`）。
+// 上游 `remote.<ns>` 那一面的**读口**（`remoteNamespaceOf` / `remoteMethodOf` / `remoteNamespaceKey`，
+// 后者的返回值是 cordis 关联服务名 `remote:<ns>`）。
 // 业务包的客户端形态与装配观测都用它：类型面没有这些成员，读法收在这里，调用方不必各写一次断言。
 export * from "./dynamic-face.ts";
 // 组面就位的**读口**：消费方注入 `RemoteGroupFaces` 只声明要哪一组（`faceOf` / `when` / `require`）；

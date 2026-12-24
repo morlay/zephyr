@@ -1207,7 +1207,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
         "）",
     );
   }
-  // 7) deps 键不写字面量：`"remote.xxx"` 一律由 `remoteNamespaceKey(组名)` 给出。
+  // 7) deps 键不写字面量：`"remote:<组>"` / `"remote.<组>"` 一律由 `remoteNamespaceKey(组名)` 给出。
   // 判据 E：依赖声明只有两种合法形态（版本只走 workspace / catalog；不在 devDependencies 重复根 devDependencies 与本包 peerDependencies）。
   // 判据的家在 `./rules.ts` 的 `dependencyDeclarationViolationsOf`。
   for (const violation of dependencyDeclarationViolationsOf(manifest, { rootDevDependencies })) {
@@ -1238,7 +1238,8 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       .split("\n")
       .map((line) => line.replace(/(^|[^:])\/\/.*$/u, "$1"))
       .join("\n");
-    for (const match of code.matchAll(/["']remote\.[A-Za-z][\w.]*["']/gu)) {
+    // 服务键名 0.4 起用 `:`（`remote:<组>`），旧 `.` 仍兼容；两种写法的字面量都算第二个 home。
+    for (const match of code.matchAll(/["']remote[.:][A-Za-z][\w.]*["']/gu)) {
       remoteLiterals.push(relative(cwd, file) + "  " + match[0]);
     }
   }

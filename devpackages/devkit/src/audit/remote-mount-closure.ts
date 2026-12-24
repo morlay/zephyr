@@ -343,7 +343,8 @@ async function factsOf(sources: readonly RemoteMountSource[]): Promise<SourceFac
     }
     // 消费方的三种读法。只认「按名字读服务」的字符串：`Symbol("remote.next")` 这类描述不是服务名
     // （排除掉，否则假红）。
-    for (const match of source.matchAll(/(?<!Symbol\()['"]remote\.(\w+)['"]/g)) {
+    // 服务键名 0.4 起用 `:`（`remote:<组>`），旧 `.` 仍被 cordis 规范化兼容；两种都算「按名字读」。
+    for (const match of source.matchAll(/(?<!Symbol\()['"]remote[:.](\w+)['"]/g)) {
       if (match[1] !== undefined) readers.add(match[1]);
     }
     for (const match of source.matchAll(/whenNamespace\(['"](\w+)['"]\)/g)) {

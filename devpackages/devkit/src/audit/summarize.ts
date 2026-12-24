@@ -73,7 +73,7 @@ export interface PackageReport {
   /** 扩展包（`agent-ex`）的越界：入口越界与扩展之间的互相依赖。 */
   readonly exViolations?: readonly string[];
   /** 子入口面里以 `../` 开头的导入（面纪律：只许 `./` 与包名/出口）。 */
-  /** deps 键里的 `"remote.xxx"` 字面量（判据见 `dynamic-face.ts` 的 `remoteNamespaceKey`）。 */
+  /** deps 键里的 `"remote:<组>"` / `"remote.<组>"` 字面量（判据见 `dynamic-face.ts` 的 `remoteNamespaceKey`）。 */
   readonly remoteLiterals?: readonly string[];
   /** `publishConfig.exports` 漏掉的顶层出口键（整体替换语义，漏一个就是发布包少一个面）。 */
   readonly publishExportGaps?: readonly string[];
@@ -408,7 +408,7 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
     enginesDshProblems,
   );
   reporter.finding(
-    'deps 键不写字面量（`"remote.xxx"` 一律由 `remoteNamespaceKey(组名)` 给出；只盯 `export const` 会漏掉字面量）',
+    'deps 键不写字面量（`"remote:<组>"` / `"remote.<组>"` 一律由 `remoteNamespaceKey(组名)` 给出；只盯 `export const` 会漏掉字面量）',
     remoteLiterals,
   );
   reporter.finding(

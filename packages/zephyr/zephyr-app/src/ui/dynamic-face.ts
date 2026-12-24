@@ -54,7 +54,7 @@ export function remoteMethodOf(
 ): (...args: unknown[]) => Promise<unknown> {
   const handler = remoteNamespaceOf(remote, group)?.[method];
   if (typeof handler !== "function") {
-    throw new Error(`${remoteNamespaceKey(group)}.${method} 还没有登记（$mount 没跑？）`);
+    throw new Error(`remote.${groupNameOfSubject(group)}.${method} 还没有登记（$mount 没跑？）`);
   }
   // 包一层 async：`Reflect.apply` 的结果是 `unknown`，而这一面承诺「调用即得到 promise」；
   // `async` 顺手把这层承诺变成真类型（原来靠一句断言，把「返回的不是 promise」这件事藏了起来）。
@@ -62,13 +62,14 @@ export function remoteMethodOf(
 }
 
 /**
- * `remote.<组>` 这个 **cordis 服务名**（上游按它读 `ctx.remote.commands` 这类）。
+ * `remote:<组>` 这个 **cordis 关联服务名**（上游按它读 `ctx.remote.commands` 这类；上游 0.4 起关联服务键名
+ * 用 `:` 连接，属性访问的写法仍是 `ctx.remote.commands`）。
  *
- * 名字规则只活在这里，别处不写 `"remote." + 组名`。判据：
- * `grep -rn '"remote\.[a-zA-Z]' packages --include='*.ts' | grep -v __tests__ | grep -v dynamic-face` 应为 0。
+ * 名字规则只活在这里，别处不写 `"remote:" + 组名`。判据：
+ * `grep -rn '"remote:[a-zA-Z]' packages --include='*.ts' | grep -v __tests__ | grep -v dynamic-face` 应为 0。
  * @param group - 契约类（`CommandsEndpoint`）或组名。
- * @returns cordis 服务名（`remote.commands`）。
+ * @returns cordis 服务名（`remote:commands`）。
  */
 export function remoteNamespaceKey(group: RemoteGroupSubject): string {
-  return `remote.${groupNameOfSubject(group)}`;
+  return `remote:${groupNameOfSubject(group)}`;
 }

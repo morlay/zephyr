@@ -5,7 +5,10 @@ import {
   type SessionHeader,
   type SessionId,
 } from "@morlay/dsh-session/contract";
-import { validateStoredEvents } from "@morlay/dsh-session-persistence";
+import {
+  SessionPersistenceNotFoundError,
+  validateStoredEvents,
+} from "@morlay/dsh-session-persistence";
 import type { Backend, BackendTx, EventInsert } from "../backend.ts";
 import type { WriteGuard } from "../write-guard.ts";
 import type { MaintenanceGate } from "./maintenance-gate.ts";
@@ -16,10 +19,16 @@ import { usageRowOf, type EventUsageRow } from "./log/usage-row.ts";
 import { sealOwnEvents } from "./read-view/index.ts";
 
 import { applyTurns, copyTurnPrefix, deleteTurns, readTurnCut } from "./session-turns.ts";
-import { bridgeAtSeq, deleteInheritance, writeInheritance } from "./inheritance.ts";
+import {
+  bridgeAtSeq,
+  deleteInheritance,
+  prefixLengthOf,
+  writeInheritance,
+} from "./inheritance.ts";
 import { restoreRewind, rewindSession, type KeepLengthOf, type RewindOutcome } from "./rewind.ts";
 import { SessionStoreError } from "../errors.ts";
 import { applyAttachmentRefs } from "./attachments.ts";
+import { SESSION_FORK_PREFIX_NOT_PERSISTED, upstreamCodedError } from "./upstream-errors.ts";
 
 function maxEventTime(events: readonly { readonly time?: number }[]): number | undefined {
   let max: number | undefined;
@@ -52,6 +61,13 @@ export interface WritePathDeps {
   truncateLive(id: SessionId, newLength: number): number | undefined;
   /** 截断之后把**写句柄**的已写水位对齐到 `newLength`（活会话才需要；库的 head 已经先复位了）。 */
   truncateWriter(id: SessionId, newLength: number): void;
+
+  /**
+   * 等一个会话的 open writer 把已接受的事件落盘（上游 `create` 的「wait for an open writer of the parent」）。
+   * fork 读父前缀之前调：父的写缓冲里可能还压着刚接受的事件，直接读库读到的是旧 head。
+   * @param id - 父会话。
+   */
+  settleWriter(id: SessionId): Promise<void>;
 
   readLog(
     id: SessionId,
@@ -100,6 +116,12 @@ export function createWritePath(deps: WritePathDeps) {
     ): Promise<void> {
       await deps.ready;
       await deps.maintenance.wait();
+      // 上游 `create` 的契约：先等父会话的 open writer 把已接受的事件落盘，再读父的前缀。
+      await deps.settleWriter(source.sessionId);
+      // 父必须存在：不存在就是 `SessionPersistenceNotFoundError`（上游 `create` 的 `@throws`）。
+      if ((await deps.backend().reads.getSession(source.sessionId)) === undefined) {
+        throw new SessionPersistenceNotFoundError(source.sessionId);
+      }
       const first = events[0];
       if (first !== undefined && first.seq !== source.length) {
         throw new TypeError(
@@ -113,6 +135,18 @@ export function createWritePath(deps: WritePathDeps) {
       let confirmedHead = uptoSeq;
       await deps.backend().transaction(async (tx) => {
         const scoped = tx.database;
+        // 父已存储的日志必须覆盖 `[0, endSeq-1]`，一条不缺（按父的日志视图数：软删行不算、多级 fork 的
+        // 前缀在祖先段里）。不够就 fail loud——原来这里会静默建出一条「空前缀」子会话。
+        if (
+          uptoSeq >= 0 &&
+          (await prefixLengthOf(scoped, source.sessionId, uptoSeq)) < source.length
+        ) {
+          throw upstreamCodedError(
+            SESSION_FORK_PREFIX_NOT_PERSISTED,
+            'Parent Session "' + source.sessionId + '" is not persisted through ' +
+              String(source.length) + ' events',
+          );
+        }
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());
         // 切点只读回合表：父前缀覆盖到的最后一个完整闭合回合（前缀切在回合中间时，就是它之前的一回合）。
         const uptoTurn = (await readTurnCut(scoped, source.sessionId, uptoSeq)) ?? 0;

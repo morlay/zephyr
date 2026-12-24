@@ -8,8 +8,10 @@ import {
   type SessionId,
 } from "@morlay/dsh-session/contract";
 import {
+  SESSION_FORK_INHERITED_COUNT_MISMATCH,
   SessionAlreadyExistsError,
   SessionPersistenceNotFoundError,
+  checkForkSource,
   materializeCreateHeader,
   validateStoredEvents,
 } from "@morlay/dsh-session-persistence";
@@ -26,6 +28,8 @@ import { RdbSessionHandle } from "./handles.ts";
 import { repairReadView } from "./read-view/index.ts";
 import { rowToMeta } from "./log/rows.ts";
 import type { StorePorts } from "./store-ports.ts";
+import { upstreamCodedError } from "./upstream-errors.ts";
+
 
 /**
  * handle 模型：创建、打开、快照、日志读取与已存储 revision。
@@ -47,6 +51,22 @@ export function createHandleModel(deps: StorePorts) {
       if (!snapshot.isSeeded && inheritedEventCount !== 0) {
         throw new TypeError("unseeded session metadata inherited event count must be 0");
       }
+      const source = options?.parentSource;
+      if (source !== undefined) {
+        // fork 源的一致性（上游 `checkForkSource`）：seeded 头的继承数必须等于 `endSeq`（不等按
+        // `SESSION_FORK_INHERITED_COUNT_MISMATCH` 抛），`continuation` 从 `endSeq` 起连续；都在读父之前判。
+        const mismatch = checkForkSource(
+          snapshot.id,
+          snapshot,
+          options?.inheritedEventCount === undefined
+            ? undefined
+            : Number(options.inheritedEventCount),
+          { endSeq: Number(source.endSeq), continuation: source.continuation },
+        );
+        if (mismatch !== undefined) {
+          throw upstreamCodedError(SESSION_FORK_INHERITED_COUNT_MISMATCH, mismatch);
+        }
+      }
       await deps.ready();
       options?.signal?.throwIfAborted();
       if (
@@ -63,8 +83,9 @@ export function createHandleModel(deps: StorePorts) {
       // 切点之后的事件（继承标记、合成闭合）才写新行。整段重写前缀等于同一份日志存两份
       // （真机 19692 条 / 30MB，约 18 秒），而事件行被多个会话引用是这张表本来的用法
       // （删会话只删桥接行，孤儿事件行交给「数据整理」回收）。
-      const source = options?.parentSource;
-      if (source !== undefined && (source.continuation.length > 0 || Number(source.endSeq) > 0)) {
+      // 只要给了 `parentSource` 就走 fork 路径（上游同口径）：`endSeq=0` 且 `continuation` 为空的 fork
+      // 同样要校验父存在，并建出「空前缀」的继承关系，不能退化成普通建会话。
+      if (source !== undefined) {
         const shared = Number(source.endSeq);
         await deps
           .writePath()

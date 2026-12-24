@@ -2,7 +2,7 @@
 // 清单里全是本仓行与座位（没有上游接管行）；不装路由行的对照装配（`upstreamSettingsShell`）行为不变。
 import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/dsh-conversation/testing";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { installMemoryStorage, provideClientChain } from "@morlay/zephyr-app/ui";
 import { MockHost, MockHostTransport } from "@morlay/zephyr-app/testing";
 import { provideCommandUi } from "@morlay/dsh-command/ui";
@@ -10,6 +10,7 @@ import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideWorkspaceUi } from "@morlay/dsh-workspace/ui";
 import { SidebarRightDefault } from "@morlay/zephyr-ui/ui";
 import { provideConversationUi, upstreamSettingsShell } from "../index.ts";
+import { CodeViewerSlots, provideSessionShellSlots } from "../shell/index.ts";
 import { provideSessionSlots } from "../session-ui.provide.ts";
 import { provideSidechatUi } from "../sidechat.provide.ts";
 import { SidechatControl } from "../sidechat/sidechat.control.ts";
@@ -22,6 +23,7 @@ import { SubagentActivities } from "../conversation/subagent-activities.ts";
 import { SubagentReadOnlySeat } from "../conversation/subagent-readonly.seat.tsx";
 import { SessionSideTab, SessionSideTabBodySeat } from "../conversation/session-side-tab.tsx";
 import { SettingsContentSlots } from "../settings-content-slots.ts";
+import { Slots } from "@morlay/zephyr-ui/contract";
 import { SettingsEntrySeat } from "../settings-general-slots.tsx";
 import {
   ConversationPageSeat,
@@ -128,5 +130,28 @@ describe("对话域浏览器半整装入口", { timeout: 120_000 }, () => {
     const app = await boot(upstreamSettingsShell);
     await app.dispose();
     expect(true, "上游形态对照装配成功").toBe(true);
+  });
+
+  test("0.4：代码查看器行在壳清单里；编辑工作区对话框的目录流洞被占用", async () => {
+    // 代码预览固定走 `ui-code-viewer` 的 `code.viewer`（上游 guide `new-file-preview-removal`）：
+    // 自定义客户端名册不挂它，代码正文就退回纯文本。
+    expect(provideSessionShellSlots(), "壳清单缺了代码查看器行").toContain(CodeViewerSlots);
+    const app = await boot();
+    try {
+      // 目录选择器提供方要填 0.4 新增的第 4 个 directory-flow 洞（`workspace.dialogs.directoryFlow`）：
+      // 空着时「编辑工作区」对话框不显示添加文件夹（上游 guide `workspace-client-environments`）。
+      const slots = app.get(Slots);
+      await vi.waitFor(
+        () => {
+          expect(
+            slots.entriesOfSlot("workspace.dialogs.directoryFlow").length,
+            "`workspace.dialogs.directoryFlow` 没有占用：编辑工作区对话框的添加文件夹不会出现",
+          ).toBeGreaterThan(0);
+        },
+        { timeout: 5_000, interval: 20 },
+      );
+    } finally {
+      await app.dispose();
+    }
   });
 });
