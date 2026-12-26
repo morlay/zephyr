@@ -4,6 +4,7 @@ import { SessionProjectionCacheRdb } from "@morlay/session-rdb";
 import { StorageTakeoverDefault } from "@morlay/session-rdb";
 import { SessionPersistenceRdb } from "@morlay/session-rdb";
 import { SessionQueryRdb } from "@morlay/session-rdb";
+import { SessionSearchRdb } from "@morlay/session-rdb";
 import { SessionListMetadataProjection } from "./session-list-metadata.projection.ts";
 import { BetterSessionEndpointDefault } from "./better-session.endpoint.ts";
 import { SessionAgentControlDefault } from "./session-agent-control.service.ts";
@@ -41,6 +42,10 @@ export const provideBetterSessionServer = provide([
   SessionProjectionCacheRdb,
   SessionDerivedStateRdb,
   SessionQueryRdb,
+  // 会话全文检索（`sessionSearch`）：**替换上游 `session-search-sqlite` 那条**（同一个令牌的第二个实现）。
+  // 上游 base bundle 里装配了那一行，所以装配面成对地 `without(SessionSearchSqlite)` 剔掉它——
+  // 同一个令牌注册两次直接抛。
+  SessionSearchRdb,
   // 列表元数据投影（`blank` / `lastPromptAt`）：查询实现换成本包之后，这份注册得由装配面补（见该文件）。
   SessionListMetadataProjection,
   // 运行中 agent 的目录面：管理面的「整理」与导入要先停住正在跑的 agent。

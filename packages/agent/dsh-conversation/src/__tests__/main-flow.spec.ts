@@ -12,7 +12,7 @@
 // 六七个面），不在本 spec 里重复搭建；它的**弱断言**已在 `session-endpoints.spec` 覆盖。
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
 import { realpath } from "node:fs/promises";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { provideAgent } from "@morlay/dsh-agent";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { CommandEndpointClient } from "@morlay/dsh-command/ui";
@@ -343,16 +343,14 @@ describe("主流程（宿主侧）：新建 → 选工作区 → 改权限", () 
   test("新建会话用的是**装配给的默认档位**（新会话的权限起点就是它）", async ({ tmpdir }) => {
     const app = await boot(tmpdir);
     try {
-      // 直接起 agent：`AgentLoop.create` 自己 `prepare` + 落盘 + `enter` + `announce`
+      // 直接起 agent：`agents.create` 自己 `prepare` + 落盘 + `enter` + `announce`
       // （`createSession` 之后再 create 同一 id 会撞 `session "..." already exists`）。
       const sessionId = SessionId("s-default-preset");
-      await app
-        .get(AgentLoop)
-        .create(
-          sessionId,
-          { provider: "deepseek-official", model: "deepseek-flash" },
-          { cwd: tmpdir },
-        );
+      await app.get(Agents).create({
+        sessionId,
+        agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+        meta: { cwd: tmpdir },
+      });
       expect(projectionOf(app, String(sessionId), "permissions")).toMatchObject({
         currentValue: "workspace-write",
       });

@@ -116,6 +116,10 @@ describe("整理的取消点", () => {
       forgetLive: () => {
         touched.push("forgetLive");
       },
+      // 取消在进门前就生效：落盘通知同样一次都不会被记（记了就是用例写错）。
+      notifyFlushed: () => {
+        touched.push("notifyFlushed");
+      },
       drainLiveWrites: async () => {
         touched.push("drainLiveWrites");
         return [];

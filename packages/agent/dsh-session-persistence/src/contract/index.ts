@@ -2,3 +2,4 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./session-persistence.contract.ts";
+export * as SessionPersistenceEvents from "./session-persistence.events.ts";

@@ -277,6 +277,7 @@ describe("附件回收的门槛", () => {
         },
         forgetLive: () => undefined,
         drainLiveWrites: async () => [],
+        notifyFlushed: () => undefined,
         maintenance: {
           enter: () => undefined,
           leave: () => undefined,

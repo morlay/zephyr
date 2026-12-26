@@ -283,10 +283,13 @@ export class SessionControllerDefault extends SessionController implements OnIni
     return this.sessions.fork(opts);
   }
 
-  search(
-    ...args: Parameters<SessionController["search"]>
-  ): ReturnType<SessionController["search"]> {
-    return this.sessions.search(...args);
+  // 上游 0.4.0-rc.1 把一元 `session/search` 换成了流式 `session/searchStream`（`SessionSearchStreamRequest`
+  // → `matches` 批 + 一帧 `done`）：契约成员与上游 `ClientSessions` 成员同名同形，这里原样转交。
+  searchStream(
+    request: Parameters<SessionController["searchStream"]>[0],
+    signal: Parameters<SessionController["searchStream"]>[1],
+  ): ReturnType<SessionController["searchStream"]> {
+    return this.sessions.searchStream(request, signal);
   }
 
   refresh(): ReturnType<SessionController["refresh"]> {

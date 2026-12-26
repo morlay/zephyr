@@ -22,7 +22,6 @@ export abstract class CuaAccess {
   abstract animationsAvailable(): boolean;
   abstract ptcConfiguration(): {
     persistent: boolean;
-    writable: boolean;
   };
   abstract enablePersistentPtc(): Promise<void>;
   abstract applications(): Promise<CuaApplicationState>;

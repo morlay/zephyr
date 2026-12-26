@@ -19,8 +19,7 @@ import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
 import { provide, bootstrapApplication, configure, without } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { describe, expect, test, type AppEnvFixture } from "@morlay/zephyr-app/testing";
-import { Llm } from "@morlay/dsh-agent/contract";
-import { AgentLoop } from "../contract/index.ts";
+import { Agents, Llm } from "@morlay/dsh-agent/contract";
 import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
@@ -120,15 +119,13 @@ async function runOneTurn(
   const adapter = new FakeLlmAdapter();
   app.get(Llm).registerAdapter(["deepseek-official"], adapter);
 
-  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  // `agents.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
   const sessionId = SessionId("checkpoint-demo");
-  const agent = await app
-    .get(AgentLoop)
-    .create(
-      sessionId,
-      { provider: "deepseek-official", model: "deepseek-flash" },
-      { cwd: appEnv.values.dataDir },
-    );
+  const { agent } = await app.get(Agents).create({
+    sessionId,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    meta: { cwd: appEnv.values.dataDir },
+  });
   agent.send(
     {
       id: MessageId("m1"),

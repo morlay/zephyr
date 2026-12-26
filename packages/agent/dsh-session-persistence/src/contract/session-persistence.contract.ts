@@ -9,6 +9,7 @@ import type {
   SessionDeletionReservation,
   SessionPersistenceCapabilities,
   SessionPersistenceCreateOptions,
+  SessionPersistenceId,
   SessionPersistenceListOptions,
   SessionPersistenceOpenOptions,
   SessionPersistenceReserveDeletionOptions,
@@ -21,6 +22,8 @@ import { Injectable } from "@morlay/zephyr";
 @Injectable({ name: "sessionPersistence" })
 export abstract class SessionPersistence {
   abstract readonly identity: symbol;
+  abstract readonly persistenceId: SessionPersistenceId | undefined;
+  abstract drainFlushed(): void;
   abstract create(
     header: SessionHeader,
     options?: SessionPersistenceCreateOptions,

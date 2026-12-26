@@ -61,6 +61,11 @@ export interface WritePathDeps {
   truncateLive(id: SessionId, newLength: number): number | undefined;
   /** 截断之后把**写句柄**的已写水位对齐到 `newLength`（活会话才需要；库的 head 已经先复位了）。 */
   truncateWriter(id: SessionId, newLength: number): void;
+  /**
+   * 这个会话的落盘表示变了（上游 `session-persistence/flush` 的记账点）：创建、追加、截断、整段重写都在
+   * 事务提交之后记一笔。合窗与发射归持久化行（`notifyFlushed` / `drainFlushed`），写路径只管报。
+   */
+  notifyFlushed(id: SessionId): void;
 
   /**
    * 等一个会话的 open writer 把已接受的事件落盘（上游 `create` 的「wait for an open writer of the parent」）。
@@ -95,6 +100,7 @@ export function createWritePath(deps: WritePathDeps) {
       });
       deps.tracker.materialized(meta.id);
       deps.writeGuard.confirmHead(meta.id, -1);
+      deps.notifyFlushed(meta.id);
     },
 
     /**
@@ -180,6 +186,7 @@ export function createWritePath(deps: WritePathDeps) {
       // 统计是派生表、按事件行重算，与「整理数据」的重建同一口径。**不阻塞 fork**：它是派生数据，
       // 这里等它等于让一次派生多背一次全库聚合；统计页下次打开时它已在。
       void this.rebuildSessionStats(meta.id);
+      deps.notifyFlushed(meta.id);
     },
 
     async appendBatch(
@@ -232,6 +239,7 @@ export function createWritePath(deps: WritePathDeps) {
       deps.tracker.materialized(meta.id);
       // 会话级汇总**只由 rebuild 写**（口径 = 本会话视图，含继承前缀）：累加看不出前缀，
       // 与 rebuild 并存就会漂（见 `stats-rebuild.ts` 的文件头与 `.agents/designs/20261209-会话日志、派生与继承.md` 的「设计与边界」3）。
+      deps.notifyFlushed(meta.id);
       await this.rebuildSessionStats(meta.id);
       return true;
     },
@@ -301,6 +309,7 @@ export function createWritePath(deps: WritePathDeps) {
       // 写句柄是**第二份水位**：不复位它，截断之后写进来的事件会因为 `seq < cursor` 被整批丢掉，
       // 库里再也长不出那段（真机上就是「重发没反应 + 读历史 skipped seq」）。
       deps.truncateWriter(id, outcome.keptLength);
+      deps.notifyFlushed(id);
       outcome = { ...outcome, ...(lastTurn === undefined ? {} : { lastTurn }) };
       await this.rebuildSessionStats(id);
       return outcome;
@@ -337,6 +346,7 @@ export function createWritePath(deps: WritePathDeps) {
       });
       deps.writeGuard.confirmHead(id, Math.max(events.length - 1, -1));
       deps.tracker.materialized(id);
+      deps.notifyFlushed(id);
       await this.rebuildSessionStats(id);
       await this.refreshEventUsageFlags(removed);
     },
@@ -368,6 +378,7 @@ export function createWritePath(deps: WritePathDeps) {
         await tx.bumpRevision(id, maxEventTime(log.events));
       });
       // 重写换了事件行：被删掉的那批成了孤儿（引用标记要落回 0），本会话汇总按新事件重算。
+      deps.notifyFlushed(id);
       await this.rebuildSessionStats(id);
       await this.refreshEventUsageFlags(removed);
     },

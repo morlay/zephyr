@@ -22,6 +22,13 @@ export class WorkspaceSessionArchived extends EventEmitter<[], Promise<void> | v
   }
 }
 
+/** 上游 `workspace/session-deleted`（@mode waterfall）。 */
+export class WorkspaceSessionDeleted extends EventEmitter<[], Promise<void> | void> {
+  constructor() {
+    super("workspace/session-deleted");
+  }
+}
+
 /** 上游 `workspace/session-stop`（@mode waterfall）。 */
 export class WorkspaceSessionStop extends EventEmitter<[], Promise<void> | void> {
   constructor() {

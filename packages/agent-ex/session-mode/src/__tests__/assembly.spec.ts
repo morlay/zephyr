@@ -4,7 +4,7 @@ import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { assembleContextFor } from "@morlay/dsh-agent";
 import { renderPrompt } from "@morlay/dsh-agent";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { loopTestProviders } from "@morlay/dsh-agent-loop/testing";
 import { SystemPromptDefault } from "@morlay/dsh-agent";
 import { describe, expect, test } from "@morlay/session-mode/testing";
@@ -33,9 +33,10 @@ async function mount(config: { readonly suppress?: readonly string[] } = {}) {
     timeoutMs: 30_000,
   });
   onTestFinished(() => app.dispose());
-  const agent = await app
-    .get(AgentLoop)
-    .create(SessionId(`context-assembler-root-${String(Date.now())}`), {}, { cwd: "/tmp" });
+  const { agent } = await app.get(Agents).create({
+    sessionId: SessionId(`context-assembler-root-${String(Date.now())}`),
+    meta: { cwd: "/tmp" },
+  });
   // 上游 `tool:bash` 那一行在我们的装配里没装：直接挂一条同样的 section 当被降级的对象。
   app.get(SystemPromptDefault).section({ name: "tool:bash", order: 1000, text: "BASH_GUIDE" });
   return { app, agent };

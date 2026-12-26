@@ -2,6 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { ImageAttachmentRef, ImageRequestTarget } from "@deepseek-ai/dsh-attachment/types";
+import type { CuaProgramExtension } from "@deepseek-ai/dsh-cua/src/tool-registration.ts";
 import type { Agent } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -10,4 +11,5 @@ export abstract class CuaPrograms {
   abstract release(agent: Agent): Promise<void>;
   abstract releaseInputs(agent: Agent): Promise<void>;
   abstract screenshotRequestTarget(image: ImageAttachmentRef): ImageRequestTarget | undefined;
+  abstract registerExtension(extension: CuaProgramExtension): () => void;
 }

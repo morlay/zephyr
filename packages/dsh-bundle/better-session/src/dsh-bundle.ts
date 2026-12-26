@@ -88,6 +88,9 @@ export const rows = [
   { id: "session-persistence-sqlite", disabled: true },
   { id: "storage-json", disabled: true },
   { id: "session-query-sqlite", disabled: true },
+  // 上游 0.4.0-rc.1 的会话全文检索（`session-search-sqlite`）：同一个 `sessionSearch` 令牌由本 bundle 的
+  // `SessionSearchRdb` 接管（读同一个库），上游那一行必须关掉——两份实现同时在场会撞名。
+  { id: "session-search-sqlite", disabled: true },
   { id: "session-projection-cache", disabled: true },
   // 后端换成 rdb：`storage-json` 被 disable 之后，domain 的默认路由还指向 json 会 open 失败。
   { id: "storage-domain", config: { backend: "rdb" } },

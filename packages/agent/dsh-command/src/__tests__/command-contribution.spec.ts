@@ -8,9 +8,9 @@ import type { CommandInvocation } from "@deepseek-ai/dsh-commands";
 import type { CommandResult } from "@deepseek-ai/dsh-commands/types";
 import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import {
   Command,
   CommandCatalog,
@@ -54,7 +54,7 @@ async function commandApp(): Promise<App> {
       ...provideSessionProjection(),
 
       ...provideAgent(),
-      // 循环期：下面要 `AgentLoop.create` 建一个真 agent。
+      // 循环期：下面要 `agents.create` 建一个真 agent。
       ToolExecutorNative,
       AgentLoopDefault,
       CommandRegistryDefault,
@@ -65,12 +65,12 @@ async function commandApp(): Promise<App> {
     timeoutMs: 20_000,
   });
   // 目录与执行器都按 agent 作用域解析：建一个真的空闲 agent（`announce` 会进目录）。
-  await app.get(AgentLoop).create(
-    SESSION,
-    { provider: "deepseek-official", model: "deepseek-flash" },
-    // 第三个参数是会话首条 header 的 `cwd`：这组用例不碰文件系统，给系统临时目录即可。
-    { cwd: tmpdir() },
-  );
+  await app.get(Agents).create({
+    sessionId: SESSION,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    // `meta.cwd` 是会话首条 header 的 `cwd`：这组用例不碰文件系统，给系统临时目录即可。
+    meta: { cwd: tmpdir() },
+  });
   return app;
 }
 

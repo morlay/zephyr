@@ -38,7 +38,7 @@ export class CuaAccessEndpoint {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: [] })
-  ptcConfiguration(): Promise<{ persistent: boolean; writable: boolean }> {
+  ptcConfiguration(): Promise<{ persistent: boolean }> {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: ["permission", "locale"] })

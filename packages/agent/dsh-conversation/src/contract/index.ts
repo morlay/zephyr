@@ -2,7 +2,7 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./chat-file-mentions.contract.client.ts";
-export * as ClientUiConversationEvents from "./client-ui-conversation.events.ts";
+export * as ClientInputTriggerEvents from "./client-input-trigger.events.ts";
 export * as ClientUiWorkspaceEvents from "./client-ui-workspace.events.ts";
 export * from "./conversation.contract.client.ts";
 export * from "./document-previews.contract.client.ts";
@@ -16,6 +16,7 @@ export * from "./session-status.contract.ts";
 export * from "./session-title.contract.ts";
 export * from "./sidechat.contract.ts";
 export * from "./ui-conversation.contract.client.ts";
+export * from "./ui-session-session-status.contract.client.ts";
 export * from "./ui-session.contract.client.ts";
 export * from "./ui-workspace.contract.client.ts";
 export * from "./user-question-panels.contract.client.ts";

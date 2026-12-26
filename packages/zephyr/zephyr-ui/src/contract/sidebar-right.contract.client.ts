@@ -28,6 +28,7 @@ export abstract class SidebarRightClient {
   abstract readonly mounted: ObservableSnapshot<SessionId | undefined>;
   abstract registerCloseHandler(kind: string, handler: SidebarRightCloseHandler): () => void;
   abstract readonly tabDomain: TabDomain;
+  abstract retain(sessionId: SessionId, signal: AbortSignal): Promise<() => void>;
   abstract menuTabs(
     sessionId: SessionId,
     paneId: PaneId,
@@ -54,7 +55,10 @@ export abstract class SidebarRightClient {
     sessionId: SessionId,
     kind: K,
     options?: SidebarRightOpenTabOptions<K>,
-  ): void;
+  ): TabId | undefined;
+  abstract selectIn(sessionId: SessionId, tabId: TabId): void;
+  abstract dockIn(sessionId: SessionId, tabId: TabId, expanded: boolean): void;
+  abstract isShowingIn(sessionId: SessionId, tabId: TabId): boolean;
   abstract closeIn(sessionId: SessionId, tabId: TabId): void;
   abstract flashOf(sessionId: SessionId): ObservableSnapshot<SidebarRightFlash | undefined>;
   abstract close(tabId: TabId): void;
@@ -65,7 +69,12 @@ export abstract class SidebarRightClient {
   abstract isFullscreen(): boolean;
   abstract enterFullscreen(): void;
   abstract exitFullscreen(): void;
-  abstract focus(tabId: TabId): void;
+  abstract focus(
+    tabId: TabId,
+    options?: {
+      readonly reveal?: boolean;
+    },
+  ): void;
   abstract focusedTarget(element?: Element | null): SidebarRightTarget | undefined;
   abstract commandTarget(element?: Element | null): SidebarRightTarget | undefined;
   abstract openTabFromTarget(kind: string, target: SidebarRightTarget): void;

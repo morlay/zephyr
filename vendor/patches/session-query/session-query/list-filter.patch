@@ -3,64 +3,16 @@
 # （`unarchived` / `only` / `all`，缺省 `all`）。`SessionRecord` 加可选 `archived?`（后端报告的归档标记，缺省视为未归档）。
 # 原版实现（`SessionCorpus.listSessions`）按 filter 内存过滤；带存储的实现在 `session-rdb` 侧重叠（下推到 SQL）。
 # 销账条件：上游自己给 `listSessions` 加过滤参数时删。
-diff --git a/packages/session-query/session-query/src/types.ts b/packages/session-query/session-query/src/types.ts
---- a/packages/session-query/session-query/src/types.ts
-+++ b/packages/session-query/session-query/src/types.ts
-@@ -37,6 +37,16 @@
- 
- /** Whether an event is current model context, replaced context, or raw-log-only. */
- export type SessionEventSurface = 'current' | 'shadowed' | 'log-only'
-+
-+/**
-+ * 本地 patch（list-filter）：`listSessions` 的可选过滤参数（缺省全量，签名向后兼容）。
-+ * · `topLevel`：只要顶层会话（排除 `origin === 'subagent'` 的子会话）。
-+ * · `archived`：归档口径——`unarchived` 排除归档、`only` 只要归档、`all` 全留（缺省 `all`）。
-+ */
-+export interface SessionListFilter {
-+  readonly topLevel?: boolean
-+  readonly archived?: 'unarchived' | 'only' | 'all'
-+}
- 
- /** Lightweight identity and source availability for one logical session. */
- export interface SessionRecord {
-@@ -48,6 +58,8 @@
-   persisted: boolean
-   /** Current for live Sessions; otherwise the persistence format status when reported. */
-   formatStatus?: 'current' | 'migration-required'
-+  /** 本地 patch（list-filter）：后端报告的归档标记；缺省视为未归档。 */
-+  archived?: boolean
- }
- 
- /** One atomic live-preferred observation of a session's current model surface. */
-diff --git a/packages/session-query/session-query/src/index.ts b/packages/session-query/session-query/src/index.ts
---- a/packages/session-query/session-query/src/index.ts
-+++ b/packages/session-query/session-query/src/index.ts
-@@ -34,6 +34,7 @@
-   SessionSearchExecContext,
-   SessionSearchHit,
-   SessionSearchPage,
-+  SessionListFilter,
-   SessionListMetadata,
-   SessionSearchRequest,
-   SessionSurfaceSnapshot,
-@@ -188,10 +189,11 @@
-   /**
-    * List the complete logical corpus using live-preferred records.
-    * @param signal - optional cancellation for persistence listing.
-+   * @param filter - optional list filter（本地 patch：list-filter；缺省全量）。
-    * @returns deterministic newest-first cloned session records.
-    */
--  listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
--    return this._corpus.listSessions(signal)
-+  listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
-+    return this._corpus.listSessions(signal, filter)
-   }
- 
-   /**
+# 本次重放（alpha.1 → rc.1）：上游提交 26adcab06b 给 `SessionCorpus.listSessions` 加了第二参数
+# `ids?: ReadonlySet<SessionId>`（点查范围，供 `search` 的 id filter 用），与原签名行冲突。重放保留上游的 `ids`
+# 为第二参数、把 `filter` 放到第三参数；公共 API `SessionQueryEngine.listSessions(signal?, filter?)` 不变，
+# 内部透传 `this._corpus.listSessions(signal, undefined, filter)`，与 api/session-controller/list-filter.patch 的调用一致。
+# 过滤语义不变（`applyListFilter` 仍在内存侧按 `topLevel` / `archived` 过滤；`ids` 只决定读取范围）。
 diff --git a/packages/session-query/session-query/src/corpus.ts b/packages/session-query/session-query/src/corpus.ts
+index 79208c4272..5191575d84 100644
 --- a/packages/session-query/session-query/src/corpus.ts
 +++ b/packages/session-query/session-query/src/corpus.ts
-@@ -4,7 +4,7 @@
+@@ -4,7 +4,7 @@ import type { Context, Fiber } from '@deepseek-ai/cordis'
  import type { Session, SessionEvent, SessionHeader, SessionId , SessionLogOffset } from '@deepseek-ai/dsh-session'
  import type SessionPersistence from '@deepseek-ai/dsh-session-persistence'
  import type { SessionPersistenceSnapshot } from '@deepseek-ai/dsh-session-persistence'
@@ -69,16 +21,19 @@ diff --git a/packages/session-query/session-query/src/corpus.ts b/packages/sessi
  import { SessionQueryError } from './config.ts'
  import { readColdSessionLog, type ColdSessionLog } from './cold-read.ts'
  import { assertSessionHeadersCompatible } from './sources.ts'
-@@ -59,7 +59,7 @@
+@@ -58,9 +58,10 @@ export class SessionCorpus {
+    * List the requested sessions, or the complete logical corpus, with live precedence and cloned headers.
     * @param signal - optional cancellation for persistence listing.
+    * @param ids - exact session identities to inspect without listing unrelated sessions.
++   * @param filter - optional list filter（本地 patch：list-filter；缺省全量）。
     * @returns records in deterministic newest-first order.
     */
--  async listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
-+  async listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
+-  async listSessions(signal?: AbortSignal, ids?: ReadonlySet<SessionId>): Promise<SessionRecord[]> {
++  async listSessions(signal?: AbortSignal, ids?: ReadonlySet<SessionId>, filter?: SessionListFilter): Promise<SessionRecord[]> {
      signal?.throwIfAborted()
      const persistence = this._persistence
-     const persisted = persistence === undefined ? [] : await listPersisted(persistence, signal)
-@@ -83,7 +83,7 @@
+     const persisted = persistence === undefined ? [] : await listPersisted(persistence, signal, ids)
+@@ -86,7 +87,7 @@ export class SessionCorpus {
          formatStatus: 'current',
        })
      }
@@ -87,7 +42,7 @@ diff --git a/packages/session-query/session-query/src/corpus.ts b/packages/sessi
    }
  
    /**
-@@ -310,6 +310,21 @@
+@@ -326,6 +327,21 @@ function snapshotLive(session: Session): LogicalSession {
    }
  }
  
@@ -109,3 +64,59 @@ diff --git a/packages/session-query/session-query/src/corpus.ts b/packages/sessi
  function compareSessions(a: SessionRecord, b: SessionRecord): number {
    return b.header.createdAt - a.header.createdAt || a.header.id.localeCompare(b.header.id)
  }
+diff --git a/packages/session-query/session-query/src/index.ts b/packages/session-query/session-query/src/index.ts
+index 3334011681..b228959fa6 100644
+--- a/packages/session-query/session-query/src/index.ts
++++ b/packages/session-query/session-query/src/index.ts
+@@ -34,6 +34,7 @@ import type {
+   SessionSearchExecContext,
+   SessionSearchHit,
+   SessionSearchPage,
++  SessionListFilter,
+   SessionListMetadata,
+   SessionSearchRequest,
+   SessionSurfaceSnapshot,
+@@ -188,10 +189,11 @@ export abstract class SessionQueryEngine extends Service {
+   /**
+    * List the complete logical corpus using live-preferred records.
+    * @param signal - optional cancellation for persistence listing.
++   * @param filter - optional list filter（本地 patch：list-filter；缺省全量）。
+    * @returns deterministic newest-first cloned session records.
+    */
+-  listSessions(signal?: AbortSignal): Promise<SessionRecord[]> {
+-    return this._corpus.listSessions(signal)
++  listSessions(signal?: AbortSignal, filter?: SessionListFilter): Promise<SessionRecord[]> {
++    return this._corpus.listSessions(signal, undefined, filter)
+   }
+ 
+   /**
+diff --git a/packages/session-query/session-query/src/types.ts b/packages/session-query/session-query/src/types.ts
+index 8be1b4bfc6..eb5d352be8 100644
+--- a/packages/session-query/session-query/src/types.ts
++++ b/packages/session-query/session-query/src/types.ts
+@@ -38,6 +38,16 @@ export interface SessionListMetadata {
+ /** Whether an event is current model context, replaced context, or raw-log-only. */
+ export type SessionEventSurface = 'current' | 'shadowed' | 'log-only'
+ 
++/**
++ * 本地 patch（list-filter）：`listSessions` 的可选过滤参数（缺省全量，签名向后兼容）。
++ * · `topLevel`：只要顶层会话（排除 `origin === 'subagent'` 的子会话）。
++ * · `archived`：归档口径——`unarchived` 排除归档、`only` 只要归档、`all` 全留（缺省 `all`）。
++ */
++export interface SessionListFilter {
++  readonly topLevel?: boolean
++  readonly archived?: 'unarchived' | 'only' | 'all'
++}
++
+ /** Lightweight identity and source availability for one logical session. */
+ export interface SessionRecord {
+   /** Cloned session header selected from the live-preferred corpus. */
+@@ -48,6 +58,8 @@ export interface SessionRecord {
+   persisted: boolean
+   /** Current for live Sessions; otherwise the persistence format status when reported. */
+   formatStatus?: 'current' | 'migration-required'
++  /** 本地 patch（list-filter）：后端报告的归档标记；缺省视为未归档。 */
++  archived?: boolean
+ }
+ 
+ /** One atomic live-preferred observation of a session's current model surface. */

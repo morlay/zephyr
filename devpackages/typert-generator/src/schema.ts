@@ -307,12 +307,15 @@ export function zodOf(node: Node | undefined, context: EmitContext): string {
       // 而声明树按文件摊开、看不到合并结果。上游由类型检查器求值，这条 AST 路线求不了，兜底 `unknown`
       // （宽松，不拒合法值）。
       if (kindOf(object) === "TSMappedType") return "z.unknown() /* TODO 映射类型索引访问 */";
+      // 被索引对象是 TS 内置工具类型时（`Extract<A, { type: 'done' }>['progress']`）先求值成类型节点：
+      // `Extract` / `NonNullable` 不在声明索引里，不落成节点就取不到它的成员。
+      const indexed = toolTypeNodeOf(object, context) ?? object;
       const name =
-        kindOf(object) === "TSTypeReference" ? nameOf(fieldNode(object, "typeName")) : undefined;
+        kindOf(indexed) === "TSTypeReference" ? nameOf(fieldNode(indexed, "typeName")) : undefined;
       const declared = name === undefined ? undefined : context.index.get(name);
       // 索引访问的类型名同样要进产物的 import（`AccountDetails['balance']` 这类签名会原样带着它）。
       if (name !== undefined) context.referenced.add(name);
-      const members = membersOf(declared, context);
+      const members = membersOfNode(indexed, context) ?? membersOf(declared, context);
       // 索引访问也能自引用（`T = T['k']`），所以和引用一样过一遍展开栈。
       const keyed =
         kindOf(key) === "TSTypeOperator"
@@ -530,6 +533,8 @@ const BUILTIN: Record<string, (args: Node[], context: EmitContext) => string> = 
   Omit: (args, context) => subsetObject(args[0], args[1], context, false),
   Pick: (args, context) => subsetObject(args[0], args[1], context, true),
   Exclude: (args, context) => excludeLiteralUnion(args[0], args[1], context),
+  Extract: (args, context) => extractOf(args[0], args[1], context),
+  NonNullable: (args, context) => nonNullableOf(args[0], context),
 };
 
 /** 字面量联合的成员（顺着命名类型别名展开）：字面量源码与比较用的值文本。 */
@@ -580,6 +585,108 @@ function excludeLiteralUnion(
 }
 
 /** 对对象类型的每个字段施加修饰符（`Partial<T>` / `Readonly<T>` / `Required<T>`）。 */
+/** `Extract<T, U>`：保留 T 里符合 U 的联合成员。U 有字面量字段时按字段值判（判别联合的 `{ type: 'done' }`）；
+ *  判不了就原样展开 T（不拒合法值）。 */
+function extractOf(base: Node | undefined, criterion: Node | undefined, context: EmitContext): string {
+  const matched = extractedMembers(base, criterion, context);
+  if (matched === undefined || matched.length === 0) return zodOf(base, context);
+  const only = matched.length === 1 ? matched[0] : undefined;
+  if (only !== undefined) return zodOf(only, context);
+  return zodOf({ type: "TSUnionType", types: matched }, context);
+}
+
+/** `Extract<T, U>` 的匹配成员；判不了返回 undefined。 */
+function extractedMembers(
+  base: Node | undefined,
+  criterion: Node | undefined,
+  context: EmitContext,
+): Node[] | undefined {
+  const members = unionMembersOf(base, context);
+  const wanted = membersOfNode(criterion, context);
+  if (members === undefined || wanted === undefined || wanted.length === 0) return undefined;
+  const matched = members.filter((member) => matchesCriterion(member, wanted, context));
+  return matched.length === 0 ? undefined : matched;
+}
+
+/** TS 内置工具类型落成类型节点（索引访问的被索引对象用得上）；判不了返回 undefined。 */
+function toolTypeNodeOf(node: Node, context: EmitContext): Node | undefined {
+  if (kindOf(node) !== "TSTypeReference") return undefined;
+  const name = nameOf(fieldNode(node, "typeName"));
+  const args = typeArgumentsOf(node);
+  if (name === "Extract") {
+    const picked = extractedMembers(args[0], args[1], context);
+    if (picked === undefined) return undefined;
+    const only = picked.length === 1 ? picked[0] : undefined;
+    return only ?? { type: "TSUnionType", types: picked };
+  }
+  if (name === "NonNullable") {
+    const members = unionMembersOf(args[0], context);
+    if (members === undefined) return undefined;
+    const kept = members.filter(
+      (member) => kindOf(member) !== "TSNullKeyword" && kindOf(member) !== "TSUndefinedKeyword",
+    );
+    if (kept.length === 0) return undefined;
+    const only = kept.length === 1 ? kept[0] : undefined;
+    return only ?? { type: "TSUnionType", types: kept };
+  }
+  return undefined;
+}
+
+/** 联合的成员表；别名先展开，非联合就是自己一个成员。 */
+function unionMembersOf(node: Node | undefined, context: EmitContext): Node[] | undefined {
+  if (node === undefined) return undefined;
+  const resolved = aliasTargetOf(node, context);
+  return kindOf(resolved) === "TSUnionType" ? fieldNodes(resolved, "types") : [resolved];
+}
+
+/** 成员是否符合判据对象：判据里每个可解析成字面量的字段，成员的同名字段都得有那个值。 */
+function matchesCriterion(member: Node, wanted: readonly MemberRef[], context: EmitContext): boolean {
+  const fields = membersOfNode(member, context);
+  if (fields === undefined) return false;
+  return wanted.every((entry) => {
+    const key = nameOf(fieldNode(entry.node, "key"));
+    if (key === undefined) return true;
+    const field = fields.find((candidate) => nameOf(fieldNode(candidate.node, "key")) === key);
+    if (field === undefined) return false;
+    const expected = literalMembersOf(fieldNode(entry.node, "typeAnnotation", "typeAnnotation"), context);
+    if (expected === undefined) return true;
+    const actual = literalMembersOf(fieldNode(field.node, "typeAnnotation", "typeAnnotation"), context);
+    if (actual === undefined) return true;
+    const values = new Set(actual.map((literal) => literal.value));
+    return expected.every((literal) => values.has(literal.value));
+  });
+}
+
+/** `NonNullable<T>`：去掉 `null` / `undefined` 分支（wire 面不接受它们）；其余形态原样展开。 */
+function nonNullableOf(node: Node | undefined, context: EmitContext): string {
+  if (node === undefined) return "z.unknown()";
+  const resolved = aliasTargetOf(node, context);
+  const members = kindOf(resolved) === "TSUnionType" ? fieldNodes(resolved, "types") : [resolved];
+  const kept = members.filter(
+    (member) => kindOf(member) !== "TSNullKeyword" && kindOf(member) !== "TSUndefinedKeyword",
+  );
+  if (kept.length === 0) return "z.never()";
+  const only = kept.length === 1 ? kept[0] : undefined;
+  if (only !== undefined) return zodOf(only, context);
+  return zodOf({ type: "TSUnionType", types: kept }, context);
+}
+
+/** 引用指向的类型别名时取它的 `typeAnnotation`；其余原样返回。 */
+function aliasTargetOf(node: Node, context: EmitContext): Node {
+  let current = node;
+  // 别名链（`A = B`、`B = 'x' | 'y'`）展开到底，环就停在原地（最多 8 层）。
+  for (let depth = 0; depth < 8; depth += 1) {
+    if (kindOf(current) !== "TSTypeReference") return current;
+    const name = nameOf(fieldNode(current, "typeName"));
+    const declared = name === undefined ? undefined : (viaAlias(name, context) ?? context.index.get(name));
+    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration") return current;
+    const target = fieldNode(declared.node, "typeAnnotation");
+    if (target === undefined || target === current) return current;
+    current = target;
+  }
+  return current;
+}
+
 function mappedObject(
   node: Node | undefined,
   context: EmitContext,

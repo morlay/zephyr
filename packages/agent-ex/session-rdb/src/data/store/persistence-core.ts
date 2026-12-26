@@ -8,7 +8,10 @@ import {
   SessionLogOffset,
 } from "@morlay/dsh-session/contract";
 import type { SessionEvent, SessionHeader, SessionId } from "@morlay/dsh-session/contract";
-import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
+import {
+  SessionPersistence,
+  SessionPersistenceEvents,
+} from "@morlay/dsh-session-persistence/contract";
 import { SessionPersistenceRevision } from "@morlay/dsh-session-persistence";
 import type {
   SessionAccess,
@@ -77,11 +80,30 @@ export type RdbConfig =
 export const DEFAULT_CONFIG: RdbConfig = { type: "sqlite" };
 
 const { SessionCreated, SessionEvent, SessionFlush, SessionDisposed } = SessionEvents;
+const { SessionPersistenceFlush } = SessionPersistenceEvents;
+
+/** `session-persistence/flush` 的合并窗（200 ms = 最多 5 Hz，与上游同名常量同值）。 */
+const SESSION_PERSISTENCE_FLUSH_INTERVAL_MS = 200;
 
 // 删除预留的两个词汇（`capabilities` 的返回值与 `reserveDeletion` 的兑现值）：契约面还没有它们的转出，
 // 从契约方法签名派生，不另引一份上游类型（与 `agent-loop` 的 `AgentSetup` 同一手）。
 type PersistenceCapabilities = ReturnType<SessionPersistence["capabilities"]>;
 type DeletionReservation = Awaited<ReturnType<SessionPersistence["reserveDeletion"]>>;
+
+/** 逻辑 store 身份的品牌类型（上游 `SessionPersistenceId`）；载体只有非空字符串。 */
+type PersistenceId = NonNullable<SessionPersistence["persistenceId"]>;
+
+/**
+ * 判据：一串字符能不能当逻辑 store 的身份。
+ *
+ * 上游的品牌只活在类型层（`Branded<'SessionPersistenceId'>` 的载体会被 `JSON.stringify` 造出来），
+ * 所以可判的只有载体本身：非空字符串（与 `SessionId` 那一族同一个口径）。
+ * @param value - 任意值。
+ * @returns 是不是一个 store 身份。
+ */
+function isPersistenceId(value: unknown): value is PersistenceId {
+  return typeof value === "string" && value !== "";
+}
 
 /** 会话落盘的数据面核心（装配 + 契约转发）。 */
 export abstract class RdbPersistenceCore extends SessionPersistence {
@@ -90,6 +112,66 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
   }
 
   readonly identity: symbol = Symbol("sessionPersistence");
+
+  // —— 落盘通知（上游 `session-persistence/flush`）与 store 身份（上游 `persistenceId`）——
+  //
+  // 这两块在上游住在 `SessionPersistence` 基类里（`persistenceId` 由构造参数算，`drainFlushed` 排空合并窗），
+  // 本仓的契约抽象类把它们投影成 `abstract`；作为同一令牌的第二个实现，这里照基类那份语义补一份：
+  //   - `persistenceId` = 逻辑 store 的稳定身份（本仓的 `storeIdentity`：跨实例 / 进程重启稳定，
+  //     `rowRevision` 的串已经以它开头）；后端还没打开（不知道库是谁）时是 `undefined`，与上游
+  //     「backend 没给 store 就没有 persistenceId」同一形状；
+  //   - `notifyFlushed(id)` 记账并开一个 200 ms 的合并窗，`drainFlushed()` 把窗里那一批立即发出去
+  //     （上游 `SESSION_PERSISTENCE_FLUSH_INTERVAL_MS` = 200，即最多 5 Hz）。
+  //
+  // 上游还多一条「没有任何监听者时不记账、不开窗」的省电分支：本仓的事件面（`EventEmitter`）没有查
+  // 监听者的出口，这里省掉它——退路只是无接收方时多一个 200 ms 的 unref 定时器，行为不变。
+  readonly flushed$ = new SessionPersistenceFlush();
+
+  // 这两个字段**不叫** `flushedIds` / `flushTimer`：上游基类用那两个私有名字，而本仓的持久化类与上游
+  // 类型会在消费方（测试）的 `Context` 上交叉成 `SessionPersistence & SessionPersistenceRdb`——两个类
+  // 各有同名私有成员时那个交叉会被 TS 归约成 `never`。改名避开，语义不变。
+
+  /** 合并窗里待发的会话 id（`drainFlushed` 排空）。 */
+  private readonly flushPending = new Set<SessionId>();
+
+  /** 合并窗的定时器（开窗后 200 ms 自动排空）。 */
+  private flushWindowTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** 逻辑 store 的稳定身份；后端还没打开时 `undefined`（见字段区说明）。 */
+  get persistenceId(): SessionPersistence["persistenceId"] {
+    const identity = this.storeIdentity;
+    return isPersistenceId(identity) ? identity : undefined;
+  }
+
+  /**
+   * 记一次「这个会话的落盘表示变了」，并入当前合并窗（窗满了由 `drainFlushed` 亲自发）。
+   * @param sessionId - 落盘变了的会话。
+   */
+  protected notifyFlushed(sessionId: SessionId): void {
+    this.flushPending.add(sessionId);
+    if (this.flushWindowTimer !== undefined) return;
+    const timer = setTimeout(() => {
+      this.flushWindowTimer = undefined;
+      this.drainFlushed();
+    }, SESSION_PERSISTENCE_FLUSH_INTERVAL_MS);
+    timer.unref();
+    this.flushWindowTimer = timer;
+  }
+
+  /**
+   * 立即发出合并窗里那一批 `session-persistence/flush` 并清掉定时器（没有待发就什么都不做）。
+   * 派生索引信任自己的视图之前调它；服务卸载时也排空一次（同上游基类的 teardown effect）。
+   */
+  drainFlushed(): void {
+    if (this.flushWindowTimer !== undefined) {
+      clearTimeout(this.flushWindowTimer);
+      this.flushWindowTimer = undefined;
+    }
+    if (this.flushPending.size === 0) return;
+    const batch = [...this.flushPending];
+    this.flushPending.clear();
+    this.flushed$.emit(batch);
+  }
 
   // `protected`：门面要拿数据根算附件目录（附件回收只删 `<数据根>/attachments/v1` 下的文件）。
   protected readonly appEnv = inject(AppEnv);
@@ -208,6 +290,8 @@ export abstract class RdbPersistenceCore extends SessionPersistence {
       settleWriter: (id) => this.settleWriterOf(id),
       // 活会话的 log 与派生水位一起收口（截断之后内存里的那段必须跟着短，否则读出来还是旧长度）。
       truncateLive: (id, newLength) => this.truncateLiveLogOf(id, newLength),
+      // 落盘表示变了的通知（上游 `session-persistence/flush`）：写路径的每个提交点都记一笔。
+      notifyFlushed: (id) => this.notifyFlushed(id),
       truncateWriter: (id, newLength) => this.truncateWriterOf(id, newLength),
       readLog: async (id) => {
         const log = await this.readLog(id, {});

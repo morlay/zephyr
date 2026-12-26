@@ -182,7 +182,8 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 契约再叫 `DeepSeekAuth` 会让同一屏里两个同名指代（上游类型 / 本仓令牌）。**别在 R1 时改回去。**
   },
   // @morlay/dsh-command —— 2 个上游包
-  { upstream: "@deepseek-ai/dsh-client-ui-commands", owner: "@morlay/dsh-command" },
+  // 0.4.0-rc.1：客户端命令的服务面从 `dsh-client-ui-commands` 抽到 `dsh-client-commands`（旧包只剩 UI 行，没有服务面）。
+  { upstream: "@deepseek-ai/dsh-client-commands", owner: "@morlay/dsh-command" },
   {
     upstream: "@deepseek-ai/dsh-commands",
     owner: "@morlay/dsh-command",
@@ -207,7 +208,8 @@ export const DOMAINS: readonly DomainEntry[] = [
   { upstream: "@deepseek-ai/dsh-client-ui-chat", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-conversation", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-file-actions", owner: "@morlay/dsh-conversation" },
-  { upstream: "@deepseek-ai/dsh-client-ui-input-trigger", owner: "@morlay/dsh-conversation" },
+  // 0.4.0-rc.1：输入触发的服务面从 `dsh-client-ui-input-trigger` 抽到 `dsh-client-input-trigger`（旧包只剩 UI 行）。
+  { upstream: "@deepseek-ai/dsh-client-input-trigger", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-model-selection", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session", owner: "@morlay/dsh-conversation" },
   { upstream: "@deepseek-ai/dsh-client-ui-session-status", owner: "@morlay/dsh-conversation" },
@@ -296,6 +298,8 @@ export const DOMAINS: readonly DomainEntry[] = [
     // 子路径：18 条在 `/types`；`SessionObservation` / `SessionObservationOptions` 在 `src/observation.ts`。
   },
   { upstream: "@deepseek-ai/dsh-session-query-sqlite", owner: "@morlay/dsh-session" },
+  // 0.4.0-rc.1 新增：会话全文检索服务面（`ctx.sessionSearch`，流式命中 + 高亮 span）。
+  { upstream: "@deepseek-ai/dsh-session-search", owner: "@morlay/dsh-session" },
   // `sessionData` 是上游 0.2.3 新拆出来的一格（`AgentLoopService` 的 `static inject` 里就有它）：
   // 会话数据面的创建/打开入口，由 `session-data-persisted` 那个插件提供。
   { upstream: "@deepseek-ai/dsh-session-data", owner: "@morlay/dsh-session" },

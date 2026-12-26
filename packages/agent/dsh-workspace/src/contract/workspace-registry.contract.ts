@@ -24,6 +24,7 @@ export abstract class WorkspaceRegistry {
   abstract readonly pinnedSessionIds: readonly SessionId[];
   abstract pinSession(sessionId: SessionId): Promise<void>;
   abstract unpinSession(sessionId: SessionId): Promise<void>;
+  abstract deleteSession(sessionId: SessionId): Promise<readonly SessionId[]>;
   abstract resolveByPath(path: string): Promise<Workspace | undefined>;
   abstract findByMainDirectory(path: string): Promise<readonly Workspace[]>;
   abstract resolveBySession(sessionId: SessionId): Workspace | undefined;

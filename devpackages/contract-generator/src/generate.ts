@@ -2619,6 +2619,16 @@ async function eventTypeOriginsOf(
     const upstreamPackage = /^(@[^/]+\/[^/]+)/u.exec(origin.specifier)?.[1] ?? origin.specifier;
     const owner = ownerOfUpstream.get(upstreamPackage);
     if (owner === undefined || owner === ownerPackage) continue;
+    // **G10：承载者出口只在「本包引得到它」时才有意义**（与 `signatureSpecifiersOf` 同一条判据）：
+    // 本包没声明依赖 owner 就直连上游。框架层（`@morlay/zephyr*`）不引上层包这条红线也落在同一格里——
+    // 实测 `@morlay/zephyr-ui` 的 `sidebar-right/drop-outside` 载荷里的 `SessionId` 被写成了
+    // `@morlay/dsh-session/contract`，`just audit` 的层方向与「用了但没声明」同时红。
+    if (
+      ownerPackage === undefined ||
+      !(await dependsOnPackage(repoRootOf(upstreamRoot), ownerPackage, owner))
+    ) {
+      continue;
+    }
     // **承载者出口里真有这个名字才换过去**（与 `signatureSpecifiersOf` 同一条判据）：
     // 承载者的契约面只投影服务面、不转出上游类型，没转出的名字写 `…/contract` 就是 TS2305/TS2724。
     // 实测 `UserMessage`：定义在 `dsh-llm`，`dsh-session` 只是重转出它，`@morlay/dsh-session/contract`

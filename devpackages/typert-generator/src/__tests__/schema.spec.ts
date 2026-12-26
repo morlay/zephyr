@@ -94,6 +94,20 @@ describe("ts 2 schema", () => {
     );
   });
 
+  // 上游 0.4.0-rc.1 的 `SessionSearchStreamFrame` 用上了这两个：`Pick<NonNullable<Extract<Frame, { type: 'done' }>['progress']>, 'state'>`。
+  test("工具类型：NonNullable / Extract 收窄联合，工具类型也能当被索引对象", async () => {
+    const index = await indexOf(
+      [
+        "export type Maybe = string | null | undefined;",
+        "export type Frame = { readonly type: 'matches'; readonly items: readonly string[] } | { readonly type: 'done'; readonly progress?: { readonly state: string } };",
+      ].join("\n"),
+    );
+    expect(zod("NonNullable<Maybe>", index)).toBe("z.string()");
+    expect(zod("Extract<Frame, { type: 'done' }>['progress']", index)).toBe(
+      "z.object({\n  'state': z.string().readonly(),\n}).optional().readonly()",
+    );
+  });
+
   test("自定义类型就地展开（interface / type / enum）", async () => {
     const index = await indexOf(
       [

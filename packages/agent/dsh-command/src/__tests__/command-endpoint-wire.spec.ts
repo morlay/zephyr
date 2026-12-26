@@ -13,9 +13,9 @@ import type { CommandInvocation } from "@deepseek-ai/dsh-commands";
 import type { CommandResult } from "@deepseek-ai/dsh-commands/types";
 import { tmpdir } from "node:os";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { bootstrapApplication, type App } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
@@ -73,10 +73,12 @@ async function commandApp(): Promise<App> {
     ],
     timeoutMs: 20_000,
   });
-  await app
-    .get(AgentLoop)
-    // 第三个参数是会话首条 header 的 `cwd`：这条用例只走 wire，不碰文件系统。
-    .create(SESSION, { provider: "deepseek-official", model: "deepseek-flash" }, { cwd: tmpdir() });
+  await app.get(Agents).create({
+    sessionId: SESSION,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    // `meta.cwd` 是会话首条 header 的 `cwd`：这条用例只走 wire，不碰文件系统。
+    meta: { cwd: tmpdir() },
+  });
   return app;
 }
 

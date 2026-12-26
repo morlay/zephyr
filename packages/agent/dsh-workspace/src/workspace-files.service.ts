@@ -21,19 +21,19 @@ import { WorkspaceFiles } from "@morlay/dsh-workspace/contract";
 /** 上游 `WorkspaceFiles` 里本仓要转发的成员（形状直接取上游，签名不另抄）。 */
 export type WorkspaceFilesFace = Pick<
   WorkspaceFilesPlugin,
-  "read" | "readBytes" | "stat" | "list" | "changes"
+  "scopeOf" | "read" | "readBytes" | "stat" | "list" | "changes"
 >;
 
 /**
  * `kFace` 在上游适配面里的类型是 `unknown`：按**运行时**校验收窄（同 `directory-picker`）。
  * @param value - 适配行挂载后拿到的上游实例。
- * @returns 五个方法齐备时是真。
+ * @returns `scopeOf` 与六个文件方法齐备时是真。
  */
 export function isWorkspaceFilesFace(value: unknown): value is WorkspaceFilesFace {
   return (
     value !== null &&
     typeof value === "object" &&
-    ["read", "readBytes", "stat", "list", "search", "changes"].every(
+    ["scopeOf", "read", "readBytes", "stat", "list", "search", "changes"].every(
       (name) => name in value && typeof Reflect.get(value, name) === "function",
     )
   );

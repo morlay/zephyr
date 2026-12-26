@@ -7,6 +7,7 @@
 // 默认实现（同进程端口）：会话落盘 / storage KV 后端接管 / 派生状态失效 / 查询。
 export { SessionPersistenceRdb, type RdbConfig } from "./admin/store.ts";
 export { SessionQueryRdb } from "./admin/query.ts";
+export { SessionSearchRdb } from "./admin/search.ts";
 export { SessionDerivedStateRdb } from "./data/store/derived-state.ts";
 export { SessionProjectionCacheRdb } from "./storage/projection-cache.service.ts";
 

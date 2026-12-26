@@ -10,7 +10,6 @@ import { Agents, Llm, Subagents, ToolRegistrations, Tools } from "@morlay/dsh-ag
 import { LlmAdapter, ToolCallId } from "@morlay/dsh-agent/server";
 import { FakeLlmAdapter } from "@morlay/dsh-agent/testing";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { SessionProjections } from "@morlay/dsh-session/contract";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import {
@@ -181,10 +180,9 @@ describe("teammate（Agent Teams）端到端", () => {
     async ({ appEnv }) => {
       const { app, teams } = await boot(appEnv);
       try {
-        const loop = app.get(AgentLoop);
-        const lead = await loop.create(SessionId("team-projection"), {
-          provider: "mock",
-          model: "mock",
+        const { agent: lead } = await app.get(Agents).create({
+          sessionId: SessionId("team-projection"),
+          agentOptions: { provider: "mock", model: "mock" },
         });
         // 投影挂在 `snapshot(session).values` 里（与 `session-stats.spec` 同一口径）；浏览器
         // `useProjection('agentTeam')` 读的就是这一份 view。
@@ -212,10 +210,9 @@ describe("teammate（Agent Teams）端到端", () => {
     async ({ appEnv }) => {
       const { app } = await boot(appEnv, undefined, { defaultEnabled: true });
       try {
-        const loop = app.get(AgentLoop);
-        const lead = await loop.create(SessionId("team-default-on"), {
-          provider: "mock",
-          model: "mock",
+        const { agent: lead } = await app.get(Agents).create({
+          sessionId: SessionId("team-default-on"),
+          agentOptions: { provider: "mock", model: "mock" },
         });
         const values = app.get(SessionProjections).snapshot(lead.session).values;
         expect(values["agentTeam"]?.enabled, "默认开：新会话自动写 team/mode").toBe(true);
@@ -238,10 +235,9 @@ describe("teammate（Agent Teams）端到端", () => {
     async ({ appEnv }) => {
       const { app, teams } = await boot(appEnv);
       try {
-        const loop = app.get(AgentLoop);
-        const lead = await loop.create(SessionId("team-e2e-lead"), {
-          provider: "mock",
-          model: "mock",
+        const { agent: lead } = await app.get(Agents).create({
+          sessionId: SessionId("team-e2e-lead"),
+          agentOptions: { provider: "mock", model: "mock" },
         });
 
         const before = await toolNames(app, lead);
@@ -356,9 +352,10 @@ describe("teammate（Agent Teams）端到端", () => {
     async ({ appEnv }) => {
       const { app, teams } = await boot(appEnv);
       try {
-        const lead = await app
-          .get(AgentLoop)
-          .create(SessionId("team-e2e-resume"), { provider: "mock", model: "mock" });
+        const { agent: lead } = await app.get(Agents).create({
+          sessionId: SessionId("team-e2e-resume"),
+          agentOptions: { provider: "mock", model: "mock" },
+        });
         await teams.setEnabled(lead, true);
 
         // `Subagents` 契约面自带 `startActivation` / `sendMessage`（上游签名）：直接调。
@@ -396,9 +393,10 @@ describe("teammate（Agent Teams）端到端", () => {
   test("任务板的依赖与 revision CAS", { timeout: 120_000 }, async ({ appEnv }) => {
     const { app, teams } = await boot(appEnv);
     try {
-      const lead = await app
-        .get(AgentLoop)
-        .create(SessionId("team-e2e-board"), { provider: "mock", model: "mock" });
+      const { agent: lead } = await app.get(Agents).create({
+        sessionId: SessionId("team-e2e-board"),
+        agentOptions: { provider: "mock", model: "mock" },
+      });
       await teams.setEnabled(lead, true);
 
       const first = await run(app, lead, "team_task_create", {
@@ -449,9 +447,10 @@ describe("teammate（Agent Teams）端到端", () => {
   test("运行中的队友能被 interrupt_agent 打断", { timeout: 120_000 }, async ({ appEnv }) => {
     const { app, teams } = await boot(appEnv, new HangLlmAdapter());
     try {
-      const lead = await app
-        .get(AgentLoop)
-        .create(SessionId("team-e2e-interrupt"), { provider: "mock", model: "mock" });
+      const { agent: lead } = await app.get(Agents).create({
+        sessionId: SessionId("team-e2e-interrupt"),
+        agentOptions: { provider: "mock", model: "mock" },
+      });
       await teams.setEnabled(lead, true);
 
       const subagents = app.get(Subagents);

@@ -45,7 +45,10 @@ export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin, {
   override async onInit(ctx: Context): Promise<void> {
     // `ui-workspace` 的 inject 声明：`workspaces`（由 `workspace-controller` 行提供）、
     // `locale` / `layout` / `shortcuts` / `remoteAccess`（我们的契约）、`remote:directoryPicker`（远程关联服务名）。
-    // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步（`recentViewLimit`）：没有同步通道时给「未配置」。
-    await this.mount(ctx, fixedSyncedConfig(["recentViewLimit"]));
+    // 上游 0.2.3 起这份 client 的 `Config` 由 Host 同步：没有同步通道时给「未配置」。
+    // 字段要与上游 `Config` 的 volatile 字段齐（0.4.0-rc.1 加了 `searchRetryMs` / `searchRetryMaxMs`）：
+    // 少一个，`browserInjected()` 的 hooks 里就是 `undefined`，渲染时 `observableHook(undefined)` 直接抛
+    // `Invalid value used as weak map key`（实测白屏）。
+    await this.mount(ctx, fixedSyncedConfig(["recentViewLimit", "searchRetryMs", "searchRetryMaxMs"]));
   }
 }

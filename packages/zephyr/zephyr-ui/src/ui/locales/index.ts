@@ -5,6 +5,7 @@ export * from "./dsh-client-locale.locales.ts";
 export * from "./dsh-client-ui-context-menu.locales.ts";
 export * from "./dsh-client-ui-file-drag.locales.ts";
 export * from "./dsh-client-ui-layout.locales.ts";
+export * from "./dsh-client-ui-plugin-manager.locales.ts";
 export * from "./dsh-client-ui-sidebar-right.locales.ts";
 export * from "./dsh-client-ui-theme.locales.ts";
 

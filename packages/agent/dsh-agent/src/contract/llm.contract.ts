@@ -7,7 +7,7 @@ import type {
   ImageRequestTarget,
 } from "@deepseek-ai/dsh-attachment/types";
 import type { LlmAdapter } from "@deepseek-ai/dsh-llm";
-import type { ConfigureCall, LlmCallConfig } from "@deepseek-ai/dsh-llm/src/call-config.ts";
+import type { ConfigureCall } from "@deepseek-ai/dsh-llm/src/call-config.ts";
 import type {
   AdapterRegistrationHandle,
   DirectoryRegistrationHandle,
@@ -16,6 +16,7 @@ import type {
 import type { ResolvedRetryPolicy } from "@deepseek-ai/dsh-llm/src/retry-policy.ts";
 import type {
   GenerateOptions,
+  LlmCallConfig,
   LlmConfigurableProvider,
   LlmDiscoveredModel,
   LlmImageRequestPricing,

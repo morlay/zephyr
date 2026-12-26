@@ -61,11 +61,10 @@ async function mount(options: { keep?: string[] } = {}) {
   onTestFinished(() => app.dispose());
   const key = { preset: "standard" };
   const standing = createScope(ctx, key);
-  const agent = await ctx.agentLoop.create(
-    SessionId(`context-assembler-${Date.now()}-${Math.random()}`),
-    {},
-    { cwd: "/tmp" },
-  );
+  const { agent } = await ctx.agents.create({
+    sessionId: SessionId(`context-assembler-${Date.now()}-${Math.random()}`),
+    meta: { cwd: "/tmp" },
+  });
 
   bindScopeParent(scopeOf(agent.ctx)!, key);
   return { ctx, standing, agent };

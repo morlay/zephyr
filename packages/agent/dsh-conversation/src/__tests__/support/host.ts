@@ -66,7 +66,7 @@ export async function mountConversationHost(
       // 端点面：数据面 + 会话引用 + 会话端点（自带三份 root，别再单列 `provideSession()`）。
       ...(endpointRows ?? provideConversationServer()),
       ...provideAgent(),
-      // 循环期：本装配要 `AgentLoop.create` 建会话（骨架只给契约）。
+      // 循环期：本装配要 `agents.create` 建会话（骨架只给契约）。
       ToolExecutorNative,
       AgentLoopDefault,
       ...provideCommand(),

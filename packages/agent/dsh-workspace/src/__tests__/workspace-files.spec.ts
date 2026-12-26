@@ -93,12 +93,15 @@ async function boot(): Promise<{ handlers: RemoteHandlers; root: string }> {
 describe("workspaceFiles 的宿主面", { timeout: 30_000 }, () => {
   test("list 列出临时目录里的真文件名", async () => {
     const { handlers, root } = await boot();
-    // 上游 `list` 要求**非空** path（`workspace-files/src/index.ts:391`）；列 workspace 根就传绝对根路径，
+    // 上游 `list` 要的就是授权主机上的目录位置（`WorkspaceLocation`：绝对路径）；列 workspace 根就传绝对根路径，
     // 响应里的 `path` 是 workspace 相对路径（根即空串）。
     const value = okValueOf(
-      // wire 的键名是端点契约的 `parameters` 声明（`workspaceFileScopeId` / `path`）：宿主侧
+      // wire 的键名是端点契约的 `parameters` 声明（`workspaceFileScopeId` / `location`）：宿主侧
       // `registerRemoteGroup` 按它逐个取 `args[名字]`，改名前缀就是「每个实参都是 undefined」。
-      await handlers.invoke("workspaceFiles/list", { workspaceFileScopeId: SESSION, path: root }),
+      await handlers.invoke("workspaceFiles/list", {
+        workspaceFileScopeId: SESSION,
+        location: { path: root },
+      }),
     );
     expect(value, `list 失败：${JSON.stringify(value)}`).toBeDefined();
     const entries = value?.entries;
@@ -114,11 +117,12 @@ describe("workspaceFiles 的宿主面", { timeout: 30_000 }, () => {
   });
 
   test("read 读回文件真内容（带行窗口）", async () => {
-    const { handlers } = await boot();
+    const { handlers, root } = await boot();
     const value = okValueOf(
+      // 单文件操作要的是主机上的**绝对**路径（`WorkspaceLocation.path`）。
       await handlers.invoke("workspaceFiles/read", {
         workspaceFileScopeId: SESSION,
-        path: "a.txt",
+        location: { path: join(root, "a.txt") },
         range: {},
       }),
     );

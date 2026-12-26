@@ -52,6 +52,8 @@ export abstract class SidebarRightTabDocumentSlot extends ScopedSlotPosition<Doc
 export abstract class SidebarRightTabDocumentActionsSlot extends ScopedSlotPosition<{
   /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
   readonly absolutePath: string;
+  /** Non-local execution host identifier; absent for the local filesystem. */
+  readonly hostId?: string;
 }> {}
 
 /** `sidebar.right.tab.document.unpreviewable`（list / session）。 */
@@ -59,6 +61,8 @@ export abstract class SidebarRightTabDocumentActionsSlot extends ScopedSlotPosit
 export abstract class SidebarRightTabDocumentUnpreviewableSlot extends ScopedSlotPosition<{
   /** Absolute path in the file's execution environment; native actions must verify a Host mapping. */
   readonly absolutePath: string;
+  /** Non-local execution host identifier; absent for the local filesystem. */
+  readonly hostId?: string;
 }> {}
 
 /** `sidebar.right.tab.document.office.native.action`（single / session）。 */

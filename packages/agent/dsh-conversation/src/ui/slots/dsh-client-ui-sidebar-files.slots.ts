@@ -13,6 +13,8 @@ import {
 export abstract class SidebarRightTabFilesActionsSlot extends ScopedSlotPosition<{
   /** Absolute directory path displayed by the file tree. */
   readonly absolutePath: string;
+  /** Non-local execution host identifier; absent for the local filesystem. */
+  readonly hostId?: string;
 }> {}
 
 /** `sidebar.files.navigator`（factory / root）。 */

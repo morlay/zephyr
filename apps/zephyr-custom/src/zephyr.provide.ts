@@ -47,6 +47,7 @@ import {
   SessionProjectionCacheDefault,
   SessionProjectionStoreDefault,
   SessionQuerySqlite,
+  SessionSearchSqlite,
   SessionStoreDefault,
 } from "@morlay/dsh-session";
 import { provideSessionServer } from "@morlay/dsh-session/server";
@@ -171,6 +172,7 @@ function storageProviders(): ProviderEntry[] {
  * 本部署的两条取舍：
  * - 落盘换 RDB（`@morlay/session-rdb`）：官方 jsonl 行用 `without` 剔掉，同名 `SessionPersistence` 由 RDB 实现接管；
  * - 查询与检查点也走 RDB（同库同事务，撤回才能按水位截断）：剔掉 sqlite 查询与 KV 版检查点；
+ * - 检索同理（`sessionSearch` 由 `@morlay/session-rdb` 的 `SessionSearchRdb` 读同一个库）；
  *   store / 投影 store 的正主是后面 `conversationHostProviders()` 那段，这里一并剔掉避免撞名。
  * @returns provider 条目。
  */
@@ -180,6 +182,7 @@ function sessionDataProviders(): ProviderEntry[] {
     ...provideBetterSessionServer(),
     ...provideSessionServer(
       without(SessionQuerySqlite),
+      without(SessionSearchSqlite),
       without(SessionProjectionCacheDefault),
       without(SessionStoreDefault),
       without(SessionProjectionStoreDefault),

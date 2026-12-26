@@ -11,9 +11,9 @@
  */
 import { ToolCallId } from "@morlay/dsh-agent/server";
 import { SessionId } from "@morlay/dsh-session/endpoint";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
+import { Agents, type Agent } from "@morlay/dsh-agent/contract";
 import { providePermission } from "@morlay/dsh-permission/server";
 import { BashSandbox } from "@morlay/dsh-sandbox";
 import { SandboxDefault } from "@morlay/dsh-sandbox";
@@ -61,7 +61,7 @@ function endpointOf(method: string, mode?: "stream" | "invoke"): string {
 async function boot(appEnv: AppEnvFixture): Promise<{
   app: Awaited<ReturnType<typeof bootstrapApplication>>;
   handlers: RemoteHandlers;
-  agent: Awaited<ReturnType<AgentLoop["create"]>>;
+  agent: Agent;
   sessionId: string;
 }> {
   const app = await bootstrapApplication({
@@ -91,15 +91,13 @@ async function boot(appEnv: AppEnvFixture): Promise<{
   });
   // 卸载跟着 fixture 的清理链走（它跑在「删临时目录」之前；`onTestFinished` 更晚，见 `fixtures.ts`）。
   appEnv.onCleanup(() => app.dispose().catch(() => {}));
-  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  // `agents.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
   const sessionId = SessionId("permission-endpoints");
-  const agent = await app
-    .get(AgentLoop)
-    .create(
-      sessionId,
-      { provider: "deepseek-official", model: "deepseek-flash" },
-      { cwd: appEnv.values.dataDir },
-    );
+  const { agent } = await app.get(Agents).create({
+    sessionId,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    meta: { cwd: appEnv.values.dataDir },
+  });
   return { app, handlers: app.get(RemoteHandlers), agent, sessionId };
 }
 

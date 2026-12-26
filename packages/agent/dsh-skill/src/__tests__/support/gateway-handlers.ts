@@ -70,7 +70,32 @@ class GatewayHandlers extends RemoteHandlers {
     signal: AbortSignal,
     uplink?: AsyncIterable<unknown>,
   ): AsyncIterable<unknown> | undefined {
-    return this.local.stream(endpoint, args, signal, uplink);
+    const local = this.local.stream(endpoint, args, signal, uplink);
+    if (local !== undefined) return local;
+    // 上游的流式端点（`session/searchStream` 这类）走 gateway：`gateway.stream` 是异步的（等握手），
+    // 叠成 async iterable 交给调用方；失败与 `invoke` 一样折成 wire 的失败面。
+    const at = endpoint.indexOf("/");
+    const gateway = this.gateway;
+    const peer = this.peer;
+    return (async function* () {
+      try {
+        const frames = await gateway.stream({
+          namespace: endpoint.slice(0, at),
+          method: endpoint.slice(at + 1),
+          args,
+          peer,
+        });
+        for await (const frame of frames) yield frame;
+      } catch (error) {
+        yield {
+          ok: false,
+          error: {
+            code: thrownFieldOf(error, "code") ?? "gateway/internal",
+            message: thrownFieldOf(error, "message") ?? String(error),
+          },
+        };
+      }
+    })();
   }
 
   has(endpoint: string): boolean {

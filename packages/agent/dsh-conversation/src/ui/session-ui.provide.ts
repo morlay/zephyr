@@ -14,6 +14,7 @@ import {
 import {
   CommandUiSlot,
   FileReferencesEndpointClient,
+  InputTriggerMenuSlot,
   InputTriggerSlot,
   ReferenceSlot,
 } from "./input/index.ts";
@@ -81,6 +82,8 @@ export const provideSessionSlots = provide([
 /** 输入区：触发器与 `@` 引用（要会话界面各行之后）。附件上传运行时在 `@morlay/dsh-upload/ui`。 */
 export const provideSessionInputSlots = provide([
   InputTriggerSlot,
+  // 候选菜单那一行（旧 `ui-input-trigger`）：上游 `inputTriggers` 服务齐了才注册 slot，排在服务行之后。
+  InputTriggerMenuSlot,
   // 命令 UI 行：`static inject` 的头一项是 `inputTriggers`，所以排在触发器之后。
   CommandUiSlot,
   // `@` 菜单的两个 remote 组（文件候选 / 会话候选）里，会话那一组的挂载在 `provideSessions()`

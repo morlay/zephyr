@@ -127,7 +127,11 @@ export function workspaceOf(path: string, onAttach?: (sessionId: string) => void
       if (!sessionIds.includes(sessionId)) sessionIds.push(sessionId);
     },
     insertSessionBefore: async (): Promise<void> => {},
-    detachSession: async (): Promise<void> => {},
+    // 上游 `detachSession`：从成员表摘除，幂等（不在表里就不动）。
+    detachSession: async (sessionId): Promise<void> => {
+      const index = sessionIds.indexOf(sessionId);
+      if (index !== -1) sessionIds.splice(index, 1);
+    },
     // 上游 0.2.3：按 `sessionIds` 顺序返回已索引的 header，不做持久化 I/O（这里没有索引，返回空）。
     getSessionHeaders: () => [],
   };
@@ -202,4 +206,14 @@ export class FakeWorkspaceRegistry extends WorkspaceRegistry {
   readonly pinSession: WorkspaceRegistry["pinSession"] = async (): Promise<void> => {};
 
   readonly unpinSession: WorkspaceRegistry["unpinSession"] = async (): Promise<void> => {};
+
+  /**
+   * 删除会话（契约成员）：替身没有会话存储，也不跑上游的子代理集，只把它从各工作区的成员表里摘掉。
+   * @param sessionId - 要删除的会话。
+   * @returns 被删掉的会话（root 在前，替身只有它自己）。
+   */
+  readonly deleteSession: WorkspaceRegistry["deleteSession"] = async (sessionId) => {
+    for (const row of this.rows) await row.detachSession(sessionId);
+    return [sessionId];
+  };
 }

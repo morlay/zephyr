@@ -39,7 +39,7 @@ await bootstrapApplication({
 
 ## 出口
 
-- **`.`** _包根_：契约与默认实现（`SessionPersistenceRdb` / `SessionDerivedStateRdb`）。
+- **`.`** _包根_：契约与默认实现（`SessionPersistenceRdb` / `SessionQueryRdb` / `SessionSearchRdb` / `SessionDerivedStateRdb`）。`SessionSearchRdb` 是 `sessionSearch` 的 RDB 实现（替换上游 `session-search-sqlite`）：第一版不立索引，按 scope 遍历本包的会话、逐会话抽字段在内存里匹配。
 - **`./contract`**：契约面，进程内端口与各面共用的形状；面内引用一律走它。
 - **`./endpoint`**：REST 契约（`@ApiGroup("better-session", "v1")` 的 `BetterSessionEndpoint`，十六条操作）、两端共用的类型与四档业务错误（400 / 404 / 409 / 422）、切点与配平算法。
 - **`./server`**：宿主面装配（`provideBetterSessionServer`，含 REST 端点行 `BetterSessionEndpointDefault`）与 `SessionBalance`。

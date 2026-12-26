@@ -10,7 +10,7 @@
 // 唯一替身是目录读取（`FakeSessionRemote`），于是"是宿主没实现，还是前端没发出去"一眼可分。
 import { randomUUID } from "node:crypto";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { provideAgent } from "@morlay/dsh-agent";
 import { CommandEndpointClient, RemoteCommandRunner } from "@morlay/dsh-command/ui";
 import { provideCommand } from "@morlay/dsh-command/server";
@@ -137,16 +137,14 @@ async function boot(appEnv: AppEnvFixture): Promise<{
     appEnv,
   );
   if (two.client === undefined) throw new Error("client 没装上");
-  // 会话建在**后端**：`Sessions` / `AgentLoop` 是宿主那侧的行。
+  // 会话建在**后端**：`Sessions` / `Agents` 是宿主那侧的行。
   // 会话身份由调用方铸（上游 0.2.3 去掉了 `sessions.prepare()`：它只做「预留一个 id」）。
   const sessionId = SessionId(`permission-chip-${randomUUID()}`);
-  await two.host
-    .get(AgentLoop)
-    .create(
-      sessionId,
-      { provider: "deepseek-official", model: "deepseek-flash" },
-      { cwd: appEnv.values.dataDir },
-    );
+  await two.host.get(Agents).create({
+    sessionId,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    meta: { cwd: appEnv.values.dataDir },
+  });
   // 目录里要有这条会话：`binding()` 的判据是 `ids.includes(id)`。
   directoryFake.setRows([String(sessionId)]);
   return {

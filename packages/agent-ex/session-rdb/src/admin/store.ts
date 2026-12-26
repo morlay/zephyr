@@ -87,6 +87,7 @@ export class SessionPersistenceRdb
     tracker: this.tracker,
     sessions: () => this.sessions,
     forgetLive: (id) => this.liveRouting?.forget(id),
+    notifyFlushed: (id) => this.notifyFlushed(id),
     drainLiveWrites: () => this.drainLiveWrites(),
     maintenance: this.maintenanceGate,
     stopAgent: (id) => this.stopAgent(id),
@@ -150,6 +151,8 @@ export class SessionPersistenceRdb
 
   async onDispose(): Promise<void> {
     await this.liveRouting?.shutdown();
+    // 卸载时把合并窗里那批 `session-persistence/flush` 立即发出去（同上游基类的 teardown effect）。
+    this.drainFlushed();
   }
 
   async listRows(query: SessionRowsQuery = {}): Promise<SessionRowsPage> {

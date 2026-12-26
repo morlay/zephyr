@@ -41,19 +41,20 @@ export const steps: Step[] = [
   // input-path-cost：输入路径上每键一次的固定开销（样式失效范围等）
   { type: "git", patch: "client/store/input-path-cost.patch" },
   { type: "git", patch: "client/ui-chat/input-path-cost.patch" },
-  { type: "git", patch: "client/ui-settings-general/input-path-cost.patch" },
+  // 0.4.0-rc.1 销账：client/ui-settings-general/input-path-cost（上游 2ee66f7c 起改用 `~` 兄弟 + `::before` 画分隔线，
+  // GeneralSection.module.css 里已没有兄弟组合符的 `:has()`）。
   { type: "git", patch: "client/ui-user-questions/input-path-cost.patch" },
   // sidebar-toggle-recalc：侧边栏开关每帧切继承型自定义属性 → 整页重算
   { type: "git", patch: "client/ui-conversation/sidebar-toggle-recalc.patch" },
   { type: "git", patch: "client/ui-layout/sidebar-toggle-recalc.patch" },
   // conversation-recalc-scope：根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量
   // （0.4.0-alpha.1 销账两张：ui-dockkit 与 ui-sidebar-browser——上游改用 gestureShield 覆盖，根级 :has 选择器已删）
+  // （0.4.0-rc.1 销账三张：ui-conversation / ui-trajectory / experimental-client-ui-stats——上游 8b5582ac 删掉
+  // composer-overlay 与 scroll 锚点的 :has() 规则、改由 ChatViewport.scroller 直接写标记，并在各子树根 reset 继承变量；
+  // 剩下 ui-chat 的 .asideSlot 镜像 + 屏外条目 contain、ui-session-panel 的 moving 镜像到 aside 层、ui-sidebar 与 timeline 的样式）
   { type: "git", patch: "client/ui-chat/conversation-recalc-scope.patch" },
-  { type: "git", patch: "client/ui-conversation/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-session-panel/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-sidebar/conversation-recalc-scope.patch" },
-  { type: "git", patch: "client/ui-trajectory/conversation-recalc-scope.patch" },
-  { type: "git", patch: "experimental/client-ui-stats/conversation-recalc-scope.patch" },
   { type: "git", patch: "experimental/timeline/conversation-recalc-scope.patch" },
   // session-window-observation：会话读路径窗口化（查询面）
   { type: "git", patch: "api/session-controller/session-window-observation.patch" },

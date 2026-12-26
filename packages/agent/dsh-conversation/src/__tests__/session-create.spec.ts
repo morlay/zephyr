@@ -15,7 +15,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { SessionId } from "@morlay/dsh-session/contract";
 import { describe, test } from "@morlay/dsh-conversation/testing";
 import { mountConversationHost } from "./support/host.ts";
@@ -33,17 +33,17 @@ describe("整包装配下建会话", { timeout: 180_000 }, () => {
     appEnv.onCleanup(() => host.dispose());
     const app = host.app;
 
-    // 直接走 `AgentLoop.create`：撞名发生在**建 agent** 那一步（上游 `file-reference-local` 在
+    // 直接走 `agents.create`：撞名发生在**建 agent** 那一步（上游 `file-reference-local` 在
     // `agent.ctx.inject(...)` 里注册 prompt 段落），与 wire 上的准入策略无关。
-    const loop = app.get(AgentLoop);
+    const agents = app.get(Agents);
     const spawn = async (): Promise<void> => {
       // 会话身份由调用方铸（上游 0.2.3 去掉了 `sessions.prepare()`：它只做「预留一个 id」）。
       const id = SessionId(`session-create-${randomUUID()}`);
-      await loop.create(
-        id,
-        { provider: "deepseek-official", model: "deepseek-flash" },
-        { cwd: workdir },
-      );
+      await agents.create({
+        sessionId: id,
+        agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+        meta: { cwd: workdir },
+      });
     };
 
     await spawn();

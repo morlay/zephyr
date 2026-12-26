@@ -1,22 +1,30 @@
-
 # 拆分自 vendor/patches/input-path-cost/input-path-cost.patch：本文件只改 client/ui-chat（packages/client/ui-chat/src/client/chat/text-interaction.ts, packages/client/ui-chat/src/client/chat/use-chat-viewport.ts）。
+# 本次重放（rc.1，2026-12 上游同步）：上游 087f4e1764 重写了 text-interaction.ts 的选区校验（Markdown 选区 / 多数源 / 反向选区），
+# 但仍保留 pointerdown 里对 readTextSelection 的同步快照、selectionchange 也无 event.target 过滤；use-chat-viewport.ts 的 scrollToBottom 未变。
+# 适配点：(1) pointerDown 里删掉快照读取，rc.1 新增的 previousBackward 改为只由 updateSelection 维护；
+# (2) selectionchange 仍以 event.target === document 过滤，回调名改为 selectionChanged，卸载时配对移除；
+# (3) scrollToBottom 原样重放（reclaimBelow 前后比较 spacerHeight）。
 diff --git a/packages/client/ui-chat/src/client/chat/text-interaction.ts b/packages/client/ui-chat/src/client/chat/text-interaction.ts
-index 0b5b556880..af164ed092 100644
+index ae4ce429f4..13ed5eb97a 100644
 --- a/packages/client/ui-chat/src/client/chat/text-interaction.ts
 +++ b/packages/client/ui-chat/src/client/chat/text-interaction.ts
-@@ -219,7 +219,10 @@ export function useTextInteraction(
+@@ -387,10 +387,11 @@ export function useTextInteraction(
      const insideSurface = (event: Event): boolean => event.composedPath().includes(surface)
      const pointerDown = (event: PointerEvent): void => {
        if (insideSurface(event)) return
--      previousRange = readTextSelection(root, document.getSelection())?.range.cloneRange() ?? null
-+      // 本地补丁（vendor/patches/input-path-cost/）：不再在 pointerdown 里同步读一次
+-      const domSelection = document.getSelection()
+-      const prev = readTextSelection(root, domSelection, readMarkdown)
+-      previousRange = prev?.range.cloneRange() ?? null
+-      previousBackward = isBackwardSelection(domSelection, prev)
++      // 本地补丁（vendor/patches/client/ui-chat/input-path-cost.patch）：不再在 pointerdown 里同步读一次
 +      // 选区快照。`readTextSelection` 碰 `Selection.isCollapsed`，Blink 会先 `UpdateStyleAndLayoutTree`
-+      // ——每次 pointerdown（文档级捕获）都逼一次同步样式+布局。`previousRange` 由 `updateSelection`（选区真正
-+      // 变化时）维护就够：手势期间的选区变化由 `selectionChangedDuringGesture` 记着，不靠这份快照。
++      // ——每次 pointerdown（文档级捕获）都逼一次同步样式+布局。`previousRange` 与 `previousBackward`
++      // 由 `updateSelection`（选区真正变化时）维护就够：手势期间的选区变化由 `selectionChangedDuringGesture`
++      // 记着，不靠这份快照。
        dismiss()
        selectionChangedDuringGesture = false
        pointerSelecting = event.button === 0 && root.contains(event.target as Node)
-@@ -263,7 +266,10 @@ export function useTextInteraction(
+@@ -439,7 +440,10 @@ export function useTextInteraction(
          },
        }, event)
      }
@@ -28,7 +36,7 @@ index 0b5b556880..af164ed092 100644
      document.addEventListener('pointerdown', pointerDown, true)
      document.addEventListener('pointerup', pointerUp)
      document.addEventListener('pointercancel', cancel)
-@@ -274,7 +280,7 @@ export function useTextInteraction(
+@@ -450,7 +454,7 @@ export function useTextInteraction(
      view.addEventListener('resize', schedulePlacement)
      view.addEventListener('blur', cancel)
      return () => {
@@ -38,16 +46,16 @@ index 0b5b556880..af164ed092 100644
        document.removeEventListener('pointerup', pointerUp)
        document.removeEventListener('pointercancel', cancel)
 diff --git a/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts b/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
-index 1a9f404595..d5b97cc35a 100644
+index 4abb07a3b7..429c10577c 100644
 --- a/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
 +++ b/packages/client/ui-chat/src/client/chat/use-chat-viewport.ts
-@@ -941,9 +941,17 @@ export class ChatViewport {
+@@ -938,9 +938,17 @@ export class ChatViewport {
      const metrics = this.metrics()
      if (metrics === null || this.elements === null) return null
      this.observation = { top: metrics.top, landing: null }
 +    const spacerBefore = this.spacerHeight()
      this.reclaimBelow()
-+    // 本地补丁（vendor/patches/input-path-cost/）：`reclaimBelow` 只在回收折叠留白时改
++    // 本地补丁（vendor/patches/client/ui-chat/input-path-cost.patch）：`reclaimBelow` 只在回收折叠留白时改
 +    // DOM；没改就不必再量一次。`scrollMetrics` 读 `clientHeight`/`scrollHeight`，而在布局脏的时候（React 刚改过
 +    // DOM，比如输入框长高）这次读会逼一整次同步布局（`Document::UpdateStyleAndLayout`）。
      const landing: ViewportLanding = {

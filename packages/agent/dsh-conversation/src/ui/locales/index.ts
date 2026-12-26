@@ -5,7 +5,6 @@ export * from "./dsh-client-ui-chat.locales.ts";
 export * from "./dsh-client-ui-conversation.locales.ts";
 export * from "./dsh-client-ui-deliverables.locales.ts";
 export * from "./dsh-client-ui-file-actions.locales.ts";
-export * from "./dsh-client-ui-input-trigger.locales.ts";
 export * from "./dsh-client-ui-model-selection.locales.ts";
 export * from "./dsh-client-ui-session-panel.locales.ts";
 export * from "./dsh-client-ui-sidebar-documentpreview.locales.ts";

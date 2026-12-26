@@ -32,6 +32,7 @@ import type {
   ConversationHeaderActionOwnerProps,
   ConversationHeaderCornerOwnerProps,
   ConversationHeaderLineageOwnerProps,
+  ConversationInputReferenceIconOwnerProps,
   ConversationViewActionsOwnerProps,
   EmptyWorkspaceOwnerProps,
   HeroAgentPresetOwnerProps,
@@ -54,18 +55,19 @@ import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
   kind: "keyed",
   scope: "session",
   inline: true,
-  entries: ["session", "text", "quote"],
+  entries: ["session", "text", "plugin", "quote"],
 })
 export abstract class ConversationUserTextNodeSlot extends ScopedSlotPosition<
   UserTextNodeOwnerProps,
   GlobalSeats,
-  "session" | "text" | "quote"
+  "session" | "text" | "plugin" | "quote"
 > {}
 
 /** `conversation.user.text.node` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
 export const ConversationUserTextNodeEntries = {
   session: "session",
   text: "text",
+  plugin: "plugin",
   quote: "quote",
 } as const;
 
@@ -258,23 +260,17 @@ export const ConversationInputDockEntries = {
 } as const;
 
 /** `conversation.input.overlay`（list / session）。 */
-@Slot({
-  key: "conversation.input.overlay",
-  kind: "list",
-  scope: "session",
-  entries: ["command-popup", "slash-menu"],
-})
-export abstract class ConversationInputOverlaySlot extends ScopedSlotPosition<
-  object,
-  GlobalSeats,
-  "command-popup" | "slash-menu"
-> {}
+@Slot({ key: "conversation.input.overlay", kind: "list", scope: "session" })
+export abstract class ConversationInputOverlaySlot extends ScopedSlotPosition<object> {}
 
-/** `conversation.input.overlay` 的条目身份（座位 / 工厂座位的 entry 用常量，不写裸 id）。 */
-export const ConversationInputOverlayEntries = {
-  commandPopup: "command-popup",
-  slashMenu: "slash-menu",
-} as const;
+/** `conversation.input.reference.icon`（keyed / session）。 */
+@Slot({
+  key: "conversation.input.reference.icon",
+  kind: "keyed",
+  scope: "session",
+  inline: true,
+})
+export abstract class ConversationInputReferenceIconSlot extends ScopedSlotPosition<ConversationInputReferenceIconOwnerProps> {}
 
 /** `conversation.composer.dock`（list / session）。 */
 @Slot({
@@ -357,6 +353,7 @@ export abstract class ConversationInputPlanSlot extends ScopedSlotPosition<Input
     "conversation.input.permission": ConversationInputPermissionSlot,
     "conversation.input.placeholder": ConversationInputPlaceholderSlot,
     "conversation.input.plan": ConversationInputPlanSlot,
+    "conversation.input.reference.icon": ConversationInputReferenceIconSlot,
     "conversation.input.right": ConversationInputRightSlot,
   },
 })

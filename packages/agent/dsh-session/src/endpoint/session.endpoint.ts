@@ -28,8 +28,8 @@ import type {
   SessionRenameValue,
   SessionResumeQueueRequest,
   SessionResumeQueueValue,
-  SessionSearchRequest,
-  SessionSearchValue,
+  SessionSearchFrame,
+  SessionSearchStreamRequest,
   SessionSelectModelRequest,
   SessionSelectModelValue,
   SessionState,
@@ -115,8 +115,11 @@ export class SessionEndpoint {
   resumeQueue(_request: SessionResumeQueueRequest): Promise<SessionResumeQueueValue> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["request"] })
-  search(_request: SessionSearchRequest, _signal?: AbortSignal): Promise<SessionSearchValue> {
+  @RemoteMethod({ mode: "stream", parameters: ["request"] })
+  searchStream(
+    _request: SessionSearchStreamRequest,
+    _signal?: AbortSignal,
+  ): AsyncIterable<SessionSearchFrame> {
     throw new Error("契约类未实现");
   }
   @RemoteMethod({ parameters: ["request"] })

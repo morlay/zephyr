@@ -1,7 +1,6 @@
 // 上游提示词与工具描述**不汉化**：工具定义的 description / parameters / guidance 与上游注册的一模一样
 // （不改写描述、不剥参数里的说明性字段、不替换 `guidance.text`）。
-import { ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents, ToolRegistrations, Tools } from "@morlay/dsh-agent/contract";
 import { SessionId } from "@morlay/dsh-session/endpoint";
 import { defineTool } from "@morlay/dsh-agent";
 import { bootstrapApplication } from "@morlay/zephyr";
@@ -34,9 +33,9 @@ describe("工具说明不汉化", () => {
     });
     onTestFinished(() => app.dispose().catch(() => {}));
     app.get(Tools).register(readTool());
-    const agent = await app.get(AgentLoop).create(SessionId(`guidance-${String(Math.random())}`), {
-      provider: "deepseek-official",
-      model: "deepseek-flash",
+    const { agent } = await app.get(Agents).create({
+      sessionId: SessionId(`guidance-${String(Math.random())}`),
+      agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
     });
 
     const definition = app

@@ -70,6 +70,11 @@ export interface MaintenanceDeps {
   sessions(): Sessions;
   /** live 路由的记账回收（会话删除 / 孤儿回收时）。 */
   forgetLive(id: SessionId): void;
+  /**
+   * 这个会话的落盘表示变了（上游 `session-persistence/flush` 的记账点）：删除提交之后记一笔。
+   * 合窗与发射归持久化行（`notifyFlushed` / `drainFlushed`），运维动作只管报。
+   */
+  notifyFlushed(id: SessionId): void;
   drainLiveWrites(): Promise<unknown[]>;
   /** 维护门：整理期间挡住写（见 `data/store/maintenance-gate.ts`）。 */
   maintenance: MaintenanceGate;
@@ -140,6 +145,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
       }
       const referenced = await deps.backend().transaction((tx) => tx.deleteSession(sessionId));
       deps.forgetLive(sessionId);
+      deps.notifyFlushed(sessionId);
       const repair = await this.repairDeletedSession(sessionId, referenced);
       return { sessionId: String(sessionId), repair };
     },
@@ -733,6 +739,7 @@ export function createMaintenance(deps: MaintenanceDeps) {
         try {
           const result = await deps.backend().transaction((tx) => tx.deleteSessions(batch));
           for (const id of batch) deps.forgetLive(id);
+          for (const id of batch) deps.notifyFlushed(id);
           deleted += result.deleted;
           // 派生行跟着会话走（统计行 + 用量引用标记）：失败只 warn（可重建），不打断整理。
           const repair = await repairDerivations([

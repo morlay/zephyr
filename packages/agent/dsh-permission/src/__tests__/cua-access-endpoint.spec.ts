@@ -81,11 +81,11 @@ class CuaAccessStub {
 
   /**
    * 持久 PTC 的当前配置。
-   * @returns 状态与可写性。
+   * @returns 开着没有（上游 0.4.0-rc.1 拿掉了 `writable`）。
    */
-  async ptcConfiguration(): Promise<{ persistent: boolean; writable: boolean }> {
+  async ptcConfiguration(): Promise<{ persistent: boolean }> {
     this.calls.push("ptcConfiguration");
-    return { persistent: false, writable: true };
+    return { persistent: false };
   }
 
   /**
@@ -190,7 +190,7 @@ describe("cuaAccess 的宿主面", { timeout: 30_000 }, () => {
       persistentAvailable: true,
     });
     expect(await row.applicationIcons()).toEqual({ a1: "data:image/png;base64,AA==" });
-    expect(await row.ptcConfiguration()).toEqual({ persistent: false, writable: true });
+    expect(await row.ptcConfiguration()).toEqual({ persistent: false });
     expect(await row.systemInputConfiguration()).toEqual({ blocked: null, writable: false });
     await row.enablePersistentPtc();
     await row.openSettings("accessibility", "zh-CN");

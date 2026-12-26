@@ -2,6 +2,7 @@
 // 手写物住 ./_internal/（人维护，不在生成清单里）
 export * from "./_internal/index.ts";
 export * from "./connection-authentication.contract.ts";
+export * from "./connection.contract.client.ts";
 export * from "./connection.contract.ts";
 export * from "./credentials.contract.ts";
 export * as CredentialsEvents from "./credentials.events.ts";

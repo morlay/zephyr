@@ -32,7 +32,7 @@ import { provideTimelineUi } from "@morlay/dsh-timeline/ui"; // 浏览器半
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.4.0-alpha.1 < 0.4.1`（`engines`）；`@deepseek-ai/dsh-timeline` 在 `packages/experimental/`，发布不等于提升，没有稳定性承诺。
+- 上游：`dsh >= 0.4.0-rc.1 < 0.4.1`（`engines`）；`@deepseek-ai/dsh-timeline` 在 `packages/experimental/`，发布不等于提升，没有稳定性承诺。
 - 本部署不提供插件市场，所以 timeline 的设置表单无处可挂、恒 `unavailable`，`autoOpenSidebar` 不会触发；右栏页签 / 输入区 dock / 工具卡都在。
 
 ## 链接

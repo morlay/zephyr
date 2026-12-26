@@ -3,6 +3,7 @@
 export * from "./_internal/index.ts";
 export * as ClientLocaleEvents from "./client-locale.events.ts";
 export * as ClientUiRendererEvents from "./client-ui-renderer.events.ts";
+export * as ClientUiSidebarRightEvents from "./client-ui-sidebar-right.events.ts";
 export * as ClientUiThemeEvents from "./client-ui-theme.events.ts";
 export * from "./config-forms.contract.client.ts";
 export * from "./context-menus.contract.client.ts";

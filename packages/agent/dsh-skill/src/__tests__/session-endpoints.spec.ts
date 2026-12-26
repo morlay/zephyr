@@ -5,7 +5,7 @@
  * - **真行为**：`canOpenWorkspacePath` / `workspacePathApplications` / `modelCatalog` /
  *   `initializeDefaultModel` —— 不依赖活 agent 与 sqlite 索引，断言上游真结果或其自己的结构化错误；
  * - **弱断言**：`rename` / `selectModel` / `fork` / `search` —— 只证明端点接上、转发路径通，
- *   断言上游的结构化失败码。要覆盖真行为还需要：`rename`/`selectModel` 装真 `AgentLoop.create`
+ *   断言上游的结构化失败码。要覆盖真行为还需要：`rename`/`selectModel` 装真 `agents.create`
  *   同一会话 id（活 agent）；`fork`/`search` 让会话进 `provideSessionQuerySqlite` 的索引。
  */
 import { createTestingAppEnv } from "@morlay/zephyr-app/testing";
@@ -272,7 +272,7 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
 
   // ---------- 以下四条是**弱断言**：只证明端点接上、转发路径通，没覆盖真行为 ----------
 
-  test("`rename`（弱断言）：转发到上游，未知会话回 `session/not-found`；真行为还需真 `AgentLoop.create` 同一 id", async () => {
+  test("`rename`（弱断言）：转发到上游，未知会话回 `session/not-found`；真行为还需真 `agents.create` 同一 id", async () => {
     const { handlers } = await boot();
     const result = await handlers.invoke("session/rename", {
       request: { sessionId: "s-missing", title: "标题" },
@@ -381,12 +381,20 @@ describe("session 组的宿主端点", { timeout: 30_000 }, () => {
     expect(errorCodeOf(result)).toBe("session/queue-item-not-found");
   });
 
-  test("`search`（弱断言）：转发到上游，空索引回空结果；真行为还需会话进 sqlite 索引", async () => {
+  // 上游 0.4.0-rc.1 把一元的 `session/search` 换成流式 `session/searchStream`（`matches` 批 + 一帧 `done`）。
+  test("`searchStream`（弱断言）：转发到上游，空索引回空结果；真行为还需会话进 sqlite 索引", async () => {
     const { handlers } = await boot();
-    const value = unwrapValue(
-      await handlers.invoke("session/search", { request: { query: "不存在的内容" } }),
-    );
-    expect(arrayFieldOf(value, "items")).toEqual([]);
-    expect(booleanFieldOf(value, "hasMore")).toBe(false);
+    const frames: unknown[] = [];
+    for await (const frame of handlers.stream(
+      "session/searchStream",
+      { request: { query: "不存在的内容" } },
+      new AbortController().signal,
+    ) ?? []) {
+      frames.push(frame);
+    }
+    const done = frames.find((frame) => stringFieldOf(frame, "type") === "done");
+    expect(done).toBeDefined();
+    expect(booleanFieldOf(done, "hasMore")).toBe(false);
+    expect(frames.filter((frame) => stringFieldOf(frame, "type") === "matches")).toEqual([]);
   });
 });

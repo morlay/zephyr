@@ -11,6 +11,7 @@ import type {
   WorkspaceFileStat,
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
+  WorkspaceLocation,
 } from "@deepseek-ai/dsh-api-workspace-files/types";
 import type { SessionId } from "@morlay/dsh-session/contract";
 import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
@@ -20,52 +21,53 @@ import { RemoteGroup, RemoteMethod } from "@morlay/zephyr-app/contract";
   loadTypertRemote: () => import("@deepseek-ai/dsh-api-workspace-files/remote"),
 })
 export class WorkspaceFilesEndpoint {
-  @RemoteMethod({ mode: "stream", parameters: ["workspaceFileScopeId", "path"] })
+  @RemoteMethod({ mode: "stream", parameters: ["workspaceFileScopeId", "location"] })
   changes(
     _workspaceFileScope: SessionId,
-    _path: string,
+    _location: WorkspaceLocation,
     _signal?: AbortSignal,
   ): AsyncIterable<WorkspaceFileWatchFrame> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["workspaceFileScopeId", "path"] })
+  @RemoteMethod({ parameters: ["workspaceFileScopeId", "location"] })
   list(
     _workspaceFileScope: SessionId,
-    _path: string,
+    _location: WorkspaceLocation,
     _signal?: AbortSignal,
   ): Promise<WorkspaceDirectoryListing> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["workspaceFileScopeId", "path", "range"] })
+  @RemoteMethod({ parameters: ["workspaceFileScopeId", "location", "range"] })
   read(
     _workspaceFileScope: SessionId,
-    _path: string,
+    _location: WorkspaceLocation,
     _range: WorkspaceFileRange,
     _signal?: AbortSignal,
   ): Promise<WorkspaceFileText> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["workspaceFileScopeId", "path", "options"] })
+  @RemoteMethod({ parameters: ["workspaceFileScopeId", "location", "options"] })
   readBytes(
     _workspaceFileScope: SessionId,
-    _path: string,
+    _location: WorkspaceLocation,
     _options: WorkspaceByteReadOptions,
     _signal?: AbortSignal,
   ): Promise<WorkspaceFileBytes> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["workspaceFileScopeId", "request"] })
+  @RemoteMethod({ parameters: ["workspaceFileScopeId", "location", "request"] })
   search(
     _workspaceFileScope: SessionId,
+    _location: WorkspaceLocation,
     _request: WorkspaceFileSearchRequest,
     _signal?: AbortSignal,
   ): Promise<WorkspaceFileSearchResult> {
     throw new Error("契约类未实现");
   }
-  @RemoteMethod({ parameters: ["workspaceFileScopeId", "path"] })
+  @RemoteMethod({ parameters: ["workspaceFileScopeId", "location"] })
   stat(
     _workspaceFileScope: SessionId,
-    _path: string,
+    _location: WorkspaceLocation,
     _signal?: AbortSignal,
   ): Promise<WorkspaceFileStat> {
     throw new Error("契约类未实现");

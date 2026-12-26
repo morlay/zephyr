@@ -47,6 +47,8 @@ export {
   materializeSessionResultFilters,
 } from "@deepseek-ai/dsh-session-query";
 export { SessionQueryEngine } from "@deepseek-ai/dsh-session-query";
+// 检索面的**运行期值**（错误类）：消费方是 RDB 检索实现与宿主侧（上游按 `instanceof SessionSearchError` 分类错误）。
+export { SessionSearchError } from "@deepseek-ai/dsh-session-search";
 export {
   currentSurfaceEvents,
   traceEvent,
@@ -63,6 +65,7 @@ export * from "./session-data.service.ts";
 export * from "./session-projection-store.service.ts";
 export * from "./session-projection-cache.service.ts";
 export * from "./session-query.service.ts";
+export * from "./session-search.service.ts";
 export * from "./token-meter.service.ts";
 // 事件统一放在契约面的 `SessionEvents` 命名空间下（`@morlay/dsh-session/contract`）：不与服务混在同一个出口里。
 export * from "./session-turn-outline.service.ts";

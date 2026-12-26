@@ -3,13 +3,12 @@
 // 运行时它就是 `bootstrapApplication` 回来的 `App.ctx`（真 cordis 根 ctx）；这里的交叉只是补上
 // vendor 的模块增强在本仓 TS program 里看不到的那几个服务属性（`ctx.sessionModes` 等）。
 //
-// 别名一律写**契约类的类型**（`SessionMode` / `ContextAssembler` / `AgentDirectory` / `AgentLoop` /
+// 别名一律写**契约类的类型**（`SessionMode` / `ContextAssembler` / `AgentDirectory` / `Agents` /
 // `SystemPrompt`），不在这里手抄一份窄接口：手抄的那份一漂，读到的字段就成了 `unknown`。
 import type { Context as CordisContext } from "@morlay/zephyr";
 import type { Agents, SystemPrompt } from "@morlay/dsh-agent/contract";
 // `createScope` 是包根上的**值**：这里只要它的类型，用 `typeof import(…)` 的纯类型写法取（不建运行期绑定）。
 type CreateScope = (typeof import("@morlay/dsh-agent"))["createScope"];
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import type { ContextAssembler } from "../../contract/context-assembler.contract.ts";
 import type { SessionMode } from "../../contract/session-mode.contract.ts";
 import { isRecord } from "../../record.ts";
@@ -29,7 +28,6 @@ export type TestContext = CordisContext & {
   // `vendor/patches/web-host-seams/tools-registrations-read.patch`（上游原本是 `private`）：PTC 根不 include 注册项，
   // `getAll()` 在 PTC 下只有 `run_code`，要枚举注册项只能读它。
   readonly agents: Pick<Agents, "create" | "createFromData" | "resume">;
-  readonly agentLoop: Pick<AgentLoop, "create">;
 };
 
 /** 这次装配装没装那两行（`false` = 剔除了，别名服务因此不在 ctx 上）。 */

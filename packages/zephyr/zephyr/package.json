@@ -52,6 +52,6 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "dsh": ">= 0.4.0-alpha.1 < 0.4.1"
+    "dsh": ">= 0.4.0-rc.1 < 0.4.1"
   }
 }

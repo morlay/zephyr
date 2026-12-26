@@ -1,7 +1,7 @@
 // `WorkspaceFilesEndpoint` 的**客户端形态**：只消费、不实现。
 //
 // 六个方法都**显式转发**（不用 `@RemoteClientDecorator()` 的生成转发）：这里的 wire 是位置参数
-// （`list(sessionId, path)`、`read(sessionId, path, range)` …），而生成转发的 unary 兜底是
+// （`list(sessionId, location)`、`read(sessionId, location, range)` …），而生成转发的 unary 兜底是
 // `invoke('<组>/<方法>', { request: 实参[0] })`——只包第一个实参，其余会丢。
 //
 // **挂载归装载行**（`RemoteGroupsClient`）：本类的 `extends` 就是「这一组在浏览器里声明了」，
@@ -21,6 +21,7 @@ import type {
   WorkspaceFileStat,
   WorkspaceFileText,
   WorkspaceFileWatchFrame,
+  WorkspaceLocation,
 } from "@deepseek-ai/dsh-api-workspace-files";
 import type { SessionId } from "@morlay/dsh-session/contract";
 
@@ -32,8 +33,8 @@ import { WorkspaceFilesEndpoint } from "@morlay/dsh-workspace/endpoint";
 interface ChangesFace {
   changes(
     sessionId: SessionId,
-    path: string,
-    signal: AbortSignal,
+    location: WorkspaceLocation,
+    signal?: AbortSignal,
   ): AsyncIterable<WorkspaceFileWatchFrame>;
 }
 
@@ -137,84 +138,92 @@ export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesE
   }
 
   /**
-   * 列一个目录：wire 是 `{ workspaceFileScopeId: sessionId, path }`（位置实参按 `parameters` 映射成命名参数）。
+   * 列一个目录：wire 是 `{ workspaceFileScopeId: sessionId, location }`（位置实参按 `parameters` 映射成命名参数）。
    * @param sessionId - 会话身份。
-   * @param path - 目标路径。
+   * @param location - 目标位置（主机 + 绝对路径）。
    * @returns 目录清单。
    */
-  override async list(sessionId: SessionId, path: string): Promise<WorkspaceDirectoryListing> {
+  override async list(
+    sessionId: SessionId,
+    location: WorkspaceLocation,
+  ): Promise<WorkspaceDirectoryListing> {
     return this.checked(
       "list",
-      await this.invoke("list", { workspaceFileScopeId: sessionId, path }),
+      await this.invoke("list", { workspaceFileScopeId: sessionId, location }),
       isDirectoryListing,
     );
   }
 
   /**
-   * 读一段文本：wire 是 `{ workspaceFileScopeId: sessionId, path, range }`。
+   * 读一段文本：wire 是 `{ workspaceFileScopeId: sessionId, location, range }`。
    * @param sessionId - 会话身份。
-   * @param path - 目标路径。
+   * @param location - 目标位置（主机 + 绝对路径）。
    * @param range - 行窗口。
    * @returns 这一页的文本。
    */
   override async read(
     sessionId: SessionId,
-    path: string,
+    location: WorkspaceLocation,
     range: WorkspaceFileRange,
   ): Promise<WorkspaceFileText> {
     return this.checked(
       "read",
-      await this.invoke("read", { workspaceFileScopeId: sessionId, path, range }),
+      await this.invoke("read", { workspaceFileScopeId: sessionId, location, range }),
       isFileText,
     );
   }
 
   /**
-   * 读字节：wire 是 `{ workspaceFileScopeId: sessionId, path, options }`。
+   * 读字节：wire 是 `{ workspaceFileScopeId: sessionId, location, options }`。
    * @param sessionId - 会话身份。
-   * @param path - 目标路径。
+   * @param location - 目标位置（主机 + 绝对路径；`options.baseFile` 给了就相对它的目录）。
    * @param options - 字节窗口。
    * @returns 原生字节。
    */
   override async readBytes(
     sessionId: SessionId,
-    path: string,
+    location: WorkspaceLocation,
     options: WorkspaceByteReadOptions,
   ): Promise<WorkspaceFileBytes> {
     return this.checked(
       "readBytes",
-      await this.invoke("readBytes", { workspaceFileScopeId: sessionId, path, options }),
+      await this.invoke("readBytes", { workspaceFileScopeId: sessionId, location, options }),
       isFileBytes,
     );
   }
 
   /**
-   * 文件元信息：wire 是 `{ workspaceFileScopeId: sessionId, path }`。
+   * 文件元信息：wire 是 `{ workspaceFileScopeId: sessionId, location }`。
    * @param sessionId - 会话身份。
-   * @param path - 目标路径。
+   * @param location - 目标位置（主机 + 绝对路径）。
    * @returns 文件元信息。
    */
-  override async stat(sessionId: SessionId, path: string): Promise<WorkspaceFileStat> {
+  override async stat(
+    sessionId: SessionId,
+    location: WorkspaceLocation,
+  ): Promise<WorkspaceFileStat> {
     return this.checked(
       "stat",
-      await this.invoke("stat", { workspaceFileScopeId: sessionId, path }),
+      await this.invoke("stat", { workspaceFileScopeId: sessionId, location }),
       isFileStat,
     );
   }
 
   /**
-   * 搜索：wire 是 `{ workspaceFileScopeId: sessionId, request }`。
+   * 搜索：wire 是 `{ workspaceFileScopeId: sessionId, location, request }`。
    * @param sessionId - 会话身份。
+   * @param location - 被搜索的目录（主机 + 绝对路径）。
    * @param request - 查询与范围。
    * @returns 命中结果。
    */
   override async search(
     sessionId: SessionId,
+    location: WorkspaceLocation,
     request: WorkspaceFileSearchRequest,
   ): Promise<WorkspaceFileSearchResult> {
     return this.checked(
       "search",
-      await this.invoke("search", { workspaceFileScopeId: sessionId, request }),
+      await this.invoke("search", { workspaceFileScopeId: sessionId, location, request }),
       isSearchResult,
     );
   }
@@ -222,18 +231,18 @@ export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesE
   /**
    * 变更流：走 `$mount` 之后的 `remote.workspaceFiles` 面（流要有逐帧句柄，`invoke` 只回一个值）。
    * @param sessionId - 会话身份。
-   * @param path - 目标路径。
+   * @param location - 目标位置（主机 + 绝对路径）。
    * @param signal - 取消信号。
    * @returns 逐帧的变更。
    */
   override changes(
     sessionId: SessionId,
-    path: string,
-    signal: AbortSignal,
+    location: WorkspaceLocation,
+    signal?: AbortSignal,
   ): AsyncIterable<WorkspaceFileWatchFrame> {
     // 组面就位与「方法在不在」的收窄由读口统一（未就位 / 缺方法都是 `RemoteGroupNotReadyError`）。
     const face = requireGroupFace(this.remote, WorkspaceFilesEndpoint, changesFaceOf);
-    return face.changes(sessionId, path, signal);
+    return face.changes(sessionId, location, signal);
   }
 
   /**

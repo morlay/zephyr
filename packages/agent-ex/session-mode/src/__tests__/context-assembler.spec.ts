@@ -1,6 +1,5 @@
 // 提示词通道：装配结果上的文本改写（`replace` / `suppress`）、降级 section 的按步条目、以及按会话的开关。
-import { SystemPrompt } from "@morlay/dsh-agent/contract";
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
+import { Agents, type Agent, SystemPrompt } from "@morlay/dsh-agent/contract";
 import { assembleContextFor } from "@morlay/dsh-agent";
 import { provideAgent } from "@morlay/dsh-agent";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
@@ -20,7 +19,7 @@ interface Booted {
   readonly assembler: ContextAssembler;
   readonly prompt: SystemPrompt;
   readonly sessionId: SessionId;
-  readonly agent: Awaited<ReturnType<AgentLoop["create"]>>;
+  readonly agent: Agent;
 }
 
 async function boot(config?: ContextChannelConfig): Promise<Booted> {
@@ -40,9 +39,9 @@ async function boot(config?: ContextChannelConfig): Promise<Booted> {
   });
   onTestFinished(() => app.dispose().catch(() => {}));
   const sessionId = SessionId(`assembler-${String(Math.random())}`);
-  const agent = await app.get(AgentLoop).create(sessionId, {
-    provider: "deepseek-official",
-    model: "deepseek-flash",
+  const { agent } = await app.get(Agents).create({
+    sessionId,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
   });
   return {
     app,

@@ -141,3 +141,24 @@ describe("端点面：上游产物自己缺 import 时，靠签名解析补上",
     // 否则它会以「超时」而不是「判据红」的方式失败。
   }, 60_000);
 });
+
+// 事件面的同一条判据（G10：承载者出口只在「本包引得到它」时才有意义）。缺它时实测的产物是
+// `@morlay/zephyr-ui` 的事件文件写 `import type { SessionId } from "@morlay/dsh-session/contract"`——
+// 框架层引了能力层（`just audit` 的层方向红）且它根本没声明那个依赖。
+describe("事件面：框架层不写上层承载者的出口", () => {
+  test("`zephyr-ui` 的 `sidebar-right/drop-outside` 载荷里 `SessionId` 直连上游出口", async () => {
+    const artifacts = await generateContracts({
+      upstreamRoot,
+      packages: ["@deepseek-ai/dsh-client-ui-sidebar-right"],
+      owners: ["@morlay/zephyr-ui"],
+      write: false,
+    });
+    const events = artifacts
+      .flatMap((artifact) => artifact.files)
+      .find((file) => file.path.endsWith("/client-ui-sidebar-right.events.ts"));
+    expect(events).toBeDefined();
+    const text = events?.text ?? "";
+    expect(text).toContain('import type { SessionId } from "@deepseek-ai/dsh-session/types";');
+    expect(text).not.toContain("@morlay/dsh-session/contract");
+  }, 60_000);
+});

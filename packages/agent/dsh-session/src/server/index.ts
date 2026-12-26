@@ -14,6 +14,7 @@ export { default as SessionStorePlugin } from "@deepseek-ai/dsh-session-store";
 export { provideSessionProjection } from "./session-projection.provide.ts";
 export { provideSessionProjectionCache } from "./session-projection-cache.provide.ts";
 export { provideSessionQuerySqlite } from "./session-query.provide.ts";
+export { provideSessionSearchSqlite } from "./session-search.provide.ts";
 export { provideTokenMeter } from "./token-meter.provide.ts";
 export { provideSessionsHost } from "./sessions-host.provide.ts";
 

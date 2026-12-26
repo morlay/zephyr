@@ -21,6 +21,7 @@ import {
   soleDockedTab,
 } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/stores.ts";
 import type { PinResource } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/tab-domain.ts";
+import type { SidebarSessionViews } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/session-views.ts";
 import {
   createSidebarRightController,
   type SidebarRightPlacement,
@@ -253,7 +254,12 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
 
   /** 建控制器、注册字典与右键菜单（**不注册任何座位**：座位归会话域）。 */
   onInit(): void {
-    this.factory = createSidebarRightController(this.tabs.face, this.pin, this.host);
+    this.factory = createSidebarRightController(
+      this.tabs.face,
+      this.pin,
+      this.host,
+      this.retainView,
+    );
     // `mounted` 的唯一来源：session 作用域源的当前绑定（上游由座位/控制器自己驱动，我们由这里驱动）。
     this.bindOnScreen();
     // 本行私有字典（`rightbar`）：数据在 `RightbarDictionary` 的 `@LocaleNamespace` 上，这里只注册它；
@@ -503,6 +509,21 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
     this.resources?.pin(address, signal);
   };
 
+  /**
+   * 每会话视图的持有（上游 `SidebarSessionViews['retain']`，工厂的第四个参数）。
+   *
+   * 上游那一份是 React 视图管理器（`../session-views.ts`）：持有 = 让该会话的右栏视图在后台渲染着，
+   * 直到释放或请求的 body 挂载。本仓的「视图」就是那份每会话 store（座位渲染时经 {@link surfaceOf}
+   * 懒建并交给控制器 `adopt`），所以持有 = 先把 store 建出来（`adopt` 因此立刻登记该会话）。
+   * 本仓不回收单会话的 surface（只在整行卸载时全清，见 {@link onDispose}），所以释放没有要撤销的东西。
+   * @param sessionId - 要持有的会话。
+   * @returns 释放持有。
+   */
+  private readonly retainView: SidebarSessionViews["retain"] = (sessionId) => {
+    this.surfaceOf(sessionId);
+    return () => {};
+  };
+
   /** 座位上报的「视口窄到会自动全屏」（`reportAutoFullscreen` 写，`host.autoFullscreen()` 读）。 */
   private autoFullscreen = false;
 
@@ -720,6 +741,28 @@ export class SidebarRightDefault extends SidebarRight implements OnInit, OnDispo
 
   readonly openResourceIn: SidebarRight["openResourceIn"] = (sessionId, address, options) =>
     this.core.openResourceIn(sessionId, address, options);
+
+  /**
+   * 后台持有某个会话的右栏（上游 0.4.0-rc.1 的 `SidebarRightController.retain`，桌面 Browser 命令路径用）：
+   * 保持该会话的视图，并等到它的 store 接受 tab 操作；`signal` 中止则放掉持有并抛。
+   */
+  readonly retain: SidebarRight["retain"] = (sessionId, signal) =>
+    this.core.retain(sessionId, signal);
+
+  /** 在某个会话的 pane 里选一个 tab：不展开栏、不动键盘焦点、不记布局历史。 */
+  readonly selectIn: SidebarRight["selectIn"] = (sessionId, tabId) =>
+    this.core.selectIn(sessionId, tabId);
+
+  /**
+   * 把某个会话的 tab 显示成它停靠栏的活动页（浮窗里的按浮窗自己的停靠动作收回），
+   * 并在同一条布局记录里展开 / 收起那一栏（不动键盘焦点）。
+   */
+  readonly dockIn: SidebarRight["dockIn"] = (sessionId, tabId, expanded) =>
+    this.core.dockIn(sessionId, tabId, expanded);
+
+  /** 某个会话的 tab 现在显示着没有（只看该会话的布局；后台保留下来的会话同样算）。 */
+  readonly isShowingIn: SidebarRight["isShowingIn"] = (sessionId, tabId) =>
+    this.core.isShowingIn(sessionId, tabId);
 
   readonly commandTarget: SidebarRight["commandTarget"] = (element) =>
     this.core.commandTarget(element);

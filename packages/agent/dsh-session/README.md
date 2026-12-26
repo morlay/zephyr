@@ -6,10 +6,10 @@
 ## 用法
 
 - 契约（`@Injectable() abstract class`）：`SessionData` / `SessionProjections` /
-  `SessionQuery` / `SessionProjectionCache` / `TokenMeter`；实现在同目录的 `*Default`。
+   `SessionQuery` / `SessionSearch` / `SessionProjectionCache` / `TokenMeter`；实现在同目录的 `*Default`。
   持久化的契约与实现**不在本包**：用 `@morlay/dsh-session-persistence`。
 - 装配（宿主半，`./server`）：`provideSession` / `provideSessionProjection` /
-  `provideSessionProjectionCache` / `provideSessionQuerySqlite` / `provideTokenMeter` /
+   `provideSessionProjectionCache` / `provideSessionQuerySqlite` / `provideSessionSearchSqlite` / `provideTokenMeter` /
   `provideSessionsHost`。
 - 两端契约（`./endpoint`）：`SessionId` 等身份与 `session/*` 的 wire 形状。
 - 测试支撑（`./testing`）：造日志的 fixtures、`runCoordinatorContract`、`createSessionContext`。

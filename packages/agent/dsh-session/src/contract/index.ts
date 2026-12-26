@@ -7,6 +7,7 @@ export * from "./session-data.contract.ts";
 export * from "./session-projection-cache.contract.ts";
 export * from "./session-projections.contract.ts";
 export * from "./session-query.contract.ts";
+export * from "./session-search.contract.ts";
 export * from "./session-skill-catalog.contract.ts";
 export * as SessionEvents from "./session.events.ts";
 export * from "./sessions.contract.client.ts";

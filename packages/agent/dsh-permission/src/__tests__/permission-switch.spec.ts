@@ -6,9 +6,9 @@
 //
 // 为什么值得单独测：实机上点确认"什么都不发"时，有两种可能——命令没注册（宿主侧），或 chip 早退（前端）。
 // 这条绿了，就说明宿主侧一直是好的，问题只能在 chip 拿到的那条会话身份上。
-import { AgentLoop } from "@morlay/dsh-agent-loop/contract";
 import { AgentLoopDefault, ToolExecutorNative } from "@morlay/dsh-agent-loop";
 import { provideAgent } from "@morlay/dsh-agent";
+import { Agents } from "@morlay/dsh-agent/contract";
 import { CommandEndpointClient } from "@morlay/dsh-command/ui";
 import { provideCommand } from "@morlay/dsh-command/server";
 import { providePermission } from "@morlay/dsh-permission/server";
@@ -68,15 +68,13 @@ async function boot(appEnv: AppEnvFixture): Promise<Booted> {
     appEnv,
   );
   if (two.client === undefined) throw new Error("client 没装上");
-  // `AgentLoop.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
+  // `agents.create` 自己走 `sessions.prepare(data, ...)`：这里只给身份，不预造会话。
   const sessionId = SessionId("permission-switch");
-  await two.host
-    .get(AgentLoop)
-    .create(
-      sessionId,
-      { provider: "deepseek-official", model: "deepseek-flash" },
-      { cwd: appEnv.values.dataDir },
-    );
+  await two.host.get(Agents).create({
+    sessionId,
+    agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+    meta: { cwd: appEnv.values.dataDir },
+  });
   return { host: two.host, client: two.client, sessionId };
 }
 

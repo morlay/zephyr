@@ -16,8 +16,7 @@ import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { AppEnv } from "@morlay/zephyr-app";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { describe, expect, test, type TestingAppEnv } from "@morlay/zephyr-app/testing";
-import { Llm } from "@morlay/dsh-agent/contract";
-import { AgentLoop } from "../contract/index.ts";
+import { Agents, Llm } from "@morlay/dsh-agent/contract";
 import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSubprocess } from "@morlay/dsh-subprocess/server";
@@ -64,13 +63,11 @@ describe("agent loop（假 LLM）", () => {
     async ({ appEnv }) => {
       const { app, adapter } = await agentApp(appEnv);
       try {
-        const agent = await app
-          .get(AgentLoop)
-          .create(
-            SessionId("s1"),
-            { provider: "deepseek-official", model: "deepseek-flash" },
-            { cwd: appEnv.values.dataDir },
-          );
+        const { agent } = await app.get(Agents).create({
+          sessionId: SessionId("s1"),
+          agentOptions: { provider: "deepseek-official", model: "deepseek-flash" },
+          meta: { cwd: appEnv.values.dataDir },
+        });
         agent.send(
           {
             id: MessageId("m1"),

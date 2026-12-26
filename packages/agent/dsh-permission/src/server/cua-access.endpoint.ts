@@ -95,9 +95,12 @@ export class CuaAccessEndpointRow extends CuaAccessEndpoint implements OnInit {
 
   /**
    * 持久 PTC 的当前配置。
-   * @returns 开着没有、能不能改。
+   *
+   * 上游 0.4.0-rc.1 把 `writable` 拿掉了（动态开关不受支持，`enablePersistentPtc` 只认已持久化好的运行时），
+   * 所以这一面与上游同形只剩 `persistent`。
+   * @returns 开着没有。
    */
-  override async ptcConfiguration(): Promise<{ persistent: boolean; writable: boolean }> {
+  override async ptcConfiguration(): Promise<{ persistent: boolean }> {
     return this.face().ptcConfiguration();
   }
 
