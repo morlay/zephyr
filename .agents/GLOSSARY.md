@@ -24,4 +24,4 @@ _避免使用_：隐藏入口、私有出口
 **dist-tag**：
 registry 上的频道名，按版本号推导：稳定版 → `latest`、`-alpha.*` → `alpha`、其余预发布 → `next`。
 
-_避免使用_：发布通道（通道指 GitHub Packages / npmjs / 本地模拟 registry 三条，不是 tag）
+_避免使用_：发布通道（通道指 npmjs / 本地模拟 registry 两条，不是 tag）

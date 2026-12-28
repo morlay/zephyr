@@ -43,8 +43,8 @@ just custom build # 打整装产物
 
 ## 发布形态
 
-`packages/**` 发布到 npm 与 GitHub Packages；`devpackages/**` 与 `apps/**` 不发布。发布只走 `just publish`（CI 发 GitHub Packages）
-或 `just publish-npm`（本地 / npmjs），细节见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)的「失败、发布与破坏性命令」。
+`packages/**` 发布到 npm（CI 在版本 tag 上发布）；`devpackages/**` 与 `apps/**` 不发布。发布只走 `just publish-npm`
+（本地默认落本地模拟 registry，显式 `--registry` 发 npmjs），细节见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)的「失败、发布与破坏性命令」。
 
 ## 深入
 

@@ -62,15 +62,9 @@ docs:
 dts:
     pnpm exec node devpackages/dts-prepare/src/cli.ts
 
-# 发布（GitHub Packages）：CI 专用，本地恒 exit 1（见 AGENTS.md 的三条通道）。
-publish *args:
-    pnpm exec devkit publish --github {{ args }}
-
-# 发布（本地模拟 registry / npmjs）：本地手动，唯一入口。
-#
-# 默认落到本地模拟 registry（`tool/npr` 的 verdaccio，http://127.0.0.1:7677/）；`--dry-run` 看包名 / 版本 /
-# dist-tag；`--force-republish` 覆盖本地同名同版本（只对 loopback 开放）。
-# 真发 npmjs 要显式 `--registry https://registry.npmjs.org/`。
+# 发布（唯一入口）：本地演练落本地模拟 registry（`tool/npr` 的 verdaccio，http://127.0.0.1:7677/），
+# 真发 npmjs 要显式 `--registry https://registry.npmjs.org/`（CI 在版本 tag 上走的是同一条，认证用 OIDC）；
+# `--dry-run` 看包名 / 版本 / dist-tag；`--force-republish` 覆盖本地同名同版本（只对 loopback 开放）。
 publish-npm *args:
     pnpm exec devkit publish {{ args }}
 

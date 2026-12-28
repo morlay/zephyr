@@ -1,7 +1,9 @@
-// 发布入口（由 `just publish` / `just publish-npm` 调用）：按包清单筛选发布集合，算 dist-tag，
-// 跳过 registry 上已有的版本，再逐包 `pnpm publish`。本地保护（GitHub Packages 只走 CI）在 justfile。
+// 发布入口（由 `just publish-npm` 调用）：按包清单筛选发布集合，算 dist-tag，
+// 跳过 registry 上已有的版本，再逐包 `pnpm publish`。
 //
 // 默认地址是**本地模拟 registry**（`tool/npr` 的 verdaccio），不带 `--registry` 时绝不会发到真 registry。
+// CI 在版本 tag 上带 `--registry https://registry.npmjs.org/`：认证由 pnpm 从 OIDC 环境（`id-token`）取，
+// 这里不读也不设任何 token 环境变量。
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
@@ -13,14 +15,6 @@ import { coverageProblems } from "./manifest-coverage.ts";
 
 /** 不带 `--registry` 时的默认地址：本地模拟 registry（`tool/npr` 的 verdaccio，宿主机 7677）。 */
 export const DEFAULT_REGISTRY = "http://127.0.0.1:7677/";
-
-/** GitHub Packages 的地址：这条通道只走 CI（本地没有发布者凭据，也没有人工卡点）。 */
-export const GITHUB_PACKAGES_REGISTRY = "https://npm.pkg.github.com/";
-
-/** 是不是 GitHub Packages 通道。 */
-export function requiresCi(registry: string): boolean {
-  return registry.startsWith(GITHUB_PACKAGES_REGISTRY);
-}
 
 /** 只认 loopback：覆盖发布（unpublish → publish）是本地演练用的，真 registry 上那是真删除。 */
 export function isLocalRegistry(registry: string): boolean {
@@ -178,12 +172,6 @@ export function registryOf(args: readonly string[]): string {
  */
 export async function run(root: string, args: readonly string[]): Promise<number> {
   const registry = registryOf(args);
-  if (requiresCi(registry) && process.env["GITHUB_ACTIONS"] === undefined) {
-    process.stderr.write(
-      "publish: GitHub Packages 只走 CI（本机没有发布者凭据）；本地发布用 `just publish-npm`\n",
-    );
-    return 1;
-  }
   const dryRun = args.includes("--dry-run");
   const forceRepublish = args.includes("--force-republish");
   if (forceRepublish && !isLocalRegistry(registry)) {

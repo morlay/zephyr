@@ -30,12 +30,12 @@ just docs     # = devkit docs：从各 .agents/GLOSSARY.md 生成 .agents/GLOSSA
 - `devkit build [--filter <包>]`：逐包构建并写回清单。
 - `devkit audit [--write] [--assembly]`：全部检查；`--write` 顺带删未用依赖，`--assembly` 出上游装配差集报告（信息，不进退出码）。
 - `devkit docs [--check]`：生成定义权地图（由各 `.agents/GLOSSARY.md` 生成；`--check` 只校验，不一致退出 1）。
-- `devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]`：发布；`--github` 只在 CI 里跑。
+- `devkit publish [--dry-run] [--force-republish] [--registry <url>]`：发布；默认落本地模拟 registry，真发 npmjs 显式给 `--registry`。
 - `devkit verify-release [--filter <包>] [--registry <url>] [--keep]`：发布前验收。
 - `devkit version <版本> [--dry-run]`：只 bump 发布集合。
 - `devkit clean`：删 `target/dts` 与 `packages/*/*`、`devpackages/*` 的 `dist`。
 
-根 `justfile` 的 `build` / `audit` / `docs` / `publish` / `publish-npm` / `verify-release` / `version` / `clean-dist` 都是它们的薄包装（`just dts` 是 `dts-prepare` 的入口）。
+根 `justfile` 的 `build` / `audit` / `docs` / `publish-npm` / `verify-release` / `version` / `clean-dist` 都是它们的薄包装（`just dts` 是 `dts-prepare` 的入口）。
 
 ## 出口
 

@@ -40,7 +40,7 @@
 
 - **跨层不变量**（依赖只向下、上游只读、上游知识只在适配行、一个能力一个 owner）：判据与理由见[系统设计](./.agents/designs/20260917-系统设计.md#接口与契约)，这里不复述。
 - **上游 `@deepseek-ai/*` 不可修改**：`vendor/**` 只读，要改行为就包一层（[上游同步技能](./.agents/skills/zephyr-upstream-sync/SKILL.md)）。
-- **发布**：只能由 `just publish`（CI 发 GitHub Packages）或 `just publish-npm`（本地 / npmjs）发起，**不许自己拼 `pnpm publish`**；通道、地址、覆盖重发、dist-tag、bump 前确认见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)的「失败、发布与破坏性命令」与[npm 发布线](./.agents/designs/20261118-npm发布线.md)。
+- **发布**：只能由 `just publish-npm` 发起（CI 在版本 tag 上经 npm OIDC 通道发 npmjs；本地默认落本地模拟 registry），**不许自己拼 `pnpm publish`**；通道、地址、覆盖重发、dist-tag、bump 前确认见[如何验证](./.agents/standards/HOW_TO_VERIFY.md)的「失败、发布与破坏性命令」与[npm 发布线](./.agents/designs/20261118-npm发布线.md)。
 
 ## 记录与 home
 

@@ -9,7 +9,7 @@ import { run as cleanRun } from "./build/clean.ts";
 import { scanGlossaryMap, writeGlossaryMap } from "./docs/glossary-map.ts";
 import { scanDesignContents, writeDesignContents } from "./docs/contents.ts";
 import { run as acceptanceRun } from "./release/acceptance.ts";
-import { GITHUB_PACKAGES_REGISTRY, run as publishRun } from "./release/publish.ts";
+import { run as publishRun } from "./release/publish.ts";
 import { run as versionRun } from "./release/version.ts";
 import { PACKAGES_FILTER } from "./workspace/packages.ts";
 
@@ -22,8 +22,8 @@ const USAGE = `devkit <build|audit|docs|publish|verify-release|version|clean> [�
                                       --assembly 出上游装配差集的完整报告（信息，不进退出码）
   devkit docs [--check]               生成定义权地图与设计目录（.agents/GLOSSARY-MAP.md / 各 .agents/CONTENTS.md）；
                                       --check 只校验，不一致退出 1
-  devkit publish [--github] [--dry-run] [--force-republish] [--registry <url>]
-                                      发布；--github 走 GitHub Packages（只许在 CI 里跑）
+  devkit publish [--dry-run] [--force-republish] [--registry <url>]
+                                      发布；默认落本地模拟 registry，真发 npmjs 显式给 --registry
   devkit verify-release [--filter <包>] [--keep]
                                       发布前验收（判据 2 / 7 / 8 / 9 / 10）
   devkit version <版本> [--dry-run]   只 bump 发布集合（dsh-oxc-node 走独立版本线）
@@ -97,16 +97,6 @@ async function docs(args: readonly string[]): Promise<number> {
   }
 }
 
-/** `--github` 翻译成 GitHub Packages 的地址；其余参数原样交给发布器。 */
-async function publish(args: readonly string[]): Promise<number> {
-  const github = args.includes("--github");
-  const rest = args.filter((arg) => arg !== "--github");
-  return await publishRun(
-    process.cwd(),
-    github ? [...rest, "--registry", GITHUB_PACKAGES_REGISTRY] : rest,
-  );
-}
-
 async function main(): Promise<number> {
   const [command, ...rest] = process.argv.slice(2);
   if (command === undefined || command === "--help" || command === "-h") {
@@ -116,7 +106,7 @@ async function main(): Promise<number> {
   if (command === "build") return await build(rest);
   if (command === "audit") return await audit(rest);
   if (command === "docs") return await docs(rest);
-  if (command === "publish") return await publish(rest);
+  if (command === "publish") return await publishRun(process.cwd(), rest);
   if (command === "verify-release") return await acceptanceRun(rest);
   if (command === "version") return await versionRun(process.cwd(), rest);
   if (command === "clean") return await cleanRun(process.cwd());

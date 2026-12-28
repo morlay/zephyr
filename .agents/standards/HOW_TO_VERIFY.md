@@ -51,5 +51,5 @@ flowchart TD
 ## 失败、发布与破坏性命令
 
 - **失败就停下修**或说清阻塞点；不放宽检查、不改断言迁就实现；调试探针当轮删掉（`git diff` 没有一次性代码）。
-- **发布**：home 是[设计 npm 发布线](../designs/20261118-npm发布线.md)；命令只有 `just publish`（CI → GitHub Packages）与 `just publish-npm`（本地 / npmjs），别拼 `pnpm publish`；默认发本地模拟 registry（`http://127.0.0.1:7677/`），真发 npmjs 显式 `--registry`；同版本换内容用 `--force-republish`（只对 loopback）；发布前先 `just build`；dist-tag 随版本号（稳定 `latest` / `-alpha.*` `alpha` / 其余 `next`）；bump 前 `pnpm view` 确认没占用。
+- **发布**：home 是[设计 npm 发布线](../designs/20261118-npm发布线.md)；命令只有 `just publish-npm`，别拼 `pnpm publish`；CI 在版本 tag（`v*`）上经 npm OIDC 通道带 `--registry https://registry.npmjs.org/` 发 npmjs；本地默认发本地模拟 registry（`http://127.0.0.1:7677/`），真发 npmjs 显式 `--registry`；同版本换内容用 `--force-republish`（只对 loopback）；发布前先 `just build`；dist-tag 随版本号（稳定 `latest` / `-alpha.*` `alpha` / 其余 `next`）；bump 前 `pnpm view` 确认没占用。
 - **破坏性命令**：`rm -rf` 只对能重建的（`node_modules` / `dist` / 缓存）；`*.sqlite` / 会话库 / 用户数据不能重建——先说清删什么、执行前 `ls -la`、看见数据就停下问；gitignore ≠ 可以删。

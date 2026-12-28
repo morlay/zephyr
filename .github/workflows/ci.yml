@@ -1,7 +1,9 @@
 name: ci
 
-# 一份流程：PR 与任意分支的推送只跑检查；`main` / `next` 的推送在检查通过后再发布。
+# 一份流程：PR 与任意分支的推送只跑检查；版本 tag（`v*`）的推送在检查通过后再发布到 npm。
 # 发布那一步用 `if` 拦住，所以不需要第二个 workflow，也不需要可复用的检查模板。
+# 认证走 npm 的 OIDC（trusted publishing）：`id-token: write` 换短时凭证，不存长期 token；
+# npmjs 上每个包的 trusted publisher 指向本文件（用户 `morlay`、仓库 `zephyr`、workflow `ci.yml`）。
 on:
   push:
   pull_request:
@@ -34,6 +36,7 @@ jobs:
       - run: just prepare
       - run: just dts
       - run: just lint
+      - run: just audit
       - run: just test
         env:
           TEST_PG_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -41,11 +44,11 @@ jobs:
   publish:
     needs: check
     if: >-
-      github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/next')
+      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -54,12 +57,5 @@ jobs:
       - run: just dts
       - run: just build
 
-      - name: Login to GitHub Packages
-        run: |
-          echo "//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}" >> ~/.npmrc
-          echo "@morlay:registry=https://npm.pkg.github.com/" >> ~/.npmrc
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish to GitHub Packages
-        run: just publish
+      - name: Publish to npm
+        run: just publish-npm --registry https://registry.npmjs.org/

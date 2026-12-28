@@ -44,7 +44,7 @@ describe("isLocalRegistry", () => {
 
   test("真 registry 不算本地", () => {
     expect(isLocalRegistry("https://registry.npmjs.org/")).toBe(false);
-    expect(isLocalRegistry("https://npm.pkg.github.com/")).toBe(false);
+    expect(isLocalRegistry("https://registry.example.com/")).toBe(false);
   });
 
   test("不是 URL 也不算本地", () => {
