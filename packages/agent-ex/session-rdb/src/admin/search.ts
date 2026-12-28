@@ -4,8 +4,7 @@
 // 语义字段从事件载荷抽取（`search-extract.ts`），匹配 / 打分 / 摘要与上游同一口径（`search-text.ts`）。
 //
 // **第一版不立索引**：一次查询按 scope 与筛选条件遍历会话、逐会话在内存里匹配（无独立索引文件、无新表）。
-// 契约语义（错误码、排序、高亮、hasMore / complete、字段口径、scope）与上游一致；`complete` 恒为 true
-// ——读的是库里的全部历史，没有「还没索引完」的部分。
+// 跨会话扫描若碰到当前宿主不支持的日志，继续检索其余会话并以 `complete: false` 收尾。
 //
 // 错误类经 `@morlay/dsh-session` 包根取上游那份（`SessionSearchError`，与上游消费方同一身份，
 // `instanceof` 通得过）；扩展层运行期零上游 import。
@@ -443,7 +442,7 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
     assertNotAborted(signal);
     this.assertOpen();
     if (ranked.items.length > 0) yield { type: "matches", items: ranked.items };
-    yield { type: "done", hasMore: ranked.hasMore, complete: true };
+    yield { type: "done", hasMore: ranked.hasMore, complete: ranked.complete };
   }
 
   /** 契约要求的收集口径：按到达顺序拼 `matches`，遇到 `done` 即止。 */
@@ -494,15 +493,31 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
   private async rank(
     spec: ResolvedQuery,
     options: StreamOptions | undefined,
-  ): Promise<{ readonly items: readonly SessionHit[]; readonly hasMore: boolean }> {
+  ): Promise<SearchResult> {
     const signal = options?.signal;
     const snapshots = await this.snapshots(signal);
     const found: RankedSession[] = [];
+    let complete = true;
     for (const snapshot of snapshots) {
       assertNotAborted(signal);
       const header = snapshot.header;
       if (!matchesSession(spec, header)) continue;
-      const docs = await this.sessionDocs(header.id, signal);
+      let docs: SessionDocs;
+      try {
+        docs = await this.sessionDocs(header.id, signal);
+      } catch (error) {
+        assertNotAborted(signal);
+        // 上游词表拒读没有域码，只认 load 抛出的格式错误，不吞存储故障或损坏。
+        if (
+          !(error instanceof SessionSearchError) ||
+          error.code !== "SESSION_SEARCH_INDEX_FAILED" ||
+          !(error.cause instanceof Error) ||
+          error.cause.name !== "SessionFormatUnsupportedError"
+        )
+          throw error;
+        complete = false;
+        continue;
+      }
       const matched = pickSessionMatch(docs, spec);
       if (matched === undefined) continue;
       found.push({
@@ -517,6 +532,7 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
     return {
       items: found.slice(0, spec.limit).map((entry) => hitOf(entry, spec, preferContent)),
       hasMore: found.length > spec.limit,
+      complete,
     };
   }
 

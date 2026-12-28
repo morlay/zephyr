@@ -2,6 +2,8 @@
 //
 // 钉的是契约语义：错误码、字段口径、排序、高亮 span、hasMore / complete、scope 与范围过滤。
 import { onTestFinished } from "vitest";
+import { E } from "@morlay/zephyr-rdb";
+import { events } from "../../data/entities/index.ts";
 import { SessionId, SessionSearch, SessionSeq } from "@morlay/dsh-session/contract";
 import { titleEvent, turnLog, meta } from "@morlay/dsh-session/testing";
 import { SessionSearchRdb } from "@morlay/session-rdb";
@@ -74,6 +76,51 @@ describe("session-rdb session search replacement", () => {
         snippet: "needle title",
         highlights: [{ start: 0, end: 6 }],
       },
+    });
+  });
+
+  test("跨会话跳过不支持的日志并标记不完整，单会话仍拒读", async () => {
+    const { search, assembled, dispose } = await harness();
+    onTestFinished(() => dispose());
+    await seeded(assembled);
+    const persistence = rdbOf(assembled.app);
+    const table = events.table(persistence.backend.database);
+    const row = (await persistence.readModel().getEventRows("alpha"))[0];
+    if (row === undefined) throw new Error("缺少测试事件");
+    await table.update(
+      {
+        f_type: "future/required",
+        f_data: JSON.stringify({ type: "future/required", seq: 0, time: 0, data: {} }),
+      },
+      E.eq(table.f_event_id, row.fEventId),
+    );
+
+    const result = await search.search({ query: "prompt" });
+    expect(result.items.map((hit) => hit.sessionId)).toEqual(["beta"]);
+    expect(result).toMatchObject({ complete: false, hasMore: false });
+    await expect(search.search({ query: "needle" })).resolves.toEqual({
+      items: [],
+      hasMore: false,
+      complete: false,
+    });
+    await expect(
+      search.searchSession({ sessionId: SessionId("alpha"), query: "prompt" }),
+    ).rejects.toMatchObject({
+      code: "SESSION_SEARCH_INDEX_FAILED",
+      cause: { name: "SessionFormatUnsupportedError" },
+    });
+  });
+
+  test("普通存储错误不会降级成不完整结果", async () => {
+    const { search, assembled, dispose } = await harness();
+    onTestFinished(() => dispose());
+    await seeded(assembled);
+    const reads = rdbOf(assembled.app).backend.reads;
+    reads.getSession = async () => {
+      throw new Error("storage unavailable");
+    };
+    await expect(search.search({ query: "prompt" })).rejects.toMatchObject({
+      code: "SESSION_SEARCH_INDEX_FAILED",
     });
   });
 
