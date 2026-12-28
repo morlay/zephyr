@@ -16,10 +16,7 @@ dep *args:
     pnpm install {{ args }}
 
 update:
-    pnpm exec -r \
-        --filter "./devpackages/*"  \
-        --filter "./packages/*/*" \
-        taze latest -w
+    pnpm update
 
 prepare:
     just vendor sync
@@ -41,7 +38,7 @@ fmt:
 # 格式（`oxfmt --check`）不进这道门：它是提交前的本地习惯。
 # 静态检查：oxlint 单进程扫全仓（含 type-aware 规则，配置在 `devpackages/devkit/src/lint/`，其中 `rules/base.ts` 已排除 `vendor/**`）。
 lint *args=".":
-    TSRS_FAST=1 pnpm exec oxlint {{ args }}
+    pnpm exec oxlint {{ args }}
 
 # 结构性判据（面边界 / 面入口 / 值边 / 前后端友好 / 唯一化 / 声明未用 / 扩展边界 / 部署值 …）：有违规退出 1。
 # 范围：全部 workspace 包（`pnpm -r --filter ./packages/*/*`）+ 10 类全仓扫描（文档 / 部署值 / SQL 转义 / 目录名 /

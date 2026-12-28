@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { jsonRecordOf, propertyOf } from "../shape.ts";
 import { rolldown } from "rolldown";
-import type { Plugin } from "rolldown";
+import type { Plugin, RolldownOptions } from "rolldown";
 import { clientAssetPlugin, NODE_BUILTIN } from "./assets.ts";
 import { cssInlinePlugins, type CssAssetPolicy } from "./css.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
@@ -19,6 +19,18 @@ const factoryBanner = (name: string): string =>
   `window.__ModuleLoader__.load({ id: ${JSON.stringify(name)}, factory: (require) => {`;
 const FACTORY_INTRO = "var module = { exports: {} }; var exports = module.exports;";
 const FACTORY_FOOTER = "return module.exports; } });";
+
+// 装饰器：项目 tsconfig 开的是 `experimentalDecorators`（legacy 语义），转译器必须显式按同一套降级。
+// 只靠 rolldown 读 tsconfig 不够：它按 input 路径向上找，且命中还要 tsconfig 的 include 匹配得到——
+// 测试夹具在隐藏目录 `.tmp/`（`include: ["**/*"]` 不含 dotfile），上游源码住在没有 tsconfig 祖先的
+// `node_modules`。开关丢了，产物里就留下 `@(…) class` 这种非标准语法，执行即 `SyntaxError`。
+// 两处声明同一件事（tsconfig 的 experimentalDecorators 与 `transform.decorator.legacy`）是有意的，
+// 那条 `CONFIGURATION_FIELD_CONFLICT` 提示没有信息量——同 zephyr-dev 的联邦打包，滤掉。
+const DECORATOR_LEGACY = { legacy: true } as const;
+const onBundleLog: NonNullable<RolldownOptions["onLog"]> = (level, log, defaultHandler) => {
+  if (log.code === "CONFIGURATION_FIELD_CONFLICT") return;
+  defaultHandler(level, log);
+};
 
 export interface CordisClientOptions {
   // 插件 id（`__ModuleLoader__.load` 的 id 与样式 tag 前缀）
@@ -191,7 +203,8 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
     // 必然在 boot 期抛错（`missed the module table`）。
     platform: "browser",
     resolve: { conditionNames: spec.conditionNames },
-    transform: { define: spec.define },
+    transform: { define: spec.define, decorator: DECORATOR_LEGACY },
+    onLog: onBundleLog,
     // 内置模块**不能** external：`platform: 'browser'` 下 rolldown 默认把 node 内置标成 external，
     // 浏览器 require 它们必然失败。显式放行 → 走 clientAssetPlugin 的替身。
     external: (id: string) => {
@@ -265,6 +278,8 @@ export async function bundleClientLibrary(options: {
     input: options.entry,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     platform: "browser",
+    transform: { decorator: DECORATOR_LEGACY },
+    onLog: onBundleLog,
     // 相对路径（含样式、资产、包内模块）照常处理；**裸说明符外置**——例外是「源码子路径」
     // （`<pkg>/src/...`：样式与内联模块，如上游平台包的 `src/client/X.module.css`）与样式说明符：
     // 它们跟本地源码一样内联（与联邦构建里「`src/*` 不外置」同一规则）。
