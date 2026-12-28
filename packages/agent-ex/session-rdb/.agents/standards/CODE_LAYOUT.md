@@ -2,7 +2,7 @@
 
 - 这份管 `src/**` 的目录、文件粒度、命名与依赖方向。
 - 不定包出口形状（包根与 `./contract` / `./endpoint` / `./server` / `./ui` / `./testing`），不定上游 `dsh-*` 契约与 `zephyr-rdb` 的内部结构。
-- 相邻：读口径见[三类读](./READ_PATH.md)，命令与 spec 怎么跑见[测试与验证](./TESTING.md)，夹具见[夹具与替身](./TESTKIT.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
+- 相邻：读口径见[三类读](./READ_PATH.md)，命令与 spec 怎么跑见[测试与验证](./TESTING.md)，夹具见[夹具与替身](./testkit.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
 
 ## 规则
 

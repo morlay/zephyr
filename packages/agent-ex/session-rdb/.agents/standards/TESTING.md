@@ -2,7 +2,7 @@
 
 - 这份管命令入口、测试分层、接缝索引、环境门与未覆盖。
 - 不写产品行为；通用规则（证据矩阵、失败处理、发布纪律）见根仓库的[证据矩阵与发布纪律](../../../../../.agents/standards/HOW_TO_VERIFY.md)。
-- 相邻：spec 放哪见[面与依赖方向](./CODE_LAYOUT.md)，夹具与替身见[夹具与替身](./TESTKIT.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
+- 相邻：spec 放哪见[面与依赖方向](./CODE_LAYOUT.md)，夹具与替身见[夹具与替身](./testkit.md)；格式见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
 
 ## 命令入口
 
@@ -65,5 +65,5 @@ find packages/agent-ex/session-rdb/src -name '*.spec.*' | sort
 
 1. **必须** 编辑、派生、重放的语义：[编辑动作的切点与重放](../designs/20261210-编辑动作的切点与重放.md) 或[会话日志、派生与继承](../designs/20261209-会话日志、派生与继承.md)。
 2. **必须** 读口径、写路径、迁移：对应的设计篇，加[三类读](./READ_PATH.md)。
-3. **必须** 接缝、分层、夹具：本文与[夹具与替身](./TESTKIT.md)。
+3. **必须** 接缝、分层、夹具：本文与[夹具与替身](./testkit.md)。
 4. **必须** 明知不修、等上游或等外部：[债](../debts/)，写法见根 [文档格式](../../../../../.agents/standards/RECORD_FORMAT.md)。
