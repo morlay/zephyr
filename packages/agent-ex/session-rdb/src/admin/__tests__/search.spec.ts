@@ -7,6 +7,8 @@ import { events } from "../../data/entities/index.ts";
 import { SessionId, SessionSearch, SessionSeq } from "@morlay/dsh-session/contract";
 import { titleEvent, turnLog, meta } from "@morlay/dsh-session/testing";
 import { SessionSearchRdb } from "@morlay/session-rdb";
+import { createToolResultMessage } from "@morlay/dsh-agent";
+import { ToolCallId } from "@morlay/dsh-agent/server";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { implOf, rdbOf } from "../../__tests__/support/impl.ts";
 import { startHarness, type Harness } from "../../__tests__/support/host.ts";
@@ -229,6 +231,78 @@ describe("session-rdb session search replacement", () => {
     });
     expect(bounded.items).toHaveLength(1);
     expect(bounded.hasMore).toBe(true);
+  });
+
+  test("跨会话默认查询不读大工具结果；显式请求 tool-result 仍可命中", async () => {
+    const { search, assembled, dispose } = await harness();
+    onTestFinished(() => dispose());
+    const persistence = rdbOf(assembled.app);
+    const text = "x".repeat(256 * 1024) + " toolmarker";
+    const message = createToolResultMessage({
+      callId: ToolCallId("search-test"),
+      content: [{ type: "text", text }],
+      isError: false,
+    });
+    await persistence.createAndAppend(meta("large", "/work"), [
+      ...turnLog(0, 1, { users: [{ id: "u1", text: "needle" }] }),
+      {
+        type: "tool/result",
+        seq: SessionSeq(6),
+        time: 6,
+        surfaceOp: "append",
+        data: { turn: 1, step: 1, message },
+      },
+      titleEvent(7, "after result"),
+    ]);
+
+    const reads = persistence.backend.reads;
+    const get = reads.getEventRows.bind(reads);
+    const select = reads.selectEventRows.bind(reads);
+    const types: string[] = [];
+    reads.getEventRows = async (...args) => {
+      const rows = await get(...args);
+      types.push(...rows.map((row) => row.fType));
+      return rows;
+    };
+    reads.selectEventRows = async (...args) => {
+      const rows = await select(...args);
+      types.push(...rows.map((row) => row.fType));
+      return rows;
+    };
+
+    const result = await search.search({ query: "needle" });
+    expect(result.items[0]).toMatchObject({
+      title: "after result",
+      match: { field: "prompt", seq: 2 },
+    });
+    expect(types).toContain("user/message");
+    expect(types).not.toContain("tool/result");
+    const explicit = await search.search({ query: "toolmarker", fields: ["tool-result"] });
+    expect(explicit.items[0]?.match).toMatchObject({ field: "tool-result", seq: 6 });
+    expect(types).toContain("tool/result");
+
+    types.length = 0;
+    const titles = await search.search({ query: "after", fields: ["title"] });
+    expect(titles.items[0]?.match).toMatchObject({ field: "title", seq: 7 });
+    expect(types).toEqual(["session/title"]);
+  });
+
+  test("旧格式保留整段转换，不对历史事件直接套当前字段过滤", async () => {
+    const { search, assembled, dispose } = await harness();
+    onTestFinished(() => dispose());
+    await seeded(assembled);
+    const reads = rdbOf(assembled.app).backend.reads;
+    const getSession = reads.getSession.bind(reads);
+    reads.getSession = async (id) => {
+      const row = await getSession(id);
+      return row === undefined ? undefined : { ...row, fVersion: 3 };
+    };
+    reads.selectEventRows = async () => {
+      throw new Error("旧格式不应走稀疏读");
+    };
+    const result = await search.search({ query: "needle" });
+    expect(result.items.map((hit) => hit.sessionId)).toEqual(["alpha"]);
+    expect(result.complete).toBe(true);
   });
 
   test("错误码：空 query / NUL query / 非法 limit / 空 fields / 未知会话", async () => {

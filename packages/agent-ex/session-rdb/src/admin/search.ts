@@ -8,8 +8,18 @@
 //
 // 错误类经 `@morlay/dsh-session` 包根取上游那份（`SessionSearchError`，与上游消费方同一身份，
 // `instanceof` 通得过）；扩展层运行期零上游 import。
-import { SessionId, SessionSearch, SessionSeq } from "@morlay/dsh-session/contract";
-import { SessionSearchError } from "@morlay/dsh-session";
+import {
+  SESSION_FORMAT_VERSION,
+  SessionId,
+  SessionSearch,
+  SessionSeq,
+} from "@morlay/dsh-session/contract";
+import { KNOWN_SESSION_EVENT_TYPES, SessionSearchError } from "@morlay/dsh-session";
+import { repairAssistantSettlement, repairRequestHeaders } from "../data/store/read-view/shape.ts";
+import { validateStoredEvents } from "@morlay/dsh-session-persistence";
+import { E, inList } from "@morlay/zephyr-rdb";
+import { isKnownEventType } from "../data/event-shape.ts";
+import { rowToEvent, rowToMeta } from "../data/store/log/rows.ts";
 import type { SessionEvent, SessionHeader } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
@@ -504,7 +514,7 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
       if (!matchesSession(spec, header)) continue;
       let docs: SessionDocs;
       try {
-        docs = await this.sessionDocs(header.id, signal);
+        docs = await this.sessionDocs(header.id, signal, spec.eventFields);
       } catch (error) {
         assertNotAborted(signal);
         // 上游词表拒读没有域码，只认 load 抛出的格式错误，不吞存储故障或损坏。
@@ -534,6 +544,48 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
       hasMore: found.length > spec.limit,
       complete,
     };
+  }
+
+  /**
+   * 当前格式的跨会话搜索只取参与匹配的事件体。标题也用于展示，所以始终取。
+   * 保留未知类型和 request/header 的拒读判定；旧日志需要整段转换，仍由 load 处理。
+   */
+  private async searchEvents(
+    id: SessionId,
+    signal: AbortSignal | undefined,
+    fields: readonly SearchField[] | undefined,
+  ): Promise<readonly SessionEvent[]> {
+    const store = asRdbStore(this.persistence);
+    const key = String(id);
+    if (fields === undefined || fields.includes("tool-result")) {
+      return (await store.load(key, signal)).events;
+    }
+    const reads = store.readModel();
+    const row = await reads.getSession(key);
+    assertNotAborted(signal);
+    if (row === undefined || row.fVersion !== SESSION_FORMAT_VERSION) {
+      return (await store.load(key, signal)).events;
+    }
+
+    const wanted = ["session/title", "request/header"];
+    if (fields.includes("prompt")) wanted.push("user/message");
+    if (fields.includes("response") || fields.includes("thinking"))
+      wanted.push("assistant/message");
+    if (fields.includes("tool-call")) wanted.push("tool/call");
+    const type = reads.columns.event.type;
+    const rows = await reads.selectEventRows(
+      key,
+      E.or(inList(type, wanted), E.not(inList(type, [...KNOWN_SESSION_EVENT_TYPES]))),
+    );
+    assertNotAborted(signal);
+    // 不能从稀疏的投影恢复旧形状或判断未知事件能否忽略。交回严格读路径。
+    if (rows.some((event) => !isKnownEventType(event.fType))) {
+      return (await store.load(key, signal)).events;
+    }
+    const events = rows.map(rowToEvent);
+    repairAssistantSettlement(events);
+    repairRequestHeaders(events);
+    return validateStoredEvents(rowToMeta(row), events);
   }
 
   private async snapshots(signal: AbortSignal | undefined): Promise<readonly Snapshot[]> {
@@ -569,10 +621,14 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
    * 一个会话的可检索文本：最后一条 `session/title` 事件是当前标题（上游只搜当前标题那一份），
    * 其余事件按字段口径抽取。
    */
-  private async sessionDocs(id: SessionId, signal: AbortSignal | undefined): Promise<SessionDocs> {
-    let loaded: { readonly events: readonly SessionEvent[] };
+  private async sessionDocs(
+    id: SessionId,
+    signal: AbortSignal | undefined,
+    fields?: readonly SearchField[],
+  ): Promise<SessionDocs> {
+    let events: readonly SessionEvent[];
     try {
-      loaded = await asRdbStore(this.persistence).load(String(id), signal);
+      events = await this.searchEvents(id, signal, fields);
     } catch (cause) {
       if (cause instanceof SessionSearchError) throw cause;
       throw searchError(
@@ -583,7 +639,7 @@ export class SessionSearchRdb extends SessionSearch implements OnDispose {
     }
     let title: Doc | undefined;
     const docs: Doc[] = [];
-    for (const event of loaded.events) {
+    for (const event of events) {
       const seq = Number(event.seq);
       if (event.type === "session/title") {
         const data = recordView(event.data);
