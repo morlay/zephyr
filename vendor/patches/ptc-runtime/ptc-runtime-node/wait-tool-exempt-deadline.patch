@@ -1,0 +1,114 @@
+
+# 做什么：`run_code` 的 deadline 在等待类工具（`tools.wait_agent` / `tools.ask_user_question`）挂起期间暂停，
+# 结算后按剩余时间继续扣（并发多个等待用计数）；审批（approval）等待不豁免（上游有意计入）。
+# 为什么：上游 `timeoutMs`（默认 120s）把嵌套工具等待也计入，而 `wait_agent` 最长可等 3600000ms，一调就被砍。
+# 销账条件：上游给等待类工具开出 deadline 豁免（或给 `PtcRunSpec` 开暂停语义）时删本补丁。
+# 改到：packages/ptc-runtime/ptc-runtime-node/src/worker.ts。
+# 关联债：vendor/.agents/debts/20261229-等待类工具的嵌套等待计入ptc的deadline.md
+diff --git a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts b/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+index 9ed13f0c7e..df1c452ded 100644
+--- a/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
++++ b/packages/ptc-runtime/ptc-runtime-node/src/worker.ts
+@@ -23,6 +23,15 @@ import { readProgramResult, PROGRAM_PROTOCOL_VERSION, type ProgramBootData, type
+ 
+ const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+ 
++/**
++ * 本地 patch（patches/ptc-runtime/ptc-runtime-node/wait-tool-exempt-deadline.patch）：`run_code` 的
++ * deadline 把嵌套工具等待也计入（`timeoutMs` 默认 120s），`wait_agent` 这类等待类工具在程序里一调就被砍。
++ * 给 deadline 加暂停 / 恢复：`tools` 命名空间里列在这里的等待类工具挂起期间不计时，结算后按剩余时间继续扣。
++ * 审批（approval）等待**不**豁免（上游有意计入）。销账条件：上游自己给等待类工具开出 deadline 豁免（或给
++ * `PtcRunSpec` 开暂停语义）。改到 `packages/ptc-runtime/ptc-runtime-node/src/worker.ts`。
++ */
++const DEADLINE_EXEMPT_WAIT_TOOLS: ReadonlySet<string> = new Set(['wait_agent', 'ask_user_question'])
++
+ /**
+  * 本地 patch（patches/source-loader.patch）：源码面子进程的 loader，由部署侧注入（`DSH_SOURCE_LOADER`，
+  * 本仓库是 `@morlay/dsh-oxc-node`）。上游只给子进程 `--experimental-vm-modules` 并清空环境变量，于是
+@@ -52,6 +61,9 @@ interface Evaluation {
+   invoke: typeof invokeBinding
+   pending: number
+   pendingBytes: number
++  /** 本地 patch（patches/ptc-runtime/ptc-runtime-node/wait-tool-exempt-deadline.patch）：挂起 / 恢复 deadline 计时。 */
++  pauseDeadline(): void
++  resumeDeadline(): void
+   admit(entry: PtcOutput): void
+   truncateOutput(): void
+   finish(error?: PtcRunFailure, value?: PtcJsonValue, discard?: boolean): void
+@@ -144,11 +156,35 @@ export class ProgramWorker {
+     this.stderr = ''
+     const output: PtcOutput[] = []
+     const result = Promise.withResolvers<PtcRunResult>()
+-    const timer = spec.timeoutMs === null ? undefined : setTimeout(() => {
+-      const phase = evaluation.completion !== undefined ? 'during execution' : 'before code started'
+-      const message = `execution timed out ${phase} (${spec.timeoutMs}ms)`
+-      evaluation.finish({ kind: 'timeout', message }, undefined, evaluation.completion === undefined)
+-    }, spec.timeoutMs)
++    // 本地 patch（patches/ptc-runtime/ptc-runtime-node/wait-tool-exempt-deadline.patch）：deadline 可暂停。
++    // 挂起时 clearTimeout 并扣掉已用的一段，恢复时按剩余重新 arm；`timeoutMs === null` 时没有 timer，
++    // 暂停 / 恢复都是 no-op。并发多个等待用计数，全部结算才恢复；已 settle 后不再恢复。
++    const deadline: { remainingMs: number; startedAt: number; timer: ReturnType<typeof setTimeout> | undefined } | undefined =
++      spec.timeoutMs === null ? undefined : { remainingMs: spec.timeoutMs, startedAt: 0, timer: undefined }
++    let deadlineSuspensions = 0
++    const armDeadline = (): void => {
++      if (deadline === undefined) return
++      deadline.startedAt = Date.now()
++      deadline.timer = setTimeout(() => {
++        const phase = evaluation.completion !== undefined ? 'during execution' : 'before code started'
++        const message = `execution timed out ${phase} (${spec.timeoutMs}ms)`
++        evaluation.finish({ kind: 'timeout', message }, undefined, evaluation.completion === undefined)
++      }, deadline.remainingMs)
++    }
++    armDeadline()
++    const pauseDeadline = (): void => {
++      if (deadline === undefined || evaluation.settled) return
++      deadlineSuspensions += 1
++      if (deadlineSuspensions > 1) return
++      if (deadline.timer !== undefined) { clearTimeout(deadline.timer); deadline.timer = undefined }
++      deadline.remainingMs = Math.max(0, deadline.remainingMs - (Date.now() - deadline.startedAt))
++    }
++    const resumeDeadline = (): void => {
++      if (deadline === undefined || deadlineSuspensions === 0) return
++      deadlineSuspensions -= 1
++      if (deadlineSuspensions > 0 || evaluation.settled || deadline.timer !== undefined) return
++      armDeadline()
++    }
+     const onAbort = (): void => {
+       evaluation.finish({ kind: 'abort', message: this.hasStateOwner ? 'execution canceled' : messageOf(spec.signal?.reason) }, undefined, evaluation.completion === undefined)
+     }
+@@ -167,6 +203,7 @@ export class ProgramWorker {
+         })),
+       },
+       spec, bindings, pending: 0, pendingBytes: 0,
++      pauseDeadline, resumeDeadline,
+       invoke: AsyncLocalStorage.bind((binding, args, signal) => invokeBinding(binding, args, signal, image => this.registerImage(image))),
+       truncateOutput: () => {
+         ledger.truncated = true
+@@ -185,7 +222,7 @@ export class ProgramWorker {
+       finish: (error, value, discard = false) => {
+         if (evaluation.settled) return
+         evaluation.settled = true
+-        clearTimeout(timer)
++        if (deadline?.timer !== undefined) { clearTimeout(deadline.timer); deadline.timer = undefined }
+         spec.signal?.removeEventListener('abort', onAbort)
+         evaluation.controller.abort(error?.message ?? 'evaluation settled')
+         const initializationIncomplete = this.pendingInitialization !== undefined
+@@ -409,6 +446,10 @@ export class ProgramWorker {
+         }
+         evaluation.pending += 1
+         evaluation.pendingBytes += bytes
++        // 本地 patch（patches/ptc-runtime/ptc-runtime-node/wait-tool-exempt-deadline.patch）：等待类工具
++        // 挂起等待期间暂停 deadline，结算（含抛错）后恢复；只认 `tools` 命名空间的白名单。
++        const suspendsDeadline = global === 'tools' && DEADLINE_EXEMPT_WAIT_TOOLS.has(name)
++        if (suspendsDeadline) evaluation.pauseDeadline()
+         let value
+         try {
+           value = await evaluation.invoke(fn, args, evaluation.controller.signal)
+@@ -419,6 +460,7 @@ export class ProgramWorker {
+         } finally {
+           evaluation.pending -= 1
+           evaluation.pendingBytes -= bytes
++          if (suspendsDeadline) evaluation.resumeDeadline()
+         }
+         // A late binding result must not fill the pipe shared with the next evaluation.
+         // oxlint-disable-next-line typescript/no-unnecessary-condition -- The evaluation may settle while the binding is pending.

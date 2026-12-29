@@ -13,6 +13,9 @@ export const steps: Step[] = [
   { type: "git", patch: "vendor/cordis/decorator-dual-protocol.patch" },
   // source-loader：源码面转译器只由部署侧注入（DSH_SOURCE_LOADER）+ 桌面 ELECTRON_RUN_AS_NODE 接缝
   { type: "git", patch: "ptc-runtime/ptc-runtime-node/source-loader.patch" },
+  // wait-tool-exempt-deadline：`run_code` 的 deadline 在等待类工具（`wait_agent` / `ask_user_question`）挂起期间暂停
+  // （同文件叠加，排在 source-loader 之后；等上游开豁免，债见 vendor/.agents/debts/20261229-等待类工具的嵌套等待计入ptc的deadline.md）
+  { type: "git", patch: "ptc-runtime/ptc-runtime-node/wait-tool-exempt-deadline.patch" },
   // rrule-namespace-import：rrule 联邦产物没有 default，按 ESM 具名面导入
   { type: "git", patch: "util/time/rrule-namespace-import.patch" },
   // subprocess-lazy-tsconfig-path：SOURCE_TSCONFIG_PATH 惰性求值（happy-dom 里 import.meta.url 不是 file 协议）
