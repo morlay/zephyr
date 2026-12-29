@@ -12,6 +12,7 @@
     "dist",
     "src",
     "icon.svg",
+    "docs",
     "locale/*.json",
     "!**/__tests__"
   ],

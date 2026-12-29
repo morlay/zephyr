@@ -8,6 +8,7 @@
 `better-session` → `@morlay/session-rdb`，`dsh-agent-use-profile` → `@morlay/agent-use`，
 `dsh-configurable-sandbox-profile` → `@morlay/configurable-sandbox`，`dsh-session-mode-profile` → `@morlay/session-mode`。
 门面只有 [`better-session`](./better-session/README.md) 一份；其余三个包的事实只在包清单与行入口里。
+插件页的详情文档是每个包的 `docs/DETAIL.md`（en）与 `docs/DETAIL.zh.md`（zh），`locale/*.json` 的 `meta.detail` 指过去；icon 是包根 `icon.svg`（36×36 彩色）。
 
 ## 四条红线
 
@@ -54,6 +55,6 @@ ls packages/dsh-bundle/*/src/dsh-bundle.client.ts | wc -l   # 与上一条的包
 
 ## 记录
 
-这一层没有 `.agents/`。事实在四处：[系统设计的分层图](../../.agents/designs/20260917-系统设计.md#设计与边界)（依赖箭头、bundle 行的拥有 / 不拥有）；
+这一层没有 `.agents/`。事实在五处：[系统设计的分层图](../../.agents/designs/20260917-系统设计.md#设计与边界)（依赖箭头、bundle 行的拥有 / 不拥有）；
 每份 [行入口](./better-session/src/dsh-bundle.ts) 与 [浏览器半入口](./better-session/src/dsh-bundle.client.ts) 的头注（patch 行 / client 行、`inject` 为什么只列外部服务）；
-各包 `package.json` 的两份声明；`self-sufficiency.spec.ts` 的头注。要立层设计就用 `packages/dsh-bundle/.agents/designs/`；记录格式与 home 见[仓库根规则](../../AGENTS.md)。
+各包 `package.json` 的两份声明；`self-sufficiency.spec.ts` 的头注；每个包的 `docs/DETAIL*.md`（插件页展示的说明，与 `locale` 的 `meta.detail` 成对改）。要立层设计就用 `packages/dsh-bundle/.agents/designs/`；记录格式与 home 见[仓库根规则](../../AGENTS.md)。

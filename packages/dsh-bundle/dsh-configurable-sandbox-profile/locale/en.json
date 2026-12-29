@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Configurable sandbox",
-    "description": "Replaces the process sandbox and file fence, layering extra writable roots, read-only roots, and denied paths on the official semantics; the rules come from sandbox.toml in the data directory."
+    "description": "Replaces the process sandbox and file fence, layering extra writable roots, read-only roots, and denied paths on the official semantics; the rules come from sandbox.toml in the data directory.",
+    "detail": "docs/DETAIL.md"
   }
 }
