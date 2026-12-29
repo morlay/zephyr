@@ -2420,9 +2420,15 @@ importers:
       '@deepseek-ai/dsh-native-command':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/util/native-command
+      '@deepseek-ai/dsh-session-environment':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/session/session-environment
       '@deepseek-ai/dsh-workspace':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/workspace/workspace
+      '@morlay/dsh-agent':
+        specifier: workspace:^
+        version: link:../dsh-agent
       '@morlay/dsh-fs':
         specifier: workspace:^
         version: link:../dsh-fs
@@ -2448,6 +2454,9 @@ importers:
         specifier: workspace:^
         version: link:../../zephyr/zephyr-ui
     devDependencies:
+      '@deepseek-ai/dsh-llm':
+        specifier: workspace:^
+        version: link:../../../vendor/deepseek-harness/packages/llm/llm
       '@deepseek-ai/dsh-session':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/session
@@ -2457,6 +2466,15 @@ importers:
       '@deepseek-ai/dsh-session-store':
         specifier: workspace:^
         version: link:../../../vendor/deepseek-harness/packages/core/session-store
+      '@morlay/dsh-agent-loop':
+        specifier: workspace:^
+        version: link:../dsh-agent-loop
+      '@morlay/dsh-shell':
+        specifier: workspace:^
+        version: link:../dsh-shell
+      '@morlay/dsh-subprocess':
+        specifier: workspace:^
+        version: link:../dsh-subprocess
 
   packages/boot/dsh-oxc-node:
     dependencies:

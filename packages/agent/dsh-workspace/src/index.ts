@@ -15,3 +15,5 @@ export * from "./workspace-files.face.ts";
 export * from "./workspace-files.service.ts";
 export * from "./directory-picker-controller.service.ts";
 export * from "./workspace-remote.service.ts";
+// 会话跟随的工作区环境：环境里主目录之外的目录由它注册成本会话的可写根（上游行，见该文件头）。
+export * from "./session-environment.service.ts";

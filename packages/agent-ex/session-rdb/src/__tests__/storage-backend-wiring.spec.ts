@@ -24,7 +24,7 @@ import {
   WorkspaceFilesEndpointRow,
   provideWorkspaceServer,
 } from "@morlay/dsh-workspace/server";
-import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
+import { SessionEnvironment, WorkspaceFilesDefault } from "@morlay/dsh-workspace";
 import { without } from "@morlay/zephyr";
 import { provideSession, provideSessionProjection } from "@morlay/dsh-session/server";
 import { Storage } from "@morlay/dsh-storage/contract";
@@ -63,11 +63,13 @@ async function assemble(): Promise<App> {
       ),
       // 生产装配的第 138 行（workspace 域）：它挂载上游 workspace 插件，那条插件在 init 里就
       // `storageDomain.open("workspace")`——storage 后端必须已经在 hub 上、会话库必须已经打开。
-      // 只要工作区注册表：文件面那三条要 `fs`（本 spec 不装沙箱），用 `without` 剔掉。
+      // 只要工作区注册表：文件面那三条要 `fs`（本 spec 不装沙箱），环境目录授权行要 `agents` / `fs` /
+      // `sandboxPolicy` / `systemPrompt`（本 spec 只装注册表），都用 `without` 剔掉。
       ...provideWorkspaceServer(
         without(WorkspaceFilesDefault),
         without(WorkspaceFilesEndpointRow),
         without(DesktopFilesEndpointRow),
+        without(SessionEnvironment),
       ),
     ],
     timeoutMs: 30_000,

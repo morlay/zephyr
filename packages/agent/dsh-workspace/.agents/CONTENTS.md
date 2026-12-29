@@ -6,3 +6,4 @@
 
 - [workspace 远程面与流式 wire](designs/20261027-workspace远程面与流式wire.md)
   - [新会话归属工作区](designs/20261027-新会话归属工作区.md)
+  - [工作区环境的目录授权](designs/20261228-工作区环境的目录授权.md)

@@ -24,3 +24,4 @@
   - [权限默认档位的装配层落点](../dsh-permission/.agents/designs/20261127-权限默认档位的装配层落点.md)
   - [workspace 远程面与流式 wire](../dsh-workspace/.agents/designs/20261027-workspace远程面与流式wire.md)
     - [新会话归属工作区](../dsh-workspace/.agents/designs/20261027-新会话归属工作区.md)
+    - [工作区环境的目录授权](../dsh-workspace/.agents/designs/20261228-工作区环境的目录授权.md)

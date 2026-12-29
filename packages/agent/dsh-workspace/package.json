@@ -56,6 +56,7 @@
     "prepublishOnly": "pnpm exec devkit build --filter @morlay/dsh-workspace"
   },
   "dependencies": {
+    "@morlay/dsh-agent": "workspace:^",
     "@morlay/dsh-fs": "workspace:^",
     "@morlay/dsh-sandbox": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
@@ -66,13 +67,17 @@
     "@morlay/zephyr-ui": "workspace:^"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-llm": "workspace:^",
     "@deepseek-ai/dsh-session": "workspace:^",
     "@deepseek-ai/dsh-session-data": "workspace:^",
     "@deepseek-ai/dsh-session-store": "workspace:^",
+    "@morlay/dsh-agent-loop": "workspace:^",
     "@morlay/dsh-sandbox": "workspace:^",
     "@morlay/dsh-session": "workspace:^",
     "@morlay/dsh-session-persistence": "workspace:^",
+    "@morlay/dsh-shell": "workspace:^",
     "@morlay/dsh-storage": "workspace:^",
+    "@morlay/dsh-subprocess": "workspace:^",
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^"
   },
@@ -83,6 +88,7 @@
     "@deepseek-ai/dsh-host-directory-picker": "workspace:^",
     "@deepseek-ai/dsh-host-directory-picker-native": "workspace:^",
     "@deepseek-ai/dsh-native-command": "workspace:^",
+    "@deepseek-ai/dsh-session-environment": "workspace:^",
     "@deepseek-ai/dsh-workspace": "workspace:^"
   },
   "engines": {

@@ -6,6 +6,7 @@ import { SessionWorkspaceAttach } from "./session-workspace-attach.ts";
 import { WorkspaceBroadcaster } from "@morlay/dsh-workspace";
 import { WorkspaceControllerRow } from "./workspace.endpoint.ts";
 import { WorkspaceFilesDefault } from "@morlay/dsh-workspace";
+import { SessionEnvironment } from "@morlay/dsh-workspace";
 import { DesktopFilesEndpointRow } from "./desktop-files.endpoint.ts";
 import { WorkspaceFilesEndpointRow } from "./workspace-files.endpoint.ts";
 import { WorkspaceRemoteHost } from "@morlay/dsh-workspace";
@@ -41,6 +42,10 @@ export const provideWorkspaceServer = provide([
   // 触发行必需注入 `SessionWorkspace`（缺提供者装配期报错）。
   SessionWorkspaceHost,
   SessionWorkspaceAttach,
+  // 工作区环境的目录授权：会话跟随的默认环境里，主目录之外的目录（添加 / 编辑工作区文件夹）在下一个
+  // turn 起点经 `ctx.sandboxPolicy.registerWritableRoot` 注册成这个会话的可写根；缺这一行，新加的
+  // 文件夹每次写都要再走一次授权。它按 `ctx.get("workspaceRegistry")` 读注册表，排在 `Workspace` 之后。
+  SessionEnvironment,
   // 默认工作区 = 启动目录（幂等）。会话创建只认已注册的工作区，这一步是"至少有一个可选"的来源。
   DefaultWorkspace,
   // 文件面：「装上游」与「接 wire」是两行，`desktopFiles` 的那一行必须排在 `WorkspaceFilesDefault` 之后。

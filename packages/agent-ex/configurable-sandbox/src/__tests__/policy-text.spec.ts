@@ -57,6 +57,33 @@ describe("sandbox:policy 文本", () => {
     expect(SANDBOX_POLICY_CONTEXT).toBe("sandbox:policy");
     expect(APPROVAL_POLICY_CONTEXT).toBe("approval:policy");
   });
+
+  test("workspace-write 列出会话环境的额外可写目录（Windows 只对文件工具生效）", () => {
+    const text = renderPolicyContext(
+      { mode: "workspace-write", workspaceRoot: WORKSPACE, additionalWritableRoots: ["/other"] },
+      emptyRules(),
+    );
+
+    expect(text).toContain(`额外可写目录：${JSON.stringify(["/other"])}`);
+    expect(text).toContain("Windows");
+  });
+
+  test("没有额外可写目录时不加那句；read-only / danger-full-access 下不列", () => {
+    const plain = renderPolicyContext(
+      { mode: "workspace-write", workspaceRoot: WORKSPACE },
+      emptyRules(),
+    );
+    expect(plain).not.toContain("额外可写目录");
+
+    for (const mode of ["read-only", "danger-full-access"] as const) {
+      const text = renderPolicyContext(
+        { mode, workspaceRoot: WORKSPACE, additionalWritableRoots: ["/other"] },
+        emptyRules(),
+      );
+      expect(text).not.toContain("额外可写目录");
+      expect(text).not.toContain("/other");
+    }
+  });
 });
 
 describe("approval:policy 文本", () => {

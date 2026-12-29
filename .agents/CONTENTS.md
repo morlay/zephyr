@@ -53,6 +53,7 @@
     - [权限默认档位的装配层落点](../packages/agent/dsh-permission/.agents/designs/20261127-权限默认档位的装配层落点.md)
     - [workspace 远程面与流式 wire](../packages/agent/dsh-workspace/.agents/designs/20261027-workspace远程面与流式wire.md)
       - [新会话归属工作区](../packages/agent/dsh-workspace/.agents/designs/20261027-新会话归属工作区.md)
+      - [工作区环境的目录授权](../packages/agent/dsh-workspace/.agents/designs/20261228-工作区环境的目录授权.md)
   - [桌面两包：插件与壳](../packages/zephyr-desktop/.agents/designs/20261110-桌面两包与单进程壳.md)
     - [打包链与部署值](../packages/zephyr-desktop/zephyr-desktop-bundle/.agents/designs/20261221-打包链与部署值.md)
     - [桌面壳功能面](../packages/zephyr-desktop/zephyr-desktop-shell/.agents/designs/20261111-桌面壳功能面.md)

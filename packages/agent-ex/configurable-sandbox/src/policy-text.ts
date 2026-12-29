@@ -15,8 +15,16 @@ export function renderPolicyContext(policy: SandboxExecutionPolicy, rules: RuleS
     switch (policy.mode) {
       case "read-only":
         return "文件策略：只读——不能修改任何文件。别因此拒绝必需的修改：照常尝试工具，按它的拒绝与升级指引行动。";
-      case "workspace-write":
-        return `文件策略：workspace-write——可改会话工作区 ${JSON.stringify(policy.workspaceRoot)} 下的文件，部分平台临时目录同样可写。`;
+      case "workspace-write": {
+        // 会话环境里主目录之外的目录（工作区添加的文件夹）走 `additionalWritableRoots`：上游把这一串列给
+        // 模型，本包照同样的语义要点重写（`read-only` / `danger-full-access` 下不列，与上游一致）。
+        const additional = policy.additionalWritableRoots;
+        const extra =
+          additional === undefined || additional.length === 0
+            ? ""
+            : ` 额外可写目录：${JSON.stringify(additional)}（Windows 上这些额外授权只对文件工具生效，受限子进程不生效）。`;
+        return `文件策略：workspace-write——可改会话工作区 ${JSON.stringify(policy.workspaceRoot)} 下的文件，部分平台临时目录同样可写。${extra}`;
+      }
       case "danger-full-access":
         return "文件策略：全权——文件改动不再受限。";
     }

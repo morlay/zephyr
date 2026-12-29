@@ -70,7 +70,7 @@
 
 - 定义处：[packages/agent/dsh-workspace/.agents/GLOSSARY.md](../packages/agent/dsh-workspace/.agents/GLOSSARY.md)
 - 定位：工作区与会话的绑定怎么称呼：**本包是这个词的定义者**，会话界面与设置面引用（消费）。
-- 词条：**工作区与会话的绑定**
+- 词条：**工作区与会话的绑定** · **环境目录授权**
 
 ### 桌面术语表
 
