@@ -67,8 +67,10 @@ derivedDep(token, derive): DerivedDep
 
 1. **不变量**：`inject` 的形态必须与令牌的 `multi` 一致（装配前校验）；`inject(Token)` 的必需性进入编译期检查，`optional` / `all` 不参与；`provide` 的返回类型保留清单字面量（feature 之后仍按原字面量算，属保守方向）。
 2. **事件的载体位**：`withScope(scope)` 存下的 `scope`（`object`）是五个派发方法的 thisArg；不设时这一位不传——cordis 把它当「没有 thisArg」，与不写逐字等价；`onInit(ctx)` 仍是单参。详见[事件的作用域派发](20261221-事件的作用域派发.md)。
+3. **按 scope 的层里，注入到的按 ctx 绑定的服务是这一层的面**（根行与普通服务不变）：详见[scoped 行的注入按行 ctx 绑定](20261229-scoped行的注入按行ctx绑定.md)。
 
-契约变更：`EventEmitter` 新增 `withScope(scope: object): this`；`onInit` 签名不变；无新增导出类型。
+契约变更：`EventEmitter` 新增 `withScope(scope: object): this`；`onInit` 签名不变；无新增导出类型；按 scope 的层里，
+按 ctx 绑定的服务注入值是这一层的面（[scoped 行的注入按行 ctx 绑定](20261229-scoped行的注入按行ctx绑定.md)）。
 
 ## 行为与边界
 
@@ -95,6 +97,7 @@ derivedDep(token, derive): DerivedDep
 11. 清单只收 DSL 形态：裸 cordis 插件直接进清单即抛，要进清单先经 `fromCordis()` 包成 Provider。
 12. 上游按名字发布的服务能按同名令牌取到；名字表由这次装配的声明建立（同名令牌只认清单里声明的那一个）。
 13. 载体派发：带 scope tag 的监听者只收载体匹配的事件、不带 tag 的照收；无载体的旧用法读数不变；`this` 自带过滤器的事件在 `onInit` 后自动以自己为载体。
+14. 按 scope 的层里，注入到按 ctx 绑定的服务的行看到的是这一行的 ctx（登记落这一层）；根行看到的是根；同一行装进两层各拿各的面。
 
 ## 取舍
 

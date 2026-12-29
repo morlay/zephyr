@@ -929,9 +929,24 @@ export async function generateContracts(options: GenerateOptions): Promise<Packa
         (entry.brandModulePath !== null || entry.brandCastFunctions.length > 0)
       ) {
         const fileName = brandFileNameOf(entry);
+        // **手写自声明接管的品牌名不再重复转出**：本面 `_internal/` 已经声明同名（类型或值）时，
+        // 再 `export type { X } from "上游"` 就是同一个出口里两个同名导出——要么 TS2308（两份类型 /
+        // 两份值），要么值遮蔽类型（TS2749：消费方写 `callId: ToolCallId` 得到「指的是一个值」）。
+        // 判据只看 `_internal/` 里手写物**声明了什么**（`declaresExportOf`），不看配置表：手写文件
+        // 改名或新增，这里自动跟上（与 `hasInternalIndex` 同一条：生成器问目录，不问上一版产物）。
+        const brandGroups = await brandReexportsOf(entry, upstreamRoot);
+        const takenOver = await brandTakeoversOf(repoRoot, layerDir, [
+          ...(brandGroups ?? []).flatMap((group) => group.names),
+          ...entry.brandCastFunctions,
+        ]);
+        for (const takeover of takenOver) {
+          skipped.push(
+            `${entry.name}#brand → ${takeover.name} 由 ${takeover.file} 自声明接管，不重复转出`,
+          );
+        }
         files.push({
           path: layerDir + "/" + contractDir + "/" + fileName,
-          text: renderBrand(entry, await brandReexportsOf(entry, upstreamRoot)),
+          text: renderBrand(entry, brandGroups, takenOver),
         });
         contractFiles.push(fileName);
       }
@@ -1998,6 +2013,44 @@ async function brandReexportsOf(
     groups.set(specifier, list);
   }
   return [...groups.entries()].map(([specifier, list]) => ({ specifier, names: list }));
+}
+
+/**
+ * 本包 `src/contract/_internal/` 里**已经自声明**的品牌名（类型或值）——这些名字由手写物接管，
+ * 生成物不再重复转出（理由见 `renderBrand` 的 `takenOver`）。
+ *
+ * 判据是「**声明了**它」（`declaresExportOf`）：`_internal/index.ts` 的 `export *` 不算（它只是转出，
+ * 真正声明它的文件会被扫到），显式 `export { X }` 算。
+ * @param repoRoot - 仓库根。
+ * @param layerDir - 本仓包目录。
+ * @param names - 待判的品牌名（品牌类型名与铸造器名一起判：它们同名）。
+ * @returns 接管的品牌名与声明它的文件（相对 `src/contract/`，按名字排序）。
+ */
+export async function brandTakeoversOf(
+  repoRoot: string,
+  layerDir: string,
+  names: readonly string[],
+): Promise<{ readonly name: string; readonly file: string }[]> {
+  if (names.length === 0) return [];
+  const dir = join(repoRoot, layerDir, "src", "contract", "_internal");
+  // **`index.ts` 排最后**：手写契约的导出声明在各自的文件里，索引只兜底。
+  const files = (await readdir(dir).catch(() => [] as string[]))
+    .filter((name) => name.endsWith(".ts"))
+    .sort((left, right) =>
+      left === "index.ts" ? 1 : right === "index.ts" ? -1 : left.localeCompare(right),
+    );
+  const texts = await Promise.all(
+    files.map(async (name) => ({
+      name,
+      text: await readFile(join(dir, name), "utf8").catch(() => ""),
+    })),
+  );
+  const taken: { name: string; file: string }[] = [];
+  for (const name of [...new Set(names)].sort()) {
+    const hit = texts.find((each) => declaresExportOf(each.text, name));
+    if (hit !== undefined) taken.push({ name, file: "_internal/" + hit.name });
+  }
+  return taken;
 }
 
 /**

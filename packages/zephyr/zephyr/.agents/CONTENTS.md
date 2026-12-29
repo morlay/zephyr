@@ -6,4 +6,5 @@
 
 - [zephyr 的公开接口](designs/20261104-zephyr-dsl.md)
   - [事件的作用域派发](designs/20261221-事件的作用域派发.md)
+  - [scoped 行的注入按行 ctx 绑定](designs/20261229-scoped行的注入按行ctx绑定.md)
 - [包出口](designs/20261113-包出口.md)

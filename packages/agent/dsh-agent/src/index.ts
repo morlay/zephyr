@@ -22,7 +22,7 @@ export {
 } from "@deepseek-ai/dsh-agent";
 
 // 工具面的两个**纯函数**：造工具定义（`defineTool`）与投影成模型 schema（`projectToolSchema`）。
-// `ToolCallId` 不在这里：它加载上游 llm 运行时，只出在 `./server`（见下）。
+// `ToolCallId` 也不在这里：类型与值同在契约面（`contract/_internal/tool-call-id.contract.ts`，同一个出口）。
 export { defineTool, projectToolSchema } from "@deepseek-ai/dsh-tools";
 // 工具步骤：`systemPrompt.assemble` 收 `ToolStep`，它的 `capture` 造实例（上游值在 `./pipeline` 子路径，
 // 包根只出 `ToolStep` 类型——类型转出在契约面）。
@@ -52,6 +52,14 @@ export { default as AgentPresets } from "@deepseek-ai/dsh-agent-preset-registry"
 // 契约面（`contract/index.ts` 里有同一句说明）。
 export * from "./mcp-client.decorator.ts";
 
+// 工具贡献的登记装饰器（`@Tool(options)` 与它的声明数据 `ToolOptions`）：要上游值（`defineTool`），住包根；
+// 契约面的 `ToolExecute` / `ToolContributionOutput` 是它的声明面。
+export * from "./tool.decorator.ts";
+
+// 工具调用身份的品牌词汇（`ToolCallId` 的类型、判据 `isToolCallId` 与铸造函数）：**住契约面**
+// （`contract/_internal/tool-call-id.contract.ts`），包根不出——`@morlay/dsh-agent/contract` 一个出口就够，
+// 两端共用。生成器识别到 `_internal/` 已自声明这个名字，`contract/llm.brand.ts` 不再重复转出它。
+
 // 上游 system-prompt 的三个**纯渲染函数**（宿主侧拼提示词与 runtime context 用；前端不用值，只要类型）。
 export {
   renderContextSections,
@@ -63,9 +71,9 @@ export {
 export { bindScopeParent, createScope, scopeOf, scopeTarget } from "@deepseek-ai/dsh-scope";
 
 // 上游 llm 的词（`StreamChunk` / `UserMessage` / 模型发现那三个）**不再在这里转出**：
-// home 是契约面（`contract/llm.contract.ts` / `contract/_internal/llm-vocabulary.contract.ts`），上面的
-// `export * from "./contract/index.ts"` 已把它们带到包根。**值面**（`LlmAdapter` / `MessageId` /
-// `ToolCallId`）会加载上游运行时，仍只出在 `./server`。
+// home 是契约面（`contract/llm.contract.ts` / `contract/_internal/llm-vocabulary.contract.ts`）。
+// **宿主值面**（`LlmAdapter` / `MessageId`）会加载上游运行时，仍只出在 `./server`；`ToolCallId` 的值
+// 已在契约面自声明（`contract/_internal/tool-call-id.contract.ts`），不引上游运行时。
 
 // per-agent 装配契约（02 会并入本包）。
 // 包根**不聚合** `./contract`（跨面转出会把宿主实现拖进浏览器 bundle）：契约走 `@morlay/dsh-agent/contract`。

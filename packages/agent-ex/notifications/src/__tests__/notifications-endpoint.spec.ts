@@ -20,8 +20,7 @@ import {
 } from "@morlay/zephyr-app/testing";
 import { vi } from "vitest";
 import { apiContractOf, isApiContract } from "@morlay/zephyr-app/api";
-import { Agents } from "@morlay/dsh-agent/contract";
-import { ToolCallId } from "@morlay/dsh-agent/server";
+import { Agents, ToolCallId } from "@morlay/dsh-agent/contract";
 import { provideAgent, WorkingDirectoryDefault } from "@morlay/dsh-agent";
 import { provideAgentLoop } from "@morlay/dsh-agent-loop";
 import { SandboxPolicyDefault, provideSandbox } from "@morlay/dsh-sandbox";

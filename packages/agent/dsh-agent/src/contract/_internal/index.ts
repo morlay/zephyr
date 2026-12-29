@@ -16,6 +16,12 @@
 //   - `user-message-source.contract.ts`：user 消息 `source` 的窄面（`UserMessageSource`）。上游 `MessageSourceMap`
 //     的合并点住上游包，扩展层既不引上游、也不许合并别人的接口，所以这里只给形状（`kind`）。
 //   - `system-prompt-sections.ts`：两个约定小节名（**值**，上游按字符串匹配某一节）+ 字面量对齐守卫。
+//   - `tool-call-id.contract.ts`：工具调用身份的品牌词汇（类型 `ToolCallId` + 判据 `isToolCallId` + 同名铸造
+//     函数）。上游的铸造器住 `@deepseek-ai/dsh-llm` 包根，按值转出把上游运行时拖进契约面；生成器识别到
+//     这个名字已在 `_internal/` 自声明，`llm.brand.ts` 因此不再重复转出它（`brandTakeoversOf`）。
+//   - `tool-execute.contract.ts`：工具贡献的执行面（`ToolExecute`：只剩 `execute` 方法）与输出声明
+//     （`ToolContributionOutput`）。没有上游出处——「本仓自造的工具贡献写法」；声明数据（名字 / 说明 /
+//     参数表 / 输出）进 `@Tool(options)` 的参数，装饰器本体在包根（内部要调上游值 `defineTool`）。
 //   - `events.ts`：`Events` 命名空间的转出壳（命名空间/内联转出生成器不保留）。
 //
 // 末段是**上游的类型转出**：它原先内联在 `index.ts` 里（`export type { … } from "…"`），生成器重写 `index.ts`
@@ -27,6 +33,8 @@ export * from "./events.ts";
 export * from "./launch-environment.contract.client.ts";
 export * from "./llm-vocabulary.contract.ts";
 export * from "./system-prompt-sections.ts";
+export * from "./tool-call-id.contract.ts";
+export * from "./tool-execute.contract.ts";
 export * from "./tool-registrations.contract.client.ts";
 export * from "./user-message-source.contract.ts";
 export type { SubagentPromptRequest, SubagentPromptRequestId } from "@deepseek-ai/dsh-subagent";

@@ -9,9 +9,10 @@
 // 工具层（框架层按行的 scope 绑定 `inject(Tools)`），第二个会话再装同一行不撞名。执行体是行实例的方法，
 // 通知中心服务是注入字段——不在 `execute` 里手取服务。
 import { inject, Injectable } from "@morlay/zephyr";
-import { Tool, ToolCallId } from "@morlay/dsh-agent";
+import { Tool } from "@morlay/dsh-agent";
 import {
   AgentScoped,
+  ToolCallId,
   type ParameterPropertySpec,
   type ToolRunContext,
 } from "@morlay/dsh-agent/contract";

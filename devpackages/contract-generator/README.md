@@ -21,7 +21,7 @@
 
 1. **A**：`contextServices` 里每条 → `{键}.contract.ts`（host）/ `{键}.contract.client.ts`（client）。不裁剪：声明有什么产什么。
 2. **B**：上游包 `hasRemoteFace` → 端点面（`{组名}.endpoint.ts` 三面，见[契约形态](./.agents/standards/CONTRACT_SHAPES.md)）。
-3. **C**：brand（`src/brand.ts` 或包根的铸造器）单出一份 `*.brand.ts`；契约面**不转出上游类型**，消费方直连上游。
+3. **C**：brand（`src/brand.ts` 或包根的铸造器）单出一份 `*.brand.ts`；契约面**不转出上游类型**，消费方直连上游。**`_internal/` 已自声明同名（类型或值）的品牌名由手写物接管**，生成物不重复转出它（同一个出口两个同名导出要么 TS2308，要么值遮蔽类型 TS2749）。
 4. **D**：两面的 `index.ts` 也生成（`src/server/index.ts` 不生成）；手写物只从 `_internal/index.ts` 进这一面的出口。
 
 ## 用法

@@ -589,26 +589,43 @@ export function renderEndpoint(
  * 两种位置各一条：
  * - `src/brand.ts`（单独模块）：品牌类型从**语义入口**转出（`…/types` 或包根）；
  * - 包根铸造器（`export function XxxId`）：`export { <castFn> }` 从包根取。
+ *
+ * **手写自声明接管的品牌名不再转出**（`takenOver`）：同一个出口里两个同名导出，要么 TS2308
+ * （两份类型 / 两份值），要么值遮蔽类型（TS2749）。谁接管由 `generate.ts` 的 `brandTakeoversOf` 判：
+ * 本面 `_internal/` 已声明同名（类型或值）就是它接管。
  * @param facts - 上游包事实。
  * @param resolved - 品牌模块按语义入口解析出来的分组（调用方算，见 `brandReexportsOf`）。
- * **为空时退回 `…/src/brand.ts`**：深路径是债，但比没有出口强（`just audit` 会把它标出来）。
+ * **`undefined` 时退回 `…/src/brand.ts`**：深路径是债，但比没有出口强（`just audit` 会把它标出来）。
+ * `[]`（非 `undefined`）是「解析成功、名字全被手写接管」——不退回深路径，那会把被接管的名字又带回来。
+ * @param takenOver - 由 `_internal/` 自声明接管的品牌名与声明它的文件（相对 `src/contract/`）。
  * @returns 源码文本。
  */
 export function renderBrand(
   facts: UpstreamFacts,
   resolved?: readonly { readonly specifier: string; readonly names: readonly string[] }[],
+  takenOver: readonly { readonly name: string; readonly file: string }[] = [],
 ): string {
   const lines: string[] = [headerOf(facts.name, "品牌铸造器转出")];
-  if (resolved !== undefined && resolved.length > 0) {
+  if (takenOver.length > 0) {
+    lines.push(
+      "// 手写自声明接管：" +
+        takenOver.map((each) => `${each.name}（${each.file}）`).join("、") +
+        "——本文件不重复转出同名",
+    );
+  }
+  const taken = new Set(takenOver.map((each) => each.name));
+  if (resolved !== undefined) {
     for (const group of resolved) {
-      lines.push(
-        `export type { ${[...group.names].sort().join(", ")} } from "${group.specifier}";`,
-      );
+      const names = group.names.filter((name) => !taken.has(name)).sort();
+      if (names.length === 0) continue;
+      lines.push(`export type { ${names.join(", ")} } from "${group.specifier}";`);
     }
   } else if (facts.brandModulePath !== null) {
     lines.push(`export * from "${facts.name}/${facts.brandModulePath.replace(/\.ts$/u, ".ts")}";`);
   }
   for (const cast of facts.brandCastFunctions) {
+    // 铸造器与类型同一个名字：被手写接管时同样不重复转出（与手写那份二选一）。
+    if (taken.has(cast)) continue;
     lines.push(`export { ${cast} } from "${facts.name}";`);
   }
   return lines.join("\n") + "\n";

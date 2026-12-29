@@ -16,6 +16,15 @@ export type {
 // `ToolStep`（上游 `ToolStep.capture` 造，值在包根 `src/index.ts`）。
 export type { ToolDefinition, ToolStep } from "@deepseek-ai/dsh-tools";
 
+// 工具贡献的词汇（`@Tool(options)` 的声明数据与 `ToolExecute` 要的那几样）：参数 / 输出的 schema DSL、装配位置与执行上下文。
+export type {
+  ParameterPropertySpec,
+  ParameterSchemaSpec,
+  ToolHostMode,
+  ToolRunContext,
+  ValueSchemaSpec,
+} from "@deepseek-ai/dsh-tools";
+
 // 系统提示词的装配词汇：`SystemPrompt` 契约的入参与小节形状。
 export type {
   AssembleContext,

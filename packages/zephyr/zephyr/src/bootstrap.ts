@@ -4,8 +4,9 @@
 // 生命周期走 `ctx.effect`。这里只做三件事：实例化、回填注入、按清单顺序挂 onInit。
 import { Context as CordisContext } from "@deepseek-ai/cordis/src/context.ts";
 import { ScopedRows } from "./scoped-rows.ts";
-import type { Context, Lifecycle, TokenClass } from "./injection.ts";
+import { rootContextKey, type Context, type Lifecycle, type TokenClass } from "./injection.ts";
 import { callableOf, isObjectLike, isRecord, messageOf, propertyOf } from "./compat/shape.ts";
+import { cordisTrackerKey } from "./compat/cordis-symbols.ts";
 
 /**
  * cordis ctx 上的 `reflect` 面（模块增强挂的：我们的 program 不加载那份声明，经反射读并判一次）。
@@ -490,6 +491,8 @@ export async function bootstrapApplication<const L extends ProviderList>(
         mode === "all"
           ? (multi.get(meta.token) ?? [])
           : (instances.get(meta.token) ?? hostedValue(meta)),
+      // 应用根这一层：注入面保持原值（不按行 ctx 重绑）。
+      false,
     );
   } catch (error) {
     for (const fiber of [...fibers].toReversed()) await fiber.dispose();
@@ -557,6 +560,8 @@ export async function mountRow(
       if (meta.name === "logger") return propertyOf(ctx, "logger");
       return storeReaderOf(ctx)(meta.name, false);
     },
+    // 装到某个 scope 的 ctx（不是它那棵树的根）时按行 ctx 绑定；装到根上时与原来一致。
+    propertyOf(ctx, rootContextKey) !== ctx,
   );
   return { instance, dispose: () => mounted.dispose() };
 }
@@ -591,25 +596,27 @@ type RowResolver = (
  * 装一层的行：按依赖序逐行 `mountInstance` → `bindFace` → 按名字表采纳上游按名发布的服务。
  *
  * **应用根与按 scope 的行走同一处**：注入查这一层的令牌表、事件绑这一层的 ctx、诊断记进同一张
- * 行快照、按名采纳读这一层的名字表。差别只在调用方给的两样——`resolve`（根的行还回落宿主树）
- * 与名字表（上游 `inject` 名字按这一层的声明翻译）。
+ * 行快照、按名采纳读这一层的名字表。差别只在调用方给的三样——`resolve`（根的行还回落宿主树）、
+ * 名字表（上游 `inject` 名字按这一层的声明翻译）与 `bindsToRow`（按 scope 的层把按 ctx 绑定的服务绑到行 ctx）。
  * @param ctx - 装到哪个 ctx（行 ctx 的父）。
  * @param layer - 这一层的令牌表、名字表、行状态与共用状态。
  * @param rows - 这一层的行（已构造、已登记令牌）。
  * @param resolve - 注入解析。
+ * @param bindsToRow - 这一层的注入要不要按行 ctx 重新绑定（应用根 `false`、按 scope 的层 `true`）。
  */
 async function mountRows(
   ctx: RowHost,
   layer: AssemblyLayer,
   rows: readonly AssemblyRow[],
   resolve: RowResolver,
+  bindsToRow: boolean,
 ): Promise<void> {
   for (const row of orderByDependencies(rows, layer.nameTokens)) {
     const state: RowState = { name: row.name, state: "started" };
     layer.rowState.push(state);
     try {
       // 「装一行」：填充注入（查这一层的令牌表）→ 包 fiber → 事件字段绑本行 ctx → `onInit`。
-      layer.fibers.push(await mountInstance(ctx, row.name, row.instance, resolve));
+      layer.fibers.push(await mountInstance(ctx, row.name, row.instance, resolve, bindsToRow));
     } catch (error) {
       if (error instanceof Error) state.reason = error.message;
       throw error;
@@ -631,6 +638,8 @@ async function mountRows(
  * @param name - 行名（诊断与 fiber 名）。
  * @param instance - 行实例（已构造）。
  * @param resolve - 注入解析。
+ * @param bindsToRow - 注入要不要按行 ctx 重新绑定（{@link fillRow}）：装进某个 scope 的行是 `true`，
+ *   它注入到的服务面属于这一层；应用根的行是 `false`，注入面与原值完全一致。
  * @returns 卸载面。
  */
 async function mountInstance(
@@ -638,8 +647,8 @@ async function mountInstance(
   name: string,
   instance: unknown,
   resolve: RowResolver,
+  bindsToRow: boolean,
 ): Promise<{ dispose(): Promise<void> }> {
-  fillRow(instance, resolve);
   const lifecycle = lifecycleOf(instance);
   // 每一行都包一个 fiber：即使没有 `onInit`，`onDispose` 也要由 cordis 的卸载顺序管。
   const fiber = parent.plugin({
@@ -648,6 +657,8 @@ async function mountInstance(
       // 行 ctx 顺手记下**装它的那个 ctx**：事件绑行 ctx（scope 精确到这一行），适配行注册服务时用父 ctx
       // 当 owner fiber（同 scope 的兄弟行才读得到，见 `kRowOwner`）。
       const row = appContextOf(child).extend({ [kRowOwner]: parent });
+      // 注入填充在行 ctx 建好之后：按 ctx 绑定的服务要知道**读它的这个 ctx**（见 {@link fillRow}）。
+      fillRow(instance, resolve, bindsToRow ? row : undefined);
       // 事件作为**字段**时也要拿到本行 ctx：`@Injectable()` 的类上写
       // `readonly flush$ = new SessionFlush()`，`onInit` 不会自己跑——在这里统一绑定。
       bindEvents(instance, row);
@@ -673,8 +684,9 @@ interface RowHost {
  * 把实例上的注入占位换成真实服务。
  * @param instance - 实例。
  * @param resolve - 注入解析。
+ * @param rowCtx - 这一行的 ctx：给了就对「按 ctx 绑定的服务」按它重新绑定（根行不给，注入面不变）。
  */
-function fillRow(instance: unknown, resolve: RowResolver): void {
+function fillRow(instance: unknown, resolve: RowResolver, rowCtx?: Context): void {
   if (!isRecord(instance)) return;
   for (const key of Object.keys(instance)) {
     const placeholder = injectPlaceholderOf(instance[key]);
@@ -702,8 +714,25 @@ function fillRow(instance: unknown, resolve: RowResolver): void {
       ];
       throw new Error(lines.join("\n"));
     }
-    instance[key] = resolved;
+    instance[key] = boundToRow(resolved, rowCtx);
   }
+}
+
+/**
+ * 注入值按**行 ctx** 重新绑定：按访问者 ctx 绑定的服务（cordis `Service`，实例带 tracker 标记）在
+ * 属性读时换个面、`this.ctx` 是读它的那个 ctx；注入拿到的是令牌表里那份原始值，`this.ctx` 是它定义处
+ * 的 ctx。装进 scope 的行直接用它，服务上的登记就落在根层——同一个 scoped 行装进第二个 scope 时撞名
+ * （`already registered`）。所以这类服务改以**行 ctx** 为访问者再包一层（`ctx.reflect.trace`）：读到的面
+ * `this.ctx` 就是这一行的 ctx。根行与普通服务（没有 tracker 标记）原样返回。
+ * @param value - 注入解析出来的值。
+ * @param rowCtx - 这一行的 ctx（根行给 `undefined`）。
+ * @returns 行 ctx 绑定的面（该绑定时），否则同一个值。
+ */
+function boundToRow(value: unknown, rowCtx: Context | undefined): unknown {
+  if (rowCtx === undefined) return value;
+  if (propertyOf(value, cordisTrackerKey) === undefined) return value;
+  // `ctx.reflect.trace(值)`：cordis 的「以这个 ctx 为访问者再包一层」——读到的服务面 `this.ctx` 就是行 ctx。
+  return methodOn(reflectOf(rowCtx), "trace")(value);
 }
 
 /**
@@ -1124,6 +1153,8 @@ class ScopedRowsDefault extends ScopedRows {
       rows,
       (target, mode) =>
         mode === "all" ? (multi.get(target.token) ?? []) : instances.get(target.token),
+      // 按 scope 的层：这一层的行注入到的服务面按**行 ctx** 绑定（this.ctx 是这一层的 ctx）。
+      true,
     );
   }
 }

@@ -8,3 +8,9 @@ import { symbols } from "@deepseek-ai/cordis/src/utils.ts";
  * （`thisArg?.[Context.filter](hook.ctx)` 判这个监听者收不收）——派发载体就是靠它过滤监听者的。
  */
 export const cordisFilterKey: symbol = symbols.filter;
+
+/**
+ * cordis 的追踪标记符号（`Service.tracker`）：实例上带着它就是「按读它的 ctx 绑定」的服务
+ * （属性读会换个面、`this.ctx` 是访问者的 ctx）。判据只认这个标记，不认识任何域。
+ */
+export const cordisTrackerKey: symbol = symbols.tracker;

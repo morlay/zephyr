@@ -13,6 +13,8 @@ export { provideAgentServer } from "./agent-server.provide.ts";
 
 // 上游 llm 的**值面**：`LlmAdapter`（适配基类）、`MessageId` / `ToolCallId`（品牌铸造函数）。
 // 放宿主半而不是包根：它们的运行时依赖 `createRequire`，浏览器侧不该加载。
+// `ToolCallId` 的值面 home 在契约面（`contract/_internal/tool-call-id.contract.ts`：同签名自声明，
+// 两端共用）；这一行保留上游铸造器给宿主侧既有导入，与契约面那份同形同签名（品牌铸造是恒等）。
 export { LlmAdapter, MessageId, ToolCallId } from "@deepseek-ai/dsh-llm";
 
 // 上游 subagent 的公开词（契约与端点都从这里取）。

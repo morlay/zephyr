@@ -24,6 +24,11 @@
 
 `index.ts` 的转出顺序是 `_internal/` → `events.<短名>.ts` → 其余契约，顺序有语义（先看到「我们有自定义的」，再看到上游的事件面，最后是契约类）。理由：手写物只从 `_internal/index.ts` 进这一面的出口，别的文件不参与「谁转出了什么」的推断。跨包补全不做——承载者的出口不替别的包补名字，消费方直连上游。
 
+## 一个名字一个 home：手写自声明接管同名品牌
+
+`_internal/` 已经声明了某个品牌名（类型或值）时，`*.brand.ts` 不再从上游转出它。判据是「`_internal/` 声明了什么」（`declaresExportOf`），不是配置表——手写文件改名或新增，生成器自动跟上。
+理由：同一个出口两个同名导出，要么 TS2308（两份类型 / 两份值），要么值遮蔽类型（TS2749：消费方写 `callId: ToolCallId` 得到「指的是一个值」）。`ToolCallId` 是第一个真撞上的名字（契约面既要类型、又要 `isToolCallId` / `ToolCallId(字符串)`）。生成物里留一行接管注释，谁接管可审计。
+
 ## 源码就是答案，不重建类型
 
 签名照抄上游原文，不用 `Parameters<>` / `ReturnType<>` 包装（包装会把类型谓词压成 boolean）；上游私有类型（只声明不导出）让该成员退回索引访问，不内联定义；上游的防御式写法（`keyof SlotMap & string`）改规则范围，不改类型。
@@ -43,4 +48,5 @@
 
 1. 判声明不判出现、三级证据各有反证、同名类型不抢名、抄不到的签名退回索引访问而不是裸名：`src/__tests__/semantic-export.spec.ts`、`export-forms.spec.ts`、`projection.spec.ts`、`declared-import-members.spec.ts`。
 2. 手写物挡住写盘、`@generated` 孤儿不算冲突：`handwritten-conflicts.spec.ts`。
-3. 本规范没有「分域映射做成规则表」的口子：分域映射在 `domains.ts`，人改；生成器不猜。
+3. 手写自声明接管同名品牌名（判声明不判出现、全被接管不退回深路径）：`brand-takeover.spec.ts`。
+4. 本规范没有「分域映射做成规则表」的口子：分域映射在 `domains.ts`，人改；生成器不猜。

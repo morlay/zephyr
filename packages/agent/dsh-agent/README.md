@@ -28,9 +28,9 @@ await bootstrapApplication({ providers: [...provideAgent(), ...provideLlmProvide
 
 ## 对外入口
 
-1. `.`（包根）：`provideAgent()`、`provideLlmProviders()`，以及七个契约的默认实现（`AgentDirectoryDefault` / `ToolRegistryDefault` / …）。
-2. `./contract`：七个契约令牌——`Agents` / `Llm` / `SystemPrompt` / `Tools` / `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory`。
-3. `./server`：`provideAgentServer()`（骨架 + `llm` / `agentPresets` / 工作目录三条线上行）与三条行的端点实现（`LlmEndpointDefault` / `SubagentsEndpointDefault` / `AgentPresetsEndpointRow`）；`./ui`：浏览器侧的端点客户端；`./endpoint`：端点的形状。
+1. `.`（包根）：`provideAgent()`、`provideLlmProviders()`，七个契约的默认实现（`AgentDirectoryDefault` / `ToolRegistryDefault` / …），工具贡献的登记装饰器 `@Tool(options)` 与它的声明数据 `ToolOptions`（行类写 `execute` 方法；装配期按行的 scope 注册、卸载撤销）。
+2. `./contract`：七个契约令牌——`Agents` / `Llm` / `SystemPrompt` / `Tools` / `AgentDefaultModel` / `LaunchEnvironment` / `WorkingDirectory`；per-agent 装配的声明面（`@AgentScoped()` / `AgentScopedRows`）、工具贡献的执行面 `ToolExecute` 与输出声明 `ToolContributionOutput`、工具词汇（`ParameterSchemaSpec` / `ValueSchemaSpec` / `ToolHostMode` / `ToolRunContext`），以及工具调用身份 `ToolCallId`——**类型与值同一个出口**（`isToolCallId` / `ToolCallId(字符串)`）。
+3. `./server`：`provideAgentServer()`（骨架 + `llm` / `agentPresets` / 工作目录三条线上行）、三条行的端点实现（`LlmEndpointDefault` / `SubagentsEndpointDefault` / `AgentPresetsEndpointRow`），以及上游 llm 的宿主值面（`LlmAdapter` / `MessageId` / `ToolCallId`，同形转出给宿主侧）；`./ui`：浏览器侧的端点客户端；`./endpoint`：端点的形状。
 4. `./testing`：测试夹具。
 
 ## 兼容性与要求
