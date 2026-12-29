@@ -5,7 +5,7 @@
 //
 // 模板里的变量未设置或为空时**按前缀分档**：`rw` / `r-` 是用户想要的能力，跳过该条并点名（可选变量
 // 不该让整份配置失效）；`--` 是用户写下的边界，跳过它就是静默放宽沙箱，所以照旧整份失败。
-import { isAbsolute, resolve, sep } from "node:path";
+import { isAbsolute, normalize, resolve, sep } from "node:path";
 // 两个纯函数是**值**（契约面只出类型）：从包根（宿主值面）取。
 import { canonicalPath, writableRoots } from "@morlay/dsh-sandbox";
 import type { SandboxExecutionPolicy } from "@morlay/dsh-sandbox/contract";
@@ -126,6 +126,14 @@ export interface CompiledRules {
   readonly denySubtrees: readonly string[];
 
   readonly denyPatterns: readonly CompiledPattern[];
+
+  // 上一行三张子树清单里按设备意图处理的那些路径（`/dev` 下且不在 `NON_DEVICE_PATHS` 及其子树）：
+  // 只有 Linux 方言（bwrap）按它把 `rw` 换成 `--dev-bind-try`、按它让 `--` 优先剔除绑定。
+  readonly allowDevices: readonly string[];
+
+  readonly readOnlyDevices: readonly string[];
+
+  readonly denyDevices: readonly string[];
 }
 
 export function isEmptyRules(rules: CompiledRules): boolean {
@@ -139,7 +147,7 @@ export function isEmptyRules(rules: CompiledRules): boolean {
 }
 
 export function withoutAllowRoots(rules: CompiledRules): CompiledRules {
-  return rules.allowRoots.length === 0 ? rules : { ...rules, allowRoots: [] };
+  return rules.allowRoots.length === 0 ? rules : { ...rules, allowRoots: [], allowDevices: [] };
 }
 
 export function parseAccess(input: string | readonly string[] | undefined): RuleSource {
@@ -202,43 +210,83 @@ export function ruleSourceOf(
 }
 
 function absolutize(value: string, workspaceRoot: string): string {
-  return isAbsolute(value) ? value : resolve(workspaceRoot, value);
+  // 绝对路径也过一遍 `resolve`：`..` 与重复分隔符去掉，device 判定与子树比较用的是同一个拼写。
+  return isAbsolute(value) ? resolve(value) : resolve(workspaceRoot, value);
+}
+
+// `/dev` 下不按设备意图处理的固定清单（`/dev/shm` / `/dev/mqueue` / `/dev/hugepages` 是目录，
+// `/dev/fd` / `/dev/stdin` / `/dev/stdout` / `/dev/stderr` / `/dev/core` 是符号链接）：按普通路径规则。
+const NON_DEVICE_PATHS: readonly string[] = [
+  "/dev/shm",
+  "/dev/mqueue",
+  "/dev/hugepages",
+  "/dev/fd",
+  "/dev/stdin",
+  "/dev/stdout",
+  "/dev/stderr",
+  "/dev/core",
+];
+
+/**
+ * 路径是否按设备意图处理：`/dev` 之下（含 `/dev` 自身）且不在 {@link NON_DEVICE_PATHS} 及其子树。
+ *
+ * 判的是规则的**绝对路径拼写**（不解析符号链接）：设备节点的身份就是它的路径——`realpath` 会跟掉
+ * `/dev/fd` 这类链接，也会在别的平台上把 `/dev` 拼成另一个前缀。glob 形式的条目不判设备
+ * （模式不是具体路径）。
+ * @param path - 已绝对化的规则路径。
+ * @returns 按设备意图处理为 `true`。
+ */
+export function isDevicePath(path: string): boolean {
+  if (isGlobPath(path)) return false;
+  const normalized = normalize(path);
+  if (!isUnder(normalized, "/dev")) return false;
+  return !NON_DEVICE_PATHS.some((nonDevice) => isUnder(normalized, nonDevice));
 }
 
 function compilePaths(
   values: readonly string[],
   workspaceRoot: string,
-): { subtrees: string[]; patterns: CompiledPattern[] } {
+): { subtrees: string[]; patterns: CompiledPattern[]; devices: string[] } {
   const subtrees: string[] = [];
   const patterns: CompiledPattern[] = [];
+  const devices: string[] = [];
   for (const value of values) {
     const absolute = absolutize(value, workspaceRoot);
     if (isGlobPath(value)) {
       const pattern = `^${globToRegexSource(absolute)}$`;
       patterns.push({ source: pattern, regex: new RegExp(pattern) });
     } else {
-      subtrees.push(canonicalPath(absolute));
+      const path = canonicalPath(absolute);
+      subtrees.push(path);
+      if (isDevicePath(absolute)) devices.push(path);
     }
   }
-  return { subtrees, patterns };
+  return { subtrees, patterns, devices };
 }
 
 export function compileRules(source: RuleSource, workspaceRoot: string): CompiledRules {
   const allowRoots: string[] = [];
+  const allowDevices: string[] = [];
   for (const value of source.allowWrite) {
     if (isGlobPath(value)) {
       throw new Error(`sandbox rules: rw entry "${value}" must name a concrete path, not a glob`);
     }
-    allowRoots.push(canonicalPath(absolutize(value, workspaceRoot)));
+    const absolute = absolutize(value, workspaceRoot);
+    const path = canonicalPath(absolute);
+    allowRoots.push(path);
+    if (isDevicePath(absolute)) allowDevices.push(path);
   }
   const readOnly = compilePaths(source.readOnly, workspaceRoot);
   const deny = compilePaths(source.deny, workspaceRoot);
   return {
     allowRoots,
+    allowDevices,
     readOnlySubtrees: readOnly.subtrees,
     readOnlyPatterns: readOnly.patterns,
+    readOnlyDevices: readOnly.devices,
     denySubtrees: deny.subtrees,
     denyPatterns: deny.patterns,
+    denyDevices: deny.devices,
   };
 }
 

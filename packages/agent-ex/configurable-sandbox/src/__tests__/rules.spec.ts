@@ -8,6 +8,7 @@ import {
   globToRegexSource,
   isEmptyRules,
   isDenied,
+  isDevicePath,
   isReadOnly,
   parseAccess,
   ruleSourceOf,
@@ -228,6 +229,38 @@ describe("compileRules", () => {
     expect(isEmptyRules(withoutAllowRoots(rules))).toBe(false);
   });
 
+  test("设备意图路径记入三张 device 清单，同时仍在三张子树清单里", () => {
+    const compiled = compileRules(
+      ruleSourceOf(
+        [
+          "rw /dev/kvm",
+          "rw /cache",
+          "r- /dev/shm",
+          "r- /dev/dri/renderD128",
+          "-- /dev/nvidia0",
+          "-- /dev/fd",
+        ],
+        {},
+      ),
+      WORKSPACE,
+    );
+    expect(compiled.allowDevices).toEqual(["/dev/kvm"]);
+    // /dev/shm 在例外清单里：普通路径，不进 device 清单。
+    expect(compiled.readOnlyDevices).toEqual(["/dev/dri/renderD128"]);
+    expect(compiled.denyDevices).toEqual(["/dev/nvidia0"]);
+    expect(compiled.allowRoots).toContain("/dev/kvm");
+    expect(compiled.allowRoots).toContain("/cache");
+    expect(compiled.readOnlySubtrees.length).toBe(2);
+    expect(compiled.denySubtrees.length).toBe(2);
+  });
+
+  test("相对规则绝对化后落在 /dev 下才算设备；withoutAllowRoots 连设备清单一并清掉", () => {
+    const relative = compileRules(ruleSourceOf(["rw ../../dev/kvm"], {}), WORKSPACE);
+    expect(relative.allowDevices).toEqual(["/dev/kvm"]);
+    const rules = compileRules(ruleSourceOf(["rw /dev/kvm"], {}), WORKSPACE);
+    expect(withoutAllowRoots(rules).allowDevices).toEqual([]);
+  });
+
   test("r- 条目允许读、拒绝写，且优先于可写根", () => {
     const rules = readOnlyRules(["config", "**/*.pem"]);
     const file = join(WORKSPACE, "config", "app.toml");
@@ -255,5 +288,40 @@ describe("compileRules", () => {
     expect(writableRootsWith(rules, writable)).toContain("/cache");
     const readOnly: SandboxExecutionPolicy = { mode: "read-only", workspaceRoot: WORKSPACE };
     expect(writableRootsWith(rules, readOnly)).toEqual([]);
+  });
+});
+
+describe("isDevicePath", () => {
+  test("/dev 之下（含 /dev 自身）按设备意图；例外清单与其它路径不算", () => {
+    for (const path of [
+      "/dev//kvm",
+      "/dev/./kvm",
+      "/dev",
+      "/dev/kvm",
+      "/dev/dri/renderD128",
+      "/dev/nvidia0",
+      "/dev/snd/controlC0",
+    ]) {
+      expect(isDevicePath(path)).toBe(true);
+    }
+    for (const path of [
+      "/dev/shm",
+      "/dev/shm/foo",
+      "/dev/mqueue",
+      "/dev/hugepages",
+      "/dev/fd",
+      "/dev/fd/0",
+      "/dev/stdin",
+      "/dev/stdout",
+      "/dev/stderr",
+      "/dev/core",
+      "/ws/dev/kvm",
+      "/etc/dev/kvm",
+      "/dev/../etc/passwd",
+      "/dev/nvidia*",
+      "dev/kvm",
+    ]) {
+      expect(isDevicePath(path)).toBe(false);
+    }
   });
 });

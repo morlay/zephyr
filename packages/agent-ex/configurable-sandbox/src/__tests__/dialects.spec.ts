@@ -245,6 +245,32 @@ describe("extendConfinedArgv", () => {
     ]);
   });
 
+  test("bwrap：/dev 下的设备 rw 用 --dev-bind-try，例外清单走普通 --bind-try", async () => {
+    const joined = (
+      await extendConfinedArgv(BWRAP_ARGV, rules({ access: ["rw /dev/kvm", "rw /dev/shm"] }))
+    ).join(" ");
+    expect(joined).toContain("--dev-bind-try /dev/kvm /dev/kvm");
+    expect(joined).toContain("--bind-try /dev/shm /dev/shm");
+    expect(joined).not.toContain("--dev-bind-try /dev/shm");
+  });
+
+  test("bwrap：设备 r- 仍是 --ro-bind-try（只读挂载）", async () => {
+    const joined = (await extendConfinedArgv(BWRAP_ARGV, rules({ access: ["r- /dev/kvm"] }))).join(
+      " ",
+    );
+    expect(joined).toContain("--ro-bind-try /dev/kvm /dev/kvm");
+  });
+
+  test("bwrap：-- 优先于同一设备路径的 rw / r-：不生成绑定，掩蔽不了就交 onSkip 点名", async () => {
+    for (const grant of ["rw /dev/null", "r- /dev/null"]) {
+      const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+        access: [grant, "-- /dev/null"],
+      });
+      expect(extended).toEqual(BWRAP_ARGV);
+      expect(skipped).toEqual([{ entry: "/dev/null", reason: "unsupported-type" }]);
+    }
+  });
+
   test("windows-acl：无表达，保留原 argv", async () => {
     const { deniedFile } = await fixtures;
     const extended = await extendConfinedArgv(
@@ -281,6 +307,21 @@ describe("extendConfinedArgv", () => {
       "--",
       "bash",
     ]);
+  });
+
+  test("Landlock：设备 rw 同样追加 --rw；设备 r- 与 -- 无表达", async () => {
+    const granted = await extendConfinedArgv(LANDLOCK_ARGV, rules({ access: ["rw /dev/kvm"] }));
+    expect(granted).toEqual([
+      ...LANDLOCK_ARGV.slice(0, LANDLOCK_ARGV.indexOf("--")),
+      "--rw",
+      "/dev/kvm",
+      ...LANDLOCK_ARGV.slice(LANDLOCK_ARGV.indexOf("--")),
+    ]);
+    const unexpressible = await extendConfinedArgv(
+      LANDLOCK_ARGV,
+      rules({ access: ["r- /dev/kvm", "-- /dev/kvm"] }),
+    );
+    expect(unexpressible).toEqual(LANDLOCK_ARGV);
   });
 
   test("无法识别的 runner 在有规则时抛错（规则不能静默失效）", async () => {

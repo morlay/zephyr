@@ -107,8 +107,18 @@ async function extendBwrap(
 ): Promise<string[]> {
   const separator = separatorIndex(argv);
   const additions: string[] = [];
-  for (const root of rules.allowRoots) additions.push("--bind-try", root, root);
-  for (const path of rules.readOnlySubtrees) additions.push("--ro-bind-try", path, path);
+  // `--` 优先于 `r-` 与 `rw`：同一设备路径被拒绝时不再为它生成绑定——设备节点掩蔽不了
+  // （既挂不上 tmpfs 也绑不成 /dev/null），下面按今天的掩蔽分派交 onSkip 点名。
+  const deniedDevices = new Set(rules.denyDevices);
+  for (const root of rules.allowRoots) {
+    if (deniedDevices.has(root)) continue;
+    // `/dev` 下的设备用 `--dev-bind-try`（`--bind-try` 挂载的节点设备不可用）；其余路径照旧。
+    additions.push(rules.allowDevices.includes(root) ? "--dev-bind-try" : "--bind-try", root, root);
+  }
+  for (const path of rules.readOnlySubtrees) {
+    if (deniedDevices.has(path)) continue;
+    additions.push("--ro-bind-try", path, path);
+  }
   // glob 形式在 bwrap 里表达不了（它只有挂载，没有模式匹配）：跳过并点名，不静默。
   for (const pattern of [...rules.readOnlyPatterns, ...rules.denyPatterns]) {
     options.onSkip?.({ entry: pattern.source, reason: "pattern" });
