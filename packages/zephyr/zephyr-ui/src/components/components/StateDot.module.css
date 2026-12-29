@@ -1,0 +1,33 @@
+/* 状态点：取值照上游 `ui-primitives` 的 `StateDot.module.css` —— 10px 槽（边长由组件写 inline 尺寸），
+   圆是 20% 内缩后的实心 currentColor；四档语义色各引 `--dsw-alias-state-*-primary`。 */
+
+.dot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.dot::after {
+  content: "";
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.dot[data-state="done"] {
+  color: var(--dsw-alias-state-success-primary);
+}
+
+/* 要人注意那一档（侧栏「待回答」与通知未读点用的就是它）：琥珀黄。 */
+.dot[data-state="warning"] {
+  color: var(--dsw-alias-state-warn-primary);
+}
+
+.dot[data-state="error"] {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.dot[data-state="idle"] {
+  color: var(--dsw-alias-state-idle-primary);
+}

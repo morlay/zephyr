@@ -60,7 +60,7 @@ _避免使用_：路由条目、route
 `Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Spinner`、`Toast`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），视觉直接吃上游 `ui-primitives` 的 CSS Modules、本包只写差异（`*.extra.module.css`）；不再转出上游组件。
+住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`ListRowButton`、`ListRow`、`ListGroup`、`EmptyState`、`StateDot`、`Fieldset`、`ChoiceGroup`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Tabs`（+ `TabsPanel`）、`Spinner`、`Toast`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`），视觉直接吃上游 `ui-primitives` 的 CSS Modules（`StateDot` / `ChoiceGroup` 照上游 `QuestionComposer` 的那一套取值）、本包只写差异（`*.extra.module.css`）或自有模块，只引 `--dsw-*` token；不再转出上游组件。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。

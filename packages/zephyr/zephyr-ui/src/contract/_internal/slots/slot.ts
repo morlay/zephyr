@@ -819,6 +819,13 @@ export abstract class SlotRegistrar {
   abstract pageRoutesOf(): readonly PageRouteRegistration[];
 
   /**
+   * 订阅页面路由登记的变化（登记 / 撤销）：路由行据此重建地址表（页面座位可能晚于路由行 `onInit`）。
+   * @param listener - 变化回调。
+   * @returns 退订函数。
+   */
+  abstract onPageRoutesChanged(listener: () => void): () => void;
+
+  /**
    * 一个位置的渲染面（渲染 / 注册项 / 声明读数 / 版本 / 订阅）：实现代理上游 `SlotRegistry` 的同名读数。
    * @param position - 位置类。
    * @returns 渲染面。

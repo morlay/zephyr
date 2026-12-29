@@ -16,6 +16,24 @@ function pickedPathOf(value: unknown): string | null {
   if (typeof value === "string") return value;
   throw new TypeError(`[shell] directoryPick 回的不是路径（拿到 ${typeof value}）`);
 }
+
+/**
+ * 通知请求的入参（页面侧传 `unknown`：preload 不信任页面，校验后再递给主进程）。
+ * @param value - 页面传进来的东西。
+ * @returns 标题与正文。
+ * @throws 缺字段或不是字符串。
+ */
+function notificationInputOf(value: unknown): {
+  readonly title: string;
+  readonly body: string;
+} {
+  const title = stringOf(value, "title");
+  const body = stringOf(value, "body");
+  if (title === undefined || body === undefined) {
+    throw new TypeError("[shell] notification.show 需要 { title, body } 都是字符串");
+  }
+  return { title, body };
+}
 contextBridge.exposeInMainWorld("__DSH_DIRECTORY_PICKER__", {
   pick: async (): Promise<string | null> =>
     pickedPathOf(await ipcRenderer.invoke(DESKTOP_IPC.directoryPick)),
@@ -25,6 +43,22 @@ contextBridge.exposeInMainWorld("__DSH_DIRECTORY_PICKER__", {
 // `installStorageShim`）。它**只转发**：键按 appId 分桶、write 立刻改内存、去抖落盘、失败不回滚
 // 全在主进程（`storage.ts`）。消费方是页面侧的 `desktopStorageBackend()`（`./storage-backend`）。
 contextBridge.exposeInMainWorld("__DSH_STORAGE__", storageBridgeOf(ipcRenderer));
+
+// `__DSH_NOTIFICATIONS__`：系统通知的主进程桥（消费方是 `@morlay/notifications` 的 `SystemNotifications`）。
+// **只转发**：准入与 Electron `Notification` 的 `show` / `failed` 回执都在主进程（`notifications.ts`）。
+contextBridge.exposeInMainWorld("__DSH_NOTIFICATIONS__", {
+  show: (input: unknown): Promise<unknown> =>
+    ipcRenderer.invoke(DESKTOP_IPC.notificationShow, notificationInputOf(input)),
+  onClick: (listener: (id: string) => void): (() => void) => {
+    const handler = (_event: unknown, id: unknown): void => {
+      if (typeof id === "string") listener(id);
+    };
+    ipcRenderer.on(DESKTOP_IPC.notificationClicked, handler);
+    return () => {
+      ipcRenderer.off(DESKTOP_IPC.notificationClicked, handler);
+    };
+  },
+});
 
 // `dshDesktop`：上游 client 行（`@deepseek-ai/dsh-client-shortcuts`）在 desktop 运行时要求的桥。
 // 缺 `shortcuts` 时那一行**构造失败**，所以这张面是桌面形态的必需项，不是可选装饰。

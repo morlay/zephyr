@@ -43,6 +43,7 @@ import { senderIdOf } from "./ipc-owner.ts";
 import { callableOf, messageOf, propertyOf, recordOf, stringArgOf, stringOf } from "./shape.ts";
 import { menuTemplateOf } from "./menu.ts";
 import { navigationPlanOf } from "./navigation.ts";
+import { installNotificationBridge } from "./notifications.ts";
 import { inheritShellEnv, loginShellEnv } from "./shell-env.ts";
 import { installShortcuts } from "./shortcuts.ts";
 import { focusWindowOf } from "./single-instance.ts";
@@ -238,6 +239,9 @@ let pendingPick: Promise<string | null> | undefined;
 /** 内嵌浏览器面板的收尾（关窗 / 退出时把 view 都关掉，不残留 webContents）。 */
 let closeBrowserBridge: (() => void) | undefined;
 
+/** 系统通知桥的收尾（退出时丢掉主进程持有的通知对象）。 */
+let closeNotificationBridge: (() => void) | undefined;
+
 /** 宿主树（打包形态才有；关窗后要连它一起收）。 */
 let hostApp: { dispose(): Promise<void> } | undefined;
 
@@ -338,6 +342,7 @@ async function quit(): Promise<void> {
   // 先收调试端口与浏览器 lease：进程退出后 `lsof` 里不该还剩这条监听 / 这条连接。
   await devTools.dispose();
   closeBrowserBridge?.();
+  closeNotificationBridge?.();
   shortcuts?.dispose();
   await hostApp?.dispose().catch(async (error: unknown) => reportFailure("收起宿主", error));
   electron.app.quit();
@@ -469,6 +474,16 @@ function installBrowser(window: ShellWindow): void {
 }
 
 /**
+ * 装系统通知桥：渲染进程的 `SystemNotifications` 经 preload 的 `__DSH_NOTIFICATIONS__` 调过来，
+ * 由主进程用 Electron `Notification` 弹并回执（`show` / `failed` / 点击）。
+ * @param window - 本窗口。
+ */
+function installNotifications(window: ShellWindow): void {
+  if (closeNotificationBridge !== undefined) return;
+  closeNotificationBridge = installNotificationBridge(electron, window);
+}
+
+/**
  * 原生目录选择器：渲染进程通过 preload 的 `__DSH_DIRECTORY_PICKER__.pick()` 请求。
  *
  * 三条判据与参考实现一致：只认**拥有窗口**的 renderer、同一窗口的选择去重、窗口最小化时先恢复再弹。
@@ -555,6 +570,7 @@ async function openWindow(desktop: ZephyrDesktopConfig | undefined, url: string)
   });
   installNavigationGuards(window, new URL(url).origin);
   installBrowser(window);
+  installNotifications(window);
   // preload **在**但没跑起来（语法 / 顶层 await / 依赖解析）：与「文件不存在」同样致命，
   // 而现场同样只有渲染进程控制台那一句——这条落文件（`reportFailure` 不受开发者模式开关影响）。
   window.webContents.on("preload-error", (...args: unknown[]) => {

@@ -32,6 +32,7 @@ import { inject, Injectable, Logger } from "@morlay/zephyr";
 import { appPackageNameOf, CliError } from "@morlay/zephyr-cli";
 import { packagedBootstrap } from "./desktop-dirs.ts";
 import type { ElectronBuilderConfig } from "./electron-builder.ts";
+import { adHocSignCommandOf } from "./mac-sign.ts";
 import { assertRuntimeSmoke, resourcesDirOf } from "./runtime-smoke.ts";
 
 const run = promisify(execFile);
@@ -127,6 +128,21 @@ export class PackagerDefault extends Packager {
       );
       return runtimeDir;
     });
+    // **签名必须在所有写 bundle 的步骤之后**：签完再往 .app 里写文件会破坏封签。
+    // 不做这一跳，macOS 上的系统通知会静默失败（Electron 42+ 的 UNNotification 只认完整签名）。
+    const sign = adHocSignCommandOf(appDir, process.platform);
+    if (sign !== undefined) {
+      await this.step(input.logFile, `ad-hoc 签名（macOS 系统通知要求 .app 完整签名）→ ${appDir}`, async () => {
+        await run(sign.command, [...sign.args], { maxBuffer: 64 * 1024 * 1024 }).catch(
+          (error: unknown) => {
+            throw new CliError(
+              `ad-hoc 签名失败（缺它 macOS 通知弹不出来）：${error instanceof Error ? error.message : String(error)}`,
+            );
+          },
+        );
+        return appDir;
+      });
+    }
     return { appDir };
   }
 

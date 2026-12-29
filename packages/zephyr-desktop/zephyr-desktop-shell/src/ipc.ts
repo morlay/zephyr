@@ -20,6 +20,10 @@ export const DESKTOP_IPC = {
   /** 存储代理的全量读 / 单条写（渲染进程 → 主进程）：真源在主进程，见 `storage.ts`。 */
   storageRead: "dsh-desktop:storage-read",
   storageWrite: "dsh-desktop:storage-write",
+  /** 系统通知：渲染进程 → 主进程弹一条（主进程拿得到 `show` / `failed`，失败原因回给渲染侧）。 */
+  notificationShow: "dsh-desktop:notification-show",
+  /** 用户点了系统通知（主进程 → 渲染进程）：带通知 id，渲染侧按它回调。 */
+  notificationClicked: "dsh-desktop:notification-clicked",
 } as const;
 
 /**

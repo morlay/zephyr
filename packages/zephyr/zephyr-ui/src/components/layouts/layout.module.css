@@ -44,6 +44,11 @@
   gap: 16px;
 }
 
+/* 题与题 / 页面块与块那一档（长表单的呼吸感）。 */
+.gap24 {
+  gap: 24px;
+}
+
 /* 交叉轴对齐：不写就是 `stretch`（列里子项撑满，行里子项等高）。 */
 .alignStart {
   align-items: flex-start;
@@ -82,11 +87,16 @@
   margin-left: auto;
 }
 
-/* 占满：整块页面的根（宽高都撑满，自己不滚——滚动交给里面的 `scroll` 那一层）。 */
+/* 占满：整块页面的根（宽高都撑满，自己不滚——滚动交给里面的 `scroll` 那一层）。
+   在 flex 列容器里当子项（`main` 的 `.mainPanel` 就是）必须有 `flex: 1 1 auto` + `min-height: 0`：
+   只写 `height: 100%` 时默认的 `min-height: auto` 等于内容最小高度，内容一长这一层就被撑高，
+   里面的 `.scroll` 于是没有可滚的高度（长表单被 `overflow: hidden` 裁掉、滚不动）。 */
 .fill {
+  flex: 1 1 auto;
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -117,7 +127,7 @@
 }
 /* 页面根那一档。 */
 .padPage {
-  padding: 24px 28px;
+  padding: 28px 32px;
 }
 /* 列表里的一行卡片。 */
 .padRow {

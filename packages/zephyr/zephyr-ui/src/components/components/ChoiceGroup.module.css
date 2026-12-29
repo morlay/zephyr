@@ -1,0 +1,216 @@
+/* 选项组：版式照上游 `ui-user-questions` 的 `QuestionComposer.module.css`（`.options` / `.optionRow` /
+   `.option` / `.number` / `.checkbox` / `.optionLabel` / `.badge` / `.description` / `.customRow` / `.fieldInput`）。
+   选中态读 `data-selected`，多选 / 单选读 `data-multiple`；颜色只引 `--dsw-*` token。
+
+   **不带外边距、不留自己的纵向内距**：题头 → 控件的间距由外层 `Fieldset` 的 `gap` 一处给（有选项的题与
+   无选项的自由输入题才齐平）——上游 `.options` 那对 `margin: 8px 0 0` / `padding: 4px 12px` 正是让
+   「选择题」比「自由输入题」多出一截间距的来源。行内距（40px 行高那 8px）归每一行自己。 */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  /* 选项行之间留缝（上游卡片里是 1px，铺开在通知展开区里挤成一片——这里给 4px 的呼吸感）。 */
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* 一行选项：40px 起高、浅底描边的卡片行（选中态那条描边落在同一格上，不跳）。 */
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 8px 12px 8px 8px;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .choice:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.choice:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.choiceSelected {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* 行首的序号方块（单选）：20×20、平台底色、12px 数字，与首行文字对齐（2px 下移）。 */
+.number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-module-platform);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+/* 多选的勾选框：20px 座位里一个 14px 方框（`::before`），勾叠在同一格上。 */
+.checkbox {
+  display: grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: var(--dsw-radius-xs);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+.checkbox::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-xs);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.checkbox > svg {
+  grid-area: 1 / 1;
+}
+
+.checkboxChecked::before {
+  border-color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-label-primary);
+}
+
+.copy {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+}
+
+.line {
+  display: flex;
+  max-width: 100%;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+
+.label {
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 「推荐」徽标：11px 蓝字 + 侧栏选中的那种浅蓝底（与上游 `.badge` 同一对 token）。 */
+.badge {
+  padding: 0 4px;
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-specific-sidebar-nav-item-active-accent);
+  color: var(--dsw-alias-button-info-fill);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.description {
+  display: block;
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+/* 自定义答案行：与选项行同一款行（同一内距与描边），中间是无边框的自增文本域。 */
+.customRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  flex-shrink: 0;
+  padding: 8px 12px 8px 8px;
+  box-sizing: border-box;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-md);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.customRow:focus-within {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+@media (hover: hover) {
+  .customRow:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 自增的一行文本域：`field-sizing: content` 让它按内容长高（长到 6 行后在框内滚动）。 */
+.field {
+  display: block;
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--dsw-alias-label-primary);
+  caret-color: var(--dsw-alias-state-business-primary);
+  border: none;
+  outline: none;
+  background: transparent;
+  resize: none;
+  field-sizing: content;
+  max-height: 144px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.field::placeholder {
+  color: var(--dsw-alias-label-caption);
+}
+
+/* 长文本在框内滚：字段自己的滚动条，不撑开行。 */
+.customRow, .choice {
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice, .customRow, .checkbox::before {
+    transition: none;
+  }
+}

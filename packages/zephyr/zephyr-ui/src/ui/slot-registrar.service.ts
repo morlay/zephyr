@@ -90,6 +90,9 @@ export class SlotRegistrarDefault extends SlotRegistrar {
   /** 页面路由的登记（`@PageRoute` 的地址模式 + `slots` 关联 + `main` 条目键），按装配序。 */
   private readonly pageRoutes: PageRouteRegistration[] = [];
 
+  /** 页面路由登记的订阅者（路由行：表可能晚于它的 `onInit` 才建全）。 */
+  private readonly pageRouteListeners = new Set<() => void>();
+
   override register<
     P extends SlotClassLike,
     I extends object = object,
@@ -216,14 +219,29 @@ export class SlotRegistrarDefault extends SlotRegistrar {
         `[router] 同一个 path 只能有一条 @PageRoute（"${registration.path}"：${clash.key} 与 ${registration.key}）`,
       );
     this.pageRoutes.push(registration);
+    this.notifyPageRoutes();
     return () => {
       const index = this.pageRoutes.indexOf(registration);
-      if (index >= 0) this.pageRoutes.splice(index, 1);
+      if (index < 0) return;
+      this.pageRoutes.splice(index, 1);
+      this.notifyPageRoutes();
     };
   }
 
   override pageRoutesOf(): readonly PageRouteRegistration[] {
     return [...this.pageRoutes];
+  }
+
+  override onPageRoutesChanged(listener: () => void): () => void {
+    this.pageRouteListeners.add(listener);
+    return () => {
+      this.pageRouteListeners.delete(listener);
+    };
+  }
+
+  /** 页面路由登记变了（新增 / 撤销）：逐个通知订阅者（路由行据此重建地址表）。 */
+  private notifyPageRoutes(): void {
+    for (const listener of this.pageRouteListeners) listener();
   }
 
   override positionOf<P extends SlotClassLike>(position: P): SlotPositionFace<P> {

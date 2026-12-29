@@ -1,0 +1,86 @@
+{
+  "name": "@morlay/notifications",
+  "version": "0.2.6",
+  "private": false,
+  "description": "统一消息中心：异步 ask_user_question（立即返回 pending）、通知索引与回答回投（离线补投、新输入即跳过）。",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/morlay/zephyr.git",
+    "directory": "packages/agent-ex/notifications"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!**/__tests__"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract/index.ts",
+    "./endpoint": "./src/endpoint/index.ts",
+    "./server": "./src/server/index.ts",
+    "./ui": "./src/ui/index.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "./contract": {
+        "types": "./dist/contract.d.mts",
+        "default": "./dist/contract.mjs"
+      },
+      "./endpoint": {
+        "types": "./dist/endpoint.d.mts",
+        "default": "./dist/endpoint.mjs"
+      },
+      "./server": {
+        "types": "./dist/server.d.mts",
+        "default": "./dist/server.mjs"
+      },
+      "./ui": {
+        "types": "./dist/ui.d.mts",
+        "default": "./dist/ui.mjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "prepublishOnly": "pnpm exec devkit build --filter @morlay/notifications"
+  },
+  "dependencies": {
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-conversation": "workspace:^",
+    "@morlay/dsh-permission": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/dsh-storage": "workspace:^",
+    "@morlay/dsh-workspace": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
+    "@morlay/zephyr-ui": "workspace:^",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-tool-testkit": "workspace:^",
+    "@morlay/dsh-agent": "workspace:^",
+    "@morlay/dsh-agent-loop": "workspace:^",
+    "@morlay/dsh-permission": "workspace:^",
+    "@morlay/dsh-sandbox": "workspace:^",
+    "@morlay/dsh-session": "workspace:^",
+    "@morlay/dsh-session-persistence": "workspace:^",
+    "@morlay/dsh-shell": "workspace:^",
+    "@morlay/dsh-storage": "workspace:^",
+    "@morlay/dsh-subprocess": "workspace:^",
+    "@morlay/zephyr": "workspace:^",
+    "@morlay/zephyr-app": "workspace:^",
+    "history": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "engines": {
+    "dsh": ">= 0.4.0-rc.1 < 0.4.1"
+  }
+}

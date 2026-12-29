@@ -34,11 +34,11 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 
 ## 公共 UI 组件
 
-组件住 `src/components/`（`Button` / `Input` / `Switch` / `Modal` / `Menu` 等）：
+组件住 `src/components/`：控件（`Button` / `IconButton` / `SeatButton` / `ListRowButton` / `Input` / `MultilineField` / `Switch` / `SegmentedControl` / `Tabs` + `TabsPanel` / `Tag` / `Modal` / `Menu` + `MenuItemButton` / `Toast` / `Tooltip` / `Spinner` / `VisuallyHidden`）与列表 / 分组 / 空态 / 表单（`ListRow` / `ListGroup` / `EmptyState` / `StateDot` / `Fieldset` / `ChoiceGroup`）：
 
-- **行为与可访问性**来自 `@ui-sdk/core`。
-- **视觉**直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异（`<Name>.extra.module.css`）。
-- `icons/` 是图标、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`。
+- **行为与可访问性**来自 `@ui-sdk/core`（后几件走元素自身：`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`、`ListRow` 的静态行头）。
+- **视觉**直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异（`<Name>.extra.module.css`）或自有模块（只引 `--dsw-*` token）。
+- `icons/` 是图标、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`（`Stack fill` 只占满不滚，滚动交给里面的 `Stack scroll`）。
 
 依赖约定：
 

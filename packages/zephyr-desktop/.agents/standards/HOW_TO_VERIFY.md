@@ -18,6 +18,7 @@
 4. **开发者模式与主进程 Inspector**：点一次开发者模式菜单出现开发项、重建后仍为开；Inspector 端口可连、只绑 `127.0.0.1`、菜单文案带出真实地址；关开发者模式与退出后端口不再监听。
 5. **内嵌浏览器**：打开浏览器 tab 能加载一个 https 站；页面里点一次外链由侧栏开新 tab；`navigator.permissions.query` 对摄像头 / 通知返回非 granted；退出后没有 guest 遗留连接。
 6. **登录 shell 环境**：GUI 没有 `SHELL` 时回落账号登录 shell；改了采集规则后在未被沙箱包住的 macOS shell 里真机看一次。
+7. **系统通知**：打包 `.app`（`desktop bundle --install`）里产生一条新待答通知 → 首次 macOS 弹授权提示，允许后通知弹出；未授权的拒绝原因在渲染进程控制台（`[notifications] 系统通知没有弹出来：…`）。`desktop dev` 用未签名的 Electron 二进制，通知不投递但同样留原因（`dev` 形态的系统通知是已知限制，见[桌面壳功能面](../../zephyr-desktop-shell/.agents/designs/20261111-桌面壳功能面.md)）。
 
 ## 未覆盖（有明确原因）
 

@@ -840,7 +840,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       for (const spec of [...entry.static, ...entry.dynamic]) {
         if (spec.startsWith(`${packageName}/`)) continue;
         const match =
-          /^@morlay\/(dsh-[a-z-]+|agent-use|configurable-sandbox|better-session|session-mode)\/([a-z-]+)$/u.exec(
+          /^@morlay\/(dsh-[a-z-]+|agent-use|configurable-sandbox|better-session|session-mode|notifications)\/([a-z-]+)$/u.exec(
             spec,
           );
         if (match === null) continue;
@@ -853,7 +853,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       }
     }
     for (const dep of Object.keys(manifest.dependencies ?? {})) {
-      if (!/^@morlay\/(agent-use|configurable-sandbox|better-session|session-mode)$/u.test(dep))
+      if (!/^@morlay\/(agent-use|configurable-sandbox|better-session|session-mode|notifications)$/u.test(dep))
         continue;
       exViolations.push(`扩展之间互相依赖：${dep}`);
     }

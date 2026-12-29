@@ -184,6 +184,7 @@
     "@morlay/dsh-upload": "workspace:^",
     "@morlay/dsh-web-access": "workspace:^",
     "@morlay/dsh-workspace": "workspace:^",
+    "@morlay/notifications": "workspace:^",
     "@morlay/session-mode": "workspace:^",
     "@morlay/session-rdb": "workspace:^",
     "@morlay/zephyr": "workspace:*",

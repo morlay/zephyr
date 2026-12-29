@@ -49,6 +49,19 @@ export interface ElectronWebContents {
   ): void;
 }
 
+/** 一条系统通知（Electron 主进程 `Notification` 的壳用到的那一面）。 */
+export interface ElectronNotification {
+  on(event: string, listener: (...args: unknown[]) => void): this;
+  show(): void;
+  close(): void;
+}
+
+/** Electron 主进程 `Notification` 构造器面。 */
+export interface ElectronNotificationCtor {
+  new (options: { readonly title: string; readonly body: string }): ElectronNotification;
+  isSupported(): boolean;
+}
+
 /** Electron 模块的最小面。 */
 export interface ElectronLike {
   readonly app: {
@@ -105,6 +118,8 @@ export interface ElectronLike {
   readonly shell: {
     openExternal(url: string): Promise<void>;
   };
+  /** 系统通知（主进程 `Notification`）：macOS 上走 UNNotification，要应用签名；失败经 `failed` 事件回执。 */
+  readonly Notification: ElectronNotificationCtor;
 }
 
 /** session 分区：guest 的权限面在这里收口（`browser-bridge.ts` 的 `hardenGuest`）。 */

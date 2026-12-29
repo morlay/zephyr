@@ -1,16 +1,17 @@
-/* 多行文本：官方通用表单只有单行控件，这个按官方输入框的数值画（边框 / 圆角 / 字号 / 内距）。 */
+/* 多行文本：官方通用表单只有单行控件，这个按上游 `QuestionComposer.module.css` 的自由输入块画
+   （`.customBlock` 的 radius-lg / min-height 64 / padding 8px 12px，`.fieldInput` 的 14px / 24px 行高）。 */
 .multiline {
   box-sizing: border-box;
   width: 100%;
   min-height: 64px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   font-family: inherit;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 24px;
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-bg-layer-3);
   border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
+  border-radius: var(--dsw-radius-lg);
   resize: vertical;
 }
 

@@ -9,6 +9,10 @@ export {
   type RelativeTime,
   type RelativeTimeUnit,
 } from "./components/behavior/relative-time.ts";
+export {
+  recommendedLabelOf,
+  type RecommendedLabel,
+} from "./components/behavior/recommended-label.ts";
 export * from "./components/components/index.ts";
 export * from "./components/icons/icons.tsx";
 export * from "./components/layouts/index.ts";

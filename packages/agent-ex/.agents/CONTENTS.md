@@ -7,6 +7,7 @@
 - [扩展层](designs/20261113-扩展层.md)
   - [规则面与平台降级](../configurable-sandbox/.agents/designs/20260929-可配置沙箱的规则面与平台降级.md)
   - [配置来源与替换形态](../configurable-sandbox/.agents/designs/20261106-配置来源与替换形态.md)
+  - [统一消息中心（notifications）](../notifications/.agents/designs/20261229-统一消息中心.md)
   - [preset 平面与模式收口（session-mode 的宿主半）](../session-mode/.agents/designs/20260928-preset平面与模式收口.md)
   - [会话模式的面板与流程](../session-mode/.agents/designs/20261116-会话模式的面板与流程.md)
   - [会话模式的 RESTful API（`@morlay/session-mode`）](../session-mode/.agents/designs/20261217-会话模式的RESTful-api.md)

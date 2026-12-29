@@ -14,6 +14,7 @@ import { provideAgentTeamUi } from "@morlay/dsh-agent-team/ui";
 import { provideFileUploadUi } from "@morlay/dsh-upload/ui";
 import { provideJobUi } from "@morlay/dsh-job/ui";
 import { provideSessionModeUi } from "@morlay/session-mode/ui";
+import { provideNotificationsUi } from "@morlay/notifications/ui";
 import { provideBetterSessionUi } from "@morlay/session-rdb/ui";
 import { provideRouter, SidebarRightDefault } from "@morlay/zephyr-ui/ui";
 
@@ -82,6 +83,11 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
 
     // 会话模式的浏览器半：模式 chip（输入区工具行左侧）+ 右栏模式面板。都注册在官方行已声明的位置上。
     ...provideSessionModeUi(),
+    // 统一消息中心的浏览器半：侧栏「通知」入口（与入口上的未读计数）+ main 的通知面板（/notifications）
+    // + 后台轮询与系统通知（Web Notifications；Electron 桌面同一套 API）。宿主半 provideNotifications()
+    // 已在 zephyr.provide.ts 里；缺这一半时模型提了异步问题、界面上却看不到也答不了。
+    // 它的面板座位带 `@PageRoute`，所以要排在末尾的 `provideRouter()` 之前。
+    ...provideNotificationsUi(),
     // Agent Teams 的浏览器半：模型选择那一行的「团队模式」开关（`conversation.input.model.options`）
     // + 团队消息卡（`conversation.chat.commandview` 的 `team`）+ 关闭确认（`shell.overlay`）。
     // 宿主半 `provideAgentTeam()` 已在 `zephyr.provide.ts` 里；两者缺一，模型选择里就看不到那个开关。

@@ -117,6 +117,9 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
   /** 正在按地址驱动（这期间 `panelInfo` 的变化不算上游自发变化，不回写地址）。 */
   private syncing = false;
 
+  /** 装配阶段（`onInit` 到它的微任务之间）：`@PageRoute` 的登记可能还没完，未匹配的地址先不回退。 */
+  private assembling = false;
+
   /** 卸载后不再写地址、不再处理地址变化。 */
   private disposed = false;
 
@@ -130,6 +133,9 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
   private openedScope: string | undefined;
 
   private disposePanelInfo: (() => void) | undefined;
+
+  /** 页面路由登记变化的退订（座位晚登记 / 撤销时重建表）。 */
+  private disposePageRoutes: (() => void) | undefined;
 
   /** 正在按前进 / 后退（`action === "POP"`）驱动：用户显式导航，会话反向投影**不改写**地址。 */
   private fromHistory = false;
@@ -156,8 +162,10 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
    * 上游的选中项变化，然后按当前地址驱动一次。
    *
    * ⚠️ **装配顺序**：带 `inject.optional(Router)` 的行不能排在 `@PageRoute` 页面座位之前——本行
-   * `onInit` 从登记表建表，早于座位登记时表里只剩内置 root，所有页面地址都会判未匹配（`provideRouter()`
-   * 同样要排在页面座位之后）。
+   * `onInit` 从登记表建表；排在本行之后的页面座位（`Router` 的消费方会把本行提前实例化，于是 `provideRouter()`
+   * 之前、消费方之后的那批页面座位）的 `@PageRoute` 登记**晚于本行 `onInit`**。装配期由 `provideRouter()`
+   * 清单末尾的收尾行调 {@link settled} 兜住：那时表建全、`main` 条目也齐，才判「未匹配」；装配之后晚登记
+   * 的页面路由由登记表的订阅兜住（重建表 + 再驱动一次）。`provideRouter()` 本身仍写在页面座位之后。
    * @throws 表里每条非 root 的 key 在 `main` 位置没有条目。
    */
   onInit(): void {
@@ -168,9 +176,9 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
     // 所有地址变化（push / replace / POP）只从这一个入口进 `sync`。
     this.disposeHistory = this.history.listen(this.onHistoryChange);
     // 位置条目晚登记 / 变化时再算一次（`strict` 的条目可能晚于初始 `sync`）。
-    this.disposeSlotEntries = this.watchedSlotKeys().map((key) =>
-      this.slots.subscribe(key, this.onSlotEntriesChanged),
-    );
+    this.watchSlotEntries();
+    // 页面路由晚登记（排在本行之后 `onInit` 的页面座位）：重建表，装配之后的话再驱动一次。
+    this.disposePageRoutes = this.registrar.onPageRoutesChanged(this.onPageRoutesChanged);
     // 当前会话晚到 / 变化时再判一次（`SlotScopes` 台账不认识域）：adapter 装 / 换时重订它的 `current`。
     this.disposeScopeChange = this.scopes?.onScopeChange(SESSION_SCOPE_NAME, () => {
       this.watchSession();
@@ -182,6 +190,23 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
     this.sidebarRight?.bindRouter(this);
     // 设置页的壳同样拿这一份 `Router`（同理：它注入 `Router` 会让它排到本行之后）。
     this.settingsPage?.bindRouter(this);
+    // 装配期（收尾行 `settled()` 之前）表可能还没建全：这一趟先按现有表匹配，**未匹配的地址不立刻回退
+    // 到 `/`**（那会把一条合法的深链抹掉）。收尾行在清单末尾——页面座位都登记完之后调 `settled()`：
+    // 重建表、补订新路由 `slots` 关联的位置条目，再按完整的表驱动一次，那时仍未匹配才回退。
+    this.assembling = true;
+    this.sync();
+  }
+
+  /**
+   * 装配收尾（`provideRouter()` 清单末尾的收尾行调）：清单里排在路由行之后的页面座位都已登记完，
+   * 表建全了——按完整的表再驱动一次当前地址，这时仍未匹配才回退到 `/`。
+   * @returns 无。
+   */
+  settled(): void {
+    if (this.disposed) return;
+    this.assembling = false;
+    this.rebuildRoutes();
+    this.validateAgainstMain();
     this.sync();
   }
 
@@ -205,14 +230,24 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
     return parseRouteTable(table);
   }
 
+  /** 重建地址表（登记变了 / 装配收尾）：表、只读读口与 `slots` 关联的位置条目订阅一起更新。 */
+  private rebuildRoutes(): void {
+    this.routes = this.buildRoutes();
+    this.tableRef.table = this.routes.map((route) => route.spec);
+    this.watchSlotEntries();
+  }
+
   /** 卸载：撤掉地址与选中项的监听，清订阅，此后不再写地址。 */
   onDispose(): void {
     this.disposed = true;
+    this.assembling = false;
     // 表读口清空：卸载后座位不该再看到这张表；设置页的壳也松开这一份 `Router`。
     this.tableRef.table = [];
     this.settingsPage?.unbindRouter();
     this.disposeHistory?.();
     this.disposeHistory = undefined;
+    this.disposePageRoutes?.();
+    this.disposePageRoutes = undefined;
     for (const dispose of this.disposeSlotEntries) dispose();
     this.disposeSlotEntries = [];
     this.disposeScopeChange?.();
@@ -345,6 +380,8 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
   private matchOf(pathname: string): RouterMatch | undefined {
     const match = matchRoute(this.routes, pathname);
     if (match !== undefined && this.strictOkOf(match)) return match;
+    // 装配阶段表可能还没建全：先不回退，等装配阶段结束后的那次 `sync` 再判（见 `onInit`）。
+    if (this.assembling) return undefined;
     // 未匹配（或严格校验不过）：`replace` 到 `/`（不留后退项，**不保留 query 与 hash**）。
     return this.replaceAndMatch("/", false);
   }
@@ -407,6 +444,30 @@ export class RouterDefault extends Router implements OnInit, OnDispose {
     if (this.disposed || this.syncing) return;
     this.sync();
   };
+
+  /**
+   * 页面路由登记变了（页面座位的 `@PageRoute` 登记 / 撤销）：重建表。
+   *
+   * 装配期不驱动（`main` 条目与表都在陆续登记，`selectPanel` 会撞未登记）：收尾行 `settled()` 统一驱动一次。
+   * 装配之后晚登记的情况推到微任务再驱动——座位的 `onInit` 先登记路由、再注册它的 `main` 条目，两条都得落地。
+   */
+  private readonly onPageRoutesChanged = (): void => {
+    if (this.disposed) return;
+    this.rebuildRoutes();
+    if (this.assembling) return;
+    queueMicrotask(() => {
+      if (this.disposed || this.assembling) return;
+      this.sync();
+    });
+  };
+
+  /** 订上当前表里 `slots` 关联带 `param` 的那些位置（表重建后要重订：新路由可能带新的位置关联）。 */
+  private watchSlotEntries(): void {
+    for (const dispose of this.disposeSlotEntries) dispose();
+    this.disposeSlotEntries = this.watchedSlotKeys().map((key) =>
+      this.slots.subscribe(key, this.onSlotEntriesChanged),
+    );
+  }
 
   /**
    * `/` 规范化到当前会话的地址：读 `session` 作用域的当前资源键（经 `SlotScopes` 台账，不认识域），

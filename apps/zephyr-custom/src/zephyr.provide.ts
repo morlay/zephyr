@@ -28,7 +28,8 @@ import { provideCompaction } from "@morlay/dsh-compaction";
 import { provideConfigurableSandbox } from "@morlay/configurable-sandbox";
 import { provideConversationServer } from "@morlay/dsh-conversation/server";
 import { provideJobServer } from "@morlay/dsh-job/server";
-import { providePermission } from "@morlay/dsh-permission/server";
+import { ToolAskUser, providePermission } from "@morlay/dsh-permission/server";
+import { provideNotifications } from "@morlay/notifications";
 import { providePtc } from "@morlay/dsh-ptc";
 import { FsSandbox, SandboxDefault, provideSandbox } from "@morlay/dsh-sandbox";
 import { provideSessionMode } from "@morlay/session-mode";
@@ -303,7 +304,10 @@ function runtimeProviders(): ProviderEntry[] {
     // 归 `@morlay/dsh-shell/ui` 的 `SidebarTerminalSlots`，在 client 清单里。
     ...provideShellServer(),
     ...provideTerminal(),
-    ...providePermission(),
+    // 原装 `ask_user_question`（上游 `ToolAskUser`）是阻塞工具、等待受 `run_code` 的 120 秒执行超时限制；
+    // 换成异步的统一消息中心（`@morlay/notifications` 的同名工具：立即 pending，答案经通知中心回投）。
+    ...providePermission(without(ToolAskUser)),
+    ...provideNotifications(),
     ...provideWebAccessServer(),
   ];
 }

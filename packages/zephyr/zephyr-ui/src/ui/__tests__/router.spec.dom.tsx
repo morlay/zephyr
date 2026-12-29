@@ -3,7 +3,13 @@
 // `path` 不以 `/` 开头）、静态段优先、缺参数命中（`/conversations` → `/conversations/{id}`）、
 // 未匹配地址 `replace` 到 `/`（不留后退项）、root 回当前会话、`push` 与 `onChange`、query 键域、
 // 只读表读口、不装路由行时行为不变。
-import { bootstrapApplication, type ProviderEntry } from "@morlay/zephyr";
+import {
+  bootstrapApplication,
+  inject,
+  Injectable,
+  type OnInit,
+  type ProviderEntry,
+} from "@morlay/zephyr";
 import type { MemoryHistory } from "history";
 import { describe, expect, provideAbsentScope, test } from "@morlay/zephyr-ui/testing";
 import { onTestFinished } from "vitest";
@@ -138,6 +144,18 @@ const PAGE_SEATS: readonly ProviderEntry[] = [
   SettingsSeat,
 ];
 
+// 提前路由行的 `Router` 消费方：`inject.optional(Router)` 会把 `RouterDefault` 排到自己之前，于是排在它后面
+// 的页面座位的 `@PageRoute` 登记晚于 `RouterDefault.onInit`（真机装配就是这个形状：会话界面里的设置入口行
+// 排在页面座位之前）。路由行的收尾行（`provideRouter()` 清单最末）在页面座位都登记完之后重建表再判一次。
+@Injectable()
+class RouterEarlyConsumer implements OnInit {
+  private readonly router = inject.optional(Router);
+
+  onInit(): void {
+    void this.router;
+  }
+}
+
 /**
  * 装配一套 UI 链 + 页面座位 + 路由行（`provideRouter()` 无参，写在座位之后）。
  * @param initial - 初始地址（内存 history 驱动，模拟刷新 / 深链）。
@@ -192,6 +210,14 @@ describe("路由行：地址变成界面（`@PageRoute` + `provideRouter()`）",
     expect(app.get(LayoutClient).panelInfo.getSnapshot().activePanelId).toBe("conversations");
     expect(app.get(Router).match()?.route.key).toBe("conversations");
     expect(app.get(Router).match()?.params).toEqual({});
+  });
+
+  test("页面座位晚于路由行登记（`Router` 消费方把本行提前）：深链不被未匹配回退抹掉，表里有那条地址", async () => {
+    const { app, history } = await mountApp("/conversations", [RouterEarlyConsumer, ...PAGE_SEATS]);
+    expect(history.location.pathname, "深链保留原地址").toBe("/conversations");
+    expect(app.get(Router).match()?.route.key).toBe("conversations");
+    expect(app.get(LayoutClient).panelInfo.getSnapshot().activePanelId).toBe("conversations");
+    expect(app.get(PageRouteTableRef).table.map((spec) => spec.path)).toContain("/conversations");
   });
 
   test("`/conversations/new` 命中静态那条（不是参数那条）", async () => {
