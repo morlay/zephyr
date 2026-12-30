@@ -38,7 +38,7 @@ just audit [--write] [--assembly]
 
 ## 接缝
 
-- **生成物（定义权地图与设计目录）**（`docs/glossary-map.ts` / `docs/contents.ts`）：前者从各 `.agents/GLOSSARY.md` 生成 `.agents/GLOSSARY-MAP.md`（词条 / 定位 / 定义处链接），后者从各 `.agents/designs/*.md` 的 H1 与首屏 `上行：` 行生成每个含设计的 `.agents/CONTENTS.md`（上行指谁 = 谁的孩子；根那份从根篇起全树）；`audit/docs-links.ts` 对首行 `@generated` 的文档只判死链、不按人工写作判据。
+- **生成物（定义权地图与设计目录）**（`docs/glossary-map.ts` / `docs/contents.ts`）：前者从各 `.agents/GLOSSARY.md` 生成 `.agents/GLOSSARY-MAP.md`（词条 / 定位 / 定义处链接），后者从各 `.agents/designs/*.md` 的 H1 与首屏 `上行：` 行生成每个含设计的 `.agents/CONTENTS.md`（上行指谁 = 谁的孩子；根那份从根篇起全树）；`audit/docs-links.ts` 对首行 `@generated` 的文档只判死链、不按人工写作判据。主题生成物（`tokens.generated.ts` + `theme-values.generated.ts`）的与源一致判据在 `audit/theme-generated.ts`（守两份，`GUARDED_THEME_GENERATED_PATHS`；解析与渲染的家是 `@local/theme-generator`；没有 `vendor/` 树时跳过；用例 `devpackages/theme-generator/src/__tests__/theme-tokens.spec.ts`）。
   用例：`docs/__tests__/glossary-map.spec.ts`、`docs/__tests__/contents.spec.ts` 与 `audit/__tests__/docs-links.spec.ts` 的生成物用例。
 - **审计内核**（`audit/kernel.ts` / `audit/report.ts`）：判据在进程内被调用（`auditPackage` / `summarizeAudit` / `runGlobalChecks`），
   报告骨架与「判据没跑起来不算通过」只在 `report.ts`；空扫描判失败、逐包事实 → 汇总报告同源。
@@ -53,11 +53,12 @@ just audit [--write] [--assembly]
   静态值仍是一行 JSON。判据到「产物里出现 `!!js`、且不出现 `!js`」为止——求值是上游 Loader 的事，本层不 import 上游（见[工具链层的红线](../../../AGENTS.md)）。
 - **client 打包**（`cordis-client.ts`）：真跑 rolldown，产物在 js 运行时里执行一遍再看注入的 `<style>` 与 class 映射；这一层用 happy-dom，靠**文件名**选环境
   （`css.spec.dom.ts`），不写 `// @vitest-environment` 文件头——环境由 `vitest.config.ts` 的 projects 按后缀分。
-- **样式与资产**（`css.ts` / `assets.ts`）：`url()` 的处理用 `@supports` 内层 + `mask` 简写的样式文本钉住（正则最容易漏的形状）；资产两条策略各一条用例。
+- **样式与资产**（`css.ts` / `assets.ts`）：`url()` 的处理用 `@supports` 内层 + `mask` 简写的样式文本钉住（正则最容易漏的形状）；资产两条策略各一条用例。 `.css.ts`（vanilla-extract）与 `import.meta.glob` 的展开由 `vanilla-css.ts` / `import-meta-glob.ts` 两份插件挂进单包构建与 client 打包，与 `zephyr-dev` 的同名文件逐字同形；`import.meta.glob` 的调用识别是逐字符扫描（跳过字符串 / 模板串 / 注释 / 正则，只在代码区认调用——字符串里的同形文本是数据）；用例 `vanilla-and-glob.spec.ts`（`.css.ts` 编译成 class 名 + 内联注入、`import.meta.glob` 展开成静态 import 映射 / 懒加载，产物不残留）；联邦链与 dev 链的同一批用例在 `zephyr-dev` 的 `compile.spec.ts` / `bundle.spec.isolate.ts`。
 - **转译器注入的 helper**（`compile.ts` 的 `INJECTED_RUNTIME` / `hostBuildOptions`）：真跑一次 rolldown 打一份带 legacy 装饰器的 fixture，再用**干净环境的 node 子进程**加载产物。
   两处坑：fixture 得自带 `tsconfig.json`（legacy 开关只在 tsconfig 里，`target/**` 被根 tsconfig 排除）；子进程不能继承 vitest 的 `NODE_PATH` 与 `NODE_OPTIONS`。
   对照组（同一注入被外置）必须报 `Cannot find package`——它是上面那条的分母，删了等于没判。
 - **与上游名单对齐**（`client-inline-safe.spec.ts`）：直接读上游 `tsdown.client.ts` 的 `INLINE_SAFE` 逐项比对。路径按文件位置解析，不依赖 cwd；上游换形状时这条会红，那是信号。
+- **示例口径（lint 与非生产目录）**：`zephyr-faces/examples-need-package-name` 判 `__examples__` 不得跨目录相对 import（`lint/zephyr-faces.ts`，`lint/__tests__/zephyr-faces.spec.ts`）；非生产目录判定（`__tests__` / `__examples__` 同档）只有 `audit/rules.ts` 的 `isNonProductionPath` 一处，`audit/__tests__/rules.spec.ts` 钉住。
 - **双断言（`as unknown as`）不在 audit 里**：由 lint 规则 `typescript/no-unsafe-type-assertion` 守，`just lint` 是唯一入口；别把它做成 audit 的一条判据。
 
 ## 不许
