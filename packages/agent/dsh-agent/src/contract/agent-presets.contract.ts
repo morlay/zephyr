@@ -37,7 +37,6 @@ export abstract class AgentPresets {
   abstract serviceFor(
     ...args: Parameters<AgentPresetRegistry["serviceFor"]>
   ): ReturnType<AgentPresetRegistry["serviceFor"]>;
-  abstract recompose(ctx: Context, id: string): Promise<AgentPreset>;
   abstract select(agent: Agent, agentPreset: string): Promise<string>;
   abstract acquireScope(
     ...args: Parameters<AgentPresetRegistry["acquireScope"]>

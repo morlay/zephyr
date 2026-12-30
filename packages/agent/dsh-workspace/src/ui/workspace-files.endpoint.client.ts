@@ -82,13 +82,17 @@ function isFileText(value: unknown): value is WorkspaceFileText {
 
 /**
  * 一段字节：元信息 + `data`（原生字节）/ `offset` / `eof`。
+ *
+ * 浏览器里 `data` 是 `Blob`：一元 Remote 结果把 `Uint8Array` 编成 `Blob`（上游 `RemoteDecoded`，
+ * 0.4.1-alpha.1 起；宿主面仍是 `Uint8Array`）。两种都收——类型面沿用上游 `WorkspaceFileBytes`，
+ * 本仓没有按 `Uint8Array` 读它的消费方（消费者是上游 `ui-sidebar-documentpreview` 那一行）。
  * @param value - `invoke("readBytes")` 的读数。
  * @returns 是一段字节为 `true`。
  */
 function isFileBytes(value: unknown): value is WorkspaceFileBytes {
   if (!isRecord(value) || !hasStrings(value, ["absolutePath", "version"])) return false;
   return (
-    value["data"] instanceof Uint8Array &&
+    (value["data"] instanceof Uint8Array || value["data"] instanceof Blob) &&
     typeof value["offset"] === "number" &&
     typeof value["eof"] === "boolean"
   );
@@ -178,7 +182,7 @@ export class WorkspaceFilesEndpointClient extends remoteClientOf(WorkspaceFilesE
    * @param sessionId - 会话身份。
    * @param location - 目标位置（主机 + 绝对路径；`options.baseFile` 给了就相对它的目录）。
    * @param options - 字节窗口。
-   * @returns 原生字节。
+   * @returns 字节窗口（浏览器里 `data` 是 `Blob`）。
    */
   override async readBytes(
     sessionId: SessionId,

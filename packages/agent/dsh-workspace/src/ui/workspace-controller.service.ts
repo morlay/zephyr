@@ -160,7 +160,9 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
     }
   }
 
-  async create(input: { path: string }): ReturnType<WorkspacesClient["create"]> {
+  async create(
+    input: Parameters<WorkspacesClient["create"]>[0],
+  ): ReturnType<WorkspacesClient["create"]> {
     const result = await this.modelOf().create(input);
     if (!result.ok) throw new WorkspaceCreateError(result.error);
     return result.value.workspace;
@@ -175,8 +177,15 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
   async updateEnvironment(
     environmentId: Parameters<WorkspacesClient["updateEnvironment"]>[0],
     resources: Parameters<WorkspacesClient["updateEnvironment"]>[1],
+    options?: Parameters<WorkspacesClient["updateEnvironment"]>[2],
   ): ReturnType<WorkspacesClient["updateEnvironment"]> {
-    const result = await this.modelOf().updateEnvironment({ environmentId, resources });
+    const result = await this.modelOf().updateEnvironment({
+      environmentId,
+      resources,
+      ...(options?.acceptInstallationDirectory === true
+        ? { acceptInstallationDirectory: true }
+        : {}),
+    });
     if (!result.ok) throw commandError("environment update", result.error);
     return result.value.environment;
   }
@@ -185,6 +194,22 @@ export class WorkspaceControllerDefault extends WorkspacesClient implements OnIn
     resources: Parameters<WorkspacesClient["checkResources"]>[0],
   ): ReturnType<WorkspacesClient["checkResources"]> {
     return (await this.modelOf().checkResources({ resources })).ok;
+  }
+
+  /**
+   * 目录是不是宿主的安装目录或其下（上游 `WorkspaceControllerClient.insideInstallationDirectory` 同口径：
+   * 走一次 `checkResources`，宿主把落在安装目录里的目录单列在 `insideInstallationDirectory`）。
+   * @param path - 要问的目录。
+   * @returns 宿主把它标进安装目录内时为 `true`。
+   */
+  async insideInstallationDirectory(
+    path: Parameters<WorkspacesClient["insideInstallationDirectory"]>[0],
+  ): ReturnType<WorkspacesClient["insideInstallationDirectory"]> {
+    const result = await this.modelOf().checkResources({ resources: [{ kind: "dir", path }] });
+    return (
+      result.ok &&
+      result.value.insideInstallationDirectory?.some((resource) => resource.path === path) === true
+    );
   }
 
   async rename(

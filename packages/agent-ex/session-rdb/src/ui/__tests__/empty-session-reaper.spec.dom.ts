@@ -57,12 +57,13 @@ function fakeCatalog(initial: CatalogState): {
   };
 }
 
-// 会话快照里判「有没有已经发出去的东西」的四格（`SessionSnapshot` 的那四格）。
+// 会话快照里判「有没有已经发出去的东西」的几格（`SessionSnapshot` 的 running / promptAttempted /
+// awaitingFirstTurn 与 `inbox.hasUnsettled`）。
 interface SnapshotState {
   readonly running?: boolean;
   readonly promptAttempted?: boolean;
   readonly awaitingFirstTurn?: boolean;
-  readonly pendingSubmissions?: readonly unknown[];
+  readonly inbox?: { readonly hasUnsettled?: boolean };
 }
 
 function fakeSessions(
@@ -203,6 +204,20 @@ describe("空会话的回收", () => {
     const { catalog, calls, dispose } = await reapWith(
       { ids: ["s1"], byId: { s1: held(true) } },
       { snapshots: { s1: { promptAttempted: true, awaitingFirstTurn: true } } },
+    );
+    try {
+      catalog.publish({ ids: ["s2", "s1"], byId: { s1: left(true), s2: held(true) } });
+      await settle();
+      expect(calls).toEqual([]);
+    } finally {
+      await dispose();
+    }
+  });
+
+  test("收件箱里还有未处理输入（`inbox.hasUnsettled`）：不发", async () => {
+    const { catalog, calls, dispose } = await reapWith(
+      { ids: ["s1"], byId: { s1: held(true) } },
+      { snapshots: { s1: { inbox: { hasUnsettled: true } } } },
     );
     try {
       catalog.publish({ ids: ["s2", "s1"], byId: { s1: left(true), s2: held(true) } });

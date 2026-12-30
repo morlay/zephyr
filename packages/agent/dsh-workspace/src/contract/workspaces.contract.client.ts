@@ -5,6 +5,7 @@ import type {
   EnvironmentSource,
   EnvironmentView,
   UnavailableDirectorySource,
+  WorkspaceCreateRequest,
   WorkspaceSource,
   WorkspaceView,
 } from "@deepseek-ai/dsh-api-workspace-controller/client";
@@ -20,13 +21,17 @@ import { Injectable } from "@morlay/zephyr";
 export abstract class WorkspacesClient {
   abstract readonly list: WorkspaceSource;
   abstract readonly environments: EnvironmentSource;
-  abstract create(input: { path: string }): Promise<WorkspaceView>;
+  abstract create(input: WorkspaceCreateRequest): Promise<WorkspaceView>;
   abstract updateEnvironment(
     environmentId: EnvironmentId,
     resources: readonly EnvironmentResource[],
+    options?: {
+      readonly acceptInstallationDirectory?: boolean;
+    },
   ): Promise<EnvironmentView>;
   abstract readonly unavailableDirectories: UnavailableDirectorySource;
   abstract checkResources(resources: readonly EnvironmentResource[]): Promise<boolean>;
+  abstract insideInstallationDirectory(path: string): Promise<boolean>;
   abstract initializeDefault(signal?: AbortSignal): Promise<WorkspaceView | undefined>;
   abstract rename(workspaceId: WorkspaceId, title: string): Promise<WorkspaceView>;
   abstract delete(workspaceId: WorkspaceId): Promise<void>;

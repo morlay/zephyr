@@ -10,7 +10,7 @@
 //
 // **这一行 extends 契约**（`@Injectable({ name: "agentPresets" })` 的 `AgentPresets`）：同令牌、同名，
 // 所以 `inject(AgentPresets)` 与上游按名读的 `ctx.get('agentPresets')` 拿到的是同一个实例；
-// 上游有的一条不缺——读不出来的那几条（组成文档 / 注册 / 重装）显式抛，见各方法。
+// 上游有的一条不缺——读不出来的那几条（组成文档 / 注册）显式抛，见各方法。
 import { AgentPresets } from "@morlay/dsh-agent/contract";
 import { Injectable } from "@morlay/zephyr";
 
@@ -40,11 +40,13 @@ export class AgentPresetsStub extends AgentPresets {
    * roster 的部署级配置（上游 `AgentPresetRegistry` 的 `Config`）。
    *
    * `selectedDefault` 是上游的设置面读口（用户在设置里选过的默认 preset）：本部署没有那一层，所以它恒回
-   * 部署那一个 id——写它没有意义，这里也不提供写口。
+   * 部署那一个 id——写它没有意义，这里也不提供写口。`legacyEnabled` 同理恒回 `false`：本部署没有旧版
+   * preset（roster 只有一份行清单）。
    */
   readonly config: AgentPresets["config"] = {
     default: DEPLOYMENT_PRESET_ID,
     selectedDefault: { get: () => DEPLOYMENT_PRESET_ID },
+    legacyEnabled: { get: () => false },
   };
 
   /** 后续新建会话的默认 preset。 */
@@ -226,20 +228,6 @@ export class AgentPresetsStub extends AgentPresets {
     throw new Error(
       "agentPresets/register：本部署的 preset roster 是装配期固定的一份行清单，没有上游注册表——" +
         "要按声明装 preset 行，得装 `@deepseek-ai/dsh-agent-preset-registry`（它靠 Loader）。",
-    );
-  }
-
-  /**
-   * 重装一个 preset 的行（上游 `recompose` 会用新的组成重建挂载）。
-   * @param _ctx - 目标 ctx。
-   * @param id - 目标 preset。
-   * @returns 永不返回。
-   * @throws Error 恒抛：本部署没有按 preset 重装这条链（也没有 Loader）。
-   */
-  async recompose(_ctx: Parameters<AgentPresets["recompose"]>[0], id: string): Promise<Preset> {
-    throw new Error(
-      `agentPresets/recompose：本部署的 preset（${id}）是装配期固定的一份行清单，没有可重装的组成——` +
-        "要按 preset 重建行，得装 `@deepseek-ai/dsh-agent-preset-registry`。",
     );
   }
 

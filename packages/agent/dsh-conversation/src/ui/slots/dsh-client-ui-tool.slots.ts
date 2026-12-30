@@ -3,7 +3,10 @@
 
 import { ScopedSlotPosition, Slot } from "@morlay/zephyr-ui/contract";
 import type { ToolCallOwnerProps } from "@deepseek-ai/dsh-client-ui-tool/client";
-import type { ToolImagesOwnerProps } from "@deepseek-ai/dsh-client-ui-tool/src/client/contract/slots.ts";
+import type {
+  ToolCallAnnotationOwnerProps,
+  ToolImagesOwnerProps,
+} from "@deepseek-ai/dsh-client-ui-tool/src/client/contract/slots.ts";
 import type { GlobalSeats } from "@morlay/zephyr-ui/contract";
 
 /** `tool.call.images`（single / session）。 */
@@ -218,3 +221,12 @@ export const ToolCallToolviewEntries = {
   cua: "cua",
   timelineTasks: "timeline_tasks",
 } as const;
+
+/** `tool.call.annotation`（list / session）。 */
+@Slot({
+  key: "tool.call.annotation",
+  kind: "list",
+  scope: "session",
+  inline: true,
+})
+export abstract class ToolCallAnnotationSlot extends ScopedSlotPosition<ToolCallAnnotationOwnerProps> {}

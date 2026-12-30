@@ -1,5 +1,5 @@
-
 # 拆分自 vendor/patches/sidebar-toggle-recalc/sidebar-toggle-recalc.patch：本文件只改 client/ui-conversation（packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx, packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css, packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx）。
+# 0.4.1-alpha.1 重放：上游给该变量补了 .root 继承名与 .headerLeading / .body 的 initial 重置；本补丁删掉全部赋值，这些声明也一并删。
 diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
 index 8ddbba8688..9e5b9b2526 100644
 --- a/packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx
@@ -64,10 +64,18 @@ index 8ddbba8688..9e5b9b2526 100644
      seatObserver.current.observe(seat)
      // The scrollport's border box: its end inset changes only the content box, and no published length depends on that.
 diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
-index 59b93acc1f..dfe80f3b6f 100644
+index 2a4b19ded2..d98997eeec 100644
 --- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
 +++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css
-@@ -74,11 +74,41 @@
+@@ -21,7 +21,6 @@
+   --dsh-chat-end-inset: initial;
+   --dsh-composer-height: initial;
+   --dsh-conversation-viewport-height: initial;
+-  --dsh-frame-leading-clearance: inherit;
+ }
+ 
+ /* `conversation.hero.frame` contract on the home: layer decorations at negative z-index paint above this
+@@ -91,21 +90,41 @@
    align-items: center;
    gap: 0;
    min-height: 30px;
@@ -76,6 +84,16 @@ index 59b93acc1f..dfe80f3b6f 100644
 -     pads 20px of it. Zero everywhere else (the fallback makes the max
 -     negative). */
 -  padding-inline-start: max(0px, calc(var(--dsh-frame-leading-clearance, 0px) - 20px));
+-}
+-
+-/* Only the title row uses the frame inset. Its controls and the tab strip
+-   follow their containing boxes, not the width of the window controls. */
+-.headerLeading,
+-.titleCluster,
+-.headerUtilities,
+-.headerCorner,
+-.tabs {
+-  --dsh-frame-leading-clearance: initial;
 +  /* 本地补丁（vendor/patches/sidebar-toggle-recalc/）：原先读 .frame 上切换的继承自定义属性
 +     `--dsh-frame-leading-clearance`（160 / 84 / 48px，减去 header 的 20px）。那个变量每切一次，
 +     整页子树都要重算样式（实测 5.7k–9k 元素 / 31–48ms）；这里改成按同一组祖先属性直接写
@@ -114,6 +132,15 @@ index 59b93acc1f..dfe80f3b6f 100644
  }
  
  /* Header actions do not shrink, so on a narrow row they overflow the cluster.
+@@ -568,8 +587,6 @@
+    handles here keeps their full-height strips and glow under the header's
+    bottom edge at every header height. */
+ .body {
+-  /* The window controls are above this band, never over the transcript. */
+-  --dsh-frame-leading-clearance: initial;
+   position: relative;
+   display: flex;
+   flex: 1;
 diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx
 index 3f19bf2510..5b6129b3eb 100644
 --- a/packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx

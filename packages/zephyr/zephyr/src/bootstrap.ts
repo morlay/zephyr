@@ -70,6 +70,7 @@ function appContextOf(value: unknown): Context {
 /**
  * fiber 的 `dispose()`（cordis 的 fiber 在类型面上没有声明它：按名字取、判过再调）。
  * @param fiber - `ctx.plugin(...)` 的产物。
+ * @param fiber - `ctx.use(...)` 的产物。
  * @returns 卸载函数。
  */
 function disposeOf(fiber: unknown): () => Promise<void> {
@@ -651,7 +652,7 @@ async function mountInstance(
 ): Promise<{ dispose(): Promise<void> }> {
   const lifecycle = lifecycleOf(instance);
   // 每一行都包一个 fiber：即使没有 `onInit`，`onDispose` 也要由 cordis 的卸载顺序管。
-  const fiber = parent.plugin({
+  const fiber = parent.use({
     name,
     apply: async (child: CordisContext) => {
       // 行 ctx 顺手记下**装它的那个 ctx**：事件绑行 ctx（scope 精确到这一行），适配行注册服务时用父 ctx
@@ -675,9 +676,9 @@ async function mountInstance(
   return { dispose: disposeOf(fiber) };
 }
 
-/** 装一行的那个 ctx（本文件只用到 `plugin`）。 */
+/** 装一行的那个 ctx（本文件只用到 `use`）。 */
 interface RowHost {
-  plugin(plugin: unknown): unknown;
+  use(plugin: unknown): unknown;
 }
 
 /**

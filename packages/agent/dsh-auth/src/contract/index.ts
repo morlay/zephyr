@@ -2,3 +2,4 @@
 export * from "./authorization.contract.ts";
 export * as AuthorizationEvents from "./authorization.events.ts";
 export * from "./deepseek-auth.contract.ts";
+export * as DeepseekAuthEvents from "./deepseek-auth.events.ts";

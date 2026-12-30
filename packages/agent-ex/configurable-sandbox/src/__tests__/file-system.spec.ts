@@ -69,7 +69,7 @@ describe("Fs 的规则端到端", () => {
 
     const target = await fs.resolve(path);
     expect(await fs.readText(target)).toBe("original");
-    await expect(fs.writeText(target, "changed")).rejects.toMatchObject({
+    await expect(fs.writeText(target, "changed", { createMode: 0o644 })).rejects.toMatchObject({
       code: "FS_SANDBOX_DENIED",
     });
     expect(await readFile(path, "utf8")).toBe("original");
@@ -80,7 +80,7 @@ describe("Fs 的规则端到端", () => {
     const fs = (await boot(d)).get(Fs);
     const path = join(d.rw, "note.txt");
 
-    await fs.writeText(await fs.resolve(path), "hello");
+    await fs.writeText(await fs.resolve(path), "hello", { createMode: 0o644 });
     expect(await readFile(path, "utf8")).toBe("hello");
   });
 
@@ -89,7 +89,7 @@ describe("Fs 的规则端到端", () => {
     const fs = (await boot(d)).get(Fs);
     const path = join(d.workspace, "inside.txt");
 
-    await fs.writeText(await fs.resolve(path), "inside");
+    await fs.writeText(await fs.resolve(path), "inside", { createMode: 0o644 });
     expect(await readFile(path, "utf8")).toBe("inside");
   });
 });

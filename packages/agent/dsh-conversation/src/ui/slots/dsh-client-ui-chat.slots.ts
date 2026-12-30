@@ -17,7 +17,7 @@ import {
   ConversationSessionPanelSectionActionsSlot,
   ConversationSessionPanelSectionSlot,
 } from "./dsh-client-ui-session-panel.slots.ts";
-import { ToolCallToolviewSlot } from "./dsh-client-ui-tool.slots.ts";
+import { ToolCallAnnotationSlot, ToolCallToolviewSlot } from "./dsh-client-ui-tool.slots.ts";
 import { ConversationChatSelectionActionsSlot } from "./dsh-message-quotes.slots.ts";
 import type {
   AssistantActionOwnerProps,
@@ -192,6 +192,7 @@ export abstract class ConversationChatUserBeforeSlot extends ScopedSlotPosition<
     "conversation.chat.turnTail": ConversationChatTurnTailSlot,
     "conversation.chat.user-actions": ConversationChatUserActionsSlot,
     "conversation.chat.user.before": ConversationChatUserBeforeSlot,
+    "tool.call.annotation": ToolCallAnnotationSlot,
     "tool.call.toolview": ToolCallToolviewSlot,
   },
 })

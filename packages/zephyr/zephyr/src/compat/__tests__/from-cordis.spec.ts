@@ -545,104 +545,108 @@ describe("fromCordis", () => {
     }
   });
 
-  test("上游用 `ctx.plugin` 拿 fiber、再从 `fiber.ctx` 建 scope 时，也能读到 deps", async () => {
-    /** 上游 Service：走 `ctx.plugin(...)` → `fiber.ctx.extend(...)` 两跳。 */
-    class ScopingService extends FakeService {
-      seen: string | undefined;
+  for (const spawn of ["plugin", "use"] as const) {
+    test(`上游用 \`ctx.${spawn}\` 拿 fiber、再从 \`fiber.ctx\` 建 scope 时，也能读到 deps`, async () => {
+      /** 上游 Service：走 `ctx.plugin(...)` → `fiber.ctx.extend(...)` 两跳。 */
+      class ScopingService extends FakeService {
+        seen: string | undefined;
 
-      constructor(ctx: never) {
-        super(ctx, "scoping-service");
-        const plugin = callableOf(ctx, "plugin");
-        if (plugin === undefined) throw new Error("[spec] ctx 没有 plugin");
-        const fiber = plugin({ name: "scope-holder", apply: () => {} });
-        const scopedCtx = propertyOf(fiber, "ctx");
-        const extend = isObjectLike(scopedCtx) ? callableOf(scopedCtx, "extend") : undefined;
-        if (extend === undefined) throw new Error("[spec] fiber.ctx 没有 extend");
-        const scoped = extend({ name: "scope" });
-        // plugin 的 apply 是异步的，读 deps 放在下一拍。
-        void Promise.resolve().then(() => {
-          const hello = propertyOf(propertyOf(scoped, "locale"), "hello");
-          this.seen = typeof hello === "string" ? hello : undefined;
-          return this.seen;
-        });
+        constructor(ctx: never) {
+          super(ctx, "scoping-service");
+          const plugin = callableOf(ctx, spawn);
+          if (plugin === undefined) throw new Error(`[spec] ctx 没有 ${spawn}`);
+          const fiber = plugin({ name: "scope-holder", apply: () => {} });
+          const scopedCtx = propertyOf(fiber, "ctx");
+          const extend = isObjectLike(scopedCtx) ? callableOf(scopedCtx, "extend") : undefined;
+          if (extend === undefined) throw new Error("[spec] fiber.ctx 没有 extend");
+          const scoped = extend({ name: "scope" });
+          // plugin 的 apply 是异步的，读 deps 放在下一拍。
+          void Promise.resolve().then(() => {
+            const hello = propertyOf(propertyOf(scoped, "locale"), "hello");
+            this.seen = typeof hello === "string" ? hello : undefined;
+            return this.seen;
+          });
+        }
       }
-    }
 
-    /** 契约。 */
-    @Injectable()
-    abstract class Scoping {
-      abstract seen: string | undefined;
-    }
-
-    /** 适配行。 */
-    @Injectable()
-    class ScopingRow extends fromCordis(Scoping, ScopingService) {
-      private readonly locale = inject(LocaleRow);
-
-      override async onInit(ctx: Context): Promise<void> {
-        await this.mount(ctx, undefined, { locale: this.locale });
+      /** 契约。 */
+      @Injectable()
+      abstract class Scoping {
+        abstract seen: string | undefined;
       }
-    }
 
-    const app = await bootstrapApplication({ providers: [LocaleRow, ScopingRow] });
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(
-        app.get<Scoping>(Scoping).seen,
-        "fiber.ctx 往下也读得到 deps（LocaleRow 的 hello）",
-      ).toBe("你好");
-    } finally {
-      await app.dispose();
-    }
-  });
+      /** 适配行。 */
+      @Injectable()
+      class ScopingRow extends fromCordis(Scoping, ScopingService) {
+        private readonly locale = inject(LocaleRow);
 
-  test("上游把服务放在子插件里（`ctx.plugin`）：mount 等它落定后再取面", async () => {
-    /** 上游插件：服务由子插件注册，apply 返回时还没构造。 */
-    const upstream = {
-      name: "child-provider",
-      apply: (ctx: unknown) => {
-        const plugin = callableOf(ctx, "plugin");
-        if (plugin === undefined) throw new Error("[spec] ctx 没有 plugin");
-        plugin({
-          name: "child",
-          apply: (child: unknown) => {
-            cordisOf(child).provide("child-service", {
-              value: "from-child",
-            });
-          },
-        });
-      },
-    };
-
-    /** 契约：连字符名与上游注册名一致。 */
-    @Injectable()
-    abstract class ChildService {
-      abstract value: string;
-    }
-
-    /** 适配行。 */
-    @Injectable()
-    class ChildServiceRow extends fromCordis(ChildService, upstream) {
-      override async onInit(ctx: Context): Promise<void> {
-        await this.mount(ctx);
+        override async onInit(ctx: Context): Promise<void> {
+          await this.mount(ctx, undefined, { locale: this.locale });
+        }
       }
-    }
 
-    /** 消费者：排在适配行之后。 */
-    @Injectable()
-    class ChildConsumer {
-      readonly child = inject(ChildService);
-    }
+      const app = await bootstrapApplication({ providers: [LocaleRow, ScopingRow] });
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(
+          app.get<Scoping>(Scoping).seen,
+          "fiber.ctx 往下也读得到 deps（LocaleRow 的 hello）",
+        ).toBe("你好");
+      } finally {
+        await app.dispose();
+      }
+    });
+  }
 
-    const app = await bootstrapApplication({ providers: [ChildServiceRow, ChildConsumer] });
-    try {
-      expect(app.get<ChildConsumer>(ChildConsumer).child.value, "拿到的是子插件注册的服务").toBe(
-        "from-child",
-      );
-    } finally {
-      await app.dispose();
-    }
-  });
+  for (const spawn of ["plugin", "use"] as const) {
+    test(`上游把服务放在子插件里（ctx.${spawn}）：mount 等它落定后再取面`, async () => {
+      /** 上游插件：服务由子插件注册，apply 返回时还没构造。 */
+      const upstream = {
+        name: "child-provider",
+        apply: (ctx: unknown) => {
+          const plugin = callableOf(ctx, spawn);
+          if (plugin === undefined) throw new Error(`[spec] ctx 没有 ${spawn}`);
+          plugin({
+            name: "child",
+            apply: (child: unknown) => {
+              cordisOf(child).provide("child-service", {
+                value: "from-child",
+              });
+            },
+          });
+        },
+      };
+
+      /** 契约：连字符名与上游注册名一致。 */
+      @Injectable()
+      abstract class ChildService {
+        abstract value: string;
+      }
+
+      /** 适配行。 */
+      @Injectable()
+      class ChildServiceRow extends fromCordis(ChildService, upstream) {
+        override async onInit(ctx: Context): Promise<void> {
+          await this.mount(ctx);
+        }
+      }
+
+      /** 消费者：排在适配行之后。 */
+      @Injectable()
+      class ChildConsumer {
+        readonly child = inject(ChildService);
+      }
+
+      const app = await bootstrapApplication({ providers: [ChildServiceRow, ChildConsumer] });
+      try {
+        expect(app.get<ChildConsumer>(ChildConsumer).child.value, "拿到的是子插件注册的服务").toBe(
+          "from-child",
+        );
+      } finally {
+        await app.dispose();
+      }
+    });
+  }
 
   test("适配行的上游服务注册到根：兄弟行按名字读得到", async () => {
     /** 上游 Service：`super(ctx, name)` 注册自己。 */

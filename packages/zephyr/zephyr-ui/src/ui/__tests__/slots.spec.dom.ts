@@ -86,7 +86,7 @@ describe("作用域安装", { timeout: 10_000 }, () => {
     };
     // 在一个**独立的行 fiber** 上装：`ctx.slots` 是那个 fiber 的 ctx 上的属性读（useSite = 它），
     // 于是撤销挂在这个 fiber 上——这正是 caller-fiber 语义的判据。
-    const holder = app.ctx.plugin({
+    const holder = app.ctx.use({
       name: "probe:scope-holder",
       apply: (c: object) => {
         const face: SlotsRuntimeFace = slotsOfCtx(c);

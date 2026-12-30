@@ -13,6 +13,11 @@ import { PermissionSelect } from "@deepseek-ai/dsh-client-ui-permission-presets/
 import type { PermissionSelectInjected } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/PermissionSelect.tsx";
 import type { PermissionCatalogState } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/catalog.ts";
 import {
+  displayPermissionPreset,
+  type PermissionPresetLabelKey,
+} from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/presentation.ts";
+import type { PermissionModeMap } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/registry.ts";
+import {
   accessZh,
   PERMISSION_ACCESS_NS,
 } from "@deepseek-ai/dsh-client-ui-permission-presets/src/client/locales.ts";
@@ -79,9 +84,11 @@ function sessionAdapterOf(
 /** 宿主的 `permissions` 投影状态（本 spec 的"宿主"就是它）。 */
 interface HostState {
   currentValue: string;
+  /** 投影块的序号：客户端按「高 seq 胜」合并（同 seq 的重放被丢掉），每次变更都要往前走。 */
+  seq: number;
 }
 
-const host: HostState = { currentValue: "workspace-write" };
+const host: HostState = { currentValue: "workspace-write", seq: 1 };
 
 /** 目录行（上游 `session/list` 的 `SessionSummary` 形状，带上投影块）。 */
 function rowOf(state: HostState): Record<string, unknown> {
@@ -94,7 +101,7 @@ function rowOf(state: HostState): Record<string, unknown> {
     updatedAt: 1,
     projections: {
       kind: "sequenced",
-      asOfSeq: 1,
+      asOfSeq: state.seq,
       values: { permissions: { currentValue: state.currentValue } },
     },
   };
@@ -125,6 +132,7 @@ class FakeCommandRunner extends CommandRunner {
     if (name !== "permission" || input === undefined) throw new Error(`没有命令 "${name}"`);
     this.submitted.push(input);
     host.currentValue = input;
+    host.seq += 1;
     return {
       commandId: CommandId(`command-${this.submitted.length}`),
       result: { kind: "success" },
@@ -142,6 +150,7 @@ async function boot(): Promise<{
   runner: FakeCommandRunner;
 }> {
   host.currentValue = "workspace-write";
+  host.seq = 1;
   const runner = new FakeCommandRunner();
   const app = await bootstrapApplication({
     providers: [
@@ -199,44 +208,51 @@ describe("权限 chip 的 UI（数据面是真实现）", () => {
   test("初始显示宿主当前的档位", { timeout: 20_000 }, async () => {
     const { app, sessions } = await boot();
     await sessions.refresh();
-    const unmount = renderChip(app, sessions, renderContainer());
-    onTestFinished(() => unmount());
+    const mounted = renderChip(app, sessions, renderContainer());
+    onTestFinished(() => mounted.unmount());
     await chipMounted();
     expect(trigger().textContent ?? "").toMatch(/工作区内修改/);
   });
 
-  test("选「完全权限」→ 勾风险 → 确认：宿主状态与 chip 文案都变", { timeout: 20_000 }, async () => {
+  test("选「完全权限」→ 先问 confirm、同意后提交：宿主状态与 chip 文案都变", { timeout: 20_000 }, async () => {
     const { app, sessions, runner } = await boot();
     await sessions.refresh();
-    const unmount = renderChip(app, sessions, renderContainer());
-    onTestFinished(() => unmount());
+    const mounted = renderChip(app, sessions, renderContainer());
+    onTestFinished(() => mounted.unmount());
     await chipMounted();
 
     fireEvent.click(trigger());
-    expect(await screen.findByText("仅可查看")).toBeDefined();
     fireEvent.click(await screen.findByText("完全权限"));
-    fireEvent.click(await screen.findByLabelText(/我已了解风险/));
-    await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "启用完全权限" }));
+    await vi.waitFor(() => {
+      expect(mounted.confirmations, "带风险确认的档位要先过 confirm").toEqual([
+        "danger-full-access",
+      ]);
     });
-
-    // 提交的是真 `binding().session.command`，落到命令执行器上。
-    expect(runner.submitted, "chip 提交的必须是真的那一行命令").toEqual(["danger-full-access"]);
+    await vi.waitFor(() => {
+      // 提交的是真 `binding().session.command`，落到命令执行器上。
+      expect(runner.submitted, "chip 提交的必须是真的那一行命令").toEqual([
+        "danger-full-access",
+      ]);
+    });
     expect(host.currentValue, "宿主状态必须变了").toBe("danger-full-access");
-    expect(trigger().textContent ?? "", "chip 文案必须跟着宿主状态变").toMatch(/完全权限/);
+    await vi.waitFor(() => {
+      expect(trigger().textContent ?? "", "chip 文案必须跟着宿主状态变").toMatch(/完全权限/);
+    });
   });
 
   test("选「仅可查看」直接生效（不需要风险确认）", { timeout: 20_000 }, async () => {
     const { app, sessions, runner } = await boot();
     await sessions.refresh();
-    const unmount = renderChip(app, sessions, renderContainer());
-    onTestFinished(() => unmount());
+    const mounted = renderChip(app, sessions, renderContainer());
+    onTestFinished(() => mounted.unmount());
     await chipMounted();
 
     fireEvent.click(trigger());
     await act(async () => {
       fireEvent.click(await screen.findByText("仅可查看"));
     });
+    // 上游新版 `choose` 恒先问 `confirm`，是否弹风险确认由它按 resolver 的 `confirmation` 决定。
+    expect(mounted.confirmations, "选择档位要过 confirm").toEqual(["read-only"]);
     expect(runner.submitted).toEqual(["read-only"]);
     expect(trigger().textContent ?? "").toMatch(/仅可查看/);
   });
@@ -249,9 +265,13 @@ describe("权限 chip 的 UI（数据面是真实现）", () => {
  * @param app - 装配结果（要它的 `Slots` 与 `UiRendererClient`）。
  * @param sessions - 会话服务。
  * @param container - 渲染挂载点。
- * @returns 卸载函数。
+ * @returns 卸载函数与 confirm 记下的请求。
  */
-function renderChip(app: App, sessions: SessionController, container: HTMLElement): () => void {
+function renderChip(
+  app: App,
+  sessions: SessionController,
+  container: HTMLElement,
+): { unmount: () => void; confirmations: readonly string[] } {
   const session = sessions.binding(SessionId(SESSION_ID))?.session;
   if (session === undefined) throw new Error("目录行存在时 binding 必须有 session");
 
@@ -291,10 +311,47 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
     },
   };
   // 注入面按上游声明给：目录是**可观察源**（渲染器把 `hooks.permissionCatalog` 绑成 `usePermissionCatalog`）。
+  // 三个 mode 的展示文案沿用上游内置注册的同一份字典（`displayPermissionPreset` + `accessZh`）：
+  // 真装配里这三条由上游 `ui-permission-presets` 的 apply 注册进 `permissionModes`。
+  const tAccess = (key: PermissionPresetLabelKey): string => accessZh[key];
+  const modes: PermissionModeMap = new Map([
+    [
+      "read-only",
+      (option) => ({ label: displayPermissionPreset("read-only", option.name, tAccess) }),
+    ],
+    [
+      "workspace-write",
+      (option) => ({ label: displayPermissionPreset("workspace-write", option.name, tAccess) }),
+    ],
+    [
+      "danger-full-access",
+      (option) => ({
+        label: displayPermissionPreset("danger-full-access", option.name, tAccess),
+        confirmation: {
+          title: accessZh["confirm.title"],
+          description: accessZh["confirm.description"],
+          acknowledgeLabel: accessZh["confirm.acknowledge"],
+          cancelLabel: accessZh["confirm.cancel"],
+          confirmLabel: accessZh["confirm.enable"],
+        },
+      }),
+    ],
+  ]);
+  // 风险确认由上游 `PermissionConfirmationHost`（`shell.overlay` 的独立一行）渲染：本 spec 只钉
+  // 「chip 把要切的档位交给 `confirm`，拿到同意后再提交命令」这条注入面契约，替身记下请求并同意。
+  const confirmations: string[] = [];
   const injected: PermissionSelectInjected = {
     select,
+    ensureSettings: () => {},
+    confirm: async (preset) => {
+      confirmations.push(preset);
+      return true;
+    },
+    cancelConfirmation: () => {},
     hooks: {
       permissionCatalog: { getSnapshot: () => catalog, subscribe: () => () => {} },
+      permissionModes: { getSnapshot: () => modes, subscribe: () => () => {} },
+      pendingConfirmation: { getSnapshot: () => null, subscribe: () => () => {} },
     },
   };
 
@@ -326,7 +383,7 @@ function renderChip(app: App, sessions: SessionController, container: HTMLElemen
     { name: "conversation.input.permission", locale: PERMISSION_ACCESS_NS, inject: () => injected },
     PermissionSelect,
   );
-  return app.get(UiRendererClient).mount(container);
+  return { unmount: app.get(UiRendererClient).mount(container), confirmations };
 }
 
 /**

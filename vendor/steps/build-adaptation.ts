@@ -57,7 +57,8 @@ export const steps: Step[] = [
   // 剩下 ui-chat 的 .asideSlot 镜像 + 屏外条目 contain、ui-session-panel 的 moving 镜像到 aside 层、ui-sidebar 与 timeline 的样式）
   { type: "git", patch: "client/ui-chat/conversation-recalc-scope.patch" },
   { type: "git", patch: "client/ui-session-panel/conversation-recalc-scope.patch" },
-  { type: "git", patch: "client/ui-sidebar/conversation-recalc-scope.patch" },
+  // 0.4.1-alpha.1 销账：client/ui-sidebar/conversation-recalc-scope——上游把根级 `:has([data-sidebar-collapsed='true'])`
+  // 规则删掉，菜单起点变量改由 `html[data-windows-sidebar-collapsed] [data-windows-menu]` 直接作用到菜单宿主。
   { type: "git", patch: "experimental/timeline/conversation-recalc-scope.patch" },
   // session-window-observation：会话读路径窗口化（查询面）
   { type: "git", patch: "api/session-controller/session-window-observation.patch" },

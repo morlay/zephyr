@@ -33,7 +33,7 @@ await bootstrapApplication({ providers: [...provideUpload()] });
 
 ## 兼容性与要求
 
-- 上游：`dsh >= 0.4.0-rc.1 < 0.4.1`（`engines`）。
+- 上游：`dsh >= 0.4.1-alpha.1 < 0.4.2`（`engines`）。
 
 ## 链接
 

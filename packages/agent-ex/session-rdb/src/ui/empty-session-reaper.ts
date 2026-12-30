@@ -144,13 +144,14 @@ export class EmptySessionReaper implements OnInit {
     if (row === undefined || !row.blank) return false;
     const snapshot = this.sessions.binding(id)?.session.getSnapshot();
     // 已经发出去、但还没落成 `turn/start` 的那一条：`blank` 还没翻、宿主也还没写，删了就是把这条消息吞掉。
-    // 这四格都是客户端在 prompt 那一拍同步翻的，比宿主的事件早到。
+    // 这三个布尔都是客户端在 prompt 那一拍同步翻的，比宿主的事件早到；`inbox.hasUnsettled` 覆盖本地未落地的
+    // 提交与服务端收件箱里还没处理的输入。
     if (
       snapshot !== undefined &&
       (snapshot.running ||
         snapshot.promptAttempted ||
         snapshot.awaitingFirstTurn ||
-        snapshot.pendingSubmissions.length > 0)
+        snapshot.inbox.hasUnsettled)
     ) {
       return false;
     }

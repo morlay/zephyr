@@ -113,7 +113,7 @@ function isObjectBase(value: TokenClass<unknown>): value is abstract new () => o
  *
  * - `ctx.get(name)` / `ctx.<name>` / `name in ctx` 先看 deps；
  * - `ctx.inject(names, cb)` 只要 deps 覆盖了声明就立即回调，否则原样转发给 cordis；
- * - 其它成员（`provide` / `plugin` / `effect` / `root` …）绑定到原 ctx 上。
+ * - 其它成员（`provide` / `use` / `effect` / `root` …）绑定到原 ctx 上。
  * @param ctx - 行 ctx。
  * @param deps - 上游声明的依赖（名字 → 值）。
  * @returns 读面被替换的 ctx。
@@ -221,11 +221,14 @@ function withDeps(
         if (property === "inject") return injectFn;
         if (property === "provide") return provide;
         if (property === "reflect") return reflectShell;
-        if (property === "plugin") {
-          // 上游用 `ctx.plugin(...)` 拿 fiber、再从 `fiber.ctx` 往下建 scope（`createScope` 就是这样）：
+        if (property === "plugin" || property === "use") {
+          // 上游用 `ctx.use(...)` 拿 fiber、再从 `fiber.ctx` 往下建 scope（`createScope` 就是这样）：
           // 那条链绕开了本代理，所以 `fiber.ctx` 也要包一层。
+          // `use` 是上游 0.4.1-alpha.1 的现行名（`ctx.plugin` 已标 @deprecated、上游源码里 0 处再调），
+          // 两个名字都要拦：漏一个，上游用另一个名建的子插件就绕过这里（`fiber.ctx` 不带 deps、
+          // 子插件里 `provide` 的服务也不进待等清单）。
           return (plugin: unknown, config?: unknown): unknown => {
-            const fiber = methodOf(ctx, "plugin")(plugin, config);
+            const fiber = methodOf(ctx, property)(plugin, config);
             if (!isObjectLike(fiber)) throw new TypeError("[compat] ctx.plugin() 没有返回 fiber");
             // 上游会把服务放在子插件里（`ctx.plugin(ServiceClass)` 才 `provide`）：收集起来等它们落定。
             if (isPromiseLike(fiber)) onPlugin?.(fiber);

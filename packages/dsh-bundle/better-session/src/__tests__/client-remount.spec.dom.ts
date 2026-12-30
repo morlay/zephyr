@@ -211,13 +211,13 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       // 位置由上游声明：本行那几条注册开的是「等声明出现再注册」，没有这步它们静默不发。
       declareUpstreamPositions(slots);
 
-      const firstSessions = host.ctx.plugin(upstreamService("sessions", sessionsStubOf("first")));
+      const firstSessions = host.ctx.use(upstreamService("sessions", sessionsStubOf("first")));
       await firstSessions;
-      const workspace = host.ctx.plugin(upstreamService("uiWorkspace", workspaceStub));
+      const workspace = host.ctx.use(upstreamService("uiWorkspace", workspaceStub));
       await workspace;
 
       // 本行的 client 半：当一行装到宿主 ctx 上；`inject` 与发布线同一份真值。
-      const ours = host.ctx.plugin({
+      const ours = host.ctx.use({
         name: "@morlay/better-session",
         inject: [...inject],
         // cordis 把行 ctx 交给插件：运行期就是本仓 `Context` 的那个对象，按形状判一次再交进去。
@@ -239,7 +239,7 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       // 上游换实现：撤掉旧的 `sessions`（本行随之卸载）→ 装新的（本行随之重载）。
       const remount = async (): Promise<void> => {
         await firstSessions.dispose();
-        const secondSessions = host.ctx.plugin(
+        const secondSessions = host.ctx.use(
           upstreamService("sessions", sessionsStubOf("second")),
         );
         await secondSessions;

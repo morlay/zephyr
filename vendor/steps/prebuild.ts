@@ -30,6 +30,7 @@ export const steps: Step[] = [
       "@deepseek-ai/dsh-mcp-account": "本部署不做 DeepSeek 账号体系",
       "@deepseek-ai/dsh-web-deepseek-api": "本部署不做 DeepSeek 账号体系",
       "@deepseek-ai/dsh-client-ui-account-notifications": "本部署不做 DeepSeek 账号体系",
+      "@deepseek-ai/dsh-deepseek-account-notifications": "本部署不做 DeepSeek 账号体系",
       "@deepseek-ai/dsh-client-ui-settings-account": "本部署不做 DeepSeek 账号体系",
       "@deepseek-ai/dsh-creation-recommendations": "不做插件市场与推荐",
       "@deepseek-ai/dsh-command-goal": "不装 Goal / Schedule / Plan 编排链（上游 0.4 已删 Workflow 链）",

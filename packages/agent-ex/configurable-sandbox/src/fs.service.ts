@@ -11,7 +11,6 @@ import type {
   FsMoveOutcome,
   FsTarget,
   FsVersion,
-  FsWriteIntent,
   FsWriteOutcome,
 } from "@morlay/dsh-fs/contract";
 import { LocalFileSystem } from "@morlay/dsh-fs";
@@ -114,14 +113,14 @@ export class ConfigurableFileSystem extends LocalFileSystem {
   override async writeText(
     target: FsTarget,
     content: string,
-    expected?: FsWriteIntent,
+    options: Parameters<LocalFileSystem["writeText"]>[2],
     signal?: AbortSignal,
     sandboxPolicy?: SandboxExecutionPolicy,
   ): Promise<FsWriteOutcome> {
     return super.writeText(
       await this.checkedTarget(target, sandboxPolicy),
       content,
-      expected,
+      options,
       signal,
     );
   }

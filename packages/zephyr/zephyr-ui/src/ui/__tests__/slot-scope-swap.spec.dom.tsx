@@ -87,7 +87,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
       // 换成调用方（`utils.ts:170-176`）。用自己起的 fiber 持有它，它的 dispose 就是撤。
       // 起一个**独立的行 fiber** 持有 A：`c` 是那个 fiber 的 ctx，`c.slots` 属性读拿到的代理
       // 其 useSite 就是它 → `installScope` 的撤销挂在这个 fiber 上，dispose 即撤。
-      const holderA = app.ctx.plugin({
+      const holderA = app.ctx.use({
         name: "probe:scope-a",
         apply: (c: object) => {
           slotsOfCtx(c).installScope("session", sessionAdapter("s1", "s1"));
@@ -119,7 +119,7 @@ describe("换 session adapter：界面跟着换", { timeout: 20_000 }, () => {
       // 所以这里改成「拆树 → 换 adapter → 重挂树」：判据（换 adapter 后界面渲染成新会话）不变。
       unmount?.();
       await holderA.dispose();
-      const holderB = app.ctx.plugin({
+      const holderB = app.ctx.use({
         name: "probe:scope-b",
         apply: (c: object) => {
           slotsOfCtx(c).installScope("session", sessionAdapter("s2", "s2"));

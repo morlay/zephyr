@@ -1,13 +1,30 @@
-
 # 拆分自 vendor/patches/sidebar-toggle-recalc/sidebar-toggle-recalc.patch：本文件只改 client/ui-layout（packages/client/ui-layout/src/client/AppFrame.module.css）。
+# 0.4.1-alpha.1 重放：上游给该变量补了 .frame 的 initial 声明与各列 / 层的 initial 重置；本补丁删掉全部赋值，这些声明也一并删。
 diff --git a/packages/client/ui-layout/src/client/AppFrame.module.css b/packages/client/ui-layout/src/client/AppFrame.module.css
-index 31d559158a..317abcc163 100644
+index dbaa9dc1a1..f78f1826b2 100644
 --- a/packages/client/ui-layout/src/client/AppFrame.module.css
 +++ b/packages/client/ui-layout/src/client/AppFrame.module.css
-@@ -194,25 +194,16 @@
+@@ -1,6 +1,4 @@
+ .frame {
+-  /* Keep the name present when the leading controls are unmounted. */
+-  --dsh-frame-leading-clearance: initial;
+   position: relative; /* anchors the drag handles, which straddle column borders */
+   display: grid;
+   grid-template-rows: minmax(0, 1fr) auto;
+@@ -196,35 +194,17 @@
    border-left: none;
  }
  
+-/* Only the main panel can place content under the leading window controls. */
+-.sidebarCol,
+-.rightbarCol,
+-.bottomRow,
+-.overlayLayer,
+-.leadingSeat,
+-.handle {
+-  --dsh-frame-leading-clearance: initial;
+-}
+-
 -/* Published while the shell.leading seat is mounted (same condition as the
 -   TSX mount: darwin with the sidebar collapsed — the collapse that hides the
 -   column entirely): the inline band the window chrome occupies, measured from
@@ -20,8 +37,9 @@ index 31d559158a..317abcc163 100644
 +/* 本地补丁（vendor/patches/sidebar-toggle-recalc/）：这里原本在
 +   `.frame[data-sidebar-collapsed]` / `.frame[data-sidebar-drawer]` 上切换继承自定义属性
 +   `--dsh-frame-leading-clearance`（160px / 84px / 48px）。切换这个继承变量会让整页子树重算样式
-+   （实测 5.7k–9k 元素 / 31–48ms）。变量已删：唯一消费者 ui-conversation 的 `.titleRow` 改为按同一
-+   组祖先属性直接写 padding（ConversationRoot.module.css），四种状态的计算值与原先等价。 */
++   （实测 5.7k–9k 元素 / 31–48ms）。变量已删（含 .frame 的 initial 声明与各列 / 层的 initial
++   重置）：唯一消费者 ui-conversation 的 `.titleRow` 改为按同一组祖先属性直接写 padding
++   （ConversationRoot.module.css），四种状态的计算值与原先等价。 */
  
  /* Fullscreen hides the traffic lights (preload mirrors the window state onto
 -   html[data-fullscreen]): the seat takes their band and the clearance keeps
@@ -37,7 +55,7 @@ index 31d559158a..317abcc163 100644
  :global([data-platform='darwin'][data-fullscreen]) .leadingSeat {
    left: 12px;
  }
-@@ -298,15 +289,9 @@
+@@ -311,15 +291,9 @@
  }
  
  .frame[data-sidebar-drawer] {
@@ -53,7 +71,7 @@ index 31d559158a..317abcc163 100644
  .frame[data-sidebar-drawer] .mainPanel[data-global-panel] {
    padding-top: max(0px, calc(48px - var(--dsh-frame-top-clearance, 0px)));
  }
-@@ -362,18 +347,10 @@
+@@ -375,18 +349,10 @@
    left: 12px;
  }
  

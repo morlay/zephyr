@@ -6,6 +6,6 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "subagentModelSelection" })
 export abstract class SubagentModelSelection {
-  abstract allowedRoutes(): AllowedModelRoute[] | undefined;
+  abstract allowedRoutes(parent?: AllowedModelRoute): AllowedModelRoute[] | undefined;
   abstract defaultRoute(): AllowedModelRoute | undefined;
 }

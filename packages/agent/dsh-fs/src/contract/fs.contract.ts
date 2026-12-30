@@ -2,7 +2,7 @@
 // do not edit —— 契约由上游 Context 声明投影而来，改它请改上游或改分域
 
 import type { FileSystem } from "@deepseek-ai/dsh-fs";
-import type { FsVersion } from "@deepseek-ai/dsh-fs/src/index.ts";
+import type { FsVersion, FsWriteOptions } from "@deepseek-ai/dsh-fs/src/index.ts";
 import type {
   FsDeleteOutcome,
   FsDirEntry,
@@ -12,7 +12,6 @@ import type {
   FsPathInfo,
   FsTarget,
   FsWriteBytesOutcome,
-  FsWriteIntent,
   FsWriteOutcome,
 } from "@deepseek-ai/dsh-fs/src/types.ts";
 import type { SandboxExecutionPolicy, SandboxMode } from "@deepseek-ai/dsh-sandbox";
@@ -64,14 +63,14 @@ export abstract class Fs {
   abstract writeText(
     target: FsTarget,
     content: string,
-    expected?: FsWriteIntent,
+    options: FsWriteOptions,
     signal?: AbortSignal,
     sandboxPolicy?: SandboxExecutionPolicy,
   ): Promise<FsWriteOutcome>;
   abstract writeBytes(
     target: FsTarget,
     data: Uint8Array,
-    expected?: FsWriteIntent,
+    options: FsWriteOptions,
     signal?: AbortSignal,
     sandboxPolicy?: SandboxExecutionPolicy,
   ): Promise<FsWriteBytesOutcome>;

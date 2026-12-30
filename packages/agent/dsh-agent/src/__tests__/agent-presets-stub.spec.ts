@@ -2,7 +2,7 @@
 //
 // 判据三条：
 // - **实现面完整**：上游 `AgentPresets` 的每个抽象成员这里都有实现（缺一个就编译不过；`tsc` 是这条的牙）；
-// - **读得出的是真的**：`remoteExportList` 只回本部署那一份；`readDocument` / `register` / `recompose` 抛
+// - **读得出的是真的**：`remoteExportList` 只回本部署那一份；`readDocument` / `register` 抛
 //   点名原因的错误（本部署没有 Loader，没有 declarative 组成）——不编假数据回去；
 // - **令牌不变**：它仍然是 `agentPresets` 这个名字上的那个实例（`@Injectable()` 让契约的元数据沿原型链传下来），
 //   所以 `inject(AgentPresets)` 与上游按名读的 `ctx.get('agentPresets')` 拿到同一个东西。

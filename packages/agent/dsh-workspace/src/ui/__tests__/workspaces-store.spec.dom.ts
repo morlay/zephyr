@@ -91,4 +91,15 @@ describe("workspaces 契约（上游 `IWorkspaces` 的投影）", { timeout: 20_
     await until(() => workspaces.list.getSnapshot().items.some((item) => item.path === "/tmp/w3"));
     expect(workspaces.list.getSnapshot().items.map((item) => item.path)).toContain("/tmp/w3");
   });
+
+  test("安装目录：`insideInstallationDirectory` 走通，`create` 透传 `acceptInstallationDirectory`", async () => {
+    const { workspaces } = await boot();
+    await until(() => workspaces.list.getSnapshot().phase === "ready");
+    expect(
+      await workspaces.insideInstallationDirectory("/tmp/w4"),
+      "宿主没配安装目录时恒为 false（上游同一口径）",
+    ).toBe(false);
+    const created = await workspaces.create({ path: "/tmp/w4", acceptInstallationDirectory: true });
+    expect(created, "带确认字段的 create 照常落到宿主").toMatchObject({ path: "/tmp/w4" });
+  });
 });

@@ -6,6 +6,7 @@ import type {
   DeepSeekAuthConnection,
   DeepSeekAuthKind,
   DeepSeekAuthRequest,
+  DeepSeekAuthSource,
   DeepSeekAuthUnresolved,
   DeepSeekAuthorization,
 } from "@deepseek-ai/dsh-deepseek-auth/types";
@@ -13,6 +14,7 @@ import { Injectable } from "@morlay/zephyr";
 
 @Injectable({ name: "deepseekAuth" })
 export abstract class DeepseekAuth {
+  abstract registerSource(source: DeepSeekAuthSource): () => void;
   abstract connect(
     kind: DeepSeekAuthKind,
     route: string,

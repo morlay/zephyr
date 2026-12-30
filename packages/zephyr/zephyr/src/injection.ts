@@ -121,8 +121,10 @@ export interface Context extends CordisContext {
     listener: (...args: never[]) => unknown,
     options?: boolean | { readonly prepend?: boolean },
   ): () => boolean;
-  /** 装子插件；返回 fiber（可 await，`ctx` 是子 ctx）。 */
+  /** 装子插件（上游的弃用别名，现行名是 {@link Context.use}）；返回 fiber（可 await，`ctx` 是子 ctx）。 */
   plugin(plugin: unknown, config?: unknown): Fiber & PromiseLike<Fiber>;
+  /** 装子插件（上游 0.4.1-alpha.1 起的现行名）；返回 fiber（可 await，`ctx` 是子 ctx）。 */
+  use(plugin: unknown, config?: unknown): Fiber & PromiseLike<Fiber>;
   /** 注册一个 effect；返回可等待的撤销面。
    * @param body - 执行体（返回撤销函数）。
    * @param label - 诊断标签（cordis `effect(execute, label)` 的第二参）。

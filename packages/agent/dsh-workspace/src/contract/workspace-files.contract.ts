@@ -35,6 +35,16 @@ export abstract class WorkspaceFiles {
     options: WorkspaceByteReadOptions,
     signal: AbortSignal,
   ): Promise<WorkspaceFileBytes>;
+  abstract readFileBytes(
+    workspaceFileScope: WorkspaceFileScope,
+    location: WorkspaceLocation,
+    maxBytes: number,
+    signal: AbortSignal,
+  ): Promise<{
+    readonly absolutePath: string;
+    readonly version: string;
+    readonly data: Uint8Array;
+  }>;
   abstract stat(
     workspaceFileScope: WorkspaceFileScope,
     location: WorkspaceLocation,

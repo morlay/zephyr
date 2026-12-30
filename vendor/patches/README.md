@@ -15,7 +15,6 @@
 - [`client/ui-model-selection/`](./client/ui-model-selection/) —— [`model-selection-deferred-sync`](./client/ui-model-selection/model-selection-deferred-sync.patch)（渲染期写 store（模型选择 inject 工厂）→ 首次同步推到微任务）。
 - [`client/ui-primitives/`](./client/ui-primitives/) —— [`menu-anchor-effect-deps`](./client/ui-primitives/menu-anchor-effect-deps.patch)（Menu 的 anchor effect 缺依赖数组 → 补这条 effect 真读的四个外部值）。
  - [`client/ui-session-panel/`](./client/ui-session-panel/) —— [`conversation-recalc-scope`](./client/ui-session-panel/conversation-recalc-scope.patch)（moving 标记也镜像到 `[data-chat-aside]`，`.asideSlot` 直接匹配）。
-- [`client/ui-sidebar/`](./client/ui-sidebar/) —— [`conversation-recalc-scope`](./client/ui-sidebar/conversation-recalc-scope.patch)（根级 :has() 锚点改属性镜像 + 不再在 .body 上切继承变量）。
 - [`client/ui-subagent/`](./client/ui-subagent/) —— [`activity-name`](./client/ui-subagent/activity-name.patch)（活动列表显示子智能体名称 `name`，不显示创建标签 / 会话标题）。
 - [`client/ui-user-questions/`](./client/ui-user-questions/) —— [`input-path-cost`](./client/ui-user-questions/input-path-cost.patch)（输入路径上每键一次的固定开销（样式失效范围等））。
 - [`core/agent/`](./core/agent/) —— [`agent-disposed-stack`](./core/agent/agent-disposed-stack.patch)（取证：agent/disposed 监听器异常栈（不改控制流，定位到就删））。
