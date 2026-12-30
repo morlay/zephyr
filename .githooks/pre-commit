@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# pre-commit：把本次暂存的文件统一跑一遍 oxfmt 并重新暂存（同一份 .oxfmtrc.json，与 `just fmt` 同一个格式化器）。
+# 由根清单的 postinstall（tool/git-hooks/install.mjs）接入：`git config core.hooksPath .githooks`。
+# 只处理工作树与暂存区一致的文件：有未暂存改动的文件跳过并提示，不把没打算提交的改动带进暂存。
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+files=()
+skipped=()
+while IFS= read -r -d '' path; do
+  if git diff --quiet -- "$path"; then
+    files+=("$path")
+  else
+    skipped+=("$path")
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR --no-renames)
+
+if [ ${#skipped[@]} -gt 0 ]; then
+  echo "pre-commit: 跳过有未暂存改动的文件（避免把未暂存改动带进提交）：${skipped[*]}" >&2
+fi
+if [ ${#files[@]} -eq 0 ]; then
+  exit 0
+fi
+
+if [ -x node_modules/.bin/oxfmt ]; then
+  fmt=(node_modules/.bin/oxfmt)
+else
+  fmt=(pnpm exec oxfmt)
+fi
+"${fmt[@]}" --no-error-on-unmatched-pattern -- "${files[@]}"
+git add -- "${files[@]}"

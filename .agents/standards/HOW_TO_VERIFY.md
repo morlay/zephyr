@@ -14,6 +14,7 @@ flowchart TD
 ```
 
 - 门禁 = 包级 vitest + `just audit` + `just lint` + `just build`；`apps/*` 不设测试门禁（判据下沉到能力层与扩展包）；日常验证不起真服务（回归用 `just custom build` 的产物与行为用例）。
+- **格式**：`just fmt`（全仓 `oxfmt`）；提交前由入库的 `.githooks/pre-commit` 对暂存文件自动再跑一遍并重新暂存（`postinstall` 跑 `tool/git-hooks/install.mjs` 把 `core.hooksPath` 指到 `.githooks`），不进 `just lint` 门。
 - 装配期错误（重复注册 / 缺提供者 / 顺序错）**不需要 boot 就能验**：静态算法与已有判据见 `just audit` 与 `mountBundleAlone`；算名字时跳过两类条目（多值令牌、`InjectionToken` 纯令牌——那是 `fromCordis` 适配行，服务由上游按名字发布）。
 
 ## 测试怎么写

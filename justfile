@@ -35,7 +35,8 @@ clean-dist:
 fmt:
     pnpm exec oxfmt .
 
-# 格式（`oxfmt --check`）不进这道门：它是提交前的本地习惯。
+# 格式：全仓统一跑（`just fmt`）；提交前由入库的 `.githooks/pre-commit`（postinstall 自动把 `core.hooksPath` 指过去）
+# 对暂存文件再跑一遍并重新暂存。不进 `just lint` 这道门（CI 也不判格式）。
 # 静态检查：oxlint 单进程扫全仓（含 type-aware 规则，配置在 `devpackages/devkit/src/lint/`，其中 `rules/base.ts` 已排除 `vendor/**`）。
 lint *args=".":
     pnpm exec oxlint {{ args }}

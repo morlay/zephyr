@@ -9,6 +9,9 @@
     "url": "https://github.com/morlay/zephyr.git"
   },
   "type": "module",
+  "scripts": {
+    "postinstall": "node tool/git-hooks/install.mjs"
+  },
   "devDependencies": {
     "@local/devkit": "workspace:^",
     "@local/dts-prepare": "workspace:^",
