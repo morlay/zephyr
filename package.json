@@ -1,6 +1,6 @@
 {
   "name": "zephyr",
-  "version": "0.2.6",
+  "version": "0.2.7-alpha.1",
   "private": true,
   "description": "Monorepo of cordis plugins for the DeepSeek Harness",
   "license": "MIT",

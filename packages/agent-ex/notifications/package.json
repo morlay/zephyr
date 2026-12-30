@@ -1,6 +1,6 @@
 {
   "name": "@morlay/notifications",
-  "version": "0.2.6",
+  "version": "0.2.7-alpha.1",
   "private": false,
   "description": "统一消息中心：异步 ask_user_question（立即返回 pending）、通知索引与回答回投（离线补投、新输入即跳过）。",
   "repository": {
