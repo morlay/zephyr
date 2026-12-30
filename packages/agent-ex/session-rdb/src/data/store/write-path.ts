@@ -19,12 +19,7 @@ import { usageRowOf, type EventUsageRow } from "./log/usage-row.ts";
 import { sealOwnEvents } from "./read-view/index.ts";
 
 import { applyTurns, copyTurnPrefix, deleteTurns, readTurnCut } from "./session-turns.ts";
-import {
-  bridgeAtSeq,
-  deleteInheritance,
-  prefixLengthOf,
-  writeInheritance,
-} from "./inheritance.ts";
+import { bridgeAtSeq, deleteInheritance, prefixLengthOf, writeInheritance } from "./inheritance.ts";
 import { restoreRewind, rewindSession, type KeepLengthOf, type RewindOutcome } from "./rewind.ts";
 import { SessionStoreError } from "../errors.ts";
 import { applyAttachmentRefs } from "./attachments.ts";
@@ -149,8 +144,11 @@ export function createWritePath(deps: WritePathDeps) {
         ) {
           throw upstreamCodedError(
             SESSION_FORK_PREFIX_NOT_PERSISTED,
-            'Parent Session "' + source.sessionId + '" is not persisted through ' +
-              String(source.length) + ' events',
+            'Parent Session "' +
+              source.sessionId +
+              '" is not persisted through ' +
+              String(source.length) +
+              " events",
           );
         }
         await tx.upsertSession({ meta, inheritedEventCount }, randomUUID());

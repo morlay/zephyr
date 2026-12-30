@@ -195,7 +195,7 @@ export class SystemNotifications {
   private readonly shown = new Set<NotificationHandle>();
 
   /**
-  * 现在的权限态。
+   * 现在的权限态。
    * @returns 权限态；环境没有 `Notification` 时是 `unsupported`。
    */
   permission(): NotificationPermissionState {

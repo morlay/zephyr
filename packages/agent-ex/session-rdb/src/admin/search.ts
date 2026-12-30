@@ -149,8 +149,7 @@ function validateQueryText(raw: unknown): string {
 }
 
 function resolveLimit(raw: unknown): number {
-  const resolved =
-    typeof raw === "number" ? raw : raw === undefined ? DEFAULT_LIMIT : Number.NaN;
+  const resolved = typeof raw === "number" ? raw : raw === undefined ? DEFAULT_LIMIT : Number.NaN;
   if (!Number.isSafeInteger(resolved) || resolved < 1 || resolved > MAX_LIMIT) {
     throw searchError(
       `session-search limit must be an integer between 1 and ${MAX_LIMIT}`,
@@ -365,7 +364,10 @@ function pickSessionMatch(
 
 function matchesSession(spec: ResolvedQuery, header: SessionHeader): boolean {
   const cwd = header.cwd;
-  if (spec.workspacePaths !== undefined && (cwd === undefined || !spec.workspacePaths.includes(cwd))) {
+  if (
+    spec.workspacePaths !== undefined &&
+    (cwd === undefined || !spec.workspacePaths.includes(cwd))
+  ) {
     return false;
   }
   if (spec.requireCwd && cwd === undefined) return false;

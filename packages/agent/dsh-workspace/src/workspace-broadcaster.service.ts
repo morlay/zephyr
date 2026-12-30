@@ -6,7 +6,10 @@
 //
 // 另一个入口是「新会话归属到工作区」（`SessionWorkspaceHost.attachCreated`）：它不走 workspace 命令，
 // 所以由它调 `broadcastUpsert`。
-import { environmentView, workspaceView } from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
+import {
+  environmentView,
+  workspaceView,
+} from "@deepseek-ai/dsh-api-workspace-controller/src/feed.ts";
 import type {
   WorkspaceBaseline,
   WorkspaceFollowFrame,

@@ -67,7 +67,9 @@ export function ChoiceGroup({
 }: ChoiceGroupProps): ReactNode {
   const toggle = (choice: string): void => {
     if (multiple) {
-      onChange(value.includes(choice) ? value.filter((item) => item !== choice) : [...value, choice]);
+      onChange(
+        value.includes(choice) ? value.filter((item) => item !== choice) : [...value, choice],
+      );
       return;
     }
     onChange(value.includes(choice) ? [] : [choice]);

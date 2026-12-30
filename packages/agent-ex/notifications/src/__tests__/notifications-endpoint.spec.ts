@@ -133,7 +133,9 @@ describe("notifications 的 REST 面", { timeout: 60_000 }, () => {
     expect(isApiContract(NotificationsEndpoint)).toBe(true);
     const meta = apiContractOf(NotificationsEndpoint);
     expect(meta.group).toEqual({ group: "notifications", version: "v1" });
-    expect(meta.routes.map((route) => `${route.method} ${route.path} ${route.operationId}`)).toEqual([
+    expect(
+      meta.routes.map((route) => `${route.method} ${route.path} ${route.operationId}`),
+    ).toEqual([
       "GET /items list",
       "POST /items/{itemId}/answer answer",
       "POST /items/{itemId}/ignore ignore",
@@ -320,7 +322,9 @@ describe("notifications 的 REST 面", { timeout: 60_000 }, () => {
       await vi.waitFor(
         async () => {
           const items = (await listOf(host)).items;
-          const item = items.find((entry) => entry.kind === "approval" && entry.callId === "call-allow");
+          const item = items.find(
+            (entry) => entry.kind === "approval" && entry.callId === "call-allow",
+          );
           expect(item).toBeDefined();
           allowId = item?.id ?? "";
         },
@@ -362,7 +366,9 @@ describe("notifications 的 REST 面", { timeout: 60_000 }, () => {
       await vi.waitFor(
         async () => {
           const items = (await listOf(host)).items;
-          const item = items.find((entry) => entry.kind === "approval" && entry.callId === "call-reject");
+          const item = items.find(
+            (entry) => entry.kind === "approval" && entry.callId === "call-reject",
+          );
           expect(item).toBeDefined();
           rejectId = item?.id ?? "";
         },
@@ -381,9 +387,11 @@ describe("notifications 的 REST 面", { timeout: 60_000 }, () => {
       expect(gateway.getPendingRemoteEvents()).toEqual([]);
 
       // 提问条目不能被决定 → 409；不存在的条目 → 404。
-      await host.app.get(Notifications).record(SessionId("ep-decide-q"), ToolCallId("call-decide-q"), [
-        { id: "q1", question: "要发布吗？" },
-      ]);
+      await host.app
+        .get(Notifications)
+        .record(SessionId("ep-decide-q"), ToolCallId("call-decide-q"), [
+          { id: "q1", question: "要发布吗？" },
+        ]);
       const notApproval = await post(host, "/items/call-decide-q/decide", { decision: "rejected" });
       expect(notApproval.status).toBe(409);
       expect(await failureOf(notApproval)).toMatchObject({

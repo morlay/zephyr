@@ -115,7 +115,10 @@ export function notificationGroupsOf(
   otherTitle: string,
 ): readonly NotificationGroup[] {
   if (items.length === 0) return [];
-  const buckets = new Map<string, { readonly key: string; readonly title: string; readonly entries: NotificationItem[] }>();
+  const buckets = new Map<
+    string,
+    { readonly key: string; readonly title: string; readonly entries: NotificationItem[] }
+  >();
   const order: string[] = [];
   let ungrouped: NotificationItem[] | undefined;
   for (const item of items) {
@@ -140,10 +143,20 @@ export function notificationGroupsOf(
   const groups: NotificationGroup[] = order.map((key) => {
     const bucket = buckets.get(key);
     if (bucket === undefined) throw new Error(`notifications: 分组 ${key} 丢了`);
-    return { key: bucket.key, title: bucket.title, count: bucket.entries.length, entries: bucket.entries };
+    return {
+      key: bucket.key,
+      title: bucket.title,
+      count: bucket.entries.length,
+      entries: bucket.entries,
+    };
   });
   if (ungrouped !== undefined) {
-    groups.push({ key: UNGROUPED_KEY, title: otherTitle, count: ungrouped.length, entries: ungrouped });
+    groups.push({
+      key: UNGROUPED_KEY,
+      title: otherTitle,
+      count: ungrouped.length,
+      entries: ungrouped,
+    });
   }
   return groups;
 }

@@ -39,7 +39,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** 会话日志里某类事件的 data（按结构读：审批事件类型不在这份程序的事件联合里）。 */
-function eventsOfType(events: readonly unknown[], type: string): readonly Record<string, unknown>[] {
+function eventsOfType(
+  events: readonly unknown[],
+  type: string,
+): readonly Record<string, unknown>[] {
   const out: Record<string, unknown>[] = [];
   for (const event of events) {
     const row: unknown = event;
@@ -51,7 +54,10 @@ function eventsOfType(events: readonly unknown[], type: string): readonly Record
 }
 
 /** 一份装配：真 agent 栈 + 权限 + 网关（有转发事件源）+ 通知域行。 */
-async function boot(appEnv: AppEnvFixture, options: { readonly gateway?: boolean } = {}): Promise<App> {
+async function boot(
+  appEnv: AppEnvFixture,
+  options: { readonly gateway?: boolean } = {},
+): Promise<App> {
   const app = await bootstrapApplication({
     providers: [
       ...provideSession(),
@@ -115,7 +121,9 @@ async function waitApprovals(app: App, count: number): Promise<readonly Approval
 }
 
 describe("审批条目与决定（宿主半）", { timeout: 60_000 }, () => {
-  test("挂起落条目、批准一次：挂起消失、Approval.request 得 allowed-once、条目转 approved 且已读", async ({ appEnv }) => {
+  test("挂起落条目、批准一次：挂起消失、Approval.request 得 allowed-once、条目转 approved 且已读", async ({
+    appEnv,
+  }) => {
     const app = await boot(appEnv);
     const agent = await agentOf(app, appEnv, "decide-allow");
     const gateway = app.get(TypertGateway);
@@ -190,7 +198,8 @@ describe("审批条目与决定（宿主半）", { timeout: 60_000 }, () => {
     const approvals = await waitApprovals(app, 2);
     const secondRecord = approvals.find((record) => record.callId === "call-2");
     const firstRecord = approvals.find((record) => record.callId === "call-1");
-    if (firstRecord === undefined || secondRecord === undefined) throw new Error("应当有两条审批条目");
+    if (firstRecord === undefined || secondRecord === undefined)
+      throw new Error("应当有两条审批条目");
     expect(firstRecord.id).not.toBe(secondRecord.id);
 
     // 决定第二条：第一条还挂着。
@@ -217,7 +226,9 @@ describe("审批条目与决定（宿主半）", { timeout: 60_000 }, () => {
     await expect(first).resolves.toBe("allowed-once");
   });
 
-  test("已不在挂起（决定过 / 从未挂起）：报带原因的错误，残影标 expired；非审批条目也报错", async ({ appEnv }) => {
+  test("已不在挂起（决定过 / 从未挂起）：报带原因的错误，残影标 expired；非审批条目也报错", async ({
+    appEnv,
+  }) => {
     const app = await boot(appEnv);
     const agent = await agentOf(app, appEnv, "decide-gone");
     const notifications = app.get(Notifications);
@@ -244,9 +255,9 @@ describe("审批条目与决定（宿主半）", { timeout: 60_000 }, () => {
     await notifications.record(SessionId("decide-question"), ToolCallId("call-question"), [
       { id: "q1", question: "要发布吗？" },
     ]);
-    await expect(
-      notifications.decide(NotificationId("call-question"), "rejected"),
-    ).rejects.toThrow(/不是审批/);
+    await expect(notifications.decide(NotificationId("call-question"), "rejected")).rejects.toThrow(
+      /不是审批/,
+    );
   });
 
   test("对账：挂起已不在的待批条目标 expired（重启后网关挂起表为空那一种）", async ({ appEnv }) => {

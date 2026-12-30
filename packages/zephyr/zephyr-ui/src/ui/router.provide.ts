@@ -15,7 +15,14 @@
 // `provideUi()` 不含这一行——装配面显式装。
 import type { History } from "history";
 import { createBrowserHistory } from "history";
-import { inject, Injectable, provide, type OnInit, type ProviderEntry, type ProviderFeature } from "@morlay/zephyr";
+import {
+  inject,
+  Injectable,
+  provide,
+  type OnInit,
+  type ProviderEntry,
+  type ProviderFeature,
+} from "@morlay/zephyr";
 import { PageRouteTableRef, RouterHistory, type ProvideRouter } from "@morlay/zephyr-ui/contract";
 import { RouterDefault } from "./router/router.service.ts";
 import { ScopeOpenersDefault } from "./router/scope-openers.service.ts";

@@ -32,27 +32,50 @@ const PENDING_NOTICE =
 const QUESTIONS_PARAMETER = {
   type: "array",
   required: true,
-  description: "Questions to ask the user (one or more). The user answers them later in the notification center.",
+  description:
+    "Questions to ask the user (one or more). The user answers them later in the notification center.",
   items: {
     type: "object",
     additionalProperties: true,
     properties: {
-      id: { type: "string", required: true, description: "Stable id for this question; echoed in the answer." },
-      question: { type: "string", required: true, description: "The specific question to ask the user." },
-      header: { type: "string", description: "Optional short heading for the question, such as 'Confirm' or 'Choose Mode'." },
+      id: {
+        type: "string",
+        required: true,
+        description: "Stable id for this question; echoed in the answer.",
+      },
+      question: {
+        type: "string",
+        required: true,
+        description: "The specific question to ask the user.",
+      },
+      header: {
+        type: "string",
+        description: "Optional short heading for the question, such as 'Confirm' or 'Choose Mode'.",
+      },
       options: {
         type: "array",
-        description: "Optional choices to show the user. If you recommend one, put it first and append '(Recommended)' to that label.",
+        description:
+          "Optional choices to show the user. If you recommend one, put it first and append '(Recommended)' to that label.",
         items: {
           type: "object",
           additionalProperties: true,
           properties: {
-            label: { type: "string", required: true, description: "Short user-facing option label." },
-            description: { type: "string", description: "One sentence explaining the tradeoff or impact." },
+            label: {
+              type: "string",
+              required: true,
+              description: "Short user-facing option label.",
+            },
+            description: {
+              type: "string",
+              description: "One sentence explaining the tradeoff or impact.",
+            },
           },
         },
       },
-      multi_select: { type: "boolean", description: "Whether the user may select more than one option. Defaults to false." },
+      multi_select: {
+        type: "boolean",
+        description: "Whether the user may select more than one option. Defaults to false.",
+      },
     },
   },
 } satisfies ParameterPropertySpec;
@@ -145,8 +168,16 @@ function validateQuestions(questions: readonly NotificationQuestion[]): void {
           required: true,
           description: "Always true: the questions are pending in the notification center.",
         },
-        callId: { type: "string", required: true, description: "Id of this question request; the answer names it." },
-        message: { type: "string", required: true, description: "How to continue while the questions stay answerable." },
+        callId: {
+          type: "string",
+          required: true,
+          description: "Id of this question request; the answer names it.",
+        },
+        message: {
+          type: "string",
+          required: true,
+          description: "How to continue while the questions stay answerable.",
+        },
       },
     },
     render: (_args, value) => [{ type: "text", text: JSON.stringify(value) }],

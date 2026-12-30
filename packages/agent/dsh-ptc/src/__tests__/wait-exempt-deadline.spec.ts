@@ -73,7 +73,8 @@ async function ptcOf(app: App): Promise<NodePtcRuntimeService> {
   const scope = contextOf(app.ctx).extend();
   await app.get(AgentScopedRows).install(scope);
   const runtime = scope.get("ptcRuntime");
-  if (!(runtime instanceof NodePtcRuntimeService)) throw new Error("ptc spec：scope 上没有真 ptcRuntime");
+  if (!(runtime instanceof NodePtcRuntimeService))
+    throw new Error("ptc spec：scope 上没有真 ptcRuntime");
   return runtime;
 }
 
@@ -85,7 +86,9 @@ async function ptcOf(app: App): Promise<NodePtcRuntimeService> {
  */
 function contextOf(value: unknown): Context {
   if (isZephyrContext(value)) return value;
-  throw new Error("ptc spec：app.ctx 缺 cordis 的 ctx 面（plugin / effect / get / provide / on / emit）");
+  throw new Error(
+    "ptc spec：app.ctx 缺 cordis 的 ctx 面（plugin / effect / get / provide / on / emit）",
+  );
 }
 
 function isZephyrContext(value: unknown): value is Context {
@@ -121,42 +124,34 @@ describe("wait 类工具的 deadline 豁免", () => {
     },
   );
 
-  test(
-    "等待结算后按剩余时间继续扣（暂停不是永久失效）",
-    { timeout: 60_000 },
-    async () => {
-      const app = await boot();
-      const runtime = await ptcOf(app);
-      const spec = runtime.resolve({
-        program: "const a = await tools.wait_agent({});\nconst b = await tools.slow_tool({});\nb",
-        bindings: [
-          {
-            global: "tools",
-            functions: { wait_agent: slow(2_000), slow_tool: slow(5_000) },
-          },
-        ],
-        timeoutMs: 3_000,
-      });
-      const result = await runtime.run(spec);
-      expect(result.error?.kind).toBe("timeout");
-      expect(result.error?.message).toContain("during execution");
-    },
-  );
+  test("等待结算后按剩余时间继续扣（暂停不是永久失效）", { timeout: 60_000 }, async () => {
+    const app = await boot();
+    const runtime = await ptcOf(app);
+    const spec = runtime.resolve({
+      program: "const a = await tools.wait_agent({});\nconst b = await tools.slow_tool({});\nb",
+      bindings: [
+        {
+          global: "tools",
+          functions: { wait_agent: slow(2_000), slow_tool: slow(5_000) },
+        },
+      ],
+      timeoutMs: 3_000,
+    });
+    const result = await runtime.run(spec);
+    expect(result.error?.kind).toBe("timeout");
+    expect(result.error?.message).toContain("during execution");
+  });
 
-  test(
-    "普通慢工具仍计入 deadline（对照）",
-    { timeout: 60_000 },
-    async () => {
-      const app = await boot();
-      const runtime = await ptcOf(app);
-      const spec = runtime.resolve({
-        program: "const r = await tools.slow_tool({});\nr",
-        bindings: [{ global: "tools", functions: { slow_tool: slow(5_000) } }],
-        timeoutMs: 3_000,
-      });
-      const result = await runtime.run(spec);
-      expect(result.error?.kind).toBe("timeout");
-      expect(result.error?.message).toContain("during execution");
-    },
-  );
+  test("普通慢工具仍计入 deadline（对照）", { timeout: 60_000 }, async () => {
+    const app = await boot();
+    const runtime = await ptcOf(app);
+    const spec = runtime.resolve({
+      program: "const r = await tools.slow_tool({});\nr",
+      bindings: [{ global: "tools", functions: { slow_tool: slow(5_000) } }],
+      timeoutMs: 3_000,
+    });
+    const result = await runtime.run(spec);
+    expect(result.error?.kind).toBe("timeout");
+    expect(result.error?.message).toContain("during execution");
+  });
 });

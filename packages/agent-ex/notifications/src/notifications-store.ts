@@ -52,9 +52,20 @@ export interface NotificationsDomainOpener {
   open(spec: typeof notificationsDomainSpec): Promise<NotificationsDomain>;
 }
 
-const QUESTION_STATES: ReadonlySet<string> = new Set(["pending", "answered", "skipped", "ignored", "closed"]);
+const QUESTION_STATES: ReadonlySet<string> = new Set([
+  "pending",
+  "answered",
+  "skipped",
+  "ignored",
+  "closed",
+]);
 
-const APPROVAL_STATES: ReadonlySet<string> = new Set(["pending", "approved", "rejected", "expired"]);
+const APPROVAL_STATES: ReadonlySet<string> = new Set([
+  "pending",
+  "approved",
+  "rejected",
+  "expired",
+]);
 
 const DECISIONS: ReadonlySet<string> = new Set(["allowed-once", "rejected"]);
 
@@ -87,17 +98,23 @@ function parseQuestion(value: unknown): NotificationQuestion | undefined {
   return question;
 }
 
-function parseOptions(value: readonly unknown[]): readonly { readonly label: string; readonly description?: string }[] {
+function parseOptions(
+  value: readonly unknown[],
+): readonly { readonly label: string; readonly description?: string }[] {
   const options: { readonly label: string; readonly description?: string }[] = [];
   for (const item of value) {
     if (!isRecord(item) || typeof item.label !== "string") continue;
-    options.push({ label: item.label, ...(typeof item.description === "string" ? { description: item.description } : {}) });
+    options.push({
+      label: item.label,
+      ...(typeof item.description === "string" ? { description: item.description } : {}),
+    });
   }
   return options;
 }
 
 function parseAnswerItem(value: unknown): NotificationAnswerItem | undefined {
-  if (!isRecord(value) || typeof value.id !== "string" || !Array.isArray(value.selected)) return undefined;
+  if (!isRecord(value) || typeof value.id !== "string" || !Array.isArray(value.selected))
+    return undefined;
   const selected: string[] = [];
   for (const item of value.selected) {
     if (typeof item !== "string") return undefined;
@@ -137,7 +154,9 @@ function parseCommonFields(stored: Record<string, unknown>): CommonFields | unde
     sessionId: SessionId(stored.sessionId),
     createdAt: stored.createdAt,
     read: stored.read,
-    ...(typeof stored.workspaceId === "string" ? { workspaceId: WorkspaceId(stored.workspaceId) } : {}),
+    ...(typeof stored.workspaceId === "string"
+      ? { workspaceId: WorkspaceId(stored.workspaceId) }
+      : {}),
     ...(typeof stored.workspaceTitle === "string" ? { workspaceTitle: stored.workspaceTitle } : {}),
   };
 }
@@ -168,7 +187,8 @@ function parseQuestionRecord(
 }
 
 function parseTarget(value: unknown): PendingApprovalTarget | undefined {
-  if (!isRecord(value) || typeof value.agentId !== "string" || typeof value.event !== "string") return undefined;
+  if (!isRecord(value) || typeof value.agentId !== "string" || typeof value.event !== "string")
+    return undefined;
   return {
     agentId: SessionId(value.agentId),
     event: value.event,

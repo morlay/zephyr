@@ -24,7 +24,9 @@ describe("落盘身份与 flush 通知", () => {
     const second = await startAt(root);
     const reopened = rdbOf(second.app);
     await reopened.ready;
-    expect(reopened.persistenceId, "同一个库重开：身份不变（派生缓存才敢跨实例复用）").toBe(firstId);
+    expect(reopened.persistenceId, "同一个库重开：身份不变（派生缓存才敢跨实例复用）").toBe(
+      firstId,
+    );
     await second.dispose();
   });
 

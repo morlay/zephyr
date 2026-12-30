@@ -133,7 +133,9 @@ export class ContextChannel implements OnInit {
             await previous?.();
             if (signal.aborted) return;
             for (const [id, text] of this.pendingEntries(agent)) {
-              agent.session.append("user/message", reminderMessage(id, text), { surfaceOp: "append" });
+              agent.session.append("user/message", reminderMessage(id, text), {
+                surfaceOp: "append",
+              });
             }
           },
         };

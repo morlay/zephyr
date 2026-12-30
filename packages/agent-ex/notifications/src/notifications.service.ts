@@ -44,7 +44,11 @@ function sameTarget(entry: PendingApprovalTarget, handle: PendingApprovalTarget)
 
 /** 点名了工具调用的条目要精确匹配（agent + 事件 + callId 都相同）。 */
 function sameExactTarget(entry: PendingApprovalTarget, handle: PendingApprovalTarget): boolean {
-  return entry.agentId === handle.agentId && entry.event === handle.event && entry.callId === handle.callId;
+  return (
+    entry.agentId === handle.agentId &&
+    entry.event === handle.event &&
+    entry.callId === handle.callId
+  );
 }
 
 /**
@@ -87,7 +91,9 @@ function pairApprovalHandles(
 function outcomeTransition(
   record: ApprovalNotification,
   outcome: ApprovalOutcome,
-): { readonly state: ApprovalNotification["state"]; readonly decision?: ApprovalDecision } | undefined {
+):
+  | { readonly state: ApprovalNotification["state"]; readonly decision?: ApprovalDecision }
+  | undefined {
   if (outcome === "allowed-once") {
     if (record.state === "approved" && record.decision === "allowed-once") return undefined;
     return { state: "approved", decision: "allowed-once" };
@@ -272,7 +278,9 @@ export class NotificationsDefault extends Notifications {
       try {
         delivered = this.deliver(agent, ToolCallId(String(record.id)), answers);
       } catch (error: unknown) {
-        this.logger?.warn(`notifications: 通知 ${record.id} 的离线答案补投失败：${messageOf(error)}`);
+        this.logger?.warn(
+          `notifications: 通知 ${record.id} 的离线答案补投失败：${messageOf(error)}`,
+        );
       }
       if (!delivered) continue;
       const done: QuestionNotification = {
@@ -291,7 +299,10 @@ export class NotificationsDefault extends Notifications {
     }
   }
 
-  override async decide(id: NotificationId, decision: ApprovalDecision): Promise<ApprovalNotification> {
+  override async decide(
+    id: NotificationId,
+    decision: ApprovalDecision,
+  ): Promise<ApprovalNotification> {
     const record = await this.requireApproval(id);
     if (record.state !== "pending") {
       throw new Error(`notifications: 审批 ${id} 已不在挂起（${record.state}）`);
@@ -321,7 +332,8 @@ export class NotificationsDefault extends Notifications {
     outcome: ApprovalOutcome,
   ): Promise<void> {
     const record = await this.findRecord(approvalNotificationIdOf(approvalId));
-    if (record === undefined || record.kind !== "approval" || record.sessionId !== sessionId) return;
+    if (record === undefined || record.kind !== "approval" || record.sessionId !== sessionId)
+      return;
     const transition = outcomeTransition(record, outcome);
     if (transition === undefined) return;
     await this.storeOf().put({ ...record, ...transition, read: true });
@@ -434,7 +446,9 @@ export class NotificationsDefault extends Notifications {
     const empty = record.questions.map((question) => ({ id: question.id, selected: [] }));
     try {
       if (!this.deliver(agent, ToolCallId(String(record.id)), empty)) {
-        this.logger?.warn(`notifications: 通知 ${record.id} 的跳过没能 settle（原会话的提问状态已变）`);
+        this.logger?.warn(
+          `notifications: 通知 ${record.id} 的跳过没能 settle（原会话的提问状态已变）`,
+        );
       }
     } catch (error: unknown) {
       this.logger?.warn(`notifications: 通知 ${record.id} 的跳过没能 settle：${messageOf(error)}`);

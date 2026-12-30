@@ -123,4 +123,3 @@ export class NotificationsPanelSeat extends SlotSeat<typeof MainSlot> {
     );
   }
 }
-

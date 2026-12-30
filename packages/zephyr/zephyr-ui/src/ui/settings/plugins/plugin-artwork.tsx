@@ -215,9 +215,23 @@ export const PluginArtworkDefault = ({ size = 36, className }: PluginArtworkProp
 export const PluginArtworkSettings = ({ size = 36, className }: PluginArtworkProps) => {
   const uid = useArtworkId();
   return (
-    <svg width={size} height={size} className={className} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      width={size}
+      height={size}
+      className={className}
+      viewBox="0 0 36 36"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
       <defs>
-        <linearGradient id={`${uid}a`} x1="10" y1="6" x2="26" y2="30" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id={`${uid}a`}
+          x1="10"
+          y1="6"
+          x2="26"
+          y2="30"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop stopColor="#69B9FF" />
           <stop offset="1" stopColor="#324DE2" />
         </linearGradient>
@@ -234,15 +248,28 @@ export const PluginArtworkSettings = ({ size = 36, className }: PluginArtworkPro
 export const PluginArtworkModel = ({ size = 36, className }: PluginArtworkProps) => {
   const uid = useArtworkId();
   return (
-    <svg width={size} height={size} className={className} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <svg
+      width={size}
+      height={size}
+      className={className}
+      viewBox="0 0 36 36"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
       <defs>
         <linearGradient id={`${uid}a`} x1="8" y1="6" x2="28" y2="30" gradientUnits="userSpaceOnUse">
           <stop stopColor="#A797FC" />
           <stop offset="1" stopColor="#4561EE" />
         </linearGradient>
       </defs>
-      <path d="M17 6.5L20.2 15.8L29.5 19L20.2 22.2L17 31.5L13.8 22.2L4.5 19L13.8 15.8L17 6.5Z" fill={`url(#${uid}a)`} />
-      <path d="M27.5 5.5L28.4 8.1L31 9L28.4 9.9L27.5 12.5L26.6 9.9L24 9L26.6 8.1L27.5 5.5Z" fill="#54ECE7" />
+      <path
+        d="M17 6.5L20.2 15.8L29.5 19L20.2 22.2L17 31.5L13.8 22.2L4.5 19L13.8 15.8L17 6.5Z"
+        fill={`url(#${uid}a)`}
+      />
+      <path
+        d="M27.5 5.5L28.4 8.1L31 9L28.4 9.9L27.5 12.5L26.6 9.9L24 9L26.6 8.1L27.5 5.5Z"
+        fill="#54ECE7"
+      />
     </svg>
   );
 };

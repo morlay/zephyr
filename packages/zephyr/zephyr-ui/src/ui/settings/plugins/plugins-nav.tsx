@@ -50,12 +50,7 @@ interface PluginsEntryRow {
 /** 搜索框的前置放大镜（与主题精灵同一个符号；尺寸由 `.searchLeading` 定）。 */
 function SearchIcon(): ReactNode {
   return (
-    <svg
-      width={12}
-      height={12}
-      aria-hidden="true"
-      data-icon="dsw-icon-search-outline-regular"
-    >
+    <svg width={12} height={12} aria-hidden="true" data-icon="dsw-icon-search-outline-regular">
       <use href="#dsw-icon-search-outline-regular" />
     </svg>
   );
@@ -194,7 +189,8 @@ export function PluginsNav({
   const needle = query.trim().toLowerCase();
   const groups = extraGroups ?? [];
   const selection = selectionOf(domain, groups);
-  const visible = needle === "" ? rows : rows.filter((row) => row.label.toLowerCase().includes(needle));
+  const visible =
+    needle === "" ? rows : rows.filter((row) => row.label.toLowerCase().includes(needle));
   const activeItem = selection.kind === "item" ? selection.id : undefined;
   return (
     <nav className={css.nav} data-role="settings-nav" aria-label={t("title")}>
@@ -263,7 +259,11 @@ export function PluginsNav({
           key={group.id}
           group={group}
           needle={needle}
-          activeEntryId={selection.kind === "group" && selection.groupId === group.id ? selection.entryId : undefined}
+          activeEntryId={
+            selection.kind === "group" && selection.groupId === group.id
+              ? selection.entryId
+              : undefined
+          }
           onSelect={(entryId) => {
             navigate(`plugin:${group.id}:${entryId}`);
           }}

@@ -49,6 +49,9 @@ export class WorkspaceSlots extends fromCordis(UiWorkspace, UiWorkspacePlugin, {
     // 字段要与上游 `Config` 的 volatile 字段齐（0.4.0-rc.1 加了 `searchRetryMs` / `searchRetryMaxMs`）：
     // 少一个，`browserInjected()` 的 hooks 里就是 `undefined`，渲染时 `observableHook(undefined)` 直接抛
     // `Invalid value used as weak map key`（实测白屏）。
-    await this.mount(ctx, fixedSyncedConfig(["recentViewLimit", "searchRetryMs", "searchRetryMaxMs"]));
+    await this.mount(
+      ctx,
+      fixedSyncedConfig(["recentViewLimit", "searchRetryMs", "searchRetryMaxMs"]),
+    );
   }
 }

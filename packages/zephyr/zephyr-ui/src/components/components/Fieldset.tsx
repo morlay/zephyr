@@ -5,8 +5,10 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { classes } from "../classes.ts";
 import css from "./Fieldset.module.css";
 
-export interface FieldsetProps
-  extends Omit<HTMLAttributes<HTMLFieldSetElement>, "children" | "className"> {
+export interface FieldsetProps extends Omit<
+  HTMLAttributes<HTMLFieldSetElement>,
+  "children" | "className"
+> {
   /** 组名（`legend`）：题目文本或字段标题。 */
   legend?: ReactNode;
   /** 摆放用的额外类。 */

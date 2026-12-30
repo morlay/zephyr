@@ -45,17 +45,17 @@ export function PluginsDetail({
     selection.kind === "group" ? groups.find((group) => group.id === selection.groupId) : undefined;
   return (
     <div className={css.detail} data-role="plugins-detail">
-      {activeItem !== undefined
-        ? renderPluginsItem({ view: "page" }, { only: activeItem })
-        : activeGroup !== undefined && selection.kind === "group"
-          ? activeGroup.renderDetail(selection.entryId)
-          : (
-              <div className={css.empty} data-role="plugins-empty">
-                <PluginsEmptyArtwork />
-                <h2>{t("detail.empty")}</h2>
-                <p>{t("detail.hint")}</p>
-              </div>
-            )}
+      {activeItem !== undefined ? (
+        renderPluginsItem({ view: "page" }, { only: activeItem })
+      ) : activeGroup !== undefined && selection.kind === "group" ? (
+        activeGroup.renderDetail(selection.entryId)
+      ) : (
+        <div className={css.empty} data-role="plugins-empty">
+          <PluginsEmptyArtwork />
+          <h2>{t("detail.empty")}</h2>
+          <p>{t("detail.hint")}</p>
+        </div>
+      )}
     </div>
   );
 }

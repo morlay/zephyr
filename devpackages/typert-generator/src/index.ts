@@ -1415,12 +1415,18 @@ export async function packageSurfaces(
     // （`import type { AuxiliarySlotDescriptor } from '@deepseek-ai/dsh-auxiliary-model/types'`）。
     const manifest = await readManifest(join(pkg.root, "package.json")).catch(() => undefined);
     for (const value of Object.values(fieldNode(manifest, "exports") ?? {})) {
-      const resolved = typeof value === "string"
-        ? value
-        : isRecord(value)
-          ? (value["default"] ?? value["types"])
-          : undefined;
-      if (typeof resolved !== "string" || !resolved.startsWith("./src/") || !/\.[jt]sx?$/u.test(resolved)) continue;
+      const resolved =
+        typeof value === "string"
+          ? value
+          : isRecord(value)
+            ? (value["default"] ?? value["types"])
+            : undefined;
+      if (
+        typeof resolved !== "string" ||
+        !resolved.startsWith("./src/") ||
+        !/\.[jt]sx?$/u.test(resolved)
+      )
+        continue;
       const file = join(pkg.root, resolved.slice(2));
       if (entries.includes(file) || !(await pathExists(file))) continue;
       entries.push(file);
@@ -1532,9 +1538,11 @@ export async function packageSurfaces(
         // 跨包导入用包名当目标；同包的相对导入（`import { A as B } from './types.ts'`）记文件路径，
         // 解析时顺着那个文件找导出。
         // 子路径说明符（`@scope/pkg/types`）归到包名：出口表按包合并了各子路径的导出。
-        const bare = source.startsWith("@") ? source.split("/").slice(0, 2).join("/") : (source.split("/")[0] ?? "");
+        const bare = source.startsWith("@")
+          ? source.split("/").slice(0, 2).join("/")
+          : (source.split("/")[0] ?? "");
         const pkgSource = byName.has(source) ? source : byName.has(bare) ? bare : undefined;
-        const target = pkgSource ?? ((await resolveRelative(file, source)) ?? undefined);
+        const target = pkgSource ?? (await resolveRelative(file, source)) ?? undefined;
         if (target === undefined) continue;
         const isPackage = pkgSource !== undefined;
         for (const specifier of fieldNodes(statement, "specifiers")) {

@@ -148,7 +148,9 @@ export async function pendingApprovalHandles(
   if (gateway === undefined) return [];
   const settlement = settlementOf(gateway);
   if (settlement === undefined) {
-    warn("notifications: 上游 gateway 没有挂起事件的结算面（pendingRemoteEvents / settleRemoteEvent）");
+    warn(
+      "notifications: 上游 gateway 没有挂起事件的结算面（pendingRemoteEvents / settleRemoteEvent）",
+    );
     return [];
   }
   const rows: { readonly row: unknown; readonly frame: UpstreamFrame }[] = [];

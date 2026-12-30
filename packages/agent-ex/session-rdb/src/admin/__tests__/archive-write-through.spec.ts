@@ -67,7 +67,10 @@ describe("L2 归档写穿", () => {
     const liveId = SessionId("row-arch-live");
     await harness.createSession(liveId, { meta: meta("row-arch-live", "/work") });
     // 只在会话行上打归档标记（不经 workspace 域状态）：列表过滤按行口径。
-    const sqlite = await openInitializedSqlite(join(harness.root, "sessions", "sessions.sqlite"), "wal");
+    const sqlite = await openInitializedSqlite(
+      join(harness.root, "sessions", "sessions.sqlite"),
+      "wal",
+    );
     sqlite.exec(
       "UPDATE t_sessions SET f_archived_at = 1 WHERE f_session_id IN ('row-arch-persisted', 'row-arch-live')",
     );
@@ -78,9 +81,9 @@ describe("L2 归档写穿", () => {
     expect(every).toContain("row-arch-visible");
     expect(every).toContain("row-arch-persisted");
     expect(every).toContain("row-arch-live");
-    const listed = (await query.listSessions(undefined, { topLevel: true, archived: "unarchived" })).map(
-      (record) => String(record.header.id),
-    );
+    const listed = (
+      await query.listSessions(undefined, { topLevel: true, archived: "unarchived" })
+    ).map((record) => String(record.header.id));
     expect(listed).toContain("row-arch-visible");
     expect(listed).not.toContain("row-arch-persisted");
     expect(listed).not.toContain("row-arch-live");

@@ -320,7 +320,13 @@ describe("通知 store 走 REST（/api/notifications/v1）", () => {
         items: [
           itemOf("read-one", { read: true }),
           itemOf("skipped-one", { state: "skipped" }),
-          { ...APPROVAL, id: "approval:decided", state: "approved", decision: "allowed-once", read: true },
+          {
+            ...APPROVAL,
+            id: "approval:decided",
+            state: "approved",
+            decision: "allowed-once",
+            read: true,
+          },
         ],
       });
       await booted.store.refresh();
@@ -537,7 +543,11 @@ describe("通知 store 走 REST（/api/notifications/v1）", () => {
   test("读失败：记下原因、不抛（轮询不会变成未处理拒绝）", async () => {
     const failingFetch: typeof globalThis.fetch = async () =>
       new Response(
-        JSON.stringify({ code: 500, msg: "宿主挂了", errors: [{ code: "E", message: "宿主挂了" }] }),
+        JSON.stringify({
+          code: 500,
+          msg: "宿主挂了",
+          errors: [{ code: "E", message: "宿主挂了" }],
+        }),
         { status: 500, headers: { "content-type": "application/json" } },
       );
     const booted = await boot({ items: [] }, { fetch: failingFetch });

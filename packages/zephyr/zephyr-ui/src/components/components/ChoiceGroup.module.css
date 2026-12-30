@@ -33,7 +33,9 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 @media (hover: hover) {
@@ -93,7 +95,9 @@
   box-sizing: border-box;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-xs);
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .checkbox > svg {
@@ -161,7 +165,9 @@
   box-sizing: border-box;
   border: 0.5px solid transparent;
   border-radius: var(--dsw-radius-md);
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .customRow:focus-within {
@@ -205,12 +211,15 @@
 }
 
 /* 长文本在框内滚：字段自己的滚动条，不撑开行。 */
-.customRow, .choice {
+.customRow,
+.choice {
   box-sizing: border-box;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .choice, .customRow, .checkbox::before {
+  .choice,
+  .customRow,
+  .checkbox::before {
     transition: none;
   }
 }

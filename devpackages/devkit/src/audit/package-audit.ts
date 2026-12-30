@@ -853,7 +853,11 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
       }
     }
     for (const dep of Object.keys(manifest.dependencies ?? {})) {
-      if (!/^@morlay\/(agent-use|configurable-sandbox|better-session|session-mode|notifications)$/u.test(dep))
+      if (
+        !/^@morlay\/(agent-use|configurable-sandbox|better-session|session-mode|notifications)$/u.test(
+          dep,
+        )
+      )
         continue;
       exViolations.push(`扩展之间互相依赖：${dep}`);
     }

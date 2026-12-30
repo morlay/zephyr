@@ -47,7 +47,16 @@ import type {
   SessionTitleObservationResult,
 } from "@morlay/dsh-session/contract";
 import { foldSessionTitle } from "@morlay/dsh-conversation";
-import { E, and, inList, isNotNull, isNull, ne, type Condition, type Database } from "@morlay/zephyr-rdb";
+import {
+  E,
+  and,
+  inList,
+  isNotNull,
+  isNull,
+  ne,
+  type Condition,
+  type Database,
+} from "@morlay/zephyr-rdb";
 import type { SessionRdbStore } from "@morlay/session-rdb/contract";
 import { asRdbStore } from "@morlay/session-rdb/contract";
 import type { Backend } from "../data/backend.ts";
@@ -56,7 +65,11 @@ import { createLogRead } from "../data/store/log-read.ts";
 import { isLegacyVersion } from "../data/store/read-view/legacy.ts";
 import { rowCodec } from "../data/store/jsontext.ts";
 import { readLatestTitleEvent } from "../data/store/session-ops.ts";
-import { eventFilterCondition, sessionFilterCondition, type SessionFilterColumns } from "./filters.ts";
+import {
+  eventFilterCondition,
+  sessionFilterCondition,
+  type SessionFilterColumns,
+} from "./filters.ts";
 import type { SessionListFilter } from "@morlay/session-rdb/contract";
 import { SessionProjections, SessionQuery, Sessions } from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";

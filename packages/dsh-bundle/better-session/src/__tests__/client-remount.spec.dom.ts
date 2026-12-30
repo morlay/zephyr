@@ -239,9 +239,7 @@ describe("上游换实现时本 bundle 的 client 行重挂", () => {
       // 上游换实现：撤掉旧的 `sessions`（本行随之卸载）→ 装新的（本行随之重载）。
       const remount = async (): Promise<void> => {
         await firstSessions.dispose();
-        const secondSessions = host.ctx.use(
-          upstreamService("sessions", sessionsStubOf("second")),
-        );
+        const secondSessions = host.ctx.use(upstreamService("sessions", sessionsStubOf("second")));
         await secondSessions;
         await ours.await();
       };

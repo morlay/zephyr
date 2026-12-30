@@ -6,7 +6,13 @@
 // 叠两个 `@Tool` 抛错、漏写 `execute` 编译期报错。
 import { Context as CordisContext } from "@deepseek-ai/cordis/src/context.ts";
 import { Service } from "@deepseek-ai/cordis/src/service.ts";
-import { createScope, scopeOf, AgentScopedRowsDefault, Tool, type ToolOptions } from "@morlay/dsh-agent";
+import {
+  createScope,
+  scopeOf,
+  AgentScopedRowsDefault,
+  Tool,
+  type ToolOptions,
+} from "@morlay/dsh-agent";
 import { AgentScoped, Tools, type ToolDefinition } from "@morlay/dsh-agent/contract";
 import { bootstrapApplication, inject, Injectable, type Context } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";

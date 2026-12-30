@@ -53,11 +53,13 @@ const localeStub = {
     localeOrDicts: string | Record<string, Record<string, string>>,
     dict?: Record<string, string>,
   ): (() => void) => {
-    const entries: Record<string, Record<string, string>> =
-      typeof localeOrDicts === "string" ? { [localeOrDicts]: dict ?? {} } : localeOrDicts;
+    const entries: Record<string, Record<string, string>> = typeof localeOrDicts === "string"
+      ? { [localeOrDicts]: dict ?? {} }
+      : localeOrDicts;
     const byLocale = dictionaries.get(ns) ?? new Map<string, Record<string, string>>();
     for (const [locale, values] of Object.entries(entries)) {
-      if (byLocale.has(locale)) throw new Error(`locale namespace "${ns}" already has locale "${locale}"`);
+      if (byLocale.has(locale))
+        throw new Error(`locale namespace "${ns}" already has locale "${locale}"`);
       byLocale.set(locale, values);
     }
     dictionaries.set(ns, byLocale);

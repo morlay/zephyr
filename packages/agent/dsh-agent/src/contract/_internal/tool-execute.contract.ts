@@ -5,11 +5,7 @@
 // 漏写就在编译期报。装饰器本体在包根（内部要调上游值 `defineTool`），声明数据用的词汇（参数 / 输出的
 // schema DSL、执行上下文）在同层的上游词汇里转出。
 import type { ToolOutputDefinition } from "@deepseek-ai/dsh-tools/src/contracts.ts";
-import type {
-  ContentBlock,
-  ToolRunContext,
-  ValueSchemaSpec,
-} from "./agent-vocabulary.contract.ts";
+import type { ContentBlock, ToolRunContext, ValueSchemaSpec } from "./agent-vocabulary.contract.ts";
 
 /** 工具执行体返回的规范值（上游 `JsonValue`；从上游 `render` 的 value 位取，不另开一条上游依赖边）。 */
 export type ToolResultValue = Parameters<ToolOutputDefinition["render"]>[1];

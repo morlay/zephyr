@@ -13,7 +13,10 @@ export type PluginsSelection =
  * @param groups - 追加分组（按登记顺序）。
  * @returns 选中项。
  */
-export function selectionOf(domain: string, groups: readonly PluginsExtraGroup[]): PluginsSelection {
+export function selectionOf(
+  domain: string,
+  groups: readonly PluginsExtraGroup[],
+): PluginsSelection {
   if (!domain.startsWith("plugin:")) return { kind: "none" };
   const rest = domain.slice("plugin:".length);
   if (rest === "" || rest === "list") return { kind: "none" };

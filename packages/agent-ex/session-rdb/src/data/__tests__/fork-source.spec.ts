@@ -91,7 +91,10 @@ describe("fork 源（parentSource）的创建前提", () => {
       await expect(
         mounted.persistence.create(
           { ...meta("fork-short"), isSeeded: true },
-          { inheritedEventCount: SessionLogOffset(8), parentSource: parentSourceOf("short-parent", 8) },
+          {
+            inheritedEventCount: SessionLogOffset(8),
+            parentSource: parentSourceOf("short-parent", 8),
+          },
         ),
       ).rejects.toMatchObject({
         code: "SESSION_FORK_PREFIX_NOT_PERSISTED",
@@ -145,7 +148,10 @@ describe("endSeq=0 的 fork", () => {
       }
       const empty = await mounted.persistence.create(
         { ...meta("fork-zero-empty"), isSeeded: true },
-        { inheritedEventCount: SessionLogOffset(0), parentSource: parentSourceOf("zero-parent", 0) },
+        {
+          inheritedEventCount: SessionLogOffset(0),
+          parentSource: parentSourceOf("zero-parent", 0),
+        },
       );
       await empty.close();
       expect((await mounted.persistence.load(SessionId("fork-zero-empty"))).events).toEqual([]);

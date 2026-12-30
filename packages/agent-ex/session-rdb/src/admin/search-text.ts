@@ -186,7 +186,8 @@ function isWordChar(text: string, index: number): boolean {
 function boundaryClass(folded: string, at: number, term: string): number {
   const opensWord = isWordChar(term, 0) && isWordChar(folded, at - 1) ? 0 : 1;
   if (opensWord === 0) return 0;
-  const closesWord = isWordChar(term, term.length - 1) && isWordChar(folded, at + term.length) ? 0 : 1;
+  const closesWord =
+    isWordChar(term, term.length - 1) && isWordChar(folded, at + term.length) ? 0 : 1;
   return opensWord + closesWord;
 }
 
@@ -218,7 +219,8 @@ function analyze(folded: string, terms: readonly QueryTerm[]): Analysis | undefi
   // 单个词自己就是覆盖；把所有词连成一串的连续段本身就是最短覆盖。
   let cover: { readonly span: number; readonly at: number };
   if (terms.length === 1) cover = { span: query, at: positions[0]?.[0] ?? 0 };
-  else if (longest.terms === terms.length) cover = { span: longest.end - longest.at, at: longest.at };
+  else if (longest.terms === terms.length)
+    cover = { span: longest.end - longest.at, at: longest.at };
   else cover = shortestCover(positions, lengths);
   return {
     hits,
@@ -250,7 +252,11 @@ interface Run {
 }
 
 /** 按查询顺序、仅隔短非词间隙的最长连续词串。 */
-function longestRun(folded: string, terms: readonly QueryTerm[], positions: readonly number[][]): Run {
+function longestRun(
+  folded: string,
+  terms: readonly QueryTerm[],
+  positions: readonly number[][],
+): Run {
   let best: Run = { run: 0, terms: 0, at: 0, end: 0 };
   for (let first = 0; first + 1 < terms.length; first += 1) {
     const firstTerm = terms[first];
@@ -326,7 +332,10 @@ export function matchScore(match: TextMatch): number {
   const cohesion = 1 + 2 * phrase * phrase + 0.5 * near;
   // 整词命中最多算长词内部命中的四倍，足以压过任何字段权重比。
   const exactness = (match.whole ? 2 : 1) * (1 + 1.5 * words);
-  return (occurrences * exactness * cohesion) / (1 + Math.log1p(match.length / 1000) * (1 - 0.5 * phrase));
+  return (
+    (occurrences * exactness * cohesion) /
+    (1 + Math.log1p(match.length / 1000) * (1 - 0.5 * phrase))
+  );
 }
 
 /**
@@ -343,7 +352,11 @@ export function buildExcerpt(text: string, terms: readonly QueryTerm[], maxChars
   const { folded, starts, ends } = foldWithOffsets(text);
   const spans: ExcerptSpan[] = [];
   for (const term of terms) {
-    for (let at = folded.indexOf(term.folded); at !== -1; at = folded.indexOf(term.folded, at + term.folded.length)) {
+    for (
+      let at = folded.indexOf(term.folded);
+      at !== -1;
+      at = folded.indexOf(term.folded, at + term.folded.length)
+    ) {
       const start = starts[at];
       const end = ends[at + term.folded.length - 1];
       if (start !== undefined && end !== undefined) spans.push({ start, end });
@@ -358,7 +371,8 @@ export function buildExcerpt(text: string, terms: readonly QueryTerm[], maxChars
   const focus = analyze(folded, terms)?.focus;
   const focusUnit = focus === undefined ? (all[0]?.start ?? 0) : (starts[focus] ?? 0);
   let matchPoint = 0;
-  while (matchPoint + 1 < points.length && (offsets[matchPoint + 1] ?? 0) <= focusUnit) matchPoint += 1;
+  while (matchPoint + 1 < points.length && (offsets[matchPoint + 1] ?? 0) <= focusUnit)
+    matchPoint += 1;
 
   // 两端被裁掉就各加一个省略号；省略号也算在上限里。
   const total = points.length;
@@ -380,7 +394,10 @@ export function buildExcerpt(text: string, terms: readonly QueryTerm[], maxChars
   const shift = prefix.length - from;
   const visible = all
     .filter((span) => span.end > from && span.start < to)
-    .map((span) => ({ start: Math.max(from, span.start) + shift, end: Math.min(to, span.end) + shift }));
+    .map((span) => ({
+      start: Math.max(from, span.start) + shift,
+      end: Math.min(to, span.end) + shift,
+    }));
   return { snippet, highlights: mergeSpans(visible) };
 }
 
@@ -391,7 +408,9 @@ export function buildExcerpt(text: string, terms: readonly QueryTerm[], maxChars
  */
 function mergeSpans(spans: readonly ExcerptSpan[]): ExcerptSpan[] {
   const merged: ExcerptSpan[] = [];
-  for (const span of [...spans].sort((left, right) => left.start - right.start || left.end - right.end)) {
+  for (const span of [...spans].sort(
+    (left, right) => left.start - right.start || left.end - right.end,
+  )) {
     const previous = merged.at(-1);
     if (previous !== undefined && span.start <= previous.end) {
       merged[merged.length - 1] = { start: previous.start, end: Math.max(previous.end, span.end) };

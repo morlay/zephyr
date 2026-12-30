@@ -70,9 +70,7 @@ describe("列表行渲染层", () => {
         展开内容
       </ListRow>,
     );
-    expect(screen.getByRole("button", { name: "条目" }).getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    expect(screen.getByRole("button", { name: "条目" }).getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelector("[data-role='list-row-body']")?.textContent).toBe("展开内容");
   });
 

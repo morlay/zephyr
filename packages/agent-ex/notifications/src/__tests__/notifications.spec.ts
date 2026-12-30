@@ -77,7 +77,7 @@ describe("异步提问（统一消息中心 · 宿主半）", () => {
       const text = result.content
         .map((block) => (block.type === "text" ? block.text : ""))
         .join("");
-      expect(text).toContain("\"pending\":true");
+      expect(text).toContain('"pending":true');
       expect(text).toContain("call-notify-ask");
 
       const records = await app.get(Notifications).list();
@@ -139,9 +139,7 @@ describe("异步提问（统一消息中心 · 宿主半）", () => {
       await expect(
         notifications.answer(NotificationId("call-live"), [{ id: "q4", selected: ["在"] }]),
       ).rejects.toThrow(/不在可答列表/);
-      const stillPending = (await notifications.list()).find(
-        (record) => record.id === "call-live",
-      );
+      const stillPending = (await notifications.list()).find((record) => record.id === "call-live");
       expect(stillPending?.state).toBe("pending");
     },
   );

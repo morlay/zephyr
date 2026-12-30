@@ -45,7 +45,10 @@ function lengthOf(rule: string, property: string): number {
 }
 
 /** `padding` / `margin` 的 1–4 值展开成四边。 */
-function boxOf(rule: string, property: string): {
+function boxOf(
+  rule: string,
+  property: string,
+): {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;

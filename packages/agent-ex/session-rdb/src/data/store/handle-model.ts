@@ -30,7 +30,6 @@ import { rowToMeta } from "./log/rows.ts";
 import type { StorePorts } from "./store-ports.ts";
 import { upstreamCodedError } from "./upstream-errors.ts";
 
-
 /**
  * handle 模型：创建、打开、快照、日志读取与已存储 revision。
  * @param deps - 数据面端口。

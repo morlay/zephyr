@@ -19,7 +19,12 @@ const APPROVAL_ASKED = "approval/asked";
 
 const APPROVAL_DECIDED = "approval/decided";
 
-const OUTCOMES: ReadonlySet<string> = new Set(["allowed-once", "rejected", "cancelled", "unavailable"]);
+const OUTCOMES: ReadonlySet<string> = new Set([
+  "allowed-once",
+  "rejected",
+  "cancelled",
+  "unavailable",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

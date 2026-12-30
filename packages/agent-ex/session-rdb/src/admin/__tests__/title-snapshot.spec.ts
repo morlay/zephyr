@@ -1,7 +1,12 @@
 // 探针：冷/热会话带 `session/title` 事件时，标题的几条读路径是否一致（readTitleSnapshot / 投影缓存行 / f_title）。
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SessionId, SessionQuery, SessionSeq, type SessionEvent } from "@morlay/dsh-session/contract";
+import {
+  SessionId,
+  SessionQuery,
+  SessionSeq,
+  type SessionEvent,
+} from "@morlay/dsh-session/contract";
 import { SessionPersistence } from "@morlay/dsh-session-persistence/contract";
 import { meta, turnLog } from "@morlay/dsh-session/testing";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
@@ -34,8 +39,9 @@ describe("标题读路径探针", () => {
       const db = new DatabaseSync(join(harness.root, "sessions", "sessions.sqlite"));
       const fTitleRow = db.prepare("SELECT f_title FROM t_sessions WHERE f_session_id = ?").get(id);
       const hasCache =
-        db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get("u_session_projcache_sessions") !==
-        undefined;
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
+          .get("u_session_projcache_sessions") !== undefined;
       const cacheRow = hasCache
         ? db.prepare("SELECT value FROM u_session_projcache_sessions WHERE key = ?").get(id)
         : undefined;

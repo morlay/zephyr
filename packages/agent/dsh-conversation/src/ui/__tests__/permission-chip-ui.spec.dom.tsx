@@ -214,31 +214,33 @@ describe("权限 chip 的 UI（数据面是真实现）", () => {
     expect(trigger().textContent ?? "").toMatch(/工作区内修改/);
   });
 
-  test("选「完全权限」→ 先问 confirm、同意后提交：宿主状态与 chip 文案都变", { timeout: 20_000 }, async () => {
-    const { app, sessions, runner } = await boot();
-    await sessions.refresh();
-    const mounted = renderChip(app, sessions, renderContainer());
-    onTestFinished(() => mounted.unmount());
-    await chipMounted();
+  test(
+    "选「完全权限」→ 先问 confirm、同意后提交：宿主状态与 chip 文案都变",
+    { timeout: 20_000 },
+    async () => {
+      const { app, sessions, runner } = await boot();
+      await sessions.refresh();
+      const mounted = renderChip(app, sessions, renderContainer());
+      onTestFinished(() => mounted.unmount());
+      await chipMounted();
 
-    fireEvent.click(trigger());
-    fireEvent.click(await screen.findByText("完全权限"));
-    await vi.waitFor(() => {
-      expect(mounted.confirmations, "带风险确认的档位要先过 confirm").toEqual([
-        "danger-full-access",
-      ]);
-    });
-    await vi.waitFor(() => {
-      // 提交的是真 `binding().session.command`，落到命令执行器上。
-      expect(runner.submitted, "chip 提交的必须是真的那一行命令").toEqual([
-        "danger-full-access",
-      ]);
-    });
-    expect(host.currentValue, "宿主状态必须变了").toBe("danger-full-access");
-    await vi.waitFor(() => {
-      expect(trigger().textContent ?? "", "chip 文案必须跟着宿主状态变").toMatch(/完全权限/);
-    });
-  });
+      fireEvent.click(trigger());
+      fireEvent.click(await screen.findByText("完全权限"));
+      await vi.waitFor(() => {
+        expect(mounted.confirmations, "带风险确认的档位要先过 confirm").toEqual([
+          "danger-full-access",
+        ]);
+      });
+      await vi.waitFor(() => {
+        // 提交的是真 `binding().session.command`，落到命令执行器上。
+        expect(runner.submitted, "chip 提交的必须是真的那一行命令").toEqual(["danger-full-access"]);
+      });
+      expect(host.currentValue, "宿主状态必须变了").toBe("danger-full-access");
+      await vi.waitFor(() => {
+        expect(trigger().textContent ?? "", "chip 文案必须跟着宿主状态变").toMatch(/完全权限/);
+      });
+    },
+  );
 
   test("选「仅可查看」直接生效（不需要风险确认）", { timeout: 20_000 }, async () => {
     const { app, sessions, runner } = await boot();

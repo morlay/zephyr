@@ -25,7 +25,9 @@ import {
 } from "@morlay/notifications/endpoint";
 
 /** wire 上的答案批次 → 宿主端口的答案批次（`custom: undefined` 不算字段）。 */
-function answerItemsOf(answers: NotificationAnswerBody["answers"]): readonly NotificationAnswerItem[] {
+function answerItemsOf(
+  answers: NotificationAnswerBody["answers"],
+): readonly NotificationAnswerItem[] {
   return answers.map((item) => ({
     id: item.id,
     selected: item.selected,
@@ -38,7 +40,10 @@ function messageOf(error: unknown): string {
 }
 
 @Injectable()
-export class NotificationsEndpointDefault extends NotificationsEndpoint implements OnInit, OnDispose {
+export class NotificationsEndpointDefault
+  extends NotificationsEndpoint
+  implements OnInit, OnDispose
+{
   private readonly notifications = inject(Notifications);
 
   private readonly router = inject.optional(ApiRouter);

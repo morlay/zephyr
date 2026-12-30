@@ -34,7 +34,9 @@ describe("列表分组", () => {
     );
     const group = elementOf("[data-role='list-group']");
     expect(group.querySelector("[data-role='list-group-head']")?.textContent).toBe("工作区甲2");
-    expect(group.querySelector("[data-role='list-group-body'] [data-testid='row-child']")).toBeTruthy();
+    expect(
+      group.querySelector("[data-role='list-group-body'] [data-testid='row-child']"),
+    ).toBeTruthy();
   });
 
   test("没给标题就没有分组头（降级成一整块列表）", () => {

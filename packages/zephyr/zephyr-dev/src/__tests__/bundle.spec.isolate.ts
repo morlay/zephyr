@@ -747,7 +747,11 @@ describe("软链布局下非直接依赖也要外置", () => {
       `${JSON.stringify({ name: "leaf", version: "1.0.0", type: "module", exports: { import: "./index.js" } })}\n`,
       "utf8",
     );
-    await writeFile(join(leafDir, "index.js"), 'export const LEAF = "LEAF_INLINE_MARKER";\n', "utf8");
+    await writeFile(
+      join(leafDir, "index.js"),
+      'export const LEAF = "LEAF_INLINE_MARKER";\n',
+      "utf8",
+    );
     await writeFile(
       join(innerDir, "package.json"),
       `${JSON.stringify({ name: "inner", version: "1.0.0", type: "module", dependencies: { leaf: "^1.0.0" } })}\n`,

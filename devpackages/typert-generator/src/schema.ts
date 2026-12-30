@@ -563,7 +563,8 @@ function literalMembersOf(
     const name = nameOf(fieldNode(node, "typeName"));
     const declared =
       name === undefined ? undefined : (viaAlias(name, context) ?? context.index.get(name));
-    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration") return undefined;
+    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration")
+      return undefined;
     return literalMembersOf(fieldNode(declared.node, "typeAnnotation"), context);
   }
   return undefined;
@@ -587,7 +588,11 @@ function excludeLiteralUnion(
 /** 对对象类型的每个字段施加修饰符（`Partial<T>` / `Readonly<T>` / `Required<T>`）。 */
 /** `Extract<T, U>`：保留 T 里符合 U 的联合成员。U 有字面量字段时按字段值判（判别联合的 `{ type: 'done' }`）；
  *  判不了就原样展开 T（不拒合法值）。 */
-function extractOf(base: Node | undefined, criterion: Node | undefined, context: EmitContext): string {
+function extractOf(
+  base: Node | undefined,
+  criterion: Node | undefined,
+  context: EmitContext,
+): string {
   const matched = extractedMembers(base, criterion, context);
   if (matched === undefined || matched.length === 0) return zodOf(base, context);
   const only = matched.length === 1 ? matched[0] : undefined;
@@ -640,7 +645,11 @@ function unionMembersOf(node: Node | undefined, context: EmitContext): Node[] | 
 }
 
 /** 成员是否符合判据对象：判据里每个可解析成字面量的字段，成员的同名字段都得有那个值。 */
-function matchesCriterion(member: Node, wanted: readonly MemberRef[], context: EmitContext): boolean {
+function matchesCriterion(
+  member: Node,
+  wanted: readonly MemberRef[],
+  context: EmitContext,
+): boolean {
   const fields = membersOfNode(member, context);
   if (fields === undefined) return false;
   return wanted.every((entry) => {
@@ -648,9 +657,15 @@ function matchesCriterion(member: Node, wanted: readonly MemberRef[], context: E
     if (key === undefined) return true;
     const field = fields.find((candidate) => nameOf(fieldNode(candidate.node, "key")) === key);
     if (field === undefined) return false;
-    const expected = literalMembersOf(fieldNode(entry.node, "typeAnnotation", "typeAnnotation"), context);
+    const expected = literalMembersOf(
+      fieldNode(entry.node, "typeAnnotation", "typeAnnotation"),
+      context,
+    );
     if (expected === undefined) return true;
-    const actual = literalMembersOf(fieldNode(field.node, "typeAnnotation", "typeAnnotation"), context);
+    const actual = literalMembersOf(
+      fieldNode(field.node, "typeAnnotation", "typeAnnotation"),
+      context,
+    );
     if (actual === undefined) return true;
     const values = new Set(actual.map((literal) => literal.value));
     return expected.every((literal) => values.has(literal.value));
@@ -678,8 +693,10 @@ function aliasTargetOf(node: Node, context: EmitContext): Node {
   for (let depth = 0; depth < 8; depth += 1) {
     if (kindOf(current) !== "TSTypeReference") return current;
     const name = nameOf(fieldNode(current, "typeName"));
-    const declared = name === undefined ? undefined : (viaAlias(name, context) ?? context.index.get(name));
-    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration") return current;
+    const declared =
+      name === undefined ? undefined : (viaAlias(name, context) ?? context.index.get(name));
+    if (declared === undefined || kindOf(declared.node) !== "TSTypeAliasDeclaration")
+      return current;
     const target = fieldNode(declared.node, "typeAnnotation");
     if (target === undefined || target === current) return current;
     current = target;

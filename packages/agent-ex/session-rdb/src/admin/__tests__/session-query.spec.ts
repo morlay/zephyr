@@ -103,9 +103,9 @@ describe("session-rdb session query replacement", () => {
     // 缺省全量（含归档）；过滤由 filter 表达。
     const allIds = (await query.listSessions()).map((record) => String(record.header.id));
     expect(allIds.sort()).toEqual(["archived", "kept"]);
-    const ids = (await query.listSessions(undefined, { topLevel: true, archived: "unarchived" })).map(
-      (record) => String(record.header.id),
-    );
+    const ids = (
+      await query.listSessions(undefined, { topLevel: true, archived: "unarchived" })
+    ).map((record) => String(record.header.id));
     expect(ids).toEqual(["kept"]);
   });
 

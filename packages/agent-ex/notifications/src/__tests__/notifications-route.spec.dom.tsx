@@ -70,7 +70,9 @@ async function bootAt(initial: string): Promise<{
 }
 
 /** 把装配好的树挂到 `#root`，等通知面板出现在 DOM 里。 */
-async function mountDom(app: Awaited<ReturnType<typeof bootstrapApplication>>): Promise<HTMLElement> {
+async function mountDom(
+  app: Awaited<ReturnType<typeof bootstrapApplication>>,
+): Promise<HTMLElement> {
   document.body.innerHTML = '<div id="root"></div>';
   const container = document.getElementById("root");
   if (container === null) throw new Error("测试夹具缺 #root");

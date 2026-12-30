@@ -6,8 +6,10 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { classes } from "../classes.ts";
 import css from "./ListGroup.module.css";
 
-export interface ListGroupProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, "title" | "children" | "className"> {
+export interface ListGroupProps extends Omit<
+  HTMLAttributes<HTMLDivElement>,
+  "title" | "children" | "className"
+> {
   /** 分组头的小标题（工作区名这类；省了就没有分组头）。 */
   title?: ReactNode;
   /** 分组头右侧的计数 / 动作。 */
@@ -22,7 +24,13 @@ export interface ListGroupProps
  * @param props - 分组头标题、行尾计数、摆放类与组内的行。
  * @returns 分组元素。
  */
-export function ListGroup({ title, meta, className, children, ...rest }: ListGroupProps): ReactNode {
+export function ListGroup({
+  title,
+  meta,
+  className,
+  children,
+  ...rest
+}: ListGroupProps): ReactNode {
   const hasHead = title != null || meta != null;
   return (
     <div {...rest} data-role="list-group" className={classes(css.group, className)}>
