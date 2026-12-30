@@ -67,6 +67,7 @@
   "dependencies": {
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
+    "@vanilla-extract/integration": "catalog:",
     "chokidar": "catalog:",
     "lightningcss": "catalog:",
     "rolldown": "catalog:",

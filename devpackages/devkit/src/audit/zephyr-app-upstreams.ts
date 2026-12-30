@@ -5,7 +5,7 @@
 // 白名单表住 `rules.ts` 的 `ZEPHYR_APP_UPSTREAM_WHITELIST`（表是唯一 home），这里只做扫描与报告。
 //
 // **范围**：`packages/zephyr/zephyr-app/src/**` 的源码（`.ts` / `.tsx` / `.mts`，剪产物目录）。
-// `__tests__` 与 `src/testing` **都算**：判据问的是「本层认识哪些上游包」，测试与 `./testing` 那个发布面
+// `__tests__` / `__examples__` 与 `src/testing` **都算**：判据问的是「本层认识哪些上游包」，非生产目录与 `./testing` 那个发布面
 // 同样是本包的依赖面（`devDependencies` 也是本包发出去的清单）；面边界那类「测试装整应用是正当的」豁免说的是
 // 「文件之间怎么引」，不是「认识谁」。
 //

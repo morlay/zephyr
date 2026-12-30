@@ -5,6 +5,7 @@ import { rolldown } from "rolldown";
 import type { Plugin, RolldownOptions } from "rolldown";
 import { clientAssetPlugin, NODE_BUILTIN } from "./assets.ts";
 import { cssInlinePlugins, type CssAssetPolicy } from "./css.ts";
+import { importMetaGlobPlugin } from "./import-meta-glob.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
 import { CLIENT_BASELINE, isClientExternal, platformSubpathOf } from "./client-modules.ts";
 
@@ -233,6 +234,7 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
       useClientDirectivePlugin(),
       foldSourceSubpath(),
       ...stylePlugins(options),
+      importMetaGlobPlugin({ root: options.cwd ?? process.cwd() }),
       clientAssetPlugin(),
     ],
   });
@@ -293,7 +295,12 @@ export async function bundleClientLibrary(options: {
     treeshake: false,
     // 样式与资产照旧内联成"模块执行即注入 + 导出 class 映射"：rolldown 不再支持把 CSS 当资源打包，
     // 不处理就是 `UNSUPPORTED_FEATURE: Bundling CSS is no longer supported`。
-    plugins: [useClientDirectivePlugin(), ...stylePlugins(options), clientAssetPlugin()],
+    plugins: [
+      useClientDirectivePlugin(),
+      ...stylePlugins(options),
+      importMetaGlobPlugin({ root: options.cwd ?? process.cwd() }),
+      clientAssetPlugin(),
+    ],
   });
   try {
     const { output } = await build.generate({

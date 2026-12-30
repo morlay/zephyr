@@ -78,7 +78,7 @@ export const NO_UPSTREAM_TABLE: Readonly<Record<string, string>> = {
   Label:
     "上游无同名件；label 语义 = 主字色 + 13px/20px/500（照 ConfigField.module.css 的 .head label）",
   Separator:
-    "上游无同名件；dsh 的线是 0.5px 的 --dsw-alias-border-l2（ConfigField 的行间分隔与 SearchField 的底边同值）",
+    "上游无同名件；dsh 的线是 0.5px 的 --dsw-alias-border-l2（ConfigField 的行间分隔与 SearchField 的底边同值）；样式在 Separator.css.ts（vanilla-extract，变量走主题契约）",
   NumberInput:
     "上游无同名件；外壳与文字照上游 Input.module.css 的 .wrap / .input（32px 高、0 8 内距、0.5px border-l4、radius-md、layer-1 底、14/22），步进按钮是 dsh 风格 20×20 方按钮（radius-sm、hover 底、禁用 0.4）",
   PasswordInput:

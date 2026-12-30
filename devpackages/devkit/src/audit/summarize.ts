@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // **汇总器**：把逐包报告收成跨包判据的结果（进程内由内核直接喂报告；脚本入口从 stdin 读逐包 JSON 行）；
 // `--write` 时把「声明未用」的依赖直接从各包 `package.json` 删掉（原 `trim-deps` 的职责，已收敛进来）。
-import { readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { jsonRecordOf, recordOfOrUndefined, stringListOf, stringOf } from "../shape.ts";
@@ -43,6 +43,7 @@ import {
   type RemoteDemand,
 } from "./remote-claims.ts";
 import { createAuditReporter, type AuditOutput, type AuditReporter } from "./report.ts";
+import { hasVendorTree } from "./vendor-tree.ts";
 
 /** 一处包导入事实（说明符 + 出处）：层方向与非承载者直连两条判据的原料。 */
 interface MorlayImport {
@@ -1112,9 +1113,7 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
 
   // 基准一行都没读到 = 判据没跑起来（vendor 的 patch 文件被删了 / 上游改了文件名）：**不能当通过**。
   // 没有 vendor 树（夹具根、只跑汇总器的单元场景）不算：那里本来就没有上游可比，说一句就够。
-  const hasVendor = await stat(join(workspace, "vendor"))
-    .then((info) => info.isDirectory())
-    .catch(() => false);
+  const hasVendor = await hasVendorTree(workspace);
   if (upstreamRows.length === 0) {
     if (hasVendor) {
       reporter.error(

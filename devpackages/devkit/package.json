@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@local/dts-prepare": "workspace:^",
+    "@local/theme-generator": "workspace:^",
+    "@vanilla-extract/integration": "catalog:",
     "lightningcss": "catalog:",
     "oxc-parser": "catalog:",
     "rolldown": "catalog:"

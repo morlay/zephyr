@@ -168,19 +168,12 @@ export function compileStyleModule(options: {
   name: string;
   classMap?: Readonly<Record<string, string>>;
 }): string {
-  const tagId = styleTagIdOf(options.name, options.file);
   const source = [
-    `const css = ${JSON.stringify(options.css)};`,
-    `const tagId = ${JSON.stringify(tagId)};`,
-    `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
-      `style[data-plugin-css="${tagId}"]`,
-    )}) === null) {`,
-    `  const tag = document.createElement("style");`,
-    `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
-    `  tag.dataset.pluginCss = tagId;`,
-    `  tag.textContent = css;`,
-    `  document.head.appendChild(tag);`,
-    `}`,
+    styleInjectionBlock({
+      tagId: styleTagIdOf(options.name, options.file),
+      css: options.css,
+      name: options.name,
+    }),
   ];
   source.push(
     options.classMap === undefined
@@ -188,6 +181,30 @@ export function compileStyleModule(options: {
       : `export default ${JSON.stringify(options.classMap)};`,
   );
   return source.join("\n");
+}
+
+/**
+ * 「把这份样式注入 `<style>`」的模块顶层语句（不含 export）：CSS Modules 与 vanilla-extract 两条编译共用。
+ *
+ * tag 身份由调用方给（CSS Modules 用 {@link styleTagIdOf}，vanilla-extract 用「包名 / 源内相对路径」）：
+ * `document.querySelector` 按它去重，同一份样式被两个产物内联时只注入一次。
+ * @param options - tag 身份、样式文本与注入归属（插件 id，写进 `data-plugin`）。
+ * @returns 模块顶层语句（`const css` / `const tagId` / 注入块）。
+ */
+export function styleInjectionBlock(options: { tagId: string; css: string; name: string }): string {
+  return [
+    `const css = ${JSON.stringify(options.css)};`,
+    `const tagId = ${JSON.stringify(options.tagId)};`,
+    `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
+      `style[data-plugin-css="${options.tagId}"]`,
+    )}) === null) {`,
+    `  const tag = document.createElement("style");`,
+    `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
+    `  tag.dataset.pluginCss = tagId;`,
+    `  tag.textContent = css;`,
+    `  document.head.appendChild(tag);`,
+    `}`,
+  ].join("\n");
 }
 
 /**
@@ -244,7 +261,7 @@ export async function compileGlobalCss(
 }
 
 // 逐文件直访时注入的 style 归属（打包形态下由插件 id 决定，dev 侧统一成这个）。
-const PLUGIN_STYLE_NAME = "dev-client";
+export const PLUGIN_STYLE_NAME = "dev-client";
 
 // 样式内联插件（CSS Modules / 全局 CSS / `?inline`）：`.module.css` 交 lightningcss 编译出 class
 // 映射并在模块执行时注入样式，其余 `.css` 只注入，`.css?inline` 只导出编译后的文本。
@@ -416,19 +433,8 @@ export function cssInlinePlugins(options: {
     css: string,
     classMap?: Readonly<Record<string, string>>,
   ): string => {
-    const tagId = styleTagIdOf(options.name, file);
     const source = [
-      `const css = ${JSON.stringify(css)};`,
-      `const tagId = ${JSON.stringify(tagId)};`,
-      `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
-        `style[data-plugin-css="${tagId}"]`,
-      )}) === null) {`,
-      `  const tag = document.createElement("style");`,
-      `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
-      `  tag.dataset.pluginCss = tagId;`,
-      `  tag.textContent = css;`,
-      `  document.head.appendChild(tag);`,
-      `}`,
+      styleInjectionBlock({ tagId: styleTagIdOf(options.name, file), css, name: options.name }),
     ];
     source.push(
       classMap === undefined ? "export {};" : `export default ${JSON.stringify(classMap)};`,

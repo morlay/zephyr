@@ -79,14 +79,21 @@ export interface RequiredPrebundleOptions {
   readonly clientEntry: string;
 }
 
+/** pnpm 的 hoist 目录（`node_modules/.pnpm/node_modules`）里的清单：不算「这个上下文声明了它」。 */
+const PNPM_HOIST_MANIFEST = /[\\/]node_modules[\\/]\.pnpm[\\/]node_modules[\\/]/u;
+
 /**
  * 解析一个包的清单（按 `from` 这个基准位置找，软链解到真实路径）。
  *
  * 真实路径是必须的：pnpm 的严格布局把同名多版本的依赖摆在 `.pnpm/<pkg>@<ver>/node_modules` 下，
  * 软链路径那一侧的上级目录里看不见它自己的依赖（`shiki` 就是 `ui-primitives` 真实路径下的兄弟目录）。
+ *
+ * **hoist 兜底不算声明**：从住在 `.pnpm` 里的依赖（`react` 就是）向上走能看见全部 workspace 包与三方包，
+ * 那是 pnpm 的提升兜底、不是声明——不滤掉的话，只声明了 `react` 的最小应用（`apps/ui-gallery`）会被判成
+ * 业务应用，必现包里凭空多出 `@morlay/dsh-conversation` 与 `shiki`。
  * @param name - 包名。
  * @param from - 解析基准（一个清单文件的绝对路径）。
- * @returns 清单绝对路径（软链已解开）；解析不到时 `undefined`。
+ * @returns 清单绝对路径（软链已解开）；解析不到、或只解析到 hoist 兜底时 `undefined`。
  */
 async function manifestOfPackage(name: string, from: string): Promise<string | undefined> {
   let found: string | undefined;
@@ -96,6 +103,7 @@ async function manifestOfPackage(name: string, from: string): Promise<string | u
     return undefined;
   }
   if (found === undefined) return undefined;
+  if (PNPM_HOIST_MANIFEST.test(found)) return undefined;
   return await realpath(found).catch(() => found);
 }
 

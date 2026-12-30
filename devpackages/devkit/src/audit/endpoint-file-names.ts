@@ -585,7 +585,12 @@ async function sourcesUnder(root: string, dir: string): Promise<EndpointSource[]
   for (const entry of entries) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist")
+      if (
+        entry.name === "node_modules" ||
+        entry.name === "__tests__" ||
+        entry.name === "__examples__" ||
+        entry.name === "dist"
+      )
         continue;
       found.push(...(await sourcesUnder(root, path)));
       continue;

@@ -1,0 +1,62 @@
+// ListRowButton 的状态矩阵示例（住在组件旁边：`__examples__` 是示例，不是生产面）。
+// 由 gallery 的 `import.meta.glob` 自动收集（键是文件名）；不手写名单。
+import type { ReactNode } from "react";
+import {
+  IconChevronDownOutlineRegular,
+  IconSearchOutlineRegular,
+  IconSettingsOutlineMedium,
+  ListRowButton,
+} from "@morlay/zephyr-ui";
+
+import { GalleryCell, GalleryDemo } from "./shared.tsx";
+import css from "./shared.module.css";
+
+/**
+ * ListRowButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
+ * @returns 这一件的状态矩阵卡片。
+ */
+export const example = (): ReactNode => {
+  return (
+    <GalleryDemo
+      name="ListRowButton"
+      note="整行按钮：card（卡片行）/ panel（面板行）两档"
+      states={[
+        "hover（悬停）",
+        "focus-visible（Tab 聚焦）",
+        "disabled",
+        "aria-disabled（focusableWhenDisabled）",
+      ]}
+    >
+      <GalleryCell state="card">
+        <ListRowButton
+          variant="card"
+          icon={<IconSearchOutlineRegular />}
+          meta="2 分钟前"
+          className={css.block}
+        >
+          卡片里的列表行
+        </ListRowButton>
+      </GalleryCell>
+      <GalleryCell state="panel">
+        <ListRowButton
+          variant="panel"
+          icon={<IconSettingsOutlineMedium />}
+          meta={<IconChevronDownOutlineRegular />}
+          className={css.block}
+        >
+          面板里的行按钮
+        </ListRowButton>
+      </GalleryCell>
+      <GalleryCell state="disabled">
+        <ListRowButton variant="card" disabled className={css.block}>
+          禁用行
+        </ListRowButton>
+      </GalleryCell>
+      <GalleryCell state="aria-disabled（focusableWhenDisabled）">
+        <ListRowButton variant="card" disabled focusableWhenDisabled className={css.block}>
+          可聚焦禁用行
+        </ListRowButton>
+      </GalleryCell>
+    </GalleryDemo>
+  );
+};

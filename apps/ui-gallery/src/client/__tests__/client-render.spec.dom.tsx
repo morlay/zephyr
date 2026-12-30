@@ -1,10 +1,13 @@
-// 判据：画廊清单装配后**真渲染 root** 能出陈列页，不抛 `SlotAssemblyError`（`session-maybe` 缺 adapter）。
+// 判据：画廊清单装配后**真渲染 root** 能出首页 showcase，不抛 `SlotAssemblyError`（`session-maybe` 缺 adapter）。
 //
 // 为什么必须有这条：`client-boot.spec.dom.ts` 只判「装得起来 / 能卸载」，没有真渲染 root——
 // 上游 `renderRoot` 无条件包 `<ScopeProvider scope="session-maybe">`，缺 `session` adapter 时
 // 浏览器里才炸（`SlotAssemblyError: scope 'session-maybe' rendered without an installed adapter`），
 // 装配测试全绿也拦不住。这里照着 `zephyr-ui/src/ui/__tests__/render.smoke.spec.dom.ts` 的路径：
 // 装配 → `UiRendererClient.mount(#root)` → 等 `[data-role="gallery-page"]` 出现。
+//
+// 首页断言的重点：**渲染的是场景 showcase**（4 个 `gallery-showcase`），不是全部组件的状态矩阵
+// （`gallery-demo` 为 0）——单件的状态矩阵在 `/components/<kebab>` 的详情页（见 `gallery-routes`）。
 //
 // 本 app **不装任何 `session` scope 行**（不装会话域，也不装测试夹具行）：能过靠的是机制层的 host 读口
 // 兜底（`SlotRendererInstaller` 的包装渲染器，见 `zephyr-ui/src/ui/slots.provide.ts`）。
@@ -29,13 +32,14 @@ async function mountGallery(
   document.body.innerHTML = '<div id="root"></div>';
   const container = document.getElementById("root");
   if (container === null) throw new Error("缺 #root 挂载点");
+  window.history.replaceState(null, "", "/");
   const app = await bootstrapApplication({ providers, timeoutMs: 60_000 });
   const unmount = app.get(UiRendererClient).mount(container);
   return { app, container, unmount };
 }
 
 describe("画廊清单真渲染（session-maybe scope 兜底）", () => {
-  test("装配后渲染 root 出陈列页：不抛 SlotAssemblyError", async () => {
+  test("装配后渲染 root 出首页 showcase：不抛 SlotAssemblyError", async () => {
     const { app, container, unmount } = await mountGallery(galleryClientProviders());
     try {
       // root 位置有登记（布局行的壳）：渲染的前提，不是断言的主体。
@@ -43,12 +47,18 @@ describe("画廊清单真渲染（session-maybe scope 兜底）", () => {
       // React 的 createRoot 异步提交：**等条件**而不是等时间。
       await vi.waitFor(
         () => {
-          expect(container.querySelector('[data-role="gallery-page"]')).toBeTruthy();
+          expect(
+            container.querySelector('[data-role="gallery-page"][data-page="home"]'),
+          ).toBeTruthy();
         },
         { timeout: 20_000, interval: 20 },
       );
-      // 陈列页真的渲染出来了（主题工具侧栏也在）。
+      // 首页是场景 showcase（4 个），不是全部组件的状态矩阵。
+      expect(container.querySelectorAll('[data-role="gallery-showcase"]').length).toBe(4);
+      expect(container.querySelectorAll('[data-role="gallery-demo"]').length).toBe(0);
+      // theming 侧边栏与外壳导航都在。
       expect(container.querySelector('[data-role="gallery-theming"]')).toBeTruthy();
+      expect(container.querySelector('[data-role="gallery-nav"]')).toBeTruthy();
     } finally {
       // 先收 React 树再卸行（行先卸会把 root entry 撤掉，仍挂着的树重渲染会抛）。
       unmount();

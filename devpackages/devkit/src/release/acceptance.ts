@@ -256,7 +256,7 @@ const unpack = async (tgz: string, into: string): Promise<string | undefined> =>
 /** rolldown 的 chunk 名形如 `contract-C0LrIwUj.mjs`：`-<8 位 hash>` 收尾。 */
 const hashedChunk = /-([A-Za-z0-9_-]{8})\.(?:mjs|d\.mts|cjs)$/;
 
-/** 判据 8：tarball 内容符合 `files`、不含 `__tests__`、dist 里没有旧 hash 残留。 */
+/** 判据 8：tarball 内容符合 `files`、不含非生产目录（`__tests__` / `__examples__`）、dist 里没有旧 hash 残留。 */
 const checkTarball = async (packed: Packed, report: Report): Promise<void> => {
   const files = await walk(packed.dir);
   const manifest = packed.manifest;
@@ -281,15 +281,17 @@ const checkTarball = async (packed: Packed, report: Report): Promise<void> => {
       report.lines.push(packed.name + ": tarball 缺 " + file);
     }
   }
-  const tests = files.filter((file) => file.split("/").includes("__tests__"));
-  if (tests.length > 0) {
+  const nonProduction = files.filter((file) =>
+    file.split("/").some((segment) => segment === "__tests__" || segment === "__examples__"),
+  );
+  if (nonProduction.length > 0) {
     report.status = "fail";
     report.lines.push(
       packed.name +
-        ": tarball 混入 __tests__ " +
-        tests.length +
+        ": tarball 混入非生产目录（__tests__ / __examples__）" +
+        nonProduction.length +
         " 个（首个 " +
-        String(tests[0]) +
+        String(nonProduction[0]) +
         "）",
     );
   }
@@ -346,7 +348,7 @@ const checkTarball = async (packed: Packed, report: Report): Promise<void> => {
       distCount +
       " 个，src " +
       files.filter((each) => each.startsWith("src/")).length +
-      " 个），无 __tests__，patch 首行合规",
+      " 个），无非生产目录（__tests__ / __examples__），patch 首行合规",
   );
 };
 
@@ -775,7 +777,7 @@ export async function run(args: readonly string[]): Promise<number> {
   write("工作目录 " + work);
   const tarballReport: Report = {
     id: "判据 8",
-    title: "tarball 内容符合 files，不含 __tests__，无旧 hash 残留",
+    title: "tarball 内容符合 files，不含非生产目录（__tests__ / __examples__），无旧 hash 残留",
     status: "pass",
     lines: [],
   };

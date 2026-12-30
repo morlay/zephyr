@@ -106,9 +106,12 @@ const SKIP_DIRS: ReadonlySet<string> = new Set(["node_modules", "dist", "lib", "
 /** 源码后缀。 */
 const SOURCE = /\.(?:ts|tsx|mts)$/u;
 
-/** 测试路径：用例造临时数据根是正当的，不算包内读部署值。 */
+/** 非生产路径（`__tests__` / `__examples__`）或用例文件：用例造临时数据根、示例造演示数据是正当的，不算包内读部署值。 */
 export function isDeployTestPath(path: string): boolean {
-  return path.split("/").includes("__tests__") || /\.spec\.[^./]+$/u.test(path);
+  return (
+    path.split("/").some((segment) => segment === "__tests__" || segment === "__examples__") ||
+    /\.spec\.[^./]+$/u.test(path)
+  );
 }
 
 /**

@@ -139,6 +139,7 @@ export function isContractOrEndpointFace(file: string): boolean {
 export const NON_FACE_DIRS: ReadonlySet<string> = new Set([
   "_internal",
   "__tests__",
+  "__examples__",
   "node_modules",
   "dist",
 ]);
@@ -162,10 +163,28 @@ export function isNonFaceFile(file: string): boolean {
 }
 
 /**
+ * **非生产目录**（与 `__tests__` 同档）：判据扫「生产文件」时一律跳过。
+ *
+ * `__examples__`（组件示例，给 gallery / 陈列用）与 `__tests__` 同一种性质：**不是生产代码**——
+ * 不发布（`files` 里排除了 `__examples__`）、不进 dist 入口、不参与面判据 / 值面 / 依赖声明的生产分区。
+ * 两个目录名收在这一处，判据统一问 {@link isNonProductionPath}，不各写一份正则。
+ */
+export const NON_PRODUCTION_DIRS: readonly string[] = ["__tests__", "__examples__"];
+
+/**
+ * 这个路径是不是落在**非生产目录**里（`__tests__/**` 或 `__examples__/**`）。
+ * @param file - 文件路径（Windows 分隔符也认）。
+ * @returns 是则为 true。
+ */
+export function isNonProductionPath(file: string): boolean {
+  return /(^|[\\/])(?:__tests__|__examples__)[\\/]/u.test(file);
+}
+
+/**
  * 是不是测试代码（`__tests__/**`）。
  *
  * 用途：deps 键的 remote 字面量扫描（测试里写说明符是正当的）与子入口面纪律的豁免
- * （`isSubentryDisciplineExempt`）。
+ * （`isSubentryDisciplineExempt`）。「非生产」那半边（含 `__examples__`）问 {@link isNonProductionPath}。
  */
 export function isTestPath(file: string): boolean {
   return /(^|[\\/])__tests__[\\/]/u.test(file);
@@ -615,7 +634,7 @@ export function isParentSpecifier(specifier: string): boolean {
  * @param file 文件路径（Windows 分隔符也认）。
  */
 export function isSubentryDisciplineExempt(file: string): boolean {
-  if (isTestPath(file)) return true;
+  if (isNonProductionPath(file)) return true;
   return /(^|[\\/])src[\\/]testing[\\/]/u.test(file);
 }
 
@@ -883,12 +902,12 @@ export interface UndeclaredUse {
 }
 
 /**
- * 这份文件是不是**测试文件**（`__tests__/**` 与 `src/testing/**`）：两者都只在开发期跑。
+ * 这份文件是不是**开发期文件**（`__tests__/**`、`__examples__/**` 与 `src/testing/**`）：只在开发期跑、不发布。
  * @param file - 文件路径（Windows 分隔符也认）。
- * @returns 是不是测试文件。
+ * @returns 是不是开发期文件（可用 `devDependencies`）。
  */
 export function isTestSource(file: string): boolean {
-  return isTestPath(file) || /(^|[\\/])src[\\/]testing[\\/]/u.test(file);
+  return isNonProductionPath(file) || /(^|[\\/])src[\\/]testing[\\/]/u.test(file);
 }
 
 /**

@@ -3,14 +3,22 @@
 // 判什么 / 不判什么：
 // - **判**：清单能装配、每一行的 `onInit` 都跑完（`rows` 全 `started`）、主题行真的被激活
 //   （`ThemeClient` 可读、8 张表随 `ui-theme/client` 求值、`setTheme` 经布局行的 `ThemePresenter`
-//   投影到 `body[data-ds-dark-theme]`）、能干净卸载；
-// - **不判**：渲染出什么（归 `packages/zephyr/zephyr-ui/src/gallery/__tests__/gallery-page.spec.dom.tsx`）。
+//   投影到 `body[data-ds-dark-theme]`）、路由行建起地址表并落到首页（`/` 停在 `/`、`main` 无全局面板、
+//   三页座位都在 `main` 里）、能干净卸载；
+// - **不判**：渲染出什么（归 `packages/zephyr/zephyr-ui/src/gallery/__tests__/gallery-page.spec.dom.tsx`
+//   与 `client-render` / `gallery-routes`）。
 //
 // **boot 两次**是「干净卸载」的判据形态：第一次没撤销干净，第二次装配就会撞名。
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { bootstrapApplication, Debugger as DebuggerToken, type App } from "@morlay/zephyr";
-import { ThemeClient } from "@morlay/zephyr-ui/contract";
-import { ConfigForms, SidebarRightTabs } from "@morlay/zephyr-ui/contract";
+import {
+  ConfigForms,
+  LayoutClient,
+  Router,
+  SidebarRightTabs,
+  SlotsClient as Slots,
+  ThemeClient,
+} from "@morlay/zephyr-ui/contract";
 import { galleryClientProviders } from "../client.provide.ts";
 
 /**
@@ -46,6 +54,18 @@ async function bootOnce(label: string): Promise<{
     () => app.get(SidebarRightTabs).entries(),
     "sidebarRightTabs 面在装配后必须可用",
   ).not.toThrow();
+  // 路由行建起了地址表：首页是 root（`path: ""`）、`main` 无全局面板（`selectPanel(null)`）。
+  const router = app.get(Router);
+  expect(router.match()?.route.path, "首页命中 root").toBe("");
+  expect(app.get(LayoutClient).panelInfo.getSnapshot().activePanelId).toBeNull();
+  // 三页座位都在 `main` 位置：首页 / 组件目录 / 组件详情各占一个键。
+  const mainKeys = app
+    .get(Slots)
+    .entries("main")
+    .map((entry) => entry.options.key);
+  expect(mainKeys).toEqual(
+    expect.arrayContaining(["conversation", "gallery-components", "gallery-component"]),
+  );
   const forms = app.get(ConfigForms);
   const formsClass = Object.getPrototypeOf(forms).constructor.name;
   // 主题行被激活：目录与快照可读，`setTheme` 经布局行的 ThemePresenter 投影到 DOM。

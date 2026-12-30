@@ -40,7 +40,7 @@ const faces: OxlintConfig = {
     {
       // 浏览器半（`ui` / `client` 面）：只许引 `./contract` / `./endpoint` / `./ui` 子面。
       files: ["**/src/ui/**", "**/src/client/**"],
-      excludeFiles: ["**/__tests__/**"],
+      excludeFiles: ["**/__tests__/**", "**/__examples__/**"],
       rules: {
         "no-restricted-imports": [
           "error",

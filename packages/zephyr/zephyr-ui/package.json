@@ -18,7 +18,8 @@
   "files": [
     "dist",
     "src",
-    "!**/__tests__"
+    "!**/__tests__",
+    "!**/__examples__"
   ],
   "type": "module",
   "exports": {
@@ -27,7 +28,7 @@
     "./ui": "./src/ui/index.ts",
     "./slots": "./src/ui/slots/index.ts",
     "./testing": "./src/testing/index.ts",
-    "./gallery": "./src/gallery/index.ts",
+    "./theme": "./src/theme/index.ts",
     "./brand-font.css": "./src/ui/global.css",
     "./package.json": "./package.json",
     "./client": "./src/index.ts"
@@ -54,9 +55,9 @@
         "types": "./dist/testing.d.mts",
         "default": "./dist/testing.mjs"
       },
-      "./gallery": {
-        "types": "./dist/gallery.d.mts",
-        "default": "./dist/gallery.mjs"
+      "./theme": {
+        "types": "./dist/theme.d.mts",
+        "default": "./dist/theme.mjs"
       },
       "./client": "./dist/client.mjs",
       "./brand-font.css": "./src/ui/global.css",
@@ -70,6 +71,7 @@
     "@morlay/zephyr": "workspace:^",
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
+    "@vanilla-extract/css": "catalog:",
     "history": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
