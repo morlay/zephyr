@@ -26,6 +26,7 @@ just --list       # 全部命令
 just test         # 全量测试
 just build        # 全量构建
 just custom dev   # 本地起应用（示例工作区）
+just gallery dev  # 组件陈列与主题预览
 just custom build # 打整装产物
 ```
 
@@ -37,7 +38,7 @@ just custom build # 打整装产物
 - **`packages/dsh-bundle/`**：bundle——把扩展反向翻译成 dsh 能装的插件声明。
 - **`packages/zephyr-desktop/`**：桌面——Electron 壳与桌面命令树。
 - **`packages/boot/`**：引导——TS 运行时 loader（`node --import` 注册 module hooks）。
-- **`apps/`**：装配——部署清单与部署值（`zephyr-custom` 从源码装，`dsh` 验发布线）。
+- **`apps/`**：装配——部署清单与部署值（`zephyr-custom` 从源码装，`ui-gallery` 是最小预览 app，`dsh` 验发布线）。
 - **`devpackages/`**：工具链——devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、dts-prepare。
 - **`vendor/deepseek-harness/`**：上游——按 `mise.toml` 版本锁定的只读源码副本。
 

@@ -89,6 +89,7 @@
     - [完整库设计：能力面与方言矩阵](../packages/zephyr/zephyr-rdb/.agents/designs/20261120-完整库设计.md)
     - [读写通道的作用域与失败面](../packages/zephyr/zephyr-rdb/.agents/designs/20261120-读写通道的作用域与失败面.md)
     - [行为与渲染分层](../packages/zephyr/zephyr-ui/.agents/designs/20261214-行为与渲染分层.md)
+      - [组件陈列与主题预览](../packages/zephyr/zephyr-ui/.agents/designs/20261230-组件陈列与主题预览.md)
     - [zephyr 的公开接口](../packages/zephyr/zephyr/.agents/designs/20261104-zephyr-dsl.md)
       - [事件的作用域派发](../packages/zephyr/zephyr/.agents/designs/20261221-事件的作用域派发.md)
       - [scoped 行的注入按行 ctx 绑定](../packages/zephyr/zephyr/.agents/designs/20261229-scoped行的注入按行ctx绑定.md)

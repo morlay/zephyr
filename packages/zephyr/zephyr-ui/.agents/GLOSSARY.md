@@ -60,7 +60,7 @@ _避免使用_：路由条目、route
 `Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件：`Button`、`IconButton`、`SeatButton`、`ListRowButton`、`ListRow`、`ListGroup`、`EmptyState`、`StateDot`、`Fieldset`、`ChoiceGroup`、`Input`、`MultilineField`、`Switch`、`SegmentedControl`、`Tag`、`Tooltip`、`Modal`、`Menu`（+ `MenuItemButton`）、`Tabs`（+ `TabsPanel`）、`Spinner`、`Toast`、`VisuallyHidden`；图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`），视觉直接吃上游 `ui-primitives` 的 CSS Modules（`StateDot` / `ChoiceGroup` 照上游 `QuestionComposer` 的那一套取值）、本包只写差异（`*.extra.module.css`）或自有模块，只引 `--dsw-*` token；不再转出上游组件。
+住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写（token 只用 `--dsw-*`）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
@@ -73,7 +73,9 @@ _避免使用_：路由条目、route
 
 **`./ui`**：机制面与生成物：`provideUi`、运行期注册口、位置类（`src/ui/slots/`）与字典类（`src/ui/locales/`）的生成物、各机制行与它的实现类。
 
-**`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与最小装配的 `provideAbsentScope()`。
+**`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与显式测试夹具 `provideAbsentScope()`（给 `session` 装空 adapter；生产装配不需要它——无会话 scope 的兜底在机制层的渲染器 host 读口，见 [ADR 无会话 scope 的兜底收在渲染器安装处](./adrs/20261230-无会话scope的兜底收在渲染器安装处.md)）。
+
+**`./gallery`**：组件陈列与主题预览的工具面（陈列页、座位、theming 面板与自动清单），给预览 app 用；词义见[组件陈列与主题预览](./designs/20261230-组件陈列与主题预览.md)。
 
 ### 装配形态
 
