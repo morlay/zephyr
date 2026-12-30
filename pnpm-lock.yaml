@@ -391,6 +391,25 @@ importers:
         specifier: 'catalog:'
         version: 8.8.5
 
+  apps/ui-gallery:
+    dependencies:
+      '@morlay/zephyr':
+        specifier: workspace:*
+        version: link:../../packages/zephyr/zephyr
+      '@morlay/zephyr-app':
+        specifier: workspace:^
+        version: link:../../packages/zephyr/zephyr-app
+      '@morlay/zephyr-ui':
+        specifier: workspace:^
+        version: link:../../packages/zephyr/zephyr-ui
+    devDependencies:
+      '@morlay/zephyr-cli':
+        specifier: workspace:^
+        version: link:../../packages/zephyr/zephyr-cli
+      '@morlay/zephyr-dev':
+        specifier: workspace:^
+        version: link:../../packages/zephyr/zephyr-dev
+
   apps/zephyr-custom:
     dependencies:
       '@deepseek-ai/cordis':

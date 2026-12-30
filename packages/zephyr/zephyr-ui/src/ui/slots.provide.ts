@@ -9,9 +9,15 @@ import { SlotLedger } from "@morlay/zephyr-ui/contract";
 import { SlotsClient as Slots } from "@morlay/zephyr-ui/contract";
 import type { SlotsRuntimeFace } from "./slot-registration.ts";
 import { SlotScopes } from "@morlay/zephyr-ui/contract";
+import type { ReactNode } from "react";
 import { SlotRegistry } from "@deepseek-ai/dsh-client-ui-renderer/client";
-import type { SlotScopeAdapter } from "@deepseek-ai/dsh-client-ui-slots/client";
-import { isObjectLike, propertyOf } from "@morlay/zephyr-ui/contract";
+import type {
+  SlotRenderer,
+  SlotRendererHost,
+  SlotScopeAdapter,
+} from "@deepseek-ai/dsh-client-ui-slots/client";
+import { isObjectLike, propertyOf, SESSION_SCOPE_NAME } from "@morlay/zephyr-ui/contract";
+import { ABSENT_SCOPE_ADAPTER } from "./absent-scope.ts";
 
 /** 作用域名（上游 `installScope` 的参数类型）。 */
 type SlotScopeName = Parameters<SlotRegistry["installScope"]>[0];
@@ -164,6 +170,50 @@ export class SlotScopesDefault extends SlotScopes implements OnInit {
 }
 
 /**
+ * 给上游渲染器补一层 **`session` / `session-maybe` 的 host 读口兜底**（无会话绑定 + 空 area）。
+ *
+ * 为什么不 fork 上游 `renderRoot`：它里面的 `RootOutlet` 是 `scoped-slots.tsx` 的私有件（未导出，
+ * 又依赖同文件一堆私有件）——自写等于 fork 上游 client 包（红线：不 fork 上游，改行为用适配行接管）。
+ *
+ * 解耦点在**我们装的这一份渲染器**：`renderRoot(host, ownerProps)` 的 `host` 是 `SlotRendererHost`，
+ * `ScopeProvider` 读 adapter 走 `host.scope('session-maybe')`。所以包一层 `SlotRenderer`，只在
+ * `renderRoot` 里把 `host.scope` 兜底：
+ * - 已装的 adapter 原样返回（真 `ui-session` 行、`SessionScopeContribution` 兜底行照旧生效）；
+ * - `host.scope(name) === undefined` 且 name 是 `session` / `session-maybe` 时返回稳定单例的
+ *   {@link ABSENT_SCOPE_ADAPTER}（**不写 `SlotScopes` 台账**：它不是「谁装过的 adapter」）；
+ * - 其它 scope 原样透传。
+ *
+ * host 用 **Proxy**（只拦 `scope` 这一个读口，其余 `Reflect.get` 转发）：`locale` 是 **live getter**
+ * （HMR 会换 locale face，`registry.ts` 的 `hostFace()` 注释写明），`{ ...host }` 那种展开会把它冻结成值。
+ *
+ * 真 adapter 装入 / 撤销时 `scopeRevision` 通知照旧 → `ScopeProvider` 重渲染重读 `host.scope`：
+ * 拿到真 adapter，或回兜底（不再抛 `SlotAssemblyError`）。
+ * @param renderer - 上游渲染器（`createSlotRenderer()`）。
+ * @returns 包好的渲染器。
+ */
+function withSessionScopeFallback(renderer: SlotRenderer): SlotRenderer {
+  return {
+    renderRoot(host: SlotRendererHost, ownerProps: object): ReactNode {
+      const guarded = new Proxy(host, {
+        get(target, property, receiver): unknown {
+          if (property === "scope") {
+            return (scope: Parameters<SlotRendererHost["scope"]>[0]) => {
+              const installed = target.scope(scope);
+              if (installed !== undefined) return installed;
+              return scope === SESSION_SCOPE_NAME || scope === "session-maybe"
+                ? ABSENT_SCOPE_ADAPTER
+                : undefined;
+            };
+          }
+          return Reflect.get(target, property, receiver);
+        },
+      });
+      return renderer.renderRoot(guarded, ownerProps);
+    },
+  };
+}
+
+/**
  * 装渲染器（一次，boot-once）。
  *
  * 为什么是独立一行而不是 `SlotsDefault.onInit` 里：上游 `ui-renderer` 行自己在 `apply` 里
@@ -175,8 +225,8 @@ export class SlotRendererInstaller implements OnInit {
   private readonly slots: SlotsRuntimeFace = inject(Slots);
 
   onInit(): void {
-    // 用上游 `SlotRenderer`：keyed 位置的 `entryKey`、`session`/`session-maybe` 的 scope kit、
-    // factory 渲染、locale 的 `t` 它都实现了；自写那份一直在补这些漏。
-    this.slots.install(createSlotRenderer());
+    // 用上游 `SlotRenderer`（keyed 的 `entryKey`、`session`/`session-maybe` 的 scope kit、factory 渲染、
+    // locale 的 `t` 都由它给），外面包一层无会话 scope 的 host 读口兜底（见 `withSessionScopeFallback`）。
+    this.slots.install(withSessionScopeFallback(createSlotRenderer()));
   }
 }

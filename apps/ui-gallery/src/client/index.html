@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- 浏览器对**相对 URL** 的解析基准 = 站点根：上游按相对地址拼的请求都以站点根解析。 -->
+    <base href="/" />
+    <title>Zephyr UI Gallery</title>
+    <!-- vite 8 的客户端脚本（`/@vite/client`）读这个注入的全局；它不走源码转换，`define` 替换不到，
+         所以在任何模块脚本之前先声明。 -->
+    <script>
+      globalThis.__DEFINES__ = {};
+    </script>
+  </head>
+  <body>
+    <!-- 容器与上游一致（`apps/web/index.html`）：挂载点换名字会让按 `#root` 写的样式失效。 -->
+    <div id="root"></div>
+    <!-- vite 的入口：root 相对路径（vite 的 root 就是这个目录）——HTML 里的 `src` 是 URL，不走 alias 解析。 -->
+    <script type="module" src="./app-boot.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,7 @@
 mod vendor 'vendor/justfile'
 # mod pg 'packages/zephyr/zephyr-rdb/tool/pg/justfile'
 mod custom 'apps/zephyr-custom/justfile'
+mod gallery 'apps/ui-gallery/justfile'
 mod dsh 'apps/dsh/justfile'
 
 default:
