@@ -2,9 +2,10 @@
 //
 // 两条判据在**编排**那一段，所以都不必跑真打包——跑真打包既慢又会被无关的打包失败掩盖掉判据本身。
 //
-// 判据错误那三条同时钉住「判据没被放宽」：`REQUIRED_PREBUNDLE` 里那三个包是**已知包**，谁把断言删掉或把
-// 某个名字挪走，这几条会立刻红。`shiki` 现在**枚举得到了**（下潜到 `@deepseek-ai/dsh-client*` 之后），所以第二条改成
-// 「只点名真正缺的那个」——把"shiki 不再缺失"也钉住，否则枚举范围一缩，这条会悄悄退回旧行为。
+// 判据错误那三条同时钉住「判据没被放宽」：`REQUIRED_PREBUNDLE` 仍是那三个**已知必现样本**（谁把名字挪走会红），
+// 但哪些样本对某个应用生效由 `requiredPrebundleOf` **按该应用的 client 入口与依赖清单推导**：
+// 依赖业务包的全量应用三个样本全中（原判据一字不变），不依赖业务包的最小应用只适用它真声明/能解析到的样本。
+// 「漏枚举必须红」有两道反证：样本适用却没进清单（`compile-partial`）、入口 import 的包枚举不到（tmp 工作区）。
 //
 // 可达性判据本身是纯函数（`reachableModulesOf`）：输入是「入口地址 + 地址 → 产物字节」，输出是「可达集合 + 缺口」。
 // 不碰磁盘、不碰 runtime——快照怎么攒、缺口怎么变成构建失败都在别处接线，于是这里能用手写产物钉住规则。
@@ -30,6 +31,7 @@ import {
   memberAddressesOf,
   reachableModulesOf,
   REQUIRED_PREBUNDLE,
+  requiredPrebundleOf,
   supplementTargetsOf,
 } from "@morlay/zephyr-dev/testing";
 
@@ -49,6 +51,49 @@ async function optionsOf(name: string): Promise<Parameters<typeof compile>[0]> {
   return { workspace, appName: "compile-fixture", outDir };
 }
 
+/**
+ * 铺一个**最小应用**的 tmp 工作区（对偶于全量应用）：只依赖 `@morlay/zephyr-app` 与 `@morlay/zephyr-ui`，
+ * 入口像 `apps/ui-gallery` 那样引 `@morlay/zephyr-app/ui` 与 `@morlay/zephyr-ui/brand-font.css`——
+ * 一个业务包都不依赖。`requiredPrebundleOf` 对它不该适用 `@morlay/dsh-conversation` / `shiki`。
+ * @returns 工作区根。
+ */
+async function minimalWorkspaceOf(): Promise<{ readonly workspace: string }> {
+  const root = await mkdtemp(join(tmpdir(), "zephyr-compile-minimal-"));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const workspace = join(root, "workspace");
+  const files: Record<string, string> = {
+    "package.json": JSON.stringify({
+      name: "fx-mini",
+      version: "0.1.0",
+      dependencies: { "@morlay/zephyr-app": "1.0.0", "@morlay/zephyr-ui": "1.0.0" },
+    }),
+    "src/client/app-boot.ts": [
+      'import "@morlay/zephyr-app/ui";',
+      'import "@morlay/zephyr-ui/brand-font.css";',
+      "export const boot = true;",
+      "",
+    ].join("\n"),
+    "node_modules/@morlay/zephyr-app/package.json": JSON.stringify({
+      name: "@morlay/zephyr-app",
+      version: "1.0.0",
+      exports: { "./ui": "./ui.js" },
+    }),
+    "node_modules/@morlay/zephyr-app/ui.js": "export const appUi = 1;\n",
+    "node_modules/@morlay/zephyr-ui/package.json": JSON.stringify({
+      name: "@morlay/zephyr-ui",
+      version: "1.0.0",
+      exports: { "./brand-font.css": "./global.css" },
+    }),
+    "node_modules/@morlay/zephyr-ui/global.css": ":root { --font: 1; }\n",
+  };
+  for (const [relative, content] of Object.entries(files)) {
+    const file = join(workspace, relative);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, content, "utf8");
+  }
+  return { workspace };
+}
+
 describe("compile（判据）", () => {
   test("空清单：点名报「清单为空」，并带上入口与产物落点", async () => {
     const options = await optionsOf("compile-empty");
@@ -63,26 +108,99 @@ describe("compile（判据）", () => {
   });
 
   // 枚举要按引用方逐个解析包根（rc.3 的上游包更多），3s 的默认上限不够（不是断言失败，是规模）。
-  test("缺 REQUIRED 已知包：逐个点名，并在构建前就失败", { timeout: 20_000 }, async () => {
-    const error = await compile(await optionsOf("compile-partial")).then(
-      () => undefined,
-      (rejected: unknown) => errorOf(rejected),
-    );
-    expect(error?.message).toContain("前端预编译清单缺已知包");
-    // 夹具只引了 `@morlay/zephyr-app/ui`：它自己（`@morlay/zephyr-app`）与下潜到的 `shiki` 都在清单里，
-    // 只有 `@morlay/dsh-conversation` 缺——**缺几个就点几个**（不是「几个」而是一句话说完）。
-    expect(error?.message).toContain("@morlay/dsh-conversation");
-    for (const name of REQUIRED_PREBUNDLE.filter((item) => item !== "@morlay/dsh-conversation")) {
-      expect(error?.message).not.toContain(name);
-    }
-  });
+  test(
+    "缺必现包：依赖清单里生效的已知样本没进清单 → 逐个点名，并在构建前就失败",
+    { timeout: 20_000 },
+    async () => {
+      const error = await compile(await optionsOf("compile-partial")).then(
+        () => undefined,
+        (rejected: unknown) => errorOf(rejected),
+      );
+      expect(error?.message).toContain("前端预编译清单缺必现包");
+      // 夹具：声明依赖 `@morlay/dsh-conversation`（样本适用）但入口没引它 → 缺它；
+      // 入口 import 的 `@morlay/zephyr-app` 在清单里 → 不点；`shiki` 对这份清单不适用（见下一个用例）→ 不点。
+      // **缺几个就点几个**（不是「几个」而是一句话说完）。
+      expect(error?.message).toContain("@morlay/dsh-conversation");
+      for (const name of REQUIRED_PREBUNDLE.filter((item) => item !== "@morlay/dsh-conversation")) {
+        expect(error?.message).not.toContain(name);
+      }
+    },
+  );
 
-  test("判据没放宽：REQUIRED 仍是那三个包（含只在别人 node_modules 里的 shiki）", () => {
+  test("判据没放宽：REQUIRED 仍是那三个已知样本（含只在别人 node_modules 里的 shiki）", () => {
     expect([...REQUIRED_PREBUNDLE]).toEqual([
       "@morlay/zephyr-app",
       "@morlay/dsh-conversation",
       "shiki",
     ]);
+  });
+
+  test("必现包按应用推导：入口静态 import + 适用样本（不依赖业务包的最小应用不适用那两件）", async () => {
+    // ① compile-partial：入口 import `@morlay/zephyr-app`（必现）+ 声明依赖 `@morlay/dsh-conversation`（样本适用）；
+    //    `shiki` 不适用（没有声明 `ui-primitives` 这类会把它带进来的依赖）。
+    const partial = await requiredPrebundleOf({
+      appManifest: join(FIXTURES, "compile-partial", "package.json"),
+      clientEntry: join(FIXTURES, "compile-partial", "src/client/app-boot.ts"),
+    });
+    expect(partial).toEqual(["@morlay/dsh-conversation", "@morlay/zephyr-app"]);
+
+    // ② 最小应用（对偶于全量应用）：只依赖 `@morlay/zephyr-app`，入口像 ui-gallery 那样引
+    //    `@morlay/zephyr-app/ui` 与 `@morlay/zephyr-ui/brand-font.css`（包名进必现集合，.css 子路径不另立包名）。
+    const minimal = await minimalWorkspaceOf();
+    const required = await requiredPrebundleOf({
+      appManifest: join(minimal.workspace, "package.json"),
+      clientEntry: join(minimal.workspace, "src/client/app-boot.ts"),
+    });
+    expect(required).toEqual(["@morlay/zephyr-app", "@morlay/zephyr-ui"]);
+    for (const name of REQUIRED_PREBUNDLE) {
+      if (name === "@morlay/zephyr-app") continue;
+      expect(required, `最小应用不该被样本 ${name} 误判`).not.toContain(name);
+    }
+  });
+
+  test("漏枚举必须红（入口反证）：入口静态 import 的包在清单里没有 → 构建前点名报错", async () => {
+    // 铺一个真实 tmp 工作区：入口 import 的 `ghost-fixture` 声明在依赖里、但盘上没有它（枚举必然漏掉）。
+    const root = await mkdtemp(join(tmpdir(), "zephyr-compile-ghost-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const workspace = join(root, "workspace");
+    const outDir = join(root, "out");
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({
+        name: "fx-ghost",
+        version: "0.1.0",
+        dependencies: { "@morlay/zephyr-app": "1.0.0", "ghost-fixture": "1.0.0" },
+      }),
+      "src/client/app-boot.ts": [
+        'import "@morlay/zephyr-app/client";',
+        'import "ghost-fixture";',
+        "export const boot = true;",
+        "",
+      ].join("\n"),
+      "src/client/index.html": [
+        "<!doctype html>",
+        '<html><body><script type="module" src="./app-boot.ts"></script></body></html>',
+        "",
+      ].join("\n"),
+      "node_modules/@morlay/zephyr-app/package.json": JSON.stringify({
+        name: "@morlay/zephyr-app",
+        version: "1.0.0",
+        exports: { "./client": "./client.js" },
+      }),
+      "node_modules/@morlay/zephyr-app/client.js": "export const appClient = 1;\n",
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const file = join(workspace, relative);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, content, "utf8");
+    }
+    const error = await compile({ workspace, appName: "fx-ghost", outDir }).then(
+      () => undefined,
+      (rejected: unknown) => errorOf(rejected),
+    );
+    expect(error?.message).toContain("前端预编译清单缺必现包");
+    // 点名的是幽灵包（枚举解析不到它 = 漏枚举）；已在清单里的 `@morlay/zephyr-app` 不点。
+    expect(error?.message).toContain("ghost-fixture");
+    expect(error?.message).not.toContain("@morlay/zephyr-app");
   });
 });
 
@@ -91,8 +209,8 @@ describe("compile（判据）", () => {
 // 会带整套开发期校验（体积大几倍）。这一条必须**真打包**才判得出产物字节里的值。
 describe("compile（生产形态）", () => {
   /**
-   * 铺一个满足 `REQUIRED_PREBUNDLE` 的最小工作区：三个已知包 + 一个「react 形状」的包
-   * （入口按 NODE_ENV 在两个构建之间 require 二选一）。
+   * 铺一个预编译能过的最小工作区：入口 import 的四个包（三个已知样本 + 一个「react 形状」的包，
+   * 后者按 NODE_ENV 在两个构建之间 require 二选一）都解析得到、都在清单里。
    * @returns `compile()` 的输入与产物目录。
    */
   async function productionWorkspaceOf(): Promise<{
