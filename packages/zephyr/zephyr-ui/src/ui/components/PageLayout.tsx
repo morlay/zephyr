@@ -1,0 +1,121 @@
+// 独立页面容器（`main` 里的一整页）：把上游一级页面（PluginManagerPage 的 workspace 形态）的骨架收在一处——
+// 占满 `main`、52px 页头与窗口 chrome 同行（macOS 交通灯 / `shell.leading` 控件在侧栏收起 / 抽屉时让位）、
+// 960px 居中内容列、状态态整屏居中。业务页面只给标题、说明、动作、正文（两栏工作区再给左列导航），
+// 不自己写页面骨架——设置 / 通知 / 对话管理三页共用这一份，视觉才统一。
+//
+// 两种形态（页头同一份）：
+// - 单列页（`nav` 没给）：页头固定在上方，下面一个滚动层承载内容列。
+// - 两栏工作区（`nav` 给了）：页头下面左列导航（自己滚）+ 右列内容（滚动层承载内容列）。
+// 状态态（`status` 给了）：整屏居中、不画页头与正文。
+
+import type { HTMLAttributes, ReactNode, Ref } from "react";
+import css from "./PageLayout.module.css";
+
+/** 独立页面容器的 props。 */
+export interface PageLayoutProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "children"> {
+  /** 根元素的 `data-role`（缺省 `page`；页面可以保留自己的身份位）。 */
+  "data-role"?: string | undefined;
+  /** 页头标题（`h1`）；状态态（`status`）时不画。 */
+  title?: ReactNode;
+  /** 标题节点的 ref（动作完成后把焦点收回标题用）。 */
+  titleRef?: Ref<HTMLHeadingElement> | undefined;
+  /** 说明文字（渲染在内容列顶部；可省）。 */
+  description?: ReactNode;
+  /** 页头右侧的动作区（可省）。 */
+  actions?: ReactNode;
+  /** 左列导航（两栏工作区的左列；给了就走工作区布局）。 */
+  nav?: ReactNode;
+  /** 整屏居中的状态态（加载 / 失败这类没有正文可看的；给了就不画页头与正文）。 */
+  status?: ReactNode;
+  /** 正文。 */
+  children?: ReactNode;
+}
+
+/** 是否画（`ReactNode` 里的空值：`null` / `undefined` 不画）。 */
+function present(node: ReactNode): boolean {
+  return node !== undefined && node !== null;
+}
+
+/**
+ * 独立页面容器：按上游一级页面布局摆页面根、页头、内容列与状态态。
+ * @param props - 标题、说明、动作、左列导航、状态态与正文（其余属性摊到根元素）。
+ * @returns 页面容器元素。
+ */
+export function PageLayout({
+  "data-role": dataRole,
+  title,
+  titleRef,
+  description,
+  actions,
+  nav,
+  status,
+  className,
+  children,
+  ...rest
+}: PageLayoutProps): ReactNode {
+  const rootRole = dataRole ?? "page";
+  // CSS Modules 的查表可能给 undefined：空类名不上 DOM。
+  const rootClass = [css.page, className]
+    .filter((name): name is string => typeof name === "string" && name !== "")
+    .join(" ");
+  if (present(status)) {
+    return (
+      <section {...rest} data-role={rootRole} data-layout="page" className={rootClass}>
+        <div className={css.status} data-role="page-status">
+          {status}
+        </div>
+      </section>
+    );
+  }
+  const bar = (
+    <header className={css.bar} data-role="page-heading" data-window-drag>
+      <div className={css.barInner}>
+        {present(title) ? (
+          <h1 ref={titleRef} tabIndex={-1} className={css.title} data-role="page-title">
+            {title}
+          </h1>
+        ) : null}
+        {present(actions) ? (
+          <div className={css.actions} data-role="page-actions">
+            {actions}
+          </div>
+        ) : null}
+      </div>
+    </header>
+  );
+  const content = (
+    <div className={css.content} data-role="page-content">
+      {present(description) ? (
+        <p className={css.description} data-role="page-description">
+          {description}
+        </p>
+      ) : null}
+      {children}
+    </div>
+  );
+  if (present(nav)) {
+    return (
+      <section {...rest} data-role={rootRole} data-layout="workspace" className={rootClass}>
+        {bar}
+        <div className={css.workspace}>
+          <div className={css.nav} data-role="page-nav">
+            {nav}
+          </div>
+          <div className={css.pane}>
+            <div className={css.scroll} data-role="page-scroll" data-scroll="page">
+              {content}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section {...rest} data-role={rootRole} data-layout="page" className={rootClass}>
+      {bar}
+      <div className={css.scroll} data-role="page-scroll" data-scroll="page">
+        {content}
+      </div>
+    </section>
+  );
+}

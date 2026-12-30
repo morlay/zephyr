@@ -627,7 +627,7 @@ describe("对话管理页：动作", () => {
 
   test("标题行给日常动作与数据整理：没有体检 / 修复 / 定位这类「没有前因」的运维动作", async () => {
     const bench = await renderPage({ archived: [] });
-    const heading = bench.container.querySelector('[class*="pageHeading"]');
+    const heading = bench.container.querySelector('[data-role="page-heading"]');
     if (heading === null) throw new Error("missing heading");
     expect(
       [...heading.querySelectorAll("[data-action]")].map((node) =>
@@ -988,12 +988,15 @@ describe("对话管理页：token 用量统计", () => {
 });
 
 describe("对话管理页：框架与状态态", () => {
-  test("标题行、过滤行、搜索行与列表在同一个滚动层里", async () => {
+  test("标题行固定在页头（滚动层外），过滤行、搜索行、列表与分页在滚动层里", async () => {
     const bench = await renderPage({ archived: [B.sessionId] });
+    const heading = bench.container.querySelector('[data-role="page-heading"]');
+    expect(heading?.querySelector("h1")?.textContent).toBe(zh.title);
+    expect(heading?.querySelector('[data-action="import"]')).not.toBeNull();
     const scroll = bench.container.querySelector('[data-scroll="page"]');
     expect(scroll).not.toBeNull();
-    expect(scroll!.querySelector("h1")?.textContent).toBe(zh.title);
-    expect(scroll!.querySelector('[data-action="import"]')).not.toBeNull();
+    expect(scroll!.contains(heading ?? null)).toBe(false);
+    expect(scroll!.querySelector("h1")).toBeNull();
     expect(scroll!.querySelector('[data-filter="search"]')).not.toBeNull();
     expect(scroll!.querySelector("[data-session-id]")).not.toBeNull();
     expect(scroll!.querySelector("[data-pagination]")).not.toBeNull();

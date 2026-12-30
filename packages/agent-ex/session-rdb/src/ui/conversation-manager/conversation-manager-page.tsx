@@ -15,6 +15,7 @@ import {
   IconSearchOutlineRegular,
   Input,
   Modal,
+  PageLayout,
   Row,
   Spinner,
   Stack,
@@ -76,25 +77,24 @@ function PageStatus({
   onRetry?: (() => void) | undefined;
 }): ReactNode {
   return (
-    <section className={frameCss.page} aria-label={t("title")}>
-      <div className={frameCss.listPane}>
-        <div className={frameCss.status} data-status={status}>
-          <div className={frameCss.statusBody}>
-            {spinner ? <Spinner label={text} /> : null}
-            {status === "failure" ? (
-              <Feedback
-                tone="failure"
-                source="rows"
-                text={text}
-                {...(onRetry === undefined ? {} : { retry: { label: t("retry"), onRetry } })}
-              />
-            ) : (
-              <p className={frameCss.statusText}>{text}</p>
-            )}
-          </div>
+    <PageLayout
+      aria-label={t("title")}
+      status={
+        <div className={frameCss.statusBody} data-status={status}>
+          {spinner ? <Spinner label={text} /> : null}
+          {status === "failure" ? (
+            <Feedback
+              tone="failure"
+              source="rows"
+              text={text}
+              {...(onRetry === undefined ? {} : { retry: { label: t("retry"), onRetry } })}
+            />
+          ) : (
+            <p className={frameCss.statusText}>{text}</p>
+          )}
         </div>
-      </div>
-    </section>
+      }
+    />
   );
 }
 
@@ -472,546 +472,542 @@ export function ConversationManagerPage({
   };
 
   return (
-    <section className={frameCss.page} data-view={view} aria-label={t("title")}>
-      <div className={frameCss.listPane}>
-        <div className={frameCss.pageScroll} data-scroll="page">
-          <div className={frameCss.pageContent}>
-            <div className={frameCss.pageHeading}>
-              <h1 ref={headingRef} tabIndex={-1}>
-                {t("title")}
-              </h1>
-              <div className={frameCss.headingActions}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-action="import"
-                  disabled={importStage !== null}
-                  aria-busy={importStage !== null}
-                  aria-label={importStage === null ? t("import") : t("importing")}
-                  onClick={pickFile}
-                >
-                  {importStage === null ? t("import") : t("importing")}
-                </Button>
-                {importStage === null ? null : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-action="import-cancel"
-                    aria-label={t("import.cancel")}
-                    onClick={cancelImport}
-                  >
-                    {t("import.cancel")}
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-action="export-filtered"
-                  disabled={rows.length === 0 || feedback.busy}
-                  aria-label={t("exportFiltered")}
-                  onClick={runExportFiltered}
-                >
-                  {t("exportFiltered")}
-                </Button>
-                {/* 数据整理：页面上唯一会**停掉运行中 agent** 的动作，所以先确认、再执行、可取消。 */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-action="organize"
-                  disabled={organizing || feedback.busy}
-                  aria-busy={organizing}
-                  aria-label={organizing ? organizeStageText(t, organizeStatus) : t("organize")}
-                  onClick={() => {
-                    setOrganizeConfirming(true);
-                  }}
-                >
-                  {organizing ? organizeStageText(t, organizeStatus) : t("organize")}
-                </Button>
-                {/* 压缩数据库：与整理并列的运维动作。只在服务端说「值得压缩」时可用，旁边显示可回收量。 */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-action="vacuum"
-                  disabled={!ops.compress.enabled || vacuuming || feedback.busy}
-                  aria-busy={vacuuming}
-                  aria-label={
-                    ops.compress.enabled
-                      ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
-                      : t("vacuum")
-                  }
-                  onClick={() => {
-                    setVacuumConfirming(true);
-                  }}
-                >
-                  {vacuuming
-                    ? organizeStageText(t, organizeStatus)
-                    : ops.compress.enabled
-                      ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
-                      : t("vacuum")}
-                </Button>
-                {vacuuming ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-action="vacuum-cancel"
-                    aria-label={t("vacuum.cancel")}
-                    onClick={() => {
-                      vacuumAbort.current?.abort();
-                    }}
-                  >
-                    {t("vacuum.cancel")}
-                  </Button>
-                ) : null}
-                {organizing ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    data-action="organize-cancel"
-                    aria-label={t("organize.cancel")}
-                    onClick={cancelOrganize}
-                  >
-                    {t("organize.cancel")}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".zip,application/zip"
-              multiple
-              hidden
-              onChange={(event) => {
-                const files = [...(event.currentTarget.files ?? [])];
-                event.currentTarget.value = "";
-                const file = files[0];
-                if (file === undefined) return;
-                // 多选 zip = 一次批量导入；单个文件走单条导入（阶段回调与提示不变）。
-                if (files.length > 1) {
-                  importFiles(files);
-                  return;
-                }
-                importFile(file);
+    <PageLayout
+      data-view={view}
+      aria-label={t("title")}
+      title={t("title")}
+      titleRef={headingRef}
+      actions={
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            data-action="import"
+            disabled={importStage !== null}
+            aria-busy={importStage !== null}
+            aria-label={importStage === null ? t("import") : t("importing")}
+            onClick={pickFile}
+          >
+            {importStage === null ? t("import") : t("importing")}
+          </Button>
+          {importStage === null ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              data-action="import-cancel"
+              aria-label={t("import.cancel")}
+              onClick={cancelImport}
+            >
+              {t("import.cancel")}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            data-action="export-filtered"
+            disabled={rows.length === 0 || feedback.busy}
+            aria-label={t("exportFiltered")}
+            onClick={runExportFiltered}
+          >
+            {t("exportFiltered")}
+          </Button>
+          {/* 数据整理：页面上唯一会**停掉运行中 agent** 的动作，所以先确认、再执行、可取消。 */}
+          <Button
+            variant="outline"
+            size="sm"
+            data-action="organize"
+            disabled={organizing || feedback.busy}
+            aria-busy={organizing}
+            aria-label={organizing ? organizeStageText(t, organizeStatus) : t("organize")}
+            onClick={() => {
+              setOrganizeConfirming(true);
+            }}
+          >
+            {organizing ? organizeStageText(t, organizeStatus) : t("organize")}
+          </Button>
+          {/* 压缩数据库：与整理并列的运维动作。只在服务端说「值得压缩」时可用，旁边显示可回收量。 */}
+          <Button
+            variant="outline"
+            size="sm"
+            data-action="vacuum"
+            disabled={!ops.compress.enabled || vacuuming || feedback.busy}
+            aria-busy={vacuuming}
+            aria-label={
+              ops.compress.enabled
+                ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
+                : t("vacuum")
+            }
+            onClick={() => {
+              setVacuumConfirming(true);
+            }}
+          >
+            {vacuuming
+              ? organizeStageText(t, organizeStatus)
+              : ops.compress.enabled
+                ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
+                : t("vacuum")}
+          </Button>
+          {vacuuming ? (
+            <Button
+              variant="outline"
+              size="sm"
+              data-action="vacuum-cancel"
+              aria-label={t("vacuum.cancel")}
+              onClick={() => {
+                vacuumAbort.current?.abort();
+              }}
+            >
+              {t("vacuum.cancel")}
+            </Button>
+          ) : null}
+          {organizing ? (
+            <Button
+              variant="outline"
+              size="sm"
+              data-action="organize-cancel"
+              aria-label={t("organize.cancel")}
+              onClick={cancelOrganize}
+            >
+              {t("organize.cancel")}
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".zip,application/zip"
+        multiple
+        hidden
+        onChange={(event) => {
+          const files = [...(event.currentTarget.files ?? [])];
+          event.currentTarget.value = "";
+          const file = files[0];
+          if (file === undefined) return;
+          // 多选 zip = 一次批量导入；单个文件走单条导入（阶段回调与提示不变）。
+          if (files.length > 1) {
+            importFiles(files);
+            return;
+          }
+          importFile(file);
+        }}
+      />
+      <div className={frameCss.filters}>
+        <div
+          className={frameCss.filterTabs}
+          role="group"
+          aria-label={t("filter.view")}
+          data-filter="view"
+        >
+          <FilterChip
+            active={view === "sessions"}
+            label={t("view.sessions")}
+            tab="sessions"
+            onSelect={() => {
+              setView("sessions");
+            }}
+          />
+          <FilterChip
+            active={view === "usage"}
+            label={t("view.usage")}
+            tab="usage"
+            onSelect={openUsage}
+          />
+        </div>
+      </div>
+      {view === "usage" ? null : (
+        <div className={frameCss.filters}>
+          <div
+            className={frameCss.filterTabs}
+            role="group"
+            aria-label={t("filter.subagents")}
+            data-filter="subagents"
+          >
+            <FilterChip
+              active={rowsQuery.showSubagents}
+              label={t("showSubagents")}
+              onSelect={rowsQuery.toggleSubagents}
+            />
+          </div>
+        </div>
+      )}
+      {view === "usage" ? null : (
+        <div className={frameCss.filters}>
+          <div
+            className={frameCss.filterTabs}
+            role="group"
+            aria-label={t("filter.time")}
+            data-filter="time"
+          >
+            <FilterChip
+              active={rowsQuery.timeFilter === "all"}
+              label={t("filter.time.all")}
+              tab="all"
+              onSelect={() => {
+                rowsQuery.setTimeFilter("all");
               }}
             />
-            <div className={frameCss.filters}>
-              <div
-                className={frameCss.filterTabs}
-                role="group"
-                aria-label={t("filter.view")}
-                data-filter="view"
-              >
-                <FilterChip
-                  active={view === "sessions"}
-                  label={t("view.sessions")}
-                  tab="sessions"
-                  onSelect={() => {
-                    setView("sessions");
-                  }}
-                />
-                <FilterChip
-                  active={view === "usage"}
-                  label={t("view.usage")}
-                  tab="usage"
-                  onSelect={openUsage}
-                />
-              </div>
-            </div>
-            {view === "usage" ? null : (
-              <div className={frameCss.filters}>
-                <div
-                  className={frameCss.filterTabs}
-                  role="group"
-                  aria-label={t("filter.subagents")}
-                  data-filter="subagents"
-                >
-                  <FilterChip
-                    active={rowsQuery.showSubagents}
-                    label={t("showSubagents")}
-                    onSelect={rowsQuery.toggleSubagents}
-                  />
-                </div>
-              </div>
-            )}
-            {view === "usage" ? null : (
-              <div className={frameCss.filters}>
-                <div
-                  className={frameCss.filterTabs}
-                  role="group"
-                  aria-label={t("filter.time")}
-                  data-filter="time"
-                >
-                  <FilterChip
-                    active={rowsQuery.timeFilter === "all"}
-                    label={t("filter.time.all")}
-                    tab="all"
-                    onSelect={() => {
-                      rowsQuery.setTimeFilter("all");
-                    }}
-                  />
-                  <FilterChip
-                    active={rowsQuery.timeFilter === "7d"}
-                    label={t("filter.time.7d")}
-                    tab="7d"
-                    onSelect={() => {
-                      rowsQuery.setTimeFilter("7d");
-                    }}
-                  />
-                  <FilterChip
-                    active={rowsQuery.timeFilter === "30d"}
-                    label={t("filter.time.30d")}
-                    tab="30d"
-                    onSelect={() => {
-                      rowsQuery.setTimeFilter("30d");
-                    }}
-                  />
-                </div>
-                <div
-                  className={frameCss.filterTabs}
-                  role="group"
-                  aria-label={t("filter.archived")}
-                  data-filter="archived"
-                >
-                  <FilterChip
-                    active={rowsQuery.archivedFilter === "all"}
-                    label={t("filter.archived.all")}
-                    tab="all"
-                    onSelect={() => {
-                      rowsQuery.setArchivedFilter("all");
-                    }}
-                  />
-                  <FilterChip
-                    active={rowsQuery.archivedFilter === "only"}
-                    label={t("filter.archived.only")}
-                    tab="only"
-                    onSelect={() => {
-                      rowsQuery.setArchivedFilter("only");
-                    }}
-                  />
-                  <FilterChip
-                    active={rowsQuery.archivedFilter === "unarchived"}
-                    label={t("filter.archived.unarchived")}
-                    tab="unarchived"
-                    onSelect={() => {
-                      rowsQuery.setArchivedFilter("unarchived");
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-            {ops.banner.visible && view !== "usage" ? (
-              // 只说「有历史会话还没建索引」这一件事，并给一条直达动作（不解释后续）。
-              <div className={frameCss.banner} data-role="migration-banner">
-                <Text size="sm">{t("banner.unmigrated", { sessions: ops.banner.sessions })}</Text>
+            <FilterChip
+              active={rowsQuery.timeFilter === "7d"}
+              label={t("filter.time.7d")}
+              tab="7d"
+              onSelect={() => {
+                rowsQuery.setTimeFilter("7d");
+              }}
+            />
+            <FilterChip
+              active={rowsQuery.timeFilter === "30d"}
+              label={t("filter.time.30d")}
+              tab="30d"
+              onSelect={() => {
+                rowsQuery.setTimeFilter("30d");
+              }}
+            />
+          </div>
+          <div
+            className={frameCss.filterTabs}
+            role="group"
+            aria-label={t("filter.archived")}
+            data-filter="archived"
+          >
+            <FilterChip
+              active={rowsQuery.archivedFilter === "all"}
+              label={t("filter.archived.all")}
+              tab="all"
+              onSelect={() => {
+                rowsQuery.setArchivedFilter("all");
+              }}
+            />
+            <FilterChip
+              active={rowsQuery.archivedFilter === "only"}
+              label={t("filter.archived.only")}
+              tab="only"
+              onSelect={() => {
+                rowsQuery.setArchivedFilter("only");
+              }}
+            />
+            <FilterChip
+              active={rowsQuery.archivedFilter === "unarchived"}
+              label={t("filter.archived.unarchived")}
+              tab="unarchived"
+              onSelect={() => {
+                rowsQuery.setArchivedFilter("unarchived");
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {ops.banner.visible && view !== "usage" ? (
+        // 只说「有历史会话还没建索引」这一件事，并给一条直达动作（不解释后续）。
+        <div className={frameCss.banner} data-role="migration-banner">
+          <Text size="sm">{t("banner.unmigrated", { sessions: ops.banner.sessions })}</Text>
+          <Button
+            variant="outline"
+            size="sm"
+            data-action="banner-organize"
+            disabled={organizing || feedback.busy}
+            onClick={() => {
+              setOrganizeConfirming(true);
+            }}
+          >
+            {t("banner.goOrganize")}
+          </Button>
+        </div>
+      ) : null}
+      {view === "usage" ? null : (
+        <div className={frameCss.searchField}>
+          <Input
+            data-filter="search"
+            type="search"
+            icon={<IconSearchOutlineRegular />}
+            value={rowsQuery.query}
+            placeholder={t("search")}
+            aria-label={t("search")}
+            onChange={(event) => {
+              rowsQuery.setQuery(event.currentTarget.value);
+            }}
+          />
+          {rowsQuery.query === "" ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              className={frameCss.searchClear}
+              aria-label={t("clearSearch")}
+              onClick={rowsQuery.clearQuery}
+            >
+              <IconCloseOutlineRegular />
+            </Button>
+          )}
+        </div>
+      )}
+      {view === "usage" ? (
+        <UsageView
+          report={usage}
+          loading={usageLoading}
+          error={usageError}
+          tab={usageTab}
+          onTab={setUsageTab}
+          range={usageRange}
+          onRange={requestUsage}
+          onRetry={() => {
+            requestUsage(usageRange);
+          }}
+          onlySubagents={usageOnlySubagents}
+          onOnlySubagents={setUsageOnlySubagents}
+          t={t}
+        />
+      ) : (
+        <div
+          className={frameCss.list}
+          data-list=""
+          data-search-stage={rowsQuery.searchStage}
+          aria-busy={rowsQuery.loading ? "true" : undefined}
+        >
+          {importStage === null ? null : (
+            <Feedback
+              tone="notice"
+              source="import"
+              busy
+              text={t(importStage === "reading" ? "import.reading" : "import.committing")}
+            />
+          )}
+          {feedback.notice === null ? null : (
+            <Feedback tone="notice" source="result" text={feedback.notice} />
+          )}
+          {feedback.failure === null ? null : (
+            <Feedback tone="failure" source="result" text={feedback.failure} />
+          )}
+          {rowsQuery.failure === null ? null : (
+            <Feedback
+              tone="failure"
+              source="reload"
+              text={rowsQuery.failure}
+              retry={{ label: t("retry"), onRetry: reloadRows }}
+            />
+          )}
+          <VisuallyHidden>
+            <span role="status" data-announce="rows">
+              {rowsQuery.announcement ?? ""}
+            </span>
+          </VisuallyHidden>
+          {rows.length === 0 ? (
+            <div
+              className={frameCss.listStatus}
+              data-status={rowsQuery.settledQuery === "" ? "empty" : "empty-search"}
+            >
+              <p className={frameCss.statusText}>
+                {rowsQuery.settledQuery === "" ? t("empty") : t("emptySearch")}
+              </p>
+              {rowsQuery.settledQuery === "" ? (
                 <Button
                   variant="outline"
                   size="sm"
-                  data-action="banner-organize"
-                  disabled={organizing || feedback.busy}
-                  onClick={() => {
-                    setOrganizeConfirming(true);
-                  }}
+                  disabled={importStage !== null}
+                  onClick={pickFile}
                 >
-                  {t("banner.goOrganize")}
+                  {t("import")}
                 </Button>
-              </div>
-            ) : null}
-            {view === "usage" ? null : (
-              <div className={frameCss.searchField}>
-                <Input
-                  data-filter="search"
-                  type="search"
-                  icon={<IconSearchOutlineRegular />}
-                  value={rowsQuery.query}
-                  placeholder={t("search")}
-                  aria-label={t("search")}
-                  onChange={(event) => {
-                    rowsQuery.setQuery(event.currentTarget.value);
-                  }}
+              ) : null}
+            </div>
+          ) : null}
+          {rows.length === 0 ? null : (
+            <Row
+              as="div"
+              gap={8}
+              justify="between"
+              fixed
+              data-bulk={selected.size === 0 ? "idle" : "active"}
+            >
+              <label className={frameCss.selectAll}>
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  aria-label={t("selectAll")}
+                  onChange={toggleSelectAll}
                 />
-                {rowsQuery.query === "" ? null : (
+                <Text size="sm" tone="tertiary">
+                  {t("selectAll")}
+                </Text>
+              </label>
+              {selected.size === 0 ? null : (
+                <Row gap={8} fixed>
+                  <Text size="sm" tone="tertiary">
+                    {t("bulk.selected", { count: selected.size })}
+                  </Text>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-action="bulk-archive"
+                    disabled={feedback.busy}
+                    onClick={() => {
+                      setBulkArchiving(true);
+                    }}
+                  >
+                    {t("bulk.archiveNamed", { count: selected.size })}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    data-action="bulk-remove"
+                    disabled={feedback.busy}
+                    onClick={() => {
+                      setBulkConfirming(true);
+                    }}
+                  >
+                    {t("bulk.removeNamed", { count: selected.size })}
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={frameCss.searchClear}
-                    aria-label={t("clearSearch")}
-                    onClick={rowsQuery.clearQuery}
+                    onClick={() => {
+                      setSelected(new Set<string>());
+                    }}
                   >
-                    <IconCloseOutlineRegular />
+                    {t("bulk.clear")}
                   </Button>
-                )}
-              </div>
-            )}
-            {view === "usage" ? (
-              <UsageView
-                report={usage}
-                loading={usageLoading}
-                error={usageError}
-                tab={usageTab}
-                onTab={setUsageTab}
-                range={usageRange}
-                onRange={requestUsage}
-                onRetry={() => {
-                  requestUsage(usageRange);
-                }}
-                onlySubagents={usageOnlySubagents}
-                onOnlySubagents={setUsageOnlySubagents}
-                t={t}
-              />
-            ) : (
-              <div
-                className={frameCss.list}
-                data-list=""
-                data-search-stage={rowsQuery.searchStage}
-                aria-busy={rowsQuery.loading ? "true" : undefined}
-              >
-                {importStage === null ? null : (
-                  <Feedback
-                    tone="notice"
-                    source="import"
-                    busy
-                    text={t(importStage === "reading" ? "import.reading" : "import.committing")}
+                </Row>
+              )}
+            </Row>
+          )}
+          {rows.length === 0 ? null : (
+            <Stack as="ul" gap={4} plain>
+              {rows.map((row) => (
+                <Row
+                  as="li"
+                  key={row.id}
+                  gap={16}
+                  justify="between"
+                  boxed
+                  pad="row"
+                  fixed
+                  data-session-id={row.id}
+                  data-archived={row.archived ? "true" : "false"}
+                  data-subagent={row.subagent ? "true" : "false"}
+                >
+                  <input
+                    type="checkbox"
+                    className={frameCss.rowSelect}
+                    data-select={row.id}
+                    checked={selected.has(row.id)}
+                    aria-label={t("selectNamed", { title: row.title })}
+                    onChange={() => {
+                      toggleSelect(row.id);
+                    }}
                   />
-                )}
-                {feedback.notice === null ? null : (
-                  <Feedback tone="notice" source="result" text={feedback.notice} />
-                )}
-                {feedback.failure === null ? null : (
-                  <Feedback tone="failure" source="result" text={feedback.failure} />
-                )}
-                {rowsQuery.failure === null ? null : (
-                  <Feedback
-                    tone="failure"
-                    source="reload"
-                    text={rowsQuery.failure}
-                    retry={{ label: t("retry"), onRetry: reloadRows }}
-                  />
-                )}
-                <VisuallyHidden>
-                  <span role="status" data-announce="rows">
-                    {rowsQuery.announcement ?? ""}
-                  </span>
-                </VisuallyHidden>
-                {rows.length === 0 ? (
-                  <div
-                    className={frameCss.listStatus}
-                    data-status={rowsQuery.settledQuery === "" ? "empty" : "empty-search"}
-                  >
-                    <p className={frameCss.statusText}>
-                      {rowsQuery.settledQuery === "" ? t("empty") : t("emptySearch")}
-                    </p>
-                    {rowsQuery.settledQuery === "" ? (
+                  <Stack gap={2} grow>
+                    <Row gap={8} grow>
+                      <Text size="md" truncate>
+                        {row.title}
+                      </Text>
+                      {row.archived ? <Tag tone="neutral">{t("archived")}</Tag> : null}
+                      {row.subagent ? <Tag tone="quiet">{t("subagent")}</Tag> : null}
+                    </Row>
+                    <Text size="sm" tone="tertiary">
+                      {[row.workspace, timeLabel(row.updatedAt, now, t)].join(" · ")}
+                    </Text>
+                  </Stack>
+                  <Row gap={8} fixed>
+                    {row.archived ? (
                       <Button
                         variant="outline"
                         size="sm"
-                        disabled={importStage !== null}
-                        onClick={pickFile}
+                        data-action="unarchive"
+                        disabled={feedback.busy}
+                        aria-label={t("unarchiveNamed", { title: row.title })}
+                        onClick={() => {
+                          runRowAction(unarchive(row.id));
+                        }}
                       >
-                        {t("import")}
+                        {t("unarchive")}
                       </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-                {rows.length === 0 ? null : (
-                  <Row
-                    as="div"
-                    gap={8}
-                    justify="between"
-                    fixed
-                    data-bulk={selected.size === 0 ? "idle" : "active"}
-                  >
-                    <label className={frameCss.selectAll}>
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        aria-label={t("selectAll")}
-                        onChange={toggleSelectAll}
-                      />
-                      <Text size="sm" tone="tertiary">
-                        {t("selectAll")}
-                      </Text>
-                    </label>
-                    {selected.size === 0 ? null : (
-                      <Row gap={8} fixed>
-                        <Text size="sm" tone="tertiary">
-                          {t("bulk.selected", { count: selected.size })}
-                        </Text>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-action="bulk-archive"
-                          disabled={feedback.busy}
-                          onClick={() => {
-                            setBulkArchiving(true);
-                          }}
-                        >
-                          {t("bulk.archiveNamed", { count: selected.size })}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          data-action="bulk-remove"
-                          disabled={feedback.busy}
-                          onClick={() => {
-                            setBulkConfirming(true);
-                          }}
-                        >
-                          {t("bulk.removeNamed", { count: selected.size })}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelected(new Set<string>());
-                          }}
-                        >
-                          {t("bulk.clear")}
-                        </Button>
-                      </Row>
-                    )}
-                  </Row>
-                )}
-                {rows.length === 0 ? null : (
-                  <Stack as="ul" gap={4} plain>
-                    {rows.map((row) => (
-                      <Row
-                        as="li"
-                        key={row.id}
-                        gap={16}
-                        justify="between"
-                        boxed
-                        pad="row"
-                        fixed
-                        data-session-id={row.id}
-                        data-archived={row.archived ? "true" : "false"}
-                        data-subagent={row.subagent ? "true" : "false"}
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-action="archive"
+                        disabled={feedback.busy}
+                        aria-label={t("archiveNamed", { title: row.title })}
+                        onClick={() => {
+                          runRowAction(archive(row.id));
+                        }}
                       >
-                        <input
-                          type="checkbox"
-                          className={frameCss.rowSelect}
-                          data-select={row.id}
-                          checked={selected.has(row.id)}
-                          aria-label={t("selectNamed", { title: row.title })}
-                          onChange={() => {
-                            toggleSelect(row.id);
-                          }}
-                        />
-                        <Stack gap={2} grow>
-                          <Row gap={8} grow>
-                            <Text size="md" truncate>
-                              {row.title}
-                            </Text>
-                            {row.archived ? <Tag tone="neutral">{t("archived")}</Tag> : null}
-                            {row.subagent ? <Tag tone="quiet">{t("subagent")}</Tag> : null}
-                          </Row>
-                          <Text size="sm" tone="tertiary">
-                            {[row.workspace, timeLabel(row.updatedAt, now, t)].join(" · ")}
-                          </Text>
-                        </Stack>
-                        <Row gap={8} fixed>
-                          {row.archived ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              data-action="unarchive"
-                              disabled={feedback.busy}
-                              aria-label={t("unarchiveNamed", { title: row.title })}
-                              onClick={() => {
-                                runRowAction(unarchive(row.id));
-                              }}
-                            >
-                              {t("unarchive")}
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              data-action="archive"
-                              disabled={feedback.busy}
-                              aria-label={t("archiveNamed", { title: row.title })}
-                              onClick={() => {
-                                runRowAction(archive(row.id));
-                              }}
-                            >
-                              {t("archive")}
-                            </Button>
-                          )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            data-action="export"
-                            disabled={feedback.busy}
-                            aria-label={t("exportNamed", { title: row.title })}
-                            onClick={() => {
-                              runRowAction(exportZip(row.id));
-                            }}
-                          >
-                            {t("export")}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            data-action="remove"
-                            disabled={feedback.busy}
-                            aria-disabled={row.archived ? undefined : "true"}
-                            aria-label={t("removeNamed", { title: row.title })}
-                            onClick={() => {
-                              // 未归档的会话不能删除：按钮可聚焦，点了给理由，不用无理由的原生 disabled。
-                              if (!row.archived) {
-                                feedback.reject(t("failure.notArchived"));
-                                return;
-                              }
-                              setConfirming(row);
-                            }}
-                          >
-                            {t("remove")}
-                          </Button>
-                        </Row>
-                      </Row>
-                    ))}
-                  </Stack>
-                )}
-                {rows.length === 0 ? null : (
-                  <Row
-                    as="nav"
-                    aria-label={t("page.nav")}
-                    data-pagination=""
-                    data-page-current={currentPage}
-                    data-page-total={pageCount}
-                    gap={8}
-                    justify="end"
-                    fixed
-                  >
+                        {t("archive")}
+                      </Button>
+                    )}
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      disabled={currentPage <= 1}
+                      data-action="export"
+                      disabled={feedback.busy}
+                      aria-label={t("exportNamed", { title: row.title })}
                       onClick={() => {
-                        rowsQuery.goToPage(currentPage - 1);
+                        runRowAction(exportZip(row.id));
                       }}
                     >
-                      {t("page.previous")}
+                      {t("export")}
                     </Button>
-                    <Text size="sm" tone="tertiary" tabular>
-                      {t("page.label", { page: currentPage, total: pageCount })}
-                    </Text>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      disabled={currentPage >= pageCount}
+                      data-action="remove"
+                      disabled={feedback.busy}
+                      aria-disabled={row.archived ? undefined : "true"}
+                      aria-label={t("removeNamed", { title: row.title })}
                       onClick={() => {
-                        rowsQuery.goToPage(currentPage + 1);
+                        // 未归档的会话不能删除：按钮可聚焦，点了给理由，不用无理由的原生 disabled。
+                        if (!row.archived) {
+                          feedback.reject(t("failure.notArchived"));
+                          return;
+                        }
+                        setConfirming(row);
                       }}
                     >
-                      {t("page.next")}
+                      {t("remove")}
                     </Button>
                   </Row>
-                )}
-              </div>
-            )}
-          </div>
+                </Row>
+              ))}
+            </Stack>
+          )}
+          {rows.length === 0 ? null : (
+            <Row
+              as="nav"
+              aria-label={t("page.nav")}
+              data-pagination=""
+              data-page-current={currentPage}
+              data-page-total={pageCount}
+              gap={8}
+              justify="end"
+              fixed
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={currentPage <= 1}
+                onClick={() => {
+                  rowsQuery.goToPage(currentPage - 1);
+                }}
+              >
+                {t("page.previous")}
+              </Button>
+              <Text size="sm" tone="tertiary" tabular>
+                {t("page.label", { page: currentPage, total: pageCount })}
+              </Text>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={currentPage >= pageCount}
+                onClick={() => {
+                  rowsQuery.goToPage(currentPage + 1);
+                }}
+              >
+                {t("page.next")}
+              </Button>
+            </Row>
+          )}
         </div>
-      </div>
+      )}
       <Modal
         open={confirming !== null}
         onClose={() => {
@@ -1193,6 +1189,6 @@ export function ConversationManagerPage({
           </>
         }
       />
-    </section>
+    </PageLayout>
   );
 }

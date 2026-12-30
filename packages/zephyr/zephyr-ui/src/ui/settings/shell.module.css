@@ -1,18 +1,8 @@
-/* 设置页（`/settings/{domain}`）的壳：左侧设置导航（分节入口项 + 插件分组）+ 右侧内容区。
-   对话框壳的遮罩、居中 panel 与关闭按钮那部分**没有**——设置是 `main` 的一页。 */
-
-.page {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-  background: var(--dsw-alias-bg-base);
-}
-
+/* 设置页右栏的内容槽：撑满内容列，让插件空态能垂直居中（内容列的内距、滚动与左列导航归 `PageLayout`）。 */
 .content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding: 16px 20px;
-  box-sizing: border-box;
 }

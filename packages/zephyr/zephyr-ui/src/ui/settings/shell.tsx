@@ -1,4 +1,5 @@
-// 设置页的壳（`/settings/{domain}`）：占 `main` 区域，左列是设置导航（分节入口项 + 插件分组），右侧内容区。
+// 设置页的壳（`/settings/{domain}`）：占 `main` 区域，按上游一级页面的两栏工作区布局（`PageLayout` 的
+// `nav` 形态：52px 页头与窗口 chrome 同行，下面左列是设置导航（分节入口项 + 插件分组）、右列是内容区）。
 //
 // 左列顶部是 `settings.section` 的条目（`general` / `models` …，由 `PluginsNav` 的 `entries` 渲染），下面接插件的
 // 「内置」组与追加分组。右侧按域分派：域命中某个分节条目 → `settings.section.view` 工厂；域以 `plugin:` 开头
@@ -17,6 +18,7 @@ import {
   type RouterMatch,
   type SlotsClient,
 } from "@morlay/zephyr-ui/contract";
+import { PageLayout } from "../components/PageLayout.tsx";
 import { SettingsSectionSlot } from "../slots/dsh-client-ui-settings.slots.ts";
 import {
   PLUGINS_DOMAIN_PREFIX,
@@ -108,11 +110,15 @@ export function SettingsShell({
   if (router === undefined || match === undefined) {
     return (
       <PluginsItemRenderContext.Provider value={renderPluginsItem}>
-        <div className={css.page} data-role="settings-page">
-          <div className={css.content} data-role="settings-page-error" role="alert">
-            {t("page.missing")}
-          </div>
-        </div>
+        <PageLayout
+          data-role="settings-page"
+          title={t("title")}
+          status={
+            <div data-role="settings-page-error" role="alert">
+              {t("page.missing")}
+            </div>
+          }
+        />
       </PluginsItemRenderContext.Provider>
     );
   }
@@ -138,21 +144,19 @@ export function SettingsShell({
     // 不可解析的域（未注册的分节）：**地址保留**，这里给错误态（不静默改地址）。
     return (
       <PluginsItemRenderContext.Provider value={renderPluginsItem}>
-        <div className={css.page} data-role="settings-page">
-          {nav}
+        <PageLayout data-role="settings-page" title={t("title")} nav={nav}>
           <div className={css.content} data-role="settings-content">
             <div data-role="settings-section-error" role="alert">
               {t("section.missing")}
             </div>
           </div>
-        </div>
+        </PageLayout>
       </PluginsItemRenderContext.Provider>
     );
   }
   return (
     <PluginsItemRenderContext.Provider value={renderPluginsItem}>
-      <div className={css.page} data-role="settings-page">
-        {nav}
+      <PageLayout data-role="settings-page" title={t("title")} nav={nav}>
         <div className={css.content} data-role="settings-content">
           {isSection ? (
             renderFactorySlot(SETTINGS_SECTION_VIEW_KEY, {
@@ -172,7 +176,7 @@ export function SettingsShell({
             />
           )}
         </div>
-      </div>
+      </PageLayout>
     </PluginsItemRenderContext.Provider>
   );
 }

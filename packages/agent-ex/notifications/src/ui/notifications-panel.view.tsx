@@ -7,6 +7,7 @@
 // 标为已读」（没答的题按跳过提交）；只读的提问只读看答案；审批条目待批时展开给「打开会话 / 拒绝 / 批准一次」，
 // 已决定 / 过期只读看结果（状态标签）。
 //
+// 页面骨架走 `@morlay/zephyr-ui` 的 `PageLayout`（上游一级页面布局：960px 居中列 + 页头让位窗口 chrome），
 // 视觉全在 `@morlay/zephyr-ui` 的组件与布局原语里：本文件只组合、不写样式。
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
@@ -19,6 +20,7 @@ import {
   ListGroup,
   ListRow,
   MultilineField,
+  PageLayout,
   Row,
   SegmentedControl,
   Stack,
@@ -76,7 +78,9 @@ export interface NotificationsPanelProps {
 }
 
 // 提问条目的状态 → 字典键（五态都在内）。
-const QUESTION_STATE_LABEL: Readonly<Record<QuestionNotificationItem["state"], NotificationsLocaleKey>> = {
+const QUESTION_STATE_LABEL: Readonly<
+  Record<QuestionNotificationItem["state"], NotificationsLocaleKey>
+> = {
   pending: "statePending",
   answered: "stateAnswered",
   skipped: "stateSkipped",
@@ -94,7 +98,9 @@ const QUESTION_STATE_TONE: Readonly<Record<QuestionNotificationItem["state"], Ta
 };
 
 // 审批条目的状态 → 字典键。
-const APPROVAL_STATE_LABEL: Readonly<Record<ApprovalNotificationItem["state"], NotificationsLocaleKey>> = {
+const APPROVAL_STATE_LABEL: Readonly<
+  Record<ApprovalNotificationItem["state"], NotificationsLocaleKey>
+> = {
   pending: "approvalPending",
   approved: "stateApproved",
   rejected: "stateRejected",
@@ -145,28 +151,23 @@ export function NotificationsPanelBody({
   };
 
   return (
-    <Stack fill data-role="notifications-panel">
-      <Stack scroll pad="page" gap={24}>
-        <Row gap={8} align="start" justify="between">
-          <Stack gap={2}>
-            <Text as="h1" size="lg" weight="medium">
-              {t("title")}
-            </Text>
-            <Text as="p" size="sm" tone="tertiary">
-              {t("panelDescription")}
-            </Text>
-          </Stack>
-          <Button
-            variant="outline"
-            icon={<IconRefreshOutlineRegular />}
-            onClick={() => {
-              void store.refresh();
-            }}
-          >
-            {t("refresh")}
-          </Button>
-        </Row>
-
+    <PageLayout
+      data-role="notifications-panel"
+      title={t("title")}
+      description={t("panelDescription")}
+      actions={
+        <Button
+          variant="outline"
+          icon={<IconRefreshOutlineRegular />}
+          onClick={() => {
+            void store.refresh();
+          }}
+        >
+          {t("refresh")}
+        </Button>
+      }
+    >
+      <Stack gap={24}>
         <Row gap={12} align="center" justify="between" wrap>
           <SegmentedControl<ListFilter>
             label={t("filterLabel")}
@@ -211,7 +212,7 @@ export function NotificationsPanelBody({
           ))
         )}
       </Stack>
-    </Stack>
+    </PageLayout>
   );
 }
 
@@ -438,9 +439,7 @@ function QuestionRow({
         <>
           <Tag tone={QUESTION_STATE_TONE[item.state]}>{t(QUESTION_STATE_LABEL[item.state])}</Tag>
           <Text size="sm" tone="tertiary" tabular>
-            <span data-role="notification-time">
-              {new Date(item.createdAt).toLocaleString()}
-            </span>
+            <span data-role="notification-time">{new Date(item.createdAt).toLocaleString()}</span>
           </Text>
         </>
       }
@@ -565,7 +564,13 @@ function QuestionCard({
         </Stack>
       }
     >
-      <QuestionFields question={question} value={value} t={t} disabled={disabled} onChange={onChange} />
+      <QuestionFields
+        question={question}
+        value={value}
+        t={t}
+        disabled={disabled}
+        onChange={onChange}
+      />
       {readOnly && !answered(value) ? (
         <Text size="sm" tone="tertiary">
           {t("notAnswered")}

@@ -230,16 +230,19 @@ describe("通知面板", () => {
     expect(screen.queryByRole("button", { name: "提交" })).toBeNull();
   });
 
-  test("面板根是占满那一层、标题与列表都在一个滚动容器里（长表单滚得动）", () => {
+  test("标题在固定页头里，列表在滚动的内容列里（长表单滚得动）", () => {
     const { store } = storeOf({ items: [itemOf("call-1")], loaded: true });
     render(<NotificationsPanelBody store={store} />);
     const panel = elementOf("[data-role='notifications-panel']");
-    // 占满那一层只包一层（那一层是滚动容器）：内容不透在占满那一层上，也不在根的外面。
-    expect(panel.children).toHaveLength(1);
-    const scroller = panel.firstElementChild;
+    // 根只包两层：固定页头（标题 / 刷新）与滚动层（内容列）；页头不在滚动层里。
+    expect(panel.children).toHaveLength(2);
+    const heading = panel.querySelector("[data-role='page-heading']");
+    if (heading === null) throw new Error("面板没有页头");
+    expect(heading.contains(screen.getByText("通知"))).toBe(true);
+    const scroller = panel.querySelector("[data-role='page-scroll']");
     if (scroller === null) throw new Error("面板没有滚动容器");
     expect(scroller.className.length).toBeGreaterThan(0);
-    expect(scroller.contains(screen.getByText("通知"))).toBe(true);
+    expect(scroller.contains(heading)).toBe(false);
     expect(scroller.contains(rowOf("call-1"))).toBe(true);
   });
 
@@ -248,7 +251,12 @@ describe("通知面板", () => {
       items: [
         itemOf("n-1", { workspaceId: "w-1", workspaceTitle: "工作区甲" }),
         { ...APPROVAL, workspaceId: "w-1", workspaceTitle: "工作区甲" },
-        itemOf("n-2", { workspaceId: "w-2", workspaceTitle: "工作区乙", read: true, state: "answered" }),
+        itemOf("n-2", {
+          workspaceId: "w-2",
+          workspaceTitle: "工作区乙",
+          read: true,
+          state: "answered",
+        }),
         itemOf("n-3", { read: true, state: "answered" }),
       ],
       loaded: true,
@@ -390,7 +398,9 @@ describe("通知面板", () => {
     fireEvent.click(screen.getByRole("radio", { name: "乙" }));
     fireEvent.click(screen.getByRole("button", { name: "提交" }));
     await waitFor(() => {
-      expect(calls).toContain('answer:call-3:[{"id":"q1","selected":["乙"]},{"id":"q2","selected":[]}]');
+      expect(calls).toContain(
+        'answer:call-3:[{"id":"q1","selected":["乙"]},{"id":"q2","selected":[]}]',
+      );
     });
   });
 
@@ -520,7 +530,13 @@ describe("通知面板", () => {
   test("已决定 / 过期的审批条目只读：状态标签给结果，不给动作按钮（也不可展开）", () => {
     const { store } = storeOf({
       items: [
-        { ...APPROVAL, id: "approval:done", state: "approved", decision: "allowed-once", read: true },
+        {
+          ...APPROVAL,
+          id: "approval:done",
+          state: "approved",
+          decision: "allowed-once",
+          read: true,
+        },
         { ...APPROVAL, id: "approval:no", state: "rejected", decision: "rejected", read: true },
         { ...APPROVAL, id: "approval:gone", state: "expired", read: true },
       ],
@@ -570,7 +586,12 @@ describe("通知面板", () => {
               question: "要发布吗？",
               options: [{ label: "先别发" }, { label: "发布 (推荐)" }],
             },
-            { id: "q2", question: "要跑哪些检查？", multiSelect: true, options: [{ label: "单测" }, { label: "lint" }] },
+            {
+              id: "q2",
+              question: "要跑哪些检查？",
+              multiSelect: true,
+              options: [{ label: "单测" }, { label: "lint" }],
+            },
             { id: "q3", question: "还有什么要说的？" },
           ],
           answers: [
@@ -597,16 +618,18 @@ describe("通知面板", () => {
     expect(chosen.getAttribute("aria-checked")).toBe("true");
     expect(chosen.getAttribute("data-selected")).toBe("true");
     expect(chosen.disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>("radio", { name: "发布" }).getAttribute("aria-checked")).toBe(
-      "false",
-    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("radio", { name: "发布" }).getAttribute("aria-checked"),
+    ).toBe("false");
     // 多选：勾选项高亮，自定义文本填在「输入你的答案」那一行（只读）。
     const checked = screen.getByRole<HTMLButtonElement>("checkbox", { name: "单测" });
     expect(checked.getAttribute("aria-checked")).toBe("true");
     expect(checked.disabled).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>("checkbox", { name: "lint" }).getAttribute("aria-checked")).toBe(
-      "false",
-    );
+    expect(
+      screen
+        .getByRole<HTMLButtonElement>("checkbox", { name: "lint" })
+        .getAttribute("aria-checked"),
+    ).toBe("false");
     expect(questionOf("q2").querySelector("textarea")?.value).toBe("再跑一遍");
     expect(questionOf("q2").querySelector<HTMLTextAreaElement>("textarea")?.disabled).toBe(true);
     // 没有提交 / 忽略 / 已读按钮，也没有旧的「我的回答」纯文本块。
@@ -625,7 +648,10 @@ describe("通知面板", () => {
             { id: "q1", question: "要发布吗？", options: [{ label: "先别发" }] },
             { id: "q2", question: "还有什么要说的？" },
           ],
-          answers: [{ id: "q1", selected: [] }, { id: "q2", selected: [] }],
+          answers: [
+            { id: "q1", selected: [] },
+            { id: "q2", selected: [] },
+          ],
         }),
       ],
       loaded: true,
@@ -635,9 +661,9 @@ describe("通知面板", () => {
     toggleRow("skipped-1");
     // 两道题都在（跳过的题不消失），选项全不选中、文本框为空。
     expect(questionOf("q1").querySelector("legend")?.textContent).toBe("要发布吗？");
-    expect(screen.getByRole<HTMLButtonElement>("radio", { name: "先别发" }).getAttribute("aria-checked")).toBe(
-      "false",
-    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("radio", { name: "先别发" }).getAttribute("aria-checked"),
+    ).toBe("false");
     expect(questionOf("q2").querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("");
     // 每题都标了「未作答」。
     expect(screen.getAllByText("未作答")).toHaveLength(2);
