@@ -10,6 +10,8 @@ import buttonExtraCss from "../components/Button.extra.module.css";
 import { Button } from "../components/Button.tsx";
 import { IconButton } from "../components/IconButton.tsx";
 import { ListRowButton } from "../components/ListRowButton.tsx";
+import { SeatButton } from "../components/SeatButton.tsx";
+import seatCss from "../components/SeatButton.module.css";
 import { MultilineField } from "../components/MultilineField.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 
@@ -40,6 +42,48 @@ describe("图标按钮", () => {
     );
 
     expect(anchor.current).toBe(screen.getByRole("button", { name: "重试" }));
+  });
+
+  // 禁用有两种落点（`@ui-sdk/core` 的 `buttonElementAttrs`）：普通 `disabled` 落原生属性；
+  // `focusableWhenDisabled` 只落 `aria-disabled`。IconButton.module.css 的禁用视觉两条都挂（与同包 Button 同口径）。
+  test("禁用两种落点：普通 disabled 是原生属性，focusableWhenDisabled 只落 aria-disabled", () => {
+    const { rerender } = render(
+      <IconButton disabled label="删除">
+        <span />
+      </IconButton>,
+    );
+    const plain = screen.getByRole<HTMLButtonElement>("button", { name: "删除" });
+    expect(plain.disabled).toBe(true);
+    expect(plain.getAttribute("aria-disabled")).toBeNull();
+    expect(plain.className).toContain(iconCss.iconButton);
+
+    rerender(
+      <IconButton disabled focusableWhenDisabled label="删除">
+        <span />
+      </IconButton>,
+    );
+    const held = screen.getByRole<HTMLButtonElement>("button", { name: "删除" });
+    expect(held.disabled).toBe(false);
+    expect(held.getAttribute("aria-disabled")).toBe("true");
+    expect(held.className).toContain(iconCss.iconButton);
+  });
+});
+
+describe("座位按钮", () => {
+  test("禁用两种落点：普通 disabled 落原生属性，focusableWhenDisabled 只落 aria-disabled（禁用视觉挂在同一个元素上）", () => {
+    const { rerender } = render(<SeatButton icon={<span />} label="编码模式" disabled />);
+    const plain = screen.getByRole<HTMLButtonElement>("button", { name: "编码模式" });
+    expect(plain.disabled).toBe(true);
+    expect(plain.getAttribute("aria-disabled")).toBeNull();
+    expect(plain.getAttribute("data-disabled")).toBe("");
+    expect(plain.className).toContain(seatCss.seat);
+
+    rerender(<SeatButton icon={<span />} label="编码模式" disabled focusableWhenDisabled />);
+    const held = screen.getByRole<HTMLButtonElement>("button", { name: "编码模式" });
+    expect(held.disabled).toBe(false);
+    expect(held.getAttribute("aria-disabled")).toBe("true");
+    expect(held.getAttribute("data-disabled")).toBe("");
+    expect(held.className).toContain(seatCss.seat);
   });
 });
 

@@ -1,0 +1,65 @@
+/* 滚动区：上游 `ui-primitives` 没有同名件，视觉自写 —— 8px 滚动条轨道照本包 `Slider` / `Progress` 的
+   轨道档（`999px` 配 `corner-shape: round`），滑块用主题的滚动条 token（`--dsw-alias-scrollbar-bg-l2` /
+   `--dsw-alias-scrollbar-hover-l2`，与 `Select` 的滚动条同值）。
+
+   几何归 ui-sdk：根与视口的 `overflow`、滚动条的 `position` / 偏移、滑块的长度与位移都是 ui-sdk 写的
+   内联样式 —— 本表只补它们没写的宽度、底色与圆角。 */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  max-height: 240px;
+}
+
+.viewport {
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  min-height: 0;
+  width: 100%;
+}
+
+.viewport:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scrollbar {
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 999px;
+  corner-shape: round;
+}
+
+.scrollbar[data-orientation="vertical"] {
+  width: 8px;
+}
+
+.scrollbar[data-orientation="horizontal"] {
+  height: 8px;
+}
+
+.thumb {
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-scrollbar-bg-l2);
+}
+
+.scrollbar:hover .thumb,
+.thumb[data-dragging] {
+  background: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.corner {
+  background: transparent;
+}

@@ -12,6 +12,9 @@
   position: absolute;
   inset: 20%;
   border-radius: 50%;
+  /* 圆点是「实质无上限半径」：主题的 corner-shape.css 会把 superellipse 铺到所有元素与伪元素上，
+     这里必须 opt out，否则 6px 圆点被拉成方圆形（上游 StateDot.module.css 同一对声明）。 */
+  corner-shape: round;
   background: currentColor;
 }
 

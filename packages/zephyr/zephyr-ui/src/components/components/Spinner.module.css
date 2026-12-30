@@ -1,18 +1,10 @@
-/* 加载指示：一圈细描边 + 一段主色弧，转起来。 */
+/* 加载指示：视觉（静态环 + 双半环呼吸 + 整体旋转、forced-colors 与 reduced-motion）全在上游
+   `ui-primitives` 的 `StateDot.module.css` 的 `ongoing` 档（`Spinner.tsx` deep import 那份）。
+   本文件只补那一档缺省的尺寸：上游 `StateDot.tsx` 的 `OngoingLoader` 按 24 单位比例用内联 style 算
+   两个变量（stroke = edge / 12、inset = edge / 16），本包不接 `size`，尺寸固定在缺省 14px。 */
 .spinner {
-  width: 28px;
-  height: 28px;
-  border: 2px solid var(--dsw-alias-border-l2);
-  border-top-color: var(--dsw-alias-label-primary);
-  border-radius: 50%;
-  animation: spin 900ms linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  width: 14px;
+  height: 14px;
+  --dsh-state-dot-stroke: calc(14px / 12);
+  --dsh-state-dot-inset: calc(14px / 16);
 }

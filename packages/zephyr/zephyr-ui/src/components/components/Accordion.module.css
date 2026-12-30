@@ -1,0 +1,101 @@
+/* 折叠面板组：上游 `ui-primitives` 没有同名件，视觉自写 —— 行头照上游 `DisclosureRow.module.css`
+   的折叠指示（chevron 悬停 / 展开换向）与本包 `RadioGroup.module.css` 的 40px 行（8 12 8 8 内距、
+   radius-md、hover 底），行间分隔用本包 `Separator` 的 0.5px `--dsw-alias-border-l2`，折叠体 13/20
+   三级字色。展开档挂 ui-sdk 的 `data-open`（行头、标题、折叠体都带），禁用档挂 `:disabled` 与
+   `aria-disabled` 两个落点（剩余一项不可收起时只落 aria-disabled）。
+
+   折叠体关闭时 ui-sdk 写 `hidden` 属性（UA 的 display:none 生效）—— 这里不给 `.panel` 设 display。 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.item:last-child {
+  border-block-end: 0;
+}
+
+.header {
+  margin: 0;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.trigger:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.trigger:disabled,
+.trigger[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  transition: transform 120ms ease;
+}
+
+.trigger[data-open] .chevron {
+  transform: rotate(180deg);
+}
+
+.panel {
+  min-width: 0;
+  padding: 0 12px 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger,
+  .chevron {
+    transition: none;
+  }
+}

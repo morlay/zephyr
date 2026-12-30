@@ -2,6 +2,10 @@
    行间分隔线由行自己画（顶边），同一张卡片里的第一行不画；底色 / 字色只引 `--dsw-*` token。
    未读与选中读 `data-unread` / `data-selected`（不读状态变量）。 */
 
+/* `data-expanded` 不画视觉（不适用）：上游 `DisclosureRow` 的展开指示是一枚会翻转的箭头图标，本件没有
+   箭头槽，展开与否由 `aria-expanded`（行头按钮）+ 展开区是否渲染表达；`data-expanded` 只作为业务定位与
+   测试的钩子留在 DOM 上（`ListRow.tsx`）。 */
+
 .row {
   display: flex;
   flex-direction: column;

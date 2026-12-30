@@ -128,6 +128,26 @@ describe("按钮渲染层", () => {
     expect(button.getAttribute("disabled")).not.toBeNull();
   });
 
+  test("两种禁用落点：普通 disabled 是原生属性，focusableWhenDisabled 只落 aria-disabled + data-disabled（extra 禁用类挂在同一元素上）", () => {
+    const { rerender } = render(<Button disabled>保存</Button>);
+    const plain = screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
+    expect(plain.disabled).toBe(true);
+    expect(plain.getAttribute("aria-disabled")).toBeNull();
+    expect(plain.getAttribute("data-disabled")).toBe("");
+
+    rerender(
+      <Button disabled focusableWhenDisabled>
+        保存
+      </Button>,
+    );
+    const held = screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
+    expect(held.disabled).toBe(false);
+    expect(held.getAttribute("aria-disabled")).toBe("true");
+    expect(held.getAttribute("data-disabled")).toBe("");
+    // 禁用视觉那条规则（`Button.extra.module.css` 的 `.label[aria-disabled='true']`）就挂在这个类所在的元素上。
+    expect(held.className).toContain(extraCss.label);
+  });
+
   test("props 变了（disabled / type）属性跟着变；ref 落到原生按钮上", () => {
     const anchor = createRef<HTMLButtonElement>();
     const { rerender } = render(<Button ref={anchor}>下一步</Button>);

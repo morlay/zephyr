@@ -1,0 +1,80 @@
+/* 本包对上游 Checkbox 的差异（行布局 / 字色 / 勾与横线的配色全在上游 `Checkbox.module.css`）。
+   ui-sdk 的勾选框是 `<button role="checkbox">` + 一个指示器 span（`data-slot="checkbox-indicator"`）：
+   没有可见的原生 `input`，所以上游按 `input:checked` / `input + .mark` / `input ~ .dash` / `:has(input:disabled)`
+   写的状态规则各换一个落点 —— 指示器上的 `data-checked` / `data-indeterminate`、根上的 `data-disabled`，
+   焦点也在根上。上游选择器 → ui-sdk 落点见 `style-map.ts`。 */
+
+/* 根是 button：复位 UA 的边框 / 内距 / 底色（布局与文字走上游 `.checkbox`）。 */
+.checkbox[data-slot] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+/* 方框：上游画在 `.checkbox input` 上（16px、0.5px 描边、radius-xs、layer-1 底）；
+   这里画在指示器上，勾叠在同一个格子里（`grid-area` 对齐）。 */
+.indicator[data-slot] {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-xs);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary-foreground);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+/* 勾：默认藏起来（上游 `.mark` 的 visibility: hidden），选中且不是不确定态时才画。 */
+.indicator[data-slot] > svg {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.indicator[data-slot][data-checked] > svg {
+  visibility: visible;
+}
+
+/* 选中 / 不确定态：描边与填充都换主色（上游 `input:checked` / `input:indeterminate` 那一对）。 */
+.indicator[data-slot][data-checked],
+.indicator[data-slot][data-indeterminate] {
+  border-color: var(--dsw-alias-button-primary-fill);
+  background: var(--dsw-alias-button-primary-fill);
+}
+
+/* 不确定态：8×2 的横线（上游 `.dash` 同尺寸，胶囊配 corner-shape: round）。 */
+.indicator[data-slot][data-indeterminate]::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 8px;
+  height: 2px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-label-primary-foreground);
+}
+
+/* 焦点：上游挂在原生 input 上；ui-sdk 的焦点在根 button 上，同一条环挂到根。 */
+.checkbox[data-slot]:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* 禁用：上游靠 `:has(input:disabled)`；ui-sdk 在根上落原生 disabled + aria-disabled + data-disabled。 */
+.checkbox[data-slot][data-disabled] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .indicator[data-slot] {
+    transition: none;
+  }
+}

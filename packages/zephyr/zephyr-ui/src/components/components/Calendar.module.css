@@ -1,0 +1,139 @@
+/* 日历：上游 `ui-primitives` 没有同名件，视觉自写 —— 卡片照本包 `Select.module.css` 的浮层卡片
+   （8 内距、radius-lg、`--dsw-alias-border-l2` 描边、layer-1 底），格子 32px（radius-sm、hover 底、
+   选中主色底 + 前景字色、今日主色字、外月三级字色、禁用 / 不可用 0.4），步进按钮照本包
+   `Pagination.module.css` 的 28×28 方按钮。状态全挂 ui-sdk 的属性（`data-selected` / `data-today` /
+   `data-outside` / `data-disabled` / `data-unavailable`），不自己判断日期。 */
+
+.root {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heading {
+  flex: 1;
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .step:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.step:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.step:disabled,
+.step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.weekdays th {
+  width: 32px;
+  padding: 0 0 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.day {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .day:hover:not([data-disabled]):not([data-unavailable]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.day:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+/* 今日：主色字 + 500（选中档在它后面，选中时以选中档为准）。 */
+.day[data-today] {
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 500;
+}
+
+.day[data-selected] {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .day[data-selected]:hover {
+    background: var(--dsw-alias-button-primary-fill);
+    color: var(--dsw-alias-label-primary-foreground);
+  }
+}
+
+.day[data-outside] {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.day[data-disabled],
+.day[data-unavailable] {
+  cursor: default;
+  opacity: 0.4;
+}

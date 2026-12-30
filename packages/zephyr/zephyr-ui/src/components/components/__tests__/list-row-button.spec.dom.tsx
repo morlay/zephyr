@@ -59,6 +59,8 @@ describe("列表行控件渲染层", () => {
     );
     const row = screen.getByRole<HTMLButtonElement>("button", { name: "子智能体乙" });
     expect(row.disabled).toBe(true);
+    expect(row.getAttribute("aria-disabled")).toBeNull();
+    expect(row.getAttribute("data-disabled")).toBe("");
     fireEvent.click(row);
     expect(calls).toBe(1);
 
@@ -76,6 +78,7 @@ describe("列表行控件渲染层", () => {
     );
     const held = screen.getByRole<HTMLButtonElement>("button", { name: "子智能体乙" });
     expect(held.getAttribute("aria-disabled")).toBe("true");
+    expect(held.getAttribute("data-disabled")).toBe("");
     expect(held.disabled).toBe(false);
     fireEvent.click(held);
     expect(calls).toBe(1);

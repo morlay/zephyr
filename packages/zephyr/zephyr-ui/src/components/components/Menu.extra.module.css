@@ -1,18 +1,28 @@
-/* 本包对上游 Menu 的差异（行与卡片的视觉全在上游 `Menu.module.css` / `MenuSurface.module.css`）： */
-/* ui-sdk 的层给浮层卡片铺了不透明底色；上游的卡片是半透明材质（`MenuSurface` 的 `.material` 画），
-   这层底色会把它垫实。 */
+/* 本包对上游 Menu 的差异（行与卡片的视觉全在上游 `Menu.module.css` / `MenuSurface.module.css`）。
+   上游选择器 → ui-sdk 落点见 `style-map.ts`（`Menu.module.css` 与 `MenuSurface.module.css` 两条）。
+
+   先记住两件不加载 `@ui-sdk/core/web.css` 之后的事实（原先两条「复位 ui-sdk 默认层」的规则因此删掉）：
+   - 浮层是 HTML popover：ui-sdk 运行期注入 `@layer ui-sdk` 的 popover reset（`inset: auto` / `padding: 0` /
+     `background: none` …），无层规则（上游 `.list` / `.surface`）永远压它，不需要本包再复位底色；
+   - 卡片底色与模糊由 `MenuSurface` 的 `.material` 画（`position: absolute; inset: 0; z-index: -1`），
+     `.list` 自己不铺底色。 */
+
+/* 卡片定位是 popover（top layer + ui-sdk 写内联 `left`/`top` 的最终坐标），上游 `.list` 是
+   `position: absolute` + `top: calc(100% + 4px)`（相对锚点外壳的绝对定位模型）——`position: absolute`
+   会把 popover 从 top layer 的 viewport 包含块换成最近的定位祖先，卡片就跑到错的地方。这里复位成 fixed；
+   `top`/`left` 被 ui-sdk 的内联样式压住，不动。 */
 .list[data-slot] {
-  background: transparent;
+  position: fixed;
 }
 
-/* 键盘高亮：上游靠真实焦点上的 `:focus-visible` 铺填充，SDK 用 `data-highlighted` 标当前行
-   （不一定有真实焦点）。ui-sdk 自己那层 `--ui-muted` 的填充会被上游 `.item` 的透明底盖掉，
-   所以这里按上游的档位补上。 */
-.row[data-highlighted] {
+/* 键盘高亮：上游靠真实焦点上的 `:focus-visible` 铺填充，ui-sdk 用 `data-highlighted` 标当前行
+   （虚拟高亮，不一定有真实焦点）。双写类名把特异性抬到 (0,3,0)，压上游的 `:focus-visible:not(:disabled)`
+   （同为 (0,3,0)，注入顺序不保证）。 */
+.row.row[data-highlighted] {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.dangerRow[data-highlighted] {
+.dangerRow.dangerRow[data-highlighted] {
   background: var(--dsw-alias-interactive-bg-hover-danger);
 }
 

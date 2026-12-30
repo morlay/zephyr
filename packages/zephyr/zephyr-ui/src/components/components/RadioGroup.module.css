@@ -1,0 +1,124 @@
+/* 单选组：没有上游同名件，视觉自写 —— 选项行照同包 `ChoiceGroup.module.css`（40px 起高、8 12 8 8 内距、
+   radius-md、hover 底、选中描边 l2、文字 14/24/500 与 13/20 描述），行首把序号方块换成本包的单选圆点
+   （16px 圈 + 8px 内点，胶囊配 corner-shape: round）。颜色只引 `--dsw-*` token。
+
+   题头 → 控件的间距归外层 `Fieldset` 的 gap（行内距归每一行自己），与 ChoiceGroup 同口径。 */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* 一行选项：40px 起高、浅底描边的卡片行（选中态那条描边落在同一格上，不跳）。 */
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 8px 12px 8px 8px;
+  border: 0.5px solid transparent;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .choice:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.choice:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+/* 选中：ui-sdk 落 `data-checked` + `aria-checked=true`（同 ChoiceGroup 的选中档）。 */
+.choice[data-checked] {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* 禁用：项自身禁用落原生 disabled，组禁用只落 aria-disabled + data-disabled —— 两种落点同一条视觉。 */
+.choice:disabled,
+.choice[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* 行首圆点：16px 圈，选中时描边换主色并在中心画 8px 内点。 */
+.indicator {
+  display: grid;
+  place-items: center;
+  flex: 0 0 16px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-bg-layer-1);
+  transition: border-color 120ms ease;
+}
+
+.indicator[data-checked] {
+  border-color: var(--dsw-alias-button-primary-fill);
+}
+
+.indicator[data-checked]::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-button-primary-fill);
+}
+
+.copy {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 14px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.description {
+  display: block;
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .choice,
+  .indicator {
+    transition: none;
+  }
+}

@@ -1,0 +1,94 @@
+/* 数字输入：上游 `ui-primitives` 没有同名片，视觉自写 —— 外壳与文字照上游 `Input.module.css` 的 `.wrap` /
+   `.input`（32px 高、0 8px 内距、0.5px `--dsw-alias-border-l4` 描边、radius-md、layer-1 底、14/22 主字色、
+   placeholder 三级字色）；步进按钮是 dsh 风格的小方按钮（20×20、radius-sm、hover 底、禁用 0.4）。 */
+
+.root {
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* 外壳：输入框 + 两个步进按钮（几何照上游 `.wrap` 的 32px 高 / 0.5px 描边 / radius-md / layer-1 底）。 */
+.group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 4px 0 8px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.group:focus-within {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.control {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.control::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* 步进按钮：20×20 方按钮；加一档把 chevron 转 180° 当上箭头。 */
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.flip {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+  .step:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.step:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+/* 禁用 / 到边界：到边界时 ui-sdk 只落 aria-disabled + data-at-bound（没有原生 disabled 可挡）。 */
+.step:disabled,
+.step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* 整个控件禁用：文字降一档、光标不可编辑（外壳描边与底色保持，与上游 Input 的只读 / 禁用同口径）。 */
+.root[data-disabled] .control {
+  color: var(--dsw-alias-label-tertiary);
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .control {
+    font-size: 16px;
+  }
+}

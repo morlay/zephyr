@@ -1,4 +1,4 @@
-/* 列表分组：外框照布局原语的卡片底座（边框 + 10px 圆角 + 底色），分组头是浅底小标题条
+/* 列表分组：外框照布局原语的卡片底座（边框 + `--dsw-radius-lg` 圆角 + 底色），分组头是浅底小标题条
    （Inbox 那一套：11px 字、浅底、一条分隔线），组内的行自己画分隔线。只引 `--dsw-*` token。
 
    `flex: none` 是必须的：这一块会被放进滚动区（`Stack scroll` 那个 flex 列）里，而按 CSS 规范
@@ -11,7 +11,10 @@
   min-width: 0;
   box-sizing: border-box;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
+  /* 圆角走 token，不写字面量：上游圆角一律是 `--dsw-radius-*`（`ui-theme/src/styles/base.css`），
+     字面量在 corner-shape 引擎上不随 `--dsw-corner-radius-scale` 放大。10px 不在 token 档上（6 / 9 / 12），
+     卡片底座取 `--dsw-radius-lg`（12px，上游卡片与菜单表面同一档）。 */
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-base);
   overflow: hidden;
 }

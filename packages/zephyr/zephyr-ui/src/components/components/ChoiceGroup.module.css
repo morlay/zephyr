@@ -50,8 +50,12 @@
   outline-offset: -2px;
 }
 
+/* 禁用：上游 `.option:disabled` 只给 `cursor: default`（`QuestionComposer.module.css:283-285`），
+   没有视觉档；这里补一档 `opacity: 0.4`（与同包 Button / SegmentedControl / MultilineField 的禁用档一致），
+   否则禁用与可点只差一个光标。 */
 .choice:disabled {
   cursor: default;
+  opacity: 0.4;
 }
 
 .choiceSelected {

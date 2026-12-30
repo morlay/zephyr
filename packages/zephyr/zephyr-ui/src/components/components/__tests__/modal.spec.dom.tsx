@@ -78,4 +78,13 @@ describe("模态框渲染层", () => {
     expect(within(dialog).getByText("正文")).toBeTruthy();
     expect(within(dialog).queryByRole("heading")).toBeNull();
   });
+
+  test("卡片与遮罩各进 top layer：内容元素带 data-slot=dialog-content，遮罩带 data-slot=dialog-backdrop", () => {
+    render(<Modal open onClose={() => {}} title="删除" closeLabel="关闭" />);
+    const dialog = screen.getByRole("dialog");
+    // extra 的 `.dialog[data-slot]` 与 `.noBlur[data-slot]` 都靠这两个 data-slot 命中。
+    expect(dialog.getAttribute("data-slot")).toBe("dialog-content");
+    expect(dialog.hasAttribute("popover")).toBe(true);
+    expect(document.querySelector("[data-slot='dialog-backdrop']")).toBeTruthy();
+  });
 });

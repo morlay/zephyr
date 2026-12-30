@@ -1,0 +1,58 @@
+/* 一次性口令：上游 `ui-primitives` 没有同名片，视觉自写 —— 格子照上游 `Input.module.css` 的 `.wrap`
+   （0.5px `--dsw-alias-border-l4` 描边、radius-md、layer-1 底），当前格描边换主色（与 Input 的聚焦档同值），
+   空格画一根光标（`data-fake-caret`：真光标被透明 input 藏掉了）。只引 `--dsw-*` token。 */
+
+.root {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 40px;
+  height: 44px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 已填：描边抬一档（l4 → l2）。 */
+.slot[data-filled] {
+  border-color: var(--dsw-alias-border-l2);
+}
+
+/* 当前格（打字会落进来的那一格）：描边换主色。 */
+.slot[data-active] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+/* 空格的假光标：一根竖线（真光标被透明 input 藏掉了）。 */
+.slot[data-fake-caret]::after {
+  content: "";
+  width: 1px;
+  height: 20px;
+  background: var(--dsw-alias-label-primary);
+}
+
+.slot[data-disabled] {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.root[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

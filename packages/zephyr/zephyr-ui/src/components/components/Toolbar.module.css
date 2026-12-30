@@ -1,0 +1,79 @@
+/* 工具栏：上游 `ui-primitives` 没有同名件，视觉自写 —— 按钮照上游 `Button.module.css` 的 `.sm` 档
+   （28px 高、`--dsw-radius-sm`、12/18、hover 底），分隔线照本包 `Separator` 的 0.5px
+   `--dsw-alias-border-l2`，外框照本包 `Input.module.css` 的容器档（0.5px 描边、`--dsw-radius-md`、
+   `--dsw-alias-bg-layer-1` 底）。禁用是 ui-sdk 落的 `aria-disabled` + `data-disabled`（不是原生 disabled）。 */
+
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.root[data-orientation="vertical"] {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.root[data-orientation="vertical"] .button {
+  justify-content: flex-start;
+}
+
+@media (hover: hover) {
+  .button:hover:not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.button[aria-disabled="true"],
+.button[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.button:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+/* 分隔线：横向工具栏里是竖线（ui-sdk 落 data-orientation=vertical），竖排时反过来。 */
+.separator {
+  flex: none;
+  box-sizing: border-box;
+  width: 1px;
+  align-self: stretch;
+  min-height: 16px;
+  margin-inline: 2px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.separator[data-orientation="horizontal"] {
+  width: auto;
+  height: 1px;
+  min-height: 0;
+  margin-inline: 0;
+  margin-block: 2px;
+}
