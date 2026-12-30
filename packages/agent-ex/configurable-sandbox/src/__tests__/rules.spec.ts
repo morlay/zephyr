@@ -9,6 +9,7 @@ import {
   isEmptyRules,
   isDenied,
   isDevicePath,
+  isDevSymlinkPath,
   isReadOnly,
   parseAccess,
   ruleSourceOf,
@@ -251,7 +252,26 @@ describe("compileRules", () => {
     expect(compiled.allowRoots).toContain("/dev/kvm");
     expect(compiled.allowRoots).toContain("/cache");
     expect(compiled.readOnlySubtrees.length).toBe(2);
+    expect(compiled.denySubtrees).toContain("/dev/fd");
     expect(compiled.denySubtrees.length).toBe(2);
+  });
+
+  test("进程作用域 /dev 符号链接不解链到宿主 /proc/<pid>/fd 或 /dev/pts", () => {
+    const compiled = compileRules(
+      ruleSourceOf(["rw /dev/stdin", "r- /dev/fd", "-- /dev/fd/0", "-- /dev/core"], {}),
+      WORKSPACE,
+    );
+    expect(compiled.allowRoots).toEqual(["/dev/stdin"]);
+    expect(compiled.readOnlySubtrees).toEqual(["/dev/fd"]);
+    expect(compiled.denySubtrees).toEqual(["/dev/fd/0", "/dev/core"]);
+    expect(compiled.allowDevices).toEqual([]);
+    expect(compiled.readOnlyDevices).toEqual([]);
+    expect(compiled.denyDevices).toEqual([]);
+    expect(isDevSymlinkPath("/dev/fd")).toBe(true);
+    expect(isDevSymlinkPath("/dev/fd/0")).toBe(true);
+    expect(isDevSymlinkPath("/dev/stdin")).toBe(true);
+    expect(isDevSymlinkPath("/dev/shm")).toBe(false);
+    expect(isDevSymlinkPath("/dev/kvm")).toBe(false);
   });
 
   test("相对规则绝对化后落在 /dev 下才算设备；withoutAllowRoots 连设备清单一并清掉", () => {

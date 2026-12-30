@@ -2,7 +2,15 @@
 //
 // 各平台能表达的不一样（见 `DIALECT_CAPABILITIES`），表达不了的由装配期告警说明，不在这里静默丢弃。
 import { realpath, stat } from "node:fs/promises";
-import { isEmptyRules, isUnder, type CompiledRules } from "./rules.ts";
+import {
+  blocksWrite,
+  isDenied,
+  isDevSymlinkPath,
+  isEmptyRules,
+  isReadOnly,
+  isUnder,
+  type CompiledRules,
+} from "./rules.ts";
 
 export type SandboxDialect = "seatbelt" | "bwrap" | "landlock" | "windows-acl";
 
@@ -36,8 +44,13 @@ export interface SkippedDialectEntry {
   /** 规则里的那一条（subtree 路径，或 pattern 源）。 */
   readonly entry: string;
 
-  /** `pattern`：glob 形式；`missing`：路径此刻不存在；`unsupported-type`：不是目录也不是普通文件。 */
-  readonly reason: "pattern" | "missing" | "unsupported-type";
+  /**
+   * - `pattern`：glob 形式；
+   * - `missing`：路径此刻不存在；
+   * - `unsupported-type`：既不是目录、普通文件也不是字符/块设备节点（或 `/dev/fd` 这类 bwrap 无法挂载的符号链接）；
+   * - `read-only-device`：bwrap 的 `--ro-bind-try` / `--remount-ro` 强制带 `MS_NODEV`，无法让设备节点只读可用。
+   */
+  readonly reason: "pattern" | "missing" | "unsupported-type" | "read-only-device";
 }
 
 /** `extendConfinedArgv` 的可选回调。 */
@@ -107,16 +120,29 @@ async function extendBwrap(
 ): Promise<string[]> {
   const separator = separatorIndex(argv);
   const additions: string[] = [];
-  // `--` 优先于 `r-` 与 `rw`：同一设备路径被拒绝时不再为它生成绑定——设备节点掩蔽不了
-  // （既挂不上 tmpfs 也绑不成 /dev/null），下面按今天的掩蔽分派交 onSkip 点名。
-  const deniedDevices = new Set(rules.denyDevices);
   for (const root of rules.allowRoots) {
-    if (deniedDevices.has(root)) continue;
+    // 命中优先级 `--` > `r-` > `rw`：被拒绝或只读覆盖的根（含父目录规则）不再生成可写绑定。
+    if (isDenied(rules, root) || isReadOnly(rules, root)) continue;
+    // `/dev/fd`、`/dev/stdin` 等在 bwrap `--dev /dev` 下是符号链接，不能作为挂载点。
+    if (isDevSymlinkPath(root)) {
+      options.onSkip?.({ entry: root, reason: "unsupported-type" });
+      continue;
+    }
     // `/dev` 下的设备用 `--dev-bind-try`（`--bind-try` 挂载的节点设备不可用）；其余路径照旧。
     additions.push(rules.allowDevices.includes(root) ? "--dev-bind-try" : "--bind-try", root, root);
   }
   for (const path of rules.readOnlySubtrees) {
-    if (deniedDevices.has(path)) continue;
+    if (isDenied(rules, path)) continue;
+    if (isDevSymlinkPath(path)) {
+      options.onSkip?.({ entry: path, reason: "unsupported-type" });
+      continue;
+    }
+    // bwrap 的 `--ro-bind-try`（以及 `--remount-ro`）强制带 `MS_NODEV`，Linux 会让设备节点的
+    // `O_RDONLY` 打开也报 `EACCES`，无法表达「只读可用」：跳过并点名，避免破坏原有读能力。
+    if (rules.readOnlyDevices.includes(path)) {
+      options.onSkip?.({ entry: path, reason: "read-only-device" });
+      continue;
+    }
     additions.push("--ro-bind-try", path, path);
   }
   // glob 形式在 bwrap 里表达不了（它只有挂载，没有模式匹配）：跳过并点名，不静默。
@@ -127,16 +153,23 @@ async function extendBwrap(
   const directories: string[] = [];
   const files: string[] = [];
   for (const path of rules.denySubtrees) {
+    if (isDevSymlinkPath(path)) {
+      options.onSkip?.({ entry: path, reason: "unsupported-type" });
+      continue;
+    }
     const canonical = await realpath(path).catch(() => undefined);
     const info = canonical === undefined ? undefined : await stat(canonical).catch(() => undefined);
     if (canonical === undefined || info === undefined) {
       options.onSkip?.({ entry: path, reason: "missing" });
       continue;
     }
-    // 只有目录与普通文件能掩蔽：FIFO / 套接字 / 设备节点既挂不上 tmpfs 也挂不上 `/dev/null`。
+    // 目录用只读 tmpfs 掩蔽；普通文件与字符/块设备节点用 `--ro-bind /dev/null` 掩蔽
+    // （`--ro-bind` 自带 `MS_NODEV`，读写打开均报 `EACCES`，可掩蔽默认 `--dev /dev` 节点与
+    // `rw` 设备目录下的子节点）；FIFO / 套接字等仍交 `onSkip`。
     if (info.isDirectory()) directories.push(canonical);
-    else if (info.isFile()) files.push(canonical);
-    else options.onSkip?.({ entry: path, reason: "unsupported-type" });
+    else if (info.isFile() || info.isCharacterDevice() || info.isBlockDevice()) {
+      files.push(canonical);
+    } else options.onSkip?.({ entry: path, reason: "unsupported-type" });
   }
 
   // 嵌套的 `--` 目录只保留最外层：内层 tmpfs 叠在已挂好的最外层之下，bwrap 建挂载会失败。
@@ -149,7 +182,7 @@ async function extendBwrap(
   )) {
     additions.push("--tmpfs", directory, "--remount-ro", directory);
   }
-  // 已被某个 `--` 目录罩住的文件不再单点挂载：同一路径先 tmpfs 再 ro-bind 会失败。
+  // 已被某个 `--` 目录罩住的文件 / 设备节点不再单点挂载：同一路径先 tmpfs 再 ro-bind 会失败。
   for (const path of files
     .filter((file) => !outermost.some((directory) => isUnder(file, directory)))
     .sort((left, right) => left.localeCompare(right))) {
@@ -161,7 +194,10 @@ async function extendBwrap(
 
 function extendLandlock(argv: readonly string[], rules: CompiledRules): string[] {
   const separator = separatorIndex(argv);
-  const additions = rules.allowRoots.flatMap((root) => ["--rw", root]);
+  // 命中优先级 `--` > `r-` > `rw`：被拒绝或只读覆盖的路径不再追加 `--rw`（Landlock 无法扣减）。
+  const additions = rules.allowRoots
+    .filter((root) => !blocksWrite(rules, root))
+    .flatMap((root) => ["--rw", root]);
   return [...argv.slice(0, separator), ...additions, ...argv.slice(separator)];
 }
 

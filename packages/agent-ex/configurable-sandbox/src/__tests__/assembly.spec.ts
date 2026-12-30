@@ -169,6 +169,31 @@ describe("装配面", () => {
     expect(hit[0]).toContain("does not exist");
   });
 
+  test("运行期跳过（bwrap 下的设备 r-）：点名告警 read-only-device 原因并去重", async () => {
+    const root = await workspaceRoot();
+    const toml = [
+      'access = ["r- /dev/kvm"]',
+      'runnerCommand = ["bwrap"]',
+      'runnerFailureSignatures = ["bwrap: "]',
+    ].join("\n");
+    const logger = new RecordingLogger();
+    const app = await boot([
+      ...policyOf(root),
+      { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
+      { provide: Logger, useValue: logger },
+      ...provide([SandboxDefault, FsSandbox])(without(SandboxDefault), without(FsSandbox)),
+      fakeSandboxFileOf(toml),
+      ...provideConfigurableSandbox(without(SandboxFileDefault)),
+    ]);
+
+    await confinedArgvOf(app, root);
+    await confinedArgvOf(app, root);
+    const hit = logger.warns.filter((line) => line.includes("/dev/kvm"));
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toContain("cannot apply");
+    expect(hit[0]).toContain("nodev");
+  });
+
   test("本包清单里每一行都能被 without 定位（装配面按需剔）", () => {
     for (const impl of [
       SandboxFileDefault,

@@ -185,7 +185,9 @@ export class ConfigurableSandboxProvider extends LocalSandboxProvider {
         ? "bwrap cannot express a path pattern"
         : skipped.reason === "missing"
           ? "the path does not exist right now"
-          : "it is neither a directory nor a regular file";
+          : skipped.reason === "read-only-device"
+            ? "bwrap cannot mount a device node read-only without nodev"
+            : "it is neither a directory, regular file, nor device node (or is a symlink mount target)";
     this.skipWarnFace.warn(
       `configurable-sandbox: the child-process sandbox cannot apply ${JSON.stringify(skipped.entry)} (${why}); ctx.fs still covers it`,
     );
