@@ -1,0 +1,154 @@
+/* 抽屉：上游 `ui-primitives` 没有同名件，视觉自写 —— 遮罩与卡片照上游 `Modal.module.css` 的 `.mask` /
+   `.dialog`（`--dsw-alias-bg-mask-1` 底 + `--dsw-mask-blur` 模糊、`--dsw-alias-bg-layer-2` 底、
+   `--dsw-radius-panel` 圆角、`--dsw-elevation-prominent` 阴影），标题 / 描述照它的 16/24/500 与 14/22。
+
+   位置与 translate 归 ui-sdk（卡片在它的全屏视口里，`data-side` 给物理边）—— 本表只写尺寸、材质与
+   只在开口边圆角的形状。 */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:hover:not([data-disabled]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.trigger[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.trigger:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.backdrop[data-slot] {
+  position: fixed;
+  inset: 0;
+  background: var(--dsw-alias-bg-mask-1);
+  backdrop-filter: var(--dsw-mask-blur);
+}
+
+.content[data-slot] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px 24px 20px;
+  border: 0;
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: var(--dsw-elevation-prominent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.content[data-slot]:focus {
+  outline: none;
+}
+
+/* 尺寸与圆角按边给：卡片占满那条边的长度，只有开口的那条边是圆角。 */
+.content[data-side="right"] {
+  width: min(360px, 100vw);
+  height: 100dvh;
+  border-top-left-radius: var(--dsw-radius-panel);
+  border-bottom-left-radius: var(--dsw-radius-panel);
+}
+
+.content[data-side="left"] {
+  width: min(360px, 100vw);
+  height: 100dvh;
+  border-top-right-radius: var(--dsw-radius-panel);
+  border-bottom-right-radius: var(--dsw-radius-panel);
+}
+
+.content[data-side="bottom"] {
+  width: 100vw;
+  max-height: min(420px, 100dvh);
+  border-top-left-radius: var(--dsw-radius-panel);
+  border-top-right-radius: var(--dsw-radius-panel);
+}
+
+.content[data-side="top"] {
+  width: 100vw;
+  max-height: min(420px, 100dvh);
+  border-bottom-left-radius: var(--dsw-radius-panel);
+  border-bottom-right-radius: var(--dsw-radius-panel);
+}
+
+.title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+}
+
+.description {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-block-start: 8px;
+  overflow-y: auto;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .close:hover:not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.close:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}

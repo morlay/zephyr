@@ -62,8 +62,35 @@ describe("分段控件渲染层", () => {
     );
     const denied = screen.getByRole<HTMLButtonElement>("radio", { name: "禁止" });
     expect(denied.disabled).toBe(true);
+    expect(denied.getAttribute("aria-disabled")).toBe("true");
+    expect(denied.hasAttribute("data-disabled")).toBe(true);
     fireEvent.click(denied);
     expect(calls).toBe(0);
+  });
+
+  test("选中段落 aria-checked + data-checked；组禁用时每段只落 aria-disabled + data-disabled（不落原生 disabled）", () => {
+    const { rerender } = render(
+      <SegmentedControl label="bash" value="unset" options={OPTIONS} onChange={() => {}} />,
+    );
+    const selected = screen.getByRole("radio", { name: "默认" });
+    expect(selected.getAttribute("aria-checked")).toBe("true");
+    expect(selected.hasAttribute("data-checked")).toBe(true);
+    expect(selected.getAttribute("aria-disabled")).toBeNull();
+
+    rerender(
+      <SegmentedControl
+        label="bash"
+        value="unset"
+        options={OPTIONS}
+        disabled
+        onChange={() => {}}
+      />,
+    );
+    const held = screen.getByRole<HTMLButtonElement>("radio", { name: "默认" });
+    // 组禁用不落原生 disabled —— extra 的 `.tab[data-slot][aria-disabled='true']` 就靠这两个属性命中。
+    expect(held.disabled).toBe(false);
+    expect(held.getAttribute("aria-disabled")).toBe("true");
+    expect(held.hasAttribute("data-disabled")).toBe(true);
   });
 
   test("方向键在选项间走：从选中段往右一段请求下一个可用值", () => {

@@ -24,13 +24,17 @@
 
 /* 触屏没有 hover：只在真能悬停的设备上给这一档（上游同一个媒体查询）。 */
 @media (hover: hover) {
-  .iconButton:hover:not(:disabled) {
+  .iconButton:hover:not(:disabled):not([aria-disabled="true"]) {
     background: var(--dsw-alias-interactive-bg-hover);
     color: var(--dsw-alias-label-secondary);
   }
 }
 
-.iconButton:disabled {
+/* 禁用有两种落点：普通 `disabled` 落原生 `disabled`（`buttonElementAttrs` 的 `disabled && !focusable`）；
+   `focusableWhenDisabled` 只落 `aria-disabled='true'`（不落原生）—— 同一对视觉挂到两个落点，
+   与同包 `Button` 同口径（见 `Button.extra.module.css` 的 `.label[aria-disabled]`）。 */
+.iconButton:disabled,
+.iconButton[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.4;
 }

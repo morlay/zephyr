@@ -1,0 +1,97 @@
+/* 分页：上游 `ui-primitives` 没有同名件，视觉自写 —— 页码与步进按钮照本包 `IconButton.module.css` 的
+   28×28 方按钮（radius-sm、hover 底、三级字色），当前页给主色底 + 前景字色（与上游 `Button.module.css`
+   的 primary 档同值）；省略号不可点，三级字色。禁用档挂 ui-sdk 的 `data-disabled` 与 `aria-disabled`
+   两个落点（整体禁用只落属性，步进到头时落 aria-disabled + data-disabled）。 */
+
+.root {
+  display: flex;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex: none;
+}
+
+.link,
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .link:hover:not(:disabled):not([aria-disabled="true"]),
+  .step:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.link:focus-visible,
+.step:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* 当前页：主色底 + 前景字色（上游 Button 的 primary 档同值）。 */
+.link[aria-current="page"],
+.link[data-current] {
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+@media (hover: hover) {
+  .link[aria-current="page"]:hover,
+  .link[data-current]:hover {
+    background: var(--dsw-alias-button-primary-fill);
+    color: var(--dsw-alias-label-primary-foreground);
+  }
+}
+
+.link:disabled,
+.link[aria-disabled="true"],
+.step:disabled,
+.step[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.step svg {
+  flex: none;
+}
+
+.ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  user-select: none;
+}

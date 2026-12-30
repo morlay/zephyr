@@ -46,11 +46,23 @@ export const IconCheckOutlineRegular = productIcon("check-outline", 16);
 /** ChevronDown：可展开座位的尾箭头（默认 14px）。 */
 export const IconChevronDownOutlineRegular = productIcon("chevron-down-outline", 14);
 
+/** ChevronLeft：分页的上一页、往左的步进（默认 14px）。 */
+export const IconChevronLeftOutlineRegular = productIcon("chevron-left-outline", 14);
+
+/** ChevronRight：分页的下一页、往右的步进（默认 14px）。 */
+export const IconChevronRightOutlineRegular = productIcon("chevron-right-outline", 14);
+
 /** Close：关闭 / 清空那一类动作。 */
 export const IconCloseOutlineRegular = productIcon("close-outline", 16);
 
 /** Edit：编辑动作。 */
 export const IconEditOutlineRegular = productIcon("edit-outline", 16);
+
+/** Eye：密码输入里「显示密码」那一态的切换按钮。 */
+export const IconEyeOutlineRegular = productIcon("eye-outline", 16);
+
+/** EyeOff：密码输入里「隐藏密码」那一态的切换按钮。 */
+export const IconEyeOffOutlineRegular = productIcon("eye-off-outline", 16);
 
 /** Refresh：重试 / 刷新动作。 */
 export const IconRefreshOutlineRegular = productIcon("refresh-outline", 16);
@@ -60,6 +72,9 @@ export const IconSearchOutlineRegular = productIcon("search-outline", 16);
 
 /** Settings：设置入口的齿轮（`medium` 档，与上游 `IconSettingsOutlineMedium` 同一个符号、默认 16px）。 */
 export const IconSettingsOutlineMedium = productIcon("settings-outline", 16, "medium");
+
+/** Upload：文件输入的拖放区与选择按钮（默认 16px）。 */
+export const IconUploadOutlineRegular = productIcon("upload-outline", 16);
 
 /** Warning：警告档的弹窗标题图标。 */
 export const IconWarningOutlineRegular = productIcon("warning-outline", 16);

@@ -1,0 +1,118 @@
+// 弹出卡片：点触发器打开一张浮层卡片（标题 / 描述 / 正文 / 关闭按钮）。
+// 开关、焦点进出、Escape、外部点击与「内容挂在 top layer」都由 `@ui-sdk/react/popover` 绑定，坐标归 ui-sdk；
+// `open` 由调用方持有。
+// 视觉自写（上游 `ui-primitives` 没有同名件）：卡片材质复用上游 `MenuSurface.module.css` 的 `.surface` /
+// `.material`（与 Menu / Select 同一做法），内距与文字档照上游 `Modal.module.css` 的头 / 描述
+// （12 16 内距、14/22/500 标题、13/20 三级字色描述）。定位归 ui-sdk：内容是 popover（top layer + 内联
+// left/top 的最终坐标），所以 `.content[data-slot]` 把上游 `.surface` 的 relative 复位成 fixed。
+
+import type { ReactNode } from "react";
+import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
+import {
+  Popover as UiPopover,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@ui-sdk/react/popover";
+import { classes } from "../classes.ts";
+import { IconCloseOutlineRegular } from "../icons/icons.tsx";
+import css from "./Popover.module.css";
+
+/** 卡片偏好靠哪一侧（缺省由 ui-sdk 按空位挑）。 */
+export type PopoverSide = "top" | "right" | "bottom" | "left";
+
+/** 卡片与锚点的对齐档。 */
+export type PopoverAlign = "start" | "center" | "end";
+
+export interface PopoverProps {
+  /** 是否打开；控件完全受控。 */
+  open: boolean;
+  /** 请求的开合状态（点触发器、Escape、外部点击都走这里）。 */
+  onOpenChange: (next: boolean) => void;
+  /** 触发按钮里的内容。 */
+  trigger: ReactNode;
+  /** 触发按钮的无障碍名；省略时用可见文案。 */
+  triggerLabel?: string | undefined;
+  /** 卡片标题（可省）。 */
+  title?: string | undefined;
+  /** 卡片描述（可省）。 */
+  description?: string | undefined;
+  /** 卡片正文（可省）。 */
+  children?: ReactNode;
+  /** 关闭按钮的无障碍名；不传就不画关闭按钮。 */
+  closeLabel?: string | undefined;
+  /** 卡片偏好靠哪一侧。 */
+  side?: PopoverSide | undefined;
+  /** 卡片与锚点的对齐档。 */
+  align?: PopoverAlign | undefined;
+  /** 是否拒绝打开。 */
+  disabled?: boolean;
+  /** 摆放用的额外类（落在触发按钮上）。 */
+  className?: string | undefined;
+}
+
+/**
+ * 画一张弹出卡片（触发按钮 + 浮层卡片）。
+ * @param props - 开合状态、回调、触发内容与卡片内容。
+ * @returns 触发按钮与（打开时的）浮层卡片。
+ */
+export function Popover({
+  open,
+  onOpenChange,
+  trigger,
+  triggerLabel,
+  title,
+  description,
+  children,
+  closeLabel,
+  side,
+  align,
+  disabled = false,
+  className,
+}: PopoverProps): ReactNode {
+  return (
+    <UiPopover
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+      }}
+    >
+      <PopoverTrigger
+        disabled={disabled}
+        data-role="popover-trigger"
+        className={classes(css.trigger, className)}
+        {...(triggerLabel === undefined ? {} : { "aria-label": triggerLabel })}
+      >
+        {trigger}
+      </PopoverTrigger>
+      <PopoverContent
+        data-role="popover-content"
+        className={classes(surfaceCss.surface, css.content)}
+        {...(side === undefined ? {} : { side })}
+        {...(align === undefined ? {} : { align })}
+      >
+        <div aria-hidden="true" className={surfaceCss.material} />
+        {title === undefined ? null : (
+          <PopoverTitle className={classes(css.title)}>{title}</PopoverTitle>
+        )}
+        {description === undefined ? null : (
+          <PopoverDescription className={classes(css.description)}>
+            {description}
+          </PopoverDescription>
+        )}
+        {children === undefined ? null : <div className={classes(css.body)}>{children}</div>}
+        {closeLabel === undefined ? null : (
+          <PopoverClose
+            aria-label={closeLabel}
+            data-role="popover-close"
+            className={classes(css.close)}
+          >
+            <IconCloseOutlineRegular size={14} />
+          </PopoverClose>
+        )}
+      </PopoverContent>
+    </UiPopover>
+  );
+}

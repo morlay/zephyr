@@ -1,0 +1,103 @@
+/* 文件输入：上游 `ui-primitives` 没有同名件，视觉自写 —— 拖放卡复用上游 `DropZone.module.css` 的
+   `.card` / `.label`（差异见 `FileInput.extra.module.css`）；文件列表与移除按钮是本包自写：
+   行照本包 `ListRow.module.css` 的 34px 行（0.5px `--dsw-alias-border-l2` 分隔、13/20 主字色名称、
+   12/18 三级字色大小），移除按钮照 `IconButton.module.css` 的 24×24 小方按钮。 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 拖放卡撑满这一列（几何全在上游 DropZone 的 .card 与 FileInput.extra）。 */
+.dropzone {
+  width: 100%;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 4px;
+  box-sizing: border-box;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.item:last-child {
+  border-block-end: 0;
+}
+
+.item:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.item[data-disabled] {
+  opacity: 0.4;
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .remove:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.remove:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.remove:disabled,
+.remove[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}

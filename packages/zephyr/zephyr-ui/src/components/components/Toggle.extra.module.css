@@ -1,0 +1,9 @@
+/* 本包对上游 Pill 的差异（胶囊几何 / 字色 / 底 / 禁用 / 焦点全在上游 `Pill.module.css`）。
+   上游用 `.active` 类表达按下档；ui-sdk 的 Toggle 落 `data-pressed`（+ `aria-pressed`），
+   所以按下档挂到那条属性上 —— 双写 `[data-slot]` 抬特异性，压过上游 `:hover:where(...)` 的 (0,2,0)，
+   按下态悬停时不会跳回普通底的 hover 色（不依赖两张表的注入顺序）。 */
+.pill[data-slot][data-pressed] {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-button-ghost-active-fill);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-button-ghost-active-border);
+}

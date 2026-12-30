@@ -1,0 +1,79 @@
+/* 滑块：上游 `ui-primitives` 没有同名件，视觉自写 —— 4px 轨道（999px 胶囊配 `corner-shape: round`、
+   `--dsw-alias-bg-layer-3` 底）、主色指示条（位置与宽度由 ui-sdk 的内联样式给）、16px 圆形滑块
+   （layer-1 底 + `border-l4` 描边 + `--dsw-shadow-lv1`）。
+
+   焦点落在 ui-sdk 那个隐藏的原生 range 上（`data-slot="slider-thumb-input"`），所以环用 `:has()` 挂到滑块上。 */
+
+.root {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.control {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 20px;
+}
+
+.track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-bg-layer-3);
+}
+
+.indicator {
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-button-primary-fill);
+}
+
+.thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-shadow-lv1);
+}
+
+.root:has([data-slot="slider-thumb-input"]:focus-visible) .thumb {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.root[data-disabled] .track {
+  opacity: 0.4;
+}
+
+.root[data-disabled] .thumb {
+  border-color: var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: none;
+}
+
+.root[data-disabled] .indicator {
+  background: var(--dsw-alias-border-l2);
+}
+
+.value {
+  flex: none;
+  min-width: 2.5em;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

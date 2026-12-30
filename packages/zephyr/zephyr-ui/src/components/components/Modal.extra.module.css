@@ -1,12 +1,12 @@
-/* 本包对上游 Modal 的差异（卡片内部视觉全在上游 `Modal.module.css`）： */
-/* 上游的遮罩与卡片是「固定容器 `.root` 里的两块」：`.root` 同时给了居中、视口边距与底色。
-   SDK 的遮罩与卡片各自进 top layer，没有 `.root`，所以这里只补它原来给的那几件：
-   遮罩不自己铺底色（底色在上游 `.mask::after`）、卡片自己居中且不出视口、字色 / 字号回到继承。 */
-.mask[data-slot] {
-  background: transparent;
-}
+/* 本包对上游 Modal 的差异（卡片内部视觉全在上游 `Modal.module.css`）。
+   上游选择器 → ui-sdk 落点见 `style-map.ts`（`Modal.module.css` 那条）。
 
-/* 调用方已经自己模糊了页面时把遮罩的模糊关掉。 */
+   上游的遮罩与卡片是「固定容器 `.root` 里的两块」：`.root` 同时给了居中、视口边距与底色；ui-sdk 的遮罩与
+   卡片各自进 top layer（popover），没有 `.root`。popover 的 UA 样式由 ui-sdk 运行期注入的
+   `@layer ui-sdk` popover reset 压掉（`inset: auto` / `margin: 0` / `background: none` …），
+   遮罩底色在上游 `.mask::after` —— 所以这里只补 `.root` 原本给的那两件（卡片居中与不出视口）。 */
+
+/* 调用方已经自己模糊了页面时把遮罩的模糊关掉（上游 `.mask` 的 `backdrop-filter: var(--dsw-mask-blur)`）。 */
 .noBlur[data-slot] {
   backdrop-filter: none;
 }
@@ -18,7 +18,4 @@
   height: fit-content;
   width: min(380px, calc(100vw - 48px));
   max-height: calc(100dvh - 48px);
-  color: var(--dsw-alias-label-primary);
-  font-size: inherit;
-  line-height: inherit;
 }

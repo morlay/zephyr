@@ -1,0 +1,114 @@
+/* 指令面板：上游 `ui-primitives` 没有同名片，视觉自写 —— 卡片与行照上游 `Menu.module.css` 的 `.list` /
+   `.item` / `.itemLabel` / `.shortcut`（4px 内距、radius-lg、34px 行高、6 8 内距、13/20、radius-md、hover 底、
+   11/16 快捷键档），搜索框照 `SearchField.module.css` 的底边分隔（0.5px `--dsw-alias-border-l2`）。 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+/* 搜索框：占满一行、底边一条分隔（照 SearchField 的底边档，高度与行同高）。 */
+.input {
+  flex: none;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: none;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.input::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  margin-top: 4px;
+  overflow-y: auto;
+  max-height: 280px;
+}
+
+/* 一行指令：照上游 `.item`（34px 起高、6 8 内距、radius-md、13/20）。 */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .item:hover:not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 键盘高亮：ui-sdk 用 `data-highlighted` 标当前行（虚拟高亮，焦点留在搜索框）。 */
+.item[data-highlighted] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* 正在跑的指令：ui-sdk 落 `data-pending` + `aria-busy`。 */
+.item[data-pending] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.item[aria-disabled="true"],
+.item[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 行尾的快捷键：照上游 `.shortcut .shortcutKeys`（11/16、三级字色）。 */
+.shortcut {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.empty {
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+}

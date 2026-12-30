@@ -1,0 +1,57 @@
+/* 评分：上游 `ui-primitives` 没有同名件，视觉自写 —— 每颗星 20px 的格子，星形用 `clip-path` 画
+   （主题精灵里没有 star 字形），未填充用 `--dsw-alias-border-l2`、填充与悬停预览用
+   `--dsw-alias-state-warn-primary`；禁用 0.4，焦点环挂在 ui-sdk 的 radio 上（它盖在星上、内联绝对定位）。 */
+
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.root [data-slot="rating-item"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* 星形：16px 的五角星（clip-path 画，无颜色字面量）。 */
+.root [data-slot="rating-item"]::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: var(--dsw-alias-border-l2);
+  clip-path: polygon(
+    50% 0%,
+    61% 35%,
+    98% 35%,
+    68% 57%,
+    79% 91%,
+    50% 70%,
+    21% 91%,
+    32% 57%,
+    2% 35%,
+    39% 35%
+  );
+}
+
+/* 填充与悬停预览（ui-sdk 的 data-filled / data-partial / data-highlighted）。 */
+.root [data-slot="rating-item"][data-filled]::before,
+.root [data-slot="rating-item"][data-partial]::before,
+.root [data-slot="rating-item"][data-highlighted]::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.root [data-slot="rating-item"][data-disabled]::before {
+  opacity: 0.4;
+}
+
+/* 焦点：ui-sdk 的 radio 是盖在星上的 button（内联绝对定位），环挂在它自己身上。 */
+.root [data-slot="rating-radio"]:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}

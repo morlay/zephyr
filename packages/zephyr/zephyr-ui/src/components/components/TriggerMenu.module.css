@@ -1,0 +1,108 @@
+/* 触发菜单：上游 `ui-primitives` 没有同名件，视觉自写 —— 输入框照上游 `Input.module.css` 的 `.wrap`
+   （0.5px `--dsw-alias-border-l4` 描边、`--dsw-radius-md`、`--dsw-alias-bg-layer-1` 底、14/22），浮层材质用
+   菜单的 `--dsw-menu-surface-fill` / `--dsw-menu-backdrop-filter`（与 Menu / Select 同一份），行照上游
+   `Menu.module.css` 的行档（34px 起高、6 8 内距、`--dsw-radius-md`、13/20）。
+
+   建议浮层由 ui-sdk 自己渲染（挂在光标上的 popover，进 body 的 top layer）—— 它不在本包的根节点里，
+   只能用 ui-sdk 的 `data-slot` 当钩子（属性选择器，不改写类名）；定位与 z-index 归 ui-sdk。 */
+
+.input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  resize: none;
+}
+
+.input:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.input[data-open] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.input::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* 读屏状态（计数 / 加载）：视觉隐藏，只给读屏。 */
+.status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+[data-slot="trigger-menu-content"] {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 200px;
+  max-height: 280px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-menu-surface-fill);
+  backdrop-filter: var(--dsw-menu-backdrop-filter);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+[data-slot="trigger-menu-item"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--dsw-radius-md);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+[data-slot="trigger-menu-item"][data-highlighted] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+[data-slot="trigger-menu-item"][data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-slot="trigger-menu-empty"] {
+  padding: 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+[data-slot="trigger-menu-group-label"] {
+  padding: 6px 8px 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+[data-slot="trigger-menu-separator"] {
+  height: 0.5px;
+  margin: 4px 0;
+  background: var(--dsw-alias-border-l2);
+}

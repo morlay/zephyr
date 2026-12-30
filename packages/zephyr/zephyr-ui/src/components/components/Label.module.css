@@ -1,0 +1,8 @@
+/* 标签：dsh 的 label 语义 —— 主字色 + 13px / 20px / 500（照上游 `ConfigField.module.css` 的 `.head label`）。
+   上游 `ui-primitives` 没有独立的同名 label 件（label 的字号档写在各表单表里），所以这里自写一份。 */
+.label {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}

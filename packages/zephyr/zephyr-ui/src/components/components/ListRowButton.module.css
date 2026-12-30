@@ -39,16 +39,25 @@
 }
 
 @media (hover: hover) {
-  .card:hover,
-  .panel:hover {
+  .card:hover:not(:disabled):not([aria-disabled="true"]),
+  .panel:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: var(--dsw-alias-interactive-bg-hover);
   }
 }
 
-/* 禁用的行仍可聚焦，只是不装作能按。 */
+/* 禁用：上游 `.rowBody` / `.panelRow` 没有禁用规则（只有 hover 与焦点环）。ui-sdk 的按钮有两种禁用落点：
+   普通 `disabled` 落**原生 `disabled`**（`buttonElementAttrs` 的 `disabled && !focusable`，只命中 `:disabled`）；
+   `focusableWhenDisabled` / pending 落 `aria-disabled='true'` + `data-disabled`（不落原生）。
+   两条落点同一对视觉（`cursor` + `opacity: 0.4`，与同包 `Button` 同口径）。 */
+.row:disabled,
 .row[aria-disabled="true"] {
-  cursor: default;
+  cursor: not-allowed;
+  opacity: 0.4;
 }
+
+/* 选中 / 当前态不在这件控件里：上游的选中底色挂在外层条目（`SidebarRoot` 的 `.panelEntryActive`、
+   `ActivitySection` 的 `.rowLine` 容器）上，行按钮只承担 hover 与内距。焦点环归主题 `focus.css`
+   （与 `IconButton.module.css` 同口径：主题统一了颜色与线宽，这里再写一条只会与上游那圈不一样）。 */
 
 .glyph {
   display: inline-flex;

@@ -29,6 +29,7 @@ describe("视图 tab 行渲染层", () => {
     // 禁用的 tab 仍可聚焦（tabs pattern）：落成 aria-disabled，不是原生 disabled。
     const denied = screen.getByRole<HTMLButtonElement>("tab", { name: "改动" });
     expect(denied.getAttribute("aria-disabled")).toBe("true");
+    expect(denied.hasAttribute("data-disabled")).toBe(true);
     expect(denied.disabled).toBe(false);
     const root = list.closest("[data-role='tabs']");
     expect(root).toBeTruthy();

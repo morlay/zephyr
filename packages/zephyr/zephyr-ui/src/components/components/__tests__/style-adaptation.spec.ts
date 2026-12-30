@@ -1,0 +1,494 @@
+// 「上游选择器 → ui-sdk 落点」的覆盖判据（node 环境，读样式源）。
+//
+// 上游那份 `*.module.css` 的状态选择器在这里现抽（`support/style-source.ts`），`style-map.ts` 只声明落点 ——
+// 名单不手抄，两侧互相校验：漏归类红、过期条目红、假落点红。
+// 另有专项判据钉住这一波补的视觉（corner-shape / Tabs 的胶囊选中条 / Button 与 SegmentedControl 的
+// 禁用与 hover 落点 / Tooltip 吃上游表 + transform 复位 / 不加载 ui-sdk 默认层 / 自写表只用 --dsw-*
+// token 且不写颜色字面量 / 浮层材质复用的 MenuSurface 类在上游表里存在）。
+
+import { access, readdir, readFile } from "node:fs/promises";
+import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import { NO_UPSTREAM_TABLE, STYLE_TABLES, type StyleTableAdaptation } from "../style-map.ts";
+import {
+  hasRule,
+  readOwn,
+  readSource,
+  ruleBodyOf,
+  selectorsMentioning,
+  selectorsOf,
+  stateSelectorsOf,
+} from "./support/style-source.ts";
+
+/** 本包组件目录（`../` 相对本文件）。 */
+const COMPONENTS = new URL("../", import.meta.url);
+
+/** 读本包组件目录下的一个文件（源文件 / 文档）。 */
+async function readComponentFile(name: string): Promise<string> {
+  return await readFile(new URL(name, COMPONENTS), "utf8");
+}
+
+/** 一张表被抽取出来的上游选择器（业务包大表按 `classes` 只抽我们搬的那几个类）。 */
+async function extractedOf(table: StyleTableAdaptation): Promise<readonly string[]> {
+  const css = await readSource(table.upstream);
+  return table.classes === undefined
+    ? stateSelectorsOf(css)
+    : selectorsMentioning(css, table.classes);
+}
+
+/** 上游表的名字（去掉路径）。 */
+function tableName(table: StyleTableAdaptation): string {
+  return table.upstream.slice(table.upstream.lastIndexOf("/") + 1);
+}
+
+describe("上游选择器 → ui-sdk 落点（覆盖判据）", () => {
+  for (const table of STYLE_TABLES) {
+    test(`${tableName(table)}：${table.consumers.join(" / ")} 的上游选择器逐个有落点（不漏、不过期）`, async () => {
+      const extracted = await extractedOf(table);
+      const declared = Object.keys(table.exceptions);
+      expect(extracted.length).toBeGreaterThan(0);
+      // 抽到但没声明落点：上游新增 / 改了状态选择器，这里要补一行。
+      expect(extracted.filter((selector) => !declared.includes(selector))).toEqual([]);
+      // 声明了但抽不到：上游改名 / 删了，这里的条目要跟着改。
+      expect(declared.filter((selector) => !extracted.includes(selector))).toEqual([]);
+    });
+
+    test(`${tableName(table)}：extra / own 的落点在本包表里真的有那条规则，na 写清了理由`, async () => {
+      const ownCss = table.own === null ? null : await readOwn(table.own);
+      for (const [upstream, landing] of Object.entries(table.exceptions)) {
+        if (landing.kind === "na") {
+          expect(landing.why.length, `${upstream} 的 na 要写清为什么`).toBeGreaterThan(0);
+          continue;
+        }
+        if (landing.kind === "same") continue;
+        expect(ownCss, `${upstream} 落到了不存在的本包表`).not.toBeNull();
+        expect(hasRule(ownCss ?? "", landing.selector), `${upstream} → ${landing.selector}`).toBe(
+          true,
+        );
+        expect(landing.why.length, `${upstream} → ${landing.selector} 要写清差异`).toBeGreaterThan(
+          0,
+        );
+      }
+    });
+  }
+
+  test("组件目录下每个 `<Name>.tsx` 都在这份映射里（建了表，或列进了无上游清单）", async () => {
+    const covered = new Set([
+      ...STYLE_TABLES.flatMap((table) => table.consumers),
+      ...Object.keys(NO_UPSTREAM_TABLE),
+    ]);
+    const names = (await readdir(COMPONENTS, { withFileTypes: true }))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".tsx"))
+      .map((entry) => entry.name.replace(/\.tsx$/u, ""))
+      .filter((name) => name !== "index");
+    expect(names.length).toBeGreaterThan(20);
+    expect(names.filter((name) => !covered.has(name))).toEqual([]);
+    // 无上游清单里不许留已经建了表的条目（上游哪天收编了同名件会在这里露出来）。
+    const consumers = new Set(STYLE_TABLES.flatMap((table) => table.consumers));
+    expect(Object.keys(NO_UPSTREAM_TABLE).filter((name) => consumers.has(name))).toEqual([]);
+  });
+
+  test("整份照用上游表的件没有多余差异表（没加载 ui-sdk 默认层就不会有那些复位）", async () => {
+    for (const table of STYLE_TABLES) {
+      if (table.own !== null) continue;
+      if (table.classes !== undefined) continue;
+      const name = tableName(table).replace(".module.css", "");
+      const extraFile = `${name}.extra.module.css`;
+      await expect(access(new URL(extraFile, COMPONENTS))).rejects.toThrow();
+    }
+  });
+});
+
+/** 本包 `src/components` 下的全部文本文件（判据扫描用）。 */
+async function componentFiles(dir: URL): Promise<readonly URL[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const out: URL[] = [];
+  for (const entry of entries) {
+    const child = new URL(`${entry.name}${entry.isDirectory() ? "/" : ""}`, dir);
+    if (entry.isDirectory()) out.push(...(await componentFiles(child)));
+    else if (/\.(?:ts|tsx|css)$/u.test(entry.name)) out.push(child);
+  }
+  return out;
+}
+
+describe("这一波补的视觉（专项判据）", () => {
+  test("组件引用的每个 CSS 类都在它的样式表里（拼错类名 = 视觉静默丢失）", async () => {
+    // 上游 ui-primitives 的样式表在 vendor 里（只读），按包名换到仓库根相对路径。
+    const upstreamTable = (specifier: string): string => {
+      const prefix = "@deepseek-ai/dsh-client-ui-primitives/";
+      if (!specifier.startsWith(prefix)) throw new Error(`未登记的上游包 ${specifier}`);
+      return `vendor/deepseek-harness/packages/client/ui-primitives/${specifier.slice(prefix.length)}`;
+    };
+    const entries = (await readdir(COMPONENTS, { withFileTypes: true })).filter(
+      (entry) => entry.isFile() && entry.name.endsWith(".tsx") && entry.name !== "index.tsx",
+    );
+    expect(entries.length).toBeGreaterThan(20);
+    for (const entry of entries) {
+      const text = await readComponentFile(entry.name);
+      for (const match of text.matchAll(
+        /import\s+(\w+)\s+from\s+["']([^"']+\.module\.css)["']/gu,
+      )) {
+        const binding = match[1] ?? "";
+        const specifier = match[2] ?? "";
+        const css = specifier.startsWith(".")
+          ? await readFile(new URL(specifier, new URL(entry.name, COMPONENTS)), "utf8")
+          : await readSource(upstreamTable(specifier));
+        const used = new Set<string>();
+        for (const use of text.matchAll(new RegExp(`\\b${binding}\\.([A-Za-z0-9_]+)\\b`, "gu"))) {
+          used.add(use[1] ?? "");
+        }
+        for (const key of used) {
+          expect(
+            new RegExp(`\\.${key}(?![\\w-])`, "u").test(css),
+            `${entry.name} 引用了 ${binding}.${key}，但 ${specifier} 里没有这个类`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("状态点与胶囊 opt out corner-shape：本包 StateDot 的 ::after 有 corner-shape: round", async () => {
+    const css = await readOwn("StateDot.module.css");
+    const rule = ruleBodyOf(css, ".dot::after");
+    expect(rule).not.toBeNull();
+    expect(rule).toContain("corner-shape: round;");
+  });
+
+  test("吃上游表的 Switch / Tag / StateDot 自带 corner-shape: round（上游表里就有那一对声明）", async () => {
+    for (const name of ["Switch.module.css", "Tag.module.css", "StateDot.module.css"]) {
+      const css = await readSource(
+        `vendor/deepseek-harness/packages/client/ui-primitives/src/client/${name}`,
+      );
+      expect(css, name).toContain("corner-shape: round;");
+    }
+  });
+
+  test("Spinner 吃上游 StateDot 表的 ongoing 档：DOM 五件 + 本包只补尺寸变量（不再自写 28px 环）", async () => {
+    const tsx = await readComponentFile("Spinner.tsx");
+    expect(tsx).toContain("StateDot.module.css");
+    for (const cls of ["spinnerTrack", "spinnerRotor", "spinnerClip", "spinnerArc"]) {
+      expect(tsx, cls).toContain(cls);
+    }
+    expect(tsx).toContain('data-side="left"');
+    expect(tsx).toContain('data-side="right"');
+    const css = await readOwn("Spinner.module.css");
+    expect(css).toContain("--dsh-state-dot-stroke");
+    expect(css).toContain("--dsh-state-dot-inset");
+    expect(css).not.toContain("28px");
+    expect(css).not.toContain("@keyframes");
+  });
+
+  test("Tabs 的选中条是胶囊：::after 有 border-radius: 999px 与 corner-shape: round（对齐上游 ConversationRoot）", async () => {
+    const css = await readOwn("Tabs.module.css");
+    const rule = ruleBodyOf(css, ".tab::after");
+    expect(rule).not.toBeNull();
+    expect(rule).toContain("border-radius: 999px;");
+    expect(rule).toContain("corner-shape: round;");
+    // 禁用的 tab 有视觉（不只是 cursor: default）。
+    const disabled = ruleBodyOf(css, '.tab[aria-disabled="true"]');
+    expect(disabled).toContain("opacity: 0.4;");
+  });
+
+  test("Button extra 有 aria-disabled 的禁用视觉（focusableWhenDisabled 不落原生 disabled）", async () => {
+    const css = await readOwn("Button.extra.module.css");
+    const rule = ruleBodyOf(css, '.label[aria-disabled="true"]');
+    expect(rule).not.toBeNull();
+    expect(rule).toContain("opacity: 0.4;");
+    expect(rule).toContain("cursor: not-allowed;");
+    // hover / active 的跳档靠 token 重绑在同一个选择器上复位。
+    for (const variable of [
+      "--dsw-alias-button-primary-hover",
+      "--dsw-alias-button-tool-bar-hover",
+      "--dsw-alias-interactive-bg-hover",
+      "--dsw-alias-interactive-bg-active",
+    ]) {
+      expect(rule, variable).toContain(variable);
+    }
+  });
+
+  test("SegmentedControl extra 有 aria-checked 的选中、aria-disabled 的禁用与 hover 收回", async () => {
+    const css = await readOwn("SegmentedControl.extra.module.css");
+    expect(ruleBodyOf(css, '.tab[aria-checked="true"]')).toContain(
+      "color: var(--dsw-alias-label-primary);",
+    );
+    const disabled = ruleBodyOf(css, '.tab[data-slot][aria-disabled="true"]');
+    expect(disabled).toContain("opacity: 0.4;");
+    expect(disabled).toContain("cursor: default;");
+    expect(ruleBodyOf(css, '.tab[data-slot][aria-disabled="true"]:hover')).toContain(
+      "color: var(--dsw-alias-label-secondary);",
+    );
+    // 不加载 ui-sdk 默认层后，原先那条「复位轨道 1px 边框」的规则不再留。
+    expect(css).not.toContain("border: 0;");
+  });
+
+  test("Tooltip 吃上游 Tooltip.module.css（动画 / 变体随之而来），本包表只剩 [data-side] 的定位复位", async () => {
+    const tsx = await readComponentFile("Tooltip.tsx");
+    expect(tsx).toContain("Tooltip.module.css");
+    expect(tsx).toContain("uiCss.bubble");
+    const css = await readOwn("Tooltip.module.css");
+    // 只剩一条复位规则：几何 / 颜色 / 动画都不在本包。
+    expect(selectorsOf(css)).toEqual([".bubble[data-slot][data-side]"]);
+    expect(ruleBodyOf(css, ".bubble[data-slot][data-side]")).toContain("transform: none;");
+  });
+
+  test("圆角不写字面量：ListGroup 与布局原语的卡片底座走 --dsw-radius-* token", async () => {
+    const group = await readOwn("ListGroup.module.css");
+    const groupRule = ruleBodyOf(group, ".group");
+    expect(groupRule).toContain("border-radius: var(--dsw-radius-lg);");
+    expect(groupRule).not.toMatch(/border-radius:\s*\d+px/u);
+    const layout = await readOwn("../layouts/layout.module.css");
+    const boxed = ruleBodyOf(layout, ".boxed");
+    expect(boxed).toContain("border-radius: var(--dsw-radius-lg);");
+    expect(boxed).not.toMatch(/border-radius:\s*\d+px/u);
+  });
+
+  test("禁用视觉覆盖两种落点：自写按钮的 `:disabled` 与 `[aria-disabled]` 是同一块规则；Button 的原生落点在上游表", async () => {
+    const upstream = await readSource(
+      "vendor/deepseek-harness/packages/client/ui-primitives/src/client/Button.module.css",
+    );
+    expect(ruleBodyOf(upstream, ".button:disabled")).toContain("opacity: 0.4;");
+    const cases: readonly (readonly [string, string])[] = [
+      ["ListRowButton.module.css", '.row[aria-disabled="true"]'],
+      ["IconButton.module.css", '.iconButton[aria-disabled="true"]'],
+      ["SeatButton.module.css", '.seat[aria-disabled="true"]'],
+    ];
+    for (const [file, held] of cases) {
+      const css = await readOwn(file);
+      const block = ruleBodyOf(css, held);
+      expect(block, `${file} 缺 ${held}`).not.toBeNull();
+      // ui-sdk 的两种禁用落点（原生 `disabled` 与 `aria-disabled`）读同一个规则块：少一个就红。
+      expect(
+        ruleBodyOf(css, held.replace('[aria-disabled="true"]', ":disabled")),
+        `${file} 的 :disabled 与 [aria-disabled] 不是同一块规则`,
+      ).toBe(block);
+      expect(block, file).toContain("cursor:");
+    }
+  });
+
+  test("未定义 token 照抄引用、不换近义 token", async () => {
+    expect(await readOwn("SeatButton.module.css")).toContain("var(--dsw-alias-label-quaternary)");
+    expect(await readOwn("../layouts/layout.module.css")).toContain("var(--dsw-alias-label-error");
+  });
+
+  test("SeatButton 的几何对齐上游座位（--dsw-radius-sm 而不是 999px 胶囊），hover 在 @media (hover: hover) 里", async () => {
+    const css = await readOwn("SeatButton.module.css");
+    const seat = ruleBodyOf(css, ".seat");
+    expect(seat).toContain("border-radius: var(--dsw-radius-sm);");
+    expect(seat).not.toContain("999px");
+    expect(css).toContain("@media (hover: hover)");
+  });
+
+  test("Checkbox 吃上游 Checkbox.module.css：方框与状态挂在指示器的 data-checked / data-indeterminate 上", async () => {
+    const tsx = await readComponentFile("Checkbox.tsx");
+    expect(tsx).toContain("Checkbox.module.css");
+    expect(tsx).toContain("uiCss.checkbox");
+    const css = await readOwn("Checkbox.extra.module.css");
+    expect(ruleBodyOf(css, ".indicator[data-slot][data-checked]")).toContain(
+      "background: var(--dsw-alias-button-primary-fill);",
+    );
+    expect(ruleBodyOf(css, ".indicator[data-slot][data-indeterminate]::after")).toContain(
+      "corner-shape: round;",
+    );
+    expect(ruleBodyOf(css, ".checkbox[data-slot]:focus-visible")).toContain("outline-offset: 2px;");
+    expect(ruleBodyOf(css, ".checkbox[data-slot][data-disabled]")).toContain("opacity: 0.5;");
+  });
+
+  test("Toggle 吃上游 Pill.module.css：按下档挂 data-pressed（上游用 .active 类）", async () => {
+    const tsx = await readComponentFile("Toggle.tsx");
+    expect(tsx).toContain("Pill.module.css");
+    expect(tsx).toContain("uiCss.pill");
+    expect(tsx).toContain("uiCss.interactive");
+    const css = await readOwn("Toggle.extra.module.css");
+    expect(ruleBodyOf(css, ".pill[data-slot][data-pressed]")).toContain(
+      "background: var(--dsw-alias-button-ghost-active-fill);",
+    );
+  });
+
+  test("自写样式表（无上游同名件）：token 只用 --dsw-*，圆角走 --dsw-radius-* 或胶囊 999px", async () => {
+    // ui-sdk 在同一元素上用内联 style 写的变量：渐变色 / 位置是行为给的数据，不是另一套主题体系。
+    const uiSdkVariables: readonly string[] = [
+      "--color-area-background",
+      "--color-slider-background",
+      "--color-slider-spectrum",
+      "--color-slider-thumb-position",
+      // 面板宽度（ui-sdk 量完内容后写）
+      "--viewport-width",
+      "--viewport-height",
+      // 瀑布图每行的起止 / 层级与刻度位置（ui-sdk 内联写的数据）
+      "--waterfall-start",
+      "--waterfall-size",
+      "--waterfall-tick",
+      "--waterfall-level",
+    ];
+    for (const file of [
+      "RadioGroup.module.css",
+      "Field.module.css",
+      "Label.module.css",
+      "Separator.module.css",
+      "NumberInput.module.css",
+      "PasswordInput.module.css",
+      "Select.module.css",
+      "Combobox.module.css",
+      "Autocomplete.module.css",
+      "Listbox.module.css",
+      "Command.module.css",
+      "OtpInput.module.css",
+      "TokenInput.module.css",
+      "TimeInput.module.css",
+      "Accordion.module.css",
+      "Collapsible.module.css",
+      "Avatar.module.css",
+      "Progress.module.css",
+      "Meter.module.css",
+      "Pagination.module.css",
+      "Timeline.module.css",
+      "Popover.module.css",
+      "Calendar.module.css",
+      "DateInput.module.css",
+      "DatePicker.module.css",
+      "ColorPicker.module.css",
+      "ImageCropper.module.css",
+      "Rating.module.css",
+      "Resizable.module.css",
+      "Slider.module.css",
+      "FileInput.module.css",
+      "FileInput.extra.module.css",
+      "HoverCard.extra.module.css",
+      "AlertDialog.module.css",
+      "Carousel.module.css",
+      "Drawer.module.css",
+      "Menubar.module.css",
+      "NavigationMenu.module.css",
+      "ScrollArea.module.css",
+      "Stepper.module.css",
+      "ToggleGroup.module.css",
+      "Toolbar.module.css",
+      "Tree.module.css",
+      "TriggerMenu.module.css",
+      "Waterfall.module.css",
+    ]) {
+      const css = await readOwn(file);
+      for (const match of css.matchAll(/var\((--[a-z0-9-]+)/gu)) {
+        const name = match[1] ?? "";
+        expect(
+          name.startsWith("--dsw-") || uiSdkVariables.includes(name),
+          `${file} 引了非主题 token ${name}`,
+        ).toBe(true);
+      }
+      for (const match of css.matchAll(/border-radius:\s*([^;]+);/gu)) {
+        const value = (match[1] ?? "").trim();
+        expect(
+          value.startsWith("var(--dsw-radius-") || value === "999px",
+          `${file} 的 border-radius 写了字面量 ${value}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  test("自写样式表不写颜色字面量：颜色一律走 --dsw-* token", async () => {
+    for (const file of [
+      "RadioGroup.module.css",
+      "Field.module.css",
+      "Label.module.css",
+      "Separator.module.css",
+      "NumberInput.module.css",
+      "PasswordInput.module.css",
+      "Select.module.css",
+      "Combobox.module.css",
+      "Autocomplete.module.css",
+      "Listbox.module.css",
+      "Command.module.css",
+      "OtpInput.module.css",
+      "TokenInput.module.css",
+      "TimeInput.module.css",
+      "Accordion.module.css",
+      "Collapsible.module.css",
+      "Avatar.module.css",
+      "Progress.module.css",
+      "Meter.module.css",
+      "Pagination.module.css",
+      "Timeline.module.css",
+      "Popover.module.css",
+      "Calendar.module.css",
+      "DateInput.module.css",
+      "DatePicker.module.css",
+      "ColorPicker.module.css",
+      "ImageCropper.module.css",
+      "Rating.module.css",
+      "Resizable.module.css",
+      "Slider.module.css",
+      "FileInput.module.css",
+      "FileInput.extra.module.css",
+      "HoverCard.extra.module.css",
+      "AlertDialog.module.css",
+      "Carousel.module.css",
+      "Drawer.module.css",
+      "Menubar.module.css",
+      "NavigationMenu.module.css",
+      "ScrollArea.module.css",
+      "Stepper.module.css",
+      "ToggleGroup.module.css",
+      "Toolbar.module.css",
+      "Tree.module.css",
+      "TriggerMenu.module.css",
+      "Waterfall.module.css",
+    ]) {
+      const css = await readOwn(file);
+      // 十六进制色与 rgb()/hsl() 都不许写：主题换肤只认 --dsw-* token。
+      expect(css, `${file} 写了十六进制颜色`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/u);
+      expect(css, `${file} 写了 rgb()/hsl() 颜色`).not.toMatch(/\b(?:rgba?|hsla?)\(/u);
+    }
+  });
+
+  test("胶囊（999px）配 corner-shape: round：自写表里的胶囊圆角与那条约定一一配对", async () => {
+    for (const file of [
+      "RadioGroup.module.css",
+      "Checkbox.extra.module.css",
+      "Avatar.module.css",
+      "Progress.module.css",
+      "Meter.module.css",
+      "Timeline.module.css",
+      "Slider.module.css",
+      "ColorPicker.module.css",
+      "Resizable.module.css",
+      "Carousel.module.css",
+      "ScrollArea.module.css",
+      "Stepper.module.css",
+      "Waterfall.module.css",
+    ]) {
+      const css = await readOwn(file);
+      const pills = css.match(/border-radius:\s*999px;/gu)?.length ?? 0;
+      const shapes = css.match(/corner-shape:\s*round;/gu)?.length ?? 0;
+      expect(pills, file).toBeGreaterThan(0);
+      expect(shapes, `${file} 的 999px 与 corner-shape: round 不配对`).toBe(pills);
+    }
+  });
+
+  test("复用的浮层材质类在上游表里存在：Select / Combobox / Autocomplete 吃 MenuSurface 的 .surface 与 .material", async () => {
+    // `.surface` / `.material` 是静态类（不是状态选择器），抽取判据看不见它们 —— 上游哪天改名，
+    // 这里先红，不让 classes() 静默把材质丢成空串。
+    const surface = await readSource(
+      "vendor/deepseek-harness/packages/client/ui-primitives/src/client/MenuSurface.module.css",
+    );
+    const declared = selectorsOf(surface);
+    expect(declared).toContain(".surface");
+    expect(declared).toContain(".material");
+    for (const file of ["Select.tsx", "Combobox.tsx", "Autocomplete.tsx", "Menubar.tsx"]) {
+      const tsx = await readComponentFile(file);
+      expect(tsx, file).toContain("MenuSurface.module.css");
+      expect(tsx, file).toContain("surfaceCss.surface");
+      expect(tsx, file).toContain("surfaceCss.material");
+    }
+  });
+
+  test("不加载 ui-sdk 默认层：src/components 下没有 @ui-sdk/core/web.css 与 layer.css 的引用", async () => {
+    const files = await componentFiles(new URL("../../", import.meta.url));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const text = await readFile(file, "utf8");
+      // 只看真的 import 语句（注释里提到「不加载它」是允许的）。
+      expect(text, file.pathname).not.toMatch(
+        /(?:from|import\s*\()\s*["'][^"']*@ui-sdk\/core\/(?:web|layer)\.css["']/u,
+      );
+    }
+  });
+});

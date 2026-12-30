@@ -1,0 +1,149 @@
+/* 下拉选择：上游 `ui-primitives` 没有同名片，视觉自写 —— 浮层材质复用 `MenuSurface.module.css` 的
+   `.surface` / `.material`（与 Menu 同一做法）；触发按钮外壳照上游 `Input.module.css` 的 `.wrap`
+   （32px 高、0.5px `--dsw-alias-border-l4` 描边、radius-md、layer-1 底、14/22 主字色）；卡片与行照上游
+   `Menu.module.css` 的 `.list` / `.item` / `.itemLabel` / `.check`（4px 内距、radius-lg、prominent 阴影、
+   34px 行高、6 8 内距、13/20、radius-md、hover 底、禁用 0.4）。
+
+   定位归 ui-sdk：浮层是 popover（top layer + 内联 left/top 的最终坐标）—— 上游 `.surface` 的
+   `:where(.surface) { position: relative }` 会把它从 top layer 的 viewport 包含块换成最近的定位祖先，
+   所以 `.content[data-slot]` 复位成 fixed。 */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 0;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.trigger:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* 展开时：描边换主色（与上游 Input 的聚焦档同值）。 */
+.trigger[aria-expanded="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+/* 未选：触发按钮显示提示文字（三级字色）。 */
+.trigger[data-placeholder] {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.trigger:disabled,
+.trigger[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.chevron {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 浮层卡片：几何照上游 `.list`（4px 内距、radius-lg、prominent 阴影）。 */
+.content[data-slot] {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 0;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  box-shadow: var(--dsw-elevation-prominent);
+  max-height: min(320px, calc(100dvh - 24px));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 一行选项：照上游 `.item`（34px 起高、6 8 内距、radius-md、13/20）。 */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .item:hover:not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 键盘高亮：ui-sdk 用 `data-highlighted` 标当前行（虚拟高亮，不一定有真实焦点）。 */
+.item[data-highlighted] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.item[aria-disabled="true"],
+.item[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 行尾的勾：只在选中时渲染（指示器不 keepMounted）。 */
+.check {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-primary);
+}

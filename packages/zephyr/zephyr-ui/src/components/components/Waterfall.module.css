@@ -1,0 +1,144 @@
+/* 瀑布图：上游 `ui-primitives` 没有同名件，视觉自写 —— 行照本包 `Tree` 的行档（28px 起高、
+   `--dsw-radius-sm`），条是 4px 胶囊（`999px` 配 `corner-shape: round`、主色），时间轴刻度照本包
+   `Timeline` 的时间行（12/18 三级字色等宽数字）。
+
+   几何归 ui-sdk：每行内联写 `--waterfall-start` / `--waterfall-size`（条在轴上的位置与长度）、
+   `--waterfall-level`（层级）与 `--waterfall-tick`（刻度位置）—— 本表只读这些变量。 */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.headerRow {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
+  padding-block-end: 4px;
+  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.nameHeader {
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.timelineHeader {
+  min-width: 0;
+}
+
+.timelineLabel {
+  display: block;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.axis {
+  position: relative;
+  height: 16px;
+  margin-block-start: 2px;
+}
+
+[data-slot="waterfall-tick"] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--waterfall-tick);
+  transform: translateX(-50%);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 28px;
+  border-radius: var(--dsw-radius-sm);
+}
+
+@media (hover: hover) {
+  .row:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.row:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
+
+.row[data-selected] {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.rowHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding-inline-start: calc((var(--waterfall-level, 1) - 1) * 12px);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.indicator[data-expanded] {
+  transform: rotate(90deg);
+}
+
+.spacer {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.rowLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar {
+  position: relative;
+  min-width: 0;
+  height: 24px;
+}
+
+.bar::before {
+  content: "";
+  position: absolute;
+  inset-block: 10px;
+  inset-inline-start: var(--waterfall-start);
+  width: var(--waterfall-size);
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.row[data-selected] .bar::before {
+  background: var(--dsw-alias-state-business-primary);
+}

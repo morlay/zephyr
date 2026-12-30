@@ -1,0 +1,108 @@
+/* 颜色选择：上游 `ui-primitives` 没有同名件，视觉自写 —— 色域与色相滑块的底由 ui-sdk 写的渐变变量
+   （`--color-area-background` / `--color-slider-background`）铺，两个圆点的位置由 ui-sdk 的内联样式给；
+   圆点照上游 `Switch.module.css` 的圆形滑块档（前景色描边 + `--dsw-shadow-lv1`），文本框照上游
+   `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、radius-md、layer-1 底）。 */
+
+.root {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 色域：120px 高，底是 ui-sdk 写的渐变（`--color-area-background`），canvas 铺满。 */
+.area {
+  flex: 1;
+  min-width: 0;
+  height: 120px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--dsw-radius-md);
+  background: var(--color-area-background, var(--dsw-alias-bg-layer-3));
+  cursor: crosshair;
+}
+
+.areaThumb {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--dsw-alias-label-primary-foreground);
+  border-radius: 999px;
+  corner-shape: round;
+  box-shadow: var(--dsw-shadow-lv1);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* 色相滑块：竖着的一条 12px 宽轨道，底是 ui-sdk 写的色相渐变。 */
+.slider {
+  position: relative;
+  flex: none;
+  width: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--color-slider-background, var(--dsw-alias-bg-layer-3));
+  cursor: ns-resize;
+}
+
+.sliderThumb {
+  inset-inline-start: 50%;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--dsw-alias-label-primary-foreground);
+  border-radius: 999px;
+  corner-shape: round;
+  box-shadow: var(--dsw-shadow-lv1);
+  translate: -50% 50%;
+}
+
+.areaThumb:focus-visible,
+.sliderThumb:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+/* 文本框：照上游 Input.module.css 的 .wrap。 */
+.input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.input:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.root[data-disabled] .area,
+.root[data-disabled] .slider {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.root[data-disabled] .input {
+  cursor: not-allowed;
+  opacity: 0.4;
+}

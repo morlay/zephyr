@@ -74,7 +74,7 @@ export function SegmentedControl<Value extends string>({
       aria-label={label}
       data-role="segmented-control"
       style={indicatorVars}
-      className={classes(uiCss.control, extraCss.control, className)}
+      className={classes(uiCss.control, className)}
     >
       <SegmentedControlIndicator className={classes(uiCss.indicator)} />
       {options.map((option) => (

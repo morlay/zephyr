@@ -160,4 +160,17 @@ describe("菜单渲染层", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(actions.closes.length).toBeGreaterThan(0);
   });
+
+  test("指针移过的行带 data-highlighted（键盘 / 指针高亮的落点），破坏性行挂在同一个元素上", () => {
+    const actions: Actions = { selects: [], closes: [] };
+    render(<Demo actions={actions} />);
+    const items = screen.getAllByRole("menuitem");
+    const deleteRow = items[items.length - 1];
+    if (deleteRow === undefined) throw new Error("没有删除行");
+    fireEvent.pointerMove(deleteRow);
+    expect(deleteRow.hasAttribute("data-highlighted")).toBe(true);
+    // extra 的 `.dangerRow.dangerRow[data-highlighted]` 与 `.row.row[data-highlighted]` 都按这两个属性命中。
+    expect(deleteRow.className).toContain("dangerRow");
+    expect(items[0]?.hasAttribute("data-highlighted")).toBe(false);
+  });
 });

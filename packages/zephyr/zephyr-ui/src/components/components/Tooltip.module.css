@@ -1,24 +1,9 @@
-/* 气泡：几何与 token 照上游 `ui-primitives` 的 Tooltip（同一套 `--dsw-*`）。
-   定位由 `@ui-sdk/react/tooltip` 给（固定定位 + `data-side` / `--transform-origin`），这里只管长相。 */
-.bubble {
-  box-sizing: border-box;
-  width: max-content;
-  max-width: min(50vw, calc(100vw - 24px));
-  max-height: calc(100vh - 24px);
-  overflow: auto;
-  padding: 3px 7px;
-  border-radius: var(--dsw-radius-sm);
-  background: var(--dsw-alias-tooltip-bg);
-  color: var(--dsw-alias-tooltip-label);
-  font-size: 13px;
-  line-height: 20px;
-  white-space: pre-line;
-  /* 不能断的长串（URL、路径）不许把气泡撑破 max-width。 */
-  overflow-wrap: break-word;
-  pointer-events: none;
-  transform-origin: var(--transform-origin);
-}
-
-.bubble:global(:where(html[data-platform="darwin"])) {
-  -webkit-app-region: no-drag;
+/* 气泡的长相（几何、token、入场动画、`[data-has-shortcut]` 等变体、`prefers-reduced-motion`、darwin 的
+   `-webkit-app-region`）全在上游 `ui-primitives` 的 `Tooltip.module.css`（`Tooltip.tsx` deep import 那份）。
+   本文件只写定位模型的差：上游按「`left`/`top` 指锚点边中点」写 `[data-side]` / `[data-align='end']`
+   的 `transform` 位移，ui-sdk 写的 `left`/`top` 已经是气泡左上角的最终坐标（`position.js` 的 `place`），
+   两套叠加会把气泡推出画面 —— 这里把 `transform` 复位。双写 `[data-slot]` 压上游的 (0,2,0)。
+   逐条映射见 `style-map.ts`（`Tooltip.module.css` 那条）。 */
+.bubble[data-slot][data-side] {
+  transform: none;
 }

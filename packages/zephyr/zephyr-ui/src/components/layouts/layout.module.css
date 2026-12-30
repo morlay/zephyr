@@ -197,7 +197,9 @@
 /* 卡片底座：边框 + 圆角 + 底色（列表里的一行、用量块）。内距由 `pad` 档给。 */
 .boxed {
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
+  /* 与 `ListGroup` 同一档：圆角走 token（`--dsw-radius-lg` = 12px），字面量在 corner-shape 引擎上
+     不随 `--dsw-corner-radius-scale` 放大。 */
+  border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-base);
 }
 

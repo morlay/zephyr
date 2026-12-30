@@ -3,7 +3,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Switch.module.css";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import extraCss from "../Switch.extra.module.css";
 import { Switch } from "../Switch.tsx";
 
 describe("开关渲染层", () => {
@@ -15,7 +14,6 @@ describe("开关渲染层", () => {
     expect(control.className).toContain(uiCss.switch);
     const thumb = control.querySelector("[data-slot='switch-thumb']");
     expect(thumb?.className).toContain(uiCss.thumb);
-    expect(thumb?.className).toContain(extraCss.thumb);
   });
 
   test("点击请求下一个状态（只回调，不改自己）", () => {

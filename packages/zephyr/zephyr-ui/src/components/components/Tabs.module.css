@@ -1,7 +1,13 @@
 /* 视图 tab 行：取值照上游 `ui-conversation` 的 `ConversationRoot.module.css`
-   （`.viewTabs` / `.tab` / `.tabActive` / `.tabLabel`）。上游那份在业务包里，框架层不依赖业务包
-   （框架层红线「不认识域」），所以这几条落在本包；与上游差的一处是选中态：上游用 `.tabActive` 类，
-   这里读 `[aria-selected='true']`——状态在 attrs 上，样式只认 attrs。 */
+   （`.viewTabs` / `.tab` / `.tab::after` / `.tabActive` / `.tabLabel`）。上游那份在业务包里，
+   框架层不依赖业务包（框架层红线「不认识域」），所以这几条落在本包；差异三处、逐条在 `style-map.ts`：
+   1. 选中态：上游用 `.tabActive` 类，这里读 `[aria-selected='true']`（ui-sdk 把状态落在 attrs 上）；
+   2. 上游没有 hover 与 focus 规则（`.tab` 只有静止与选中两档，焦点环归主题 `focus.css`）——
+      这里同样不写，不是漏；
+   3. 上游没有禁用态；本包有 `[aria-disabled='true']`（仍可聚焦，只是不装作能按），在它的 `cursor: default`
+      上补一档禁用视觉（`opacity: 0.4`，与同包 Button / SegmentedControl 的禁用档一致）。
+   上游 `.tabs` 容器（`padding-left: 8px` 与窄屏的 `padding-left: 0`）不在这里：本包没有那一层容器，
+   外距与容器内距归业务容器。 */
 
 .list {
   display: flex;
@@ -38,7 +44,9 @@
   bottom: -1px;
   left: var(--dsh-tab-hit-inline);
   height: 2px;
-  border-radius: 2px;
+  /* 选中条是胶囊（实质无上限半径）：与上游 `.tab::after` 同一对声明，圆角在 corner-shape 引擎上 opt out。 */
+  border-radius: 999px;
+  corner-shape: round;
   background: transparent;
 }
 
@@ -55,6 +63,7 @@
 /* 禁用的 tab 仍可聚焦（tabs pattern），只是不装作能按。 */
 .tab[aria-disabled="true"] {
   cursor: default;
+  opacity: 0.4;
 }
 
 .tabLabel {

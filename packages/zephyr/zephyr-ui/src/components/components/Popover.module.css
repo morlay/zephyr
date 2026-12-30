@@ -1,0 +1,121 @@
+/* 弹出卡片：上游 `ui-primitives` 没有同名件，视觉自写 —— 浮层材质复用 `MenuSurface.module.css` 的
+   `.surface` / `.material`（与 Menu / Select 同一做法），内距与文字档照上游 `Modal.module.css` 的
+   `.title` / `.description`（12 16 内距、14/22/500 标题、13/20 三级字色描述）；触发按钮外壳照上游
+   `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、radius-md、layer-1 底）。
+
+   定位归 ui-sdk：浮层是 popover（top layer + 内联 left/top 的最终坐标）—— 上游 `.surface` 的
+   `:where(.surface)` 里的 relative 会把它从 top layer 的 viewport 包含块换成最近的定位祖先，所以
+   `.content[data-slot]` 复位成 fixed。 */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .trigger:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* 展开时描边换主色（与 Select 的触发按钮同值）。 */
+.trigger[aria-expanded="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.trigger:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.trigger:disabled,
+.trigger[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+/* 卡片：内距 12 16、radius-lg、prominent 阴影（与 Menu 的 .list 同档）。 */
+.content[data-slot] {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 12px 16px;
+  border: 0;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  box-shadow: var(--dsw-elevation-prominent);
+}
+
+.title {
+  margin: 0;
+  padding-inline-end: 20px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.description {
+  margin: 0;
+  padding-inline-end: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.body {
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.close {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .close:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.close:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -2px;
+}
