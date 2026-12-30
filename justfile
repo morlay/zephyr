@@ -16,7 +16,7 @@ dep *args:
     pnpm install {{ args }}
 
 update:
-    pnpm update
+    pnpm --filter='./devpackages/**' --filter='./packages/**' --filter='./' update
 
 prepare:
     just vendor sync
