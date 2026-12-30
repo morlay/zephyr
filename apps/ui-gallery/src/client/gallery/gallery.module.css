@@ -1,0 +1,27 @@
+/* gallery 页面的版式：分组区块、目录入口排与导航行。
+   组件示例卡片自己的样式在 zephyr-ui 的 `__examples__` 里（examples 自带，不反向依赖 app）。 */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nav {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  padding-bottom: 8px;
+}
+
+.breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+.catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

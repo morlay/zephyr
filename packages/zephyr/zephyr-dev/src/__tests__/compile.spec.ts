@@ -13,7 +13,7 @@
 // 1. **不可达的坏产物不算缺口**：宿主面产物留在目录里是取舍（设计决定 12），页面永远不加载它，
 //    它缺东西不该让构建红——判据只看可达子集。
 // 2. **缺口要点名到「地址 + 引用方」**：只报一条地址，排查的人还得自己去 grep 谁引的。
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { onTestFinished } from "vitest";
@@ -201,6 +201,61 @@ describe("compile（判据）", () => {
     // 点名的是幽灵包（枚举解析不到它 = 漏枚举）；已在清单里的 `@morlay/zephyr-app` 不点。
     expect(error?.message).toContain("ghost-fixture");
     expect(error?.message).not.toContain("@morlay/zephyr-app");
+  });
+
+  test("pnpm 的 hoist 兜底不算声明：依赖住在 .pnpm 里、从它向上能解析到的样本不适用", async () => {
+    const root = await mkdtemp(join(tmpdir(), "zephyr-compile-hoist-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const workspace = join(root, "workspace");
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({
+        name: "fx-hoist",
+        version: "0.1.0",
+        dependencies: { "@morlay/zephyr-app": "1.0.0", react: "19.0.0" },
+      }),
+      "src/client/app-boot.ts": [
+        'import "@morlay/zephyr-app/ui";',
+        'import "react";',
+        "export const boot = true;",
+        "",
+      ].join("\n"),
+      "node_modules/@morlay/zephyr-app/package.json": JSON.stringify({
+        name: "@morlay/zephyr-app",
+        version: "1.0.0",
+        exports: { "./ui": "./ui.js" },
+      }),
+      "node_modules/@morlay/zephyr-app/ui.js": "export const appUi = 1;\n",
+      // react 的真实位置在 `.pnpm` 里（与 pnpm 布局同形）：`node_modules/react` 是指向它的软链。
+      "node_modules/.pnpm/react@19.0.0/node_modules/react/package.json": JSON.stringify({
+        name: "react",
+        version: "19.0.0",
+      }),
+      "node_modules/.pnpm/react@19.0.0/node_modules/react/index.js": "export const r = 1;\n",
+      // pnpm 的提升兜底：`.pnpm/node_modules` 里解析得到的两个样本（没有人为它们声明过依赖）。
+      "node_modules/.pnpm/node_modules/@morlay/dsh-conversation/package.json": JSON.stringify({
+        name: "@morlay/dsh-conversation",
+        version: "1.0.0",
+      }),
+      "node_modules/.pnpm/node_modules/shiki/package.json": JSON.stringify({
+        name: "shiki",
+        version: "1.0.0",
+      }),
+    };
+    for (const [relative, content] of Object.entries(files)) {
+      const file = join(workspace, relative);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, content, "utf8");
+    }
+    await symlink(
+      join(workspace, "node_modules/.pnpm/react@19.0.0/node_modules/react"),
+      join(workspace, "node_modules/react"),
+    );
+    const required = await requiredPrebundleOf({
+      appManifest: join(workspace, "package.json"),
+      clientEntry: join(workspace, "src/client/app-boot.ts"),
+    });
+    // 入口 import 的 `react` 与直接声明的 `@morlay/zephyr-app` 在；两个 hoist 兜底样本不在。
+    expect(required).toEqual(["@morlay/zephyr-app", "react"]);
   });
 });
 

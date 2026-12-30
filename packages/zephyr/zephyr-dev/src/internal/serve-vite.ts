@@ -10,6 +10,8 @@ import type { Context } from "@morlay/zephyr";
 import { traceOf } from "./trace.ts";
 import { createServer, type ServerOptions, type ViteDevServer } from "vite";
 import { clientModulesAlias, type NodeEnv } from "../federation/bundle.ts";
+import { vanillaCssPlugins } from "../cordis-assets/vanilla-css.ts";
+import { PLUGIN_STYLE_NAME } from "../cordis-assets/styles.ts";
 import { dshClientPlugin } from "./vite-plugin.ts";
 import { packageRootOf } from "./resolve.ts";
 import { nodeStubEsmPathOf } from "./package-root.ts";
@@ -112,6 +114,8 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
   // **当前**实例：vite 自己 `restart()` 后会建一个新 server，插件的 `configureServer` 再回调过来。
   // 不跟这个引用的话，重启之后路由还指着已关闭的旧实例（请求开始成片失败，宿主也可能因此退出）。
   let current: ViteDevServer | undefined;
+  // `.css.ts` 虚拟模块 → 它的真实依赖文件（HMR 失效用：虚拟 id 不在 vite 的文件图里，改动要靠这张表回连）。
+  const vanillaWatch = new Map<string, readonly string[]>();
   const server: ViteDevServer = await createServer({
     // **root 收在 app-boot**：仓库里的源码都在 root 之外，vite 因此只能用 `/@fs/<绝对路径>` 引用它们
     // ——URL 空间只剩 `@` 前缀（`@/…`、`@client-modules/…`、`/@fs/…`、`/@id/…`、`/@vite/…`），不会有
@@ -203,6 +207,28 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
           current = devServer;
         },
       }),
+      // `.css.ts`（vanilla-extract）：与联邦 / 单包构建同一份编译与注入（见 cordis-assets/vanilla-css.ts）。
+      // 排在 dshClientPlugin 之后：相对说明符由它放行（`return null`）后才轮到这两个。
+      ...vanillaCssPlugins({
+        name: PLUGIN_STYLE_NAME,
+        onWatch: (virtualId, files) => {
+          vanillaWatch.set(virtualId, files);
+        },
+      }),
+      {
+        // 改了 `.css.ts`（或被它 bundle 的 theme 源）→ 失效对应虚拟模块并推 HMR。
+        name: "dsh-vanilla-css-hmr",
+        handleHotUpdate({ file, server: devServer }) {
+          for (const [virtualId, files] of vanillaWatch) {
+            if (!files.includes(file)) continue;
+            const module = devServer.moduleGraph.getModuleById(virtualId);
+            if (module === undefined) continue;
+            devServer.moduleGraph.invalidateModule(module);
+            return [module];
+          }
+          return undefined;
+        },
+      },
     ],
   });
   current = server;

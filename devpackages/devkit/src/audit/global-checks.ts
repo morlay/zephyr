@@ -9,6 +9,7 @@ import { scanCommentRefs } from "./comment-refs.ts";
 import { DOC_RULES, formatViolation, scanDocs, type DocRule } from "./docs-links.ts";
 import { scanGlossaryMap } from "../docs/glossary-map.ts";
 import { scanDesignContents } from "../docs/contents.ts";
+import { GUARDED_THEME_GENERATED_PATHS, themeGeneratedCheck } from "./theme-generated.ts";
 import { scanEndpointFileNames } from "./endpoint-file-names.ts";
 import { findHandwrittenFaceViolations } from "./face-is-generated.ts";
 import { scanFixtureFiles } from "./fixture-files.ts";
@@ -417,6 +418,11 @@ async function zephyrAppUpstreamChecks(root: string): Promise<readonly AuditChec
 async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]> {
   const map = await scanGlossaryMap(root);
   const contents = await scanDesignContents(root);
+  const theme = await themeGeneratedCheck(root);
+  // 主题契约的源在上游只读副本里：没有 `vendor/` 树（夹具根）就跳过，那一项既不计数也不报红。
+  const themeLabel =
+    GUARDED_THEME_GENERATED_PATHS.join("` + `") +
+    (theme.kind === "checked" ? "` ← 上游 8 张主题样式表）" : "` ← 没有 vendor 树，跳过）");
   return [
     {
       name: "生成物与源一致",
@@ -425,10 +431,18 @@ async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]>
         String(map.sheets) +
         " 份术语表；设计目录 ← " +
         String(contents.contents) +
-        " 份 `.agents/CONTENTS.md`）",
-      scanned: map.sheets + contents.contents,
+        " 份 `.agents/CONTENTS.md`；主题契约 `" +
+        themeLabel,
+      scanned:
+        map.sheets +
+        contents.contents +
+        (theme.kind === "checked" ? GUARDED_THEME_GENERATED_PATHS.length : 0),
       emptyReason: "一份生成物的源都没扫到",
-      details: [...map.violations, ...contents.violations],
+      details: [
+        ...map.violations,
+        ...contents.violations,
+        ...(theme.kind === "checked" ? theme.violations : []),
+      ],
     },
   ];
 }
@@ -463,13 +477,14 @@ async function allValueFaceSources(workspace: string): Promise<ValueFaceSource[]
   return found;
 }
 
-/** 递归收全部 `.ts` / `.tsx`（剪 node_modules / __tests__ / dist / target）。 */
+/** 递归收全部 `.ts` / `.tsx`（剪 node_modules / __tests__ / __examples__ / dist / target）。 */
 async function underAll(workspace: string, dir: string): Promise<ValueFaceSource[]> {
   const found: ValueFaceSource[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (["node_modules", "__tests__", "dist", "target"].includes(entry.name)) continue;
+      if (["node_modules", "__tests__", "__examples__", "dist", "target"].includes(entry.name))
+        continue;
       found.push(...(await underAll(workspace, path)));
       continue;
     }
@@ -497,13 +512,18 @@ async function remoteDeclaringSources(workspace: string): Promise<MixedSource[]>
   return found;
 }
 
-/** 递归收带指定标记的源码（剪 node_modules / __tests__ / dist）。 */
+/** 递归收带指定标记的源码（剪 node_modules / __tests__ / __examples__ / dist）。 */
 async function underWith(workspace: string, dir: string, marker: string): Promise<MixedSource[]> {
   const found: MixedSource[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist")
+      if (
+        entry.name === "node_modules" ||
+        entry.name === "__tests__" ||
+        entry.name === "__examples__" ||
+        entry.name === "dist"
+      )
         continue;
       found.push(...(await underWith(workspace, path, marker)));
       continue;
@@ -516,7 +536,7 @@ async function underWith(workspace: string, dir: string, marker: string): Promis
   return found;
 }
 
-/** 全仓源码（只生产代码：`__tests__` 不参与——测试里装整个应用是正当的；按 `onInit` 预筛）。 */
+/** 全仓源码（只生产代码：`__tests__` 与 `__examples__` 不参与——测试与示例里装整个应用是正当的；按 `onInit` 预筛）。 */
 async function allSources(workspace: string): Promise<MixedSource[]> {
   const found: MixedSource[] = [];
   const groupRoots = join(workspace, "packages");
@@ -531,13 +551,18 @@ async function allSources(workspace: string): Promise<MixedSource[]> {
   return found;
 }
 
-/** 递归收 `.ts` / `.tsx`（剪 `node_modules` / `__tests__` / `dist`；没有 `onInit` 的不进 AST）。 */
+/** 递归收 `.ts` / `.tsx`（剪 `node_modules` / `__tests__` / `__examples__` / `dist`；没有 `onInit` 的不进 AST）。 */
 async function under(workspace: string, dir: string): Promise<MixedSource[]> {
   const found: MixedSource[] = [];
   for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name === "__tests__" || entry.name === "dist")
+      if (
+        entry.name === "node_modules" ||
+        entry.name === "__tests__" ||
+        entry.name === "__examples__" ||
+        entry.name === "dist"
+      )
         continue;
       found.push(...(await under(workspace, path)));
       continue;

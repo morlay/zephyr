@@ -16,6 +16,8 @@ import { dirname, extname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientAssetPlugin, NODE_BUILTIN } from "../cordis-assets/assets.ts";
 import { cssInlinePlugins } from "../cordis-assets/styles.ts";
+import { vanillaCssPlugins } from "../cordis-assets/vanilla-css.ts";
+import { importMetaGlobPlugin } from "../cordis-assets/import-meta-glob.ts";
 import { rolldown, type Plugin } from "rolldown";
 // **builtin 插件必须来自正在用的那个 bundler 的拷贝**（`rolldown/plugins`），不能从 `vite` 转手：
 // builtin 绑在它自己那份原生实例上，跨拷贝组合**静默不生效**（不报错、不警告），症状是外置名单整个失效、
@@ -1046,6 +1048,8 @@ async function bundlePackageOnce(
     },
     browserProcessPlugin(nodeEnv),
     useClientDirectivePlugin(),
+    // `import.meta.glob`：rolldown 1.6 不处理它（dev 链 vite 与 vitest 原生支持，只有这条链缺）。
+    importMetaGlobPlugin(),
     cssInlinePlugins({
       name: key,
       assets: "threshold",
@@ -1060,6 +1064,8 @@ async function bundlePackageOnce(
       // 会让那条产物变成「盘上有、无人引用」，并把样式的注入位次从"按 import 顺序"挪到"本产物末尾"。
       isFederatedStylesheet: (specifier: string) => isExternalSpecifier(specifier, external),
     }),
+    // `.css.ts`（vanilla-extract）：与 dev 链同一份编译与注入（class 名与 `data-plugin-css` 注入都同形）。
+    ...vanillaCssPlugins({ name: key }),
     clientAssetPlugin({ assets: "threshold", nodeStub: options.nodeStub }),
     // **外置名单 = 逐条说明符**（`node:*` 除外——它走 `clientAssetPlugin` 的浏览器替身）。
     //

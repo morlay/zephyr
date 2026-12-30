@@ -9,6 +9,7 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { NO_UPSTREAM_TABLE, STYLE_TABLES, type StyleTableAdaptation } from "../style-map.ts";
+import { vars } from "../../../theme/tokens.ts";
 import {
   hasRule,
   readOwn,
@@ -323,7 +324,6 @@ describe("这一波补的视觉（专项判据）", () => {
       "RadioGroup.module.css",
       "Field.module.css",
       "Label.module.css",
-      "Separator.module.css",
       "NumberInput.module.css",
       "PasswordInput.module.css",
       "Select.module.css",
@@ -389,7 +389,6 @@ describe("这一波补的视觉（专项判据）", () => {
       "RadioGroup.module.css",
       "Field.module.css",
       "Label.module.css",
-      "Separator.module.css",
       "NumberInput.module.css",
       "PasswordInput.module.css",
       "Select.module.css",
@@ -489,6 +488,64 @@ describe("这一波补的视觉（专项判据）", () => {
       expect(text, file.pathname).not.toMatch(
         /(?:from|import\s*\()\s*["'][^"']*@ui-sdk\/core\/(?:web|layer)\.css["']/u,
       );
+    }
+  });
+});
+
+/** 是不是普通对象（`Record<string, unknown>` 的 type guard，免得断言）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** 按点 / 下标路径取契约里的变量引用（`design.color.alias.border.l2` → `var(--dsw-alias-border-l2)`）。 */
+function themeVarAt(path: string): unknown {
+  let current: unknown = vars;
+  for (const segment of path.matchAll(/\.([A-Za-z0-9_$]+)|\[["']([^"']+)["']\]/gu)) {
+    const key = segment[1] ?? segment[2] ?? "";
+    if (!isRecord(current)) return undefined;
+    current = current[key];
+  }
+  return current;
+}
+
+describe("vanilla-extract 样式源（*.css.ts）：与 *.module.css 同一套判据", () => {
+  /** 组件目录下全部 `.css.ts`（当前只有迁过来的那一个样板；下一轮逐个迁，规则自动覆盖新文件）。 */
+  async function vanillaSources(): Promise<readonly (readonly [string, string])[]> {
+    const names = (await readdir(COMPONENTS, { withFileTypes: true }))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".css.ts"))
+      .map((entry) => entry.name);
+    expect(names.length).toBeGreaterThan(0);
+    return await Promise.all(
+      names.map(async (name) => [name, await readComponentFile(name)] as const),
+    );
+  }
+
+  test("token 只走主题契约：vars.<path> 解析成 var(--dsw-…)，字面量 var(--*) 只用主题前缀", async () => {
+    for (const [name, text] of await vanillaSources()) {
+      for (const matched of text.matchAll(/vars((?:\.[A-Za-z0-9_$]+|\[["'][^"']+["']\])+)/gu)) {
+        const path = matched[1] ?? "";
+        const value = themeVarAt(path);
+        expect(typeof value, `${name} 的 vars${path} 不在主题契约里`).toBe("string");
+        expect(value, `${name} 的 vars${path}`).toMatch(/^var\(--(?:dsw|dsh|ds)-[a-z0-9-]+\)$/u);
+      }
+      for (const matched of text.matchAll(/var\(\s*(--[a-z0-9-]+)/gu)) {
+        const token = matched[1] ?? "";
+        expect(/^--(?:dsw|dsh|ds)-/u.test(token), `${name} 引了非主题 token ${token}`).toBe(true);
+      }
+    }
+  });
+
+  test("自写 .css.ts 不写颜色字面量，圆角只走 --dsw-radius-* token 或 999px", async () => {
+    for (const [name, text] of await vanillaSources()) {
+      expect(text, `${name} 写了十六进制颜色`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/u);
+      expect(text, `${name} 写了 rgb()/hsl() 颜色`).not.toMatch(/\b(?:rgba?|hsla?)\(/u);
+      for (const matched of text.matchAll(/borderRadius:\s*([^,\n}]+)/gu)) {
+        const value = (matched[1] ?? "").trim();
+        expect(
+          value.startsWith("vars.radius.") || value === '"999px"' || value === "'999px'",
+          `${name} 的 borderRadius 写了字面量 ${value}`,
+        ).toBe(true);
+      }
     }
   });
 });

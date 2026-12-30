@@ -19,7 +19,7 @@ const exportsRules: OxlintConfig = {
   overrides: [
     {
       files: ["packages/**"],
-      excludeFiles: ["**/__tests__/**"],
+      excludeFiles: ["**/__tests__/**", "**/__examples__/**"],
       rules: {
         // 包内跨面引用必须走包名出口：`@morlay/<包>/<面>`。
         // 相对路径穿面会让面边界无法判——`root→ui` 与 `root→contract` 在文本上无从区分。
@@ -46,6 +46,14 @@ const exportsRules: OxlintConfig = {
         // 契约面不许 `implements <上游接口>`：`implements` 是单向的，看不见上游多出成员。
         // 改用 `AssertTrue<AssertCoveredStrict<上游接口, 契约>>`（双向，加成员立刻红）。
         "zephyr-faces/no-implements-upstream": "error",
+      },
+    },
+    {
+      // 示例（`__examples__`）**不跟着** `__tests__` 豁免：它比「跨面走包名」更严——示例里跨目录的相对引用
+      // 一律不许（同目录内 `./x` 放行）。规则只对 `__examples__` 路径生效（其它文件直接 return）。
+      files: ["packages/**", "apps/**"],
+      rules: {
+        "zephyr-faces/examples-need-package-name": "error",
       },
     },
   ],

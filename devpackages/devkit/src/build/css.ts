@@ -175,19 +175,12 @@ export function compileStyleModule(options: {
   name: string;
   classMap?: Readonly<Record<string, string>>;
 }): string {
-  const tagId = styleTagIdOf(options.name, options.file);
   const source = [
-    `const css = ${JSON.stringify(options.css)};`,
-    `const tagId = ${JSON.stringify(tagId)};`,
-    `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
-      `style[data-plugin-css="${tagId}"]`,
-    )}) === null) {`,
-    `  const tag = document.createElement("style");`,
-    `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
-    `  tag.dataset.pluginCss = tagId;`,
-    `  tag.textContent = css;`,
-    `  document.head.appendChild(tag);`,
-    `}`,
+    styleInjectionBlock({
+      tagId: styleTagIdOf(options.name, options.file),
+      css: options.css,
+      name: options.name,
+    }),
   ];
   source.push(
     options.classMap === undefined
@@ -195,6 +188,29 @@ export function compileStyleModule(options: {
       : `export default ${JSON.stringify(options.classMap)};`,
   );
   return source.join("\n");
+}
+
+/**
+ * 「把这份样式注入 `<style>`」的模块顶层语句（不含 export）：CSS Modules 与 vanilla-extract 两条编译共用。
+ *
+ * 与 `zephyr-dev/src/cordis-assets/styles.ts` 的同名函数**逐字同形**（两条链的注入形态必须一致）。
+ * @param options - tag 身份、样式文本与注入归属（插件 id，写进 `data-plugin`）。
+ * @returns 模块顶层语句（`const css` / `const tagId` / 注入块）。
+ */
+export function styleInjectionBlock(options: { tagId: string; css: string; name: string }): string {
+  return [
+    `const css = ${JSON.stringify(options.css)};`,
+    `const tagId = ${JSON.stringify(options.tagId)};`,
+    `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
+      `style[data-plugin-css="${options.tagId}"]`,
+    )}) === null) {`,
+    `  const tag = document.createElement("style");`,
+    `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
+    `  tag.dataset.pluginCss = tagId;`,
+    `  tag.textContent = css;`,
+    `  document.head.appendChild(tag);`,
+    `}`,
+  ].join("\n");
 }
 
 /**
@@ -290,19 +306,8 @@ export function cssInlinePlugins(options: {
     css: string,
     classMap?: Readonly<Record<string, string>>,
   ): string => {
-    const tagId = styleTagIdOf(options.name, file);
     const source = [
-      `const css = ${JSON.stringify(css)};`,
-      `const tagId = ${JSON.stringify(tagId)};`,
-      `if (typeof document !== "undefined" && document.querySelector(${JSON.stringify(
-        `style[data-plugin-css="${tagId}"]`,
-      )}) === null) {`,
-      `  const tag = document.createElement("style");`,
-      `  tag.dataset.plugin = ${JSON.stringify(options.name)};`,
-      `  tag.dataset.pluginCss = tagId;`,
-      `  tag.textContent = css;`,
-      `  document.head.appendChild(tag);`,
-      `}`,
+      styleInjectionBlock({ tagId: styleTagIdOf(options.name, file), css, name: options.name }),
     ];
     source.push(
       classMap === undefined ? "export {};" : `export default ${JSON.stringify(classMap)};`,

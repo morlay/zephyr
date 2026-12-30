@@ -8,6 +8,8 @@ import { dtsRootOf, emitDts, ensureWorkspaceDts, repoRootOf } from "@local/dts-p
 import { bundleClientFactory } from "./cordis-client.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
 import { cssInlinePlugins } from "./css.ts";
+import { vanillaCssPlugins } from "./vanilla-css.ts";
+import { importMetaGlobPlugin } from "./import-meta-glob.ts";
 import { INJECTED_RUNTIME } from "./client-modules.ts";
 
 // 转译器注入的 helper 名单住在 `./client-modules.ts`（与 client 模块表规则同一份常量）；这里转出去。
@@ -188,7 +190,11 @@ export function hostBuildOptions(options: {
     plugins: [
       useClientDirectivePlugin(),
       upstreamSourceGuard(),
+      // `import.meta.glob`：rolldown 1.6 不处理它（产物里不能原样留着）。
+      importMetaGlobPlugin({ root: options.cwd ?? process.cwd() }),
       cssInlinePlugins({ name: options.name, assets: "inline" }),
+      // `.css.ts`（vanilla-extract）：与 dev / 联邦链同一份编译与注入（class 名与注入方式同形）。
+      vanillaCssPlugins({ name: options.name }),
     ],
   };
 }

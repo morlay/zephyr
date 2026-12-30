@@ -90,7 +90,7 @@ export const CONSUMERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * 扫描时**整棵不进的目录**：产物（`node_modules` / `dist` / `target`）与测试自己（`__tests__`）。
+ * 扫描时**整棵不进的目录**：产物（`node_modules` / `dist` / `target`）与非生产目录（`__tests__` / `__examples__`）。
  *
  * 这是 `readdir(recursive)` 做不到的剪枝：递归列举不会跳目录，走进去会把判据从毫秒级拖成分钟级。
  */
@@ -99,6 +99,7 @@ export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   "dist",
   "target",
   "__tests__",
+  "__examples__",
 ]);
 
 /** 读文件的并发上限：串行读上千个文件是这条判据唯一会超预算的原因。 */

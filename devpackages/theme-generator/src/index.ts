@@ -1,0 +1,32 @@
+// 主题生成器的库面（CLI 与一致性判据共用同一份解析与渲染）。
+export {
+  declaredTokenNamesOf,
+  GENERATED_DIR,
+  GENERATED_PATH,
+  GENERATED_VALUES_PATH,
+  parseThemeTokenDefaults,
+  REPO_ROOT,
+  runtimeTokenNamesOf,
+  THEME_TOKEN_SETS,
+  THEME_TOKEN_PREFIXES,
+  THEME_RUNTIME_SOURCES,
+  THEME_STYLESHEETS,
+  upstreamThemeTokenDefaults,
+  upstreamThemeTokenNames,
+  type ThemeTokenDefault,
+  type ThemeTokenSet,
+} from "./tokens.ts";
+export {
+  buildThemeTokenNamesTree,
+  buildThemeTokenValues,
+  GENERATED_HEADER,
+  renderThemeTokens,
+  renderThemeValues,
+  THEME_INHERITED_TOKENS,
+  THEME_RUNTIME_DEFAULTS,
+  themeTokenPathOf,
+  type ThemeTokenGroup,
+  type ThemeTokenLeaf,
+  type ThemeTokenPath,
+  type ThemeTokenSide,
+} from "./render.ts";

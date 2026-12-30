@@ -117,9 +117,12 @@ const SKIP_DIRS: ReadonlySet<string> = new Set(["node_modules", "dist", "lib", "
 /** 源码后缀。 */
 const SOURCE = /\.(?:ts|tsx|mts)$/u;
 
-/** 测试路径：用例里拼 SQL 造库是正当的，不算业务代码写 SQL。 */
+/** 非生产路径（`__tests__` / `__examples__`）或用例文件：用例里拼 SQL 造库是正当的，不算业务代码写 SQL。 */
 export function isSqlEscapeTestPath(path: string): boolean {
-  return path.split("/").includes("__tests__") || /\.spec\.[^./]+$/u.test(path);
+  return (
+    path.split("/").some((segment) => segment === "__tests__" || segment === "__examples__") ||
+    /\.spec\.[^./]+$/u.test(path)
+  );
 }
 
 /**

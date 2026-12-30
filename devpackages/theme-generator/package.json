@@ -1,0 +1,11 @@
+{
+  "name": "@local/theme-generator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "主题生成器：从上游 ui-theme 的样式表解析主题变量清单与浅/深默认值，生成 zephyr-ui 的主题契约树与默认值表",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts"
+  }
+}

@@ -196,6 +196,23 @@ function packageNameOf(pkgDir: string): string {
   return "@morlay/" + normalized.slice(normalized.lastIndexOf("/") + 1);
 }
 
+/** 示例目录的路径标记：示例就近放在 `src/.../__examples__/` 下（与 `__tests__` 同档的非生产目录）。 */
+const EXAMPLES_MARKER = "/__examples__/";
+
+/**
+ * 这个路径所在的包根（`/…/packages/<层>/<包>/src/…` → `/…/packages/<层>/<包>`）。
+ * @param path - 绝对路径（正斜杠）。
+ * @returns 包根；不在 `packages/` 下时 `undefined`。
+ */
+function packageDirOfPath(path: string): string | undefined {
+  const marker = "/packages/";
+  const at = path.lastIndexOf(marker);
+  if (at < 0) return undefined;
+  const parts = path.slice(at + marker.length).split("/");
+  if (parts.length < 3) return undefined;
+  return path.slice(0, at + marker.length) + (parts[0] ?? "") + "/" + (parts[1] ?? "");
+}
+
 /**
  * 该包的 `exports` 里有哪些子面键（读一次缓存住：lint 会对每个文件建一次规则实例）。
  * @param pkgDir - 包根绝对路径。
@@ -267,6 +284,54 @@ function upstreamLocalsOf(filename: string): ReadonlySet<string> {
 export default {
   meta: { name: "zephyr-faces" },
   rules: {
+    // ── 示例（`__examples__`）不得用相对路径跨目录引用 ──────────────────────────────────────────
+    //
+    // `__examples__` 与 `__tests__` 同档（非生产目录，不发布）：但示例是**给 gallery / 陈列用的展示组件**，
+    // 引用生产代码要走包名出口（`@morlay/<包>`），与「包内跨面引用走包名出口」同一条口径——
+    // 相对路径一穿出 `__examples__` 目录就与生产源码的目录结构耦死，搬一个组件目录示例全红。
+    // 同一个 `__examples__` 目录内的相对引用（`./shared`）放行：示例之间共用的小件就近放。
+    "examples-need-package-name": {
+      meta: {
+        type: "problem",
+        docs: {
+          description: "示例（__examples__）跨目录引用走包名出口（同目录内 ./x 放行）",
+        },
+      },
+      create(context: RuleContext) {
+        const check = (node: Node): void => {
+          if (typeof context.filename !== "string") return;
+          const path = context.filename.split("\\").join("/");
+          const at = path.lastIndexOf(EXAMPLES_MARKER);
+          if (at < 0) return;
+          const specifier = typeof node.source?.value === "string" ? node.source.value : "";
+          if (!specifier.startsWith("./") && !specifier.startsWith("../")) return;
+          const examplesRoot = path.slice(0, at + EXAMPLES_MARKER.length);
+          const target = resolve(dirname(path), specifier).split("\\").join("/");
+          // 同一个 `__examples__` 目录之内（含它的子目录）→ 绿。
+          if (target.startsWith(examplesRoot)) return;
+          const pkgDir = packageDirOfPath(target);
+          const name = pkgDir === undefined ? "包名出口（@morlay/<包>）" : packageNameOf(pkgDir);
+          context.report({
+            node,
+            message:
+              '示例（`__examples__`）不是生产代码，跨目录引用走包名出口：改 import "' +
+              name +
+              '"——相对路径 "' +
+              specifier +
+              '" 从 ' +
+              examplesRoot +
+              " 穿到 " +
+              target +
+              "（同一个 `__examples__` 目录内可用 `./x`）。",
+          });
+        };
+        return {
+          ImportDeclaration: check,
+          ExportNamedDeclaration: check,
+          ExportAllDeclaration: check,
+        };
+      },
+    },
     "cross-face-needs-package-name": {
       meta: {
         type: "problem",

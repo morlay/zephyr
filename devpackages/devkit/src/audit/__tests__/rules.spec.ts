@@ -20,6 +20,7 @@ import {
   isForbiddenFaceEdge,
   isNonFaceFile,
   isTestPath,
+  isNonProductionPath,
   NON_FACE_DIRS,
   isUpstreamSpecifier,
   isBackendOnlyUpstreamSpecifier,
@@ -46,13 +47,34 @@ describe("面判定", () => {
   test("测试判定只认 __tests__ 目录（`src/testing/**` 是生产面）", () => {
     expect(isTestPath("packages/agent/dsh-x/src/__tests__/a.spec.ts")).toBe(true);
     expect(isTestPath("packages/agent/dsh-session/src/testing/log.ts")).toBe(false);
+    // `__examples__` 与 `__tests__` 同档（非生产），但「是不是测试」仍只认 `__tests__`。
+    expect(isTestPath("packages/zephyr/zephyr-ui/src/components/__examples__/Button.tsx")).toBe(
+      false,
+    );
+  });
+
+  test("非生产目录判定：`__tests__` 与 `__examples__` 都算（`src/testing/**` 仍是生产面）", () => {
+    expect(isNonProductionPath("packages/agent/dsh-x/src/__tests__/a.spec.ts")).toBe(true);
+    expect(
+      isNonProductionPath("packages/zephyr/zephyr-ui/src/components/components/__examples__/A.tsx"),
+    ).toBe(true);
+    expect(isNonProductionPath("packages\\agent\\dsh-x\\src\\__examples__\\A.tsx")).toBe(true);
+    expect(isNonProductionPath("packages/agent/dsh-session/src/testing/log.ts")).toBe(false);
+    // 名字只是长得像（不是那两段目录）不算。
+    expect(isNonProductionPath("packages/agent/dsh-x/src/my__examples__/a.ts")).toBe(false);
   });
 });
 
 describe("面目录下「不算面」的子目录（`NON_FACE_DIRS`）", () => {
-  // 集合成员的语义：`_internal/` 是手写物的家，其余三个是测试 / 依赖 / 产物——都不是「面」。
-  test("集合内容钉死（面目录下只有这四个子目录不算面）", () => {
-    expect([...NON_FACE_DIRS]).toEqual(["_internal", "__tests__", "node_modules", "dist"]);
+  // 集合成员的语义：`_internal/` 是手写物的家，其余四个是非生产 / 依赖 / 产物——都不是「面」。
+  test("集合内容钉死（面目录下只有这五个子目录不算面）", () => {
+    expect([...NON_FACE_DIRS]).toEqual([
+      "_internal",
+      "__tests__",
+      "__examples__",
+      "node_modules",
+      "dist",
+    ]);
   });
 
   test("面里的 `_internal/` 命中（任意深度、两个面、Windows 分隔符）", () => {

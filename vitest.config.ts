@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { defineConfig } from "vitest/config";
+import { vanillaCssPlugins } from "./packages/zephyr/zephyr-dev/src/cordis-assets/vanilla-css.ts";
 
 // 测试按**文件名**声明两个维度（不写 `// @vitest-environment` 文件头，也不靠目录 / 裸 `.tsx` 推断）：
 //
@@ -99,6 +100,9 @@ export default defineConfig(async () => {
   );
   return {
     oxc: { decorator: { legacy: true } },
+    // `.css.ts`（vanilla-extract）的组件样式：测试里 import 组件就会求值它们，必须与 dev / 构建链
+    // **同一份插件**（类名与注入形态同形；不然 `style()` 在没有文件作用域的运行时会直接抛）。
+    plugins: [vanillaCssPlugins({ name: "zephyr-ui-test", minify: false })],
     // 上游的 `/remote` 产物（`lib/typert.remote-client.ts`）会 `import { z } from "zod"`，而 pnpm 不把 zod
     // 提升到根（根清单里没有它），vendor 包自己的 `node_modules` 里也只有 workspace 链接——
     // 用例里从产物路径解析就是 `ERR_MODULE_NOT_FOUND`。指到 store 里那一份：`overrides` 已把全仓收成同一个

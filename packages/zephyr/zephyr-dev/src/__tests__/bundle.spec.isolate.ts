@@ -1096,3 +1096,106 @@ describe("产物里的 NODE_ENV（形态）", () => {
     expect(code).not.toContain("PRODUCTION_BUILD");
   });
 });
+
+// ── `.css.ts`（vanilla-extract）与 `import.meta.glob` 在联邦打包里被编译 / 展开 ──────────────────────
+//
+// 两件事 rolldown 1.6 都不做：`import.meta.glob` 原样输出（dev 链 vite 与 vitest 原生支持，只有这条链缺）；
+// `.css.ts` 的 `style()` 在运行时求值会抛（要有文件作用域与适配器）——所以两条链挂同一份插件，
+// 与 `cssInlinePlugins` 同形（样式注入 `<style>`、`data-plugin-css` 去重、class 名同形）。
+describe("vanilla-extract 的 .css.ts 与 import.meta.glob 在联邦打包里", () => {
+  /**
+   * 建一份「.css.ts + glob」的 fixture（每条用例一份，用完随用例删）。
+   * @returns 这次构建的全部产物正文。
+   */
+  async function productsOf(): Promise<string[]> {
+    const work = await realpath(await mkdtemp(join(tmpdir(), "dsh-bundle-ve-")));
+    onTestFinished(() => rm(work, { recursive: true, force: true }));
+    const cacheRoot = join(work, ".cache");
+    const host = join(work, "node_modules", "@morlay", "ve-host");
+    await mkdir(join(host, "src", "examples"), { recursive: true });
+    await writeFile(
+      join(host, "package.json"),
+      `${JSON.stringify({
+        name: "@morlay/ve-host",
+        version: "1.0.0",
+        exports: { ".": "./src/index.ts" },
+      })}\n`,
+      "utf8",
+    );
+    // 样式：`style()` 只在编译期可求值（运行时无文件作用域直接抛）。
+    await writeFile(
+      join(host, "src", "style.css.ts"),
+      [
+        'import { style } from "@vanilla-extract/css";',
+        'export const box = style({ color: "red", paddingTop: 8 });',
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    // 示例（`import.meta.glob` 的匹配面）：eager 与懒加载各取一次。
+    await writeFile(join(host, "src", "examples", "one.tsx"), "export const one = 1;\n", "utf8");
+    await writeFile(join(host, "src", "examples", "two.tsx"), "export const two = 2;\n", "utf8");
+    await writeFile(
+      join(host, "src", "index.ts"),
+      [
+        'import { box } from "./style.css.ts";',
+        'const eager = import.meta.glob("./examples/*.tsx", { eager: true });',
+        'const lazy = import.meta.glob(["./examples/*.tsx"]);',
+        // 字符串 / 模板串 / 正则 / 注释里的同名文本是数据，不是调用（本文件自己的错误消息就含 `import.meta.glob(`）。
+        'const message = "import.meta.glob( 没有配对的括号";',
+        "const tpl = `import.meta.glob( 模板串里的文本`;",
+        "const pattern = /import.meta.glob\\(/u;",
+        '// import.meta.glob("./comments/*.tsx") 是注释',
+        "export const out = { box, eager, lazy, message, tpl, pattern };",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const built = await bundlePackage({
+      nodeStub: join(dirname(fileURLToPath(import.meta.url)), "..", "node-stub", "node-stub.cjs"),
+      cacheRoot,
+      repoRoot: work,
+      alias: [],
+      name: "@morlay/ve-host",
+      version: "1.0.0",
+      input: { index: join(host, "src", "index.ts") },
+      watch: [join(host, "src")],
+      manifestOf: join(host, "package.json"),
+    });
+    return await Promise.all(
+      [...(built?.files.values() ?? [])].map(async (relative) =>
+        readFile(join(cacheRoot, relative), "utf8"),
+      ),
+    );
+  }
+
+  test(".css.ts 被编译：导出 class 名（style_box__…）、样式注入进 <style>，产物里不留未编译的 style() 调用", async () => {
+    const joined = (await productsOf()).join("\n");
+    expect(joined).toMatch(/style_box__[a-z0-9]+/u);
+    expect(joined).not.toContain("style({");
+    // 注入语句与 CSS 文本（minify 后 `color:red`）都在。
+    expect(joined).toContain("data-plugin-css");
+    const css = /const css = ("(?:[^"\\]|\\.)*");/u.exec(joined)?.[1];
+    expect(css).toBeDefined();
+    const text = stringJsonOf(css ?? '""');
+    expect(text).toContain("color:red");
+    expect(text).toContain("padding-top:8px");
+  });
+
+  test("import.meta.glob 被展开：eager 是静态 import 的映射、懒加载是 () => import(…)；文本形态原样保留", async () => {
+    const joined = (await productsOf()).join("\n");
+    // 调用被展开（产物里不留 `import.meta.glob("./examples…`）；文本形态不是调用，原样留着（不误当调用炸掉）。
+    expect(joined).not.toContain('import.meta.glob("./examples');
+    expect(joined).toContain("import.meta.glob( 没有配对的括号");
+    expect(joined).toContain("import.meta.glob( 模板串里的文本");
+    expect(joined).toContain('"./examples/one.tsx"');
+    expect(joined).toContain('"./examples/two.tsx"');
+    // 懒加载形态：值是函数（`() => import(…)`，rolldown 把动态 import 折成 `Promise.then` 也认）。
+    expect(joined).toMatch(/"\.\/examples\/one\.tsx": \(\) =>/u);
+    // eager 形态：两个模块都被真的打包进来（rolldown 把常量折进导出对象，值仍在）。
+    expect(joined).toContain("one_exports");
+    expect(joined).toContain("two_exports");
+    expect(joined).toContain("one: () => 1");
+    expect(joined).toContain("two: () => 2");
+  });
+});

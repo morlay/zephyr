@@ -19,6 +19,8 @@ export {
 export { jsExpr, isJsExpr, type JsExpr } from "./patch-expr.ts";
 export { prebundleDependency, type PrebundledDependency } from "./prebundle.ts";
 export { compileCssModule, compileGlobalCss, compileStyleModule, cssInlinePlugins } from "./css.ts";
+export { vanillaCssPlugins } from "./vanilla-css.ts";
+export { importMetaGlobPlugin } from "./import-meta-glob.ts";
 export {
   bundleClientFactory,
   bundleClientLibrary,

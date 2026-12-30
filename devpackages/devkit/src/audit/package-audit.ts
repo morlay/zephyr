@@ -21,7 +21,7 @@ import {
   isForbiddenFaceEdge,
   isParentSpecifier,
   isSharedUpstreamFace,
-  isTestPath,
+  isNonProductionPath,
   isTestSource,
   isNonFaceFile,
   isGeneratedArtifact,
@@ -531,8 +531,8 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   const imports = await Promise.all(files.map(importsOf));
 
   // 端点认领差集的三份原料（判据在 `remote-claims.ts`，规则在 `rules.ts`）。
-  // 只看生产代码：测试里装别的域是正当的，不算认领、也不算需求。
-  const productionFiles = files.filter((file) => !file.includes(sep + "__tests__" + sep));
+  // 只看生产代码：测试与示例里装别的域是正当的，不算认领、也不算需求。
+  const productionFiles = files.filter((file) => !isNonProductionPath(file));
   // 类表是**同包跨文件**共享的：`@RemoteGroup()` 无名的那批端点行，组名写在另一个文件的契约类上。
   const remoteClassTable = new Map<string, { group: string; base: string; own: boolean }>();
   /**
@@ -549,7 +549,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
     spec: string;
   }[] = [];
   for (const entry of imports) {
-    if (entry.file.includes(sep + "__tests__" + sep)) continue;
+    if (isNonProductionPath(entry.file)) continue;
     for (const [name, reexport] of entry.reexports) {
       reexportFacts.push({
         pkg: String(manifest.name),
@@ -634,7 +634,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   };
   const faces: string[] = [];
   for (const [index, file] of files.entries()) {
-    if (file.includes(sep + "__tests__" + sep)) continue;
+    if (isNonProductionPath(file)) continue;
     if (file.endsWith(".css")) continue;
     // 豁免：`src/testing/**`（装整应用是职能）与 `exports` 指向的出口文件（它就是收拢共享契约的地方）。
     if (/(^|[\\/])src[\\/]testing[\\/]/u.test(file)) continue;
@@ -709,7 +709,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   //     手写绕过承载者；生成物的引用不因此从统计里消失，见下面的 `upstreamImports` 与汇总器的 `·` 行）。
   const generatedFiles = new Map<string, boolean>();
   for (const entry of imports) {
-    if (entry.file.includes(sep + "__tests__" + sep)) continue;
+    if (isNonProductionPath(entry.file)) continue;
     if (!entry.occurrences.some((occurrence) => occurrence.spec.startsWith("@deepseek-ai/")))
       continue;
     generatedFiles.set(entry.file, await isGeneratedFileOf(entry.file));
@@ -718,7 +718,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   for (const [index, entry] of imports.entries()) {
     // 只看**生产代码**：测试里装别的域的上游包是正当的。
     const file = files[index];
-    if (file === undefined || file.includes(sep + "__tests__" + sep)) continue;
+    if (file === undefined || isNonProductionPath(file)) continue;
     // 按**文件**判，不按包判：一个包里既有生成物直连、也有手写直连时，只有前者豁免。
     const handwritten = generatedFiles.get(file) !== true;
     for (const spec of [...entry.static, ...entry.dynamic]) {
@@ -735,7 +735,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   const upstreamValues = new Set<string>();
   for (const [index, entry] of imports.entries()) {
     const file = files[index];
-    if (file === undefined || file.includes(sep + "__tests__" + sep)) continue;
+    if (file === undefined || isNonProductionPath(file)) continue;
     for (const spec of [...entry.valueStatic, ...entry.dynamic]) {
       if (spec.startsWith("@deepseek-ai/")) upstreamValues.add(packageNameOf(spec));
     }
@@ -759,7 +759,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
    */
   const upstreamImports: { spec: string; at: string; generated: boolean }[] = [];
   for (const entry of imports) {
-    if (entry.file.includes(sep + "__tests__" + sep)) continue;
+    if (isNonProductionPath(entry.file)) continue;
     const generated = generatedFiles.get(entry.file) === true;
     for (const occurrence of entry.occurrences) {
       const at = relative(cwd, entry.file) + ":" + String(occurrence.line);
@@ -833,7 +833,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   const exViolations: string[] = [];
   if (group === "agent-ex") {
     for (const entry of imports) {
-      if (entry.file.includes(`${sep}__tests__${sep}`)) continue;
+      if (isNonProductionPath(entry.file)) continue;
       // **浏览器半（`src/ui/**`）多一个合法入口：别的包的 `ui`**（ui 引 ui 是同一层，不是越界）。
       // 禁的是 ui → root/server：那是把宿主侧实现拖进浏览器包。
       const fromUi = entry.file.includes(`${sep}src${sep}ui${sep}`);
@@ -890,7 +890,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   const SELF_SHARED_EXITS = new Set([packageName + "/contract", packageName + "/endpoint"]);
   for (const entry of imports) {
     const face = contractOnlyFaceOf(entry.file);
-    if (face === undefined || isTestPath(entry.file)) continue;
+    if (face === undefined || isNonProductionPath(entry.file)) continue;
     for (const occurrence of entry.occurrences) {
       const spec = occurrence.spec;
       if (spec !== packageName && !spec.startsWith(packageName + "/")) continue;
@@ -914,8 +914,8 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   const importsByFile = new Map(imports.map((entry) => [entry.file, entry]));
   const endpointClosure = new Set<string>();
   for (const entry of imports) {
-    // 用例不进口：判的是 `./endpoint` 出口发出去的那份闭包（口径同 A2 的 `__tests__` 豁免）。
-    if (contractOnlyFaceOf(entry.file) !== "endpoint" || isTestPath(entry.file)) continue;
+    // 用例与示例不进口：判的是 `./endpoint` 出口发出去的那份闭包（口径同 A2 的非生产豁免）。
+    if (contractOnlyFaceOf(entry.file) !== "endpoint" || isNonProductionPath(entry.file)) continue;
     const faceRoot = faceRoots.get("endpoint") ?? join(cwd, "src", "endpoint");
     const queue = [entry.file];
     while (queue.length > 0) {
@@ -1077,7 +1077,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   //    ② `node:` 内置模块（任何形态，含 `import type`）：类型面出现它，说明这一面设计上就贴了宿主；
   //    ③ 后端专属上游包（`BACKEND_ONLY_UPSTREAM_PREFIXES`）的**运行期**形态：子进程 / 原生模块 / 执行器 / cordis 运行期。
   //
-  //    口径：只判生产代码（`__tests__/**` 不进口）；闭包等于「所有 contract 面文件 ∪ endpoint 面闭包」——
+  //    口径：只判生产代码（`__tests__/**` / `__examples__/**` 不进口）；闭包等于「所有 contract 面文件 ∪ endpoint 面闭包」——
   //    面入口纪律（A2）与 `shared→face` 已把这两面的相对导入关在 `./` 与 `../contract/**` 里，所以这两集合就是
   //    发出去的闭包。命中全列（与 A / A2 / B 同一个 `violations`）。
   //
@@ -1165,7 +1165,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
 
   // D) **用了但没声明**（3)「声明未用」的反面）：裸说明符必须在**对应区段**声明。
   //
-  //    分区段是清单语义本身：生产文件（`src/**`，排除 `__tests__` 与 `src/testing`）要 `dependencies` 或
+  //    分区段是清单语义本身：生产文件（`src/**`，排除 `__tests__` / `__examples__` 与 `src/testing`）要 `dependencies` 或
   //    `peerDependencies`（装发布包的人拿到的就是这两份）；测试文件要 `devDependencies`（或 `dependencies`）。
   //    **声明位置不对也算违规**：生产文件用一个只声明在 `devDependencies` 的包，本仓 install 后能跑，用户装
   //    发布包时那个 import 解析不到。
@@ -1230,7 +1230,7 @@ export async function auditPackage(cwd: string): Promise<PackageAuditResult> {
   //    判据的家在 `zephyr-app/src/client/remote/dynamic-face.ts` 的 `remoteNamespaceKey` 注释里。
   const remoteLiterals: string[] = [];
   for (const file of files) {
-    if (isTestPath(file) || file.endsWith(".css")) continue;
+    if (isNonProductionPath(file) || file.endsWith(".css")) continue;
     // 两个「名字怎么算」的定义处豁免：`dynamic-face.ts` 的 `remoteNamespaceKey` 是名字的算处，
     // `remote.service.ts` 的 `publishNamespace` 是注册侧的另一半（`"remote." + namespace` 就在它里面）。
     if (/(^|[\\/])(dynamic-face|remote\.service)\.ts$/u.test(file)) continue;
