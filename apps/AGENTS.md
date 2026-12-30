@@ -4,7 +4,7 @@
 > 前者 → 这里。后者 → 框架层（[`packages/zephyr/`](../packages/zephyr/AGENTS.md) 的启动器与装配内核）。
 
 本层只有三样东西：**工作区配置、两份装配清单（宿主半 + 浏览器半）、部署值。** 生命周期（装配、重载、端口、退出码）与装配机制归启动器；
-行的形状与默认值归各域包。`zephyr-custom` 从源码装配；`dsh` 是容器部署壳（装发布线上的包验发布线）。
+行的形状与默认值归各域包。`zephyr-custom` 从源码装配；`ui-gallery` 是最小预览 app（只交清单、不装业务域，陈列页住 `@morlay/zephyr-ui/gallery`）；`dsh` 是容器部署壳（装发布线上的包验发布线）。
 
 ## 三条红线
 
@@ -20,7 +20,7 @@
 
 ```sh
 rg -n 'bootstrapApplication\(' apps -g '*.ts' | grep -v __tests__   # 必须零命中（宿主侧只交清单；用例自建 app 不算）
-rg -n 'bootstrapClient\(' apps -g '*.ts'          # 恰好 1 处：zephyr-custom/src/client/app-boot.ts
+rg -n 'bootstrapClient\(' apps -g '*.ts' | grep -v __tests__   # 恰好 2 处：两个 app 各 1 处（zephyr-custom 与 ui-gallery 的 src/client/app-boot.ts）
 ```
 
 2. **无业务分支、无自造服务**：
@@ -31,7 +31,7 @@ rg -n '^class |@Injectable|implements ' apps -g '*.ts' | grep -v __tests__      
 ```
 
 3. **部署值的读点唯一**：`rg -n 'process\.env' apps -g '*.ts'` 必须零命中 —— 部署值只经启动器传进来的 `options`（`dataDir` / `defaultWorkingDirectory` …）写进 `AppEnv`，行自己 inject 它取值；装配面不读环境变量、也不逐行传路径。档位这类「装配选择」用 `provideXxx(configure(...))` 表达，不进 `AppEnv`。
-4. **清单：不撞名 + 两份都真的装得起来**：`pnpm exec vitest run apps/zephyr-custom`（`pnpm exec vitest list --filesOnly apps/zephyr-custom` 列出的都要跑——`vitest run` 的口径就是这个目录，别按文件数写死；少一个 = 那一半又没人装过）；判据分层与验证口径见[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)
+4. **清单：不撞名 + 两份都真的装得起来**：`pnpm exec vitest run apps`（两个 app 各跑一次：`zephyr-custom` 与最小预览 app `ui-gallery`——`vitest run <目录>` 的口径就是那个目录，别按文件数写死；少一个 = 那一半又没人装过）；判据分层与验证口径见[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)
 
    - `assembly-duplicates.spec.ts`：只算名字（`provide` 严格：同名再注册直接抛），不 boot；`__tests__/page-skeleton.spec.ts`：页面骨架的 `<base href="/">` 与入口 script 的相对 src（只读 `src/client/index.html`，不 boot）；
    - `client/__tests__/client-boot.spec.dom.ts` 与 `__tests__/host-boot.spec.ts`：`appClientProviders()` /
@@ -56,4 +56,4 @@ PKG=dsh-session-mode-profile; VER=${ZEPHYR_VERSION:-0.2.4}; curl -s -o /tmp/p.tg
 ## 记录
 
 层记录在[本层记录树](./.agents/)：[装配层的边界原文](./.agents/designs/20261113-装配层.md)、[整装测试的判据分层](./.agents/designs/20261113-整装测试的判据分层.md)（判据落在哪一层）、[本层如何验证](./.agents/standards/HOW_TO_VERIFY.md)与[本层术语表](./.agents/GLOSSARY.md)（部署值 / 宿主装配面 / 补洞行 / 测试门禁 / 组装验证 / 判据下沉的定义处）；层根不放包级记录。设计目录见[本层设计目录](./.agents/CONTENTS.md)。
-门面与用法：[示例工作区的门面](./zephyr-custom/README.md) · [容器部署壳的门面](./dsh/README.md)。记录格式与 home 见[仓库根规则](../AGENTS.md)。
+门面与用法：[示例工作区的门面](./zephyr-custom/README.md) · [预览 app 的门面](./ui-gallery/README.md) · [容器部署壳的门面](./dsh/README.md)。记录格式与 home 见[仓库根规则](../AGENTS.md)。
