@@ -3,7 +3,7 @@
 //
 // 判据（T4 从 CLI 搬来时一字未改）：
 //   · 清单来自 `planPrebundle`（应用 client 入口的静态 import 图）；
-//   · `REQUIRED_PREBUNDLE` 是三个已知包的断言，缺一个即失败；
+//   · 必现包按该应用的 client 入口与依赖清单推导（`requiredPrebundleOf`），缺一个即失败；
 //   · 清单为空 / 缺已知包 → 抛错；逐条 `bundlePackage` 的失败汇总进结果，由调用方决定红；
 //   · 产物落在调用方给的 `outDir`：dev 传 `<dataDir>/cache/client-modules`，
 //     build 传 `<outputDir>/client_modules`——**同一语义、只换目录**（设计决定 7）。
@@ -35,17 +35,25 @@ import {
   type PrebundleFailure,
   type PrebundleTarget,
 } from "../federation/prebundle.ts";
-import { planPrebundle } from "../federation/prebundle-plan.ts";
+import {
+  packageNameOfSpecifier,
+  planPrebundle,
+  specifiersOf,
+} from "../federation/prebundle-plan.ts";
 import { nodeStubPathOf } from "../internal/package-root.ts";
 import { jsonFileOf, jsonRecordOf, messageOf, propertyOf, stringOf } from "../shape.ts";
 import { decodePackageName, exportNameOfFileName } from "../internal/resolve.ts";
 
 /**
- * 必须出现在清单里的包：它们的 client 入口是页面骨架的一部分，缺了就说明枚举规则漏了（不是可选集）。
+ * **已知必现样本**：它们的 client 入口是页面骨架的一部分，出现过就说明枚举规则不能漏（不是可选集）。
  *
  * `shiki` 是这条规则最硬的样本：它只装在上游 `ui-primitives` 的 `node_modules` 里，
  * 应用清单既看不见、也没声明它。枚举因此要下潜到 `@deepseek-ai/dsh-client*` 并按**引用方**解析包根
  * （见 `prebundle-plan.ts`）；少任何一半，它就从清单里静默消失。
+ *
+ * 这张表**不是全局门槛**：哪些样本对某个应用生效，由 {@link requiredPrebundleOf} 按**该应用的依赖清单**
+ * 推导——一个不依赖业务包的最小应用（如 `apps/ui-gallery`）不会因为没装 `@morlay/dsh-conversation`
+ * 或 `shiki` 被误判；而全量应用（`apps/zephyr-custom`）的三个样本全部生效，原判据一字不变地保留。
  *
  * 这条断言**不跟着放宽**：放宽它等于把「清单不完整」变成静默降级。
  */
@@ -54,6 +62,114 @@ export const REQUIRED_PREBUNDLE = [
   "@morlay/dsh-conversation",
   "shiki",
 ] as const;
+
+/** 应用清单里参与「必现包」推导的依赖字段。 */
+const DEPENDENCY_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+
+/** 推导必现包的输入。 */
+export interface RequiredPrebundleOptions {
+  /** 应用清单（`package.json`）绝对路径。 */
+  readonly appManifest: string;
+  /** 应用 client 入口（`src/client/app-boot.ts`）绝对路径。 */
+  readonly clientEntry: string;
+}
+
+/**
+ * 解析一个包的清单（按 `from` 这个基准位置找，软链解到真实路径）。
+ *
+ * 真实路径是必须的：pnpm 的严格布局把同名多版本的依赖摆在 `.pnpm/<pkg>@<ver>/node_modules` 下，
+ * 软链路径那一侧的上级目录里看不见它自己的依赖（`shiki` 就是 `ui-primitives` 真实路径下的兄弟目录）。
+ * @param name - 包名。
+ * @param from - 解析基准（一个清单文件的绝对路径）。
+ * @returns 清单绝对路径（软链已解开）；解析不到时 `undefined`。
+ */
+async function manifestOfPackage(name: string, from: string): Promise<string | undefined> {
+  let found: string | undefined;
+  try {
+    found = findPackageJSON(name, pathToFileURL(from).href);
+  } catch {
+    return undefined;
+  }
+  if (found === undefined) return undefined;
+  return await realpath(found).catch(() => found);
+}
+
+/**
+ * 应用清单声明的依赖名（`dependencies` / `devDependencies` / `peerDependencies` / `optionalDependencies`）。
+ * @param appManifest - 应用清单绝对路径。
+ * @returns 依赖名（去重）。
+ */
+async function declaredDependenciesOf(appManifest: string): Promise<readonly string[]> {
+  const manifest = await jsonFileOf(appManifest);
+  const names = new Set<string>();
+  for (const field of DEPENDENCY_FIELDS) {
+    const table = propertyOf(manifest, field);
+    if (table === undefined || table === null || typeof table !== "object") continue;
+    for (const name of Object.keys(table)) names.add(name);
+  }
+  return [...names];
+}
+
+/**
+ * 一个裸说明符是不是「包名」（`node:` 内建、`#` 导入映射、URL 都不算）。
+ * @param specifier - 说明符原文。
+ * @returns 是包说明符则为 `true`。
+ */
+function isPackageSpecifier(specifier: string): boolean {
+  if (specifier === "" || specifier.startsWith("#") || specifier.startsWith("node:")) return false;
+  return !specifier.includes("://");
+}
+
+/**
+ * **按该应用推导必现包**（它们必须出现在预编译清单里，缺一个就是枚举规则漏了）。
+ *
+ * 两个来源，都不手写名单：
+ * 1. **client 入口的静态 import**：页面骨架直接引用的包必须有自己的产物——解析不到包根、没有版本、
+ *    入口解析不到、被 include glob 滤掉……任何一种「枚举漏了」都会让它不出现在 targets 里；
+ * 2. **{@link REQUIRED_PREBUNDLE} 样本里对本次依赖生效的那些**：样本命中「应用清单声明的依赖名」，
+ *    或能从某个声明依赖（按真实路径解析它的清单）的上下文里解析到——后者就是 `shiki` 的形态
+ *    （应用的依赖 `ui-primitives` 声明了它，应用清单自己看不见）。不依赖它们的应用不适用该样本。
+ * @param options - 应用清单与 client 入口。
+ * @returns 必现包名（字母序）。
+ */
+export async function requiredPrebundleOf(
+  options: RequiredPrebundleOptions,
+): Promise<readonly string[]> {
+  const required = new Set<string>();
+  const source = await readFile(options.clientEntry, "utf8").catch(() => "");
+  if (source !== "") {
+    for (const specifier of specifiersOf(source, options.clientEntry).bare) {
+      if (!isPackageSpecifier(specifier)) continue;
+      required.add(packageNameOfSpecifier(specifier));
+    }
+  }
+  const declared = await declaredDependenciesOf(options.appManifest);
+  const declaredManifests: string[] = [];
+  for (const name of declared) {
+    const manifest = await manifestOfPackage(name, options.appManifest);
+    if (manifest !== undefined) declaredManifests.push(manifest);
+  }
+  for (const sample of REQUIRED_PREBUNDLE) {
+    if (declared.includes(sample)) {
+      required.add(sample);
+      continue;
+    }
+    let applies = false;
+    for (const manifest of declaredManifests) {
+      if ((await manifestOfPackage(sample, manifest)) !== undefined) {
+        applies = true;
+        break;
+      }
+    }
+    if (applies) required.add(sample);
+  }
+  return [...required].sort((left, right) => left.localeCompare(right));
+}
 
 /** 一次预编译的输入。 */
 export interface CompileOptions {
@@ -150,7 +266,7 @@ async function reachabilityOf(outDir: string, entry: string): Promise<Reachabili
  * 把应用前端图编译成联邦产物 + 页面骨架。
  * @param options - 工作区、诊断信息与产物落点。
  * @returns 成功条数、失败明细、页面落点、共享运行时地址与被兜底的地址。
- * @throws Error 清单为空、缺 `REQUIRED_PREBUNDLE` 里的已知包、共享运行时聚合产物编不出来，
+ * @throws Error 清单为空、缺 `requiredPrebundleOf` 推导出的必现包、共享运行时聚合产物编不出来，
  *   或共享运行时被 default 导入（都是构建失败，不静默降级）。
  */
 export async function compile(options: CompileOptions): Promise<CompileResult> {
@@ -163,11 +279,14 @@ export async function compile(options: CompileOptions): Promise<CompileResult> {
   if (plan.targets.length === 0) {
     throw new Error(`前端预编译清单为空：静态 import 图里没枚举到任何目标。\n  ${where}`);
   }
-  const missing = REQUIRED_PREBUNDLE.filter(
+  const required = await requiredPrebundleOf({ appManifest, clientEntry });
+  const missing = required.filter(
     (name) => !plan.targets.some((target: PrebundleTarget) => target.name === name),
   );
   if (missing.length > 0) {
-    throw new Error(`前端预编译清单缺已知包：${missing.join(", ")}\n  ${where}`);
+    throw new Error(
+      `前端预编译清单缺必现包：${missing.join(", ")}（必现包按该应用的 client 入口静态 import 与依赖清单推导）\n  ${where}`,
+    );
   }
   // **应用入口自己也是一个联邦目标**（设计 §三 的 `<app>@<ver>/client.js`）：页面骨架只认地址，
   // 入口产物与按包产物同形——静态目录里没有"特殊的那一个文件"。
