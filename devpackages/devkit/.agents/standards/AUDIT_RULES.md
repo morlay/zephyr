@@ -40,7 +40,7 @@
 9. **装插件与登记端点不混在一个 `onInit`**：扫全部带 `onInit` 的类；违规是同一个 `onInit` 里既装上游插件又登记端点描述。
 10. **`remote.<组>` 的读 ↔ 挂闭合**：扫全仓源文件的读法（`inject: ['remote.x']` / `whenNamespace` / `remoteNamespaceOf`，以及组面读口 `RemoteGroupFaces.require` / `requireNow` / `faceOf` / `when` 与 `requireGroupFace` / `groupFaceOf` 的实参——字面量、同文件字符串常量，或经 `@RemoteGroup({ name })` 解析的契约类；静态解析不出的形参不算）与挂法（我们的 `$mount(remoteDescriptorsOf(<契约>))`、上游贡献的 `$mount(TYPERT_REMOTE)`）；违规是 `read-without-mount` / `mount-without-reader` / `unresolved-contract` / `dead-judgment`。
 11. **端点三面的文件名**：扫 `src/{endpoint,server,ui}` 里承载某一组某个面的类；违规是文件名 ≠ `<组名 kebab>` + 面后缀，或组名解析不出来。
-12. **端点认领差集**：扫应用的装配清单 × 客户端会调的组；违规是浏览器会调的组在宿主侧没有装进清单的认领者。
+12. **端点认领差集**：扫应用的装配清单 × 该应用依赖闭包（`package.json` 的 `dependencies` 传递展开）内各包声明的远程组；违规是闭包内的组在宿主侧没有装进清单的认领者（闭包外的包 = 这个应用不装，不算它的需求；不装业务域的最小应用靠这条收敛，见 `remote-claims.ts` 的 `demandsInClosureOf`）。
 13. **测试夹具全部入库**：扫 `packages/**/__tests__/**/fixtures/**`；违规是夹具没进 git。
 14. **catalog 归属**：扫 `pnpm-workspace.yaml` 的 `catalog`；违规是键里出现 workspace 内的包名。
 15. **文档判据**：扫全仓 `.agents/**` 与每份 `AGENTS.md` / `README.md`；违规是死链、label 重写目标名、正文里裸着仓库内路径、
