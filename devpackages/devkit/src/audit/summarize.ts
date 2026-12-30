@@ -28,6 +28,8 @@ import {
   assemblyFactsOf,
   buildUpstreamIndex,
   claimGapTextOf,
+  demandsInClosureOf,
+  dependencyClosureOf,
   ENTRY_SERVICE_PROVIDE,
   ENTRY_SERVICE_ROW,
   installedOf,
@@ -1080,6 +1082,30 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
   const allEdges = reports.flatMap((entry) => entry.remoteEdges ?? []);
   const allLists = reports.flatMap((entry) => entry.remoteLists ?? []);
   const allRemovals = reports.flatMap((entry) => entry.remoteRemovals ?? []);
+  /** 每包的需求（包名 + 需求）：应用的需求范围按依赖闭包从这份里挑。 */
+  const demandPackages = reports.map((entry) => ({
+    pkg: entry.pkg,
+    demands: entry.remoteDemands ?? [],
+  }));
+  /**
+   * 每包的**清单依赖**（`dependencies` + `peerDependencies`）：应用的依赖闭包沿它展开。
+   *
+   * 应用装哪些包的唯一声明处是 `apps/<app>/package.json` 的 `dependencies`；不在闭包里的包 =
+   * 这个应用不装它，它声明的远程需求也不该由这个应用的宿主清单来认领（见 `demandsInClosureOf`）。
+   */
+  const depsOfPackage = new Map<string, readonly string[]>();
+  for (const entry of reportsAll) {
+    const manifestSource = await readFile(join(entry.dir, "package.json"), "utf8").catch(
+      () => undefined,
+    );
+    if (manifestSource === undefined) continue;
+    const manifest = jsonRecordOf(manifestSource, entry.pkg + " package.json");
+    depsOfPackage.set(entry.pkg, [
+      ...Object.keys(recordOfOrUndefined(manifest["dependencies"]) ?? {}),
+      ...Object.keys(recordOfOrUndefined(manifest["peerDependencies"]) ?? {}),
+    ]);
+  }
+  const workspacePackageNames = new Set(reportsAll.map((entry) => entry.pkg));
   const remoteUnknowns = reports.flatMap((entry) =>
     (entry.remoteUnknown ?? []).map((line) => entry.pkg + "  " + line),
   );
@@ -1153,6 +1179,48 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
         continue;
       }
       const assembly = await assemblyFactsOf(source);
+      // **需求范围按应用的依赖闭包收敛**：判据原意是「客户端会调的组，宿主侧要有装上清单的认领者」，
+      // 而客户端指这个应用的浏览器半——它只装依赖闭包里的包。全仓需求一律算进差集的话，
+      // 一个不装业务域的最小应用（`apps/ui-gallery`）结构性必红：那些业务组不是它的缺口。
+      const appManifestSource = await readFile(
+        join(workspace, "apps", app, "package.json"),
+        "utf8",
+      ).catch(() => undefined);
+      let appDeps: string[] | undefined;
+      if (appManifestSource !== undefined) {
+        try {
+          const appManifest = jsonRecordOf(appManifestSource, "apps/" + app + "/package.json");
+          appDeps = Object.keys(recordOfOrUndefined(appManifest["dependencies"]) ?? {});
+        } catch {
+          appDeps = undefined;
+        }
+      }
+      if (appDeps === undefined) {
+        reporter.error(
+          "✗ 端点认领差集（应用 " +
+            app +
+            "）：读不出 apps/" +
+            app +
+            "/package.json 的 dependencies（需求范围算不出来，别当通过）",
+        );
+        reporter.fail(1);
+        continue;
+      }
+      const closure = dependencyClosureOf({
+        roots: appDeps,
+        depsOfPackage,
+        known: workspacePackageNames,
+      });
+      const appDemands = demandsInClosureOf({ packages: demandPackages, closure });
+      reporter.log(
+        "· 端点认领差集（应用 " +
+          app +
+          "）：需求范围 = 依赖闭包 " +
+          String(closure.size) +
+          " 个包 / " +
+          String(new Set(appDemands.map((demand) => demand.group)).size) +
+          " 组（闭包外的包产生的需求不算这个应用）",
+      );
       const installed = installedOf({
         calls: assembly.calls,
         edges: [...allEdges, ...assembly.edges],
@@ -1166,7 +1234,7 @@ export async function summarizeAudit(options: SummarizeOptions): Promise<number>
         installed.provides.has(ENTRY_SERVICE_PROVIDE) || installed.rows.has(ENTRY_SERVICE_ROW);
       const claims = entryInstalled ? [...allClaims, ...entryClaims] : allClaims;
       const { missing, unknown } = missingClaimsOf({
-        demands: allDemands,
+        demands: appDemands,
         claims,
         installedRows: installed.rows,
         upstreamGroupsOf: groupsOf,

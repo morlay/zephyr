@@ -6,6 +6,8 @@ import { describe, expect, test } from "vitest";
 import {
   assemblyFactsOf,
   claimGapTextOf,
+  demandsInClosureOf,
+  dependencyClosureOf,
   installedOf,
   missingClaimsOf,
   remoteFactsOf,
@@ -495,5 +497,61 @@ describe("认领追到上游产物（跨包转出链）", () => {
         index,
       ),
     ).toBe("@deepseek-ai/dsh-api-other-controller/remote");
+  });
+});
+
+describe("应用的需求范围（依赖闭包）", () => {
+  const depsOfPackage = new Map<string, readonly string[]>([
+    ["@morlay/app-dep", ["@morlay/biz", "react"]],
+    ["@morlay/biz", ["@morlay/session"]],
+    ["@morlay/session", []],
+    ["@morlay/unrelated", []],
+  ]);
+  const known = new Set(depsOfPackage.keys());
+  const bizDemand: RemoteDemand = { group: "settings", file: "src/endpoint/settings.endpoint.ts" };
+  const unrelatedDemand: RemoteDemand = { group: "llm", file: "src/endpoint/llm.endpoint.ts" };
+
+  test("闭包沿 workspace 内包的清单依赖传递展开，外部包不进来", () => {
+    const closure = dependencyClosureOf({
+      roots: ["@morlay/app-dep", "react"],
+      depsOfPackage,
+      known,
+    });
+    expect([...closure].sort()).toEqual(["@morlay/app-dep", "@morlay/biz", "@morlay/session"]);
+  });
+
+  test("需求只收闭包内那些包产生的：闭包外的业务组不算这个应用的需求", () => {
+    const demands = demandsInClosureOf({
+      packages: [
+        { pkg: "@morlay/biz", demands: [bizDemand] },
+        { pkg: "@morlay/unrelated", demands: [unrelatedDemand] },
+      ],
+      closure: new Set(["@morlay/biz"]),
+    });
+    expect(demands).toEqual([bizDemand]);
+  });
+
+  // 反证：收敛只剔「闭包外的包」——闭包里的客户端装了、宿主清单缺那一行时，差集照样红。
+  test("反证：闭包内的需求缺宿主认领 → 差集仍报那个组", () => {
+    const demands = demandsInClosureOf({
+      packages: [{ pkg: "@morlay/biz", demands: [bizDemand] }],
+      closure: new Set(["@morlay/biz"]),
+    });
+    const { missing } = missingClaimsOf({
+      demands,
+      claims: [
+        {
+          kind: "handler",
+          group: "settings",
+          row: "class:SettingEndpointDefault",
+          file: "src/server/settings.endpoint.ts",
+        },
+      ],
+      installedRows: new Set(["class:OtherRow"]),
+      upstreamGroupsOf: () => [],
+    });
+    expect(missing.map((item) => [item.group, item.hostRowSomewhere])).toEqual([
+      ["settings", true],
+    ]);
   });
 });

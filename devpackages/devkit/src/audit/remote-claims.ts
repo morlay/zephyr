@@ -3,6 +3,8 @@
 // 判据一句话：客户端会调的每个 remote 组，宿主侧都必须有一个**认领者**，且该认领者所在的行
 // 必须出现在应用的装配清单里。组名级判据只抓「整个组没认领」（浏览器侧 404 的形态）；
 // 「组在但某方法没实现」由各包的闭环判据守。
+// 「客户端会调的组」按应用圈：只算该应用依赖闭包内各包声明的需求（`demandsInClosureOf`），
+// 不装业务域的应用不替业务域认领缺口。
 //
 // 这个文件只做**语法层**的事（解析事实、算差集），不读文件系统：扫描在 `package-audit.ts`（逐包）
 // 与 `summarize.ts`（根上 + 应用清单）里，规则与豁免在 `rules.ts` 里。
@@ -923,6 +925,54 @@ export function installedOf(input: {
     for (const row of list.rows) if (!removed.has(row)) rows.add(row);
   }
   return { provides, rows };
+}
+
+/**
+ * 一个应用的**依赖闭包**：从它 `package.json` 的 `dependencies` 出发，沿 workspace 内各包清单的依赖传递展开。
+ *
+ * 用它是为了圈定「这个应用装了哪些包」：应用的装配清单只声明「装哪些行」，它引用的包写在清单依赖里
+ * （装配层判据 7：依赖只留应用真正用到的东西）。闭包外的包 = 这个应用不装，它声明的远程需求
+ * 也不会被这个应用的浏览器调到。
+ * @param input.roots 直接依赖（应用 `package.json` 的 `dependencies` 键）。
+ * @param input.depsOfPackage 包名 → 它清单里的依赖名（`dependencies` + `peerDependencies`）。
+ * @param input.known 展开只在 workspace 内的包上走（外部 / 上游包没有本仓的需求）。
+ * @returns 闭包里的包名（只含 `known` 里的包）。
+ */
+export function dependencyClosureOf(input: {
+  readonly roots: readonly string[];
+  readonly depsOfPackage: ReadonlyMap<string, readonly string[]>;
+  readonly known: ReadonlySet<string>;
+}): ReadonlySet<string> {
+  const closure = new Set<string>();
+  const queue = input.roots.filter((name) => input.known.has(name));
+  while (queue.length > 0) {
+    const name = queue.pop();
+    if (name === undefined || closure.has(name)) continue;
+    closure.add(name);
+    for (const dep of input.depsOfPackage.get(name) ?? []) {
+      if (input.known.has(dep) && !closure.has(dep)) queue.push(dep);
+    }
+  }
+  return closure;
+}
+
+/**
+ * 一个应用的**需求范围**：只收依赖闭包里那些包产生的需求。
+ *
+ * 判据原意是「客户端会调的组，宿主侧要有装上清单的认领者」——**客户端**指这个应用的浏览器半，
+ * 它只装依赖闭包里的包。按全仓需求算差集会让「不装业务域的最小应用」结构性必红：那些业务组
+ * 不是它的缺口，它的浏览器不会调。
+ * @param input.packages 每包的需求（包名 + 需求）。
+ * @param input.closure 应用的依赖闭包。
+ * @returns 需求列表（保持输入顺序）。
+ */
+export function demandsInClosureOf(input: {
+  readonly packages: readonly { readonly pkg: string; readonly demands: readonly RemoteDemand[] }[];
+  readonly closure: ReadonlySet<string>;
+}): readonly RemoteDemand[] {
+  return input.packages
+    .filter((entry) => input.closure.has(entry.pkg))
+    .flatMap((entry) => entry.demands);
 }
 
 /** 差集的一项。 */
