@@ -8,7 +8,7 @@
 
 ## 逐包
 
-1. **面边界**：扫每包 `src/**/*.{ts,tsx,mts}` 的生产代码（跳过 `__tests__/**` 与 `src/testing/**`），只看相对 import；违规是 `rules.ts` 的 `FACE_EDGES` 矩阵里没有的格（含 `ui→server`、`ui→包根`、`server→ui`、`contract→endpoint`）。
+1. **面边界**：扫每包 `src/**/*.{ts,tsx,mts}` 的生产代码（跳过非生产目录 `__tests__/**` / `__examples__/**` 与 `src/testing/**`），只看相对 import；违规是 `rules.ts` 的 `FACE_EDGES` 矩阵里没有的格（含 `ui→server`、`ui→包根`、`server→ui`、`contract→endpoint`）。
 2. **面入口**：扫 `src/{ui,client,endpoint,contract}/**` 里 `@morlay/<本包>/…` 的自引；违规是自引到包根、`/server`、`/ui`、`/client`、`/testing`（只许 `/contract` 与 `/endpoint`）。
 3. **端点面闭包（A）**：扫 `src/endpoint/**` 与它沿 `./`、`../contract/**` 走到的一切；违规是闭包里的上游值边（wire 描述符常量 `TYPERT_REMOTE` 与 `import type` 除外）。
 4. **契约 / 端点面值边（B）**：扫 `src/{contract,endpoint}/**` 的全部 `import` / `export … from` / 副作用导入 / 动态 import；违规是上游值边（按面放行 `TYPERT_REMOTE`）。
@@ -16,7 +16,7 @@
 6. **非承载者不许直连上游**：扫各包生产代码的上游导入，源码子路径先按面归一（`src/client/**` = `#client`）；违规是某个面已有承载者、别的包又手写直连那个面（含从源码子路径绕过去）。
 7. **层方向**：扫各包生产代码的 `@morlay/*` 导入（含 `import type`）；违规是框架层的包引了能力层 / 扩展层 / bundle 层的包。
 8. **声明未用**：扫包清单三份依赖 × 源码（含测试）+ `scripts` + 清单其它字段；违规是声明了却没有任何出处，保留理由的五条在 `rules.ts` 的 `keepReason`。
-9. **用了但没声明（D）**：扫全部 `import` / `export … from` / `import()`（生产 + `__tests__` + `src/testing`）；违规是生产文件缺 `dependencies` / `peerDependencies`、测试文件缺 `devDependencies`、或一处都没声明。
+9. **用了但没声明（D）**：扫全部 `import` / `export … from` / `import()`（生产 + `__tests__` + `__examples__` + `src/testing`；`__examples__` 与测试同档要 `devDependencies` 或根 `devDependencies` / peer）；违规是生产文件缺 `dependencies` / `peerDependencies`、测试文件缺 `devDependencies`、或一处都没声明。
 10. **扩展边界**：扫 `packages/agent-ex/**` 的导入；违规是越过 `contract` / `testing` / `endpoint` 三面，或扩展之间互相依赖。
 11. **发布前先构建**：扫非 `private` 包的清单；违规是缺 `prepublishOnly`，或它没调 `devkit build`。
 12. **deps 键不写字面量**：扫生产代码里的 `"remote.xxx"` 字面量；违规是绕过 `remoteNamespaceKey()` 直接写（名字的唯一算处在 `dynamic-face.ts`）。
@@ -50,9 +50,9 @@
     另两条看**源码注释**里引用的仓内文档：`comment-dead-ref`（带 `/` 的路径按文件目录逐级向上到仓库根解析；裸 `<name>.md` 只在记录 `YYYYMMDD-*.md` / 全大写规范命名时算引用；目标必须存在）与
     `comment-scratch-ref`（注释不得引用 `.scratch`）。扫 `.ts` / `.tsx` / `.mjs` / `.js` 的 AST 注释，排除 `vendor/deepseek-harness/**` 与首行 `@generated` 的生成物（`audit/comment-refs.ts`）。
 16. **上游装配差集（信息行）**：扫上游每个 bundle 的 `cordis.patch.yml` × 应用的装配清单；只打 `·` 候选行，不进退出码，红只留给「基准一行都没读到」。
-17. **生成物与源一致**：两份生成物各判「目标在 + 与源一致 + 源读得出来」——定义权地图（`.agents/GLOSSARY-MAP.md` ← 各 `.agents/GLOSSARY.md`）与
-    设计目录（每个含设计的 `.agents/CONTENTS.md` ← 各 `.agents/designs/*.md` 的 H1 与首屏 `上行：`；上行缺 / 指向坏目标 / 成环、多出来的一份也红）。
-18. **zephyr-app 上游包白名单**：扫 `packages/zephyr/zephyr-app/src/**/*.{ts,tsx,mts}`（`__tests__` 与 `src/testing` 都算，产物目录跳过）；
+17. **生成物与源一致**：三组生成物各判「目标在 + 与源一致 + 源读得出来」——定义权地图（`.agents/GLOSSARY-MAP.md` ← 各 `.agents/GLOSSARY.md`）、
+    设计目录（每个含设计的 `.agents/CONTENTS.md` ← 各 `.agents/designs/*.md` 的 H1 与首屏 `上行：`；上行缺 / 指向坏目标 / 成环、多出来的一份也红）与主题生成物（`packages/zephyr/zephyr-ui/src/theme/tokens.generated.ts` + `theme-values.generated.ts` ← 上游 8 张主题样式表，解析与渲染的家在 `@local/theme-generator`；没有 `vendor/` 树时跳过）。
+18. **zephyr-app 上游包白名单**：扫 `packages/zephyr/zephyr-app/src/**/*.{ts,tsx,mts}`（`__tests__` / `__examples__` 与 `src/testing` 都算，产物目录跳过）；
     违规是出现表外的 `@deepseek-ai/*`（`import` / `export … from` / `import()` 的说明符与字符串字面量都算，注释不算，子路径归到包名上）。
     白名单表住 `rules.ts` 的 `ZEPHYR_APP_UPSTREAM_WHITELIST`（基础设施 17 + UI 原语 3，原文是 `zephyr-app` 的 `BOUNDARIES.md`）；
     生成物（首行 `@generated`）按既有口径豁免。表外即红，无豁免表、无数字基线。
@@ -61,11 +61,12 @@
     `dialect: "postgres"` / `wrapDatabase("postgres")`——业务 SQL 要两方言同一份（写时归一 + 列 `collate: "code-point"`），
     方言契约只在框架层的 PG 用例里守。生产代码的 `config.type === "postgres"` 等产品分支不在范围里。
 
-## 三条口径
+## 口径
 
 1. **面矩阵的语义归根规范**：[目录职责](../../../../.agents/standards/UI_MODULE.md) 说哪一面可以相对引哪一面，本层只按 `FACE_EDGES` 判，不另立说法。
 2. **上游复用两套口径，按层分**：框架层的包直连上游 `src/*` 无条件允许，但它**算占面的人**（上层再直连同一个面就红）；能力层 / 扩展层只在上游没给出口面时豁免源码子路径（`isSourceOnlyUpstream`），其余从唯一 owner 的出口取。
 3. **零容忍**：A / A2 / B / D、唯一化、非承载者直连都命中全列、无豁免表、无数字基线。生成物（首行 `// @generated`）的上游直连不进红名单，但引用不消失——报告里以 `· 生成物直连（如实投影，不计违规）` 列出。
+4. **`__examples__` 与 `__tests__` 同档（非生产目录）**：逐包的面 / 值面 / 依赖生产分区判据统一跳过它（`isNonProductionPath`）；「声明未用」与「用了但没声明」仍算它的 import（与测试同档）；`zephyr-app` 上游白名单也扫它。示例跨目录相对 import 归 lint 规则 `zephyr-faces/examples-need-package-name`。
 
 ## 实现落点
 
@@ -74,4 +75,4 @@
 - 内核：`kernel.ts`（进程内：逐包 `auditPackage` → 汇总 `summarizeAudit` → 全仓判据，退出码收口）；`report.ts`（报告骨架、空输入即失败、失败计数）；脚本入口 `package-audit.ts` / `summarize.ts` 只做参数翻译（同内核）。
 - 逐包：`package-audit.ts` 的 `auditPackage`（只出事实）→ 根汇总 `summarizeAudit`（跨包判据在这里判）；逐包清单由 pnpm 递归的包发现给出。
 - 规则：`rules.ts`（面判定与面矩阵、按层的两组组名 `FRAMEWORK_GROUPS` / `UPPER_LAYER_GROUPS`、`upstreamFaceOfSource`、`keepReason`、`undeclaredUsesOf`、`zephyr-app` 上游包白名单 `ZEPHYR_APP_UPSTREAM_WHITELIST`）；client 半的规则在 `client-half.ts`（名单——baseline / 契约层 / 注入运行时——在 `build/client-modules.ts`，打包与判据同源）。
-- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts` / `pg-tests.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。
+- 全仓：`global-checks.ts`（判据清单与 `AuditCheck` 组装）——判据本体在各自模块（`docs-links.ts` / `deploy-values.ts` / `sql-escapes.ts` / `package-dirs.ts` / `repository-fields.ts` / `fixture-files.ts` / `endpoint-file-names.ts` 与 `mixed-row-responsibility.ts` / `binding-ownership.ts` / `value-face.ts` / `server-needs-endpoint.ts` / `face-is-generated.ts` / `remote-mount-closure.ts` / `zephyr-app-upstreams.ts` / `pg-tests.ts` / `theme-generated.ts`）；装配行与例外表在 `assembly-rows.ts` / `assembly-exceptions.ts`，端点认领的差集在 `remote-claims.ts`。

@@ -4,18 +4,19 @@
 > 是 → 这里。产品行为归各产品包，发布集合与版本归仓库根规则。
 
 本层出三样东西：**判据**（`just audit` → `devkit audit`）、**生成物**（`dts-prepare` 的声明树、`typert-generator` 的类型产物、
-`contract-generator` 的契约 / 端点 / 位置与字典定义面、`devkit docs` 的定义权地图）、**构建期清单写回**（`devkit build` 写各包 `exports` 与 `dist`）。**不拥有产品行为与发布面**：四个包 `private`，不进发布集合，也不被产品包 import。
+`contract-generator` 的契约 / 端点 / 位置与字典定义面、`devkit docs` 的定义权地图、`theme-generator` 的主题契约树与浅 / 深值树）、**构建期清单写回**（`devkit build` 写各包 `exports` 与 `dist`）。**不拥有产品行为与发布面**：五个包 `private`，不进发布集合，也不被产品包 import。
 上游同步执行器住技能目录（[`.agents/skills/zephyr-upstream-sync/`](../.agents/skills/zephyr-upstream-sync/SKILL.md)），不在这里。
 
-四个包：[`devkit`](./devkit/README.md)（构建、判据、文档生成、发布线子命令）· [`contract-generator`](./contract-generator/README.md)（契约面与端点面）·
-[`typert-generator`](./typert-generator/README.md)（typert 产物）· `dts-prepare`（声明树与进程锁，没有用户面：不立 README，只有设计记录）。
+五个包：[`devkit`](./devkit/README.md)（构建、判据、文档生成、发布线子命令）· [`contract-generator`](./contract-generator/README.md)（契约面与端点面）·
+[`typert-generator`](./typert-generator/README.md)（typert 产物）· [`theme-generator`](./theme-generator/README.md)（主题契约树与浅 / 深值树）·
+`dts-prepare`（声明树与进程锁，没有用户面：不立 README，只有设计记录）。
 
 ## 三条红线
 
 1. **生产代码不 import 任何产品包。** 本层只读清单与源码（AST、`package.json`、文件路径）；测试里借 `@morlay/zephyr/testing` 是唯一例外。
    判据一改全仓绿红同时变 —— 改动先说清「改哪条判据、谁会变红、基线动不动」，再动代码。
 2. **工具链不进发布面，也不被产品包依赖。** 产品包只在 `scripts` 里按命令调它（`pnpm exec devkit build`），不在 `dependencies` 里依赖它。
-3. **生成物不手改。** 声明树、类型产物、`dist`、清单写回都由命令生成：手改会被下一次 `just dts` / `just build` 覆盖，
+3. **生成物不手改。** 声明树、类型产物、`dist`、清单写回、主题契约树与值树都由命令生成：手改会被下一次 `just dts` / `just build` 覆盖，
    而且在两次生成之间留一个没有出处的差异。
 
 ## 判据（可执行的那部分）

@@ -1,6 +1,6 @@
 # 决定：本包样式走上游那套 CSS Modules
 
-状态：已采纳——本包的样式全部是 `X.module.css`（lightningcss 编译并内联），token 直接写 `var(--dsw-*)`；没有自建样式层。
+状态：已采纳——本包的样式表住组件旁：上游同名件复用上游 `*.module.css` + 本包差异 `X.extra.module.css`，自写件是 `X.css.ts`（[ADR 自写样式走 vanilla-extract 的主题契约](./20261230-自写样式走vanilla-extract的主题契约.md)）；token 只引上游 `--dsw-*` 族；没有自建样式层。
 背景：官方 `@deepseek-ai/dsh-client-ui-primitives` 每个组件一个 `.module.css`，token 直接写 `var(--dsw-*)`。两套样式机制在同一页面上并存的话，业务借用官方类名、本包注入自己的类，两边都要各自兜一遍优先级。
 另外两条现状让它可行。
 
@@ -9,7 +9,7 @@
 
 ## 决定
 
-本包的样式全部走上游那套 CSS Modules（每件组件一个 `X.module.css`，token 直接写 `var(--dsw-*)`），不建自建样式层。
+本包的样式走上游那套视觉来源（上游同名 `*.module.css` + 差异 `X.extra.module.css`；自写件 `X.css.ts`，token 经主题契约 `vars`），不建自建样式层。
 
 - **自己写组件、不转出上游组件**：公共组件住 `src/components/components/`，行为走 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定），视觉直接吃上游同名 `*.module.css`，本包只写差异 `<Name>.extra.module.css`；
 - **不把上游的类名与打包路径当契约**：要跟上游长得一样时照抄数值与 token 引用，不改上游文件；两份 CSS 的差异写在本包的 `<Name>.extra.module.css` 里。
@@ -23,7 +23,7 @@
 
 ## 后果
 
-- 与官方同一套技术栈：类名同源、token 同源、焦点环与控件几何一致。
+- 与官方同一套技术栈：类名同源、token 同源、焦点环与控件几何一致；自写件的 token 走主题契约（变量名与上游 cssvar 逐字一致）。
 - 业务插件不写 `.styles.ts`：页面只写结构与档位；视觉要改就改本包（一处生效）。
 - 样式对象本身不进判据：看的是「元素带上了哪个 `data-role` / 哪个类」，布局由页面端到端看。
 - dev 与构建两条链都要过一次 lightningcss（同一个 `cssInlinePlugins`）。
@@ -31,6 +31,6 @@
 
 ## 判据
 
-1. 样式只住 `X.module.css` 与 `var(--dsw-*)` token 里。
+1. 样式只住组件旁的样式表（`*.module.css` / `*.extra.module.css` / 自写 `*.css.ts`）与 `--dsw-*` 族 token 里。
 2. 本包只在自己那份里写差异、不转出上游组件：`packages/zephyr/zephyr-ui/src/components/components/**/*.tsx` 对上游 `ui-primitives` 的 import 只有 `*.module.css`（`@ui-sdk/*` 是行为与渲染骨架的来源，不在这一列）。
 3. 元素带出 `data-role` 与可访问属性；样式对象本身不作判据。

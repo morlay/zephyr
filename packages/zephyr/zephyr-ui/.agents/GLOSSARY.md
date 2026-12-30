@@ -60,10 +60,21 @@ _避免使用_：路由条目、route
 `Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写（token 只用 `--dsw-*`）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
+住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写（`X.css.ts`，token 走主题契约 `vars`）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
+
+**`__examples__`**：
+组件旁的示例目录（`src/components/components/__examples__/` 与 `src/components/layouts/__examples__/`）：非生产（与 `__tests__` 同档，不发布），每件组件一个文件（文件名即组件名）导出 `example: () => ReactNode`，由预览 app 的 `import.meta.glob` 聚合陈列。见[组件陈列与主题预览](./designs/20261230-组件陈列与主题预览.md)。
+
+### 主题
+
+**主题契约**（theme contract）：
+`@morlay/zephyr-ui/theme` 的 `vars`：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——契约树就是语义名字树（leaf = 上游 cssvar 名去 `--`、含前缀），按三套主题 `design` / `host` / `base`（对应上游 `--dsw-*` / `--dsh-*` / `--ds-*`）语义分组；`vars.<语义 path>` = `var(--<上游 cssvar>)`。`theme.css.ts` 用 `createGlobalTheme` 把生成物的浅 / 深值树写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题。两份生成物（名字树 `tokens.generated.ts`、浅 / 深值树 `theme-values.generated.ts`）的产出者是 [主题生成器的门面](../../../../devpackages/theme-generator/README.md)。
+
+**主题默认值**（`THEME_TOKEN_DEFAULTS`）：
+按上游 cssvar 名查浅 / 深默认值的查询口（`THEME_TOKEN_DEFAULTS` / `tokenDefaultOf`，运行期从名字树与两棵值树派生；值树里 `inherit` 的 leaf——`--dsh-hairline-width`，由祖先 html inline 按 DPR 写——不当默认值），theming 面板的默认值 / 占位符 / 重置用它。
 
 ## 出口
 
@@ -75,7 +86,7 @@ _避免使用_：路由条目、route
 
 **`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与显式测试夹具 `provideAbsentScope()`（给 `session` 装空 adapter；生产装配不需要它——无会话 scope 的兜底在机制层的渲染器 host 读口，见 [ADR 无会话 scope 的兜底收在渲染器安装处](./adrs/20261230-无会话scope的兜底收在渲染器安装处.md)）。
 
-**`./gallery`**：组件陈列与主题预览的工具面（陈列页、座位、theming 面板与自动清单），给预览 app 用；词义见[组件陈列与主题预览](./designs/20261230-组件陈列与主题预览.md)。
+**`./theme`**：主题契约面：`vars`（语义 path → 上游 cssvar 的引用契约，类型 `ThemeVars`；从 `theme.css.ts` 转出——引入出口即求值浅 / 深两套全局主题）与 `THEME_TOKEN_DEFAULTS` / `tokenDefaultOf`（浅 / 深默认值查询口，类型 `ThemeTokenDefault`）。见 [ADR 自写样式走 vanilla-extract 的主题契约](./adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
 
 ### 装配形态
 
