@@ -1,28 +1,17 @@
-// **最小装配**用的通用 absent scope（`session`）。
+// **最小装配**用的显式测试夹具（`session` 的空 adapter 行）。
 //
-// 为什么在 `testing/` 而不是 L1：上游 `SlotRegistry` 没有「兜底 adapter」这种东西（红线④：投影契约
-// 一条不多）。而 `renderSlot('root')` 的渲染器无条件包 `<ScopeProvider scope="session-maybe">`，
-// 没有 adapter 会抛 `SlotAssemblyError`——所以凡是**不装 `ui-session`** 的装配（渲染冒烟、各包夹具、
-// 最小集成）都要显式装它一行。
+// 生产装配不需要它：机制层已经兜底（`SlotRendererInstaller` 的包装渲染器在 `host.scope('session-maybe')`
+// 缺 adapter 时返回空投影，见 `../ui/absent-scope.ts`）。这一行留给测试显式控制「`session` 有/没有
+// adapter」的场景（例如 `slot-scope-swap` 要自己装真 adapter 时就不能装它）。
 //
-// 它回答的是「这个 scope 没有绑定」，**不代表任何业务语义**（不是「没有会话」）。真实装配里
-// `session` adapter 由上游 `ui-session` 行（或 `@morlay/dsh-conversation/ui` 的兜底行）提供。
-import type {
-  SlotScopeAdapter,
-  StandardSourceBinding,
-} from "@deepseek-ai/dsh-client-ui-slots/client";
-import { provide } from "@morlay/zephyr";
-import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
+// 空绑定的**唯一实现**在 ui 面（`absentScopeAdapter`），这里只做夹具行与转出，不另写一份。
+import { inject, Injectable, provide, type Context, type OnInit } from "@morlay/zephyr";
 import { SlotsClient as Slots } from "@morlay/zephyr-ui/contract";
+import { absentScopeAdapter } from "../ui/absent-scope.ts";
 
-/** 空绑定的 scope adapter（`key: undefined` + 空 hooks/props）。 */
-export function absentScopeAdapter(): SlotScopeAdapter {
-  const binding: StandardSourceBinding = { key: undefined, hooks: {}, keyedHooks: {}, props: {} };
-  const source = { getSnapshot: () => binding, subscribe: () => () => {} };
-  return { current: source, bindingSource: () => source };
-}
+export { absentScopeAdapter };
 
-/** 渲染需要一个 `session` adapter 时，这一行给出空投影（最小装配用）。 */
+/** 显式夹具：给 `session` 装空的 adapter（测试要「没有会话、但有 adapter」时用）。 */
 @Injectable()
 export class AbsentScope implements OnInit {
   private readonly slots = inject(Slots);
@@ -35,9 +24,9 @@ export class AbsentScope implements OnInit {
 }
 
 /**
- * 最小装配的一行：给 `session` 装空的 adapter（`renderRoot` 的前置条件）。
+ * 测试夹具的一行：给 `session` 装空的 adapter。
  *
- * 真实装配不需要它——`ui-session` 行会装真的。
+ * 生产装配不需要它（机制层兜底）；它与真 adapter 不能同装（上游 `installScope` 撞 already has an adapter）。
  * @returns provider 清单。
  */
 export const provideAbsentScope = provide([AbsentScope]);
