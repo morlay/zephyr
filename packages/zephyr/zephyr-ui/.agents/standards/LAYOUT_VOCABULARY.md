@@ -1,48 +1,80 @@
 # 页面布局词汇（layout vocabulary）
 
-用一套稳定名字说「哪一块、怎么改」：**区段**（`data-role` 是 DOM 锚点，可定位、可截图、可 eval 量矩形）+ **属性词**（改动说法）。
-指令模板：`<区段> <属性>: <期望>`。例：「`page-actions` 只留主次两个；`filters` 标签 inline、gap space.2」。
+说「哪一块、怎么改」的三层名字：**区段**（`data-role` 锚点）+ **属性词**（改动说法）+ **TSX 骨架**（页面骨架就是组件树）。指令模板：`<区段> <属性>: <期望>`。
 
 ## 区段（从上到下）
 
-| 区段   | data-role（锚点）                                                            | 是什么                                                                                 | 谁给                             |
-| ------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------- |
-| 页面   | `page` / `page-scroll` / `page-content`                                      | `PageLayout` 根：页头 + 正文 + 状态态；`page-scroll` 是滚动层，`page-content` 是内容列 | zephyr-ui `PageLayout`           |
-| 页头   | `page-heading` / `page-title` / `page-description` / `page-actions`          | 标题（h1）、说明、右侧动作区                                                           | `PageLayout`                     |
-| 视图行 | `tabs` / `tablist` / `tab` / `tab-panel`                                     | 换视图的 Tabs（如会话 / 统计）：进地址                                                 | `Tabs`                           |
-| 工具行 | `filters`（页面给）                                                          | 搜索 `input`、筛选 `select`、视图开关 `checkbox` / `switch`                            | 页面                             |
-| 批量条 | `bulk-bar`（页面给）                                                         | 多选后出现：全选、已选计数、批量动作；出现时占位不跳                                   | 页面                             |
-| 滚动区 | `list-scroll`（会话）/ `usage-scroll`（统计）                                | `scroll="none"` 时唯一滚动的层；状态态在它里面居中                                     | 页面                             |
-| 列表组 | `list-group` / `list-group-head` / `list-group-body`                         | 分组头 + 行容器                                                                        | `ListGroup`                      |
-| 行     | `list-row` / `list-row-head` / `list-row-body` / `tag`                       | leading（`checkbox`）/ 标题 + 摘要 / 行末动作                                          | `ListRow` + 页面                 |
-| 分页   | `pagination` / `pagination-previous` / `pagination-link` / `pagination-next` | 页码、上下页、统计文字                                                                 | `Pagination`                     |
-| 状态态 | `page-status` / `empty-state`                                                | 加载（`Spinner`）、空态、失败                                                          | `PageLayout` / `EmptyState`      |
-| 浮层   | `toolbar` / `menu-item` / `alert-dialog` / `toast`                           | 浮层与反馈                                                                             | `Menu` / `AlertDialog` / `Toast` |
+| 区段            | data-role                                                                                                     | 是什么 · 谁给                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 页面 / 页头     | `page` / `page-scroll` / `page-content` / `page-heading` / `page-title` / `page-description` / `page-actions` | `PageLayout` 根、滚动层、内容列；标题、说明、动作区                                        |
+| 视图行          | `tabs` / `tablist` / `tab` / `tab-panel`                                                                      | 换视图的 Tabs（会话 / 统计，进地址）· `Tabs`                                               |
+| 工具行 / 批量条 | `filters` / `bulk-bar`                                                                                        | 搜索 `input`、筛选 `select`、开关 `checkbox`；全选、已选计数、批量动作（有行才出现）· 页面 |
+| 滚动区 / 列表组 | `list-scroll`（会话）/ `usage-scroll`（统计）/ `list-group` / `list-group-head` / `list-group-body`           | `scroll="none"` 时唯一滚动的层；分组头 + 行容器 · 页面 / `ListGroup`                       |
+| 行              | `list-row` / `list-row-head` / `list-row-body` / `tag`                                                        | leading / 标题 + 摘要 / 行末 meta · `ListRow` + 页面                                       |
+| 分页 / 状态     | `pagination`（`-previous` / `-link` / `-next`）/ `page-status` / `empty-state`                                | 页码、上下页；加载 / 空态 / 失败（滚动区内居中）· `Pagination` / `EmptyState`              |
+| 浮层            | `toolbar` / `menu-item` / `alert-dialog` / `toast`                                                            | 浮层与反馈 · `Toolbar` / `Menu` / `Modal` / `Toast`                                        |
 
-控件身份另有自己的 `data-role`（`button` / `icon-button` / `input` / `select` / `checkbox` / `switch` / …，见 [术语表](../GLOSSARY.md)）；页面自己的动作可以带 `data-action="<名>"`（如 `import` / `export-filtered`）。
+控件身份另有 `data-role`（`button` / `icon-button` / `input` / `select` / `checkbox` / …，见 [术语表](../GLOSSARY.md)）；动作可带 `data-action="<名>"`。
 
-## 属性词（改动说法）
+## 属性词
 
-- **宽档**：`column`（960 居中）/ `full`（撑满，去上限）。
-- **滚动归属**：`content`（整页滚）/ `none`（页面不滚，只滚指定的 `list-scroll`）；分页贴底。
-- **密度**：`sm` / `md`（控件高 28 / 32 / 36）。
-- **间距**：`space.1..12` = 4..64px（页面 4/5 = 16/20；区内 2/3 = 8/12；行内 1/2 = 4/8）。
-- **对齐**：左 / 右 / 居中 / 贴底 / 撑宽。
-- **主次**：`primary`（主操作，黑底白字）/ `outline` / `ghost` / `danger`（危险动作）；一屏只留一个 primary。
-- **可见性**：常驻 / hover 才显 / 折叠进 `Menu`（More）。
-- **折行**：`nowrap` / `wrap`。
-- **顺序**：说「谁在谁前 / 放最右」。
+- 宽档 `column`（960 居中）/ `full`（撑满）；滚动归属 `content`（整页滚）/ `none`（只滚 `list-scroll`，分页贴底）。
+- 密度 `sm` / `md`（控件高 28 / 32 / 36）；间距 `space.1..12` = 4..64px（页面 4/5，区内 2/3，行内 1/2）。
+- 对齐：左 / 右 / 居中 / 贴底 / 撑宽；折行 `nowrap` / `wrap`；顺序说「谁在谁前 / 最右」。
+- 主次 `primary`（黑底白字）/ `outline` / `ghost` / `danger`（危险）；一屏一个 primary。可见性：常驻 / hover 才显 / 收进 `Menu`（More）。
 
-## 例子
+## 页面骨架（TSX）
 
-- 「`page-actions` 主次：导入会话 primary，其余收 More；`导出筛选结果` 挪进 `filters` 最右。」
-- 「`filters` 标签 inline、gap space.2；`显示子代理会话` 贴右。」
-- 「`bulk-bar` 和 `filters` 同一行左边开始，别另起一行。」
-- 「`list-row` meta 改 `icon-button`（归档 / 导出 / 删除）+ hover 才显。」
-- 「`pagination` 居中贴底。」
-- 「统计页维度行（总览 / 按模型 / 按会话）别和 `tabs` 两个蓝底线叠着——换 `SegmentedControl` 或降一档。」
+四条固定：根是 `<PageLayout width scroll title actions>`（`actions` 里 `<Row gap={2} fixed>` 的 Button 排）；内容列是吃高度的 `<Stack gap={3} className={pageBodyStyle}>`；列内顺序 `Tabs` → `filters` → `bulk-bar` → 滚动区（`className={listScrollStyle}` 装 `ListGroup`）→ `Pagination`（贴底）；页面 `*.css.ts` 只写吃高度 / 状态居中 / 行分隔线，颜色与间距一律 `vars`。
 
-## 怎么验证
+```tsx
+// 会话视图（/conversations）现状
+<PageLayout data-role="page" width="full" scroll="none" title="会话管理"
+  actions={<Row gap={2} fixed>                         {/* page-actions：现 4 个 outline */}
+    <Button variant="outline" size="sm" data-action="import">导入会话</Button>
+    <Button variant="outline" size="sm" data-action="export-filtered">导出筛选结果</Button>
+    <Button variant="outline" size="sm" data-action="organize">数据整理</Button>
+    <Button variant="outline" size="sm" data-action="vacuum">压缩数据库</Button></Row>}>
+  <Stack gap={3} className={pageBodyStyle}>
+    <Tabs className={viewTabsStyle} label="视图" value={view}
+      tabs={[{ value: "sessions", label: "会话" }, { value: "usage", label: "统计" }]} />
+    <Row wrap gap={3} align="center" fixed role="group" data-role="filters">
+      <Row grow gap={2} align="center"><Input icon={<Search />} placeholder="搜索会话" ... /></Row>
+      <Row gap={2} align="center" fixed data-filter="time"><Text size="sm" tone="tertiary">时间</Text><Select label="时间" ... /></Row>
+      <Row gap={2} align="center" fixed data-filter="archived"><Text size="sm" tone="tertiary">归档状态</Text><Select label="归档状态" ... /></Row>
+      <Checkbox label="显示子代理会话" checked={subagents} onChange={...} /></Row>
+    <Row gap={3} align="center" justify="between" wrap fixed data-role="bulk-bar">   {/* 有行才出现 */}
+      <Checkbox label="全选本页" ... />
+      {selected.size > 0 && <Row gap={3} align="center" fixed><Text size="sm">已选 N 条</Text><Toolbar items={批量归档 / 批量删除 / 清空} /></Row>}</Row>
+    <Stack gap={3} className={listScrollStyle} data-role="list-scroll">            {/* 唯一滚动层 */}
+      {rows.length === 0 ? <div className={listStatusStyle}><EmptyState title="暂无会话。" /></div>
+        : <ListGroup data-role="session-list">
+            <ListRow itemId={row.id} leading={<Checkbox hideLabel label={`选择 ${row.title}`} ... />}
+              title={<Row as="span" gap={2}><Text size="md" truncate>{row.title}</Text><Tag>子代理</Tag></Row>}
+              summary={`${row.workspace} · ${timeLabel}`}
+              meta={<Row gap={2} fixed>{/* 归档 / 导出 / 删除 三个 ghost Button */}</Row>} />
+          </ListGroup>}
+    </Stack>
+    <Row gap={3} align="center" justify="end" fixed data-pagination="">
+      <Text size="sm" tone="tertiary" tabular>第 {page} / {pageCount} 页</Text>
+      <Pagination page={page} pageCount={pageCount} onChange={...} ... /></Row>
+  </Stack>
+</PageLayout>
+```
 
-- 按 `data-role` 取 `getBoundingClientRect()` 与截图（agent-browser）作证据：位置、高度、是否溢出、是否跳动。
-- 验收时同一套词说回：「`filters` 高了」「`bulk-bar` 跳了」「`list-row` meta 太散」。
+统计视图（`/conversations/stats`）同一副身架：维度行现用 `<Tabs>`（总览 / 按模型 / 按会话）+ `<Select label="时间范围">` + 「只看子代理会话」`Checkbox`；数据区 `data-role="usage-scroll"` 里 `ListGroup`，行 `meta` 是指标格 `<Stack gap={1}><Text size="sm" tone="tertiary">标签</Text><Text size="lg" weight="medium" tabular>数值</Text></Stack>`。
+
+### 指令 → TSX
+
+| 你说的                           | 落到的 TSX                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `page-actions` 只留主次          | 导入会话 `variant="primary"`，其余收 `<Menu label="更多">`                 |
+| `filters` 标签隐藏               | 去掉可见 `<Text tone="tertiary">`，`Select` 的 `label` 留作无障碍名        |
+| `bulk-bar` 并进 `filters`        | 全选 `Checkbox` 挪进 `filters` 行                                          |
+| `list-row` meta 改 `icon-button` | `meta={<Row gap={1}><IconButton aria-label="归档" ... /></Row>}`           |
+| `pagination` 居中                | `justify="center"`（现 `justify="end"`）                                   |
+| 统计维度行换 `SegmentedControl`  | 维度行 `<Tabs>` 换成 `<SegmentedControl label="用量维度" options={...} />` |
+
+组件词（TSX 能用的）：`PageLayout` · `Stack` / `Row` / `Text` · `Tabs` / `SegmentedControl` · `Input` / `Select` / `Checkbox` / `Switch` · `Button` / `IconButton` / `Menu` · `ListGroup` / `ListRow` / `Tag` · `Pagination` · `EmptyState` / `Spinner` / `Feedback` / `Toast` · `AlertDialog` / `Modal`（以 barrel 导出为准）。
+
+验证：按 `data-role` 取 `getBoundingClientRect()` 与截图（agent-browser）看位置 / 高度 / 溢出 / 跳动；验收时同一套词说回。
