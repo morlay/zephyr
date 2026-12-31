@@ -50,6 +50,8 @@ function SelectDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "下拉选择：触发按钮加浮层列表里选一项" };
+
 /**
  * Select 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

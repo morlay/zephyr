@@ -40,6 +40,8 @@ function AlertDialogDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "警示对话框：打断当前操作、等一个确认回答的模态" };
+
 /**
  * AlertDialog 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

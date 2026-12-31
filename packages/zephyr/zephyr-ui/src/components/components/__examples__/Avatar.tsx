@@ -27,6 +27,8 @@ function AvatarDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "头像：有图显示图，缺图或加载失败时回退成字母" };
+
 /**
  * Avatar 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

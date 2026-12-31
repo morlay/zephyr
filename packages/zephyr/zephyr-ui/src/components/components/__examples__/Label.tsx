@@ -19,6 +19,8 @@ function LabelDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "标签：给控件命名的文字，靠 htmlFor 指向控件" };
+
 /**
  * Label 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

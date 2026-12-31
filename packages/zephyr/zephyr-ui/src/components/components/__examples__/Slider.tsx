@@ -31,6 +31,8 @@ function SliderDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "滑块：在一条轨道上拖一个滑块取值" };
+
 /**
  * Slider 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

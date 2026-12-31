@@ -1,36 +1,31 @@
-// theming 侧边栏的版式：固定在右侧、可折叠；token 每行一对 light / dark 输入。
-// 颜色 / 描边 / 底色一律走 our 主题 token（`vars.color.semantic.*` / `vars.radius.*` / `vars.shadow.*`）。
+// 主题页的表单细节：token 每行一对 light / dark 输入、字段标签、错误与状态读数。
+// 页面骨架（题区 / 分节 / 侧栏 / TOC）归 `../gallery.css.ts`；这里只管主题表单自己。
+// 颜色 / 描边 / 底色一律走 our 主题 token（`vars.color.semantic.*` / `vars.radius.*`）。
 import { style } from "@vanilla-extract/css";
 import { vars } from "@morlay/zephyr-ui/theme";
 
-/** 侧栏本体：固定在右上、可滚动，380px 宽。 */
-export const sidebarStyle = style({
-  position: "fixed",
-  top: 64,
-  right: 16,
-  // 覆盖层档（浮在页面内容之上、弹层与提示之下）。
-  zIndex: vars.zIndex.sticky,
+/** 主题页的页面根（`data-role="gallery-theming"`）：题区与三节的纵向排（32px 缝）。 */
+export const themingStyle = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space["8"],
+});
+
+/** 表单列（外观 / 字体两节）：控件与说明都限制在这一列里（≈440px），不横跨整页的 960 宽。 */
+export const formColumnStyle = style({
   display: "flex",
   flexDirection: "column",
   gap: vars.space["3"],
-  width: 380,
-  maxHeight: "calc(100vh - 96px)",
-  overflow: "auto",
+  width: "100%",
+  maxWidth: 440,
   boxSizing: "border-box",
-  padding: vars.space["3"],
-  border: `1px solid ${vars.color.semantic.border.subtle}`,
-  borderRadius: vars.radius.md,
-  background: vars.color.semantic.background.surface,
-  color: vars.color.semantic.content.primary,
-  boxShadow: vars.shadow.md,
 });
 
-/** 收起档：只有一条开关，不铺满宽度也不限高。 */
-export const collapsedStyle = style({
-  width: "auto",
-  maxHeight: "none",
-  padding: vars.space["2"],
-});
+/** 窄输入（字号的数字框）：不拉满一列。 */
+export const shortFieldStyle = style({ maxWidth: 120 });
+
+/** inline-grid 的控件在 flex 列里不被拉伸（分段控件保持内容宽）。 */
+export const inlineControlStyle = style({ alignSelf: "flex-start" });
 
 /** 一行（左标题 + 右动作）。 */
 export const headStyle = style({
@@ -40,7 +35,7 @@ export const headStyle = style({
   gap: vars.space["2"],
 });
 
-/** 一块设置区（上留 8px 与上面的块分开，顶边一根线）。 */
+/** 一块设置区（纵向排，8px 缝；顶边一根线把它与上面的块分开）。 */
 export const blockStyle = style({
   display: "flex",
   flexDirection: "column",
@@ -66,7 +61,7 @@ export const tokenRowStyle = style({
   borderRadius: vars.radius.sm,
 });
 
-/** token 的名字与默认值两行。 */
+/** token 的名字与默认值几行。 */
 export const tokenMetaStyle = style({
   display: "flex",
   flexDirection: "column",

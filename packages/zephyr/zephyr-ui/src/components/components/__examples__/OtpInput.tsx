@@ -26,6 +26,8 @@ function OtpInputDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "一次性口令：一格一字的验证码输入" };
+
 /**
  * OtpInput 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

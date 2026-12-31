@@ -38,6 +38,8 @@ function SwitchDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "开关：两态切换，标签必填" };
+
 /**
  * Switch 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

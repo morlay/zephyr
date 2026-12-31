@@ -36,6 +36,8 @@ function TimelineDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "时间线：一列带状态圆点、连接线、时间与描述的事件" };
+
 /**
  * Timeline 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -30,6 +30,8 @@ function ImageCropperDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "图片裁剪：可拖动缩放的裁剪框，带缩放滑块与旋转翻转" };
+
 /**
  * ImageCropper 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

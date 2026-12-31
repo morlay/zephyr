@@ -48,6 +48,8 @@ function TreeDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "文件树 / 层级树：可展开折叠的行，方向键在行间移动" };
+
 /**
  * Tree 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

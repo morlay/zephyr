@@ -30,6 +30,8 @@ function ScrollAreaDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "滚动区：自带滚动条的容器" };
+
 /**
  * ScrollArea 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

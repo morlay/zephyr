@@ -44,6 +44,8 @@ function RadioGroupDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "单选组：一组选项里恰好一个选中" };
+
 /**
  * RadioGroup 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

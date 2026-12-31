@@ -6,6 +6,8 @@ import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
 const DOT_STATES: readonly StateDotState[] = ["done", "warning", "error", "idle"];
 
+export const meta = { description: "状态点：10px 的实心圆，颜色说状态" };
+
 /**
  * StateDot 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

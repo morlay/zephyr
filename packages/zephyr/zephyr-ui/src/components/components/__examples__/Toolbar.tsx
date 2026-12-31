@@ -40,6 +40,8 @@ function ToolbarDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "工具栏：一排可走位的控件，方向键在控件间移动" };
+
 /**
  * Toolbar 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

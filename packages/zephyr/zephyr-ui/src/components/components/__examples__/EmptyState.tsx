@@ -4,6 +4,8 @@ import { type ReactNode } from "react";
 import { Button, EmptyState } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
+export const meta = { description: "空态：居中的「这里没有东西」提示，可带说明与动作" };
+
 /**
  * EmptyState 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

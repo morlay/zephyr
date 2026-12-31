@@ -36,6 +36,8 @@ function TabsDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "视图 tab 行：选中、方向键走位与面板切换" };
+
 /**
  * Tabs 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

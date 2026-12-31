@@ -47,6 +47,8 @@ function ItemMenuDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "菜单项按钮：菜单里的一项动作行" };
+
 /**
  * MenuItemButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

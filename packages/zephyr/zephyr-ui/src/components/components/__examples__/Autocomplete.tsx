@@ -51,6 +51,8 @@ function AutocompleteDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "自动补全输入：边打字边列候选，键盘走位选中" };
+
 /**
  * Autocomplete 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

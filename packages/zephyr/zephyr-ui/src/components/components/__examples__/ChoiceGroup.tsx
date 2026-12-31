@@ -53,6 +53,8 @@ function ChoiceDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "选项组：单选或多选的选项行，可带推荐徽标与自定义答案" };
+
 /**
  * ChoiceGroup 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

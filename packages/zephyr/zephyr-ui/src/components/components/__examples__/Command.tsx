@@ -34,6 +34,8 @@ function CommandDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "指令面板：搜索框 + 始终打开的指令列表，打字过滤、方向键走位" };
+
 /**
  * Command 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

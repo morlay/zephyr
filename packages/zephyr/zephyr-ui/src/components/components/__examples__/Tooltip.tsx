@@ -11,6 +11,8 @@ import {
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
+export const meta = { description: "气泡提示：悬停或聚焦时挂在锚点旁的一句话" };
+
 /**
  * Tooltip 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -59,6 +59,8 @@ function ToggleGroupDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "可选中胶囊组：一组共享同一份值的胶囊，方向键组内走位" };
+
 /**
  * ToggleGroup 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

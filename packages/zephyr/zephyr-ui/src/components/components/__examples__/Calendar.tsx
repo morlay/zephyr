@@ -41,6 +41,8 @@ function CalendarDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "日历：一个月的日期网格，点一天选中、方向键走位翻月" };
+
 /**
  * Calendar 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -29,6 +29,8 @@ function FileInputDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "文件输入：拖放区 + 选文件 + 已选文件列表" };
+
 /**
  * FileInput 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

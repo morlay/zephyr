@@ -15,6 +15,8 @@ const TAG_TONES: readonly TagTone[] = [
   "danger",
 ];
 
+export const meta = { description: "标签：只读胶囊，八档配色" };
+
 /**
  * Tag 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -11,6 +11,8 @@ import {
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 import { blockStyle } from "./shared.css.ts";
 
+export const meta = { description: "列表行按钮：整行可点（行首状态 + 名称 + 行尾时间）" };
+
 /**
  * ListRowButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

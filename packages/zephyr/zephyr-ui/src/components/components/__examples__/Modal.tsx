@@ -70,6 +70,8 @@ function ModalDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "模态框：居中的对话框，压在变暗的页面上" };
+
 /**
  * Modal 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

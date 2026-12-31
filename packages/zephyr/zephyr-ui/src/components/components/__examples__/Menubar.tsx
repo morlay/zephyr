@@ -41,6 +41,8 @@ function MenubarDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "菜单栏：一排菜单，一个 tab 停点、方向键在菜单间移动" };
+
 /**
  * Menubar 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

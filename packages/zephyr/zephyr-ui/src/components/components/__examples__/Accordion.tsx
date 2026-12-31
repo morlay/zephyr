@@ -42,6 +42,8 @@ function AccordionDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "折叠面板：一组可展开的条目，一次展开一个或任意多个" };
+
 /**
  * Accordion 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

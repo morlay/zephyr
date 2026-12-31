@@ -38,6 +38,8 @@ function TimeInputDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "时间输入：时 / 分（可选秒）分段输入" };
+
 /**
  * TimeInput 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

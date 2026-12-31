@@ -53,6 +53,8 @@ function StepperDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "步骤条：一列步骤加当前步面板与上一步 / 下一步" };
+
 /**
  * Stepper 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

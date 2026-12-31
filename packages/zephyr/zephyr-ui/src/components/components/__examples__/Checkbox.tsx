@@ -29,6 +29,8 @@ function CheckboxDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "勾选框：受控的选中与半选状态，标签必填" };
+
 /**
  * Checkbox 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

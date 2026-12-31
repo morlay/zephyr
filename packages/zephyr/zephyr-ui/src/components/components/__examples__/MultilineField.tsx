@@ -36,6 +36,8 @@ function MultilineDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "多行文本：可自适应高度的多行输入框" };
+
 /**
  * MultilineField 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

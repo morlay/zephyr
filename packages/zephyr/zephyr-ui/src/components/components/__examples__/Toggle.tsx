@@ -27,6 +27,8 @@ function ToggleDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "可选中胶囊：按一下切换按下 / 抬起" };
+
 /**
  * Toggle 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -39,6 +39,8 @@ function FieldDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "字段：标签 + 控件 + 描述 + 错误文案的一列，关联自动绑定" };
+
 /**
  * Field 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

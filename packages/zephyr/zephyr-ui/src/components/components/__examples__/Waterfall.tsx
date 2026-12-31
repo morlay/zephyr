@@ -50,6 +50,8 @@ function WaterfallDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "瀑布图：共享一条时间轴的 span 行，每行一支落在时间轴上的条" };
+
 /**
  * Waterfall 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

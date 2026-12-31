@@ -32,6 +32,8 @@ function DateInputDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "日期输入：年 / 月 / 日分段输入，方向键与数字键入按段走位" };
+
 /**
  * DateInput 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

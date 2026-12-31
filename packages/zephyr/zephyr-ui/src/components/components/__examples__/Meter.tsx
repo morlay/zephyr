@@ -21,6 +21,8 @@ function MeterDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "量值条：已知范围内的读数（磁盘占用、配额这类）" };
+
 /**
  * Meter 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

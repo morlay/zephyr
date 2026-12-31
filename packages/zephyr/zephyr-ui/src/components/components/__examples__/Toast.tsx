@@ -46,6 +46,8 @@ function ToastDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "顶部横幅：短暂提示与报错，从页顶滑入后自动卸载" };
+
 /**
  * Toast 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

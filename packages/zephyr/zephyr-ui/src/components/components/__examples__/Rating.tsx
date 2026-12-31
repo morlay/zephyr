@@ -26,6 +26,8 @@ function RatingDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "评分：一排星，点第 n 颗给 n 分" };
+
 /**
  * Rating 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

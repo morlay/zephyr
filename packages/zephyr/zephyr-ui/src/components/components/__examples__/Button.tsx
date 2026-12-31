@@ -13,6 +13,10 @@ function pending(): Promise<void> {
   });
 }
 
+export const meta = {
+  description: "按钮：变体 / 尺寸 / 语气三档，悬停、聚焦、pending 与禁用态齐全",
+};
+
 /**
  * Button 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

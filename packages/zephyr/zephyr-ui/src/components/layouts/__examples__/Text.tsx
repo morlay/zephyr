@@ -5,6 +5,8 @@ import { GalleryCell, GalleryDemo } from "./shared.tsx";
 import { Text } from "@morlay/zephyr-ui";
 import { truncateStyle } from "./shared.css.ts";
 
+export const meta = { description: "文本档位：字号 / 颜色 / 字重 / 等宽 / 截断" };
+
 /**
  * Text 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

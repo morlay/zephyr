@@ -36,6 +36,8 @@ function TabsDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "面板内容：tab 切到这一格时显示的那块" };
+
 /**
  * TabsPanel 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

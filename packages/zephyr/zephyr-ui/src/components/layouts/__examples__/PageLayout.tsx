@@ -6,6 +6,8 @@ import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
 import { pageFrameStyle } from "./shared.css.ts";
 
+export const meta = { description: "独立页面容器：页头 + 内容列 + 状态态的整页骨架" };
+
 /**
  * PageLayout 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

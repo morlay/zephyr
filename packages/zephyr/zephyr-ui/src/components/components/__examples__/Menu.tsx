@@ -97,6 +97,8 @@ function ItemMenuDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "下拉菜单：挂在锚点上的动作清单" };
+
 /**
  * Menu 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

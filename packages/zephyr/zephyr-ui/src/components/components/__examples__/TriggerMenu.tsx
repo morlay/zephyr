@@ -38,6 +38,8 @@ function TriggerMenuDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "触发菜单：在文本里打触发词，列出可插入的建议" };
+
 /**
  * TriggerMenu 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

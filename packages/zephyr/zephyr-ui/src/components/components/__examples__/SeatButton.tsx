@@ -9,6 +9,8 @@ import {
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
+export const meta = { description: "座位按钮：工具行里的图标 + 文本胶囊，展开时保持底色" };
+
 /**
  * SeatButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

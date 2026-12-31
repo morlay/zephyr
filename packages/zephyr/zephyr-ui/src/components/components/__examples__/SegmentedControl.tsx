@@ -47,6 +47,8 @@ function SegmentedDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "分段控件：几个等宽段里恰好一个开着" };
+
 /**
  * SegmentedControl 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

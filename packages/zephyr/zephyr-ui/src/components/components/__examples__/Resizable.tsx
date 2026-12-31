@@ -53,6 +53,8 @@ function ResizableDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "可调分栏：面板之间的把手能拖、也能按方向键调" };
+
 /**
  * Resizable 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

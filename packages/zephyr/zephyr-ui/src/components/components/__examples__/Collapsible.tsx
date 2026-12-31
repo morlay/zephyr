@@ -32,6 +32,8 @@ function CollapsibleDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "折叠区块：一块内容能收起展开" };
+
 /**
  * Collapsible 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

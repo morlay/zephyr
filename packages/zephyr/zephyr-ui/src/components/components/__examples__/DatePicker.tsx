@@ -53,6 +53,8 @@ function DatePickerDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "日期选择：输入框加弹出的日历选一天" };
+
 /**
  * DatePicker 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

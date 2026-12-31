@@ -60,6 +60,65 @@ export function applyGalleryPlatform(platform: GalleryPlatform): void {
   else html.removeAttribute("data-platform");
 }
 
+/** 当前平台档（`html[data-platform]` 的唯一真源：顶栏与主题页的开关共用这一份）。 */
+let platformState: GalleryPlatform = "browser";
+
+/** 平台档的订阅者（开关换了就通知，顶栏与主题页两处同步）。 */
+const platformListeners = new Set<() => void>();
+
+/**
+ * 读当前平台档。
+ * @returns 平台档。
+ */
+export function galleryPlatform(): GalleryPlatform {
+  return platformState;
+}
+
+/**
+ * 写平台档：投影到 document 并通知订阅者（两处开关同步、刷新后回 `browser`）。
+ * @param platform - 浏览器档或 darwin 档。
+ */
+export function setGalleryPlatform(platform: GalleryPlatform): void {
+  platformState = platform;
+  applyGalleryPlatform(platform);
+  for (const listener of platformListeners) listener();
+}
+
+/**
+ * 订阅平台档的变化。
+ * @param listener - 变化时被调用。
+ * @returns 取消订阅。
+ */
+export function subscribeGalleryPlatform(listener: () => void): () => void {
+  platformListeners.add(listener);
+  return () => {
+    platformListeners.delete(listener);
+  };
+}
+
+/** 主题快照的订阅者（`ThemeClient` 没有变更通知口：写入方在写完之后调 {@link notifyThemeChanged}）。 */
+const themeListeners = new Set<() => void>();
+
+/**
+ * 通知全部订阅者「主题刚被写过」：订阅方各自重读一次 `theme.getTheme()`。
+ * 顶栏的偏好控件与主题页的控件因此显示同一份快照。
+ */
+export function notifyThemeChanged(): void {
+  for (const listener of themeListeners) listener();
+}
+
+/**
+ * 订阅主题快照的变更通知。
+ * @param listener - 变化时被调用。
+ * @returns 取消订阅。
+ */
+export function subscribeThemeChanged(listener: () => void): () => void {
+  themeListeners.add(listener);
+  return () => {
+    themeListeners.delete(listener);
+  };
+}
+
 /**
  * 主题投影的两个 DOM 属性读数（核对 ThemePresenter 真的把主题写到了 document 上）。
  * @returns 一行摘要。

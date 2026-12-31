@@ -24,6 +24,8 @@ function ProgressDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "进度条：一项任务的完成量，值缺省时是不定态" };
+
 /**
  * Progress 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

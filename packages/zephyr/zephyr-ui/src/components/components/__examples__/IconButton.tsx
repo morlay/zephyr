@@ -5,6 +5,8 @@ import { IconButton, IconSearchOutlineRegular, IconSettingsOutlineMedium } from 
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
+export const meta = { description: "图标按钮：只有图标的那一档按钮" };
+
 /**
  * IconButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

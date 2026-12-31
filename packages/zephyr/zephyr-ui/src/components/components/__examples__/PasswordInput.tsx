@@ -36,6 +36,8 @@ function PasswordInputDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "密码输入：输入框加尾部「显示 / 隐藏密码」按钮" };
+
 /**
  * PasswordInput 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

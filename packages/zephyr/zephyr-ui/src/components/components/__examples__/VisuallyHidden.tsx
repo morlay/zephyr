@@ -5,6 +5,8 @@ import { Stack, Text, VisuallyHidden } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
+export const meta = { description: "无障碍隐藏文本：只给读屏的一句话，视觉上不占位" };
+
 /**
  * VisuallyHidden 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

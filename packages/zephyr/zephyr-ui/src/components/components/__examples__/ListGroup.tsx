@@ -30,6 +30,8 @@ function ListRowsDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "列表分组：带框的列表加可省的分组头与计数" };
+
 /**
  * ListGroup 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -34,6 +34,8 @@ function NavigationMenuDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "导航菜单：一排触发器，每张面板里是一列跳转链接" };
+
 /**
  * NavigationMenu 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

@@ -25,6 +25,8 @@ function HoverCardDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "悬停卡：指针或焦点停在触发器上时浮出一张预览卡" };
+
 /**
  * HoverCard 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

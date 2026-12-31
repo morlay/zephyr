@@ -33,6 +33,8 @@ function CarouselDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "轮播：一页一张幻灯片，带上一页 / 下一页与指示点" };
+
 /**
  * Carousel 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

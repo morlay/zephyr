@@ -41,6 +41,8 @@ function ListboxDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "列表框：始终可见的一组选项里选一项" };
+
 /**
  * Listbox 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

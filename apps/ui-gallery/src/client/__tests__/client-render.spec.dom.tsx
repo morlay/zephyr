@@ -8,6 +8,7 @@
 //
 // 首页断言的重点：**渲染的是场景 showcase**（4 个 `gallery-showcase`），不是全部组件的状态矩阵
 // （`gallery-demo` 为 0）——单件的状态矩阵在 `/components/<kebab>` 的详情页（见 `gallery-routes`）。
+// 外壳是文档站三栏（顶栏 / 左侧导航 / 主内容 / 右侧本页目录）；主题是 `/theming` 独立页。
 //
 // 本 app **不装任何 `session` scope 行**（不装会话域，也不装测试夹具行）：能过靠的是机制层的 host 读口
 // 兜底（`SlotRendererInstaller` 的包装渲染器，见 `zephyr-ui/src/ui/slots.provide.ts`）。
@@ -56,9 +57,13 @@ describe("画廊清单真渲染（session-maybe scope 兜底）", () => {
       // 首页是场景 showcase（4 个），不是全部组件的状态矩阵。
       expect(container.querySelectorAll('[data-role="gallery-showcase"]').length).toBe(4);
       expect(container.querySelectorAll('[data-role="gallery-demo"]').length).toBe(0);
-      // theming 侧边栏与外壳导航都在。
-      expect(container.querySelector('[data-role="gallery-theming"]')).toBeTruthy();
-      expect(container.querySelector('[data-role="gallery-nav"]')).toBeTruthy();
+      // 文档站三栏：顶栏（站名 + 一级导航）、左侧导航与本页目录都在。
+      expect(container.querySelector('[data-role="gallery-topbar"]')).toBeTruthy();
+      expect(container.querySelector('[data-role="gallery-topnav"]')).toBeTruthy();
+      expect(container.querySelector('[data-role="gallery-sidebar"]')).toBeTruthy();
+      expect(container.querySelector('[data-role="gallery-toc"]')).toBeTruthy();
+      // theming 不在外壳里（它是 `/theming` 独立页）。
+      expect(container.querySelector('[data-role="gallery-theming"]')).toBeNull();
     } finally {
       // 先收 React 树再卸行（行先卸会把 root entry 撤掉，仍挂着的树重渲染会抛）。
       unmount();

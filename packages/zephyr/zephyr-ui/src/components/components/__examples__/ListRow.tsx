@@ -30,6 +30,8 @@ function ListRowsDemo(): ReactNode {
   );
 }
 
+export const meta = { description: "列表行：行头（标记 + 标题 + 副文案）与可展开的正文" };
+
 /**
  * ListRow 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。

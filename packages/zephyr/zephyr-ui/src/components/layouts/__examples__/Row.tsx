@@ -6,6 +6,8 @@ import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
 import { blockStyle } from "./shared.css.ts";
 
+export const meta = { description: "横向行：间距档、对齐、换行与两侧分布" };
+
 /**
  * Row 的示例（命名导出 `example`，gallery 的详情页渲染它）。
  * @returns 这一件的状态矩阵卡片。
