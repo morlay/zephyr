@@ -16,7 +16,7 @@ import {
   formatFileSize,
 } from "@ui-sdk/react/file-input";
 import { classes } from "../classes.ts";
-import { IconCloseOutlineRegular, IconUploadOutlineRegular } from "../icons/icons.tsx";
+import { Upload, X } from "../icons/icons.tsx";
 import {
   fileInputDropzoneRecipe,
   fileInputItemMetaStyle,
@@ -92,7 +92,7 @@ export function FileInput({
           })
         }
       >
-        <IconUploadOutlineRegular />
+        <Upload size={16} strokeWidth={1.5} aria-hidden="true" />
         <span className={fileInputLabelStyle}>{label}</span>
         <FileInputTrigger
           data-role="file-input-trigger"
@@ -117,7 +117,7 @@ export function FileInput({
                   fileInputRemoveRecipe({ disabled: removeState.disabled })
                 }
               >
-                <IconCloseOutlineRegular size={14} />
+                <X size={14} strokeWidth={1.5} aria-hidden="true" />
               </FileInputItemRemove>
             </>
           )}

@@ -8,7 +8,7 @@ import { inject } from "@morlay/zephyr";
 
 import {
   Button,
-  IconChevronDownOutlineRegular,
+  ChevronDown,
   Menu,
   MenuItemButton,
   Modal,
@@ -684,7 +684,7 @@ export function SessionModePanelBody({
                     setMenuOpen(true);
                   }}
                 >
-                  <IconChevronDownOutlineRegular />
+                  <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
                 </Button>
               }
               onClose={() => {

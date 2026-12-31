@@ -14,7 +14,7 @@ import {
   AccordionTrigger,
 } from "@ui-sdk/react/accordion";
 import { classes } from "../classes.ts";
-import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { ChevronDown } from "../icons/icons.tsx";
 import {
   accordionChevronOpenStyle,
   accordionChevronStyle,
@@ -92,7 +92,10 @@ export function Accordion({
               className={(state) => classes(accordionRecipe(state).trigger)}
             >
               <span className={accordionTitleStyle}>{item.title}</span>
-              <IconChevronDownOutlineRegular
+              <ChevronDown
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
                 className={classes(
                   accordionChevronStyle,
                   value.includes(item.value) ? accordionChevronOpenStyle : undefined,

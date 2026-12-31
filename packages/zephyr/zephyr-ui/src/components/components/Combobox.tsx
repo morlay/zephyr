@@ -17,7 +17,7 @@ import {
   ComboboxTrigger,
 } from "@ui-sdk/react/combobox";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular, IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { Check, ChevronDown } from "../icons/icons.tsx";
 import {
   comboboxEmptyStyle,
   comboboxListStyle,
@@ -93,7 +93,7 @@ export function Combobox({
           className={(state) => comboboxRecipe({ disabled: state.disabled }).input}
         />
         <ComboboxTrigger aria-label={toggleLabel} className={comboboxToggleStyle}>
-          <IconChevronDownOutlineRegular />
+          <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
         </ComboboxTrigger>
       </div>
       <ComboboxContent
@@ -115,7 +115,7 @@ export function Combobox({
             >
               <ComboboxItemText className={menuItemLabelStyle}>{option.label}</ComboboxItemText>
               <ComboboxItemIndicator className={menuCheckStyle}>
-                <IconCheckOutlineRegular size={14} />
+                <Check size={14} strokeWidth={1.5} aria-hidden="true" />
               </ComboboxItemIndicator>
             </ComboboxItem>
           ))}

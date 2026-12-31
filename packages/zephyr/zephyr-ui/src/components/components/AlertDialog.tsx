@@ -15,7 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@ui-sdk/react/alert-dialog";
 import { classes } from "../classes.ts";
-import { IconWarningOutlineRegular } from "../icons/icons.tsx";
+import { TriangleAlert } from "../icons/icons.tsx";
 import {
   alertDialogActionStyle,
   alertDialogActionsStyle,
@@ -99,7 +99,12 @@ export function AlertDialog({
       >
         <AlertDialogTitle className={alertDialogTitleStyle}>
           {tone === "danger" ? (
-            <IconWarningOutlineRegular size={18} className={alertDialogWarningIconStyle} />
+            <TriangleAlert
+              size={18}
+              strokeWidth={1.5}
+              aria-hidden="true"
+              className={alertDialogWarningIconStyle}
+            />
           ) : null}
           {title}
         </AlertDialogTitle>

@@ -15,7 +15,7 @@ import {
   NavigationMenuViewport,
 } from "@ui-sdk/react/navigation-menu";
 import { classes } from "../classes.ts";
-import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { ChevronDown } from "../icons/icons.tsx";
 import {
   navigationMenuChevronStyle,
   navigationMenuLinkDescriptionStyle,
@@ -88,7 +88,12 @@ export function NavigationMenu({
               className={navigationMenuTriggerStyle}
             >
               {section.label}
-              <IconChevronDownOutlineRegular size={14} className={navigationMenuChevronStyle} />
+              <ChevronDown
+                size={14}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className={navigationMenuChevronStyle}
+              />
             </NavigationMenuTrigger>
             <NavigationMenuContent className={navigationMenuRecipe().content}>
               <ul className={navigationMenuLinksStyle}>

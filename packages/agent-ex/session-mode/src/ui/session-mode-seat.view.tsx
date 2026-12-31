@@ -4,13 +4,7 @@
 import { useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
 
-import {
-  IconAgentPresetOutlineRegular,
-  IconChevronDownOutlineRegular,
-  Menu,
-  SeatButton,
-  Text,
-} from "@morlay/zephyr-ui";
+import { Bot, ChevronDown, Menu, SeatButton, Text } from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { ConversationInputLeftSlot } from "@morlay/dsh-conversation/ui";
 import { zh, type SessionModeLocaleKey } from "./locales.ts";
@@ -101,7 +95,7 @@ export function SessionModeSeat({
         <SeatButton
           disabled
           title={t("lockedHint")}
-          icon={<IconAgentPresetOutlineRegular />}
+          icon={<Bot size={16} strokeWidth={1.5} aria-hidden="true" />}
           label={label}
         />
       </div>
@@ -144,9 +138,9 @@ export function SessionModeSeat({
             aria-expanded={open}
             title={error ?? t("seatHint")}
             disabled={busy}
-            icon={<IconAgentPresetOutlineRegular />}
+            icon={<Bot size={16} strokeWidth={1.5} aria-hidden="true" />}
             label={label}
-            chevron={<IconChevronDownOutlineRegular />}
+            chevron={<ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />}
             onClick={() => {
               setOpen((value) => !value);
             }}

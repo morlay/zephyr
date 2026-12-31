@@ -11,17 +11,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Button,
-  IconCloseOutlineRegular,
-  IconSearchOutlineRegular,
   Input,
   Modal,
   PageLayout,
   Row,
+  Search,
   Spinner,
   Stack,
   Tag,
   Text,
   VisuallyHidden,
+  X,
   relativeTime,
 } from "@morlay/zephyr-ui";
 import type { SessionUsageRange, SessionUsageValue } from "@morlay/session-rdb/endpoint";
@@ -720,7 +720,7 @@ export function ConversationManagerPage({
           <Input
             data-filter="search"
             type="search"
-            icon={<IconSearchOutlineRegular />}
+            icon={<Search size={16} strokeWidth={1.5} aria-hidden="true" />}
             value={rowsQuery.query}
             placeholder={t("search")}
             aria-label={t("search")}
@@ -736,7 +736,7 @@ export function ConversationManagerPage({
               aria-label={t("clearSearch")}
               onClick={rowsQuery.clearQuery}
             >
-              <IconCloseOutlineRegular />
+              <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </Button>
           )}
         </div>

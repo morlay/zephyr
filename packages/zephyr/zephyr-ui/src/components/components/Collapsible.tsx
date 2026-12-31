@@ -11,7 +11,7 @@ import {
   CollapsibleTrigger,
 } from "@ui-sdk/react/collapsible";
 import { classes } from "../classes.ts";
-import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { ChevronDown } from "../icons/icons.tsx";
 import {
   collapsibleChevronOpenStyle,
   collapsibleChevronStyle,
@@ -62,7 +62,10 @@ export function Collapsible({
         className={(state) => classes(collapsibleRecipe(state).trigger)}
       >
         <span className={collapsibleTitleStyle}>{trigger}</span>
-        <IconChevronDownOutlineRegular
+        <ChevronDown
+          size={14}
+          strokeWidth={1.5}
+          aria-hidden="true"
           className={classes(
             collapsibleChevronStyle,
             open ? collapsibleChevronOpenStyle : undefined,

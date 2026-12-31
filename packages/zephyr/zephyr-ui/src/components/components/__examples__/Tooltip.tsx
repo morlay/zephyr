@@ -1,13 +1,7 @@
 // Tooltip 的状态矩阵示例（住在组件旁边：`__examples__` 是示例，不是生产面）。
 // 由 gallery 的 `import.meta.glob` 自动收集（键是文件名）；不手写名单。
 import { type ReactNode } from "react";
-import {
-  Button,
-  IconButton,
-  IconRefreshOutlineRegular,
-  IconSearchOutlineRegular,
-  Tooltip,
-} from "@morlay/zephyr-ui";
+import { Button, IconButton, RefreshCw, Search, Tooltip } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
@@ -27,12 +21,12 @@ export const example = (): ReactNode => {
       <GalleryCell state="side=top / right">
         <Tooltip label="重试" side="top">
           <IconButton label="重试">
-            <IconRefreshOutlineRegular />
+            <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />
           </IconButton>
         </Tooltip>
         <Tooltip label="搜索（右侧气泡）" side="right">
           <IconButton label="搜索">
-            <IconSearchOutlineRegular />
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
           </IconButton>
         </Tooltip>
       </GalleryCell>

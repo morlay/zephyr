@@ -12,7 +12,7 @@ import {
   type TokenInputValue,
 } from "@ui-sdk/react/token-input";
 import { classes } from "../classes.ts";
-import { IconCloseOutlineRegular } from "../icons/icons.tsx";
+import { X } from "../icons/icons.tsx";
 import { tokenInputLabelStyle, tokenInputRecipe } from "./TokenInput.css.ts";
 
 export interface TokenInputProps {
@@ -64,7 +64,7 @@ export function TokenInput({
             className={classes(tokenInputRecipe()["token-remove"])}
             data-role="token-input-token-remove"
           >
-            <IconCloseOutlineRegular size={12} />
+            <X size={12} strokeWidth={1.5} aria-hidden="true" />
           </TokenInputTokenRemove>
         </TokenInputToken>
       )}

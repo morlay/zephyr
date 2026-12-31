@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog";
 import { classes } from "../classes.ts";
-import { IconCloseOutlineRegular, IconWarningOutlineRegular } from "../icons/icons.tsx";
+import { TriangleAlert, X } from "../icons/icons.tsx";
 import {
   modalBodyRecipe,
   modalCardRecipe,
@@ -102,12 +102,17 @@ export function Modal({
               <div className={modalHeaderStyle}>
                 <DialogTitle className={modalTitleRecipe({ tone })}>
                   {tone === "warning" && (
-                    <IconWarningOutlineRegular size={18} className={modalWarningIconStyle} />
+                    <TriangleAlert
+                      size={18}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className={modalWarningIconStyle}
+                    />
                   )}
                   {title}
                 </DialogTitle>
                 <DialogClose className={modalCloseStyle} aria-label={closeLabel}>
-                  <IconCloseOutlineRegular size={14} />
+                  <X size={14} strokeWidth={1.5} aria-hidden="true" />
                 </DialogClose>
               </div>
               {description !== undefined && description !== "" && (

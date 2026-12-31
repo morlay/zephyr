@@ -17,7 +17,7 @@ import {
   DatePickerTrigger,
 } from "@ui-sdk/react/date-picker";
 import { classes } from "../classes.ts";
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
 import {
   datePickerDayStyle,
   datePickerFieldStyle,
@@ -116,7 +116,7 @@ export function DatePicker({
             data-role="calendar-previous"
             className={datePickerStepStyle}
           >
-            <IconChevronLeftOutlineRegular />
+            <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
           </CalendarPrevious>
           <CalendarHeading className={datePickerHeadingStyle} />
           <CalendarNext
@@ -124,7 +124,7 @@ export function DatePicker({
             data-role="calendar-next"
             className={datePickerStepStyle}
           >
-            <IconChevronRightOutlineRegular />
+            <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
           </CalendarNext>
         </div>
         <CalendarGrid className={datePickerGridStyle}>

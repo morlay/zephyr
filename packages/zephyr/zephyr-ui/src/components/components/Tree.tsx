@@ -3,7 +3,7 @@
 // `@ui-sdk/react/tree` 绑定；行是递归渲染的 `TreeItem`，树本身拿同一份 `items` 建集合。
 // 视觉自写（上游 `ui-primitives` 没有同名件）：行照上游 `Menu.module.css` 的行档
 // （34px 起高、6 8 内距、`--dsw-radius-md`、13/20），缩进靠 `TreeGroup` 的内距（不用 JS 算层级），
-// 展开箭头是 `IconChevronRightOutlineRegular`（展开时旋转 90°）。
+// 展开箭头是 lucide 的 `ChevronRight`（展开时旋转 90°）。
 
 import type { ReactNode } from "react";
 import {
@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/tree";
 import type { TreeItemData } from "@ui-sdk/react/tree";
 import { classes } from "../classes.ts";
-import { IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronRight } from "../icons/icons.tsx";
 import { treeRecipe, treeSpacerStyle, treeTextStyle } from "./Tree.css.ts";
 
 /** 树里的一行（有 `children` 的就是分支）。 */
@@ -83,7 +83,7 @@ function Rows({ items }: { items: readonly TreeNode[] }): ReactNode {
           <span aria-hidden="true" className={treeSpacerStyle} />
         ) : (
           <TreeItemIndicator className={(state) => classes(treeRecipe(state).indicator)}>
-            <IconChevronRightOutlineRegular size={12} />
+            <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
           </TreeItemIndicator>
         )}
         <span className={treeTextStyle}>{item.label}</span>

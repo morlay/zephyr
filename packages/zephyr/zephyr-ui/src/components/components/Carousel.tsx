@@ -18,7 +18,7 @@ import {
   CarouselViewport,
 } from "@ui-sdk/react/carousel";
 import { classes } from "../classes.ts";
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
 import { carouselControlsStyle, carouselIndicatorsStyle, carouselRecipe } from "./Carousel.css.ts";
 
 /** 一张幻灯片。 */
@@ -93,7 +93,7 @@ export function Carousel({
           data-role="carousel-previous"
           className={(state) => classes(carouselRecipe(state).previous)}
         >
-          <IconChevronLeftOutlineRegular size={14} />
+          <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
         </CarouselPrevious>
         <CarouselIndicatorGroup
           aria-label={indicatorsLabel}
@@ -114,7 +114,7 @@ export function Carousel({
           data-role="carousel-next"
           className={(state) => classes(carouselRecipe(state).next)}
         >
-          <IconChevronRightOutlineRegular size={14} />
+          <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
         </CarouselNext>
       </div>
     </UiCarousel>

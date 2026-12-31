@@ -17,7 +17,7 @@ import {
   paginationRange,
 } from "@ui-sdk/react/pagination";
 import { classes } from "../classes.ts";
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
 import { paginationRecipe } from "./Pagination.css.ts";
 
 export interface PaginationProps {
@@ -85,7 +85,7 @@ export function Pagination({
             data-role="pagination-previous"
             className={(state) => classes(paginationRecipe(state).previous)}
           >
-            <IconChevronLeftOutlineRegular />
+            <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
           </PaginationPrevious>
         </PaginationItem>
         {range.map((entry) =>
@@ -112,7 +112,7 @@ export function Pagination({
             data-role="pagination-next"
             className={(state) => classes(paginationRecipe(state).next)}
           >
-            <IconChevronRightOutlineRegular />
+            <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
           </PaginationNext>
         </PaginationItem>
       </PaginationList>

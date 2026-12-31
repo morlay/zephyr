@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { Listbox as UiListbox, ListboxItem, ListboxItemIndicator } from "@ui-sdk/react/listbox";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular } from "../icons/icons.tsx";
+import { Check } from "../icons/icons.tsx";
 import { listboxRecipe } from "./Listbox.css.ts";
 import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
 
@@ -74,7 +74,7 @@ export function Listbox({
         >
           <span className={menuItemLabelStyle}>{option.label}</span>
           <ListboxItemIndicator className={menuCheckStyle}>
-            <IconCheckOutlineRegular size={14} />
+            <Check size={14} strokeWidth={1.5} aria-hidden="true" />
           </ListboxItemIndicator>
         </ListboxItem>
       ))}

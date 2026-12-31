@@ -16,11 +16,11 @@ import {
   ChoiceGroup,
   EmptyState,
   Fieldset,
-  IconRefreshOutlineRegular,
   ListGroup,
   ListRow,
   MultilineField,
   PageLayout,
+  RefreshCw,
   Row,
   SegmentedControl,
   Stack,
@@ -158,7 +158,7 @@ export function NotificationsPanelBody({
       actions={
         <Button
           variant="outline"
-          icon={<IconRefreshOutlineRegular />}
+          icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />}
           onClick={() => {
             void store.refresh();
           }}

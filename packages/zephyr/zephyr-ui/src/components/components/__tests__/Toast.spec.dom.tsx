@@ -16,9 +16,9 @@ describe("顶部横幅渲染层", () => {
 
   test("tone=success 带成功勾图标", () => {
     render(<Toast text="好了" tone="success" onDone={() => {}} />);
-    expect(
-      screen.getByRole("alert").querySelector("svg[data-icon='dsw-icon-check-outline-regular']"),
-    ).toBeTruthy();
+    const icon = screen.getByRole("alert").querySelector("svg[data-icon='lucide-check']");
+    expect(icon, "成功档渲出 lucide 的 Check").not.toBeNull();
+    expect(icon?.getAttribute("aria-hidden"), "装饰性图标对无障碍隐藏").toBe("true");
   });
 
   test("内联动作：点击走 onClick", () => {

@@ -16,7 +16,7 @@ import {
   CalendarWeeks,
 } from "@ui-sdk/react/calendar";
 import { classes } from "../classes.ts";
-import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
 import {
   calendarHeadStyle,
   calendarRecipe,
@@ -85,7 +85,7 @@ export function Calendar({
           data-role="calendar-previous"
           className={calendarStepStyle}
         >
-          <IconChevronLeftOutlineRegular />
+          <ChevronLeft size={14} strokeWidth={1.5} aria-hidden="true" />
         </CalendarPrevious>
         <CalendarHeading className={calendarRecipe().heading} />
         <CalendarNext
@@ -93,7 +93,7 @@ export function Calendar({
           data-role="calendar-next"
           className={calendarStepStyle}
         >
-          <IconChevronRightOutlineRegular />
+          <ChevronRight size={14} strokeWidth={1.5} aria-hidden="true" />
         </CalendarNext>
       </div>
       <CalendarGrid className={calendarRecipe().grid}>

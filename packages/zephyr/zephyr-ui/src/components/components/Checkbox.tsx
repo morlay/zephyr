@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { Checkbox as UiCheckbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular } from "../icons/icons.tsx";
+import { Check } from "../icons/icons.tsx";
 import { checkboxIndicatorRecipe, checkboxRecipe } from "./Checkbox.css.ts";
 
 export interface CheckboxProps {
@@ -61,7 +61,7 @@ export function Checkbox({
         }
         aria-hidden="true"
       >
-        <IconCheckOutlineRegular size={12} />
+        <Check size={12} strokeWidth={1.5} aria-hidden="true" />
       </CheckboxIndicator>
       {label}
     </UiCheckbox>

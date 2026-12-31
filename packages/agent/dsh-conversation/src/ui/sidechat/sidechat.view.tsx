@@ -8,14 +8,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { inject, Injectable } from "@morlay/zephyr";
 import { propertyOf } from "@morlay/zephyr-app/contract";
-import {
-  Button,
-  IconButton,
-  IconCheckOutlineRegular,
-  IconEditOutlineRegular,
-  Toast,
-  Tooltip,
-} from "@morlay/zephyr-ui";
+import { Button, Check, IconButton, Pencil, Toast, Tooltip } from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotComponent } from "@morlay/zephyr-ui/contract";
 import { ShellOverlaySlot } from "@morlay/zephyr-ui/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";
@@ -180,7 +173,11 @@ export function SidechatInsertAction(props: InsertActionProps): ReactNode {
   return (
     <Tooltip label={label} side="bottom">
       <IconButton label={label} onClick={onInsert}>
-        {inserted ? <IconCheckOutlineRegular /> : <IconEditOutlineRegular />}
+        {inserted ? (
+          <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
+        )}
       </IconButton>
     </Tooltip>
   );

@@ -17,7 +17,7 @@ import {
   type WaterfallDataItem,
 } from "@ui-sdk/react/waterfall";
 import { classes } from "../classes.ts";
-import { IconChevronRightOutlineRegular } from "../icons/icons.tsx";
+import { ChevronRight } from "../icons/icons.tsx";
 import {
   waterfallNameHeaderStyle,
   waterfallRecipe,
@@ -147,7 +147,7 @@ export function Waterfall({
               <WaterfallIndicator
                 className={(state) => waterfallRecipe({ expanded: state.expanded }).indicator}
               >
-                <IconChevronRightOutlineRegular size={12} />
+                <ChevronRight size={12} strokeWidth={1.5} aria-hidden="true" />
               </WaterfallIndicator>
             )}
             <span className={waterfallRowLabelStyle}>{row.item.label}</span>

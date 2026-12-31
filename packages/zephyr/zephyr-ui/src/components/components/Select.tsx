@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@ui-sdk/react/select";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular, IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { Check, ChevronDown } from "../icons/icons.tsx";
 import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
 import { selectChevronStyle, selectListStyle, selectRecipe } from "./Select.css.ts";
 import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
@@ -88,7 +88,12 @@ export function Select({
           className={selectRecipe().value}
           {...(placeholder === undefined ? {} : { placeholder })}
         />
-        <IconChevronDownOutlineRegular className={selectChevronStyle} />
+        <ChevronDown
+          size={14}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className={selectChevronStyle}
+        />
       </SelectTrigger>
       <SelectContent
         data-role="select-content"
@@ -109,7 +114,7 @@ export function Select({
             >
               <SelectItemText className={menuItemLabelStyle}>{option.label}</SelectItemText>
               <SelectItemIndicator className={menuCheckStyle}>
-                <IconCheckOutlineRegular size={14} />
+                <Check size={14} strokeWidth={1.5} aria-hidden="true" />
               </SelectItemIndicator>
             </SelectItem>
           ))}

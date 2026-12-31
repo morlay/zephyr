@@ -9,7 +9,7 @@ import * as UiSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-ge
 import { inject, Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
-import { IconSettingsOutlineMedium } from "@morlay/zephyr-ui";
+import { Settings } from "@morlay/zephyr-ui";
 import {
   ConfigForms,
   Locale,
@@ -109,11 +109,11 @@ const SETTINGS_PANEL_ORDER = 2;
 
 /**
  * 设置入口的图标（侧栏面板行只画字形：尺寸由侧栏给，选中态由侧栏按钮承担）。
- * @param props - 侧栏给的图标尺寸。
+ * @param props - 侧栏给的图标尺寸（缺省 16px，照原来那枚齿轮）。
  * @returns 图标元素。
  */
 function SettingsPanelIcon({ size }: { readonly size?: number }): ReactNode {
-  return <IconSettingsOutlineMedium size={size} />;
+  return <Settings size={size ?? 16} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 /**
@@ -122,7 +122,7 @@ function SettingsPanelIcon({ size }: { readonly size?: number }): ReactNode {
  *
  * 侧栏的行由 `sidebar.panellist` 的注册生成，点击由侧栏走 `layout.selectPanel("settings")` → `main` 切到
  * `settings` 那一格（`SettingsPageSeat`），路由行再把地址规范化成 `/settings/<缺省域>`；入口自己不推地址。
- * 文案取 `SettingsDictionary` 令牌（可访问名与可见文案），图标是齿轮（`IconSettingsOutlineMedium`，与上游同一个符号）。
+ * 文案取 `SettingsDictionary` 令牌（可访问名与可见文案），图标是 lucide 的齿轮（`Settings`）。
  *
  * **不装路由行时这座位不注册**（`Router` 令牌缺席）：那一形态的设置入口是上游 `SettingsRoot`。
  */

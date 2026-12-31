@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { classes } from "../classes.ts";
-import { IconCloseOutlineRegular } from "../icons/icons.tsx";
+import { X } from "../icons/icons.tsx";
 import { popoverBodyStyle, popoverRecipe } from "./Popover.css.ts";
 import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
@@ -110,7 +110,7 @@ export function Popover({
             data-role="popover-close"
             className={popoverRecipe().close}
           >
-            <IconCloseOutlineRegular size={14} />
+            <X size={14} strokeWidth={1.5} aria-hidden="true" />
           </PopoverClose>
         )}
       </PopoverContent>

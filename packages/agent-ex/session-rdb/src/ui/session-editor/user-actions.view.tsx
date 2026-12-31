@@ -5,13 +5,13 @@
 import {
   Button,
   IconButton,
-  IconEditOutlineRegular,
-  IconRefreshOutlineRegular,
-  IconWarningOutlineRegular,
   Modal,
+  Pencil,
+  RefreshCw,
   Row,
   Toast,
   Tooltip,
+  TriangleAlert,
 } from "@morlay/zephyr-ui";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
@@ -46,14 +46,14 @@ function lookOf(mode: UserActionMode): {
 } {
   return mode === "edit"
     ? {
-        icon: <IconEditOutlineRegular />,
+        icon: <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />,
         button: "edit",
         title: "edit.title",
         description: "edit.description",
         confirm: "edit.confirm",
       }
     : {
-        icon: <IconRefreshOutlineRegular />,
+        icon: <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" />,
         button: "retry",
         title: "retry.title",
         description: "retry.description",
@@ -147,7 +147,7 @@ export function UserMessageAction({ messageId, face, mode, t }: UserMessageActio
         <Toast
           key={feedback.seq}
           text={toastText}
-          icon={<IconWarningOutlineRegular />}
+          icon={<TriangleAlert size={16} strokeWidth={1.5} aria-hidden="true" />}
           holdMs={feedback.failure === null ? undefined : 6000}
           onDone={feedback.dismiss}
         />

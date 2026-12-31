@@ -39,8 +39,10 @@ describe("警示对话框渲染层", () => {
     expect(alert.getAttribute("data-role")).toBe("alert-dialog");
     expect(screen.getByText("删了就找不回来。")).toBeTruthy();
     expect(document.querySelector("[data-role='alert-dialog-backdrop']")).toBeTruthy();
-    // danger 档：标题前有警告图标（主题精灵里的 warning 字形）。
-    expect(alert.querySelector("[data-icon='dsw-icon-warning-outline-regular']")).not.toBeNull();
+    // danger 档：标题前有警告图标（lucide 的 TriangleAlert）。
+    const warning = alert.querySelector("svg[data-icon='lucide-triangle-exclamation-point']");
+    expect(warning, "danger 档标题前是 lucide 的 TriangleAlert").not.toBeNull();
+    expect(warning?.getAttribute("aria-hidden"), "装饰性图标对无障碍隐藏").toBe("true");
   });
 
   test("两个回答各走自己的回调，并且都请求关掉", () => {

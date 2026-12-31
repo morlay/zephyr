@@ -16,7 +16,7 @@ import {
   AutocompleteTrigger,
 } from "@ui-sdk/react/autocomplete";
 import { classes } from "../classes.ts";
-import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { ChevronDown } from "../icons/icons.tsx";
 import {
   autocompleteEmptyStyle,
   autocompleteListStyle,
@@ -83,7 +83,7 @@ export function Autocomplete({
           className={(state) => autocompleteRecipe({ disabled: state.disabled }).input}
         />
         <AutocompleteTrigger aria-label={toggleLabel} className={autocompleteToggleStyle}>
-          <IconChevronDownOutlineRegular />
+          <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
         </AutocompleteTrigger>
       </div>
       <AutocompleteContent

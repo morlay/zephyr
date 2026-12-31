@@ -1,13 +1,7 @@
 // Menu 的状态矩阵示例（住在组件旁边：`__examples__` 是示例，不是生产面）。
 // 由 gallery 的 `import.meta.glob` 自动收集（键是文件名）；不手写名单。
 import { useState, type ReactNode } from "react";
-import {
-  Button,
-  IconSettingsOutlineMedium,
-  Menu,
-  MenuItemButton,
-  type MenuEntry,
-} from "@morlay/zephyr-ui";
+import { Button, Menu, MenuItemButton, Settings, type MenuEntry } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
@@ -41,7 +35,7 @@ function DataMenuDemo(): ReactNode {
       anchor={
         <Button
           variant="outline"
-          icon={<IconSettingsOutlineMedium />}
+          icon={<Settings size={16} strokeWidth={1.5} aria-hidden="true" />}
           aria-expanded={open}
           onClick={() => {
             setOpen(!open);

@@ -12,7 +12,7 @@ import {
   PasswordInputToggle,
 } from "@ui-sdk/react/password-input";
 import { classes } from "../classes.ts";
-import { IconEyeOffOutlineRegular, IconEyeOutlineRegular } from "../icons/icons.tsx";
+import { Eye, EyeOff } from "../icons/icons.tsx";
 import { passwordInputRecipe } from "./PasswordInput.css.ts";
 
 export interface PasswordInputProps {
@@ -82,7 +82,11 @@ export function PasswordInput({
         className={(state) => classes(passwordInputRecipe(state).toggle)}
         aria-label={visible ? hideLabel : showLabel}
       >
-        {visible ? <IconEyeOffOutlineRegular /> : <IconEyeOutlineRegular />}
+        {visible ? (
+          <EyeOff size={16} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <Eye size={16} strokeWidth={1.5} aria-hidden="true" />
+        )}
       </PasswordInputToggle>
     </UiPasswordInput>
   );

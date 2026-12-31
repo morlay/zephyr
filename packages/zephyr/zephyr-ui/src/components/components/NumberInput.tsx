@@ -14,7 +14,7 @@ import {
   NumberInputIncrement,
 } from "@ui-sdk/react/number-input";
 import { classes } from "../classes.ts";
-import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
+import { ChevronDown } from "../icons/icons.tsx";
 import { numberInputFlipStyle, numberInputRecipe } from "./NumberInput.css.ts";
 
 export interface NumberInputProps {
@@ -87,13 +87,18 @@ export function NumberInput({
           className={(state) => classes(numberInputRecipe(state).decrement)}
           aria-label={decrementLabel}
         >
-          <IconChevronDownOutlineRegular />
+          <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
         </NumberInputDecrement>
         <NumberInputIncrement
           className={(state) => classes(numberInputRecipe(state).increment)}
           aria-label={incrementLabel}
         >
-          <IconChevronDownOutlineRegular className={numberInputFlipStyle} />
+          <ChevronDown
+            size={14}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className={numberInputFlipStyle}
+          />
         </NumberInputIncrement>
       </NumberInputGroup>
     </UiNumberInput>

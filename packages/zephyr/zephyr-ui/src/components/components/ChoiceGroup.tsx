@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { recommendedLabelOf } from "../behavior/recommended-label.ts";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular, IconEditOutlineRegular } from "../icons/icons.tsx";
+import { Check, Pencil } from "../icons/icons.tsx";
 import {
   choiceGroupBadgeStyle,
   choiceGroupCheckboxCheckedStyle,
@@ -122,7 +122,7 @@ export function ChoiceGroup({
                 )}
                 aria-hidden="true"
               >
-                {selected ? <IconCheckOutlineRegular size={12} /> : null}
+                {selected ? <Check size={12} strokeWidth={1.5} aria-hidden="true" /> : null}
               </span>
             ) : (
               <span className={choiceGroupNumberStyle} aria-hidden="true">
@@ -155,11 +155,13 @@ export function ChoiceGroup({
               )}
               aria-hidden="true"
             >
-              {custom.value === "" ? null : <IconCheckOutlineRegular size={12} />}
+              {custom.value === "" ? null : (
+                <Check size={12} strokeWidth={1.5} aria-hidden="true" />
+              )}
             </span>
           ) : (
             <span className={choiceGroupNumberStyle} aria-hidden="true">
-              <IconEditOutlineRegular size={12} />
+              <Pencil size={12} strokeWidth={1.5} aria-hidden="true" />
             </span>
           )}
           <textarea

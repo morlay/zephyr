@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/menu";
 import { menuRowsOf } from "../behavior/menu-entries.ts";
 import { classes } from "../classes.ts";
-import { IconCheckOutlineRegular } from "../icons/icons.tsx";
+import { Check } from "../icons/icons.tsx";
 import {
   menuCheckStyle,
   menuGroupLabelStyle,
@@ -127,7 +127,14 @@ export function Menubar({
                   }}
                 >
                   <span className={menuItemLabelStyle}>{row.label}</span>
-                  {row.selected ? <IconCheckOutlineRegular className={menuCheckStyle} /> : null}
+                  {row.selected ? (
+                    <Check
+                      size={16}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className={menuCheckStyle}
+                    />
+                  ) : null}
                 </UiMenuItem>
               );
             })}

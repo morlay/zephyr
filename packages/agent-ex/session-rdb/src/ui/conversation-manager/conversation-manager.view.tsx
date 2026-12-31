@@ -2,7 +2,7 @@
 // 页面本体走 `seatLoader()` 按需加载，地址的声明在座位这一份真源上（`@PageRoute`）。
 //
 // 字典由 `ConversationManagerLocales` 注册（同一 namespace 二次注册会抛），这里只读它绑定的翻译座。
-import { IconArchiveOutlineRegular } from "@morlay/zephyr-ui";
+import { Archive } from "@morlay/zephyr-ui";
 import { PageRoute, Seat, SlotSeat, type SeatLoaderModule } from "@morlay/zephyr-ui/contract";
 import { MainSlot } from "@morlay/zephyr-ui/ui";
 import { SidebarPanellistSlot } from "@morlay/dsh-conversation/ui";
@@ -35,7 +35,7 @@ export class ConversationsPage extends SlotSeat<typeof MainSlot> {
 
 // nav 图标只画字形：尺寸由 nav 行给，选中态由 nav 行的按钮承担。
 function ConversationManagerIcon({ size }: { size?: number }) {
-  return <IconArchiveOutlineRegular size={size} />;
+  return <Archive size={size ?? 20} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 // nav 行：与主面板的管理页用同一个 id 成对注册（点击 nav 行时 layout 校验 main 里已有该 id）。
