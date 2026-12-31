@@ -23,7 +23,7 @@ just gallery dev      # 开发形态：装配、HMR、端口与退出码都归 z
 - **主题偏好**：分段控件走 `ThemeClient.setTheme`；亮暗由布局行投影到 `body[data-ds-dark-theme]` 与 `html[color-scheme]`。
 - **平台档**：开关模拟 macOS（`html[data-platform='darwin']`），切走即去掉属性。
 - **字号 / 字体**：按角色（`text` / `code` / `terminal`）写 `setFontSize` / `setFontFamily`，字体空串恢复内置栈。
-- **token 覆盖层**：目录来自 `exportInspectTokens`，默认值来自 `@morlay/zephyr-ui/theme` 的 `THEME_TOKEN_DEFAULTS`；需成对的 token 要填齐 light / dark 才进覆盖层，「重置覆盖层」撤掉自己那层。
+- **token 覆盖层**：目录来自 `@morlay/zephyr-ui/theme` 的 `THEME_TOKENS`（our design system 的 189 个 token），类型与浅 / 深默认值来自同包的 `tokenDefaultOf`（语义颜色展开成该配色的实际色值）；覆盖层写的是 our 变量名 `--zui-*`（body inline style）；需成对的 token 要填齐 light / dark 才进覆盖层，「重置覆盖层」撤掉自己那层。
 
 ## 装配清单
 
@@ -37,15 +37,12 @@ just gallery dev      # 开发形态：装配、HMR、端口与退出码都归 z
 
 清单里没有 `session` scope 行：不装会话域也能真渲染，靠机制层兜底（`provideUi()` 装的渲染器在 `host.scope` 缺 adapter 时返回空投影，见[无会话 scope 兜底的取舍](../../packages/zephyr/zephyr-ui/.agents/adrs/20261230-无会话scope的兜底收在渲染器安装处.md)）。
 
-## 组件示例与生成物
+## 组件示例与主题
 
 - 组件示例住 `packages/zephyr/zephyr-ui/src/components/{components,layouts}/__examples__/<Name>.tsx`（非生产、不发布；`export const example: () => ReactNode`，文件名即组件名）。新增组件后在那里补一份示例；不补会出现在目录页的「未陈列」区。
+- 组件样式是 recipes（`X.css.ts` 的 `recipe` / `slotsRecipe`，variants 对应 ui-sdk 的 state 与设计变体）；陈列页只消费组件与示例，不另写视觉。
 - 组件目录不落文件：`src/client/gallery/catalog.ts` 用 `import.meta.glob` 收 barrel 与示例，`showcases/index.ts` 同样收场景。
-- 主题契约与值树不手抄：`packages/zephyr/zephyr-ui/src/theme/tokens.generated.ts`（语义契约树 `THEME_TOKEN_NAMES`，leaf = 上游 cssvar 名去 `--`）与 `theme-values.generated.ts`（浅 / 深值树 `THEME_VALUES`）由 `devpackages/theme-generator` 从上游 8 张样式表解析生成。上游主题改了以后在仓库根重跑：
-
-```sh
-pnpm exec node devpackages/theme-generator/src/cli.ts
-```
+- 主题（我们的 design system）不手抄进 app：契约树（189 个 token）与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（只有色阶分浅 / 深，语义与尺度域单值），由 `theme.css.ts` 的 `createGlobalTheme` 写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题；theming 面板的 token 目录走 `@morlay/zephyr-ui/theme` 的 `THEME_TOKENS`。上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 的映射 / 复写是后续阶段（未做）。
 
 ## 兼容性与要求
 
@@ -55,6 +52,6 @@ pnpm exec node devpackages/theme-generator/src/cli.ts
 
 ## 链接
 
-- 陈列页与主题工具的设计：[组件陈列与主题预览](../../packages/zephyr/zephyr-ui/.agents/designs/20261230-组件陈列与主题预览.md)。
+- 陈列页与主题工具的设计：[组件陈列与主题预览](../../packages/zephyr/zephyr-ui/.agents/designs/20261230-组件陈列与主题预览.md) · [自有 design system](../../packages/zephyr/zephyr-ui/.agents/designs/20261230-自有design-system.md)。
 - 维护者看[装配层规则](../AGENTS.md)：目录与分层、清单与部署值、怎么验证。
 - 许可：[MIT](../../LICENSE)。

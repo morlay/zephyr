@@ -9,7 +9,6 @@ import { scanCommentRefs } from "./comment-refs.ts";
 import { DOC_RULES, formatViolation, scanDocs, type DocRule } from "./docs-links.ts";
 import { scanGlossaryMap } from "../docs/glossary-map.ts";
 import { scanDesignContents } from "../docs/contents.ts";
-import { GUARDED_THEME_GENERATED_PATHS, themeGeneratedCheck } from "./theme-generated.ts";
 import { scanEndpointFileNames } from "./endpoint-file-names.ts";
 import { findHandwrittenFaceViolations } from "./face-is-generated.ts";
 import { scanFixtureFiles } from "./fixture-files.ts";
@@ -418,11 +417,6 @@ async function zephyrAppUpstreamChecks(root: string): Promise<readonly AuditChec
 async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]> {
   const map = await scanGlossaryMap(root);
   const contents = await scanDesignContents(root);
-  const theme = await themeGeneratedCheck(root);
-  // 主题契约的源在上游只读副本里：没有 `vendor/` 树（夹具根）就跳过，那一项既不计数也不报红。
-  const themeLabel =
-    GUARDED_THEME_GENERATED_PATHS.join("` + `") +
-    (theme.kind === "checked" ? "` ← 上游 8 张主题样式表）" : "` ← 没有 vendor 树，跳过）");
   return [
     {
       name: "生成物与源一致",
@@ -431,18 +425,10 @@ async function generatedDocsChecks(root: string): Promise<readonly AuditCheck[]>
         String(map.sheets) +
         " 份术语表；设计目录 ← " +
         String(contents.contents) +
-        " 份 `.agents/CONTENTS.md`；主题契约 `" +
-        themeLabel,
-      scanned:
-        map.sheets +
-        contents.contents +
-        (theme.kind === "checked" ? GUARDED_THEME_GENERATED_PATHS.length : 0),
+        " 份 `.agents/CONTENTS.md`）",
+      scanned: map.sheets + contents.contents,
       emptyReason: "一份生成物的源都没扫到",
-      details: [
-        ...map.violations,
-        ...contents.violations,
-        ...(theme.kind === "checked" ? theme.violations : []),
-      ],
+      details: [...map.violations, ...contents.violations],
     },
   ];
 }

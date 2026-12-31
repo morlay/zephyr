@@ -10,6 +10,7 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { NO_UPSTREAM_TABLE, STYLE_TABLES, type StyleTableAdaptation } from "../style-map.ts";
 import { vars } from "../../../theme/tokens.ts";
+import { parseRecipeSource } from "./support/recipes-source.ts";
 import {
   hasRule,
   readOwn,
@@ -62,6 +63,23 @@ describe("上游选择器 → ui-sdk 落点（覆盖判据）", () => {
         }
         if (landing.kind === "same") continue;
         expect(ownCss, `${upstream} 落到了不存在的本包表`).not.toBeNull();
+        if (landing.kind === "recipe") {
+          // `.css.ts` 的落点写成语义变体（`variants.<variant>.<value>`），在源码里解析 recipes 结构校验。
+          const info = parseRecipeSource(ownCss ?? "");
+          expect(
+            info.variants[landing.variant] ?? [],
+            `${upstream} → recipe ${landing.variant}=${landing.value}`,
+          ).toContain(landing.value);
+          expect(
+            landing.why.length,
+            `${upstream} → recipe ${landing.variant}=${landing.value} 要写清差异`,
+          ).toBeGreaterThan(0);
+          continue;
+        }
+        expect(
+          (table.own ?? "").endsWith(".css.ts"),
+          `${upstream} 落到 .css.ts 时要写成 recipe 变体（不是 selector）`,
+        ).toBe(false);
         expect(hasRule(ownCss ?? "", landing.selector), `${upstream} → ${landing.selector}`).toBe(
           true,
         );
@@ -189,21 +207,26 @@ describe("这一波补的视觉（专项判据）", () => {
     expect(disabled).toContain("opacity: 0.4;");
   });
 
-  test("Button extra 有 aria-disabled 的禁用视觉（focusableWhenDisabled 不落原生 disabled）", async () => {
-    const css = await readOwn("Button.extra.module.css");
-    const rule = ruleBodyOf(css, '.label[aria-disabled="true"]');
-    expect(rule).not.toBeNull();
-    expect(rule).toContain("opacity: 0.4;");
-    expect(rule).toContain("cursor: not-allowed;");
-    // hover / active 的跳档靠 token 重绑在同一个选择器上复位。
+  test("Button extra 的禁用视觉在 recipe 的 state 变体里（focusableWhenDisabled 不落原生 disabled）", async () => {
+    const source = await readOwn("Button.extra.css.ts");
+    const info = parseRecipeSource(source);
+    // `disabled` / `pending` 是 ui-sdk button 的 state 字段；`tone` 是我们的设计变体。
+    expect(info.variants.disabled).toEqual(["true"]);
+    expect(info.variants.pending).toEqual(["true"]);
+    expect(info.variants.tone).toEqual(["danger"]);
+    // 禁用视觉：禁用光标 + 透明（`vars.opacity.disabled` 的 0.4）；hover / active 的跳档靠 token 重绑复位。
+    expect(source).toContain('cursor: "not-allowed"');
+    expect(source).toContain("opacity: vars.opacity.disabled");
     for (const variable of [
       "--dsw-alias-button-primary-hover",
       "--dsw-alias-button-tool-bar-hover",
       "--dsw-alias-interactive-bg-hover",
       "--dsw-alias-interactive-bg-active",
     ]) {
-      expect(rule, variable).toContain(variable);
+      expect(source, variable).toContain(variable);
     }
+    // 过渡期例外有注释：说明上游表还在读 --dsw-*（应用给上游阶段消除）。
+    expect(source).toContain("过渡期：上游 Button.module.css 读 --dsw-*");
   });
 
   test("SegmentedControl extra 有 aria-checked 的选中、aria-disabled 的禁用与 hover 收回", async () => {
@@ -322,7 +345,6 @@ describe("这一波补的视觉（专项判据）", () => {
     ];
     for (const file of [
       "RadioGroup.module.css",
-      "Field.module.css",
       "Label.module.css",
       "NumberInput.module.css",
       "PasswordInput.module.css",
@@ -387,7 +409,6 @@ describe("这一波补的视觉（专项判据）", () => {
   test("自写样式表不写颜色字面量：颜色一律走 --dsw-* token", async () => {
     for (const file of [
       "RadioGroup.module.css",
-      "Field.module.css",
       "Label.module.css",
       "NumberInput.module.css",
       "PasswordInput.module.css",
@@ -497,7 +518,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** 按点 / 下标路径取契约里的变量引用（`design.color.alias.border.l2` → `var(--dsw-alias-border-l2)`）。 */
+/** 按点 / 下标路径取契约里的变量引用（`color.semantic.border.l2` → `var(--zui-color-semantic-border-l2)`）。 */
 function themeVarAt(path: string): unknown {
   let current: unknown = vars;
   for (const segment of path.matchAll(/\.([A-Za-z0-9_$]+)|\[["']([^"']+)["']\]/gu)) {
@@ -509,7 +530,7 @@ function themeVarAt(path: string): unknown {
 }
 
 describe("vanilla-extract 样式源（*.css.ts）：与 *.module.css 同一套判据", () => {
-  /** 组件目录下全部 `.css.ts`（当前只有迁过来的那一个样板；下一轮逐个迁，规则自动覆盖新文件）。 */
+  /** 组件目录下全部 `.css.ts`（阶段 A 的 3 个样板；阶段 B 逐个迁，规则自动覆盖新文件）。 */
   async function vanillaSources(): Promise<readonly (readonly [string, string])[]> {
     const names = (await readdir(COMPONENTS, { withFileTypes: true }))
       .filter((entry) => entry.isFile() && entry.name.endsWith(".css.ts"))
@@ -520,31 +541,100 @@ describe("vanilla-extract 样式源（*.css.ts）：与 *.module.css 同一套�
     );
   }
 
-  test("token 只走主题契约：vars.<path> 解析成 var(--dsw-…)，字面量 var(--*) 只用主题前缀", async () => {
+  /** 去掉注释（`//` 行注释与块注释）：判据只看代码 —— 注释里提上游变量名是说明文字，不算引用。 */
+  function withoutComments(source: string): string {
+    return source.replace(/\/\*[\s\S]*?\*\//gu, " ").replace(/\/\/[^\n]*$/gmu, " ");
+  }
+
+  test("token 只走主题契约：vars.<path> 解析成 var(--zui-…)，源里所有 --dsw-* 出现逐名白名单（过渡期重绑例外）", async () => {
+    // 过渡期例外（**逐名白名单**：键名 `"--dsw-…":`、`var(--dsw-…)` 值、字符串里出现都算）：
+    // 上游 `Button.module.css` 还在读 `--dsw-alias-*`（`--dsw-*` 的运行时映射 / 复写是后续阶段的事），
+    // `Button.extra.css.ts` 在 `vars` 里把这几个名字重绑回本态 / our 错误色。核对过：
+    // `--dsw-alias-button-tool-bar-fill` 确实是 `"--dsw-alias-button-tool-bar-hover": "var(--dsw-alias-button-tool-bar-fill)"`
+    // 的**值引用**（不是残留）。「应用给上游」阶段把上游视觉搬进 our recipe 后整份删掉；
+    // **别的 `.css.ts` 不许再加 `--dsw-*`**（键名也不行）。
+    const upstreamRebindWhitelist: Readonly<Record<string, readonly string[]>> = {
+      "Button.extra.css.ts": [
+        "--dsw-alias-button-primary-fill", // tone=danger 重绑的键 + disabled 重绑的值引用
+        "--dsw-alias-button-primary-hover", // disabled / pending 重绑的键
+        "--dsw-alias-button-tool-bar-fill", // disabled 重绑的值引用（--dsw-alias-button-tool-bar-hover 的目标）
+        "--dsw-alias-button-tool-bar-hover", // disabled / pending 重绑的键
+        "--dsw-alias-interactive-bg-hover", // disabled / pending 重绑的键
+        "--dsw-alias-interactive-bg-active", // disabled / pending 重绑的键
+      ],
+    };
     for (const [name, text] of await vanillaSources()) {
+      const allowed = upstreamRebindWhitelist[name] ?? [];
       for (const matched of text.matchAll(/vars((?:\.[A-Za-z0-9_$]+|\[["'][^"']+["']\])+)/gu)) {
         const path = matched[1] ?? "";
         const value = themeVarAt(path);
         expect(typeof value, `${name} 的 vars${path} 不在主题契约里`).toBe("string");
-        expect(value, `${name} 的 vars${path}`).toMatch(/^var\(--(?:dsw|dsh|ds)-[a-z0-9-]+\)$/u);
+        // our design system 的变量名 = `zui-<path kebab>`（our 命名；上游 `--dsw-*` 的映射 / 复写是后续阶段）。
+        expect(value, `${name} 的 vars${path}`).toMatch(/^var\(--zui-[a-z0-9-]+\)$/u);
       }
+      // 字面量 `var(--*)` 只用主题前缀（`--zui-*`）或白名单名。
       for (const matched of text.matchAll(/var\(\s*(--[a-z0-9-]+)/gu)) {
         const token = matched[1] ?? "";
-        expect(/^--(?:dsw|dsh|ds)-/u.test(token), `${name} 引了非主题 token ${token}`).toBe(true);
+        const ok = token.startsWith("--zui-") || allowed.includes(token);
+        expect(ok, `${name} 引了非主题 token ${token}`).toBe(true);
       }
+      // 源里**所有** `--dsw-*` 出现（键名 / 值 / 字符串）都必须在白名单里：新迁移的 `.css.ts` 一处都不许有。
+      const code = withoutComments(text);
+      const appeared = new Set<string>();
+      for (const matched of code.matchAll(/--dsw-[a-z0-9-]*[a-z0-9]/gu)) appeared.add(matched[0]);
+      const unexpected = [...appeared].filter((token) => !allowed.includes(token));
+      expect(unexpected, `${name} 出现了白名单外的 --dsw-* 变量`).toEqual([]);
+      // 防过期条目：白名单里写的每个名字都必须真的出现在源里（删了实现没删白名单 → 这里红）。
+      expect(
+        allowed.filter((token) => !appeared.has(token)),
+        `${name} 的白名单有过期条目（源里已不出现）`,
+      ).toEqual([]);
     }
   });
 
-  test("自写 .css.ts 不写颜色字面量，圆角只走 --dsw-radius-* token 或 999px", async () => {
+  test("组件 .css.ts 只用 semantic 颜色，不直接读 color.scale（色阶只给 semantic 层引用）", async () => {
+    for (const [name, text] of await vanillaSources()) {
+      expect(text, `${name} 直接读了 vars.color.scale`).not.toMatch(/vars\.color\.scale\b/u);
+    }
+  });
+
+  test("自写 .css.ts 不写字面量：颜色 / 间距 / 字号 / 行高 / 字重 / 圆角 / 透明度 / 阴影只走 vars（或允许清单）", async () => {
+    // 允许的字面量：0 / 100% / auto / transparent / currentColor / 999px（胶囊）。
+    const allowedLiterals = new Set([
+      "0",
+      "0px",
+      "100%",
+      "auto",
+      "transparent",
+      "currentColor",
+      "999px",
+    ]);
+    const controlled = [
+      "color",
+      "background",
+      "backgroundColor",
+      "borderColor",
+      "fontSize",
+      "lineHeight",
+      "fontWeight",
+      "gap",
+      "margin",
+      "padding",
+      "borderRadius",
+      "minHeight",
+      "opacity",
+      "boxShadow",
+    ];
     for (const [name, text] of await vanillaSources()) {
       expect(text, `${name} 写了十六进制颜色`).not.toMatch(/#[0-9a-fA-F]{3,8}\b/u);
       expect(text, `${name} 写了 rgb()/hsl() 颜色`).not.toMatch(/\b(?:rgba?|hsla?)\(/u);
-      for (const matched of text.matchAll(/borderRadius:\s*([^,\n}]+)/gu)) {
-        const value = (matched[1] ?? "").trim();
-        expect(
-          value.startsWith("vars.radius.") || value === '"999px"' || value === "'999px'",
-          `${name} 的 borderRadius 写了字面量 ${value}`,
-        ).toBe(true);
+      for (const matched of text.matchAll(/(\w+):\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/gu)) {
+        const property = matched[1] ?? "";
+        if (!controlled.includes(property)) continue;
+        const value = (matched[2] ?? matched[3] ?? matched[4] ?? "").trim();
+        // 值里含 `vars.`（含 `0.5px solid ${vars...}` 这种复合写法）或在允许清单里才放行。
+        const ok = value.includes("vars.") || allowedLiterals.has(value);
+        expect(ok, `${name} 的 ${property} 写了字面量 ${value}`).toBe(true);
       }
     }
   });

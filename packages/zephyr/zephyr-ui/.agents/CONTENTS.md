@@ -6,6 +6,7 @@
 
 - [行为与渲染分层](designs/20261214-行为与渲染分层.md)
   - [组件陈列与主题预览](designs/20261230-组件陈列与主题预览.md)
+  - [自有 design system](designs/20261230-自有design-system.md)
 - [字典令牌与声明式贡献](designs/20261215-字典令牌与声明式贡献.md)
 - [前端路由机制](designs/20261222-前端路由机制.md)
   - [页面兜底与例外前缀](../../zephyr-app/.agents/designs/20261222-页面兜底与例外前缀.md)

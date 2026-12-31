@@ -60,7 +60,7 @@ _避免使用_：路由条目、route
 `Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写（`X.css.ts`，token 走主题契约 `vars`）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
+住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写 `X.css.ts`（recipe / `slotsRecipe`，token 走主题契约 `vars`；见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
@@ -70,11 +70,34 @@ _避免使用_：路由条目、route
 
 ### 主题
 
-**主题契约**（theme contract）：
-`@morlay/zephyr-ui/theme` 的 `vars`：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——契约树就是语义名字树（leaf = 上游 cssvar 名去 `--`、含前缀），按三套主题 `design` / `host` / `base`（对应上游 `--dsw-*` / `--dsh-*` / `--ds-*`）语义分组；`vars.<语义 path>` = `var(--<上游 cssvar>)`。`theme.css.ts` 用 `createGlobalTheme` 把生成物的浅 / 深值树写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题。两份生成物（名字树 `tokens.generated.ts`、浅 / 深值树 `theme-values.generated.ts`）的产出者是 [主题生成器的门面](../../../../devpackages/theme-generator/README.md)。
+**自有 design system**（our design system）：
+本包的主题：我们自己的 token 设计（189 个 leaf：`color.scale` 72 / `color.semantic` 54 / 尺度域 63），手写在 `src/theme/`——契约树 `tokens.ts`、值 `values/`（只有色阶分 light / dark，语义与尺度域单值）、产出 `theme.css.ts`、排版 role `textStyle` 与 token 目录 `defaults.ts`。见[自有 design system](./designs/20261230-自有design-system.md)。
+_避免使用_：主题 token 表、token 生成物
 
-**主题默认值**（`THEME_TOKEN_DEFAULTS`）：
-按上游 cssvar 名查浅 / 深默认值的查询口（`THEME_TOKEN_DEFAULTS` / `tokenDefaultOf`，运行期从名字树与两棵值树派生；值树里 `inherit` 的 leaf——`--dsh-hairline-width`，由祖先 html inline 按 DPR 写——不当默认值），theming 面板的默认值 / 占位符 / 重置用它。
+**主题契约**（theme contract）：
+`@morlay/zephyr-ui/theme` 的 `vars`：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——契约树是自有 design system 的语义名字树（189 个 leaf，leaf = our 变量名 `zui-<path kebab>`）；`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`。`theme.css.ts` 用 `createGlobalTheme` 把浅 / 深两套值写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题（两套只有色阶不同）。
+
+**token 目录**（`THEME_TOKENS`）：
+189 项 token 的目录（`name` / `path` / `group` / `type` / `default`），运行期从契约树与值树派生；语义颜色的默认值展开成该配色的实际色值。theming 面板按它列目录。
+
+**主题默认值**（`tokenDefaultOf`）：
+按 our 变量名（`--zui-…`）查某配色下的默认值（`mode` 缺省 `light`；`var(--zui-…)` 递归展开到字面值，未知名字是 `undefined`）；theming 面板的默认值 / 占位符 / 重置用它。
+
+**recipe**：
+组件样式的形态：`X.css.ts` 里的 `recipe({ base, variants, compoundVariants, defaultVariants })`（`@vanilla-extract/recipes`）→ 返回类名；variants 分设计变体（我们的 props 词表 `size` / `variant` / `tone` / `intent`）与 ui-sdk state 字段两层。见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)。
+_避免使用_：组件样式表、CSS Modules（那是上游复用的那一类）
+
+**slotsRecipe**：
+多 slot recipe（Panda `sva` 的最小等价）：`@morlay/zephyr-ui/styles` 的 `slotsRecipe({ slots, base, variants, compoundVariants, defaultVariants }) → (props?) => Record<slot, 类名>`；slot 名取 ui-sdk 的 slot 名，没样式的 slot 是空串。`createSlotsRecipe` 是编译产物的运行时入口（`addRecipe` 序列化的导入目标，出口不能改名）。
+
+**textStyle**：
+排版 role 的类名（八个：`heading1` / `heading2` / `heading3` / `title` / `body` / `label` / `caption` / `code`），不是 CSS 变量；用 `vars.typography.*` 组合 `style()`，从 `./theme` 出口转出。
+
+**过渡期例外**：
+上游复用组件还在读 `--dsw-*` 时留下的口子：`Button.extra.css.ts` 把 5 条 `--dsw-alias-*` 重绑回本态（判据白名单只放行被 `var()` 引用的 2 个名字）、`Field.css.ts` 用 `:has` 钩子类给控件外壳上色——应用给上游阶段消除；新迁移的 `.css.ts` 不许再加 `--dsw-*`。
+
+**上游映射后置**：
+`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的运行时映射 / 复写未做：上游 8 张样式表照旧加载，复用 `*.module.css` 仍读上游 token 表；配色只参考上游关键色、不逐条 parity。
 
 ## 出口
 
@@ -86,7 +109,9 @@ _避免使用_：路由条目、route
 
 **`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与显式测试夹具 `provideAbsentScope()`（给 `session` 装空 adapter；生产装配不需要它——无会话 scope 的兜底在机制层的渲染器 host 读口，见 [ADR 无会话 scope 的兜底收在渲染器安装处](./adrs/20261230-无会话scope的兜底收在渲染器安装处.md)）。
 
-**`./theme`**：主题契约面：`vars`（语义 path → 上游 cssvar 的引用契约，类型 `ThemeVars`；从 `theme.css.ts` 转出——引入出口即求值浅 / 深两套全局主题）与 `THEME_TOKEN_DEFAULTS` / `tokenDefaultOf`（浅 / 深默认值查询口，类型 `ThemeTokenDefault`）。见 [ADR 自写样式走 vanilla-extract 的主题契约](./adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
+**`./theme`**：主题契约面：`vars`（our 语义 path → `var(--zui-<path kebab>)` 的契约，类型 `ThemeVars`；从 `theme.css.ts` 转出——引入出口即求值浅 / 深两套全局主题）、排版 role `textStyle`、token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`（类型 `ThemeToken` / `ThemeTokenDefault` / `ThemeTokenType`）。见[自有 design system](./designs/20261230-自有design-system.md)与 [ADR 自写样式走 vanilla-extract 的主题契约](./adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
+
+**`./styles`**：样式出口：`slotsRecipe`（多 slot recipe）与 `createSlotsRecipe`（`addRecipe` 序列化的运行时导入目标）及类型；见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)。
 
 ### 装配形态
 

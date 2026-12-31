@@ -4,26 +4,30 @@
 
 ## 控件与样式
 
-- **样式只住本包，本包是唯一写样式的地方**：视觉来源二选一——有上游同名件 → 吃上游 `*.module.css` + 本包差异 `X.extra.module.css`（lightningcss 在构建期编译并内联，实现在 `packages/zephyr/zephyr-dev/src/cordis-assets/styles.ts`）；自写件 → `X.css.ts`（vanilla-extract 的 `style()`，token 经 `@morlay/zephyr-ui/theme` 的 `vars`，变量名与上游 cssvar 逐字一致；`*.css.ts` 与 `*.module.css` 并存，样式判据两侧同一套）。**业务插件只组合、不写样式**：不定义 `.module.css` / `.css.ts`、不写 `.styles.ts`、不写 inline `style`，间距 / 内距 / 文本档位一律从本包的布局原语（`Stack` / `Row` / `Text`）与控件 props 里选。缺档位就在本包补一件或补一档。
-  - 判据：同一份视觉在两个页面上长得一样；改视觉只改本包一处。取舍见 [ADR 样式走上游的 CSS Modules](../adrs/20261003-样式改用上游的CSS-Modules.md) 与 [ADR 自写样式走 vanilla-extract 的主题契约](../adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
-  - 反例：业务包里 `.styles.ts` / `.module.css` / `style={…}`；业务给上游组件传 `contentClassName` 这类「覆盖用」的类。
+- **样式只住本包，本包是唯一写样式的地方**：视觉来源与 token / recipe 规范见下节「样式（tokens 与 recipes）」；**业务插件只组合、不写样式**：不定义 `.module.css` / `.css.ts`、不写 `.styles.ts`、不写 inline `style`，间距 / 内距 / 文本档位一律从本包的布局原语（`Stack` / `Row` / `Text`）与控件 props 里选。缺档位就在本包补一件或补一档。
+  - 判据：同一份视觉在两个页面上长得一样；改视觉只改本包一处。反例：业务包里 `.styles.ts` / `.module.css` / `style={…}`；业务给上游组件传 `contentClassName` 这类「覆盖用」的类。取舍见 [ADR 样式走上游的 CSS Modules](../adrs/20261003-样式改用上游的CSS-Modules.md) 与 [ADR 自写样式走 vanilla-extract 的主题契约](../adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
 - **公共 UI 组件住在本包（`src/components/`），业务包只做组合**：控件 / 列表 / 分组 / 表单 / 图标（`src/components/icons/`）/ 布局原语（`Stack` / `Row` / `Text`）的清单看 barrel（`src/components/components/index.ts` 与 `src/index.ts` 的显式转出——星号导出之间同名的项会被判成歧义、两边都不导出；清单不手抄）。行为走 `@ui-sdk/core`（经 `@ui-sdk/react` 的 parts 绑定）或元素自身（`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`、`ListRow` 不可展开时的静态行头），结构、视觉与 `data-role` 仍归本包。**独立整页（`main` 里的一页）用 `PageLayout`**（52px 页头与窗口 chrome 同行且整行 `data-window-drag`（macOS 侧栏收起 / 抽屉时让出交通灯与 `shell.leading` 控件）、960px 居中内容列、给 `nav` 走两栏工作区、给 `status` 画整屏状态——业务页面不自己写页面骨架）；局部占满用 `Stack fill`（只占满，滚动交给里面的 `Stack scroll`）；**表单控件自身不带纵向外边距**：题头 → 控件的间距只由 `Fieldset` 的 `gap` 给（`ChoiceGroup` 的 `.group` 是 `margin: 0; padding: 0`），有选项的题与无选项的自由输入题才齐平（判据 `fieldset-spacing`）。**度量口径**（题头小字 → 题目 4px、题目 → 控件 12px、选项行 40 起高、自由输入 8 12 内距、列表行与分组头、块间距 24、页面内距 28/32）由读样式源的 `spacing-metrics` 判据钉住——要改档位先改判据，不自己写 `fieldset` / `button` / inline `style`。
   - **不加载 ui-sdk 的默认样式层**（`@ui-sdk/core/web.css` 与 `layer.css`）：那是另一套设计语言（`--ui-*` / oklch / radius 0 / 4px 网格 / 13px），与 `--dsw-*` 并存会互相打架。取舍与后果见 [ADR 不加载 ui-sdk 默认样式层](../adrs/20261230-不加载ui-sdk默认样式层.md)。
-  - **视觉来源按「有没有上游同名件」二选一，不抄数值**：有 → 吃上游 `ui-primitives` 的同名 `*.module.css`（`import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/<Name>.module.css"`，DOM 与类键照上游那个组件对齐），`<Name>.extra.module.css` 只写「上游选择器 → ui-sdk 落点」的差异（属性名 / 结构差异：禁用视觉同时挂 `[aria-disabled="true"]`、选中挂 `aria-checked` / `data-checked` / `data-pressed`、键盘高亮挂 `data-highlighted`、top layer 定位）；无 → 自写 `X.css.ts`（vanilla-extract：token 走主题契约 `vars`，不手写 `var(--dsw-*)`；圆角走 `vars` 的 radius 段（`--dsw-radius-*`）或 999px 胶囊配 `corner-shape: round`；度量照同包参照件，`style-map.ts` 的无上游清单写明为什么没有、参照谁）。自写表不写颜色字面量（颜色一律走主题契约），组件里引用的每个样式键必须在它自己的样式表里（拼错 = 视觉静默丢失，判据抓这一条）。映射声明住 `style-map.ts`（选择器名单由抽取器从上游 css 现抽，不手抄），覆盖判据两侧互相校验：漏归类 / 过期条目 / 落点在本包表里不存在 / `na` 没写理由 / 类名在表里不存在都红。要吃的上游类若在**业务包**里（如会话头 tab 在 `ui-conversation`、面板行在 `ui-sidebar`），框架层不依赖业务包——那几条搬进本包样式表并注明出处（`Tabs.module.css` / `ListRowButton.module.css` 是先例），容器内距与业务变量归业务包。
-  - **焦点环**：`focus.css` 只给线宽 / 颜色 token 与 `outline-color`，`solid` 与偏移归组件——自写表写完整环（`outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, …)` 加自己的 `outline-offset`）；依赖主题 `focus.css` 的件在 `style-map` 里标不适用并写明。与上游同名规则竞争时靠 `[data-slot]` 或双写类名抬特异性，不依赖注入顺序。
-  - **框架无关的行为函数住 `src/components/behavior/`**（node 用例）：`relativeTime`、`menuRowsOf`、`tabsViewOf` / `tabsNextValue`（tab 行的选中模型：state + attrs）；渲染层的 `data-role` 与交互在 `src/components/components/__tests__/*.spec.dom.tsx` 里断言。
-  - **同一个控件被第二个页面需要时上提到本包**：业务包之间不互相 import 组件。
+  - **视觉来源按「有没有上游同名件」二选一，不抄数值**：有 → 吃上游 `ui-primitives` 的同名 `*.module.css`（`import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/<Name>.module.css"`，DOM 与类键照上游那个组件对齐），`<Name>.extra.module.css` 只写「上游选择器 → ui-sdk 落点」的差异（属性名 / 结构差异：禁用视觉同时挂 `[aria-disabled="true"]`、选中挂 `aria-checked` / `data-checked` / `data-pressed`、键盘高亮挂 `data-highlighted`、top layer 定位）；无 → 自写 `X.css.ts`（vanilla-extract：token 走主题契约 `vars`，不手写 token 名；圆角走 `vars.radius.*` 或 999px 胶囊配 `corner-shape: round`；度量照同包参照件，`style-map.ts` 的无上游清单写明为什么没有、参照谁）。自写表不写颜色字面量（颜色一律走主题契约），组件里引用的每个样式键必须在它自己的样式表里（拼错 = 视觉静默丢失，判据抓这一条）。映射声明住 `style-map.ts`（选择器名单由抽取器从上游 css 现抽，不手抄），覆盖判据两侧互相校验：漏归类 / 过期条目 / 落点在本包表里不存在 / `na` 没写理由 / 类名在表里不存在都红。要吃的上游类若在**业务包**里（如会话头 tab 在 `ui-conversation`、面板行在 `ui-sidebar`），框架层不依赖业务包——那几条搬进本包样式表并注明出处（`Tabs.module.css` / `ListRowButton.module.css` 是先例），容器内距与业务变量归业务包。
+  - **焦点环**：`focus.css` 只给线宽 / 颜色 token 与 `outline-color`，`solid` 与偏移归组件——自写 `.css.ts` 用 `vars.focusRing.width` / `vars.focusRing.color` 写完整环并给 `outline-offset`；依赖主题 `focus.css` 的件在 `style-map` 里标不适用并写明。与上游同名规则竞争时靠 `[data-slot]` 或双写类名抬特异性，不依赖注入顺序。
+  - **框架无关的行为函数住 `src/components/behavior/`**（node 用例）：`relativeTime`、`menuRowsOf`、`tabsViewOf` / `tabsNextValue`（tab 行的选中模型：state + attrs）；**同一个控件被第二个页面需要时上提到本包**（业务包之间不互相 import 组件）；渲染层的 `data-role` 与交互在 `src/components/components/__tests__/*.spec.dom.tsx` 里断言。
 - **按钮只从 `Button` / `IconButton` / `SeatButton` 三件里选，业务不写裸 `<button>`**：`Button` 是有文字的（危险动作给 `tone="danger"`）；`IconButton` 只有图标、只有一种形态（对话动作行那一个：几何与色阶照上游 ui-chat 的 `.action`，见它的 `.module.css`）；`SeatButton` 是工具行里的「座位」（窄 composer 行 ≤620px 时文字先让位：图标与箭头留着，标签视觉隐藏但仍在可访问性树里）。
 - **组件与 `data-role` 清单都不手抄**：组件的权威源是 barrel（`src/components/components/index.ts`）；`data-role` 由组件自身带出，陈列的组件目录由预览 app 从 barrel 与 `__examples__` 聚合。`data-role` 是「这是个什么控件 / 这一格是什么」的身份，供样式、测试与自动化定位；业务自己的标记另起专名（`data-*-role`，如 `data-mode-role`、`data-section-role`），不挤进 `data-role`；组件自己的身份位（`data-item` / `data-question` / `data-value` / `data-state` / `data-selected`）由业务填值。
-- **能自动生成的一定要自动生成**：主题契约树（= 名字树，leaf 是上游 cssvar 名去 `--`）与浅 / 深值树由 `devpackages/theme-generator` 从上游 8 张样式表解析（生成物 `src/theme/tokens.generated.ts` 是名字树 `THEME_TOKEN_NAMES`、`src/theme/theme-values.generated.ts` 是浅 / 深值树 `THEME_VALUES`；重跑 `pnpm exec node devpackages/theme-generator/src/cli.ts`；一致性由生成器用例与 `just audit` 的「生成物与源一致」（守两份生成物）守）、组件目录由预览 app 从 barrel 与 `__examples__` 聚合、token 目录走 `exportInspectTokens`——手抄的清单会在上游升版或新增组件时静默漂移。
+- **能自动生成的一定要自动生成**：组件目录由预览 app 从 barrel 与 `__examples__` 聚合、token 目录走自有 design system 的 `THEME_TOKENS`（从契约树派生，不手写名单）——手抄的清单会在新增组件或改 token 时静默漂移。主题的契约树与浅 / 深值**手写**在 `src/theme/`（design system 是设计，不是生成物，见[自有 design system](../designs/20261230-自有design-system.md)）。
 - **示例就近组件旁的 `__examples__/`**（`src/components/components/__examples__/<Name>.tsx`、`src/components/layouts/__examples__/<Name>.tsx`）：命名导出 `example: () => ReactNode`，文件名即组件名；非生产（与 `__tests__` 同档：`files` 排 `!**/__examples__`、devkit 判据与 lint 跳过它）；跨目录引用走包名 `@morlay/zephyr-ui`，同目录内 `./shared` 可以；生产 barrel 不 import 它。新增组件不补示例会落进预览 app 目录页的「未陈列」区（`just gallery dev` 是人工外观回归的载体，见[如何验证](./HOW_TO_VERIFY.md)）。
+
+## 样式（tokens 与 recipes）
+
+- **token 只走 `vars.<path>`**（`@morlay/zephyr-ui/theme`，编译成 `var(--zui-<path kebab>)`）：组件样式只读语义颜色（`vars.color.semantic.*`），不读 `vars.color.scale.*`（色阶只给语义层引用）；圆角 `vars.radius.*`（胶囊 999px 配 `corner-shape: round`）。
+- **组件 `X.css.ts` 是 recipe / `slotsRecipe`**（取舍见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](../adrs/20261230-组件样式是recipes且与ui-sdk对应.md)）：单 slot 用 `recipe`，多 part 用 `@morlay/zephyr-ui/styles` 的 `slotsRecipe`；variants 两层——设计变体（我们的 props 词表 `size` / `variant` / `tone` / `intent`）+ ui-sdk state 字段（`disabled` / `pending` / `orientation` / `invalid` …，boolean 写 `"true"` / `"false"`）；slots 名取 ui-sdk 的 slot 名；TSX 用 `className={(state) => xRecipe(state)}`（多 slot 取 `fieldRecipe(state).label`），不自己拼状态选择器。
+- **不是组件的样式不 recipe**：布局 / 页面 / 示例用 `style()` 常量，排版组合用 `textStyle`（八个 role 类名）；不做 patterns / conditions DSL / `globalCss`。**允许裸值**：`0`、`1px` / `0.5px` 线宽、`100%`、`auto`、`transparent`、`currentColor`、`calc(...)`、断点与布局比例；其余（颜色 / 间距 / 字号 / 行高 / 字重 / 圆角 / 阴影 / 透明度 / 动效）落 `vars.*`。**禁止**：引用 `vars.color.scale.*`、写裸颜色 / 间距字面量、新增自有 `*.module.css`（只减不增，基线 62，阶段 B 逐个迁成 `X.css.ts`）。
+- **上游复用是过渡边界**：有上游同名件的组件照旧吃 `ui-primitives` 的 `*.module.css`（`--dsw-*` token；照上游的 token 引用不换近义 token、不加 fallback）；`--dsw-*` 只允许出现在 `Button.extra.css.ts` 的 5 条 `--dsw-alias-*` 重绑里（判据白名单放行被 `var()` 引用的 `--dsw-alias-button-primary-fill` / `--dsw-alias-button-tool-bar-fill`），新迁移的 `.css.ts` 不许再加。
 
 ## 包面与 client 半
 
-- **本包不是装配行**：出口是 `.`（公共 UI 组件、图标、布局原语与 `uiSdk`）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面：令牌 + 插槽位置类 / 座位基类与装饰器 + 字典命名空间）、`./ui`（机制面与生成物，`provideUi` 在这里）、`./slots`（位置定义生成物：位置类与条目身份常量；给宿主半与 Node 侧读，不含 CSS / React，不进 `./ui` barrel）、`./testing`（测试面）、`./theme`（主题契约：`vars`、`theme.css.ts` 的浅 / 深全局主题与默认值查询口 `THEME_TOKEN_DEFAULTS` / `tokenDefaultOf`，见 [ADR 自写样式走 vanilla-extract 的主题契约](../adrs/20261230-自写样式走vanilla-extract的主题契约.md)）、`./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi`）由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
+- **本包不是装配行**：出口是 `.`（公共 UI 组件、图标、布局原语与 `uiSdk`）、`./client`（与 `.` 同源）、`./contract`（UI 令牌契约面：令牌 + 插槽位置类 / 座位基类与装饰器 + 字典命名空间）、`./ui`（机制面与生成物，`provideUi` 在这里）、`./slots`（位置定义生成物：位置类与条目身份常量；给宿主半与 Node 侧读，不含 CSS / React，不进 `./ui` barrel）、`./testing`（测试面）、`./theme`（主题契约：`vars`、`theme.css.ts` 的浅 / 深全局主题、排版 role `textStyle`、token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`，见[自有 design system](../designs/20261230-自有design-system.md)）、`./styles`（样式出口：`slotsRecipe` / `createSlotsRecipe`，`addRecipe` 序列化的导入目标）、`./brand-font.css`。**是不是 client 行不由出口名判**——判据是清单的 `dsh.client`（loader 给的行集合）与 `src/dsh-bundle.client.ts`，本包两者都没有。装配函数（`provideUi`）由装配层或 `@morlay/zephyr-app` 的 client 链写进 `providers`。
 - **装配是清单，不是自装**：装配函数只出条目（`provide([...])`），顺序由 `inject` 拓扑与清单位置决定；`provideUi()` 要排在 UI 消费者之前。
 - **client 半的运行时依赖写进 `dependencies`（React / react-dom），上游 client 包是 `peerDependencies`**：产物里它们都是裸说明符，由联邦链打成**独立产物**并按 `/_zephyr/@modules/…` 的地址外置。没有「平台基线替你提供某个包」这回事：漏声明就是解析不到。
-- **照抄上游的 token 引用**：官方卡片的 hover 底色、失败文案色这类照抄上游引用的 token（`.css.ts` 走 `vars`，CSS Modules 写 `var(--dsw-*)`）；不换近义 token、也不加 fallback——官方主题哪天定义它们，这里自动跟着生效。
 
 ## 测试
 
@@ -33,8 +37,7 @@
 
 ## 照抄上游组件时，props 契约也一起 deep import
 
-- **deep import 上游组件（`.../src/client/**/*.tsx`）时，必须连它的 props 契约一起拿**：`PropsRenderSlots` / `RenderSlotFn` / `RenderOpts` / `PropsRuntime` / `InjectFace` 这些派生类型来自上游，不是我们自己发明的形状。
-  - 反例：容器里写 `renderSlot(key, owner, { entryKey }: { entryKey: string })`——多一个必填字段、少一个可选字段，都**不会**编译报错（函数参数双变），但渲染器在别处按上游签名给值时，第三参会被静默丢掉（症状：keyed 座位拿不到 key、正文渲染出对象，React 报 `Objects are not valid as a React child`）。
+- **deep import 上游组件（`.../src/client/**/*.tsx`）时，必须连它的 props 契约一起拿**：`PropsRenderSlots` / `RenderSlotFn` / `RenderOpts` / `PropsRuntime` / `InjectFace` 这些派生类型来自上游，不是我们自己发明的形状（反例：容器里写 `renderSlot(key, owner, { entryKey }: { entryKey: string })`——多一个必填字段、少一个可选字段都不会编译报错（函数参数双变），但渲染器在别处按上游签名给值时第三参会被静默丢掉：keyed 座位拿不到 key、正文渲染出对象）。
 - **容器组件与上游座位组件的 props 必须同形**：照上游某个座位组件写外壳时，外壳 props 按那个组件的 `PropsRuntime<'…'> & PropsRenderSlots<…> & InjectFace<…>` 对齐（可只取用得到的成员，但类型形状照抄、不改参数个数与可选性）。
 - **判据靠真渲染，不靠类型**：容器 / 外壳每加一个分支，补一条 `render(<X {...props} />)` 的用例（happy-dom + `@testing-library/react`），断言关键节点与 `renderSlot` 的调用形状；纯类型 / 桩函数测不出参数错位。
 
@@ -47,8 +50,7 @@
 | 1 注册行 `inject` 给的             | `session` / `labels` / `syncPresentation`                       | 我们的装配行显式提供 |
 | 2 渲染器／父在 `renderSlot` 时给的 | `renderSlot` / `SessionProvider` / `useStore` / `t` / `canShow` | 平台注入，不归我们造 |
 
-反例（真发生过三次，同一个错误）：`renderSlot` 自己发明成两参或必填 `entryKey`；正文把 slot 的 opts 当内容塞进 JSX；容器要 `t`（字典）而注册行没给字典。
-三者都只在**真跑**时炸（`xxx is not a function` / `Objects are not valid as a React child`），测试与类型都拦不住。
+反例（真发生过三次，同一个错误）：`renderSlot` 自己发明成两参或必填 `entryKey`；正文把 slot 的 opts 当内容塞进 JSX；容器要 `t`（字典）而注册行没给字典——三者都只在**真跑**时炸（`xxx is not a function` / `Objects are not valid as a React child`），测试与类型都拦不住。
 
 - **写之前**把表列出来（每个 prop 一行：名字 / 谁给 / 缺了会怎样），贴进 PR 或注释；
 - **写完**补一条精确相等的断言：允许清单外的 key 出现就红（`__tests__/*props*.spec.dom.tsx` 的写法）；
@@ -59,10 +61,8 @@
 `inject(Svc)` 是**登记式**的：字段初始化时拿到的是占位符，`onInit` 之后才换成真实例。所以：
 
 ```ts
-// ❌ 构造期把占位符存进了构造参数
-private readonly binding = new SessionBinding(this.sessions);
-// ✅ 传取实例的 thunk，调用时才解析
-private readonly binding = new SessionBinding(() => this.sessions);
+// ❌ private readonly binding = new SessionBinding(this.sessions);  // 构造期存占位符
+// ✅ private readonly binding = new SessionBinding(() => this.sessions);  // thunk：调用时解析
 ```
 
 - 症状：运行期 `xxx is not a function` / `undefined is not an object`，而**类型检查与单测全绿**（单测直接 `new` 时注入的是真对象，永远复现不到）；

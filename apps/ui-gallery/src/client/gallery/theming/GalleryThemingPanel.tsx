@@ -3,16 +3,16 @@
 // 服务的取得方式是仓库既有形态：座位行（`GalleryPageSeat`）用 `inject(ThemeClient)` 拿到实例，
 // 经 props 传给 React 组件（与设置页壳 / 布局行同一条路，不自造全局、不读 Context）。
 //
-// token 清单来自 `theme.exportInspectTokens()`（不手写）；默认值来自 `@morlay/zephyr-ui/theme` 的
-// `THEME_TOKEN_DEFAULTS`（zephyr-ui 的生成物，由 devpackages/theme-generator 从上游样式表解析）；
-// 字号范围与角色来自 gallery 的 `../theme.ts`（`FONT_ROLES` / `FONT_SIZE_SPECS`）。
+// token 目录来自 `@morlay/zephyr-ui/theme` 的 `THEME_TOKENS`（our design system 手写在 zephyr-ui 的 `src/theme/`；
+// 目录与默认值从契约树与值树派生，不由上游 `--dsw-*` 目录给）；覆盖层写的是 our 变量名（`--zui-…`，body inline style
+// 覆盖主题规则）；字号范围与角色来自 gallery 的 `../theme.ts`（`FONT_ROLES` / `FONT_SIZE_SPECS`）。
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ThemeSnapshot, ThemeTokenOverrides } from "../theme.ts";
 import { FONT_ROLES, FONT_SIZE_SPECS, type FontRole } from "../theme.ts";
 import type { ThemeClient } from "@morlay/zephyr-ui/contract";
 import { Button, Input, Stack, Text } from "@morlay/zephyr-ui";
 
-import { THEME_TOKEN_DEFAULTS } from "@morlay/zephyr-ui/theme";
+import { THEME_TOKENS } from "@morlay/zephyr-ui/theme";
 import css from "./theming.module.css";
 
 /** 覆盖层的 identity（`overrideTokens(source, …)` 的 `source`：同 source 再调整体替换旧层）。 */
@@ -48,21 +48,18 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * 一个 token 的编辑是否进入覆盖层（`requiresLightAndDark` 必须成对；否则用单值补另一侧）。
+ * 一个 token 的编辑是否进入覆盖层：浅 / 深必须成对填（`ThemeClient.overrideTokens` 收的是 `{ light, dark }` 对，
+ * 只填一侧会让另一套配色不可读）。
  * @param draft - 草稿。
- * @param requiresLightAndDark - 上游目录里的口径。
  * @returns 覆盖值；还没填齐时 `undefined`。
  */
 function overrideOfDraft(
   draft: TokenDraft,
-  requiresLightAndDark: boolean,
 ): { readonly light: string; readonly dark: string } | undefined {
   const light = draft.light.trim();
   const dark = draft.dark.trim();
-  if (light === "" && dark === "") return undefined;
-  if (requiresLightAndDark && (light === "" || dark === "")) return undefined;
-  const fill = light === "" ? dark : light;
-  return { light: light === "" ? fill : light, dark: dark === "" ? fill : dark };
+  if (light === "" || dark === "") return undefined;
+  return { light, dark };
 }
 
 /**
@@ -87,8 +84,8 @@ export function GalleryThemingPanel({
   );
   const [error, setError] = useState<string | null>(null);
   const disposerRef = useRef<(() => void) | null>(null);
-  // 目录是自动的：上游按当前注册的主题与覆盖层算出全部可覆盖 token。
-  const catalog = useMemo(() => theme.exportInspectTokens(), [theme]);
+  // 目录是 our design system 的 token 表（从契约树派生的 `THEME_TOKENS`，模块常量）：不走上游 `exportInspectTokens()`
+  // （那是上游变量名）。
 
   // 卸载时撤掉自己叠的覆盖层（HMR / 切页不留残层）。
   useEffect(
@@ -101,13 +98,12 @@ export function GalleryThemingPanel({
 
   const filtered = useMemo(() => {
     const needle = filter.trim().toLowerCase();
-    if (needle === "") return catalog;
-    return catalog.filter(
+    if (needle === "") return THEME_TOKENS;
+    return THEME_TOKENS.filter(
       (token) =>
-        token.name.toLowerCase().includes(needle) ||
-        token.description.toLowerCase().includes(needle),
+        token.name.toLowerCase().includes(needle) || token.path.toLowerCase().includes(needle),
     );
-  }, [catalog, filter]);
+  }, [filter]);
 
   /**
    * 把草稿压成覆盖层并实时生效（`overrideTokens` 同 source 再调会整体替换旧层）。
@@ -115,10 +111,10 @@ export function GalleryThemingPanel({
    */
   const applyOverrides = (next: TokenDrafts): void => {
     const tokens: ThemeTokenOverrides = {};
-    for (const token of catalog) {
+    for (const token of THEME_TOKENS) {
       const draft = next[token.name];
       if (draft === undefined) continue;
-      const pair = overrideOfDraft(draft, token.requiresLightAndDark);
+      const pair = overrideOfDraft(draft);
       if (pair === undefined) continue;
       tokens[token.name] = { light: pair.light, dark: pair.dark };
     }
@@ -303,12 +299,13 @@ export function GalleryThemingPanel({
           </Button>
         </div>
         <Text size="xs" tone="tertiary">
-          共 {String(catalog.length)} 个 token（来自 exportInspectTokens）；requiresLightAndDark 的
-          token 必须成对填 light / dark。
+          共 {String(THEME_TOKENS.length)} 个 token（our theming 的 token 目录 THEME_TOKENS）；浅 /
+          深必须成对填才进覆盖层 （覆盖层写的是 our 变量名 --zui-*，body inline style
+          覆盖主题规则）。
         </Text>
         <Input
           aria-label="过滤 token"
-          placeholder="过滤 token 名或说明…"
+          placeholder="过滤 token 名或路径…"
           value={filter}
           onChange={(event) => {
             setFilter(event.target.value);
@@ -322,7 +319,7 @@ export function GalleryThemingPanel({
         <div className={css.tokenList}>
           {filtered.map((token) => {
             const draft = drafts[token.name] ?? { light: "", dark: "" };
-            const defaults = THEME_TOKEN_DEFAULTS[token.name];
+            const defaults = token.default;
             const current = snapshot.active.tokens[token.name];
             return (
               <div
@@ -334,10 +331,11 @@ export function GalleryThemingPanel({
                 <div className={css.tokenMeta}>
                   <span className={css.tokenName}>{token.name}</span>
                   <Text size="xs" tone="tertiary">
-                    {token.description}（{token.valueType}
-                    {token.requiresLightAndDark ? "，需成对" : ""}）
+                    {token.path}（{token.group} · {token.type}，浅 / 深需成对）
                   </Text>
-                  {defaults === undefined ? null : (
+                  {defaults === undefined ? (
+                    <span className={css.tokenDefault}>无默认值</span>
+                  ) : (
                     <span className={css.tokenDefault}>
                       默认 浅：{defaults.light} ｜ 深：{defaults.dark}
                     </span>

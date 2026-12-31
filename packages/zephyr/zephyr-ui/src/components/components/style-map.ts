@@ -16,6 +16,13 @@ export type StyleLanding =
   | { readonly kind: "extra"; readonly selector: string; readonly why: string }
   /** 本包自写 / 搬入的样式表（`<Name>.module.css`）里有对应规则。 */
   | { readonly kind: "own"; readonly selector: string; readonly why: string }
+  /** 本包 `.css.ts` 的 recipe 里，变体 `variants.<variant>.<value>` 有对应视觉（设计变体或 ui-sdk state 字段）。 */
+  | {
+      readonly kind: "recipe";
+      readonly variant: string;
+      readonly value: string;
+      readonly why: string;
+    }
   /** 不适用：本包的 DOM 不走那条路（必须写清为什么）。 */
   | { readonly kind: "na"; readonly why: string };
 
@@ -25,7 +32,7 @@ export interface StyleTableAdaptation {
   readonly consumers: readonly string[];
   /** 上游样式表（仓库根相对路径）。 */
   readonly upstream: string;
-  /** 本包写差异 / 搬入的表（`src/components/components/` 下的文件名）；没有差异表时为 `null`。 */
+  /** 本包写差异 / 搬入的表（`src/components/components/` 下的文件名：`*.module.css` 或 `*.css.ts`）；没有差异表时为 `null`。 */
   readonly own: string | null;
   /** 只抽「含这些类名」的选择器（业务包大表只抽我们搬的那几个类；不填就抽整张表的状态选择器）。 */
   readonly classes?: readonly string[];
@@ -37,6 +44,12 @@ const same: StyleLanding = { kind: "same" };
 const na = (why: string): StyleLanding => ({ kind: "na", why });
 const extra = (selector: string, why: string): StyleLanding => ({ kind: "extra", selector, why });
 const own = (selector: string, why: string): StyleLanding => ({ kind: "own", selector, why });
+const recipeVariant = (variant: string, value: string | boolean, why: string): StyleLanding => ({
+  kind: "recipe",
+  variant,
+  value: typeof value === "boolean" ? (value ? "true" : "false") : value,
+  why,
+});
 
 /** 上游 `ui-primitives` 的样式表目录（仓库根相对）。 */
 const PRIMITIVES = "vendor/deepseek-harness/packages/client/ui-primitives/src/client";
@@ -74,11 +87,11 @@ export const NO_UPSTREAM_TABLE: Readonly<Record<string, string>> = {
   RadioGroup:
     "上游无同名件（ui-primitives 没有 radio）；选项行照同包 ChoiceGroup.module.css（40px 起高 / 8 12 8 8 内距 / radius-md / 选中描边 l2），行首换成本包的单选圆点（16px 圈 + 8px 内点，corner-shape: round）",
   Field:
-    "上游无同名件（只有设置页行用的 ConfigField.module.css）；字号与颜色档照它：标签 13/20/500 主字色、错误 12px 错误色，列内 6px 缝照它 .field 的 gap，行的上下内距与分隔线归容器",
+    "上游无同名件（只有设置页行用的 ConfigField.module.css）；字号与颜色档照它：标签 13/20/500 主字色、错误 12px 错误色，列内缝取我们的 space.2（8px 刻度），行的上下内距与分隔线归容器；样式在 Field.css.ts（slotsRecipe：slots = ui-sdk field 的 part 名，`invalid` 变体吃 part state）",
   Label:
     "上游无同名件；label 语义 = 主字色 + 13px/20px/500（照 ConfigField.module.css 的 .head label）",
   Separator:
-    "上游无同名件；dsh 的线是 0.5px 的 --dsw-alias-border-l2（ConfigField 的行间分隔与 SearchField 的底边同值）；样式在 Separator.css.ts（vanilla-extract，变量走主题契约）",
+    "上游无同名件；dsh 的线是 0.5px 的 border-l2（ConfigField 的行间分隔与 SearchField 的底边同值）→ our semantic `border.default`；样式在 Separator.css.ts（recipe，`orientation` 变体吃 ui-sdk separator 的 part state）",
   NumberInput:
     "上游无同名件；外壳与文字照上游 Input.module.css 的 .wrap / .input（32px 高、0 8 内距、0.5px border-l4、radius-md、layer-1 底、14/22），步进按钮是 dsh 风格 20×20 方按钮（radius-sm、hover 底、禁用 0.4）",
   PasswordInput:
@@ -151,30 +164,36 @@ export const STYLE_TABLES: readonly StyleTableAdaptation[] = [
   {
     consumers: ["Button"],
     upstream: `${PRIMITIVES}/Button.module.css`,
-    own: "Button.extra.module.css",
+    own: "Button.extra.css.ts",
     exceptions: {
-      ".button:disabled": extra(
-        '.label[aria-disabled="true"]',
-        "上游只写 :disabled；ui-sdk 在 focusableWhenDisabled 下不落原生 disabled，改落 aria-disabled + data-disabled，同一条禁用视觉挂到 aria-disabled 上（pending 也落 aria-disabled，一并覆盖；上游无 pending 档，不另造视觉）",
+      ".button:disabled": recipeVariant(
+        "disabled",
+        true,
+        "上游只写 :disabled；ui-sdk 在 focusableWhenDisabled 下不落原生 disabled，改落 aria-disabled + data-disabled —— 禁用视觉挂在 ui-sdk state 的 `disabled: true` 变体上（pending 也落 aria-disabled，由 `pending: true` 变体吃同一条视觉；上游无 pending 档，不另造视觉）",
       ),
-      ".ghost:active:not(:disabled)": extra(
-        '.label[aria-disabled="true"]',
-        "禁用但可聚焦时该伪类仍会命中：同一个选择器里把 --dsw-alias-interactive-bg-active 重绑成 transparent",
+      ".ghost:active:not(:disabled)": recipeVariant(
+        "disabled",
+        true,
+        "禁用但可聚焦时该伪类仍会命中：`disabled: true` 变体里把 --dsw-alias-interactive-bg-active 重绑成 transparent（过渡期例外：上游表还在读 --dsw-*）",
       ),
-      ".ghost:hover:not(:disabled)": extra(
-        '.label[aria-disabled="true"]',
+      ".ghost:hover:not(:disabled)": recipeVariant(
+        "disabled",
+        true,
         "禁用但可聚焦时仍会命中：把 --dsw-alias-interactive-bg-hover 重绑成 transparent",
       ),
-      ".outline:hover:not(:disabled)": extra(
-        '.label[aria-disabled="true"]',
+      ".outline:hover:not(:disabled)": recipeVariant(
+        "disabled",
+        true,
         "禁用时把 --dsw-alias-interactive-bg-hover 重绑成 transparent（outline 的 hover 底读它）",
       ),
-      ".primary:hover:not(:disabled)": extra(
-        '.label[aria-disabled="true"]',
+      ".primary:hover:not(:disabled)": recipeVariant(
+        "disabled",
+        true,
         "禁用时把 --dsw-alias-button-primary-hover 重绑回 --dsw-alias-button-primary-fill",
       ),
-      ".toolbar:hover:not(:disabled)": extra(
-        '.label[aria-disabled="true"]',
+      ".toolbar:hover:not(:disabled)": recipeVariant(
+        "disabled",
+        true,
         "禁用时把 --dsw-alias-button-tool-bar-hover 重绑回 --dsw-alias-button-tool-bar-fill",
       ),
     },

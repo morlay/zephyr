@@ -1,24 +1,29 @@
-// 分隔线：没有上游同名件，视觉自写 —— dsh 的线是 0.5px 的 `--dsw-alias-border-l2`（上游
-// `ConfigField.module.css` 的行间分隔 `border-top` 与 `SearchField.module.css` 的底边都用它）。
-// 水平线只画一条上边（元素本身零高），竖线只画一条左边（零宽）；`decorative` 只改 role，视觉不变。
+// 分隔线：recipe（单 slot；variants 键 = ui-sdk `separator` 的 state 字段 `orientation`）。
 //
-// 变量走主题契约（`vars.design.color.alias.border.l2` → `var(--dsw-alias-border-l2)`）：不手写变量名，
-// 拼错在类型层就红；取值由上游 8 张主题样式表在运行期提供。
-import { style } from "@vanilla-extract/css";
+// 没有上游同名件，视觉自写 —— 线是 0.5px 的 `border.default`（= 上游 `--dsw-alias-border-l2`：设置表单的行间分隔与
+// 搜索框底边都用它；语义上「控件边框」档）。水平线只画一条上边（元素本身零高），竖线只画一条左边（零宽）。
+// `decorative` 只改 role，视觉不变。
+//
+// 与 ui-sdk 对应：`separator` 的 root part state = `{ orientation }`，元素的 `className` 可以是
+// `(state) => string` —— TSX 直接 `separatorRecipe(state)`（不必自己再传 orientation）。
+import { recipe } from "@vanilla-extract/recipes";
 import { vars } from "../../theme/tokens.ts";
 
-/** 线本身：不参与 flex 伸缩、去掉按钮 / 分隔元素的默认边框。 */
-export const separator = style({ flex: "none", border: 0 });
-
-/** 水平线：占满宽，只画一条上边。 */
-export const horizontal = style({
-  width: "100%",
-  borderBlockStart: `0.5px solid ${vars.design.color.alias.border.l2}`,
-});
-
-/** 竖线：撑满高（至少 16px），只画一条左边。 */
-export const vertical = style({
-  alignSelf: "stretch",
-  minHeight: 16,
-  borderInlineStart: `0.5px solid ${vars.design.color.alias.border.l2}`,
+/** 分隔线 recipe：`orientation`（水平 / 竖直）决定画哪条边。 */
+export const separatorRecipe = recipe({
+  base: { flex: "none", border: 0 },
+  variants: {
+    orientation: {
+      horizontal: {
+        width: "100%",
+        borderBlockStart: `0.5px solid ${vars.color.semantic.border.default}`,
+      },
+      vertical: {
+        alignSelf: "stretch",
+        minHeight: vars.space["4"],
+        borderInlineStart: `0.5px solid ${vars.color.semantic.border.default}`,
+      },
+    },
+  },
+  defaultVariants: { orientation: "horizontal" },
 });

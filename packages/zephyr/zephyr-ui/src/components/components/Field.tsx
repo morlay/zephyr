@@ -2,14 +2,12 @@
 // 关联由 `@ui-sdk/react/field` 绑定：标签的 `for` 与控件的 `aria-describedby` / `aria-invalid` / `disabled`
 // 由它写；字段里的控件（本包的 `Input` / `MultilineField` / `NumberInput` / `PasswordInput`）会自己加入
 // Field 上下文，所以调用方不用手写 id 与 aria-*。
-// 视觉自写（上游 `ui-primitives` 没有通用 Field，只有设置页行用的 `ConfigField.module.css`）：字号与颜色档
-// 照它（标签 13/20/500 主字色、错误 12px 错误色），列内 6px 缝照它的 `.field` gap；上下内距与行间分隔线
-// 归容器（设置页的行间距），这里不带。
+// 视觉是 `Field.css.ts` 的 slotsRecipe（slots = ui-sdk field 的 part 名；`invalid` 变体直接吃 part state）。
 
 import type { ReactNode } from "react";
 import { Field as UiField, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { classes } from "../classes.ts";
-import css from "./Field.module.css";
+import { fieldRecipe } from "./Field.css.ts";
 
 export interface FieldProps {
   /** 字段名（本地化）；控件的无障碍名由标签给。 */
@@ -48,14 +46,18 @@ export function Field({
       disabled={disabled}
       invalid={error !== undefined}
       data-role="field"
-      className={classes(css.field, className)}
+      className={(state) => classes(fieldRecipe(state).root, className)}
     >
-      <FieldLabel className={classes(css.label)}>{label}</FieldLabel>
+      <FieldLabel className={(state) => fieldRecipe(state).label}>{label}</FieldLabel>
       {children}
       {description === undefined ? null : (
-        <FieldDescription className={classes(css.description)}>{description}</FieldDescription>
+        <FieldDescription className={(state) => fieldRecipe(state).description}>
+          {description}
+        </FieldDescription>
       )}
-      {error === undefined ? null : <FieldError className={classes(css.error)}>{error}</FieldError>}
+      {error === undefined ? null : (
+        <FieldError className={(state) => fieldRecipe(state).error}>{error}</FieldError>
+      )}
     </UiField>
   );
 }

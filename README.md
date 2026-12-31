@@ -13,7 +13,7 @@ Zephyr 是 DeepSeek Harness（DSH）的插件工作区：我们在 cordis 插件
 3. **扩展**：同一令牌换掉默认实现，或往既有装配面追加行。
 4. **bundle**：把扩展反向翻译成 dsh 能装的插件声明（行声明 `dsh.bundle.patch` + 浏览器半声明 `dsh.client`）。
 5. **桌面**：Electron 单进程壳与桌面命令树。
-6. **工具链**：devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、theme-generator、dts-prepare。
+6. **工具链**：devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、dts-prepare。
 
 ## 安装
 
@@ -39,7 +39,7 @@ just custom build # 打整装产物
 - **`packages/zephyr-desktop/`**：桌面——Electron 壳与桌面命令树。
 - **`packages/boot/`**：引导——TS 运行时 loader（`node --import` 注册 module hooks）。
 - **`apps/`**：装配——部署清单与部署值（`zephyr-custom` 从源码装，`ui-gallery` 是最小预览 app、自带三页陈列，`dsh` 验发布线）。
-- **`devpackages/`**：工具链——devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、theme-generator、dts-prepare。
+- **`devpackages/`**：工具链——devkit（构建 / 结构性审计 / 发布线）、contract-generator、typert-generator、dts-prepare。
 - **`vendor/deepseek-harness/`**：上游——按 `mise.toml` 版本锁定的只读源码副本。
 
 ## 发布形态

@@ -33,6 +33,7 @@
   - [读写通道的作用域与失败面](../zephyr-rdb/.agents/designs/20261120-读写通道的作用域与失败面.md)
   - [行为与渲染分层](../zephyr-ui/.agents/designs/20261214-行为与渲染分层.md)
     - [组件陈列与主题预览](../zephyr-ui/.agents/designs/20261230-组件陈列与主题预览.md)
+    - [自有 design system](../zephyr-ui/.agents/designs/20261230-自有design-system.md)
   - [zephyr 的公开接口](../zephyr/.agents/designs/20261104-zephyr-dsl.md)
     - [事件的作用域派发](../zephyr/.agents/designs/20261221-事件的作用域派发.md)
     - [scoped 行的注入按行 ctx 绑定](../zephyr/.agents/designs/20261229-scoped行的注入按行ctx绑定.md)

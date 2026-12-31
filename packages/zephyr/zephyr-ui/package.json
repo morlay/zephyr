@@ -29,6 +29,7 @@
     "./slots": "./src/ui/slots/index.ts",
     "./testing": "./src/testing/index.ts",
     "./theme": "./src/theme/index.ts",
+    "./styles": "./src/styles/index.ts",
     "./brand-font.css": "./src/ui/global.css",
     "./package.json": "./package.json",
     "./client": "./src/index.ts"
@@ -59,6 +60,10 @@
         "types": "./dist/theme.d.mts",
         "default": "./dist/theme.mjs"
       },
+      "./styles": {
+        "types": "./dist/styles.d.mts",
+        "default": "./dist/styles.mjs"
+      },
       "./client": "./dist/client.mjs",
       "./brand-font.css": "./src/ui/global.css",
       "./package.json": "./package.json"
@@ -72,6 +77,7 @@
     "@ui-sdk/core": "catalog:",
     "@ui-sdk/react": "catalog:",
     "@vanilla-extract/css": "catalog:",
+    "@vanilla-extract/recipes": "catalog:",
     "history": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"

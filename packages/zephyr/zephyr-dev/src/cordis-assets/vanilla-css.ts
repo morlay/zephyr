@@ -3,7 +3,9 @@
 // 与 `cssInlinePlugins` 同形：产物是「执行时注入 `<style>` + 具名导出 class 名」的 ESM 模块，style tag 用
 // `data-plugin-css` 去重（{@link styleInjectionBlock} 那一份）。差别只在 class 名由 vanilla-extract 生成
 // （`<文件>_<局部名>__<hash>`，`identOption: "debug"`：两条链显式传同一个，dev 与构建产物才一致），
-// 且变量名走主题契约（`var(--dsw-*)` 由上游主题样式表在运行期提供，本插件不产出任何值）。
+// 且变量名走主题契约（`var(--zui-*)`：主题由 `theme.css.ts` 的 `createGlobalTheme` 产出 our vars 的浅 / 深值 ——
+// our design system 手写在 `zephyr-ui/src/theme/`；上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 的映射 / 复写是
+// 后续阶段（未做）；本插件只编译，不产出值）。
 //
 // 为什么不用 `@vanilla-extract/vite-plugin` / `rollup-plugin`：那两个插件把样式产出成独立的 CSS 文件 / 资源
 // 再走各自的 CSS 管线——这条链的产物是**自包含单文件**（样式内联进 JS），且 vite 8（rolldown）与
@@ -85,7 +87,14 @@ export function vanillaCssPlugins(options: VanillaCssPluginOptions): Plugin[] {
       resolveId: {
         // 与 `cssInlinePlugins` 同理：`order: "pre"` 才拿得到原始 specifier（不被查询串改写）。
         order: "pre",
-        handler(source: string, importer: string | undefined) {
+        async handler(source: string, importer: string | undefined) {
+          // 虚拟模块里的**裸导入**（recipe 生成的 `@vanilla-extract/recipes/createRuntimeFn` 等）：虚拟 id 带 `\0`
+          // 前缀，默认解析器把这个 importer 当文件路径会算出不存在的目录（node_modules 找不到）。换回真实文件路径再解析
+          // （`skipSelf` 免得再进本插件）。
+          if (importer !== undefined && importer.startsWith(VANILLA_PREFIX)) {
+            const realImporter = importer.slice(VANILLA_PREFIX.length, -VIRTUAL_SUFFIX.length);
+            return await this.resolve(source, realImporter, { skipSelf: true });
+          }
           const clean = source.replace(/\?.*$/u, "");
           if (!VANILLA_FILE.test(clean)) return null;
           return VANILLA_PREFIX + resolveFileSpecifier(clean, importer) + VIRTUAL_SUFFIX;

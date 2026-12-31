@@ -1,12 +1,14 @@
-// 判据：主题契约与默认值查询口的**行为**（`vars.<语义 path>` 逐字对齐上游 cssvar、三棵树同构、值树类型安全）。
-// 生成物与上游源的一致性在 `devpackages/theme-generator/src/__tests__/theme-tokens.spec.ts` 与
-// `just audit` 的「生成物与源一致」——那边有上游样式表的解析器，本包只留生成物（不读上游源）。
-import { readFile } from "node:fs/promises";
+// 判据：our design system（手写在 `src/theme/` 的契约、按域的值、目录与默认值查询口）的命名 / 值 / 结构。
+//
+// 设计源都在 `src/theme/`：契约树 `tokens.ts`、色阶分 light/dark 两套值（`values/color-scale.ts`）、语义与尺度域
+// 单值（`values/*.ts`）、产出 `theme.css.ts`；**没有生成物**（没有 `*.generated.ts`、没有 `@generated`）。
+// 上游 `--dsw-*` 的运行时映射 / 复写是后续阶段（这里不做）；配色参考上游关键色（来源记录在 `values/color-scale.ts`
+// 的注释里），**不逐条对齐上游 token** —— 语义以我们自己的 design system 为准。
+import { readdir, readFile } from "node:fs/promises";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import { tokenDefaultOf, THEME_TOKEN_DEFAULTS } from "../defaults.ts";
-import { THEME_TOKEN_NAMES } from "../tokens.generated.ts";
-import { THEME_VALUES } from "../theme-values.generated.ts";
-import { vars } from "../tokens.ts";
+import { THEME_TOKENS, tokenDefaultOf } from "../defaults.ts";
+import { THEME_TOKEN_NAMES, vars } from "../tokens.ts";
+import { colorSemanticValues, colorScaleValues, themeValuesOf } from "../values/index.ts";
 
 /** 契约对象里所有 leaf（`var(--…)` 字符串）。 */
 function leavesOf(value: unknown): readonly string[] {
@@ -15,7 +17,7 @@ function leavesOf(value: unknown): readonly string[] {
   return Object.values(value).flatMap((child) => leavesOf(child));
 }
 
-/** 一棵语义树里所有 leaf 的 path（`.` 连接）。 */
+/** 一棵树里所有 leaf 的 path（`.` 连接）。 */
 function leafPathsOf(value: unknown, prefix: readonly string[] = []): string[] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return [prefix.join(".")];
@@ -23,53 +25,176 @@ function leafPathsOf(value: unknown, prefix: readonly string[] = []): string[] {
   return Object.entries(value).flatMap(([key, child]) => leafPathsOf(child, [...prefix, key]));
 }
 
-/** 一棵语义树里所有 leaf 的值（按 path 顺序）。 */
+/** 一棵树里所有 leaf 的 `[path, 值]`。 */
+function leafEntriesOf(
+  value: unknown,
+  prefix: readonly string[] = [],
+): (readonly [string, string])[] {
+  if (typeof value === "string") return [[prefix.join("."), value] as const];
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, child]) => leafEntriesOf(child, [...prefix, key]));
+}
+
+/** 一棵树里所有 leaf 的值。 */
 function leafValuesOf(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (typeof value !== "object" || value === null) return [];
   return Object.values(value).flatMap((child) => leafValuesOf(child));
 }
 
-describe("主题契约（三套语义树：design / host / base）", () => {
-  test("vars.<语义 path> 就是 var(--<上游变量名>)，逐字一致（不是 hash 名、不被 camelCase 改写）", () => {
-    const leaves = leavesOf(vars);
-    expect(leaves.length).toBeGreaterThan(400);
-    for (const leaf of leaves) {
-      expect(leaf).toMatch(/^var\(--(?:dsw|dsh|ds)-[a-z0-9-]+\)$/u);
+/** `src/theme` 下的全部 `.ts` 源码（判据扫描用：手写设计源里不许出现生成物与上游复写）。 */
+async function themeSources(dir: URL): Promise<readonly (readonly [string, string])[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const out: (readonly [string, string])[] = [];
+  for (const entry of entries) {
+    if (entry.name === "__tests__") continue;
+    const child = new URL(`${entry.name}${entry.isDirectory() ? "/" : ""}`, dir);
+    if (entry.isDirectory()) {
+      out.push(...(await themeSources(child)));
+      continue;
     }
-    // design：颜色三层 + 尺度（与上游 --dsw-* 对齐）。
-    expect(vars.design.color.alias.bg.base).toBe("var(--dsw-alias-bg-base)");
-    expect(vars.design.color.alias.border.l2).toBe("var(--dsw-alias-border-l2)");
-    expect(vars.design.color.static.blue["500"]).toBe("var(--dsw-static-blue-500)");
-    expect(vars.design.color.static.neutral["bluish-00"]).toBe(
-      "var(--dsw-static-neutral-bluish-00)",
+    if (!entry.name.endsWith(".ts")) continue;
+    out.push([entry.name, await readFile(child, "utf8")] as const);
+  }
+  return out;
+}
+
+/** 语义颜色的属性 → 受控的语义名 / 角色词表（token 名只能由词表里的词拼出）。 */
+const SEMANTIC_VOCABULARY: Readonly<Record<string, readonly string[]>> = {
+  background: [
+    "base",
+    "subtle",
+    "surface",
+    "raised",
+    "sunken",
+    "overlay",
+    "selection",
+    "skeleton",
+    "disabled",
+    "neutral.default",
+    "neutral.hover",
+    "neutral.active",
+    "neutral.subtle",
+    "accent.default",
+    "accent.hover",
+    "accent.active",
+    "accent.subtle",
+    "danger.default",
+    "danger.hover",
+    "danger.active",
+    "danger.subtle",
+    "warning.default",
+    "warning.subtle",
+    "success.default",
+    "success.subtle",
+    "info.default",
+    "info.subtle",
+  ],
+  content: [
+    "primary",
+    "secondary",
+    "tertiary",
+    "disabled",
+    "inverse",
+    "link",
+    "linkHover",
+    "accent",
+    "danger",
+    "warning",
+    "success",
+    "info",
+    "onAccent",
+    "onDanger",
+    "onWarning",
+    "onSuccess",
+    "onInfo",
+  ],
+  border: [
+    "subtle",
+    "default",
+    "strong",
+    "focus",
+    "disabled",
+    "accent",
+    "danger",
+    "warning",
+    "success",
+    "info",
+  ],
+};
+
+/** 禁词：上游词 / 实现词 / 位置编号（不许出现在我们自己的 token 名里）。 */
+const FORBIDDEN_SEGMENTS = [
+  "darkmode",
+  "thin",
+  "inverted",
+  "lv2",
+  "lv1",
+  "delete",
+  "dsw",
+  "dsh",
+  "palette",
+  "bluish",
+  "deepseek",
+  "deepDiving",
+  "layer1",
+  "layer2",
+  "layer3",
+  "mask1",
+] as const;
+
+/** 色系名（只允许出现在 `color.scale` 下；`accent` 也是语义名，单独判）。 */
+const SCALE_FAMILIES = ["gray", "accent", "red", "amber", "green", "violet"] as const;
+
+/** 只属于色阶的色系名（不是语义词，scale 之外一律不许出现）。 */
+const SCALE_ONLY_FAMILIES = ["gray", "red", "amber", "green", "violet"] as const;
+
+describe("our design system 的契约（我们自己的 design system）", () => {
+  test("vars.<our path> = var(--zui-<path kebab>)（our 命名；不出现上游名）", () => {
+    const leaves = leavesOf(vars);
+    expect(leaves.length).toBe(189);
+    for (const leaf of leaves) {
+      expect(leaf).toMatch(/^var\(--zui-[a-z0-9-]+\)$/u);
+    }
+    // 色阶（6 色系 × 12 步）。
+    expect(vars.color.scale.gray["1"]).toBe("var(--zui-color-scale-gray-1)");
+    expect(vars.color.scale.gray["12"]).toBe("var(--zui-color-scale-gray-12)");
+    expect(vars.color.scale.accent["9"]).toBe("var(--zui-color-scale-accent-9)");
+    expect(vars.color.scale.accent["12"]).toBe("var(--zui-color-scale-accent-12)");
+    expect(vars.color.scale.violet["9"]).toBe("var(--zui-color-scale-violet-9)");
+    // 语义颜色：属性 → 语义 → 角色（中性省略语义、无歧义处省略角色）。
+    expect(vars.color.semantic.background.base).toBe("var(--zui-color-semantic-background-base)");
+    expect(vars.color.semantic.background.neutral.hover).toBe(
+      "var(--zui-color-semantic-background-neutral-hover)",
     );
-    expect(vars.design.color.specific.sidebar.fill).toBe("var(--dsw-specific-sidebar-fill)");
-    expect(vars.design.radius.md).toBe("var(--dsw-radius-md)");
-    expect(vars.design.focusRing.width).toBe("var(--dsw-focus-ring-width)");
-    expect(vars.design.fontFamily.brand).toBe("var(--dsw-font-family-brand)");
-    // host：字族 / 字号 / 滚动条 / 发丝线（与上游 --dsh-* 对齐；用户的例子是 fontFamily.codeDefault）。
-    expect(vars.host.fontFamily.codeDefault).toBe("var(--dsh-font-family-code-default)");
-    expect(vars.host.fontFamily.text).toBe("var(--dsh-font-family-text)");
-    expect(vars.host.fontSize.content).toBe("var(--dsh-content-font-size)");
-    expect(vars.host.scrollbar.thumb).toBe("var(--dsh-scrollbar-thumb)");
-    expect(vars.host.hairline.width).toBe("var(--dsh-hairline-width)");
-    // base：动效与代码字族（与上游 --ds-* 对齐；与 host 的 code 字族不撞键）。
-    expect(vars.base.ease.inOut).toBe("var(--ds-ease-in-out)");
-    expect(vars.base.transition.durationFast).toBe("var(--ds-transition-duration-fast)");
-    expect(vars.base.fontFamily.code).toBe("var(--ds-font-family-code)");
+    expect(vars.color.semantic.content.onAccent).toBe(
+      "var(--zui-color-semantic-content-on-accent)",
+    );
+    expect(vars.color.semantic.border.default).toBe("var(--zui-color-semantic-border-default)");
+    // 排版 / 间距 / 圆角 / 阴影 / 动效 / 焦点环 / 透明度 / 层叠档。
+    expect(vars.typography.fontFamily.sans).toBe("var(--zui-typography-font-family-sans)");
+    expect(vars.typography.fontSize["3xl"]).toBe("var(--zui-typography-font-size-3xl)");
+    expect(vars.typography.lineHeight.xl).toBe("var(--zui-typography-line-height-xl)");
+    expect(vars.typography.fontWeight.semibold).toBe("var(--zui-typography-font-weight-semibold)");
+    expect(vars.typography.letterSpacing.tight).toBe("var(--zui-typography-letter-spacing-tight)");
+    expect(vars.space["12"]).toBe("var(--zui-space-12)");
+    expect(vars.radius.full).toBe("var(--zui-radius-full)");
+    expect(vars.shadow.md).toBe("var(--zui-shadow-md)");
+    expect(vars.motion.duration.normal).toBe("var(--zui-motion-duration-normal)");
+    expect(vars.motion.ease.standard).toBe("var(--zui-motion-ease-standard)");
+    expect(vars.focusRing.color).toBe("var(--zui-focus-ring-color)");
+    expect(vars.opacity.stateHover).toBe("var(--zui-opacity-state-hover)");
+    expect(vars.zIndex.toast).toBe("var(--zui-z-index-toast)");
   });
 
-  test("契约树（名字树）/ 浅色值树 / 深色值树逐 path 同构", () => {
-    const light = leafPathsOf(THEME_VALUES.light).sort();
-    expect(light.length).toBeGreaterThan(400);
-    expect(leafPathsOf(THEME_VALUES.dark).sort()).toEqual(light);
+  test("契约树 / 浅色值树 / 深色值树逐 path 同构（189 个 leaf，无缺无多）", () => {
+    const light = leafPathsOf(themeValuesOf("light")).sort();
+    expect(light.length).toBe(189);
+    expect(leafPathsOf(themeValuesOf("dark")).sort()).toEqual(light);
     expect(leafPathsOf(THEME_TOKEN_NAMES).sort()).toEqual(light);
   });
 
-  test("契约树的 leaf 就是上游 cssvar 名（去掉 `--`），与 vars 里的变量名一一对应", () => {
-    // 契约树（THEME_TOKEN_NAMES）的 leaf 是变量名，不是占位：`createGlobalThemeContract` 直接吃它。
-    expect(leafValuesOf(THEME_TOKEN_NAMES).length).toBeGreaterThan(400);
+  test("契约树的 leaf 就是 our 变量名（zui-…）：与 vars 里的变量名一一对应、唯一", () => {
     const names = leafValuesOf(THEME_TOKEN_NAMES)
       .map((name) => `--${name}`)
       .sort();
@@ -77,70 +202,194 @@ describe("主题契约（三套语义树：design / host / base）", () => {
       .map((leaf) => leaf.slice("var(".length, -1))
       .sort();
     expect(fromVars).toEqual(names);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.every((name) => name.startsWith("--zui-"))).toBe(true);
   });
 
-  test("值树的 leaf 是默认值表达式：引用契约 token 走 vars（类型安全），纯字面值保持字符串", () => {
-    // 单引用：alias 消费 static 色阶 → 就是 vars 的那个引用（语义树改名 / 删键时这里编译红）。
-    expect(THEME_VALUES.light.design.color.alias.appearance.selectedBorder).toBe(
-      vars.design.color.static.neutral["bluish-700"],
-    );
-    expect(THEME_VALUES.dark.design.color.alias.appearance.selectedBorder).toBe(
-      vars.design.color.static.neutral["bluish-500"],
-    );
-    expect(THEME_VALUES.light.design.color.alias.bg.base).toBe(
-      vars.design.color.static.neutral["bluish-00"],
-    );
-    expect(THEME_VALUES.dark.design.color.alias.bg.base).toBe(
-      vars.design.color.static.neutral["bluish-950"],
-    );
-    // 复合表达式：模板字符串里嵌引用（calc 里的圆角缩放、font 简写里的字族）。
-    expect(THEME_VALUES.light.design.radius.md).toBe(
-      `calc(9px * ${vars.design.corner.radiusScale})`,
-    );
-    expect(THEME_VALUES.light.design.fontFamily.base).toBe(
-      `${vars.host.fontFamily.text}, ${vars.host.fontFamily.textDefault}`,
-    );
-    // 纯字面值保持字符串：rgb(...) / initial / 运行期默认 / inherit（由祖先 html inline 决定值）。
-    expect(THEME_VALUES.light.design.color.static.amber["100"]).toBe("rgb(254, 245, 231)");
-    expect(THEME_VALUES.light.host.hairline.width).toBe("inherit");
-    expect(THEME_VALUES.dark.host.hairline.width).toBe("inherit");
-    expect(THEME_VALUES.light.host.fontSize.content).toBe("14px");
-    // darwin 平台块专属的 sidebar 玻璃材质：非 darwin 无值 → initial。
-    expect(THEME_VALUES.light.design.color.specific.sidebar.glassFill).toBe("initial");
-    // 值树里的每个 leaf 都是字符串（喂 createGlobalTheme 的 values）。
-    for (const value of [...leafValuesOf(THEME_VALUES.light), ...leafValuesOf(THEME_VALUES.dark)]) {
-      expect(typeof value).toBe("string");
-      expect(value).not.toBe("");
+  test("命名在受控词表内：semantic 的每个 path 都在词表里，禁词不出现，色系名只在 color.scale", () => {
+    const semanticPaths = leafPathsOf(themeValuesOf("light").color.semantic);
+    expect(semanticPaths.length).toBe(54);
+    for (const path of semanticPaths) {
+      const [property, ...rest] = path.split(".");
+      const vocabulary = SEMANTIC_VOCABULARY[property ?? ""];
+      expect(vocabulary, `未登记的属性 ${property}`).toBeDefined();
+      expect(vocabulary?.includes(rest.join(".")), `${path} 不在词表里`).toBe(true);
+    }
+    for (const path of leafPathsOf(THEME_TOKEN_NAMES)) {
+      const segments = path.split(".");
+      for (const segment of segments) {
+        for (const forbidden of FORBIDDEN_SEGMENTS) {
+          expect(
+            segment.toLowerCase().includes(forbidden.toLowerCase()),
+            `${path} 含禁词 ${forbidden}`,
+          ).toBe(false);
+        }
+      }
+      const isScale = segments[0] === "color" && segments[1] === "scale";
+      if (!isScale) {
+        for (const family of SCALE_ONLY_FAMILIES) {
+          expect(segments.includes(family), `${path} 在 scale 之外用了色系名 ${family}`).toBe(
+            false,
+          );
+        }
+        // `accent` 作为语义名只允许出现在 `color.semantic.*` 里（尺度域里不许出现色系名）。
+        if (segments[1] !== "semantic") {
+          expect(segments.includes("accent"), `${path} 在尺度域里用了色系名 accent`).toBe(false);
+        }
+      }
     }
   });
 
-  test("值树生成物里没有对契约 token 的裸 `var(--…)` 字符串（引用都是 vars）", async () => {
-    const values = await readFile(new URL("../theme-values.generated.ts", import.meta.url), "utf8");
-    // 字符串字面量 / 模板里的裸 var(--dsw-…) 一律不该出现（契约 token 的引用都是 ${vars.…}）。
-    expect(values).not.toMatch(/["'`]var\(--(?:dsw|dsh|ds)-/u);
-    // 表达式引用（${vars.…}）真的生成了。
-    expect(values).toContain('vars.design.color.static.neutral["bluish-700"]');
+  test("色阶是 6 色系 × 12 步：light / dark 的 key 一一对应、1..12 完整（不稀疏）", () => {
+    const families = Object.keys(colorScaleValues.light).sort();
+    expect(families).toEqual([...SCALE_FAMILIES].sort());
+    expect(Object.keys(colorScaleValues.dark).sort()).toEqual(families);
+    const steps = Array.from({ length: 12 }, (_, index) => String(index + 1)).sort();
+    for (const family of SCALE_FAMILIES) {
+      expect(Object.keys(colorScaleValues.light[family]).sort(), family).toEqual(steps);
+      expect(Object.keys(colorScaleValues.dark[family]).sort(), family).toEqual(steps);
+    }
   });
 
-  test("默认值查询口（运行期从三棵树派生）：按上游 cssvar 名查浅 / 深", () => {
-    expect(THEME_TOKEN_DEFAULTS["--dsw-alias-bg-base"]).toEqual({
-      light: "var(--dsw-static-neutral-bluish-00)",
-      dark: "var(--dsw-static-neutral-bluish-950)",
-    });
-    expect(tokenDefaultOf("--dsw-radius-md")).toEqual({
-      light: "calc(9px * var(--dsw-corner-radius-scale))",
-      dark: "calc(9px * var(--dsw-corner-radius-scale))",
-    });
-    expect(tokenDefaultOf("--dsh-font-family-code-default")?.light).toContain("SF Mono");
-    expect(tokenDefaultOf("--没这个 token")).toBeUndefined();
-    // `--dsh-hairline-width` 的 leaf 是 `inherit`：主题不决定值（上游按 DPR 写在 html inline），查询口不给默认值。
-    expect(tokenDefaultOf("--dsh-hairline-width")).toBeUndefined();
-    // 其余每个 leaf 都能按 cssvar 名查到默认值（theming 面板按 `exportInspectTokens().name` 查）。
-    expect(Object.keys(THEME_TOKEN_DEFAULTS).sort()).toEqual(
-      leafValuesOf(THEME_TOKEN_NAMES)
-        .map((name) => `--${name}`)
-        .filter((name) => name !== "--dsh-hairline-width")
-        .sort(),
+  test("语义与尺度域是单值：light / dark 两套值**只有 color.scale 不同**", () => {
+    const light = leafEntriesOf(themeValuesOf("light"));
+    const dark = new Map(leafEntriesOf(themeValuesOf("dark")));
+    const differing = light
+      .filter(([path, value]) => dark.get(path) !== value)
+      .map(([path]) => path);
+    expect(differing.length).toBeGreaterThan(0);
+    expect(differing.every((path) => path.startsWith("color.scale."))).toBe(true);
+    // 类型层也没有 sides：语义颜色就是一个对象（不是 { light, dark }）。
+    expect(themeValuesOf("light").color.semantic).toBe(themeValuesOf("dark").color.semantic);
+    expect(themeValuesOf("light").color.semantic).toBe(colorSemanticValues);
+    expect(Object.keys(colorSemanticValues)).not.toContain("light");
+    expect(Object.keys(colorSemanticValues)).not.toContain("dark");
+  });
+
+  test("语义颜色值：不写裸 hex / 裸 rgb，只引用色阶或遮罩 / on-* 的字面量例外", () => {
+    const allowedLiterals: Readonly<Record<string, string>> = {
+      // 遮罩：两模式同值，alpha 字面量。
+      "background.overlay": "rgba(0, 0, 0, 0.48)",
+    };
+    for (const [path, value] of leafEntriesOf(colorSemanticValues)) {
+      if (path in allowedLiterals) {
+        expect(value, path).toBe(allowedLiterals[path]);
+        continue;
+      }
+      // `white`：on-* 前景与反色文字（M3 口径的白）。
+      if (value === "white") continue;
+      expect(value, `${path} 写了裸 hex`).not.toMatch(/#[0-9a-fA-F]{3,8}/u);
+      expect(value, `${path} 写了裸 rgb`).not.toMatch(/^rgba?\(/u);
+      expect(value, `${path} 没有引用色阶`).toMatch(/var\(--zui-color-scale-[a-z]+-\d+\)/u);
+      for (const matched of value.matchAll(/var\(\s*(--[a-z0-9-]+)/gu)) {
+        expect(matched[1], `${path} 引了非色阶 token`).toMatch(/^--zui-color-scale-[a-z]+-\d+$/u);
+      }
+    }
+  });
+
+  test("值树 leaf 都是非空字符串，引用只走 our token（var(--zui-*)）", () => {
+    for (const mode of ["light", "dark"] as const) {
+      for (const value of leafValuesOf(themeValuesOf(mode))) {
+        expect(typeof value).toBe("string");
+        expect(value).not.toBe("");
+        for (const matched of value.matchAll(/var\(\s*(--[a-z0-9-]+)/gu)) {
+          expect(matched[1]).toMatch(/^--zui-[a-z0-9-]+$/u);
+        }
+      }
+    }
+    // 语义值引用色阶的写法是模板串（类型安全）；焦点环颜色引用语义边框。
+    expect(themeValuesOf("light").color.semantic.background.base).toBe(vars.color.scale.gray["1"]);
+    expect(themeValuesOf("light").focusRing.color).toBe(vars.color.semantic.border.focus);
+    expect(themeValuesOf("light").color.semantic.background.selection).toBe(
+      `color-mix(in srgb, ${vars.color.scale.accent["9"]} 40%, transparent)`,
     );
+    // 尺度域的字面值。
+    expect(themeValuesOf("light").typography.fontFamily.sans).toContain("-apple-system");
+    expect(themeValuesOf("light").typography.fontFamily.mono).toContain("'SF Mono'");
+    expect(themeValuesOf("light").space["2"]).toBe("8px");
+    expect(themeValuesOf("light").radius.md).toBe("9px");
+    expect(themeValuesOf("light").motion.ease.standard).toBe("cubic-bezier(0.4, 0, 0.2, 1)");
+    expect(themeValuesOf("light").zIndex.modal).toBe("1300");
+  });
+
+  test("手写设计源里没有生成物、没有上游复写（上游映射是后续阶段）", async () => {
+    const sources = await themeSources(new URL("../", import.meta.url));
+    const files = sources.map(([name]) => name);
+    expect(files.length).toBeGreaterThan(10);
+    expect(files.filter((name) => name.includes("generated"))).toEqual([]);
+    for (const [name, text] of sources) {
+      // 手写设计源不出现上游变量引用（`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*`）与生成标记。
+      expect(text, name).not.toContain("var(--dsw-");
+      expect(text, name).not.toContain("var(--dsh-");
+      expect(text, name).not.toContain("var(--ds-");
+      expect(text, name).not.toMatch(/var\(--ui-(?!con)/u);
+      expect(text, name).not.toContain("@generated");
+      expect(text, name).not.toContain("THEME_COMPAT");
+    }
+  });
+
+  test("token 目录（THEME_TOKENS）：按语义顺序列出、带浅 / 深默认值（语义颜色展开到该配色的实际色值）", () => {
+    expect(THEME_TOKENS.length).toBe(189);
+    expect(THEME_TOKENS.map((token) => token.name)).toEqual(
+      leafValuesOf(THEME_TOKEN_NAMES).map((name) => `--${name}`),
+    );
+    const groups = new Map<string, number>();
+    for (const token of THEME_TOKENS) {
+      groups.set(token.group, (groups.get(token.group) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(groups)).toEqual({
+      color: 126,
+      typography: 22,
+      space: 12,
+      radius: 6,
+      shadow: 5,
+      motion: 6,
+      focusRing: 3,
+      opacity: 3,
+      zIndex: 6,
+    });
+    // 抽样：路径 / 分组 / 类型 / 默认值（浅 / 深）。
+    const base = THEME_TOKENS.find(
+      (token) => token.name === "--zui-color-semantic-background-base",
+    );
+    expect(base).toEqual({
+      name: "--zui-color-semantic-background-base",
+      path: "color.semantic.background.base",
+      group: "color",
+      type: "color",
+      default: { light: "#ffffff", dark: "#151517" },
+    });
+    const accentText = THEME_TOKENS.find(
+      (token) => token.name === "--zui-color-semantic-content-accent",
+    );
+    expect(accentText?.default).toEqual({ light: "#3566d6", dark: "#b7c8fe" });
+    const scale = THEME_TOKENS.find((token) => token.name === "--zui-color-scale-gray-12");
+    expect(scale?.default).toEqual({ light: "#0f1115", dark: "#f9fafb" });
+    const focusRing = THEME_TOKENS.find((token) => token.name === "--zui-focus-ring-color");
+    expect(focusRing?.default).toEqual({ light: "#3964fe", dark: "#5686fe" });
+    expect(focusRing?.type).toBe("color");
+    // 类型判定。
+    const typeOf = (name: string): string | undefined =>
+      THEME_TOKENS.find((token) => token.name === name)?.type;
+    expect(typeOf("--zui-space-2")).toBe("dimension");
+    expect(typeOf("--zui-radius-md")).toBe("dimension");
+    expect(typeOf("--zui-shadow-md")).toBe("shadow");
+    expect(typeOf("--zui-motion-duration-fast")).toBe("duration");
+    expect(typeOf("--zui-motion-ease-standard")).toBe("easing");
+    expect(typeOf("--zui-opacity-disabled")).toBe("number");
+    expect(typeOf("--zui-z-index-modal")).toBe("number");
+    expect(typeOf("--zui-typography-font-weight-bold")).toBe("number");
+    expect(typeOf("--zui-typography-font-family-sans")).toBe("fontFamily");
+    expect(typeOf("--zui-typography-font-size-lg")).toBe("dimension");
+    // 默认值查询口：按配色解析（语义颜色展开到 scale 的实际值）。
+    expect(tokenDefaultOf("--zui-color-semantic-background-base")).toBe("#ffffff");
+    expect(tokenDefaultOf("--zui-color-semantic-background-base", "dark")).toBe("#151517");
+    expect(tokenDefaultOf("--zui-color-semantic-border-focus", "dark")).toBe("#5686fe");
+    expect(tokenDefaultOf("--zui-space-2")).toBe("8px");
+    expect(tokenDefaultOf("--zui-space-2", "dark")).toBe("8px");
+    expect(tokenDefaultOf("--zui-shadow-md", "dark")).toContain("rgba(0, 0, 0, 0.02)");
+    expect(tokenDefaultOf("--zui-没这个 token")).toBeUndefined();
+    // 每个 token 都有默认值（没有 inherit / initial 这类非默认值）。
+    expect(THEME_TOKENS.filter((token) => token.default === undefined)).toEqual([]);
   });
 });

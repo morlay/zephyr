@@ -1,8 +1,18 @@
 // 主题的出口面：`@morlay/zephyr-ui/theme`。
 //
-// · `vars`：契约 —— `vars.<语义 path>` 编译成 `var(--<上游 cssvar>)`，变量名与上游 `ui-theme` 逐字一致；
-// · `theme.css.ts`：浅 / 深两套全局主题由 `createGlobalTheme` 真的产出（`vars` 从那里转出，引入即生效）；
-// · `tokenDefaultOf` / `THEME_TOKEN_DEFAULTS`：默认值查询口（运行期从名字树 + 两棵值树派生）。
+// · `vars`：our design system 的主题契约 —— `vars.<our path>` 编译成 `var(--zui-<path kebab>)`
+//   （契约树 `THEME_TOKEN_NAMES` 在 `tokens.ts`，色阶按 light / dark 两套值、语义与尺度域单值，按域手写在 `values/`）；
+// · `theme.css.ts`：浅 / 深两套全局主题（`createGlobalTheme` 把两套值写进 CSS）；`vars` 从那里转出，引入即生效
+//   （上游 `--dsw-*` 的运行时映射 / 复写是后续阶段，这里不做）；
+// · `textStyle`：排版 role 的类名（`heading1..3` / `title` / `body` / `label` / `caption` / `code`）；
+// · `THEME_TOKENS` / `tokenDefaultOf`：our token 目录与默认值查询口（theming 面板用）。
 export { vars } from "./theme.css.ts";
 export type { ThemeVars } from "./tokens.ts";
-export { THEME_TOKEN_DEFAULTS, tokenDefaultOf, type ThemeTokenDefault } from "./defaults.ts";
+export { textStyle } from "./text-styles.css.ts";
+export {
+  THEME_TOKENS,
+  tokenDefaultOf,
+  type ThemeToken,
+  type ThemeTokenDefault,
+  type ThemeTokenType,
+} from "./defaults.ts";

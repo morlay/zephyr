@@ -18,6 +18,7 @@ import {
   gallerySlugOf,
 } from "../catalog.ts";
 import { GALLERY_SHOWCASES } from "../showcases/index.ts";
+import { THEME_TOKENS } from "@morlay/zephyr-ui/theme";
 import type {
   FontRole,
   ThemeDefinition,
@@ -27,7 +28,7 @@ import type {
   ThemeTokenOverrides,
 } from "../theme.ts";
 
-/** 假主题服务返回的 token 目录（两条：一条要成对、一条单值即可）。 */
+/** 假主题服务返回的上游 token 目录（面板不再用它 —— 目录来自 our theming 的 `THEME_TOKENS`）。 */
 const INSPECT_TOKENS: readonly ThemeTokenInspection[] = [
   {
     name: "--dsw-alias-bg-base",
@@ -35,13 +36,6 @@ const INSPECT_TOKENS: readonly ThemeTokenInspection[] = [
     valueType: "CSS color",
     requiresLightAndDark: true,
     cssVariable: "--dsw-alias-bg-base",
-  },
-  {
-    name: "--dsw-alias-test-single",
-    description: "Scheme-invariant token.",
-    valueType: "CSS value",
-    requiresLightAndDark: false,
-    cssVariable: "--dsw-alias-test-single",
   },
 ];
 
@@ -393,32 +387,34 @@ describe("外壳（三页共用）", () => {
     expect(calls.setTheme).toEqual(["dark", "system"]);
   });
 
-  test("theming 面板：token 目录来自 exportInspectTokens；requiresLightAndDark 必须成对；重置撤层", () => {
+  test("theming 面板：token 目录来自 our theming（THEME_TOKENS）；浅 / 深必须成对；重置撤层", () => {
     const { theme, calls } = fakeTheme();
     render(<GalleryHomePage theme={theme} router={new FakeRouter(HOME_MATCH)} />);
     const panel = document.querySelector('[data-role="gallery-theming"]');
     if (!(panel instanceof HTMLElement)) throw new Error("缺 theming 面板");
+    // 目录 = our theming 的 token 表（不是上游 `exportInspectTokens()` 的 `--dsw-*` 目录）。
     expect(panel.querySelectorAll('[data-role="gallery-token-row"]').length).toBe(
-      INSPECT_TOKENS.length,
+      THEME_TOKENS.length,
     );
-    const lightInput = within(panel).getByLabelText("--dsw-alias-bg-base light");
-    const darkInput = within(panel).getByLabelText("--dsw-alias-bg-base dark");
+    expect(panel.querySelector('[data-token="--dsw-alias-bg-base"]')).toBeNull();
+    const tokenName = "--zui-color-semantic-background-base";
+    expect(panel.querySelector(`[data-token="${tokenName}"]`)).toBeTruthy();
+    // 默认值来自 our theming 的浅 / 深值（语义颜色展开到色阶在该配色下的实际色值）。
+    expect(panel.textContent).toContain("默认 浅：#ffffff ｜ 深：#151517");
+    const lightInput = within(panel).getByLabelText(`${tokenName} light`);
+    const darkInput = within(panel).getByLabelText(`${tokenName} dark`);
     fireEvent.change(lightInput, { target: { value: "#ffffff" } });
-    // requiresLightAndDark 为 true：只填 light 不进覆盖层
+    // 浅 / 深必须成对：只填 light 不进覆盖层。
     expect(calls.overrides.length).toBe(0);
     fireEvent.change(darkInput, { target: { value: "#000000" } });
     expect(calls.overrides.length).toBe(1);
     expect(calls.overrides[0]?.source).toBe("ui-gallery");
-    expect(calls.overrides[0]?.tokens["--dsw-alias-bg-base"]).toEqual({
+    expect(calls.overrides[0]?.tokens[tokenName]).toEqual({
       light: "#ffffff",
       dark: "#000000",
     });
-    // 单值 token（requiresLightAndDark=false）：只填一侧也用同值补另一侧
-    fireEvent.change(within(panel).getByLabelText("--dsw-alias-test-single light"), {
-      target: { value: "red" },
-    });
-    const latest = calls.overrides[calls.overrides.length - 1];
-    expect(latest?.tokens["--dsw-alias-test-single"]).toEqual({ light: "red", dark: "red" });
+    // 覆盖层写的是 our 变量名（body inline style 覆盖主题规则）。
+    expect(Object.keys(calls.overrides[0]?.tokens ?? {})).toEqual([tokenName]);
     fireEvent.click(within(panel).getByRole("button", { name: "重置覆盖层" }));
     expect(calls.disposed).toBe(1);
   });

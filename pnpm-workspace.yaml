@@ -99,8 +99,10 @@ catalog:
     "@testing-library/react": "^16.3.3"
     "@ui-sdk/core": ^0.1.0-beta.26
     "@ui-sdk/react": ^0.1.0-beta.26
-    # 主题契约与组件样式（vanilla-extract）：变量名与上游 cssvar 逐字一致（`var(--dsw-*)`）。
+    # 主题契约与组件样式（vanilla-extract）：变量名是 our 语义 path（`var(--zui-*)`），上游 `--dsw-*` 映射后置。
     "@vanilla-extract/css": ^1.21.3
+    # 组件 recipe（Panda `recipes` / `sva` 的 VE 等价物）：`recipe()` 是单 slot，`sva` 由本包 `src/styles/slots-recipe.ts` 补。
+    "@vanilla-extract/recipes": ^0.5.7
     # `.css.ts` 的编译（dev 链 / 联邦链 / 单包构建共用）：esbuild 求值 + babel 产出可内联的模块。
     "@vanilla-extract/integration": ^8.0.11
     # OTel 的版本**以本仓为准**（同一条 2.x 线，单一 core）：
