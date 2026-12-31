@@ -96,6 +96,13 @@ export const scrollStyle = style({
   },
 });
 
+/** 滚动层的「不滚」档（`scroll="none"`）：这一层变纯布局（flex 列、不给滚动），正文区自己撑满、滚动交给正文里的一层。 */
+export const scrollNoneStyle = style({
+  display: "flex",
+  flexDirection: "column",
+  overflowY: "hidden",
+});
+
 /** 内容列：960px 上限 + 两侧 clamp(24px,4vw,48px) 内距、顶部 44px→48px、底部 48px
  *  （上游 workspace 的 44/40/40 与单列页的 clamp 内距合并成一份）。 */
 export const contentStyle = style({
@@ -112,6 +119,28 @@ export const contentStyle = style({
       paddingInline: "var(--zui-space-5)",
     },
   },
+});
+
+/** 内容列的「撑满」档（`width="full"`）：没有 960 上限、内距收紧（16/20，比单列页的 48 小一档）。
+ *  定义在 `contentStyle` 之后：同特异性的两组内距以这一份为准。 */
+export const contentFullStyle = style({
+  maxWidth: "none",
+  margin: 0,
+  padding: "var(--zui-space-4) var(--zui-space-5)",
+  "@media": {
+    "(max-width: 767px)": {
+      paddingInline: "var(--zui-space-4)",
+    },
+  },
+});
+
+/** 内容列的「不滚撑满」档（`scroll="none"`）：吃掉滚动层剩下的高度、不自滚（正文里那一层自己滚）。 */
+export const contentFillStyle = style({
+  display: "flex",
+  flexDirection: "column",
+  flex: "1 1 auto",
+  minHeight: 0,
+  overflow: "hidden",
 });
 
 /** 说明文案：内容列顶部，与下面第一块留 24px。 */

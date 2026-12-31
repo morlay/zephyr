@@ -63,6 +63,25 @@ describe("勾选框渲染层", () => {
     expect(seen).toEqual([true]);
   });
 
+  test("hideLabel：只露方框，label 仍是无障碍名（可见文本换成视觉隐藏）", () => {
+    render(<Checkbox checked={false} hideLabel label="选择 会话 A" onChange={() => {}} />);
+    const control = screen.getByRole("checkbox", { name: "选择 会话 A" });
+    // 名字照读得到（aria-label），可见文本被包在视觉隐藏元素里（不是散在行里的可见文字）。
+    expect(control.getAttribute("aria-label")).toBe("选择 会话 A");
+    // 可见文本在视觉隐藏的 span 里（带样式类的那个包裹），不是直接散在按钮里的可见文字。
+    const hidden = control.querySelector("span:not([data-slot])");
+    expect(hidden).not.toBeNull();
+    expect(hidden?.textContent).toBe("选择 会话 A");
+    expect(hidden?.className).not.toBe("");
+  });
+
+  test("缺省：label 是可见文本（直接文本节点，没有视觉隐藏的包裹）", () => {
+    render(<Checkbox checked={false} label="记住我" onChange={() => {}} />);
+    const control = screen.getByRole("checkbox", { name: "记住我" });
+    expect(control.textContent).toBe("记住我");
+    expect(control.querySelector("span:not([data-slot])")).toBeNull();
+  });
+
   test("禁用：原生 disabled、data-disabled、点不动", () => {
     let calls = 0;
     render(

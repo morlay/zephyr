@@ -1,6 +1,7 @@
 // 勾选框：受控的 checked / indeterminate，`label` 必填（既是可见文本也是无障碍名——渲染点不能把它画成没有
-// 名字的样子）。状态、点击与表单语义由 `@ui-sdk/react/checkbox` 绑定（根是 `button role=checkbox`，里面一个
-// 隐藏的原生 input 参与表单）。
+// 名字的样子）。`hideLabel` 时可见文本换成视觉隐藏（`VisuallyHidden`）：`label` 仍是无障碍名，视觉上只露
+// 方框——列表行里的行选择用它（行里不该再出现一遍标题）。状态、点击与表单语义由 `@ui-sdk/react/checkbox` 绑定
+// （根是 `button role=checkbox`，里面一个隐藏的原生 input 参与表单）。
 // 视觉是 `Checkbox.css.ts` 的两个 recipe —— 重写自上游 `ui-primitives` 的 `Checkbox.module.css`（不再 import
 // 上游表，token 换 our semantic）；方框画在指示器（`data-slot="checkbox-indicator"`）上，`checked` /
 // `indeterminate` / `disabled` 直接吃 ui-sdk `checkbox` 的 part state。
@@ -9,6 +10,7 @@ import type { ReactNode } from "react";
 import { Checkbox as UiCheckbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { classes } from "../classes.ts";
 import { Check } from "lucide-react";
+import { VisuallyHidden } from "./VisuallyHidden.tsx";
 import { checkboxIndicatorRecipe, checkboxRecipe } from "./Checkbox.css.ts";
 
 export interface CheckboxProps {
@@ -24,6 +26,8 @@ export interface CheckboxProps {
   indeterminate?: boolean;
   /** 悬停说明。 */
   title?: string | undefined;
+  /** 只露方框：`label` 仍必填（无障碍名），可见文本换成视觉隐藏（列表行里的行选择用）。 */
+  hideLabel?: boolean;
   /** 摆放用的额外类。 */
   className?: string | undefined;
 }
@@ -40,6 +44,7 @@ export function Checkbox({
   disabled = false,
   indeterminate = false,
   title,
+  hideLabel = false,
   className,
 }: CheckboxProps): ReactNode {
   return (
@@ -63,7 +68,7 @@ export function Checkbox({
       >
         <Check size={12} strokeWidth={1.5} aria-hidden="true" />
       </CheckboxIndicator>
-      {label}
+      {hideLabel ? <VisuallyHidden>{label}</VisuallyHidden> : label}
     </UiCheckbox>
   );
 }

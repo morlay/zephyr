@@ -59,6 +59,25 @@ describe("独立页面容器的样式契约", () => {
     expect(content).toContain('margin: "0 auto"');
   });
 
+  test('撑满档（width="full"）：去 960 上限、内距收紧到 16/20', async () => {
+    const full = styleBlockOf(await source(), "contentFullStyle");
+    expect(full).toContain('maxWidth: "none"');
+    expect(full).toContain('padding: "16px 20px"');
+    expect(full).toContain("margin: 0");
+  });
+
+  test('不滚档（scroll="none"）：滚动层只留布局，内容列吃掉剩下的高度且不自滚', async () => {
+    const css = await source();
+    const none = styleBlockOf(css, "scrollNoneStyle");
+    expect(none).toContain('display: "flex"');
+    expect(none).toContain('flexDirection: "column"');
+    expect(none).toContain('overflowY: "hidden"');
+    const fill = styleBlockOf(css, "contentFillStyle");
+    expect(fill).toContain('flex: "1 1 auto"');
+    expect(fill).toMatch(/minHeight:\s*0\b/u);
+    expect(fill).toContain('overflow: "hidden"');
+  });
+
   test("工作区：左列 228px + 右列内容；页头让出 macOS 侧栏收起时的窗口按钮与前置控件", async () => {
     const css = await source();
     expect(styleBlockOf(css, "workspaceStyle")).toContain(

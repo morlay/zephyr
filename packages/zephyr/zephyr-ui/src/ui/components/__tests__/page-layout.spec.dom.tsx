@@ -38,6 +38,39 @@ describe("独立页面容器", () => {
     ).toBe(true);
   });
 
+  test("档位缺省：column + content（根上标默认档，滚动层与内容列只有基座类）", () => {
+    const { container } = render(<PageLayout title="通知">正文</PageLayout>);
+    const root = container.querySelector('[data-role="page"]');
+    expect(root?.getAttribute("data-width")).toBe("column");
+    expect(root?.getAttribute("data-scroll-mode")).toBe("content");
+    expect(root?.querySelector('[data-role="page-scroll"]')?.className.split(" ")).toHaveLength(1);
+    expect(root?.querySelector('[data-role="page-content"]')?.className.split(" ")).toHaveLength(1);
+  });
+
+  test('撑满 + 只滚正文（width="full" / scroll="none"）：根上带档位，滚动层与内容列各多一格类', () => {
+    const plain = render(<PageLayout title="通知">正文</PageLayout>);
+    const plainScroll = plain.container.querySelector('[data-role="page-scroll"]')?.className;
+    const plainContent = plain.container.querySelector('[data-role="page-content"]')?.className;
+    plain.unmount();
+
+    const { container } = render(
+      <PageLayout title="对话管理" width="full" scroll="none">
+        <div data-testid="body">正文</div>
+      </PageLayout>,
+    );
+    const root = container.querySelector('[data-role="page"]');
+    expect(root?.getAttribute("data-width")).toBe("full");
+    expect(root?.getAttribute("data-scroll-mode")).toBe("none");
+    const scroll = root?.querySelector('[data-role="page-scroll"]');
+    const content = root?.querySelector('[data-role="page-content"]');
+    // 基座类还在，另加一格；与缺省档不是同一串（档位真的换了样式）。
+    expect(scroll?.className.split(" ")).toHaveLength(2);
+    expect(content?.className.split(" ")).toHaveLength(3);
+    expect(scroll?.className).not.toBe(plainScroll);
+    expect(content?.className).not.toBe(plainContent);
+    expect(content?.contains(screen.getByTestId("body"))).toBe(true);
+  });
+
   test("标题节点的 ref 挂到 h1 上（动作完成后焦点可收回标题）", () => {
     const ref = createRef<HTMLHeadingElement>();
     render(
