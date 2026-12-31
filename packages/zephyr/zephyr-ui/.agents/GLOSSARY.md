@@ -108,11 +108,11 @@ _避免使用_：组件样式表、CSS Modules（上游那套形态已不再 imp
 
 **`./contract`**：UI 令牌契约面：生成物（`*.contract.client.ts` / `*.events.ts`）、插槽位置类与座位基类及装饰器（`SlotPosition` / `SlotSeat` / `@Slot` / `@Seat` / `@FactorySeat` / `@RootStandard` / `@SlotScope`）、字典命名空间（`@LocaleNamespace`），以及手写适配面（`_internal/`：`SlotLedger` / `SlotScopes` / `SidebarRightSurfaces` / `SidebarRightTabsHandle` 与 shape 读口）。
 
-**`./ui`**：机制面与生成物：`provideUi`、运行期注册口、位置类（`src/ui/slots/`）与字典类（`src/ui/locales/`）的生成物、各机制行与它的实现类。
+**`./ui`**：机制面与生成物：`provideUi`、运行期注册口、位置类（`src/ui/slots/`）与字典类（`src/ui/locales/`）的生成物、各机制行与它的实现类。**引这个出口就注册了 our design system 的主题样式一次**（`src/ui/index.ts` 的副作用 `import "../theme/theme.css.ts"`）：`src/ui` 面不许跨面引 `src/theme`，所以注册点落在面出口；装 `provideUi()`（含 `provideClientChain()`）的应用自动带上。
 
 **`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与显式测试夹具 `provideAbsentScope()`（给 `session` 装空 adapter；生产装配不需要它——无会话 scope 的兜底在机制层的渲染器 host 读口，见 [ADR 无会话 scope 的兜底收在渲染器安装处](./adrs/20261230-无会话scope的兜底收在渲染器安装处.md)）。
 
-**`./theme`**：主题契约面：`vars`（our 语义 path → `var(--zui-<path kebab>)` 的契约，类型 `ThemeVars`；从 `theme.css.ts` 转出——引入出口即求值浅 / 深两套全局主题）、排版 role `textStyle`、token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`（类型 `ThemeToken` / `ThemeTokenDefault` / `ThemeTokenType`）。见[自有 design system](./designs/20261230-自有design-system.md)与 [ADR 自写样式走 vanilla-extract 的主题契约](./adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
+**`./theme`**：主题契约面：`vars`（our 语义 path → `var(--zui-<path kebab>)` 的契约，类型 `ThemeVars`；从 `theme.css.ts` 转出——引入出口即求值浅 / 深两套全局主题）、排版 role `textStyle`、token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`（类型 `ThemeToken` / `ThemeTokenDefault` / `ThemeTokenType`）。装配面不用自己引它：主题样式已在 `./ui` 出口注册一次，只有不走 `provideUi()` 的手写装配才要 `import "@morlay/zephyr-ui/theme"` 一次。见[自有 design system](./designs/20261230-自有design-system.md)与 [ADR 自写样式走 vanilla-extract 的主题契约](./adrs/20261230-自写样式走vanilla-extract的主题契约.md)。
 
 **`./styles`**：样式出口：`slotsRecipe`（多 slot recipe）与 `createSlotsRecipe`（`addRecipe` 序列化的运行时导入目标）及类型；见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)。
 

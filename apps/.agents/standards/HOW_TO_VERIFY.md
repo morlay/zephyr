@@ -27,5 +27,6 @@
     - `src/client/gallery/__tests__/gallery-routes.spec.dom.tsx`——真清单 + 真渲染 + 浏览器 history：`/` 停 `/` 渲染概览 showcase、`/components` 目录、`/components/{name}` 详情、`/theming` 主题页、未知 name 保留地址给未找到、未匹配 `replace` 到 `/`、顶栏与侧栏导航和后退按地址走；
     - `src/client/gallery/__tests__/gallery-page.spec.dom.tsx`——四页与文档站外壳 / 主题页行为（目录卡片覆盖全部自动清单且每条有一句话描述、未陈列区为空、侧栏当前项 `aria-current`、上下页按字母序、TOC 锚、覆盖层成对与重置撤层、交互件在详情页真交互）；
     - `src/client/gallery/__tests__/examples-imports.spec.ts`——`__examples__` 口径：跨目录引用走包名、两个示例目录的共享展示壳镜像、生产 barrel 不引 `__examples__`。
+    - `apps/zephyr-custom/src/client/__tests__/theme-registration.spec.dom.isolate.ts`——真清单入口取清单（`appClientProviders()`）后主题样式已在 head（`--zui-*` 浅 / 深两套 + `getComputedStyle` 读得到）：主题样式在框架层注册一次（UI 面出口 `@morlay/zephyr-ui/ui`），装配层与框架清单都不引主题；缺了它 `zephyr-custom`（`just custom dev` / `just custom build`）的组件样式取不到 `--zui-*`。独立进程是因为 `ui` project `isolate: false`——同 worker 里别的 app（ui-gallery）引 `@morlay/zephyr-ui/theme` 会让用例假绿。
 - 判据方向单向：包内测试不 import 应用的清单，应用也不重复包的行为断言（`examples-imports` 守的是 zephyr-ui 的示例与 app 聚合之间的约定——`__examples__` 只有 app 这一处消费者）。
 - 各包内测试怎么写归各包 `standards/`；测试收集规则归工具链层。

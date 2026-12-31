@@ -1,7 +1,16 @@
 // UI 机制的对外出口：装配入口（`provideUi` 一个，全量）、插槽注册与渲染、
 // 以及布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配行。
 //
+// **主题样式在这个面出口注册一次**（下面的副作用 import）：our design system 的 `--zui-*` 浅 / 深两套
+// 全局主题由 `theme/theme.css.ts` 的 `createGlobalTheme` 产出，**只有那个模块被求值时才会注入 `<style>`**。
+// 注册点为什么在本面出口而不是 `provide.ts`：`src/ui` 面不许跨面引 `src/theme`（面矩阵 / 面入口判据，
+// 本文件是面出口所以豁免），而所有装 `provideUi()`（含 `provideClientChain()`）的应用都从
+// `@morlay/zephyr-ui/ui` 取装配入口——引一次出口就带上主题样式。不走这个出口的手写装配要自己
+// `import "@morlay/zephyr-ui/theme"` 一次（`vars` 从 `theme.css.ts` 转出，引入即求值）。
+//
 // 服务的实现在本目录，不逐个出出口。
+// oxlint-disable-next-line import/no-unassigned-import -- 样式表模块求值即注册（`theme.css.ts` 没有可绑定的导出）
+import "../theme/theme.css.ts";
 export { provideUi } from "./provide.ts";
 // 路由行是装配选择性的机制行：不在 `provideUi()` 的清单里，装配面显式装（排在页面座位之后）。
 export { provideRouter } from "./router.provide.ts";

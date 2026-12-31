@@ -4,6 +4,10 @@
 // 本仓装配不经过上游 Loader，所以不写 `dsh.client`：行字段没有消费者。
 // 清单只出条目；要改某一行用 feature 覆盖：`provideUi(configure(SidebarRightDefault, { onScreenScope: "session" }))`。
 // 行与行的先后由 `inject` 边拓扑排序决定（`Theme` 注入 `configForms`、`Layout` 注入 `theme` …）。
+//
+// **主题样式也在这里注册一次**——但注册点是本面出口 `./index.ts` 的副作用 import（`theme/theme.css.ts`）：
+// `src/ui` 面不许跨面引 `src/theme`（面矩阵 / 面入口判据），装配面引 `@morlay/zephyr-ui/ui` 即带上；
+// 不走这个出口的手写装配要自己 `import "@morlay/zephyr-ui/theme"` 一次。
 import { configure, provide } from "@morlay/zephyr";
 import { dictionaryTranslateOf } from "@morlay/zephyr-ui/contract";
 import {

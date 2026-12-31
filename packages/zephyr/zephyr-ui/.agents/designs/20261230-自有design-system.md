@@ -63,14 +63,14 @@ flowchart LR
   Recipes --> Styles[components TSX：className={(state) => xRecipe(state)}]
 ```
 
-1. **`src/theme/`** 拥有：契约树、值（色阶两侧 / 语义与尺度单值）、浅 / 深全局主题产出、排版 role（`textStyle`）、token 目录与默认值查询口；不拥有：上游 token 表、非 token 规则（`focus.css` 等）、主题投影（`ThemePresenter`）、theming 面板；接缝：`@morlay/zephyr-ui/theme`。
+1. **`src/theme/`** 拥有：契约树、值（色阶两侧 / 语义与尺度单值）、浅 / 深全局主题产出（`theme.css.ts`，注册一次在 UI 面出口 `src/ui/index.ts` 的副作用 import）、排版 role（`textStyle`）、token 目录与默认值查询口；不拥有：上游 token 表、非 token 规则（`focus.css` 等）、主题投影（`ThemePresenter`）、theming 面板；接缝：`@morlay/zephyr-ui/theme`。
 2. **`src/styles/`** 拥有：`slotsRecipe` 与它的运行时重建 `createSlotsRecipe`（`addRecipe` 序列化的导入目标）；不拥有：token 值与具体组件视觉；接缝：`@morlay/zephyr-ui/styles`。
 3. **组件 `X.css.ts`** 拥有：视觉与变体（设计变体 + ui-sdk state）；不拥有：token 值、状态判定（归 ui-sdk）；依赖方向：`→ vars`、`→ slotsRecipe`；接缝：导出的 `xRecipe`。
 
 ## 接口与契约
 
 1. **`THEME_TOKEN_NAMES`**：契约树（189 leaf，leaf = our 变量名 `zui-<path kebab>`，唯一）。
-2. **`vars` / `ThemeVars`**：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`；从 `theme.css.ts` 转出（`@morlay/zephyr-ui/theme`），引入出口即求值两套全局主题。
+2. **`vars` / `ThemeVars`**：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`；从 `theme.css.ts` 转出（`@morlay/zephyr-ui/theme`），引入出口即求值两套全局主题。**装配面不用自己引这里**：`theme.css.ts` 已在 UI 面出口 `src/ui/index.ts`（`@morlay/zephyr-ui/ui`）的副作用 import 注册一次——装 `provideUi()`（含 `provideClientChain()`）的应用自动带上；只有不走 `provideUi()` 的手写装配才要 `import "@morlay/zephyr-ui/theme"` 一次。
 3. **`themeValuesOf(mode)`**：`ThemeValueShape`（与契约树同构），`mode` ∈ light / dark；两棵树只有 `color.scale` 不同。
 4. **`THEME_TOKENS`**：`ThemeToken[]`（189）——`{ name: "--zui-…", path, group, type, default?: { light, dark } }`；顺序 = 契约树的 path 顺序；每个 token 都有默认值。
 5. **`tokenDefaultOf(name, mode?)`**：`--zui-…` → 该配色的默认值（`var(--zui-…)` 递归展开到字面值）；未知名字是 `undefined`。
@@ -83,11 +83,12 @@ flowchart LR
 
 ## 行为与边界
 
-1. 引入 `@morlay/zephyr-ui/theme` 即产出两套全局主题：`body` 上色阶的浅色值与同一份语义 / 尺度值，`body[data-ds-dark-theme]` 上只有色阶换成深色值；写出的变量全是 `--zui-*`。
-2. `body` inline 写 `--zui-<x>` 覆盖主题规则（theming 面板的覆盖层走 `ThemeClient.overrideTokens`，浅 / 深成对）。
-3. 组件 TSX 用 `className={(state) => xRecipe(state)}`（state 直接进 recipe）；slots 的类落在对应 `data-slot` 元素上，不自己拼状态选择器。
-4. 组件样式只读语义颜色（`vars.color.semantic.*`），不读 `vars.color.scale.*`（色阶只给语义层引用）。
-5. 主题产出里没有上游变量名、没有生成标记（`@generated`）、没有 `THEME_COMPAT`。
+1. **主题样式注册一次在 UI 面出口**（`src/ui/index.ts` 的副作用 `import "../theme/theme.css.ts"`）：`theme.css.ts` 的 `createGlobalTheme` 是模块顶层语句，只有模块被求值才注入 `<style>`。所有装 `provideUi()`（含 `provideClientChain()`）的应用都引 `@morlay/zephyr-ui/ui`，所以都带上；不走 `provideUi()` 的手写装配要自己 `import "@morlay/zephyr-ui/theme"` 一次（与注册点同一个模块——同一张 `<style>` 按 `data-plugin-css` 去重，只注入一次）。注册点为什么不在 `ui/provide.ts`：`src/ui` 面不许跨面引 `src/theme`（面矩阵 / 面入口判据），而 `ui/index.ts` 是面出口（豁免跨面相对引用）；`ui/provide.ts` 文件头有指向它的注释。缺了它（`zephyr-custom` / `just custom dev` 的旧状态）：页面 `--zui-*` 全部未定义、组件 `.css.ts` 的 `var(--zui-*)` 取不到值，样式不完整。
+2. 求值即产出两套全局主题：`body` 上色阶的浅色值与同一份语义 / 尺度值，`body[data-ds-dark-theme]` 上只有色阶换成深色值；写出的变量全是 `--zui-*`。
+3. `body` inline 写 `--zui-<x>` 覆盖主题规则（theming 面板的覆盖层走 `ThemeClient.overrideTokens`，浅 / 深成对）。
+4. 组件 TSX 用 `className={(state) => xRecipe(state)}`（state 直接进 recipe）；slots 的类落在对应 `data-slot` 元素上，不自己拼状态选择器。
+5. 组件样式只读语义颜色（`vars.color.semantic.*`），不读 `vars.color.scale.*`（色阶只给语义层引用）。
+6. 主题产出里没有上游变量名、没有生成标记（`@generated`）、没有 `THEME_COMPAT`。
 
 ## 验收与验证
 
@@ -102,6 +103,7 @@ flowchart LR
 9. recipe ↔ ui-sdk：variants 键 ⊆ ui-sdk state 字段 ∪ 设计变体词表（字段表与 `@ui-sdk/core` 的 d.ts 对照，d.ts 变了在这里红）；`slotsRecipe` 的 slots ⊆ ui-sdk slot 名；primitive 登记表（`CSS_PRIMITIVE` / `CSS_TSX`）没有过期条目；组件 TSX 走 `className={(state) => …}` 且不 import 自有 `*.module.css`；本包 `src/` 与 `apps/ui-gallery/src/` 没有自有 `*.module.css`。
 10. 组件 `.css.ts` 只用语义颜色、不写字面量（允许清单外）、不引用 `vars.color.scale.*`；`--dsw-*` 零出现（白名单为空，注释不算）；`var(--*)` 只走 `--zui-*` 或登记的运行时变量；本包 `.css.ts`（含 `src/ui` 面字符串写变量名的那几个）的每个 `--zui-*` 都在契约里；上游 20 张表的落点都是 `rewritten` 且落点文件在本包存在。
 11. 预览 app 的 theming 面板列出 189 个 token、显示 `type` 与浅 / 深默认值、覆盖层写 `--zui-*`。
+12. **主题注册点唯一且真生效**：本包生产源码触达 `theme/theme.css.ts` 的 import 恰好两条——`theme/index.ts`（转出 `vars`）与 `ui/index.ts`（副作用 import，注册一次）；干净模块图里 `import "@morlay/zephyr-ui/ui"` 后 head 里有那 1 张 theme `<style>`（`--zui-*` 浅 / 深两套都在，`getComputedStyle(document.body)` 读 `--zui-color-semantic-background-base` 得 `#fff`）；`zephyr-custom` 的真清单入口 `appClientProviders()` 同理。判据：`src/ui/__tests__/theme-registration.spec.ts`、`src/ui/__tests__/theme-registration.spec.dom.isolate.ts`、`apps/zephyr-custom/src/client/__tests__/theme-registration.spec.dom.isolate.ts`（改前红：`ui/index.ts` 的注册一撤，三条立刻红）。
 
 ## 取舍
 

@@ -64,6 +64,16 @@ describe("画廊清单真渲染（session-maybe scope 兜底）", () => {
       expect(container.querySelector('[data-role="gallery-toc"]')).toBeTruthy();
       // theming 不在外壳里（它是 `/theming` 独立页）。
       expect(container.querySelector('[data-role="gallery-theming"]')).toBeNull();
+      // 真清单渲染后主题样式已注入 head（`--zui-*` 浅 / 深两套）：组件样式的 `var(--zui-*)` 才有值。
+      const themeCss = [...document.head.querySelectorAll("style[data-plugin-css]")]
+        .filter((tag) => (tag.getAttribute("data-plugin-css") ?? "").endsWith("theme/theme.css.ts"))
+        .map((tag) => tag.textContent ?? "")
+        .join("\n");
+      expect(themeCss, "画廊清单渲染后主题样式没注入 head").toContain(
+        "--zui-color-semantic-background-base",
+      );
+      expect(themeCss).toMatch(/--zui-color-scale-gray-1:\s*(?:#fff|#ffffff);/u);
+      expect(themeCss).toContain("body[data-ds-dark-theme]");
     } finally {
       // 先收 React 树再卸行（行先卸会把 root entry 撤掉，仍挂着的树重渲染会抛）。
       unmount();
