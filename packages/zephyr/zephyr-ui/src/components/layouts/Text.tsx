@@ -3,7 +3,7 @@
 
 import type { ElementType, HTMLAttributes, ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./layout.module.css";
+import { monoStyle, tabularStyle, textBaseStyle, truncateStyle } from "./layout.css.ts";
 import {
   sizeClass,
   toneClass,
@@ -45,13 +45,13 @@ export function Text({
   return (
     <Element
       className={classes(
-        css.text,
-        sizeClass(css, size),
-        toneClass(css, tone),
-        weightClass(css, weight),
-        mono ? css.mono : undefined,
-        truncate ? css.truncate : undefined,
-        tabular ? css.tabular : undefined,
+        textBaseStyle,
+        sizeClass(size),
+        toneClass(tone),
+        weightClass(weight),
+        mono ? monoStyle : undefined,
+        truncate ? truncateStyle : undefined,
+        tabular ? tabularStyle : undefined,
         className,
       )}
     >

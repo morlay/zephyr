@@ -16,7 +16,8 @@ import {
   CommandShortcut,
 } from "@ui-sdk/react/command";
 import { classes } from "../classes.ts";
-import css from "./Command.module.css";
+import { commandRecipe } from "./Command.css.ts";
+import { menuItemLabelStyle } from "./Menu.css.ts";
 
 /** `Command` 的一条指令。 */
 export interface CommandEntry {
@@ -64,14 +65,14 @@ export function Command({
         onAction(value);
       }}
       data-role="command"
-      className={classes(css.root, className)}
+      className={classes(commandRecipe().root, className)}
     >
       <CommandInput
         aria-label={label}
         {...(placeholder === undefined ? {} : { placeholder })}
-        className={classes(css.input)}
+        className={classes(commandRecipe().input)}
       />
-      <CommandList className={classes(css.list)}>
+      <CommandList className={classes(commandRecipe().list)}>
         {commands.map((command) => (
           <CommandItem
             key={command.value}
@@ -80,16 +81,16 @@ export function Command({
             {...(command.shortcut === undefined ? {} : { shortcut: command.shortcut })}
             disabled={command.disabled === true}
             data-role="command-item"
-            className={classes(css.item)}
+            className={(state) => classes(commandRecipe(state).item)}
           >
-            <CommandItemText className={classes(css.itemLabel)}>{command.label}</CommandItemText>
+            <CommandItemText className={menuItemLabelStyle}>{command.label}</CommandItemText>
             {command.shortcut === undefined ? null : (
-              <CommandShortcut className={classes(css.shortcut)} />
+              <CommandShortcut className={classes(commandRecipe().shortcut)} />
             )}
           </CommandItem>
         ))}
       </CommandList>
-      <CommandEmpty className={classes(css.empty)}>{emptyLabel}</CommandEmpty>
+      <CommandEmpty className={classes(commandRecipe().empty)}>{emptyLabel}</CommandEmpty>
     </UiCommand>
   );
 }

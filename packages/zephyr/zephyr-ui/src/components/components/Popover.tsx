@@ -1,13 +1,11 @@
 // 弹出卡片：点触发器打开一张浮层卡片（标题 / 描述 / 正文 / 关闭按钮）。
 // 开关、焦点进出、Escape、外部点击与「内容挂在 top layer」都由 `@ui-sdk/react/popover` 绑定，坐标归 ui-sdk；
 // `open` 由调用方持有。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：卡片材质复用上游 `MenuSurface.module.css` 的 `.surface` /
-// `.material`（与 Menu / Select 同一做法），内距与文字档照上游 `Modal.module.css` 的头 / 描述
-// （12 16 内距、14/22/500 标题、13/20 三级字色描述）。定位归 ui-sdk：内容是 popover（top layer + 内联
-// left/top 的最终坐标），所以 `.content[data-slot]` 把上游 `.surface` 的 relative 复位成 fixed。
+// 视觉自写（上游 `ui-primitives` 没有同名件）：卡片材质复用 `surface.css.ts` 的 `surfaceRecipe` /
+// `surfaceMaterialStyle`（与 Menu / Select 同一份），内距与文字档在 `Popover.css.ts` 的 `popoverRecipe`
+// （variants 吃 ui-sdk `popover` 的 part state：`disabled` / `open`）。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   Popover as UiPopover,
   PopoverClose,
@@ -18,7 +16,8 @@ import {
 } from "@ui-sdk/react/popover";
 import { classes } from "../classes.ts";
 import { IconCloseOutlineRegular } from "../icons/icons.tsx";
-import css from "./Popover.module.css";
+import { popoverBodyStyle, popoverRecipe } from "./Popover.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 /** 卡片偏好靠哪一侧（缺省由 ui-sdk 按空位挑）。 */
 export type PopoverSide = "top" | "right" | "bottom" | "left";
@@ -82,32 +81,34 @@ export function Popover({
       <PopoverTrigger
         disabled={disabled}
         data-role="popover-trigger"
-        className={classes(css.trigger, className)}
+        className={(state) =>
+          classes(popoverRecipe({ open: state.open, disabled: state.disabled }).trigger, className)
+        }
         {...(triggerLabel === undefined ? {} : { "aria-label": triggerLabel })}
       >
         {trigger}
       </PopoverTrigger>
       <PopoverContent
         data-role="popover-content"
-        className={classes(surfaceCss.surface, css.content)}
+        className={classes(surfaceRecipe(), popoverRecipe().content)}
         {...(side === undefined ? {} : { side })}
         {...(align === undefined ? {} : { align })}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
         {title === undefined ? null : (
-          <PopoverTitle className={classes(css.title)}>{title}</PopoverTitle>
+          <PopoverTitle className={popoverRecipe().title}>{title}</PopoverTitle>
         )}
         {description === undefined ? null : (
-          <PopoverDescription className={classes(css.description)}>
+          <PopoverDescription className={popoverRecipe().description}>
             {description}
           </PopoverDescription>
         )}
-        {children === undefined ? null : <div className={classes(css.body)}>{children}</div>}
+        {children === undefined ? null : <div className={popoverBodyStyle}>{children}</div>}
         {closeLabel === undefined ? null : (
           <PopoverClose
             aria-label={closeLabel}
             data-role="popover-close"
-            className={classes(css.close)}
+            className={popoverRecipe().close}
           >
             <IconCloseOutlineRegular size={14} />
           </PopoverClose>

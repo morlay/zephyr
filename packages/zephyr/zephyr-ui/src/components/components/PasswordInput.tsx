@@ -13,7 +13,7 @@ import {
 } from "@ui-sdk/react/password-input";
 import { classes } from "../classes.ts";
 import { IconEyeOffOutlineRegular, IconEyeOutlineRegular } from "../icons/icons.tsx";
-import css from "./PasswordInput.module.css";
+import { passwordInputRecipe } from "./PasswordInput.css.ts";
 
 export interface PasswordInputProps {
   /** 当前值；控件完全受控。 */
@@ -71,15 +71,15 @@ export function PasswordInput({
       disabled={disabled}
       readOnly={readOnly}
       data-role="password-input"
-      className={classes(css.root, className)}
+      className={(state) => classes(passwordInputRecipe(state).root, className)}
     >
       <PasswordInputControl
-        className={classes(css.control)}
+        className={(state) => classes(passwordInputRecipe(state).control)}
         aria-label={label}
         placeholder={placeholder}
       />
       <PasswordInputToggle
-        className={classes(css.toggle)}
+        className={(state) => classes(passwordInputRecipe(state).toggle)}
         aria-label={visible ? hideLabel : showLabel}
       >
         {visible ? <IconEyeOffOutlineRegular /> : <IconEyeOutlineRegular />}

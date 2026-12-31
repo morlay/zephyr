@@ -16,7 +16,7 @@ import {
 import type { TreeItemData } from "@ui-sdk/react/tree";
 import { classes } from "../classes.ts";
 import { IconChevronRightOutlineRegular } from "../icons/icons.tsx";
-import css from "./Tree.module.css";
+import { treeRecipe, treeSpacerStyle, treeTextStyle } from "./Tree.css.ts";
 
 /** 树里的一行（有 `children` 的就是分支）。 */
 export interface TreeNode {
@@ -76,20 +76,20 @@ function Rows({ items }: { items: readonly TreeNode[] }): ReactNode {
       disabled={item.disabled === true}
       data-role="tree-item"
       data-value={item.value}
-      className={classes(css.item)}
+      className={(state) => classes(treeRecipe(state).item)}
     >
-      <TreeItemLabel className={classes(css.label)}>
+      <TreeItemLabel className={(state) => classes(treeRecipe(state).label)}>
         {item.children === undefined ? (
-          <span aria-hidden="true" className={classes(css.spacer)} />
+          <span aria-hidden="true" className={treeSpacerStyle} />
         ) : (
-          <TreeItemIndicator className={classes(css.indicator)}>
+          <TreeItemIndicator className={(state) => classes(treeRecipe(state).indicator)}>
             <IconChevronRightOutlineRegular size={12} />
           </TreeItemIndicator>
         )}
-        <span className={classes(css.text)}>{item.label}</span>
+        <span className={treeTextStyle}>{item.label}</span>
       </TreeItemLabel>
       {item.children === undefined ? null : (
-        <TreeGroup className={classes(css.group)}>
+        <TreeGroup className={(state) => classes(treeRecipe(state).group)}>
           <Rows items={item.children} />
         </TreeGroup>
       )}
@@ -134,7 +134,7 @@ export function Tree({
             },
           })}
       data-role="tree"
-      className={classes(css.root, className)}
+      className={(state) => classes(treeRecipe(state).root, className)}
     >
       <Rows items={items} />
     </UiTree>

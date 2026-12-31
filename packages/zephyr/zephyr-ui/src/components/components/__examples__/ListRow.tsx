@@ -4,12 +4,12 @@ import { useState, type ReactNode } from "react";
 import { ListGroup, ListRow, Text } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 function ListRowsDemo(): ReactNode {
   const [expanded, setExpanded] = useState(false);
   return (
-    <ListGroup title="收件箱" meta="3 条" className={css.block}>
+    <ListGroup title="收件箱" meta="3 条" className={blockStyle}>
       <ListRow title="新回复：设计评审" summary="来自 设计组" meta="2 分钟前" unread />
       <ListRow title="当前选中的会话" summary="摘要" meta="昨天" selected />
       <ListRow

@@ -4,7 +4,13 @@
 
 import type { HTMLAttributes, ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./ListGroup.module.css";
+import {
+  listGroupBodyStyle,
+  listGroupHeadStyle,
+  listGroupMetaStyle,
+  listGroupStyle,
+  listGroupTitleStyle,
+} from "./ListGroup.css.ts";
 
 export interface ListGroupProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
@@ -33,14 +39,14 @@ export function ListGroup({
 }: ListGroupProps): ReactNode {
   const hasHead = title != null || meta != null;
   return (
-    <div {...rest} data-role="list-group" className={classes(css.group, className)}>
+    <div {...rest} data-role="list-group" className={classes(listGroupStyle, className)}>
       {hasHead ? (
-        <div data-role="list-group-head" className={css.head}>
-          {title == null ? null : <span className={css.title}>{title}</span>}
-          {meta == null ? null : <span className={css.meta}>{meta}</span>}
+        <div data-role="list-group-head" className={listGroupHeadStyle}>
+          {title == null ? null : <span className={listGroupTitleStyle}>{title}</span>}
+          {meta == null ? null : <span className={listGroupMetaStyle}>{meta}</span>}
         </div>
       ) : null}
-      <div data-role="list-group-body" className={css.body}>
+      <div data-role="list-group-body" className={listGroupBodyStyle}>
         {children}
       </div>
     </div>

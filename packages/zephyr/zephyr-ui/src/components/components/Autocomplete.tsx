@@ -1,13 +1,10 @@
 // 自动补全：文本输入框 + 建议浮层（文本即值：选中一条建议把文本填成它，`value` 由调用方持有）。
 // 打开 / 关闭、过滤、走位与选中都由 `@ui-sdk/react/autocomplete` 绑定（输入框是 `role=combobox`，
 // 建议列表是 `role=listbox` 的 popover）；本文件只定义样式与对外 props。
-// 视觉自写（上游 `ui-primitives` 没有同名片）：外壳照上游 `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、
-// radius-md、layer-1 底），尾部展开按钮照 `SearchField.module.css` 的 `.clear`（24×24、radius-sm、hover 底）；
-// 浮层材质复用上游 `MenuSurface.module.css` 的 `.surface` / `.material`（与 `Menu` 同一做法），卡片与行照
-// 上游 `Menu.module.css` 的 `.list` / `.item`（匹配到的片段是 `<mark>`，用主色文字标出、不铺底）。
+// 视觉在 `Autocomplete.css.ts`（slotsRecipe 的 `disabled` 变体吃 input part state）+ `Menu.css.ts` 的行档 +
+// `surface.css.ts` 的浮层材质。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   Autocomplete as UiAutocomplete,
   AutocompleteContent,
@@ -20,7 +17,15 @@ import {
 } from "@ui-sdk/react/autocomplete";
 import { classes } from "../classes.ts";
 import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./Autocomplete.module.css";
+import {
+  autocompleteEmptyStyle,
+  autocompleteListStyle,
+  autocompleteRecipe,
+  autocompleteRootStyle,
+  autocompleteToggleStyle,
+} from "./Autocomplete.css.ts";
+import { menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 export interface AutocompleteProps {
   /** 当前文本；控件完全受控。 */
@@ -70,38 +75,40 @@ export function Autocomplete({
       <div
         data-role="autocomplete"
         data-disabled={disabled ? "" : undefined}
-        className={classes(css.root, className)}
+        className={classes(autocompleteRootStyle, className)}
       >
         <AutocompleteInput
           aria-label={label}
           {...(placeholder === undefined ? {} : { placeholder })}
-          className={classes(css.input)}
+          className={(state) => autocompleteRecipe({ disabled: state.disabled }).input}
         />
-        <AutocompleteTrigger aria-label={toggleLabel} className={classes(css.toggle)}>
+        <AutocompleteTrigger aria-label={toggleLabel} className={autocompleteToggleStyle}>
           <IconChevronDownOutlineRegular />
         </AutocompleteTrigger>
       </div>
       <AutocompleteContent
         data-role="autocomplete-content"
-        className={classes(surfaceCss.surface, css.content)}
+        className={classes(surfaceRecipe(), autocompleteRecipe().content)}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
-        <AutocompleteList className={classes(css.list)}>
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
+        <AutocompleteList className={autocompleteListStyle}>
           {suggestions.map((suggestion) => (
             <AutocompleteItem
               key={suggestion}
               value={suggestion}
               label={suggestion}
               data-role="autocomplete-item"
-              className={classes(css.item)}
+              className={(state) =>
+                menuItemRecipe({ highlighted: state.highlighted, disabled: state.disabled })
+              }
             >
-              <AutocompleteItemText className={classes(css.itemLabel)}>
+              <AutocompleteItemText className={menuItemLabelStyle}>
                 {suggestion}
               </AutocompleteItemText>
             </AutocompleteItem>
           ))}
         </AutocompleteList>
-        <AutocompleteEmpty className={classes(css.empty)}>{emptyLabel}</AutocompleteEmpty>
+        <AutocompleteEmpty className={autocompleteEmptyStyle}>{emptyLabel}</AutocompleteEmpty>
       </AutocompleteContent>
     </UiAutocomplete>
   );

@@ -2,9 +2,7 @@
 // 框的拖动与缩放、方向键 / +− 键、滚轮缩放、旋转 / 翻转、`role=slider` 的裁剪区与把手值都由
 // `@ui-sdk/react/image-cropper` 绑定；`src` 由调用方给，裁出来的框在 `onCropChange` 里（图片加载完
 // 才有值）。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：视口圆角 + `--dsw-alias-bg-layer-3` 底、裁剪框前景色
-// 描边 + 遮罩（`color-mix` 的 `--dsw-alias-bg-base`）、三分线只在拖动时出现（ui-sdk 的 `data-dragging`），
-// 把手按 `data-position` 摆在框的边与角上。
+// 视觉在 `ImageCropper.css.ts`（slotsRecipe 的 `dragging` / `disabled` / `position` 变体吃 part state）。
 
 import type { ReactNode } from "react";
 import {
@@ -19,7 +17,7 @@ import {
   ImageCropperZoom,
 } from "@ui-sdk/react/image-cropper";
 import { classes } from "../classes.ts";
-import css from "./ImageCropper.module.css";
+import { imageCropperControlsStyle, imageCropperRecipe } from "./ImageCropper.css.ts";
 
 /** 裁剪框的八个把手（ui-sdk 的 position 值）。 */
 const HANDLES = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
@@ -64,43 +62,47 @@ export function ImageCropper({
       {...(aspectRatio === undefined ? {} : { aspectRatio })}
       disabled={disabled}
       data-role="image-cropper"
-      className={classes(css.root, className)}
+      className={classes(imageCropperRecipe().root, className)}
     >
-      <ImageCropperViewport className={classes(css.viewport)}>
-        <ImageCropperImage className={classes(css.image)} />
+      <ImageCropperViewport className={imageCropperRecipe().viewport}>
+        <ImageCropperImage className={imageCropperRecipe().image} />
         <ImageCropperSelection
           aria-label={label}
           data-role="image-cropper-selection"
-          className={classes(css.selection)}
+          className={(state) => imageCropperRecipe({ disabled: state.disabled }).selection}
         >
-          <ImageCropperGrid className={classes(css.grid)} />
+          <ImageCropperGrid
+            className={(state) => imageCropperRecipe({ dragging: state.dragging }).grid}
+          />
           {HANDLES.map((position) => (
             <ImageCropperHandle
               key={position}
               position={position}
               data-role="image-cropper-handle"
-              className={classes(css.handle)}
+              className={(state) =>
+                imageCropperRecipe({ position: state.position, disabled: state.disabled }).handle
+              }
             />
           ))}
         </ImageCropperSelection>
       </ImageCropperViewport>
-      <div className={classes(css.controls)}>
+      <div className={imageCropperControlsStyle}>
         <ImageCropperZoom
           aria-label={zoomLabel}
           data-role="image-cropper-zoom"
-          className={classes(css.zoom)}
+          className={(state) => imageCropperRecipe({ disabled: state.disabled }).zoom}
         />
         <ImageCropperRotate
           aria-label={rotateLabel}
           data-role="image-cropper-rotate"
-          className={classes(css.control)}
+          className={imageCropperRecipe().rotate}
         >
           {rotateLabel}
         </ImageCropperRotate>
         <ImageCropperFlip
           aria-label={flipLabel}
           data-role="image-cropper-flip"
-          className={classes(css.control)}
+          className={imageCropperRecipe().flip}
         >
           {flipLabel}
         </ImageCropperFlip>

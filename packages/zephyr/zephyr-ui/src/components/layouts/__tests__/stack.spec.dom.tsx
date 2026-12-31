@@ -2,7 +2,7 @@
 
 import { render, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import css from "../layout.module.css";
+import { fillStyle, padPageStyle, scrollStyle, stackStyle } from "../layout.css.ts";
 import { Stack } from "../Stack.tsx";
 import { Text } from "../Text.tsx";
 
@@ -17,11 +17,11 @@ describe("布局原语的占满与滚动", () => {
     );
     const root = screen.getByTestId("root");
     const scroller = screen.getByTestId("scroller");
-    expect(root.className).toContain(css.fill);
-    expect(root.className).not.toContain(css.scroll);
-    expect(scroller.className).toContain(css.scroll);
-    expect(scroller.className).toContain(css.padPage);
+    expect(root.className).toContain(fillStyle);
+    expect(root.className).not.toContain(scrollStyle);
+    expect(scroller.className).toContain(scrollStyle);
+    expect(scroller.className).toContain(padPageStyle);
     expect(root.contains(scroller)).toBe(true);
-    expect(root.className).toContain(css.stack);
+    expect(root.className).toContain(stackStyle);
   });
 });

@@ -14,7 +14,7 @@ import {
   ProgressValue,
 } from "@ui-sdk/react/progress";
 import { classes } from "../classes.ts";
-import css from "./Progress.module.css";
+import { progressHeadStyle, progressRecipe } from "./Progress.css.ts";
 
 export interface ProgressProps {
   /** 完成量（`min`–`max`，缺省 0–100）；`null` 表示不定态。控件完全受控。 */
@@ -33,14 +33,18 @@ export interface ProgressProps {
  * @returns 进度条（标题行 + 轨道）。
  */
 export function Progress({ value, label, showValue = false, className }: ProgressProps): ReactNode {
+  const styles = progressRecipe();
   return (
-    <UiProgress value={value} data-role="progress" className={classes(css.root, className)}>
-      <div className={classes(css.head)}>
-        <ProgressLabel className={classes(css.label)}>{label}</ProgressLabel>
-        {showValue ? <ProgressValue className={classes(css.value)} /> : null}
+    <UiProgress value={value} data-role="progress" className={classes(styles.root, className)}>
+      <div className={progressHeadStyle}>
+        <ProgressLabel className={classes(styles.label)}>{label}</ProgressLabel>
+        {showValue ? <ProgressValue className={classes(styles.value)} /> : null}
       </div>
-      <ProgressTrack className={classes(css.track)}>
-        <ProgressIndicator className={classes(css.indicator)} />
+      <ProgressTrack className={classes(styles.track)}>
+        {/* 不定态是 ui-sdk `progress` 的 part state 字段 `status`：指示条换来回扫的扫光。 */}
+        <ProgressIndicator
+          className={(state) => classes(progressRecipe({ status: state.status }).indicator)}
+        />
       </ProgressTrack>
     </UiProgress>
   );

@@ -1,13 +1,10 @@
 // 导航菜单：一排触发器，每张面板里是一列跳转链接（disclosure 导航：按钮展开一组普通链接）。
 // 展开、悬停、走位、面板进同一个视口与当前页（`aria-current`）都由 `@ui-sdk/react/navigation-menu` 绑定；
 // 定位归 ui-sdk（面板是 popover + 内联 left/top，视口的 `--viewport-width` / `--viewport-height` 也是它写的）。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：面板材质复用上游 `MenuSurface.module.css` 的 `.surface`
-// （圆角 `--dsw-radius-lg`）与菜单材质 token（`--dsw-menu-surface-fill` / `--dsw-menu-backdrop-filter`，
-// 与 Menu / Select 同一份），触发器照本包 `Pagination` 的方按钮档（28px、`--dsw-radius-sm`、hover 底），
-// 面板里的链接照上游 `Menu.module.css` 的行档（6 8 内距、`--dsw-radius-md`、13/20）。
+// 视觉在 `NavigationMenu.css.ts`：面板材质复用 `surface.css.ts` 的 `surfaceRecipe`，链接的当前页是
+// `navigationMenuRecipe` 的 `current` 变体（吃 link part state）。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   NavigationMenu as UiNavigationMenu,
   NavigationMenuContent,
@@ -19,7 +16,15 @@ import {
 } from "@ui-sdk/react/navigation-menu";
 import { classes } from "../classes.ts";
 import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./NavigationMenu.module.css";
+import {
+  navigationMenuChevronStyle,
+  navigationMenuLinkDescriptionStyle,
+  navigationMenuLinkLabelStyle,
+  navigationMenuLinksStyle,
+  navigationMenuRecipe,
+  navigationMenuTriggerStyle,
+} from "./NavigationMenu.css.ts";
+import { surfaceRecipe } from "./surface.css.ts";
 
 /** 面板里的一条链接。 */
 export interface NavigationMenuLinkData {
@@ -69,35 +74,37 @@ export function NavigationMenu({
     <UiNavigationMenu
       aria-label={label}
       data-role="navigation-menu"
-      className={classes(css.root, className)}
+      className={classes(navigationMenuRecipe().root, className)}
     >
-      <NavigationMenuList className={classes(css.list)}>
+      <NavigationMenuList className={navigationMenuRecipe().list}>
         {sections.map((section) => (
           <NavigationMenuItem
             key={section.value}
             value={section.value}
-            className={classes(css.item)}
+            className={navigationMenuRecipe().item}
           >
             <NavigationMenuTrigger
               data-role="navigation-menu-trigger"
-              className={classes(css.trigger)}
+              className={navigationMenuTriggerStyle}
             >
               {section.label}
-              <IconChevronDownOutlineRegular size={14} className={classes(css.chevron)} />
+              <IconChevronDownOutlineRegular size={14} className={navigationMenuChevronStyle} />
             </NavigationMenuTrigger>
-            <NavigationMenuContent className={classes(css.content)}>
-              <ul className={classes(css.links)}>
+            <NavigationMenuContent className={navigationMenuRecipe().content}>
+              <ul className={navigationMenuLinksStyle}>
                 {section.links.map((link) => (
                   <li key={link.value}>
                     <NavigationMenuLink
                       href={link.href}
                       current={currentHref === link.href}
                       data-role="navigation-menu-link"
-                      className={classes(css.link)}
+                      className={(state) => navigationMenuRecipe({ current: state.current }).link}
                     >
-                      <span className={classes(css.linkLabel)}>{link.label}</span>
+                      <span className={navigationMenuLinkLabelStyle}>{link.label}</span>
                       {link.description === undefined ? null : (
-                        <span className={classes(css.linkDescription)}>{link.description}</span>
+                        <span className={navigationMenuLinkDescriptionStyle}>
+                          {link.description}
+                        </span>
                       )}
                     </NavigationMenuLink>
                   </li>
@@ -109,7 +116,7 @@ export function NavigationMenu({
       </NavigationMenuList>
       <NavigationMenuViewport
         data-role="navigation-menu-viewport"
-        className={classes(surfaceCss.surface, css.viewport)}
+        className={classes(surfaceRecipe(), navigationMenuRecipe().viewport)}
       />
     </UiNavigationMenu>
   );

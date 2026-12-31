@@ -1,15 +1,14 @@
 // 可选中胶囊组：一组共享同一份值的胶囊，组里只有一个 tab 停点、方向键在组内走位。
 // 按下状态与走位由 `@ui-sdk/react/toggle` 绑定（根是 `role=group` 的 div，组内每项仍是 `role=button`
-// 且按下走 `data-pressed`）；胶囊的视觉沿用同批 `Toggle` 吃上游 `Pill.module.css` 的那一套（胶囊几何 /
-// 字色 / 底 / 焦点 / 禁用 / 按下档的 `Toggle.extra.module.css`），本文件只写组的排版。
+// 且按下走 `data-pressed`）；胶囊的视觉复用同批 `pill.css.ts` 的 recipe（与独立 `Toggle` 同一份），本文件只写
+// 组的排版（`ToggleGroup.css.ts` 的 `toggleGroupRecipe`，吃 ui-sdk `toggle-group` 的 state `orientation`）。
 // `data-role`：组根是 `toggle-group`，组内项沿用 `toggle`（与独立胶囊同一个身份位，视觉也是同一套）。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Pill.module.css";
 import { Toggle as UiToggle, ToggleGroup as UiToggleGroup } from "@ui-sdk/react/toggle";
 import { classes } from "../classes.ts";
-import extraCss from "./Toggle.extra.module.css";
-import css from "./ToggleGroup.module.css";
+import { pillRecipe } from "./pill.css.ts";
+import { toggleGroupRecipe } from "./ToggleGroup.css.ts";
 
 /** 组里的一颗胶囊。 */
 export interface ToggleGroupOption {
@@ -66,7 +65,9 @@ export function ToggleGroup({
       orientation={orientation}
       aria-label={label}
       data-role="toggle-group"
-      className={classes(css.group, className)}
+      className={(state) =>
+        classes(toggleGroupRecipe({ orientation: state.orientation }), className)
+      }
     >
       {options.map((option) => (
         <UiToggle
@@ -74,7 +75,9 @@ export function ToggleGroup({
           value={option.value}
           disabled={option.disabled === true}
           data-role="toggle"
-          className={classes(uiCss.pill, uiCss.interactive, extraCss.pill)}
+          className={(state) =>
+            classes(pillRecipe({ pressed: state.pressed, disabled: state.disabled }))
+          }
         >
           {option.label}
         </UiToggle>

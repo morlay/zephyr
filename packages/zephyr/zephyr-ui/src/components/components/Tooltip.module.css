@@ -1,9 +1,0 @@
-/* 气泡的长相（几何、token、入场动画、`[data-has-shortcut]` 等变体、`prefers-reduced-motion`、darwin 的
-   `-webkit-app-region`）全在上游 `ui-primitives` 的 `Tooltip.module.css`（`Tooltip.tsx` deep import 那份）。
-   本文件只写定位模型的差：上游按「`left`/`top` 指锚点边中点」写 `[data-side]` / `[data-align='end']`
-   的 `transform` 位移，ui-sdk 写的 `left`/`top` 已经是气泡左上角的最终坐标（`position.js` 的 `place`），
-   两套叠加会把气泡推出画面 —— 这里把 `transform` 复位。双写 `[data-slot]` 压上游的 (0,2,0)。
-   逐条映射见 `style-map.ts`（`Tooltip.module.css` 那条）。 */
-.bubble[data-slot][data-side] {
-  transform: none;
-}

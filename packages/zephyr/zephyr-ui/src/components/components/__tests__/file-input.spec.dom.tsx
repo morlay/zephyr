@@ -2,6 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import { fileInputDropzoneRecipe } from "../FileInput.css.ts";
 import { FileInput } from "../FileInput.tsx";
 
 /** 一处固定文案。 */
@@ -17,13 +18,13 @@ function fakeFile(name: string, text = "hello"): File {
 }
 
 describe("文件输入渲染层", () => {
-  test("拖放区带上游 .card 类，选文件按钮的无障碍名走本包文案", () => {
+  test("拖放区带拖放卡 recipe 的类，选文件按钮的无障碍名走本包文案", () => {
     const { container } = render(<FileInput value={[]} onChange={() => {}} {...LABELS} />);
     const root = container.querySelector("[data-role='file-input']");
     expect(root?.getAttribute("data-slot")).toBe("file-input");
     const dropzone = container.querySelector("[data-role='file-input-dropzone']");
     expect(dropzone?.getAttribute("data-slot")).toBe("file-input-dropzone");
-    expect(dropzone?.className).toContain("card");
+    expect(dropzone?.className).toContain(fileInputDropzoneRecipe.classNames.base);
     expect(screen.getByText("把文件拖到这里")).toBeTruthy();
     expect(screen.getByRole("button", { name: "选择文件" })).toBeTruthy();
   });

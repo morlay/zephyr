@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Toolbar as UiToolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { classes } from "../classes.ts";
-import css from "./Toolbar.module.css";
+import { toolbarRecipe } from "./Toolbar.css.ts";
 
 /** 工具栏里的一件控件：按钮或分隔线。 */
 export type ToolbarItem =
@@ -53,18 +53,29 @@ export function Toolbar({
       orientation={orientation}
       disabled={disabled}
       data-role="toolbar"
-      className={classes(css.root, className)}
+      className={(state) =>
+        classes(toolbarRecipe({ orientation: state.orientation }).root, className)
+      }
     >
       {items.map((item) =>
         item.kind === "separator" ? (
-          <ToolbarSeparator key={item.value} className={classes(css.separator)} />
+          <ToolbarSeparator
+            key={item.value}
+            className={(state) =>
+              classes(toolbarRecipe({ orientation: state.orientation }).separator)
+            }
+          />
         ) : (
           <ToolbarButton
             key={item.value}
             disabled={item.disabled === true}
             data-role="toolbar-button"
             data-value={item.value}
-            className={classes(css.button)}
+            className={(state) =>
+              classes(
+                toolbarRecipe({ disabled: state.disabled, orientation: state.orientation }).button,
+              )
+            }
             onClick={() => {
               if (disabled || item.disabled === true) return;
               onAction?.(item.value);

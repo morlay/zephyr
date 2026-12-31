@@ -4,7 +4,7 @@
 // 反向依赖（examples 不 import gallery）才不会成环。
 import type { ReactNode } from "react";
 import { Stack, Text } from "@morlay/zephyr-ui";
-import css from "./shared.module.css";
+import { cellsStyle, cellStyle, cellBodyStyle, cellLabelStyle } from "./shared.css.ts";
 
 /** 一格状态：状态名写在这一格下方（`data-state` 供定位）。 */
 export interface GalleryCellProps {
@@ -20,9 +20,9 @@ export interface GalleryCellProps {
  */
 export function GalleryCell({ state, children }: GalleryCellProps): ReactNode {
   return (
-    <div data-role="gallery-cell" data-state={state} className={css.cell}>
-      <div className={css.cellBody}>{children}</div>
-      <span className={css.cellLabel}>{state}</span>
+    <div data-role="gallery-cell" data-state={state} className={cellStyle}>
+      <div className={cellBodyStyle}>{children}</div>
+      <span className={cellLabelStyle}>{state}</span>
     </div>
   );
 }
@@ -56,7 +56,7 @@ export function GalleryDemo({ name, note, states = [], children }: GalleryDemoPr
           </Text>
         )}
       </Stack>
-      <div className={css.cells}>{children}</div>
+      <div className={cellsStyle}>{children}</div>
       {states.length === 0 ? null : (
         <Text size="xs" tone="tertiary">
           状态：{states.join(" / ")}

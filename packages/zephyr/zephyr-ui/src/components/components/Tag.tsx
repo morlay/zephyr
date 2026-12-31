@@ -1,11 +1,12 @@
 // 标签：只读胶囊（可选中的那个是按钮，不是标签）。行为没有——它只是个带配色的容器。
-// 视觉直接吃上游 `ui-primitives` 的 `Tag.module.css`（`--dsw-*` token），本包只补 `data-role` 身份标记。
+// 视觉是 `Tag.css.ts` 的 recipe（设计变体 `tone` 八档）—— 重写自上游 `ui-primitives` 的 `Tag.module.css`
+// （不再 import 上游表），token 换 our semantic；`data-tone` 属性照旧带出（DOM 身份）。
 
 import type { ReactNode } from "react";
-import css from "@deepseek-ai/dsh-client-ui-primitives/src/client/Tag.module.css";
 import { classes } from "../classes.ts";
+import { tagRecipe } from "./Tag.css.ts";
 
-/** 配色档：每档一条上游的 `--dsw-*` token 家族。 */
+/** 配色档：每档一组 our semantic（状态色的底是 10%/12% 的 tint）。 */
 export type TagTone =
   /** 细描边 + 三级文字：只读的缺省档。 */
   | "outline"
@@ -40,7 +41,7 @@ export interface TagProps {
  */
 export function Tag({ tone = "outline", className, children }: TagProps): ReactNode {
   return (
-    <span className={classes(css.tag, className)} data-role="tag" data-tone={tone}>
+    <span className={classes(tagRecipe({ tone }), className)} data-role="tag" data-tone={tone}>
       {children}
     </span>
   );

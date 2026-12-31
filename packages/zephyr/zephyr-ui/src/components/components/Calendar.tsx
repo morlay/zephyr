@@ -2,9 +2,7 @@
 // 日期网格语义（`role=grid`、`role=gridcell`、每格的 `aria-label` / `aria-selected` / `aria-current` /
 // `data-today` / `data-outside` / `data-disabled` / `data-unavailable`）、走位与翻页都由
 // `@ui-sdk/react/calendar` 绑定；`value`（`"2026-03-14"`）由调用方持有。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：卡片照本包 `Select.module.css` 的浮层卡片（12 8 内距、
-// radius-lg、`--dsw-alias-border-l2` 描边、layer-1 底），格子 32px（radius-sm、hover 底、选中主色底 +
-// 前景字色、今日主色字），步进按钮照本包 `Pagination.module.css` 的 28×28 方按钮。
+// 视觉在 `Calendar.css.ts`：`calendarRecipe`（slotsRecipe）的变体吃 ui-sdk `calendar` 的 `CalendarDayState`。
 
 import type { ReactNode } from "react";
 import {
@@ -19,7 +17,12 @@ import {
 } from "@ui-sdk/react/calendar";
 import { classes } from "../classes.ts";
 import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
-import css from "./Calendar.module.css";
+import {
+  calendarHeadStyle,
+  calendarRecipe,
+  calendarStepStyle,
+  calendarWeekdaysStyle,
+} from "./Calendar.css.ts";
 
 export interface CalendarProps {
   /** 选中的日期（`"2026-03-14"`），`null` 表示没选。控件完全受控。 */
@@ -74,34 +77,42 @@ export function Calendar({
       disabled={disabled}
       aria-label={label}
       data-role="calendar"
-      className={classes(css.root, className)}
+      className={classes(calendarRecipe().root, className)}
     >
-      <div className={classes(css.head)}>
+      <div className={calendarHeadStyle}>
         <CalendarPrevious
           aria-label={previousLabel}
           data-role="calendar-previous"
-          className={classes(css.step)}
+          className={calendarStepStyle}
         >
           <IconChevronLeftOutlineRegular />
         </CalendarPrevious>
-        <CalendarHeading className={classes(css.heading)} />
+        <CalendarHeading className={calendarRecipe().heading} />
         <CalendarNext
           aria-label={nextLabel}
           data-role="calendar-next"
-          className={classes(css.step)}
+          className={calendarStepStyle}
         >
           <IconChevronRightOutlineRegular />
         </CalendarNext>
       </div>
-      <CalendarGrid className={classes(css.grid)}>
-        <CalendarWeekdays className={classes(css.weekdays)} />
+      <CalendarGrid className={calendarRecipe().grid}>
+        <CalendarWeekdays className={calendarWeekdaysStyle} />
         <CalendarWeeks>
           {(cell) => (
             <CalendarDay
               value={cell.date}
               data-role="calendar-day"
               data-date={cell.date}
-              className={classes(css.day)}
+              className={(state) =>
+                calendarRecipe({
+                  today: state.today,
+                  selected: state.selected,
+                  outside: state.outside,
+                  disabled: state.disabled,
+                  unavailable: state.unavailable,
+                }).day
+              }
             />
           )}
         </CalendarWeeks>

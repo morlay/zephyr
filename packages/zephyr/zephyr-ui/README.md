@@ -1,8 +1,8 @@
 # @morlay/zephyr-ui
 
 框架层的 **UI 机制与呈现**：插槽位置类与座位（`@Seat` / `@FactorySeat` / `@RootStandard`）、字典令牌，布局 / 主题 / 字典 /
-快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，公共 UI 组件（行为走 `@ui-sdk/core`、视觉吃上游 `ui-primitives`
-的 CSS Modules）、图标与布局原语。不拥有任何域的座位、数据与业务文案。
+快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏动作面的适配，公共 UI 组件（行为走 `@ui-sdk/core`、视觉是本包 `*.css.ts` 的 recipes——上游 `ui-primitives`
+的表已全部重写进来、不再 import 上游 CSS Modules）、图标与布局原语。不拥有任何域的座位、数据与业务文案。
 
 ## 安装
 
@@ -39,14 +39,14 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 组件住 `src/components/`：控件、列表 / 分组 / 表单、图标（`icons/`）与布局原语（`layouts/` 的 `Row` / `Stack` / `Text`）；**清单看包根的导出**（`src/components/components/index.ts` 的 barrel，由包根显式转出）。
 
 - **行为与可访问性**来自 `@ui-sdk/core`（后几件走元素自身：`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`、`ListRow` 的静态行头）。
-- **视觉**：有上游同名件 → 直接吃上游 `ui-primitives` 的 CSS Modules（`--dsw-*` token），本包只写差异（`<Name>.extra.module.css`）；自写件 → `X.css.ts`（vanilla-extract 的 `recipe` / `slotsRecipe`，token 走 `@morlay/zephyr-ui/theme` 的 `vars`，变体对应 ui-sdk 的 slots 与 state）。组件示例就近住组件旁的 `__examples__/`（不发布；跨目录引用走包名 `@morlay/zephyr-ui`）。
+- **视觉**：全部是 `X.css.ts`（vanilla-extract 的 `recipe` / `slotsRecipe` / `style()` 常量，token 走 `@morlay/zephyr-ui/theme` 的 `vars`，变体对应 ui-sdk 的 slots 与 state）；有上游同名件的 20 张表（15 张 `ui-primitives` + 5 张业务包表）已全部重写进来（`style-map.ts` 落点 `rewritten`，不 import 上游 `*.module.css`，`--dsw-*` 清零），共享的浮层材质只有 `surface.css.ts` 一份、列表行档在 `Menu.css.ts`。组件示例就近住组件旁的 `__examples__/`（不发布；跨目录引用走包名 `@morlay/zephyr-ui`）。
 - `icons/` 是图标、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`（`Stack fill` 只占满不滚，滚动交给里面的 `Stack scroll`）。
-- **依赖约定**：`@ui-sdk/core` / `@ui-sdk/react` 是运行时依赖，版本在 `pnpm-workspace.yaml` 的 catalog 钉死（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）；`@deepseek-ai/dsh-client-ui-primitives` 是 peer，**只用来取样式**（构建期把它的 `.module.css` 内联进产物），不转出它的组件；`@ui-sdk/*` 只出现在本包内，业务包不直接依赖它、也不自己写 UI。
+- **依赖约定**：`@ui-sdk/core` / `@ui-sdk/react` 是运行时依赖，版本在 `pnpm-workspace.yaml` 的 catalog 钉死（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）；`@deepseek-ai/dsh-client-ui-primitives` 是 peer，本包只从它取**类型**（`src/contract/file-drag.contract.client.ts` 的 `FileDragActions`），不再取样式、也不转出它的组件；`@ui-sdk/*` 只出现在本包内，业务包不直接依赖它、也不自己写 UI。
 
 ## 预览
 
 组件陈列与主题预览用[预览 app 的门面](../../../apps/ui-gallery/README.md)（`apps/ui-gallery`，自带三页陈列）：`just gallery dev` 起开发形态（`/` 场景 showcase、`/components` 组件目录、`/components/{name}` 组件详情 + theming 侧边栏），`just gallery build` 打一份可分发应用。
-主题是我们自己的 design system，手写在 `src/theme/`（契约树 189 个 token、只有色阶分浅 / 深的单值语义、两套全局主题的产出、排版 role 与 recipes 的样式出口）；上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的映射 / 复写是后续阶段（未做）。
+主题是我们自己的 design system，手写在 `src/theme/`（契约树 189 个 token、只有色阶分浅 / 深的单值语义、两套全局主题的产出、排版 role 与 recipes 的样式出口）；组件视觉已全在 `*.css.ts`（读 `--zui-*`，`--dsw-*` 清零），上游 8 张非 token 规则表仍随主题行加载；上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的映射 / 复写是后续阶段（未做）。
 
 ## 兼容性与要求
 

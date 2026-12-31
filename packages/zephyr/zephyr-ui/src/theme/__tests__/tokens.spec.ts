@@ -393,3 +393,40 @@ describe("our design system 的契约（我们自己的 design system）", () =>
     expect(THEME_TOKENS.filter((token) => token.default === undefined)).toEqual([]);
   });
 });
+/** 递归收集一个目录下的 `*.css.ts`（判据扫描用）。 */
+async function vanillaCssFiles(dir: URL): Promise<readonly URL[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const out: URL[] = [];
+  for (const entry of entries) {
+    const child = new URL(`${entry.name}${entry.isDirectory() ? "/" : ""}`, dir);
+    if (entry.isDirectory()) out.push(...(await vanillaCssFiles(child)));
+    else if (entry.name.endsWith(".css.ts")) out.push(child);
+  }
+  return out;
+}
+
+/** 去掉注释（判据只看代码：注释里写变量名的通配形态不算引用）。 */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//gu, " ").replace(/\/\/.*$/gmu, " ");
+}
+
+describe("样式表的 our 变量名：每个 --zui-* 都在主题契约里，且没有 --dsw-*", () => {
+  test("本包 *.css.ts（含 ui 面用字符串写变量名的那几个）没有拼错的 --zui-*、也没有上游 --dsw-*", async () => {
+    // 面矩阵：`src/ui` 只能引 `/contract` 与 `/endpoint`（引 `src/theme` 是 ui → root 违规），
+    // 所以 ui 面的样式表用 `var(--zui-*)` 字符串而不是 `vars.*` 对象 —— 名字对不对由这一条判。
+    const known = new Set(leavesOf(THEME_TOKEN_NAMES).map((name) => `--${name}`));
+    expect(known.size).toBeGreaterThan(180);
+    const files = await vanillaCssFiles(new URL("../../", import.meta.url));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const text = withoutComments(await readFile(file, "utf8"));
+      for (const matched of text.matchAll(/--zui-[a-z0-9-]+[a-z0-9]/gu)) {
+        expect(known.has(matched[0]), `${file.pathname} 的 ${matched[0]} 不在主题契约里`).toBe(
+          true,
+        );
+      }
+      // 上游 token 只许换成 our semantic：任何 `--dsw-*` 出现（键名 / 值 / 字符串）都红。
+      expect(text.includes("--dsw-"), `${file.pathname} 出现了 --dsw-*`).toBe(false);
+    }
+  });
+});

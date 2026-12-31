@@ -1,10 +1,11 @@
-// 图标按钮：坐进对话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，见同名 `.module.css`）。
-// 按钮行为由 `@ui-sdk/react/button` 自动绑定，本文件只定义样式与无障碍名。
+// 图标按钮：坐进对话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，见 `IconButton.css.ts`）。
+// 按钮行为由 `@ui-sdk/react/button` 自动绑定，视觉是 `IconButton.css.ts` 的 recipe（`disabled` / `pending`
+// 两个变体直接吃 ui-sdk 的 part state）。
 
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
-import css from "./IconButton.module.css";
+import { iconButtonRecipe } from "./IconButton.css.ts";
 
 export interface IconButtonProps extends Omit<
   ComponentProps<typeof UiButton>,
@@ -28,7 +29,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       type={type}
       data-role="icon-button"
       aria-label={label}
-      className={classes(css.iconButton, className)}
+      className={(state) =>
+        classes(iconButtonRecipe({ disabled: state.disabled, pending: state.pending }), className)
+      }
       {...rest}
     >
       {children}

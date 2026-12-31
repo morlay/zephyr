@@ -1,11 +1,11 @@
-// 模态框：居中的对话框，压在模糊的页面上。
+// 模态框：居中的对话框，压在变暗的页面上。
 // 打开 / 关闭、焦点陷阱与归还、Escape、点击遮罩都由 `@ui-sdk/react/dialog` 绑定
 // （卡片与遮罩各自进 top layer，不用自己建 portal）；
-// 视觉直接吃上游 `ui-primitives` 的 `Modal.module.css`，差异（top layer 下的定位与遮罩底色）在
-// `Modal.extra.module.css`。
+// 视觉是 `Modal.css.ts` —— 重写自上游 `ui-primitives` 的 `Modal.module.css`（不再 import 上游表，token 换 our
+// semantic）：遮罩与卡片的 top layer 定位、内部排版与 `tone="warning"` 的标题行都在那一份里，
+// `open` part state 落退场淡出。
 
 import type { KeyboardEventHandler, ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Modal.module.css";
 import {
   Dialog,
   DialogBackdrop,
@@ -16,7 +16,18 @@ import {
 } from "@ui-sdk/react/dialog";
 import { classes } from "../classes.ts";
 import { IconCloseOutlineRegular, IconWarningOutlineRegular } from "../icons/icons.tsx";
-import extraCss from "./Modal.extra.module.css";
+import {
+  modalBodyRecipe,
+  modalCardRecipe,
+  modalCloseStyle,
+  modalContentStyle,
+  modalDescriptionStyle,
+  modalFooterStyle,
+  modalHeaderStyle,
+  modalMaskRecipe,
+  modalTitleRecipe,
+  modalWarningIconStyle,
+} from "./Modal.css.ts";
 
 interface ModalBaseProps {
   /** 对话框是不是显示着。 */
@@ -39,7 +50,11 @@ interface ModalBaseProps {
   contentClassName?: string;
   /** 在文档级 Escape 监听之前拦一次键（嵌套对话框用）。 */
   onKeyDownCapture?: KeyboardEventHandler<HTMLDivElement>;
-  /** 调用方已经自己模糊了页面时置 false（缺省 true）。 */
+  /**
+   * 调用方已经自己模糊了页面时置 false（缺省 true）。
+   * our 的遮罩只铺 `background.overlay`、没有模糊档（上游 `--dsw-mask-blur` 就是 `none`），所以这个开关保留以对齐
+   * 调用方，不落视觉。
+   */
   backdropBlur?: boolean;
 }
 
@@ -63,7 +78,6 @@ export function Modal({
   contentClassName,
   onKeyDownCapture,
   headless = false,
-  backdropBlur = true,
   tone,
 }: ModalProps): ReactNode {
   return (
@@ -73,44 +87,39 @@ export function Modal({
         if (!next) onClose();
       }}
     >
-      <DialogBackdrop
-        className={classes(uiCss.mask, extraCss.mask, backdropBlur ? undefined : extraCss.noBlur)}
-      />
+      <DialogBackdrop className={(state) => modalMaskRecipe({ open: state.open })} />
       <DialogContent
         data-role="modal"
         aria-label={headless ? title : undefined}
         onKeyDownCapture={onKeyDownCapture}
-        className={classes(
-          uiCss.dialog,
-          extraCss.dialog,
-          !headless && tone === "warning" ? uiCss.warning : undefined,
-          className,
-        )}
+        className={(state) => classes(modalCardRecipe({ open: state.open }), className)}
       >
         {headless ? (
           children
         ) : (
           <>
-            <div className={classes(uiCss.content, contentClassName)}>
-              <div className={uiCss.header}>
-                <DialogTitle className={classes(uiCss.title)}>
+            <div className={classes(modalContentStyle, contentClassName)}>
+              <div className={modalHeaderStyle}>
+                <DialogTitle className={modalTitleRecipe({ tone })}>
                   {tone === "warning" && (
-                    <IconWarningOutlineRegular size={18} className={uiCss.warningIcon} />
+                    <IconWarningOutlineRegular size={18} className={modalWarningIconStyle} />
                   )}
                   {title}
                 </DialogTitle>
-                <DialogClose className={classes(uiCss.close)} aria-label={closeLabel}>
+                <DialogClose className={modalCloseStyle} aria-label={closeLabel}>
                   <IconCloseOutlineRegular size={14} />
                 </DialogClose>
               </div>
               {description !== undefined && description !== "" && (
-                <DialogDescription className={classes(uiCss.description)}>
+                <DialogDescription className={modalDescriptionStyle}>
                   {description}
                 </DialogDescription>
               )}
-              {children !== undefined && <div className={uiCss.body}>{children}</div>}
+              {children !== undefined && (
+                <div className={modalBodyRecipe({ tone })}>{children}</div>
+              )}
             </div>
-            {footer !== undefined && <div className={uiCss.footer}>{footer}</div>}
+            {footer !== undefined && <div className={modalFooterStyle}>{footer}</div>}
           </>
         )}
       </DialogContent>

@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Rating as UiRating } from "@ui-sdk/react/rating";
 import { classes } from "../classes.ts";
-import css from "./Rating.module.css";
+import { ratingStyle } from "./Rating.css.ts";
 
 export interface RatingProps {
   /** 当前分数（0 表示没评）；控件完全受控。 */
@@ -52,7 +52,7 @@ export function Rating({
       readOnly={readOnly}
       aria-label={label}
       data-role="rating"
-      className={classes(css.root, className)}
+      className={classes(ratingStyle, className)}
     />
   );
 }

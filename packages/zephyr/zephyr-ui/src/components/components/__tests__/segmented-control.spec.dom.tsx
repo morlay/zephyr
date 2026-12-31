@@ -1,8 +1,12 @@
 // 渲染层 + 行为：分段控件的 `data-role`、无障碍名、选中态、点击与方向键。
 
 import { fireEvent, render, screen } from "@testing-library/react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/SegmentedControl.module.css";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import {
+  segmentControlStyle,
+  segmentIndicatorStyle,
+  segmentItemRecipe,
+} from "../SegmentedControl.css.ts";
 import { SegmentedControl } from "../SegmentedControl.tsx";
 
 const OPTIONS = [
@@ -12,23 +16,22 @@ const OPTIONS = [
 ] as const;
 
 describe("分段控件渲染层", () => {
-  test("画 role=radiogroup：名字走 label，选中段 aria-checked；带 data-role 与上游类", () => {
+  test("画 role=radiogroup：名字走 label，选中段 aria-checked；带 data-role 与 recipe 的类", () => {
     const { container } = render(
       <SegmentedControl label="bash" value="unset" options={OPTIONS} onChange={() => {}} />,
     );
     const group = screen.getByRole("radiogroup", { name: "bash" });
     expect(group.getAttribute("data-role")).toBe("segmented-control");
-    expect(group.className).toContain(uiCss.control);
+    expect(group.className).toContain(segmentControlStyle);
     const selected = screen.getByRole("radio", { name: "默认" });
     expect(selected.getAttribute("aria-checked")).toBe("true");
-    expect(selected.className).toContain(uiCss.tab);
+    expect(selected.className).toContain(segmentItemRecipe.classNames.base);
     expect(screen.getByRole("radio", { name: "允许" }).getAttribute("aria-checked")).toBe("false");
-    // 上游的指示器按段数与选中下标定位：这两个变量落在 root 上。
-    expect(group.style.getPropertyValue("--dsh-segment-count")).toBe("3");
-    expect(group.style.getPropertyValue("--dsh-segment-index")).toBe("0");
+    // 指示器的位置由 ui-sdk 量完写进元素（`--segmented-control-indicator-*`），root 上不再有段数 / 下标的算式变量。
+    expect(group.style.getPropertyValue("--dsh-segment-count")).toBe("");
     expect(
       container.querySelector(`[data-slot='segmented-control-indicator']`)?.className,
-    ).toContain(uiCss.indicator);
+    ).toContain(segmentIndicatorStyle);
   });
 
   test("点击另一段请求那个值；点已选中的段不回调", () => {

@@ -411,6 +411,9 @@ importers:
       '@morlay/zephyr-ui':
         specifier: workspace:^
         version: link:../../packages/zephyr/zephyr-ui
+      '@vanilla-extract/css':
+        specifier: 'catalog:'
+        version: 1.21.3
     devDependencies:
       '@morlay/zephyr-cli':
         specifier: workspace:^

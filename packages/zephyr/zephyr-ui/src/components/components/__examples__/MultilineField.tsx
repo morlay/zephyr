@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { MultilineField } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 function MultilineDemo(): ReactNode {
   const [notes, setNotes] = useState("");
@@ -21,7 +21,7 @@ function MultilineDemo(): ReactNode {
           }}
           placeholder="写点什么…"
           aria-label="备注"
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
       </GalleryCell>
       <GalleryCell state="disabled">
@@ -29,7 +29,7 @@ function MultilineDemo(): ReactNode {
           value="不可编辑"
           disabled
           aria-label="禁用多行文本"
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
       </GalleryCell>
     </GalleryDemo>

@@ -1,0 +1,49 @@
+// 单行输入框：视觉重写自上游 `ui-primitives` 的 `Input.module.css`（外壳 / 前置图标 / 原生 input 三件）。
+// 三个 `style()` 常量（不是 recipe）：槽名是本包自己的（wrap / icon / input），没有 ui-sdk part state；
+// 焦点在 `:focus-within`（外壳描边换主色）、placeholder 与粗指针字号走选择器与 `@media`。
+// `data-slot` 属性照 ui-sdk 落（`Field.css.ts` 的 `:has([data-slot="input-group"])` 靠它）。
+import { style } from "@vanilla-extract/css";
+import { vars } from "../../theme/tokens.ts";
+
+/** 输入框外壳（32px 高、8px 横内距、0.5px 强描边、radius-md、控件底底；聚焦时描边换主色）。 */
+export const inputWrapStyle = style({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: vars.space["2"],
+  height: "32px",
+  paddingInline: vars.space["2"],
+  border: `0.5px solid ${vars.color.semantic.border.strong}`,
+  borderRadius: vars.radius.md,
+  background: vars.color.semantic.background.surface,
+  selectors: {
+    "&:focus-within": { borderColor: vars.color.semantic.border.accent },
+  },
+});
+
+/** 前置图标（16px 方盒，三级字色）。 */
+export const inputIconStyle = style({
+  display: "inline-flex",
+  width: "16px",
+  height: "16px",
+  alignItems: "center",
+  justifyContent: "center",
+  color: vars.color.semantic.content.tertiary,
+});
+
+/** 原生 input（无边框、透明底、14/24 主字色；粗指针设备升到 16px）。 */
+export const inputStyle = style({
+  flex: "1",
+  minWidth: "0",
+  border: "none",
+  outline: "none",
+  background: "transparent",
+  fontSize: vars.typography.fontSize.lg,
+  lineHeight: vars.typography.lineHeight.xl,
+  color: vars.color.semantic.content.primary,
+  selectors: {
+    "&::placeholder": { color: vars.color.semantic.content.tertiary },
+  },
+  "@media": {
+    "(pointer: coarse)": { fontSize: vars.typography.fontSize.xl },
+  },
+});

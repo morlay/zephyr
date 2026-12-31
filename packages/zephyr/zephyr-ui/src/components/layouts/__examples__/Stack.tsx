@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button, Stack, Text } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 /**
  * Stack 的示例（命名导出 `example`，gallery 的详情页渲染它）。
@@ -18,7 +18,7 @@ export const example = (): ReactNode => {
       states={["gap=8 / boxed / pad=card", "gap=4 / align=start"]}
     >
       <GalleryCell state="gap=8 / boxed / pad=card">
-        <Stack gap={8} boxed pad="card" className={css.block}>
+        <Stack gap={8} boxed pad="card" className={blockStyle}>
           <Text size="sm">第一项</Text>
           <Text size="sm">第二项</Text>
         </Stack>

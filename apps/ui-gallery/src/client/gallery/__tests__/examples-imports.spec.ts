@@ -26,7 +26,8 @@ describe("`__examples__` 的口径", () => {
     const offenders: string[] = [];
     for (const dir of EXAMPLES_DIRS) {
       for (const file of await readdir(dir)) {
-        if (!file.endsWith(".tsx")) continue;
+        // 示例的样式表也在口径里（`shared.css.ts` 的两个镜像不许互相相对 import）。
+        if (!file.endsWith(".tsx") && !file.endsWith(".css.ts")) continue;
         const text = await readFile(`${dir}/${file}`, "utf8");
         if (/from\s+"\.\.\//u.test(text)) offenders.push(`${dir}/${file}`);
       }
@@ -41,8 +42,9 @@ describe("`__examples__` 的口径", () => {
     expect(await readFile(`${layoutsDir}/shared.tsx`, "utf8")).toBe(
       await readFile(`${componentsDir}/shared.tsx`, "utf8"),
     );
-    expect(await readFile(`${layoutsDir}/shared.module.css`, "utf8")).toBe(
-      await readFile(`${componentsDir}/shared.module.css`, "utf8"),
+    // 批 5：共享样式表迁成 `shared.css.ts`（两个 examples 目录同内容）。
+    expect(await readFile(`${layoutsDir}/shared.css.ts`, "utf8")).toBe(
+      await readFile(`${componentsDir}/shared.css.ts`, "utf8"),
     );
   });
 

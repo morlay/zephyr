@@ -2,13 +2,19 @@
 // 选中、点击、方向键与 roving tabindex 由 `@ui-sdk/react/radio` 绑定（组是 `role=radiogroup`，项是
 // `role=radio`，各带一个隐藏的原生 radio 参与表单）；本文件只定义样式与对外 props（`label` 必填，
 // 控件不会以没有无障碍名的样子出现）。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：选项行照同包 `ChoiceGroup.module.css`（40px 起高、
-// 8 12 8 8 内距、radius-md、hover 底、选中描边 l2），行首把序号方块换成本包的单选圆点。
+// 视觉在 `RadioGroup.css.ts`：行与圆点两个 recipe 吃 ui-sdk `radio` 的 part state（`checked` / `disabled`）。
 
 import type { ReactNode } from "react";
 import { Radio, RadioGroup as UiRadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
 import { classes } from "../classes.ts";
-import css from "./RadioGroup.module.css";
+import {
+  radioGroupCopyStyle,
+  radioGroupDescriptionStyle,
+  radioGroupLabelStyle,
+  radioGroupStyle,
+  radioIndicatorRecipe,
+  radioRecipe,
+} from "./RadioGroup.css.ts";
 
 /** `RadioGroup` 的一个选项。 */
 export interface RadioGroupOption {
@@ -59,7 +65,7 @@ export function RadioGroup({
       disabled={disabled}
       aria-label={label}
       data-role="radio-group"
-      className={classes(css.group, className)}
+      className={classes(radioGroupStyle, className)}
     >
       {options.map((option) => (
         <Radio
@@ -68,13 +74,17 @@ export function RadioGroup({
           disabled={option.disabled === true}
           data-role="radio"
           data-value={option.value}
-          className={classes(css.choice)}
+          className={(state) => radioRecipe({ checked: state.checked, disabled: state.disabled })}
         >
-          <RadioIndicator keepMounted className={classes(css.indicator)} aria-hidden="true" />
-          <span className={css.copy}>
-            <span className={css.label}>{option.label}</span>
+          <RadioIndicator
+            keepMounted
+            className={(state) => radioIndicatorRecipe({ checked: state.checked })}
+            aria-hidden="true"
+          />
+          <span className={radioGroupCopyStyle}>
+            <span className={radioGroupLabelStyle}>{option.label}</span>
             {option.description === undefined || option.description.trim() === "" ? null : (
-              <span className={css.description}>{option.description}</span>
+              <span className={radioGroupDescriptionStyle}>{option.description}</span>
             )}
           </span>
         </Radio>

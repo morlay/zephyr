@@ -1,13 +1,12 @@
 // 开关：两态切换。`label` 必填、没有缺省——渲染点不能把控件画成没有无障碍名的样子。
 // 状态、点击与键盘都由 `@ui-sdk/react/switch` 绑定（受控：`checked` 由调用方持有）；
-// 视觉直接吃上游 `ui-primitives` 的 `Switch.module.css`（没有差异表：不加载 `@ui-sdk/core/web.css` 后，
-// 原先那条「复位 ui-sdk 默认层给滑块加的 `margin-inline-start: auto`」是空转，已删）。
-// 上游的 `:disabled` / `[aria-checked]` 都直接命中（ui-sdk 两个属性都落）。映射见 `style-map.ts`。
+// 视觉是 `Switch.css.ts` 的两个 recipe（轨道 / 滑块）—— 重写自上游 `ui-primitives` 的 `Switch.module.css`
+// （不再 import 上游表）；`checked` / `disabled` 直接吃 ui-sdk 的 part state。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Switch.module.css";
 import { Switch as UiSwitch, SwitchThumb } from "@ui-sdk/react/switch";
 import { classes } from "../classes.ts";
+import { switchRecipe, switchThumbRecipe } from "./Switch.css.ts";
 
 export interface SwitchProps {
   /** 当前状态；控件完全受控。 */
@@ -55,9 +54,11 @@ export function Switch({
       title={title}
       disabled={disabled}
       autoFocus={autoFocus}
-      className={classes(uiCss.switch, className)}
+      className={(state) =>
+        classes(switchRecipe({ checked: state.checked, disabled: state.disabled }), className)
+      }
     >
-      <SwitchThumb className={classes(uiCss.thumb)} />
+      <SwitchThumb className={(state) => switchThumbRecipe({ checked: state.checked })} />
     </UiSwitch>
   );
 }

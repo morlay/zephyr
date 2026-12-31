@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import css from "../Tabs.module.css";
+import { tabsRecipe, tabsTabLabelStyle } from "../Tabs.css.ts";
 import { Tabs, TabsPanel } from "../Tabs.tsx";
 
 const TABS = [
@@ -16,7 +16,7 @@ describe("视图 tab 行渲染层", () => {
     render(<Tabs label="视图" value="chat" tabs={TABS} onChange={() => {}} />);
     const list = screen.getByRole("tablist", { name: "视图" });
     expect(list.getAttribute("data-role")).toBe("tablist");
-    expect(list.className).toContain(css.list);
+    expect(list.className).toContain(tabsRecipe().list);
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.getAttribute("data-role"))).toEqual(["tab", "tab", "tab"]);
     expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual([
@@ -33,8 +33,10 @@ describe("视图 tab 行渲染层", () => {
     expect(denied.disabled).toBe(false);
     const root = list.closest("[data-role='tabs']");
     expect(root).toBeTruthy();
-    expect(tabs[0]?.className).toContain(css.tab);
-    expect(tabs[0]?.querySelector("span")?.className).toContain(css.tabLabel);
+    // 选中格挂 `selected: true` 变体的 tab 类（ui-sdk tabs 的 part state），未选中格只有 base。
+    expect(tabs[0]?.className).toContain(tabsRecipe({ selected: true }).tab);
+    expect(tabs[1]?.className).not.toContain(tabsRecipe({ selected: true }).tab);
+    expect(tabs[0]?.querySelector("span")?.className).toContain(tabsTabLabelStyle);
   });
 
   test("点另一格请求那一格；点已选中的格与禁用的格不回调", () => {

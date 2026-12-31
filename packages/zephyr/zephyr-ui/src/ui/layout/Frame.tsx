@@ -35,7 +35,18 @@ import {
 } from "./columns.ts";
 import { DocumentTitle } from "./DocumentTitle.tsx";
 import type { LayoutStoreHandle } from "./stores.ts";
-import css from "./Frame.module.css";
+import {
+  bottomRowStyle,
+  centerColStyle,
+  drawerMaskStyle,
+  frameStyle,
+  handleStyle,
+  leadingSeatStyle,
+  mainPanelStyle,
+  overlayLayerStyle,
+  rightbarColStyle,
+  sidebarColStyle,
+} from "./Frame.css.ts";
 
 /** root 注册给壳的注入面：折叠姿态与左栏是否有占用者。 */
 export interface LayoutFrameInjected {
@@ -73,7 +84,7 @@ function inertProps(inert: boolean): object {
  */
 function CenterColumn(props: { children?: ReactNode; inert: boolean }): ReactNode {
   return (
-    <div className={css.centerCol} {...inertProps(props.inert)}>
+    <div className={centerColStyle} {...inertProps(props.inert)}>
       {props.children}
     </div>
   );
@@ -90,7 +101,7 @@ function MainPanel({
 }: Pick<PropsRuntime<"root">, "usePanelInfo"> & PropsRenderSlots<"main">): ReactNode {
   const panelId = usePanelInfo((info) => info.activePanelId);
   return (
-    <div className={css.mainPanel} data-global-panel={panelId !== null || undefined}>
+    <div className={mainPanelStyle} data-global-panel={panelId !== null || undefined}>
       {renderSlot("main", {}, { entryKey: panelId ?? "conversation" })}
     </div>
   );
@@ -104,7 +115,7 @@ function MainPanel({
  */
 function RightbarColumn(props: { children?: ReactNode; inert: boolean }): ReactNode {
   return (
-    <div className={css.rightbarCol} data-rightbar-col {...inertProps(props.inert)}>
+    <div className={rightbarColStyle} data-rightbar-col {...inertProps(props.inert)}>
       {props.children}
     </div>
   );
@@ -194,7 +205,7 @@ function DragHandle(props: DragHandleProps): ReactNode {
 
   return (
     <div
-      className={css.handle}
+      className={handleStyle}
       style={{ left: props.left }}
       data-side={props.side}
       data-dragging={dragging || undefined}
@@ -308,10 +319,10 @@ export function LayoutFrame({
   // 整个手势里它冻住，位移才不会叠加。
   const sidebarBase = useRef(0);
   const rightbarBase = useRef(0);
-  // 整个手势期间轨道的过渡都停：缓动的轨道会让列的边脱离指针（Frame.module.css）。
+  // 整个手势期间轨道的过渡都停：缓动的轨道会让列的边脱离指针（Frame.css.ts）。
   const [dragging, setDragging] = useState(false);
   // 轨道缓动只给离散的开合与折叠变化：`data-animating` 在左栏呈现或右栏轨道翻转时挂上，过渡结束
-  // （或 600ms 兜底）时摘下。稳态的帧宽变化不缓动（Frame.module.css），跟着帧宽一起来的切换也不缓动
+  // （或 600ms 兜底）时摘下。稳态的帧宽变化不缓动（Frame.css.ts），跟着帧宽一起来的切换也不缓动
   // ——那是响应式自动收起在窗口缩放中间触发，缓动会追着活的窗口边跑。重复切换会重开结算窗口。
   const [animating, setAnimating] = useState(0);
   const trackToggle = `${sidebarCollapsed}:${layoutInfo.rightbarTrack}:${centeredSidebar}`;
@@ -407,7 +418,7 @@ export function LayoutFrame({
   return (
     <div
       ref={frameRef}
-      className={css.frame}
+      className={frameStyle}
       style={{
         ...(windowsTitlebar ? { "--dsh-windows-sidebar-width": `${cols.sidebar}px` } : {}),
         gridTemplateColumns: `${cols.sidebar}px minmax(${
@@ -430,7 +441,7 @@ export function LayoutFrame({
       />
       {drawer && (
         <div
-          className={css.drawerMask}
+          className={drawerMaskStyle}
           data-sidebar-mask
           aria-hidden="true"
           onClick={
@@ -443,7 +454,7 @@ export function LayoutFrame({
         />
       )}
       <div
-        className={css.sidebarCol}
+        className={sidebarColStyle}
         style={drawer ? { width: sidebarWidth } : undefined}
         {...inertProps(drawer && sidebarCollapsed)}
       >
@@ -459,14 +470,14 @@ export function LayoutFrame({
           })}
         </RightbarColumn>
       </>
-      <div className={css.bottomRow} data-shell-bottom {...inertProps(drawerOpen)}>
+      <div className={bottomRowStyle} data-shell-bottom {...inertProps(drawerOpen)}>
         {renderSlot("shell.bottom", {})}
       </div>
-      <div className={css.overlayLayer} data-shell-overlay>
+      <div className={overlayLayerStyle} data-shell-overlay>
         {overlays}
       </div>
       {leadingMounted && (
-        <div className={css.leadingSeat} data-shell-leading {...inertProps(drawerOpen)}>
+        <div className={leadingSeatStyle} data-shell-leading {...inertProps(drawerOpen)}>
           {leading}
         </div>
       )}

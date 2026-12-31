@@ -4,11 +4,12 @@
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { vars } from "../theme.css.ts";
 
-/** 注入到 head 的主题样式文本（`theme.css.ts` 那一份：含 our 变量声明的 style）。 */
+/** 注入到 head 的主题样式文本（`theme.css.ts` 那一份：按 style 标签的 `data-plugin-css` 身份选，不靠文本猜）。 */
 function themeCssOf(): string {
   const injected = [...document.head.querySelectorAll("style[data-plugin-css]")]
-    .map((tag) => tag.textContent ?? "")
-    .filter((text) => text.includes("--zui-color-semantic-background-base"));
+    // tag 身份 = 包名 / 源内相对路径（组件样式表也引用 `--zui-*` 变量，按文本筛会误收别的表）。
+    .filter((tag) => (tag.getAttribute("data-plugin-css") ?? "").endsWith("theme/theme.css.ts"))
+    .map((tag) => tag.textContent ?? "");
   expect(injected.length, "主题样式没注入 head").toBeGreaterThan(0);
   return injected.join("\n");
 }

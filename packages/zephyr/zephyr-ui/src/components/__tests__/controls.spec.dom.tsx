@@ -5,13 +5,13 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { createRef } from "react";
-import iconCss from "../components/IconButton.module.css";
-import { buttonExtraRecipe } from "../components/Button.extra.css.ts";
+import { buttonRecipe } from "../components/Button.css.ts";
 import { Button } from "../components/Button.tsx";
+import { iconButtonRecipe } from "../components/IconButton.css.ts";
 import { IconButton } from "../components/IconButton.tsx";
 import { ListRowButton } from "../components/ListRowButton.tsx";
+import { seatButtonRecipe } from "../components/SeatButton.css.ts";
 import { SeatButton } from "../components/SeatButton.tsx";
-import seatCss from "../components/SeatButton.module.css";
 import { MultilineField } from "../components/MultilineField.tsx";
 import { Tabs } from "../components/Tabs.tsx";
 
@@ -27,8 +27,8 @@ describe("图标按钮", () => {
     expect(button.textContent).toBe("");
     expect(within(button).getByTestId("glyph")).toBeTruthy();
     expect(button.getAttribute("type")).toBe("button");
-    // 外观（跟上游 `.action` 的那套几何与色阶）归 `IconButton.module.css`：这里只认它带上了那个类。
-    expect(button.className).toContain(iconCss.iconButton);
+    // 外观（跟上游 `.action` 的那套几何与色阶）归 `IconButton.css.ts` 的 recipe：这里只认它带上了那个类。
+    expect(button.className).toContain(iconButtonRecipe.classNames.base);
   });
 
   // 转出 ref 是它的契约：动作行把两个按钮包在 `Tooltip` 里，而 `Tooltip` 靠挂 ref 找锚点 —— 函数组件
@@ -45,7 +45,7 @@ describe("图标按钮", () => {
   });
 
   // 禁用有两种落点（`@ui-sdk/core` 的 `buttonElementAttrs`）：普通 `disabled` 落原生属性；
-  // `focusableWhenDisabled` 只落 `aria-disabled`。IconButton.module.css 的禁用视觉两条都挂（与同包 Button 同口径）。
+  // `focusableWhenDisabled` 只落 `aria-disabled`。IconButton 的禁用视觉吃 ui-sdk 的 `disabled` state 变体（与同包 Button 同口径）。
   test("禁用两种落点：普通 disabled 是原生属性，focusableWhenDisabled 只落 aria-disabled", () => {
     const { rerender } = render(
       <IconButton disabled label="删除">
@@ -55,7 +55,8 @@ describe("图标按钮", () => {
     const plain = screen.getByRole<HTMLButtonElement>("button", { name: "删除" });
     expect(plain.disabled).toBe(true);
     expect(plain.getAttribute("aria-disabled")).toBeNull();
-    expect(plain.className).toContain(iconCss.iconButton);
+    expect(plain.className).toContain(iconButtonRecipe.classNames.base);
+    expect(plain.className).toContain(iconButtonRecipe.classNames.variants.disabled.true ?? "");
 
     rerender(
       <IconButton disabled focusableWhenDisabled label="删除">
@@ -65,7 +66,8 @@ describe("图标按钮", () => {
     const held = screen.getByRole<HTMLButtonElement>("button", { name: "删除" });
     expect(held.disabled).toBe(false);
     expect(held.getAttribute("aria-disabled")).toBe("true");
-    expect(held.className).toContain(iconCss.iconButton);
+    expect(held.className).toContain(iconButtonRecipe.classNames.base);
+    expect(held.className).toContain(iconButtonRecipe.classNames.variants.disabled.true ?? "");
   });
 });
 
@@ -76,14 +78,17 @@ describe("座位按钮", () => {
     expect(plain.disabled).toBe(true);
     expect(plain.getAttribute("aria-disabled")).toBeNull();
     expect(plain.getAttribute("data-disabled")).toBe("");
-    expect(plain.className).toContain(seatCss.seat);
+    // 禁用视觉归 `SeatButton.css.ts` 的 recipe：两种禁用落点都吃同一个 `disabled: true` 变体。
+    expect(plain.className).toContain(seatButtonRecipe.classNames.base);
+    expect(plain.className).toContain(seatButtonRecipe.classNames.variants.disabled.true ?? "");
 
     rerender(<SeatButton icon={<span />} label="编码模式" disabled focusableWhenDisabled />);
     const held = screen.getByRole<HTMLButtonElement>("button", { name: "编码模式" });
     expect(held.disabled).toBe(false);
     expect(held.getAttribute("aria-disabled")).toBe("true");
     expect(held.getAttribute("data-disabled")).toBe("");
-    expect(held.className).toContain(seatCss.seat);
+    expect(held.className).toContain(seatButtonRecipe.classNames.base);
+    expect(held.className).toContain(seatButtonRecipe.classNames.variants.disabled.true ?? "");
   });
 });
 
@@ -125,6 +130,6 @@ describe("按钮", () => {
 
     const button = screen.getByRole("button", { name: "添加" });
     expect(button.textContent).toBe("添加");
-    expect(button.className).toContain(buttonExtraRecipe.classNames.base);
+    expect(button.className).toContain(buttonRecipe.classNames.base);
   });
 });

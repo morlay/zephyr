@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { Resizable, Text, type ResizablePanelData } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 const PANELS: readonly ResizablePanelData[] = [
   {
@@ -35,17 +35,17 @@ function ResizableDemo(): ReactNode {
       states={["horizontal", "vertical", "disabled"]}
     >
       <GalleryCell state="horizontal">
-        <div className={css.block}>
+        <div className={blockStyle}>
           <Resizable panels={PANELS} orientation="horizontal" />
         </div>
       </GalleryCell>
       <GalleryCell state="vertical">
-        <div className={css.block}>
+        <div className={blockStyle}>
           <Resizable panels={PANELS} orientation="vertical" />
         </div>
       </GalleryCell>
       <GalleryCell state="disabled">
-        <div className={css.block}>
+        <div className={blockStyle}>
           <Resizable panels={PANELS} disabled />
         </div>
       </GalleryCell>

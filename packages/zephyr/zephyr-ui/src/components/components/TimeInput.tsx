@@ -12,7 +12,7 @@ import {
   type TimeInputGranularity,
 } from "@ui-sdk/react/time-input";
 import { classes } from "../classes.ts";
-import css from "./TimeInput.module.css";
+import { timeInputLiteralStyle, timeInputSegmentStyle, timeInputStyle } from "./TimeInput.css.ts";
 
 export interface TimeInputProps {
   /** 当前时间（`"14:30"` 或 `"14:30:15"`），`null` 表示空。控件完全受控。 */
@@ -72,14 +72,14 @@ export function TimeInput({
       readOnly={readOnly}
       aria-label={label}
       data-role="time-input"
-      className={classes(css.root, className)}
+      className={classes(timeInputStyle, className)}
     >
       {(state) =>
         state.segments.map((segment) => (
           <TimeInputSegment
             key={segment.key}
             segment={segment}
-            className={segment.editable ? classes(css.segment) : classes(css.literal)}
+            className={segment.editable ? timeInputSegmentStyle : timeInputLiteralStyle}
             {...(segment.editable ? { "data-role": "time-input-segment" } : {})}
           />
         ))

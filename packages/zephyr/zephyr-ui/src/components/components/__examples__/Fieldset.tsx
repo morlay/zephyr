@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ChoiceGroup, Fieldset, Input } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 const MULTI_OPTIONS = [
   { value: "x", label: "勾选 X" },
@@ -20,12 +20,12 @@ function FieldsetDemo(): ReactNode {
       states={["带 legend", "无 legend"]}
     >
       <GalleryCell state="带 legend + 选项组">
-        <Fieldset legend="选择一个模式" className={css.block}>
+        <Fieldset legend="选择一个模式" className={blockStyle}>
           <ChoiceGroup options={MULTI_OPTIONS} value={multi} onChange={setMulti} multiple />
         </Fieldset>
       </GalleryCell>
       <GalleryCell state="无 legend + 输入框">
-        <Fieldset className={css.block}>
+        <Fieldset className={blockStyle}>
           <Input
             value={value}
             onChange={(event) => {

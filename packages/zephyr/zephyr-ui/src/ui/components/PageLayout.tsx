@@ -9,7 +9,20 @@
 // 状态态（`status` 给了）：整屏居中、不画页头与正文。
 
 import type { HTMLAttributes, ReactNode, Ref } from "react";
-import css from "./PageLayout.module.css";
+import {
+  actionsStyle,
+  barInnerStyle,
+  barStyle,
+  contentStyle,
+  descriptionStyle,
+  navStyle,
+  pageStyle,
+  paneStyle,
+  scrollStyle,
+  statusStyle,
+  titleStyle,
+  workspaceStyle,
+} from "./PageLayout.css.ts";
 
 /** 独立页面容器的 props。 */
 export interface PageLayoutProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "children"> {
@@ -54,29 +67,29 @@ export function PageLayout({
   ...rest
 }: PageLayoutProps): ReactNode {
   const rootRole = dataRole ?? "page";
-  // CSS Modules 的查表可能给 undefined：空类名不上 DOM。
-  const rootClass = [css.page, className]
+  // 空类名不上 DOM（调用方可能传 `""`）。
+  const rootClass = [pageStyle, className]
     .filter((name): name is string => typeof name === "string" && name !== "")
     .join(" ");
   if (present(status)) {
     return (
       <section {...rest} data-role={rootRole} data-layout="page" className={rootClass}>
-        <div className={css.status} data-role="page-status">
+        <div className={statusStyle} data-role="page-status">
           {status}
         </div>
       </section>
     );
   }
   const bar = (
-    <header className={css.bar} data-role="page-heading" data-window-drag>
-      <div className={css.barInner}>
+    <header className={barStyle} data-role="page-heading" data-window-drag>
+      <div className={barInnerStyle}>
         {present(title) ? (
-          <h1 ref={titleRef} tabIndex={-1} className={css.title} data-role="page-title">
+          <h1 ref={titleRef} tabIndex={-1} className={titleStyle} data-role="page-title">
             {title}
           </h1>
         ) : null}
         {present(actions) ? (
-          <div className={css.actions} data-role="page-actions">
+          <div className={actionsStyle} data-role="page-actions">
             {actions}
           </div>
         ) : null}
@@ -84,9 +97,9 @@ export function PageLayout({
     </header>
   );
   const content = (
-    <div className={css.content} data-role="page-content">
+    <div className={contentStyle} data-role="page-content">
       {present(description) ? (
-        <p className={css.description} data-role="page-description">
+        <p className={descriptionStyle} data-role="page-description">
           {description}
         </p>
       ) : null}
@@ -97,12 +110,12 @@ export function PageLayout({
     return (
       <section {...rest} data-role={rootRole} data-layout="workspace" className={rootClass}>
         {bar}
-        <div className={css.workspace}>
-          <div className={css.nav} data-role="page-nav">
+        <div className={workspaceStyle}>
+          <div className={navStyle} data-role="page-nav">
             {nav}
           </div>
-          <div className={css.pane}>
-            <div className={css.scroll} data-role="page-scroll" data-scroll="page">
+          <div className={paneStyle}>
+            <div className={scrollStyle} data-role="page-scroll" data-scroll="page">
               {content}
             </div>
           </div>
@@ -113,7 +126,7 @@ export function PageLayout({
   return (
     <section {...rest} data-role={rootRole} data-layout="page" className={rootClass}>
       {bar}
-      <div className={css.scroll} data-role="page-scroll" data-scroll="page">
+      <div className={scrollStyle} data-role="page-scroll" data-scroll="page">
         {content}
       </div>
     </section>

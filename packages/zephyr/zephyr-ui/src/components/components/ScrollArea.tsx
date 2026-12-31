@@ -14,7 +14,7 @@ import {
   ScrollAreaViewport,
 } from "@ui-sdk/react/scroll-area";
 import { classes } from "../classes.ts";
-import css from "./ScrollArea.module.css";
+import { scrollAreaRecipe } from "./ScrollArea.css.ts";
 
 /** 滚动条什么时候露面。 */
 export type ScrollAreaType = "auto" | "always" | "scroll" | "hover";
@@ -44,23 +44,38 @@ export function ScrollArea({
   maxHeight = 240,
   className,
 }: ScrollAreaProps): ReactNode {
+  const styles = scrollAreaRecipe();
   return (
     <UiScrollArea
       type={type}
       data-role="scroll-area"
-      className={classes(css.root, className)}
+      className={classes(styles.root, className)}
       style={{ maxHeight }}
     >
-      <ScrollAreaViewport aria-label={label} className={classes(css.viewport)}>
-        <ScrollAreaContent className={classes(css.content)}>{children}</ScrollAreaContent>
+      <ScrollAreaViewport aria-label={label} className={classes(styles.viewport)}>
+        <ScrollAreaContent className={classes(styles.content)}>{children}</ScrollAreaContent>
       </ScrollAreaViewport>
-      <ScrollAreaScrollbar orientation="vertical" className={classes(css.scrollbar)}>
-        <ScrollAreaThumb className={classes(css.thumb)} />
+      <ScrollAreaScrollbar
+        orientation="vertical"
+        className={(state) =>
+          classes(scrollAreaRecipe({ orientation: state.orientation }).scrollbar)
+        }
+      >
+        <ScrollAreaThumb
+          className={(state) => classes(scrollAreaRecipe({ dragging: state.dragging }).thumb)}
+        />
       </ScrollAreaScrollbar>
-      <ScrollAreaScrollbar orientation="horizontal" className={classes(css.scrollbar)}>
-        <ScrollAreaThumb className={classes(css.thumb)} />
+      <ScrollAreaScrollbar
+        orientation="horizontal"
+        className={(state) =>
+          classes(scrollAreaRecipe({ orientation: state.orientation }).scrollbar)
+        }
+      >
+        <ScrollAreaThumb
+          className={(state) => classes(scrollAreaRecipe({ dragging: state.dragging }).thumb)}
+        />
       </ScrollAreaScrollbar>
-      <ScrollAreaCorner className={classes(css.corner)} />
+      <ScrollAreaCorner className={classes(styles.corner)} />
     </UiScrollArea>
   );
 }

@@ -8,7 +8,7 @@ import type { PluginsKey } from "./plugins-locales.ts";
 import type { PluginsItemRender } from "./plugins-render.ts";
 import { selectionOf } from "./plugins-selection.ts";
 import { PluginsEmptyArtwork } from "./plugins-empty-artwork.tsx";
-import css from "./plugins-section.module.css";
+import { detailStyle, emptyStyle } from "./plugins-section.css.ts";
 
 /** 插件详情收到的 props。 */
 export interface PluginsDetailProps {
@@ -44,13 +44,13 @@ export function PluginsDetail({
   const activeGroup =
     selection.kind === "group" ? groups.find((group) => group.id === selection.groupId) : undefined;
   return (
-    <div className={css.detail} data-role="plugins-detail">
+    <div className={detailStyle} data-role="plugins-detail">
       {activeItem !== undefined ? (
         renderPluginsItem({ view: "page" }, { only: activeItem })
       ) : activeGroup !== undefined && selection.kind === "group" ? (
         activeGroup.renderDetail(selection.entryId)
       ) : (
-        <div className={css.empty} data-role="plugins-empty">
+        <div className={emptyStyle} data-role="plugins-empty">
           <PluginsEmptyArtwork />
           <h2>{t("detail.empty")}</h2>
           <p>{t("detail.hint")}</p>

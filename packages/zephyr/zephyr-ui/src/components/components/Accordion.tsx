@@ -15,7 +15,12 @@ import {
 } from "@ui-sdk/react/accordion";
 import { classes } from "../classes.ts";
 import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./Accordion.module.css";
+import {
+  accordionChevronOpenStyle,
+  accordionChevronStyle,
+  accordionRecipe,
+  accordionTitleStyle,
+} from "./Accordion.css.ts";
 
 /** `Accordion` 的一项。 */
 export interface AccordionItemData {
@@ -70,7 +75,7 @@ export function Accordion({
       collapsible={collapsible}
       disabled={disabled}
       data-role="accordion"
-      className={classes(css.root, className)}
+      className={classes(accordionRecipe().root, className)}
     >
       {items.map((item) => (
         <AccordionItem
@@ -79,15 +84,23 @@ export function Accordion({
           disabled={item.disabled === true}
           data-role="accordion-item"
           data-value={item.value}
-          className={classes(css.item)}
+          className={classes(accordionRecipe().item)}
         >
-          <AccordionHeader className={classes(css.header)}>
-            <AccordionTrigger data-role="accordion-trigger" className={classes(css.trigger)}>
-              <span className={classes(css.title)}>{item.title}</span>
-              <IconChevronDownOutlineRegular className={classes(css.chevron)} />
+          <AccordionHeader className={classes(accordionRecipe().header)}>
+            <AccordionTrigger
+              data-role="accordion-trigger"
+              className={(state) => classes(accordionRecipe(state).trigger)}
+            >
+              <span className={accordionTitleStyle}>{item.title}</span>
+              <IconChevronDownOutlineRegular
+                className={classes(
+                  accordionChevronStyle,
+                  value.includes(item.value) ? accordionChevronOpenStyle : undefined,
+                )}
+              />
             </AccordionTrigger>
           </AccordionHeader>
-          <AccordionPanel data-role="accordion-panel" className={classes(css.panel)}>
+          <AccordionPanel data-role="accordion-panel" className={classes(accordionRecipe().panel)}>
             {item.content}
           </AccordionPanel>
         </AccordionItem>

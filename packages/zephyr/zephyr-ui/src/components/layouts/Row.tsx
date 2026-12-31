@@ -2,7 +2,16 @@
 
 import { forwardRef, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./layout.module.css";
+import {
+  boxedStyle,
+  fixedStyle,
+  growStyle,
+  narrowStyle,
+  plainStyle,
+  pushStyle,
+  rowStyle,
+  wrapStyle,
+} from "./layout.css.ts";
 import {
   alignClass,
   gapClass,
@@ -65,20 +74,18 @@ export const Row = forwardRef<HTMLElement, RowProps>(function Row(
     <Element
       ref={ref}
       className={classes(
-        css.row,
-        gapClass(css, gap),
-        alignClass(css, align),
-        justifyClass(css, justify),
-        padClass(css, pad),
-        wrap ? css.wrap : undefined,
-        grow ? css.grow : undefined,
-        boxed ? css.boxed : undefined,
-        fixed ? css.fixed : undefined,
-        narrow ? css.narrow : undefined,
-        push ? css.push : undefined,
-        boxed ? css.boxed : undefined,
-        fixed ? css.fixed : undefined,
-        plain ? css.plain : undefined,
+        rowStyle,
+        gapClass(gap),
+        alignClass(align),
+        justifyClass(justify),
+        padClass(pad),
+        wrap ? wrapStyle : undefined,
+        grow ? growStyle : undefined,
+        boxed ? boxedStyle : undefined,
+        fixed ? fixedStyle : undefined,
+        narrow ? narrowStyle : undefined,
+        push ? pushStyle : undefined,
+        plain ? plainStyle : undefined,
         className,
       )}
       {...rest}

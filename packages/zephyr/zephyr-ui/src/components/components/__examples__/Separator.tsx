@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { Row, Separator, Text } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 function SeparatorDemo(): ReactNode {
   return (
@@ -14,7 +14,7 @@ function SeparatorDemo(): ReactNode {
       states={["horizontal", "vertical", "decorative"]}
     >
       <GalleryCell state="horizontal">
-        <div className={css.block}>
+        <div className={blockStyle}>
           <Text size="sm">上半块</Text>
           <Separator />
           <Text size="sm">下半块</Text>
@@ -28,7 +28,7 @@ function SeparatorDemo(): ReactNode {
         </Row>
       </GalleryCell>
       <GalleryCell state="decorative（读屏跳过）">
-        <div className={css.block}>
+        <div className={blockStyle}>
           <Separator decorative />
         </div>
       </GalleryCell>

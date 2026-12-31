@@ -1,6 +1,6 @@
 # 决定：本包样式走上游那套 CSS Modules
 
-状态：已采纳——本包的样式表住组件旁：上游同名件复用上游 `*.module.css` + 本包差异 `X.extra.css.ts` 的 recipe（`X.extra.module.css` 只写上游选择器到 ui-sdk 落点的差异），自写件是 `X.css.ts`（[ADR 自写样式走 vanilla-extract 的主题契约](./20261230-自写样式走vanilla-extract的主题契约.md)）；token 走自有 design system 的主题契约 `vars`（`--zui-*`），复用上游表的件仍读 `--dsw-*`（见[自有 design system](../designs/20261230-自有design-system.md)与 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./20261230-组件样式是recipes且与ui-sdk对应.md)）。
+状态：**superseded（历史决策记录）**——现行口径见 [ADR 自写样式走 vanilla-extract 的主题契约](./20261230-自写样式走vanilla-extract的主题契约.md) 与 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./20261230-组件样式是recipes且与ui-sdk对应.md)：本包样式全部是 `*.css.ts`，上游 20 张表（15 张 `ui-primitives` + 5 张业务包表）已全部重写进本包（`style-map.ts` 落点 `rewritten`）、自有 `*.module.css` 归零（`src/css-modules.d.ts` 已删）、`--dsw-*` 清零。
 背景：官方 `@deepseek-ai/dsh-client-ui-primitives` 每个组件一个 `.module.css`，token 直接写 `var(--dsw-*)`。两套样式机制在同一页面上并存的话，业务借用官方类名、本包注入自己的类，两边都要各自兜一遍优先级。
 另外两条现状让它可行。
 

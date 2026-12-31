@@ -1,12 +1,8 @@
 // 日期选择：一个文本框 + 一个日历年历的浮层（点日期或直接打字都行）。
 // 打字解析、开关浮层、月历翻页与选中都由 `@ui-sdk/react/date-picker` 绑定；`value`（`"2026-03-14"`）由调用方持有。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：文本框外壳照上游 `Input.module.css` 的 `.wrap`（32px 高、
-// 0.5px 描边、radius-md、layer-1 底），浮层材质复用上游 `MenuSurface.module.css` 的 `.surface` / `.material`
-// （与 Menu / Select 同一做法），网格与格子与同批 `Calendar.module.css` 同一档。定位归 ui-sdk
-// （popover + 内联坐标），本包只把 `.surface` 的 relative 复位成 fixed。
+// 视觉在 `DatePicker.css.ts`（slotsRecipe 的 `disabled` / `invalid` 变体吃 part state）+ `surface.css.ts` 的浮层材质。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   CalendarDay,
   CalendarGrid,
@@ -22,7 +18,17 @@ import {
 } from "@ui-sdk/react/date-picker";
 import { classes } from "../classes.ts";
 import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
-import css from "./DatePicker.module.css";
+import {
+  datePickerDayStyle,
+  datePickerFieldStyle,
+  datePickerGridStyle,
+  datePickerHeadStyle,
+  datePickerHeadingStyle,
+  datePickerRecipe,
+  datePickerStepStyle,
+  datePickerWeekdaysStyle,
+} from "./DatePicker.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 export interface DatePickerProps {
   /** 选中的日期（`"2026-03-14"`），`null` 表示空。控件完全受控。 */
@@ -69,6 +75,7 @@ export function DatePicker({
   disabled = false,
   className,
 }: DatePickerProps): ReactNode {
+  const root = classes(datePickerRecipe({ disabled }).root, className);
   return (
     <UiDatePicker
       mode="single"
@@ -81,52 +88,54 @@ export function DatePicker({
       {...(locale === undefined ? {} : { locale })}
       disabled={disabled}
       data-role="date-picker"
-      className={classes(css.root, className)}
+      className={root}
     >
-      <div className={classes(css.field)}>
+      <div className={datePickerFieldStyle}>
         <DatePickerInput
           aria-label={label}
           {...(placeholder === undefined ? {} : { placeholder })}
           data-role="date-picker-input"
-          className={classes(css.input)}
+          className={(state) =>
+            datePickerRecipe({ disabled: state.disabled, invalid: state.invalid }).input
+          }
         />
         <DatePickerTrigger
           aria-label={triggerLabel}
           data-role="date-picker-trigger"
-          className={classes(css.trigger)}
+          className={(state) => datePickerRecipe({ disabled: state.disabled }).trigger}
         />
       </div>
       <DatePickerContent
         data-role="date-picker-content"
-        className={classes(surfaceCss.surface, css.content)}
+        className={classes(surfaceRecipe(), datePickerRecipe().content)}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
-        <div className={classes(css.head)}>
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
+        <div className={datePickerHeadStyle}>
           <CalendarPrevious
             aria-label={previousLabel}
             data-role="calendar-previous"
-            className={classes(css.step)}
+            className={datePickerStepStyle}
           >
             <IconChevronLeftOutlineRegular />
           </CalendarPrevious>
-          <CalendarHeading className={classes(css.heading)} />
+          <CalendarHeading className={datePickerHeadingStyle} />
           <CalendarNext
             aria-label={nextLabel}
             data-role="calendar-next"
-            className={classes(css.step)}
+            className={datePickerStepStyle}
           >
             <IconChevronRightOutlineRegular />
           </CalendarNext>
         </div>
-        <CalendarGrid className={classes(css.grid)}>
-          <CalendarWeekdays className={classes(css.weekdays)} />
+        <CalendarGrid className={datePickerGridStyle}>
+          <CalendarWeekdays className={datePickerWeekdaysStyle} />
           <CalendarWeeks>
             {(cell) => (
               <CalendarDay
                 value={cell.date}
                 data-role="calendar-day"
                 data-date={cell.date}
-                className={classes(css.day)}
+                className={datePickerDayStyle}
               />
             )}
           </CalendarWeeks>

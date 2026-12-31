@@ -32,7 +32,7 @@ import type { PluginsExtraGroup } from "./plugins/plugins-groups.ts";
 import type { PluginsKey } from "./plugins/plugins-locales.ts";
 import { PluginsNav } from "./plugins/plugins-nav.tsx";
 import { PluginsItemRenderContext, type PluginsItemRender } from "./plugins/plugins-render.ts";
-import css from "./shell.module.css";
+import { contentStyle } from "./shell.css.ts";
 
 /** `settings.section.view` 工厂的渲染面（上游 `PropsRenderFactories` 那一格）。 */
 export type RenderFactorySlot = PropsRenderFactories["renderFactorySlot"];
@@ -145,7 +145,7 @@ export function SettingsShell({
     return (
       <PluginsItemRenderContext.Provider value={renderPluginsItem}>
         <PageLayout data-role="settings-page" title={t("title")} nav={nav}>
-          <div className={css.content} data-role="settings-content">
+          <div className={contentStyle} data-role="settings-content">
             <div data-role="settings-section-error" role="alert">
               {t("section.missing")}
             </div>
@@ -157,7 +157,7 @@ export function SettingsShell({
   return (
     <PluginsItemRenderContext.Provider value={renderPluginsItem}>
       <PageLayout data-role="settings-page" title={t("title")} nav={nav}>
-        <div className={css.content} data-role="settings-content">
+        <div className={contentStyle} data-role="settings-content">
           {isSection ? (
             renderFactorySlot(SETTINGS_SECTION_VIEW_KEY, {
               id: domain,

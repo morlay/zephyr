@@ -2,7 +2,7 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import css from "../ListRow.module.css";
+import { listRowStyle } from "../ListRow.css.ts";
 import { ListRow } from "../ListRow.tsx";
 
 /** 按选择器取一个元素（取不到就抛出：用例里的定位失败要大声）。 */
@@ -24,7 +24,7 @@ describe("列表行渲染层", () => {
     expect(row.getAttribute("data-unread")).toBe("false");
     expect(row.getAttribute("data-selected")).toBe("false");
     expect(row.getAttribute("data-expanded")).toBeNull();
-    expect(row.className).toContain(css.row);
+    expect(row.className).toContain(listRowStyle);
     expect(screen.queryByRole("button")).toBeNull();
     const head = row.querySelector("[data-role='list-row-head']");
     expect(head?.textContent).toBe("要发布吗？会话: s-13 分钟前");

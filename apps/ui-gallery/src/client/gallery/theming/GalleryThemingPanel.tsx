@@ -13,7 +13,22 @@ import type { ThemeClient } from "@morlay/zephyr-ui/contract";
 import { Button, Input, Stack, Text } from "@morlay/zephyr-ui";
 
 import { THEME_TOKENS } from "@morlay/zephyr-ui/theme";
-import css from "./theming.module.css";
+import {
+  blockStyle,
+  collapsedStyle,
+  errorStyle,
+  fieldStyle,
+  headStyle,
+  labelStyle,
+  pairStyle,
+  sidebarStyle,
+  statusStyle,
+  tokenDefaultStyle,
+  tokenListStyle,
+  tokenMetaStyle,
+  tokenNameStyle,
+  tokenRowStyle,
+} from "./theming.css.ts";
 
 /** 覆盖层的 identity（`overrideTokens(source, …)` 的 `source`：同 source 再调整体替换旧层）。 */
 export const GALLERY_OVERRIDE_SOURCE = "ui-gallery";
@@ -191,7 +206,7 @@ export function GalleryThemingPanel({
   if (!open) {
     return (
       <aside
-        className={`${css.sidebar} ${css.collapsed}`}
+        className={`${sidebarStyle} ${collapsedStyle}`}
         data-role="gallery-theming"
         data-open="false"
       >
@@ -209,8 +224,8 @@ export function GalleryThemingPanel({
   }
 
   return (
-    <aside className={css.sidebar} data-role="gallery-theming" data-open="true">
-      <div className={css.head}>
+    <aside className={sidebarStyle} data-role="gallery-theming" data-open="true">
+      <div className={headStyle}>
         <Text size="sm" weight="medium">
           主题工具（ThemeClient）
         </Text>
@@ -230,20 +245,20 @@ export function GalleryThemingPanel({
           当前偏好：{snapshot.preference} · 生效主题：{snapshot.active.id}（
           {snapshot.active.colorScheme}）· revision {String(snapshot.revision)}
         </Text>
-        <span className={css.status} data-role="gallery-theming-dom">
+        <span className={statusStyle} data-role="gallery-theming-dom">
           DOM 投影：{domSummary}
         </span>
       </Stack>
 
-      <div className={css.block}>
+      <div className={blockStyle}>
         <Text size="sm" weight="medium">
           字号（setFontSize）
         </Text>
         {FONT_ROLES.map((role) => {
           const spec = FONT_SIZE_SPECS[role];
           return (
-            <div key={role} className={css.field}>
-              <span className={css.label}>
+            <div key={role} className={fieldStyle}>
+              <span className={labelStyle}>
                 {role}：{spec.min}–{spec.max}px，默认 {spec.default}px（当前{" "}
                 {snapshot.fontSizes[role]}px）
               </span>
@@ -265,13 +280,13 @@ export function GalleryThemingPanel({
         })}
       </div>
 
-      <div className={css.block}>
+      <div className={blockStyle}>
         <Text size="sm" weight="medium">
           字体（setFontFamily，空串恢复内置栈）
         </Text>
         {FONT_ROLES.map((role) => (
-          <div key={role} className={css.field}>
-            <span className={css.label}>
+          <div key={role} className={fieldStyle}>
+            <span className={labelStyle}>
               {role}（当前：
               {snapshot.fontFamilies[role] === "" ? "内置栈" : snapshot.fontFamilies[role]}）
             </span>
@@ -289,8 +304,8 @@ export function GalleryThemingPanel({
         ))}
       </div>
 
-      <div className={css.block}>
-        <div className={css.head}>
+      <div className={blockStyle}>
+        <div className={headStyle}>
           <Text size="sm" weight="medium">
             token 覆盖层（overrideTokens("{GALLERY_OVERRIDE_SOURCE}")）
           </Text>
@@ -312,11 +327,11 @@ export function GalleryThemingPanel({
           }}
         />
         {error === null ? null : (
-          <span className={css.error} data-role="gallery-theming-error">
+          <span className={errorStyle} data-role="gallery-theming-error">
             {error}
           </span>
         )}
-        <div className={css.tokenList}>
+        <div className={tokenListStyle}>
           {filtered.map((token) => {
             const draft = drafts[token.name] ?? { light: "", dark: "" };
             const defaults = token.default;
@@ -324,29 +339,29 @@ export function GalleryThemingPanel({
             return (
               <div
                 key={token.name}
-                className={css.tokenRow}
+                className={tokenRowStyle}
                 data-role="gallery-token-row"
                 data-token={token.name}
               >
-                <div className={css.tokenMeta}>
-                  <span className={css.tokenName}>{token.name}</span>
+                <div className={tokenMetaStyle}>
+                  <span className={tokenNameStyle}>{token.name}</span>
                   <Text size="xs" tone="tertiary">
                     {token.path}（{token.group} · {token.type}，浅 / 深需成对）
                   </Text>
                   {defaults === undefined ? (
-                    <span className={css.tokenDefault}>无默认值</span>
+                    <span className={tokenDefaultStyle}>无默认值</span>
                   ) : (
-                    <span className={css.tokenDefault}>
+                    <span className={tokenDefaultStyle}>
                       默认 浅：{defaults.light} ｜ 深：{defaults.dark}
                     </span>
                   )}
                   {current === undefined ? null : (
-                    <span className={css.tokenDefault}>当前生效：{current}</span>
+                    <span className={tokenDefaultStyle}>当前生效：{current}</span>
                   )}
                 </div>
-                <div className={css.pair}>
-                  <div className={css.field}>
-                    <span className={css.label}>light</span>
+                <div className={pairStyle}>
+                  <div className={fieldStyle}>
+                    <span className={labelStyle}>light</span>
                     <Input
                       aria-label={`${token.name} light`}
                       placeholder={defaults?.light ?? "CSS 值"}
@@ -356,8 +371,8 @@ export function GalleryThemingPanel({
                       }}
                     />
                   </div>
-                  <div className={css.field}>
-                    <span className={css.label}>dark</span>
+                  <div className={fieldStyle}>
+                    <span className={labelStyle}>dark</span>
                     <Input
                       aria-label={`${token.name} dark`}
                       placeholder={defaults?.dark ?? "CSS 值"}

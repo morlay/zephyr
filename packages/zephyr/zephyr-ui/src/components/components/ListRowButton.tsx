@@ -6,7 +6,14 @@
 import { forwardRef, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
-import css from "./ListRowButton.module.css";
+import {
+  listRowButtonCardLabelStyle,
+  listRowButtonGlyphStyle,
+  listRowButtonLabelStyle,
+  listRowButtonMetaStyle,
+  listRowButtonPanelGlyphStyle,
+  listRowButtonRecipe,
+} from "./ListRowButton.css.ts";
 
 /** 行按钮的两档外观。 */
 export type ListRowVariant = "card" | "panel";
@@ -38,11 +45,33 @@ export const ListRowButton = forwardRef<HTMLButtonElement, ListRowButtonProps>(
         ref={ref}
         data-role="row-button"
         data-variant={variant}
-        className={classes(css.row, variant === "panel" ? css.panel : css.card, className)}
+        className={(state) =>
+          classes(
+            listRowButtonRecipe({
+              variant,
+              disabled: state.disabled,
+              pending: state.pending,
+            }),
+            className,
+          )
+        }
       >
-        {icon != null && <span className={css.glyph}>{icon}</span>}
-        <span className={css.label}>{children}</span>
-        {meta != null && <span className={css.meta}>{meta}</span>}
+        {icon != null && (
+          <span
+            className={variant === "panel" ? listRowButtonPanelGlyphStyle : listRowButtonGlyphStyle}
+          >
+            {icon}
+          </span>
+        )}
+        <span
+          className={classes(
+            listRowButtonLabelStyle,
+            variant === "card" ? listRowButtonCardLabelStyle : undefined,
+          )}
+        >
+          {children}
+        </span>
+        {meta != null && <span className={listRowButtonMetaStyle}>{meta}</span>}
       </UiButton>
     );
   },

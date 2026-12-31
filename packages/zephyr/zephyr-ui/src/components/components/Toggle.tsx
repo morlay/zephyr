@@ -1,15 +1,14 @@
 // 可选中胶囊（chip）：按一下切换按下 / 抬起，`label` 必填（既是可见文本也是无障碍名）。
 // 状态、点击与 `aria-pressed` 由 `@ui-sdk/react/toggle` 绑定（根是 `button`，`pressed` 由调用方持有）。
-// 视觉吃上游 `ui-primitives` 最接近的胶囊 `Pill.module.css`（24px 高、胶囊圆角 + corner-shape: round、
-// 12/18、layer-2 底、按下档的 ghost-active 底与内描边）；差异只在 `Toggle.extra.module.css`：
-// ui-sdk 把「按下」落成 `data-pressed` 属性（上游用 `.active` 类）。映射见 `style-map.ts`。
+// 视觉是 `pill.css.ts` 的 recipe（重写自上游 `Pill.module.css`：24px 高、胶囊圆角 + corner-shape: round、
+// 12/18 二级字色、`background.raised` 底）；按下档吃 ui-sdk `toggle` 的 part state `pressed`（上游用 `.active` 类），
+// 禁用档吃 `disabled`。映射见 `style-map.ts`。
 // 组形式（上游 `toggleGroup` 的 roving tabindex）本包还没封装：多个 Toggle 直接摆在一起就是多个独立按钮。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Pill.module.css";
 import { Toggle as UiToggle } from "@ui-sdk/react/toggle";
 import { classes } from "../classes.ts";
-import extraCss from "./Toggle.extra.module.css";
+import { pillRecipe } from "./pill.css.ts";
 
 export interface ToggleProps {
   /** 是否按下；控件完全受控。 */
@@ -44,7 +43,9 @@ export function Toggle({
       }}
       disabled={disabled}
       data-role="toggle"
-      className={classes(uiCss.pill, uiCss.interactive, extraCss.pill, className)}
+      className={(state) =>
+        classes(pillRecipe({ pressed: state.pressed, disabled: state.disabled }), className)
+      }
     >
       {label}
     </UiToggle>

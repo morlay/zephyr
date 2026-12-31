@@ -1,10 +1,11 @@
-// 状态点：10px 槽位里画一个 6px 的实心圆，颜色说状态（`warning` 是要人注意的琥珀 —— 侧栏「待回答」
-// 与通知未读点用的就是这一档）。取值照上游 `ui-primitives` 的 `StateDot.module.css`（槽位与 20% 内缩
-// 的圆、四档语义色 token）。非交互，`aria-hidden`（配文字用）。
+// 状态点：10px 槽位里画一个实心圆，颜色说状态（`warning` 是要人注意的琥珀 —— 侧栏「待回答」
+// 与通知未读点用的就是这一档）。槽位与 20% 内缩的圆照上游 `ui-primitives` 的 `StateDot.module.css`，
+// 四档语义色换 our semantic（`StateDot.css.ts` 的 `style()` 常量 + `[data-state]` 选择器）。
+// 非交互，`aria-hidden`（配文字用）。
 
 import type { ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./StateDot.module.css";
+import { stateDotStyle } from "./StateDot.css.ts";
 
 /** 状态点的语义档：完成 / 要人注意 / 失败 / 空闲。 */
 export type StateDotState = "done" | "warning" | "error" | "idle";
@@ -28,7 +29,7 @@ export function StateDot({ state = "warning", size = 10, className }: StateDotPr
     <span
       data-role="state-dot"
       data-state={state}
-      className={classes(css.dot, className)}
+      className={classes(stateDotStyle, className)}
       style={{ width: size, height: size }}
       aria-hidden="true"
     />

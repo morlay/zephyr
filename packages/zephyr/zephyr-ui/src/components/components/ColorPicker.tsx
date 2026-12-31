@@ -16,7 +16,7 @@ import {
   ColorPickerSliderThumb,
 } from "@ui-sdk/react/color-picker";
 import { classes } from "../classes.ts";
-import css from "./ColorPicker.module.css";
+import { colorPickerRecipe, colorPickerRowStyle } from "./ColorPicker.css.ts";
 
 export interface ColorPickerProps {
   /** 当前颜色（CSS 颜色字符串，如 `"hsl(210 80% 50%)"` 或 `"#3366ff"`）；控件完全受控。 */
@@ -57,29 +57,33 @@ export function ColorPicker({
       }}
       disabled={disabled}
       data-role="color-picker"
-      className={classes(css.root, className)}
+      className={(state) => classes(colorPickerRecipe(state).root, className)}
     >
-      <div className={classes(css.row)}>
-        <ColorPickerArea className={classes(css.area)}>
+      <div className={colorPickerRowStyle}>
+        <ColorPickerArea className={(state) => classes(colorPickerRecipe(state).area)}>
           <ColorPickerAreaCanvas />
           <ColorPickerAreaThumb
             aria-label={label}
             data-role="color-picker-area-thumb"
-            className={classes(css.areaThumb)}
+            className={(state) => classes(colorPickerRecipe(state)["area-thumb"])}
           />
         </ColorPickerArea>
-        <ColorPickerSlider channel="hue" orientation="vertical" className={classes(css.slider)}>
+        <ColorPickerSlider
+          channel="hue"
+          orientation="vertical"
+          className={(state) => classes(colorPickerRecipe(state).slider)}
+        >
           <ColorPickerSliderThumb
             aria-label={hueLabel}
             data-role="color-picker-slider-thumb"
-            className={classes(css.sliderThumb)}
+            className={(state) => classes(colorPickerRecipe(state)["slider-thumb"])}
           />
         </ColorPickerSlider>
       </div>
       <ColorPickerInput
         aria-label={inputLabel}
         data-role="color-picker-input"
-        className={classes(css.input)}
+        className={(state) => classes(colorPickerRecipe(state).input)}
       />
     </UiColorPicker>
   );

@@ -4,7 +4,13 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
-import css from "./SeatButton.module.css";
+import {
+  seatButtonChevronStyle,
+  seatButtonExpandedStyle,
+  seatButtonIconStyle,
+  seatButtonLabelStyle,
+  seatButtonRecipe,
+} from "./SeatButton.css.ts";
 
 export interface SeatButtonProps extends Omit<
   ComponentProps<typeof UiButton>,
@@ -33,12 +39,18 @@ export function SeatButton({
   return (
     <UiButton
       type={type}
-      className={classes(css.seat, expanded ? css.expanded : undefined, className)}
+      className={(state) =>
+        classes(
+          seatButtonRecipe({ disabled: state.disabled, pending: state.pending }),
+          expanded ? seatButtonExpandedStyle : undefined,
+          className,
+        )
+      }
       {...rest}
     >
-      <span className={css.icon}>{icon}</span>
-      <span className={css.label}>{label}</span>
-      {chevron === undefined ? null : <span className={css.chevron}>{chevron}</span>}
+      <span className={seatButtonIconStyle}>{icon}</span>
+      <span className={seatButtonLabelStyle}>{label}</span>
+      {chevron === undefined ? null : <span className={seatButtonChevronStyle}>{chevron}</span>}
     </UiButton>
   );
 }

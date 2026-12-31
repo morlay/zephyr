@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 import { Text } from "@morlay/zephyr-ui";
-import css from "./shared.module.css";
+import { truncateStyle } from "./shared.css.ts";
 
 /**
  * Text 的示例（命名导出 `example`，gallery 的详情页渲染它）。
@@ -47,7 +47,7 @@ export const example = (): ReactNode => {
         <Text size="sm" mono>
           --dsw-alias-bg-base
         </Text>
-        <Text size="sm" truncate className={css.truncate}>
+        <Text size="sm" truncate className={truncateStyle}>
           一段很长很长很长的文本会被省略号截断
         </Text>
       </GalleryCell>

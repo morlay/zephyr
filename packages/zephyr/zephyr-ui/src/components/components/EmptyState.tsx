@@ -1,9 +1,14 @@
 // 空态：一块居中的「这里没有东西」提示（可带一句说明与一个动作）。
-// 行为没有——文案与动作都由调用方给（业务不写样式，空态的居中与间距归这里）。
+// 行为没有——文案与动作都由调用方给（业务不写样式，空态的居中与间距归 `EmptyState.css.ts`）。
 
 import type { ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./EmptyState.module.css";
+import {
+  emptyStateActionStyle,
+  emptyStateDescriptionStyle,
+  emptyStateStyle,
+  emptyStateTitleStyle,
+} from "./EmptyState.css.ts";
 
 export interface EmptyStateProps {
   /** 主文案（「没有通知」这类）。 */
@@ -23,10 +28,12 @@ export interface EmptyStateProps {
  */
 export function EmptyState({ title, description, action, className }: EmptyStateProps): ReactNode {
   return (
-    <div data-role="empty-state" className={classes(css.empty, className)}>
-      <span className={css.title}>{title}</span>
-      {description == null ? null : <span className={css.description}>{description}</span>}
-      {action == null ? null : <span className={css.action}>{action}</span>}
+    <div data-role="empty-state" className={classes(emptyStateStyle, className)}>
+      <span className={emptyStateTitleStyle}>{title}</span>
+      {description == null ? null : (
+        <span className={emptyStateDescriptionStyle}>{description}</span>
+      )}
+      {action == null ? null : <span className={emptyStateActionStyle}>{action}</span>}
     </div>
   );
 }

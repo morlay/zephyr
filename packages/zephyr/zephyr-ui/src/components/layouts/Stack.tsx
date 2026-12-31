@@ -3,7 +3,16 @@
 
 import { forwardRef, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import { classes } from "../classes.ts";
-import css from "./layout.module.css";
+import {
+  boxedStyle,
+  fillStyle,
+  fixedStyle,
+  growStyle,
+  narrowStyle,
+  plainStyle,
+  scrollStyle,
+  stackStyle,
+} from "./layout.css.ts";
 import {
   alignClass,
   gapClass,
@@ -61,17 +70,17 @@ export const Stack = forwardRef<HTMLElement, StackProps>(function Stack(
     <Element
       ref={ref}
       className={classes(
-        css.stack,
-        gapClass(css, gap),
-        alignClass(css, align),
-        padClass(css, pad),
-        grow ? css.grow : undefined,
-        boxed ? css.boxed : undefined,
-        fixed ? css.fixed : undefined,
-        narrow ? css.narrow : undefined,
-        fill ? css.fill : undefined,
-        scroll ? css.scroll : undefined,
-        plain ? css.plain : undefined,
+        stackStyle,
+        gapClass(gap),
+        alignClass(align),
+        padClass(pad),
+        grow ? growStyle : undefined,
+        boxed ? boxedStyle : undefined,
+        fixed ? fixedStyle : undefined,
+        narrow ? narrowStyle : undefined,
+        fill ? fillStyle : undefined,
+        scroll ? scrollStyle : undefined,
+        plain ? plainStyle : undefined,
         className,
       )}
       {...rest}

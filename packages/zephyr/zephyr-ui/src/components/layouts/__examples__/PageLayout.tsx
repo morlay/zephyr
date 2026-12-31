@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button, PageLayout, Spinner, Stack, Text } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
-import css from "./shared.module.css";
+import { pageFrameStyle } from "./shared.css.ts";
 
 /**
  * PageLayout 的示例（命名导出 `example`，gallery 的详情页渲染它）。
@@ -18,7 +18,7 @@ export const example = (): ReactNode => {
       states={["两栏工作区", "状态态"]}
     >
       <GalleryCell state="两栏工作区（nav + 内容列）">
-        <div className={css.pageFrame}>
+        <div className={pageFrameStyle}>
           <PageLayout
             data-role="gallery-nested-page"
             title="页面标题"
@@ -39,7 +39,7 @@ export const example = (): ReactNode => {
         </div>
       </GalleryCell>
       <GalleryCell state="状态态（status）">
-        <div className={css.pageFrame}>
+        <div className={pageFrameStyle}>
           <PageLayout
             data-role="gallery-nested-page"
             status={

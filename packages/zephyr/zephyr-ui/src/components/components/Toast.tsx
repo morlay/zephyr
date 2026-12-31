@@ -1,17 +1,17 @@
 // 顶部横幅（Toast）：短暂提示与报错，从页面顶部滑入、停住、淡出后由 owner 卸载。
 //
 // 行为照上游 `ui-primitives` 的 `Toast`（`createPortal` 到 body、`role="alert"`、`--dsh-toast-hold` 同时驱动
-// 卸载计时与淡出动画），视觉直接吃上游 `Toast.module.css`；组件带 `data-role="toast"`。
+// 卸载计时与淡出动画），视觉是 `Toast.css.ts` —— 重写自上游 `ui-primitives` 的 `Toast.module.css`（不再 import
+// 上游表，token 换 our semantic）；组件带 `data-role="toast"`。
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Toast.module.css";
-import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular } from "../icons/icons.tsx";
+import { toastActionStyle, toastIconRecipe, toastStyle, toastTextStyle } from "./Toast.css.ts";
 
 /** 淡出前保持全不透明的缺省时长（毫秒）。 */
 const HOLD_MS = 3000;
-/** 淡出时长（毫秒）：与上游 `Toast.module.css` 的 fade 动画一致。 */
+/** 淡出时长（毫秒）：与 `Toast.css.ts` 里那条延迟淡出动画的 1000ms 一致。 */
 const FADE_MS = 1000;
 
 /** 横幅里的内联动作（在文案之后接成一句话）。 */
@@ -83,7 +83,7 @@ export function Toast({
   }, [anchor]);
   return createPortal(
     <div
-      className={uiCss.toast}
+      className={toastStyle}
       role="alert"
       data-role="toast"
       style={
@@ -94,22 +94,22 @@ export function Toast({
       }
     >
       {tone === "success" ? (
-        <span className={classes(uiCss.icon, uiCss.success)} aria-hidden>
+        <span className={toastIconRecipe({ tone: "success" })} aria-hidden>
           <IconCheckOutlineRegular />
         </span>
       ) : (
         icon !== undefined && (
-          <span className={uiCss.icon} aria-hidden>
+          <span className={toastIconRecipe({ tone: "warning" })} aria-hidden>
             {icon}
           </span>
         )
       )}
-      <span className={uiCss.text}>
+      <span className={toastTextStyle}>
         {text}
         {actions?.map((action) => (
           <Fragment key={action.label}>
             {action.prefix}
-            <button type="button" className={uiCss.action} onClick={action.onClick}>
+            <button type="button" className={toastActionStyle} onClick={action.onClick}>
               {action.label}
             </button>
           </Fragment>

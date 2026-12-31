@@ -9,7 +9,7 @@ import {
 } from "@morlay/zephyr-ui";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 /**
  * ListRowButton 的示例（命名导出 `example`，gallery 的详情页渲染它）。
@@ -32,7 +32,7 @@ export const example = (): ReactNode => {
           variant="card"
           icon={<IconSearchOutlineRegular />}
           meta="2 分钟前"
-          className={css.block}
+          className={blockStyle}
         >
           卡片里的列表行
         </ListRowButton>
@@ -42,18 +42,18 @@ export const example = (): ReactNode => {
           variant="panel"
           icon={<IconSettingsOutlineMedium />}
           meta={<IconChevronDownOutlineRegular />}
-          className={css.block}
+          className={blockStyle}
         >
           面板里的行按钮
         </ListRowButton>
       </GalleryCell>
       <GalleryCell state="disabled">
-        <ListRowButton variant="card" disabled className={css.block}>
+        <ListRowButton variant="card" disabled className={blockStyle}>
           禁用行
         </ListRowButton>
       </GalleryCell>
       <GalleryCell state="aria-disabled（focusableWhenDisabled）">
-        <ListRowButton variant="card" disabled focusableWhenDisabled className={css.block}>
+        <ListRowButton variant="card" disabled focusableWhenDisabled className={blockStyle}>
           可聚焦禁用行
         </ListRowButton>
       </GalleryCell>

@@ -20,7 +20,21 @@ import {
   PluginArtworkSubagent,
   PluginArtworkTerminal,
 } from "./plugin-artwork.tsx";
-import css from "./plugins-section.module.css";
+import {
+  activeStyle,
+  entriesStyle,
+  entryArtworkStyle,
+  entryLabelStyle,
+  entryListStyle,
+  entryStyle,
+  groupHeadStyle,
+  groupStyle,
+  groupTitleStyle,
+  navStyle,
+  searchFieldStyle,
+  searchLeadingStyle,
+  searchStyle,
+} from "./plugins-section.css.ts";
 
 /** 左列顶部的一个分节入口项（`settings.section` 的条目）。 */
 export interface PluginsNavEntry {
@@ -110,7 +124,7 @@ function artworkOf(id: string): ReactNode {
  */
 function EntryArtwork({ id }: { readonly id: string }): ReactNode {
   return (
-    <span className={css.entryArtwork} data-role="plugins-entry-artwork" aria-hidden="true">
+    <span className={entryArtworkStyle} data-role="plugins-entry-artwork" aria-hidden="true">
       {artworkOf(id)}
     </span>
   );
@@ -136,17 +150,17 @@ function ExtraGroupBlock({
   const visible =
     needle === "" ? entries : entries.filter((entry) => entry.label.toLowerCase().includes(needle));
   return (
-    <section className={css.group} data-group={group.id}>
-      <div className={css.groupHead}>
-        <h3 className={css.groupTitle}>{group.label}</h3>
+    <section className={groupStyle} data-group={group.id}>
+      <div className={groupHeadStyle}>
+        <h3 className={groupTitleStyle}>{group.label}</h3>
         {group.renderAction?.(onSelect)}
       </div>
-      <div className={css.entries}>
+      <div className={entriesStyle}>
         {visible.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={entry.id === activeEntryId ? `${css.entry} ${css.active}` : css.entry}
+            className={entry.id === activeEntryId ? `${entryStyle} ${activeStyle}` : entryStyle}
             data-plugin-role={`${group.id}:${entry.id}`}
             data-role="plugins-entry"
             data-enabled={entry.enabled === false ? "false" : undefined}
@@ -156,7 +170,7 @@ function ExtraGroupBlock({
             }}
           >
             <EntryArtwork id={entry.id} />
-            <span className={css.entryLabel}>{entry.label}</span>
+            <span className={entryLabelStyle}>{entry.label}</span>
           </button>
         ))}
       </div>
@@ -193,13 +207,13 @@ export function PluginsNav({
     needle === "" ? rows : rows.filter((row) => row.label.toLowerCase().includes(needle));
   const activeItem = selection.kind === "item" ? selection.id : undefined;
   return (
-    <nav className={css.nav} data-role="settings-nav" aria-label={t("title")}>
-      <div className={css.searchField}>
-        <span className={css.searchLeading} aria-hidden="true">
+    <nav className={navStyle} data-role="settings-nav" aria-label={t("title")}>
+      <div className={searchFieldStyle}>
+        <span className={searchLeadingStyle} aria-hidden="true">
           <SearchIcon />
         </span>
         <input
-          className={css.search}
+          className={searchStyle}
           type="search"
           value={query}
           placeholder={t("search")}
@@ -210,12 +224,12 @@ export function PluginsNav({
           }}
         />
       </div>
-      <div className={css.entryList} data-role="settings-nav-entries">
+      <div className={entryListStyle} data-role="settings-nav-entries">
         {entries.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={entry.id === domain ? `${css.entry} ${css.active}` : css.entry}
+            className={entry.id === domain ? `${entryStyle} ${activeStyle}` : entryStyle}
             aria-current={entry.id === domain ? "true" : undefined}
             data-section-role={entry.id}
             data-role="button"
@@ -224,23 +238,23 @@ export function PluginsNav({
             }}
           >
             {/* 与带插图的条目同一个 24px 内容位：文字起点与上下留白都对齐。 */}
-            <span className={css.entryArtwork} aria-hidden="true">
+            <span className={entryArtworkStyle} aria-hidden="true">
               {entryArtworkOf(entry.id)}
             </span>
-            <span className={css.entryLabel}>{entry.label}</span>
+            <span className={entryLabelStyle}>{entry.label}</span>
           </button>
         ))}
       </div>
-      <section className={css.group} data-group="builtin">
-        <div className={css.groupHead}>
-          <h3 className={css.groupTitle}>{t("builtin")}</h3>
+      <section className={groupStyle} data-group="builtin">
+        <div className={groupHeadStyle}>
+          <h3 className={groupTitleStyle}>{t("builtin")}</h3>
         </div>
-        <div className={css.entries}>
+        <div className={entriesStyle}>
           {visible.map((row) => (
             <button
               key={row.id}
               type="button"
-              className={row.id === activeItem ? `${css.entry} ${css.active}` : css.entry}
+              className={row.id === activeItem ? `${entryStyle} ${activeStyle}` : entryStyle}
               data-plugin-role={row.id}
               data-role="plugins-entry"
               aria-current={row.id === activeItem ? "true" : undefined}
@@ -249,7 +263,7 @@ export function PluginsNav({
               }}
             >
               <EntryArtwork id={row.id} />
-              <span className={css.entryLabel}>{row.label}</span>
+              <span className={entryLabelStyle}>{row.label}</span>
             </button>
           ))}
         </div>

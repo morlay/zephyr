@@ -1,20 +1,19 @@
 // 悬停卡：指针或键盘焦点停在触发器上一会儿，旁边浮出一张预览卡。
 // 停留 / 离开的延迟、焦点规则、Escape 与「卡挂在 top layer」都由 `@ui-sdk/react/hover-card` 绑定
 // （触发器换成 `button`，上游默认是 `a`）。
-// 视觉吃上游 `ui-primitives` 的同名表 `HoverCard.module.css`（卡片几何 12 16 内距、radius-lg、
-// hovercard 底、shadow-lv3）；差异只在 `HoverCard.extra.module.css`：上游的卡靠 CSS anchor positioning
-// （position-area / position-try-fallbacks）摆位，ui-sdk 的卡是 popover（内联 left/top 的最终坐标）。
-// 映射见 `style-map.ts`。
+// 视觉是 `HoverCard.css.ts` 的卡片 recipe + 触发按钮常量 —— 重写自上游 `ui-primitives` 的 `HoverCard.module.css`
+// （不再 import 上游表）；卡片材质复用 `surface.css.ts` 的 `surfaceRecipe` / `surfaceMaterialStyle`（与菜单族同一份），
+// 退场期（`open` 为 false）的淡出走 recipe 的 `open` 变体。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/HoverCard.module.css";
 import {
   HoverCard as UiHoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from "@ui-sdk/react/hover-card";
 import { classes } from "../classes.ts";
-import extraCss from "./HoverCard.extra.module.css";
+import { hoverCardRecipe, hoverCardTriggerStyle } from "./HoverCard.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 export interface HoverCardProps {
   /** 触发按钮里的内容。 */
@@ -75,7 +74,7 @@ export function HoverCard({
     >
       <HoverCardTrigger
         data-role="hover-card"
-        className={classes(extraCss.trigger, className)}
+        className={classes(hoverCardTriggerStyle, className)}
         render={<button type="button" />}
         {...(triggerLabel === undefined ? {} : { "aria-label": triggerLabel })}
       >
@@ -83,10 +82,11 @@ export function HoverCard({
       </HoverCardTrigger>
       <HoverCardContent
         data-role="hover-card-content"
-        className={classes(uiCss.card, extraCss.card)}
+        className={(state) => classes(surfaceRecipe(), hoverCardRecipe({ open: state.open }))}
         {...(side === undefined ? {} : { side })}
         {...(align === undefined ? {} : { align })}
       >
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
         {children}
       </HoverCardContent>
     </UiHoverCard>

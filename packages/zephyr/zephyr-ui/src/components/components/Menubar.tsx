@@ -1,13 +1,11 @@
 // 菜单栏：一排菜单（桌面应用的那一条），一个 tab 停点、方向键在菜单之间与打开的面板之间移动。
 // 每个 `Menu`（`@ui-sdk/react/menu`）自动加入它外层的 `Menubar`（`@ui-sdk/react/menubar`）；打开 / 关闭、
 // 走位、Escape 与焦点归 ui-sdk，浮层定位也归 ui-sdk（popover + 内联坐标）。
-// 视觉：行与卡片直接吃上游 `Menu.module.css`（行 / 分隔线 / 分组标题）与 `MenuSurface.module.css`
-// （浮层材质），差异复用 `Menu.extra.module.css`（与本包 `Menu` 同一做法）；本文件只写菜单栏外框与触发器
-// （`Menubar.module.css`）。数据行沿用 `Menu` 的 `MenuEntry`。
+// 视觉：行与卡片复用 `Menu.css.ts`（与本包 `Menu` 同一份）与 `surface.css.ts`（浮层材质）；菜单栏外框与触发器是
+// `Menubar.css.ts` 的两个 recipe（`orientation` 吃 ui-sdk `menubar` 的 part state，触发器的 `open` / `disabled`
+// 吃 `menu` 的 trigger part state）。数据行沿用 `Menu` 的 `MenuEntry`。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Menu.module.css";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import { Menubar as UiMenubar } from "@ui-sdk/react/menubar";
 import {
   Menu as UiMenu,
@@ -18,9 +16,17 @@ import {
 import { menuRowsOf } from "../behavior/menu-entries.ts";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular } from "../icons/icons.tsx";
-import menuExtraCss from "./Menu.extra.module.css";
-import css from "./Menubar.module.css";
+import {
+  menuCheckStyle,
+  menuGroupLabelStyle,
+  menuItemLabelStyle,
+  menuItemRecipe,
+  menuListStyle,
+  menuSeparatorStyle,
+} from "./Menu.css.ts";
+import { menubarRecipe, menubarTriggerRecipe } from "./Menubar.css.ts";
 import type { MenuEntry } from "./Menu.tsx";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 /** 菜单栏上的一只菜单。 */
 export interface MenubarMenu {
@@ -71,7 +77,7 @@ export function Menubar({
       orientation={orientation}
       disabled={disabled}
       data-role="menubar"
-      className={classes(css.root, className)}
+      className={(state) => classes(menubarRecipe({ orientation: state.orientation }), className)}
     >
       {menus.map((menu) => (
         <UiMenu key={menu.value}>
@@ -79,22 +85,21 @@ export function Menubar({
             disabled={menu.disabled === true}
             data-role="menubar-trigger"
             data-value={menu.value}
-            className={classes(css.trigger)}
+            className={(state) =>
+              classes(menubarTriggerRecipe({ open: state.open, disabled: state.disabled }))
+            }
           >
             {menu.label}
           </MenuTrigger>
-          <MenuContent
-            data-role="menubar-menu"
-            className={classes(uiCss.list, surfaceCss.surface, menuExtraCss.list)}
-          >
-            <div aria-hidden="true" className={surfaceCss.material} />
+          <MenuContent data-role="menubar-menu" className={classes(menuListStyle, surfaceRecipe())}>
+            <div aria-hidden="true" className={surfaceMaterialStyle} />
             {menuRowsOf(menu.items, selectedId).map((row) => {
               if (row.kind === "separator") {
-                return <div key={row.id} role="separator" className={uiCss.separator} />;
+                return <div key={row.id} role="separator" className={menuSeparatorStyle} />;
               }
               if (row.kind === "label") {
                 return (
-                  <div key={row.id} role="presentation" className={uiCss.label}>
+                  <div key={row.id} role="presentation" className={menuGroupLabelStyle}>
                     {row.text}
                   </div>
                 );
@@ -107,19 +112,22 @@ export function Menubar({
                   destructive={row.danger}
                   data-role="menubar-item"
                   data-value={row.id}
-                  className={classes(
-                    uiCss.item,
-                    row.selected ? uiCss.selected : undefined,
-                    row.danger ? uiCss.danger : undefined,
-                    menuExtraCss.row,
-                    row.danger ? menuExtraCss.dangerRow : undefined,
-                  )}
+                  className={(state) =>
+                    classes(
+                      menuItemRecipe({
+                        highlighted: state.highlighted,
+                        disabled: state.disabled,
+                        pending: state.pending,
+                        tone: row.danger ? "danger" : undefined,
+                      }),
+                    )
+                  }
                   onSelect={() => {
                     onSelect?.(row.id);
                   }}
                 >
-                  <span className={uiCss.itemLabel}>{row.label}</span>
-                  {row.selected ? <IconCheckOutlineRegular className={uiCss.check} /> : null}
+                  <span className={menuItemLabelStyle}>{row.label}</span>
+                  {row.selected ? <IconCheckOutlineRegular className={menuCheckStyle} /> : null}
                 </UiMenuItem>
               );
             })}

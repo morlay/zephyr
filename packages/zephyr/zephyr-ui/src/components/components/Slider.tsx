@@ -14,7 +14,7 @@ import {
   SliderValue,
 } from "@ui-sdk/react/slider";
 import { classes } from "../classes.ts";
-import css from "./Slider.module.css";
+import { sliderRecipe } from "./Slider.css.ts";
 
 export interface SliderProps {
   /** 当前值；控件完全受控（单值）。 */
@@ -53,6 +53,7 @@ export function Slider({
   showValue = false,
   className,
 }: SliderProps): ReactNode {
+  const styles = sliderRecipe();
   return (
     <UiSlider
       value={value}
@@ -64,15 +65,15 @@ export function Slider({
       {...(step === undefined ? {} : { step })}
       disabled={disabled}
       data-role="slider"
-      className={classes(css.root, className)}
+      className={(state) => classes(sliderRecipe({ disabled: state.disabled }).root, className)}
     >
-      <SliderControl className={classes(css.control)}>
-        <SliderTrack className={classes(css.track)}>
-          <SliderIndicator className={classes(css.indicator)} />
+      <SliderControl className={classes(styles.control)}>
+        <SliderTrack className={classes(styles.track)}>
+          <SliderIndicator className={classes(styles.indicator)} />
         </SliderTrack>
-        <SliderThumb aria-label={label} className={classes(css.thumb)} />
+        <SliderThumb aria-label={label} className={classes(styles.thumb)} />
       </SliderControl>
-      {showValue ? <SliderValue className={classes(css.value)} /> : null}
+      {showValue ? <SliderValue className={classes(styles.value)} /> : null}
     </UiSlider>
   );
 }

@@ -1,9 +1,8 @@
 // 抽屉：从一条边滑出来的面板（标题 / 描述 / 正文 / 关闭按钮）。
 // 开关、焦点陷阱与归还、Escape、点遮罩、贴边滑动与物理都由 `@ui-sdk/react/drawer` 绑定；卡片在它自己的
 // 全屏视口里，位置与 translate 也归 ui-sdk（`data-side` 给物理边），本包只给尺寸、材质与圆角。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：遮罩与卡片照上游 `Modal.module.css` 的 `.mask` / `.dialog`
-// （`--dsw-alias-bg-mask-1` 底 + `--dsw-mask-blur` 模糊、`--dsw-alias-bg-layer-2` 底、
-// `--dsw-radius-panel` 圆角、`--dsw-elevation-prominent` 阴影）与标题 / 描述的 16/24/500、14/22 档。
+// 视觉在 `Drawer.css.ts`（slotsRecipe 的 `side` 变体吃 drawer content part state）；遮罩只铺 `background.overlay`
+// （上游 `--dsw-mask-blur` 值是 `none`）。
 
 import type { ReactNode } from "react";
 import {
@@ -16,7 +15,7 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/react/drawer";
 import { classes } from "../classes.ts";
-import css from "./Drawer.module.css";
+import { drawerActionsStyle, drawerBodyStyle, drawerRecipe } from "./Drawer.css.ts";
 
 /** 抽屉从哪条边滑出来。 */
 export type DrawerSide = "left" | "right" | "top" | "bottom";
@@ -72,21 +71,26 @@ export function Drawer({
       {trigger === undefined ? null : (
         <DrawerTrigger
           data-role="drawer-trigger"
-          className={classes(css.trigger)}
+          className={drawerRecipe().trigger}
           {...(triggerLabel === undefined ? {} : { "aria-label": triggerLabel })}
         >
           {trigger}
         </DrawerTrigger>
       )}
-      <DrawerBackdrop data-role="drawer-backdrop" className={classes(css.backdrop)} />
-      <DrawerContent data-role="drawer" className={classes(css.content, className)}>
-        <DrawerTitle className={classes(css.title)}>{title}</DrawerTitle>
+      <DrawerBackdrop data-role="drawer-backdrop" className={drawerRecipe().backdrop} />
+      <DrawerContent
+        data-role="drawer"
+        className={(state) => classes(drawerRecipe({ side: state.side }).content, className)}
+      >
+        <DrawerTitle className={drawerRecipe().title}>{title}</DrawerTitle>
         {description === undefined ? null : (
-          <DrawerDescription className={classes(css.description)}>{description}</DrawerDescription>
+          <DrawerDescription className={drawerRecipe().description}>
+            {description}
+          </DrawerDescription>
         )}
-        {children === undefined ? null : <div className={classes(css.body)}>{children}</div>}
-        <div className={classes(css.actions)}>
-          <DrawerClose data-role="drawer-close" className={classes(css.close)}>
+        {children === undefined ? null : <div className={drawerBodyStyle}>{children}</div>}
+        <div className={drawerActionsStyle}>
+          <DrawerClose data-role="drawer-close" className={drawerRecipe().close}>
             {closeLabel}
           </DrawerClose>
         </div>

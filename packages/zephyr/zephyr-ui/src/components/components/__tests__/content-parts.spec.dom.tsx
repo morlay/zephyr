@@ -7,7 +7,7 @@ import { EmptyState } from "../EmptyState.tsx";
 import { Fieldset } from "../Fieldset.tsx";
 import { ListGroup } from "../ListGroup.tsx";
 import { StateDot } from "../StateDot.tsx";
-import stateDotCss from "../StateDot.module.css";
+import { stateDotStyle } from "../StateDot.css.ts";
 
 /** 按选择器取一个元素（取不到就抛出：用例里的定位失败要大声）。 */
 function elementOf(selector: string, root: ParentNode = document): HTMLElement {
@@ -75,7 +75,7 @@ describe("状态点", () => {
     const dots = [...document.querySelectorAll<HTMLElement>("[data-role='state-dot']")];
     const warning = at(dots, 0);
     expect(warning.getAttribute("data-state")).toBe("warning");
-    expect(warning.className).toContain(stateDotCss.dot);
+    expect(warning.className).toContain(stateDotStyle);
     expect(warning.getAttribute("aria-hidden")).toBe("true");
     expect(warning.style.width).toBe("10px");
     const done = at(dots, 1);

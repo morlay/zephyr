@@ -8,7 +8,7 @@ import { Button, Row, Stack, Text } from "@morlay/zephyr-ui";
 import { gallerySlugOf } from "./catalog.ts";
 import { GalleryShell, type GalleryPageProps } from "./GalleryShell.tsx";
 import { GALLERY_SHOWCASES } from "./showcases/index.ts";
-import css from "./gallery.module.css";
+import { sectionStyle } from "./gallery.css.ts";
 
 /**
  * 画首页（场景 showcase）。
@@ -26,7 +26,12 @@ export function GalleryHomePage({ theme, router }: GalleryPageProps): ReactNode 
     >
       <Stack gap={24}>
         {GALLERY_SHOWCASES.map(({ id, title, description, Scene, components }) => (
-          <section key={id} className={css.section} data-role="gallery-showcase" data-showcase={id}>
+          <section
+            key={id}
+            className={sectionStyle}
+            data-role="gallery-showcase"
+            data-showcase={id}
+          >
             <Stack gap={2}>
               <Text as="h2" size="lg" weight="medium">
                 {title}

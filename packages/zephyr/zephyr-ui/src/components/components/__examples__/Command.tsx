@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Command, type CommandEntry } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 const COMMANDS: readonly CommandEntry[] = [
   { value: "new-chat", label: "新建对话", shortcut: "mod+n" },
@@ -26,7 +26,7 @@ function CommandDemo(): ReactNode {
           placeholder="输入指令名…"
           commands={COMMANDS}
           onAction={setLast}
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
         <span data-role="gallery-echo">{last === "" ? "未执行" : last}</span>
       </GalleryCell>

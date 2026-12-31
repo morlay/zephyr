@@ -15,7 +15,7 @@ import {
   type TriggerDefinition,
 } from "@ui-sdk/react/trigger-menu";
 import { classes } from "../classes.ts";
-import css from "./TriggerMenu.module.css";
+import { triggerMenuInputRecipe, triggerMenuStatusStyle } from "./TriggerMenu.css.ts";
 
 export interface TriggerMenuProps {
   /** 触发规则（每个触发词一份建议清单或加载器）。 */
@@ -54,14 +54,14 @@ export function TriggerMenu({
         aria-label={label}
         rows={rows}
         data-role="trigger-menu-input"
-        className={classes(css.input, className)}
+        className={(state) => classes(triggerMenuInputRecipe({ open: state.open }), className)}
         value={value}
         {...(placeholder === undefined ? {} : { placeholder })}
         onChange={(event) => {
           onValueChange(event.currentTarget.value);
         }}
       />
-      <TriggerMenuStatus data-role="trigger-menu-status" className={classes(css.status)} />
+      <TriggerMenuStatus data-role="trigger-menu-status" className={triggerMenuStatusStyle} />
     </UiTriggerMenu>
   );
 }

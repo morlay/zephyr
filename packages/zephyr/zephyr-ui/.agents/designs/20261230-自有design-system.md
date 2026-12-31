@@ -1,12 +1,13 @@
 # 自有 design system
 
-状态：已实现——主题是我们自己的 design system，契约树与值手写在 `packages/zephyr/zephyr-ui/src/theme/`，组件样式是 recipe（`src/styles/slots-recipe.ts` + `@vanilla-extract/recipes`）；上游 `--dsw-*` 映射 / 复写后置。
+状态：已实现——主题是我们自己的 design system，契约树与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（189 leaf）；组件样式全是 `*.css.ts`（`recipe` / `slotsRecipe` / `style()` 常量），本包 `src/` 与 `apps/ui-gallery/src/` 的自有 `*.module.css` 归零，上游 20 张表的视觉全部重写进本包 `.css.ts`（不再 import 上游 `*.module.css`，`--dsw-*` 清零）；上游 `--dsw-*` 映射 / 复写后置。
 上行：[行为与渲染分层](./20261214-行为与渲染分层.md)
 关联：[ADR 自写样式走 vanilla-extract 的主题契约](../adrs/20261230-自写样式走vanilla-extract的主题契约.md) · [ADR 组件样式是 recipes 且与 ui-sdk 对应](../adrs/20261230-组件样式是recipes且与ui-sdk对应.md) · [组件陈列与主题预览](./20261230-组件陈列与主题预览.md) · [本包如何写](../standards/HOW_TO_WRITE.md) · [本包如何验证](../standards/HOW_TO_VERIFY.md) · [术语表](../GLOSSARY.md)
 
 ## 背景与问题
 
 主题要有一套我们自己的 design system，而不是把上游 `--dsw-*` 换个名字：组件样式要类型安全地读 token、theming 面板要列出 token 目录与默认值、浅 / 深两套都要真的产成 CSS，组件样式还要能被状态驱动（recipe）。约束：`vendor/**` 只读；设计源可读可改（手写，不做生成物）。范围：`src/theme/` 的契约树、值、主题产出、排版 role、目录与默认值查询口；`src/styles/` 的 `slotsRecipe`。非目标：上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 的映射与复写（后置）；存量自有 `*.module.css` 到 `*.css.ts` 的批量迁移（阶段 B）。
+主题要有一套我们自己的 design system，而不是把上游 `--dsw-*` 换个名字：组件样式要类型安全地读 token、theming 面板要列出 token 目录与默认值、浅 / 深两套都要真的产成 CSS，组件样式还要能被状态驱动（recipe）。约束：`vendor/**` 只读；设计源可读可改（手写，不做生成物）。范围：`src/theme/` 的契约树、值、主题产出、排版 role、目录与默认值查询口；`src/styles/` 的 `slotsRecipe`；组件 / 布局 / 页面 / 示例的视觉（`*.css.ts`）。非目标：上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 的映射与复写（后置）。
 
 ## 现状事实
 
@@ -23,6 +24,13 @@
 11. **三个样板**：`Separator.css.ts`（recipe，variants `orientation`）· `Field.css.ts`（`slotsRecipe`：slots `root` / `label` / `description` / `error`，variants `invalid`；控件外壳的错误边用钩子类 + `globalStyle` 的 `:has` 过渡）· `Button.extra.css.ts`（recipe：设计变体 `tone: danger` + ui-sdk state `disabled` / `pending`）。
 12. **构建链 resolveId 修复**（`zephyr-dev/src/cordis-assets/vanilla-css.ts` 与 `devkit/src/build/vanilla-css.ts` 同形）：虚拟 `.css.ts` 模块里的裸导入（recipe 生成的 `@vanilla-extract/recipes/createRuntimeFn`）换回真实 importer 路径再解析（`skipSelf`）。
 13. **与上游的关系**：配色参考上游关键色（色阶每档优先取上游对应关键色，其余按同色系亮度阶梯补齐），**不逐条对齐 / 不做 parity**；上游 `--dsw-*` 的运行时映射 / 复写后置（未做）。
+14. **自有 `*.module.css` 归零**：`packages/zephyr/zephyr-ui/src` 与 `apps/ui-gallery/src` 没有自有 `*.module.css`；`src/css-modules.d.ts` 已删（本包不再消费 `*.module.css` 的类名映射）。判据：`recipes.spec.ts` 的归零判据（两个根：本包 `src/` 与预览 app 的 `src/`）。
+15. **上游表全部重写**：`style-map.ts` 的 20 张表（15 张 `ui-primitives` 表 + 5 张业务包表 `ConversationRoot` / `AgentPresetSeat` / `QuestionComposer` / `ActivitySection` / `SidebarRoot`）的落点只有 `kind: "rewritten"`（整表重写进本包 `X.css.ts`）与 `kind: "na"`（不适用 + 理由）两种，组件 TSX 不再 import 上游 `*.module.css`；`kind: "own"` 分支无条目（保留给判据口径）。判据：`style-adaptation.spec.ts`。
+16. **`--dsw-*` 清零**：全部 `.css.ts` 去注释后 `--dsw-*` 为零，判据白名单为空；字面量 `var(--*)` 只许 `--zui-*` 或登记的运行时变量（业务包 / ui-sdk 内联写的，逐名登记且必须真被用到，防过期）。
+17. **共享样式**：浮层材质只有 `surface.css.ts` 一份（`surfaceRecipe` 设计变体 `size: md | compact` + `surfaceMaterialStyle`，`backdropFilter` 只在这里）；列表行档在 `Menu.css.ts`（`menuItemRecipe` / `menuListStyle` / `menuCheckStyle` / `menuLabelStyle`，被 Menubar / Select / Combobox / Autocomplete / Command / Listbox / TriggerMenu / Tree 复用）；可选中胶囊在 `pill.css.ts`（Toggle / ToggleGroup，原 `Toggle.extra` 并入）；`ToggleGroup.css.ts` 只写组的排版；原 `Menu.extra` 并入 `Menu.css.ts`。
+18. **迁移规则（现状口径）**：颜色按 CSS 属性映射到 our semantic（背景 → `background.*`、文字 / 图标 → `content.*`、边框 → `border.*`），上游组件级 token 就近替代、不逐条 parity，不写颜色字面量（透明叠色用 `color-mix`）；尺度取整到 our 刻度（4px 基准 `space.*`、字号 / 行高 / 字重 `typography.*`、`radius.*`、`shadow.*`、`motion.*`、`focusRing.*`、`opacity.disabled`、`zIndex.*`）；允许字面量只有 `0` / 线宽 / 百分比 / `auto` / `transparent` / `currentColor` / `calc()` / `inherit` / 布局尺寸 / transform / 断点 / `corner-shape`；状态走 ui-sdk part state 的 recipe variants（`className={(state) => …}`）或 `selectors`（`:hover` 带 `@media (hover: hover)` + `:not(:disabled):not([aria-disabled='true'])` 挡板）。细节与判据见[本包如何写](../standards/HOW_TO_WRITE.md)。
+19. **`src/ui` 面写 `var(--zui-*)` 字符串**：面矩阵与面入口判据让 `src/ui` 引不到 `src/theme` → `src/ui/**/*.css.ts` 不 `import vars`，变量名写成字符串；名字正确性由 `theme/__tests__/tokens.spec.ts` 的「本包 `.css.ts` 的每个 `--zui-*` 都在契约内、且无 `--dsw-*`」（含 ui 面字符串写法）兜底。
+20. **VE `selectors` 只 target `&`**：后代 / 祖先选择器（含 `& > svg`）一律 `globalStyle`，锚点用 style 常量类名或 ui-sdk `data-slot`；非 csstype 属性（`-webkit-app-region`）与跨文件契约变量（`--dsh-*`）用 `vars: { … }` 写（`Frame.css.ts` / `PageLayout.css.ts`）。
 
 ## 设计与边界
 
@@ -32,6 +40,13 @@
 4. **参考配色、不逐条 parity**：上游 471 个变种只作配色来源与需求线索，不约束我们的语义集合（允许合并 / 替代）；`values/color-scale.ts` 的注释记来源，不做对齐断言。理由：上游层次太细，逐条对齐会把上游的偶然性写成我们的契约。
 5. **分工规则**：组件（`src/components/**`、`src/ui/**`）的样式是 recipe / `slotsRecipe`（单 slot 用 `recipe`，多 part 用 `slotsRecipe`，有变体维度一律 recipe）；布局 / 页面 / 示例用 `style()` 常量，排版共享走 `textStyle`；不做 patterns / conditions DSL / `globalCss`（全局只有 theming 的 `createGlobalTheme`）。
 6. **设计变体与状态变体分两层**：设计变体是我们的 props 词表（`size` / `variant` / `tone` / `intent`），状态变体是 ui-sdk state 字段名（不另起状态词表、不靠 `data-*` 选择器猜状态）；slots 名取 ui-sdk 的 slot 名。理由：状态由 ui-sdk 的 state 回调直接进 recipe，类型安全且不重复声明。
+7. **视觉替代与取整（与上游不同处）**：上游表重写时不照搬的几处 ——
+   - Frame 的 darwin vibrancy 叠层与 `--dsw-mask-blur` 模糊不搬（our 没有 vibrancy token；`mask-blur` 上游值为 `none`）。
+   - Tooltip / HoverCard / Toast 的静态深色表面改走浮层语义（`background.raised` + `content.primary`；Tooltip 另补 0.5px `border.subtle`）。
+   - Modal 的 `backdropBlur` prop 保留但不落视觉。
+   - 间距 / 圆角逐级取整（6→8、10→12、22→24、radius 10→9 等）。
+   - gallery 补上旧表缺失的 `blockStyle`（隐性缺陷修复）。
+   - TriggerMenu 浮层无毛玻璃（浮层由 ui-sdk 自渲染、挂不上独立材质层：`background.raised` + `shadow.xl`，`backdropFilter` 只在 `surface.css.ts`）。
 
 ```mermaid
 flowchart LR
@@ -73,7 +88,6 @@ flowchart LR
 3. 组件 TSX 用 `className={(state) => xRecipe(state)}`（state 直接进 recipe）；slots 的类落在对应 `data-slot` 元素上，不自己拼状态选择器。
 4. 组件样式只读语义颜色（`vars.color.semantic.*`），不读 `vars.color.scale.*`（色阶只给语义层引用）。
 5. 主题产出里没有上游变量名、没有生成标记（`@generated`）、没有 `THEME_COMPAT`。
-6. **过渡期例外**（应用给上游阶段消除）：`Button.extra.css.ts` 把 5 条 `--dsw-alias-*` 重绑回本态（上游 `Button.module.css` 还在读它们；判据白名单只放行被 `var()` 引用的 `--dsw-alias-button-primary-fill` / `--dsw-alias-button-tool-bar-fill`）；`Field.css.ts` 的 `:has` 钩子类只过渡到阶段 B 控件自己读 field state。
 
 ## 验收与验证
 
@@ -85,8 +99,8 @@ flowchart LR
 6. `THEME_TOKENS` 189 项、分组分布与契约树一致、每项都有 `type` 与浅 / 深默认值；`tokenDefaultOf` 按配色解析。
 7. `textStyle` 八个 role 类名互不相同、样式由 `var(--zui-typography-*)` 组成。
 8. `slotsRecipe` 返回每个 slot 一个类名（无样式的空串），设计变体与 ui-sdk state 共用 variants，`defaultVariants` 与 `compoundVariants` 生效，拼错变体在类型层红。
-9. recipe ↔ ui-sdk：variants 键 ⊆ ui-sdk state 字段 ∪ 设计变体词表；`slotsRecipe` 的 slots ⊆ ui-sdk slot 名；组件 TSX 走 `className={(state) => …}` 且不 import 自有 `*.module.css`；自有 `*.module.css` 只减不增（基线 62）。
-10. 组件 `.css.ts` 只用语义颜色、不写字面量（允许清单外）、不引用 `vars.color.scale.*`；`--dsw-*` 只在过渡期白名单（`Button.extra.css.ts`）里出现。
+9. recipe ↔ ui-sdk：variants 键 ⊆ ui-sdk state 字段 ∪ 设计变体词表（字段表与 `@ui-sdk/core` 的 d.ts 对照，d.ts 变了在这里红）；`slotsRecipe` 的 slots ⊆ ui-sdk slot 名；primitive 登记表（`CSS_PRIMITIVE` / `CSS_TSX`）没有过期条目；组件 TSX 走 `className={(state) => …}` 且不 import 自有 `*.module.css`；本包 `src/` 与 `apps/ui-gallery/src/` 没有自有 `*.module.css`。
+10. 组件 `.css.ts` 只用语义颜色、不写字面量（允许清单外）、不引用 `vars.color.scale.*`；`--dsw-*` 零出现（白名单为空，注释不算）；`var(--*)` 只走 `--zui-*` 或登记的运行时变量；本包 `.css.ts`（含 `src/ui` 面字符串写变量名的那几个）的每个 `--zui-*` 都在契约里；上游 20 张表的落点都是 `rewritten` 且落点文件在本包存在。
 11. 预览 app 的 theming 面板列出 189 个 token、显示 `type` 与浅 / 深默认值、覆盖层写 `--zui-*`。
 
 ## 取舍
@@ -102,8 +116,8 @@ flowchart LR
 
 ## 风险、已知限制与未决问题
 
-1. **阶段 B（批量迁移）**：存量自有 `*.module.css` 62 个按 `X.css.ts`（recipe / `slotsRecipe`）逐个迁，判据只减不增、目标归零；迁移规则见[本包如何写](../standards/HOW_TO_WRITE.md)。
-2. **上游复用保留**：22 个组件的上游 `ui-primitives` CSS Modules 继续吃（`--dsw-*` token），recipe 只管我们的差异；把上游视觉搬进 recipe 是「应用给上游」阶段。
-3. **过渡期 `--dsw-*` 重绑清单**：`Button.extra.css.ts` 的 5 条（`--dsw-alias-button-primary-fill` / `--dsw-alias-button-primary-hover` / `--dsw-alias-button-tool-bar-hover` / `--dsw-alias-interactive-bg-hover` / `--dsw-alias-interactive-bg-active`；判据白名单只放行被 `var()` 引用的 2 个名字），新迁移的 `.css.ts` 不许再加；`Field.css.ts` 的 `:has` 钩子类同属过渡。
+1. **遗留：4 个上层包的 `*.module.css` 属别域未动**：`packages/agent/dsh-conversation`、`packages/agent/dsh-agent`、`packages/agent-ex/session-rdb`、`packages/agent-ex/notifications` 的自有 `*.module.css` 与上游 CSS Modules 复用照旧（含上游业务包的 `SidebarChat.module.css` / `ConversationRoot.module.css`），归各域 owner；构建链对 `.module.css` 的支持保留。
+2. **遗留：`style-map` 的 `kind: "own"` 分支无条目**：组件目录已无自有 `*.module.css`，该分支保留给判据口径。
+3. **遗留：TriggerMenu 浮层无毛玻璃**：浮层由 ui-sdk 自渲染、挂不上独立材质层，底色落 `background.raised` + `shadow.xl`；`backdropFilter` 只有 `surface.css.ts` 一份。
 4. **已知限制：配色不逐条对齐上游**：语义解析后的颜色不保证与上游同名 token 同值；需要对齐时以上游关键色为准人工核对 `values/color-scale.ts`。
-5. **未决：上游映射 / 复写的形态**：`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 如何别名到 our vars、何时撤过渡期例外；由本包 owner 定。
+5. **未决：上游映射 / 复写的形态**：`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 如何别名到 our vars（上游 8 张非 token 规则表当前仍加载）；由本包 owner 定。

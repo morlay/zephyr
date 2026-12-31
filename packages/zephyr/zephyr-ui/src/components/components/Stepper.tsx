@@ -1,10 +1,7 @@
 // 步骤条：一列步骤（序号 / 标题 / 说明 / 连接线）+ 当前步的面板 + 上一步 / 下一步。
 // 当前步、可达性与 roving tabindex 由 `@ui-sdk/react/stepper` 绑定（每步的状态挂在每个 part 的
 // `data-complete` / `data-current` / `data-upcoming` 上，面板只渲染当前步）。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：序号圈是 24px 圆（`999px` 配 `corner-shape: round`，
-// 当前步主色底 + 前景字色、已完成主色描边、未到三级字色），连接线照本包 `Separator` 的 0.5px
-// `--dsw-alias-border-l2`，标题 / 说明照本包 `ListRow` 的 14/22/500 与 13/20 三级字色，
-// 上一步 / 下一步照上游 `Button.module.css` 的 `.sm` / `.primary` 档。
+// 视觉在 `Stepper.css.ts`（slotsRecipe 的 `orientation` / `status` / `disabled` 变体吃 ui-sdk `stepper` 的 part state）。
 
 import type { ReactNode } from "react";
 import {
@@ -21,7 +18,7 @@ import {
   StepperTrigger,
 } from "@ui-sdk/react/stepper";
 import { classes } from "../classes.ts";
-import css from "./Stepper.module.css";
+import { stepperActionsStyle, stepperCopyStyle, stepperRecipe } from "./Stepper.css.ts";
 
 /** 一步。 */
 export interface StepperStep {
@@ -84,9 +81,11 @@ export function Stepper({
       linear={linear}
       orientation={orientation}
       data-role="stepper"
-      className={classes(css.root, className)}
+      className={(state) =>
+        classes(stepperRecipe({ orientation: state.orientation }).root, className)
+      }
     >
-      <StepperList className={classes(css.list)}>
+      <StepperList className={(state) => stepperRecipe({ orientation: state.orientation }).list}>
         {steps.map((step, index) => (
           <StepperItem
             key={step.value}
@@ -94,22 +93,40 @@ export function Stepper({
             disabled={step.disabled === true}
             data-role="stepper-item"
             data-value={step.value}
-            className={classes(css.item)}
+            className={stepperRecipe().item}
           >
-            <StepperTrigger data-role="stepper-trigger" className={classes(css.trigger)}>
-              <StepperIndicator className={classes(css.indicator)}>{index + 1}</StepperIndicator>
-              <span className={classes(css.copy)}>
-                <StepperTitle render={<span />} className={classes(css.title)}>
+            <StepperTrigger
+              data-role="stepper-trigger"
+              className={(state) =>
+                stepperRecipe({ status: state.status, disabled: state.disabled }).trigger
+              }
+            >
+              <StepperIndicator
+                className={(state) => stepperRecipe({ status: state.status }).indicator}
+              >
+                {index + 1}
+              </StepperIndicator>
+              <span className={stepperCopyStyle}>
+                <StepperTitle
+                  render={<span />}
+                  className={(state) =>
+                    stepperRecipe({ status: state.status, disabled: state.disabled }).title
+                  }
+                >
                   {step.title}
                 </StepperTitle>
                 {step.description === undefined ? null : (
-                  <StepperDescription render={<span />} className={classes(css.description)}>
+                  <StepperDescription render={<span />} className={stepperRecipe().description}>
                     {step.description}
                   </StepperDescription>
                 )}
               </span>
             </StepperTrigger>
-            <StepperSeparator className={classes(css.separator)} />
+            <StepperSeparator
+              className={(state) =>
+                stepperRecipe({ orientation: state.orientation, status: state.status }).separator
+              }
+            />
           </StepperItem>
         ))}
       </StepperList>
@@ -118,16 +135,22 @@ export function Stepper({
           key={step.value}
           value={step.value}
           data-role="stepper-panel"
-          className={classes(css.panel)}
+          className={(state) => stepperRecipe({ orientation: state.orientation }).panel}
         >
           {step.content}
         </StepperPanel>
       ))}
-      <div className={classes(css.actions)}>
-        <StepperPrevious data-role="stepper-previous" className={classes(css.step)}>
+      <div className={stepperActionsStyle}>
+        <StepperPrevious
+          data-role="stepper-previous"
+          className={(state) => stepperRecipe({ disabled: state.disabled }).previous}
+        >
           {previousLabel}
         </StepperPrevious>
-        <StepperNext data-role="stepper-next" className={classes(css.step, css.next)}>
+        <StepperNext
+          data-role="stepper-next"
+          className={(state) => stepperRecipe({ disabled: state.disabled }).next}
+        >
           {nextLabel}
         </StepperNext>
       </div>

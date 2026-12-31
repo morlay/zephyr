@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { Listbox as UiListbox, ListboxItem, ListboxItemIndicator } from "@ui-sdk/react/listbox";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular } from "../icons/icons.tsx";
-import css from "./Listbox.module.css";
+import { listboxRecipe } from "./Listbox.css.ts";
+import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
 
 /** `Listbox` 的一个选项。 */
 export interface ListboxOption {
@@ -58,7 +59,7 @@ export function Listbox({
       disabled={disabled}
       aria-label={label}
       data-role="listbox"
-      className={classes(css.root, className)}
+      className={(state) => classes(listboxRecipe({ disabled: state.disabled }), className)}
     >
       {options.map((option) => (
         <ListboxItem
@@ -67,10 +68,12 @@ export function Listbox({
           label={option.label}
           disabled={option.disabled === true}
           data-role="listbox-item"
-          className={classes(css.item)}
+          className={(state) =>
+            classes(menuItemRecipe({ highlighted: state.highlighted, disabled: state.disabled }))
+          }
         >
-          <span className={classes(css.itemLabel)}>{option.label}</span>
-          <ListboxItemIndicator className={classes(css.check)}>
+          <span className={menuItemLabelStyle}>{option.label}</span>
+          <ListboxItemIndicator className={menuCheckStyle}>
             <IconCheckOutlineRegular size={14} />
           </ListboxItemIndicator>
         </ListboxItem>

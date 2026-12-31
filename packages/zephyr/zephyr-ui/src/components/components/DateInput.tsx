@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { DateInput as UiDateInput, DateInputSegment } from "@ui-sdk/react/date-input";
 import { classes } from "../classes.ts";
-import css from "./DateInput.module.css";
+import { dateInputLiteralStyle, dateInputSegmentStyle, dateInputStyle } from "./DateInput.css.ts";
 
 export interface DateInputProps {
   /** 当前日期（`"2026-03-14"`），`null` 表示空。控件完全受控。 */
@@ -59,14 +59,14 @@ export function DateInput({
       readOnly={readOnly}
       aria-label={label}
       data-role="date-input"
-      className={classes(css.root, className)}
+      className={classes(dateInputStyle, className)}
     >
       {(state) =>
         state.segments.map((segment) => (
           <DateInputSegment
             key={segment.key}
             segment={segment}
-            className={classes(segment.editable ? css.segment : css.literal)}
+            className={segment.editable ? dateInputSegmentStyle : dateInputLiteralStyle}
             {...(segment.editable ? { "data-role": "date-input-segment" } : {})}
           />
         ))

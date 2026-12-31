@@ -1,13 +1,10 @@
 // 组合框：可打字的输入框 + 浮层选项列表（打得进字就过滤、点一项选中；`value` 为 `null` 表示未选）。
 // 打开 / 关闭、过滤、走位与选中都由 `@ui-sdk/react/combobox` 绑定（输入框是 `role=combobox`，
 // 列表是 `role=listbox` 的 popover）；本文件只定义样式与对外 props。
-// 视觉自写（上游 `ui-primitives` 没有同名片）：外壳照上游 `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、
-// radius-md、layer-1 底），尾部展开按钮照 `SearchField.module.css` 的 `.clear`（24×24、radius-sm、hover 底）；
-// 浮层材质复用上游 `MenuSurface.module.css` 的 `.surface` / `.material`（与 `Menu` 同一做法），卡片与行照
-// 上游 `Menu.module.css` 的 `.list` / `.item` / `.check`。
+// 视觉在 `Combobox.css.ts`（slotsRecipe 的 `disabled` 变体吃 input part state）+ `Menu.css.ts` 的行档 +
+// `surface.css.ts` 的浮层材质。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   Combobox as UiCombobox,
   ComboboxContent,
@@ -21,7 +18,14 @@ import {
 } from "@ui-sdk/react/combobox";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular, IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./Combobox.module.css";
+import {
+  comboboxEmptyStyle,
+  comboboxListStyle,
+  comboboxRecipe,
+  comboboxToggleStyle,
+} from "./Combobox.css.ts";
+import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 /** `Combobox` 的一个选项。 */
 export interface ComboboxOption {
@@ -81,23 +85,23 @@ export function Combobox({
       <div
         data-role="combobox"
         data-disabled={disabled ? "" : undefined}
-        className={classes(css.root, className)}
+        className={classes(comboboxRecipe({ disabled }).root, className)}
       >
         <ComboboxInput
           aria-label={label}
           {...(placeholder === undefined ? {} : { placeholder })}
-          className={classes(css.input)}
+          className={(state) => comboboxRecipe({ disabled: state.disabled }).input}
         />
-        <ComboboxTrigger aria-label={toggleLabel} className={classes(css.toggle)}>
+        <ComboboxTrigger aria-label={toggleLabel} className={comboboxToggleStyle}>
           <IconChevronDownOutlineRegular />
         </ComboboxTrigger>
       </div>
       <ComboboxContent
         data-role="combobox-content"
-        className={classes(surfaceCss.surface, css.content)}
+        className={classes(surfaceRecipe(), comboboxRecipe().content)}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
-        <ComboboxList className={classes(css.list)}>
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
+        <ComboboxList className={comboboxListStyle}>
           {options.map((option) => (
             <ComboboxItem
               key={option.value}
@@ -105,16 +109,18 @@ export function Combobox({
               label={option.label}
               disabled={option.disabled === true}
               data-role="combobox-item"
-              className={classes(css.item)}
+              className={(state) =>
+                menuItemRecipe({ highlighted: state.highlighted, disabled: state.disabled })
+              }
             >
-              <ComboboxItemText className={classes(css.itemLabel)}>{option.label}</ComboboxItemText>
-              <ComboboxItemIndicator className={classes(css.check)}>
+              <ComboboxItemText className={menuItemLabelStyle}>{option.label}</ComboboxItemText>
+              <ComboboxItemIndicator className={menuCheckStyle}>
                 <IconCheckOutlineRegular size={14} />
               </ComboboxItemIndicator>
             </ComboboxItem>
           ))}
         </ComboboxList>
-        <ComboboxEmpty className={classes(css.empty)}>{emptyLabel}</ComboboxEmpty>
+        <ComboboxEmpty className={comboboxEmptyStyle}>{emptyLabel}</ComboboxEmpty>
       </ComboboxContent>
     </UiCombobox>
   );

@@ -2,12 +2,26 @@
 // 末尾可带一行「输入你的答案」的自定义答案行。版式照上游 `ui-user-questions` 的 `QuestionComposer`（同一套
 // 序号方块 / 40px 行高 / 选中浅底描边 / 自定义行），行为与可访问性走原生 `button` + `role=radio|checkbox` +
 // `aria-checked`（键盘与焦点由浏览器给）。选中由调用方持有（`value` 是选中项的值列表）。
+// 视觉在 `ChoiceGroup.css.ts`（纯 `style()` 常量 + 属性选择器）。
 
 import type { ReactNode } from "react";
 import { recommendedLabelOf } from "../behavior/recommended-label.ts";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular, IconEditOutlineRegular } from "../icons/icons.tsx";
-import css from "./ChoiceGroup.module.css";
+import {
+  choiceGroupBadgeStyle,
+  choiceGroupCheckboxCheckedStyle,
+  choiceGroupCheckboxStyle,
+  choiceGroupChoiceStyle,
+  choiceGroupCopyStyle,
+  choiceGroupCustomRowStyle,
+  choiceGroupDescriptionStyle,
+  choiceGroupFieldStyle,
+  choiceGroupLabelStyle,
+  choiceGroupLineStyle,
+  choiceGroupNumberStyle,
+  choiceGroupStyle,
+} from "./ChoiceGroup.css.ts";
 
 /** 一个选项。 */
 export interface ChoiceOption {
@@ -79,7 +93,7 @@ export function ChoiceGroup({
       data-role="choice-group"
       data-multiple={multiple ? "true" : "false"}
       role={multiple ? "group" : "radiogroup"}
-      className={classes(css.group, className)}
+      className={classes(choiceGroupStyle, className)}
     >
       {options.map((option, index) => {
         const display = recommendedLabelOf(option.label);
@@ -95,58 +109,61 @@ export function ChoiceGroup({
             aria-checked={selected}
             aria-label={display.label}
             disabled={disabled}
-            className={classes(css.choice, selected ? css.choiceSelected : undefined)}
+            className={choiceGroupChoiceStyle}
             onClick={() => {
               toggle(option.value);
             }}
           >
             {multiple ? (
               <span
-                className={classes(css.checkbox, selected ? css.checkboxChecked : undefined)}
+                className={classes(
+                  choiceGroupCheckboxStyle,
+                  selected ? choiceGroupCheckboxCheckedStyle : undefined,
+                )}
                 aria-hidden="true"
               >
                 {selected ? <IconCheckOutlineRegular size={12} /> : null}
               </span>
             ) : (
-              <span className={css.number} aria-hidden="true">
+              <span className={choiceGroupNumberStyle} aria-hidden="true">
                 {String(index + 1)}
               </span>
             )}
-            <span className={css.copy}>
-              <span className={css.line}>
-                <span className={css.label}>{display.label}</span>
+            <span className={choiceGroupCopyStyle}>
+              <span className={choiceGroupLineStyle}>
+                <span className={choiceGroupLabelStyle}>{display.label}</span>
                 {display.recommended && recommendedLabel !== undefined ? (
-                  <span data-role="choice-recommended" className={css.badge}>
+                  <span data-role="choice-recommended" className={choiceGroupBadgeStyle}>
                     {recommendedLabel}
                   </span>
                 ) : null}
               </span>
               {option.description === undefined || option.description.trim() === "" ? null : (
-                <span className={css.description}>{option.description}</span>
+                <span className={choiceGroupDescriptionStyle}>{option.description}</span>
               )}
             </span>
           </button>
         );
       })}
       {custom === undefined ? null : (
-        <div data-role="choice-custom" className={css.customRow}>
+        <div data-role="choice-custom" className={choiceGroupCustomRowStyle}>
           {multiple ? (
             <span
               className={classes(
-                css.checkbox,
-                custom.value !== "" ? css.checkboxChecked : undefined,
+                choiceGroupCheckboxStyle,
+                custom.value !== "" ? choiceGroupCheckboxCheckedStyle : undefined,
               )}
               aria-hidden="true"
             >
               {custom.value === "" ? null : <IconCheckOutlineRegular size={12} />}
             </span>
           ) : (
-            <span className={css.number} aria-hidden="true">
+            <span className={choiceGroupNumberStyle} aria-hidden="true">
               <IconEditOutlineRegular size={12} />
             </span>
           )}
           <textarea
-            className={css.field}
+            className={choiceGroupFieldStyle}
             aria-label={custom.label}
             placeholder={custom.placeholder}
             rows={1}

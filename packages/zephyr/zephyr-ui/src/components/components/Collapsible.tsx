@@ -12,7 +12,12 @@ import {
 } from "@ui-sdk/react/collapsible";
 import { classes } from "../classes.ts";
 import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./Collapsible.module.css";
+import {
+  collapsibleChevronOpenStyle,
+  collapsibleChevronStyle,
+  collapsibleRecipe,
+  collapsibleTitleStyle,
+} from "./Collapsible.css.ts";
 
 export interface CollapsibleProps {
   /** 是否展开；控件完全受控。 */
@@ -50,13 +55,24 @@ export function Collapsible({
       }}
       disabled={disabled}
       data-role="collapsible"
-      className={classes(css.root, className)}
+      className={(state) => classes(collapsibleRecipe(state).root, className)}
     >
-      <CollapsibleTrigger data-role="collapsible-trigger" className={classes(css.trigger)}>
-        <span className={classes(css.title)}>{trigger}</span>
-        <IconChevronDownOutlineRegular className={classes(css.chevron)} />
+      <CollapsibleTrigger
+        data-role="collapsible-trigger"
+        className={(state) => classes(collapsibleRecipe(state).trigger)}
+      >
+        <span className={collapsibleTitleStyle}>{trigger}</span>
+        <IconChevronDownOutlineRegular
+          className={classes(
+            collapsibleChevronStyle,
+            open ? collapsibleChevronOpenStyle : undefined,
+          )}
+        />
       </CollapsibleTrigger>
-      <CollapsiblePanel data-role="collapsible-panel" className={classes(css.panel)}>
+      <CollapsiblePanel
+        data-role="collapsible-panel"
+        className={(state) => classes(collapsibleRecipe(state).panel)}
+      >
         {children}
       </CollapsiblePanel>
     </UiCollapsible>

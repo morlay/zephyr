@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { TokenInputValue } from "@ui-sdk/react/token-input";
 import { TokenInput } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 const TOKEN_VALUE: TokenInputValue = [
   "请看 ",
@@ -26,7 +26,7 @@ function TokenInputDemo(): ReactNode {
           placeholder="输入内容…"
           value={value}
           onChange={setValue}
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
       </GalleryCell>
       <GalleryCell state="空（placeholder）">
@@ -35,7 +35,7 @@ function TokenInputDemo(): ReactNode {
           placeholder="输入内容…"
           value={[]}
           onChange={() => {}}
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
       </GalleryCell>
       <GalleryCell state="disabled">
@@ -44,7 +44,7 @@ function TokenInputDemo(): ReactNode {
           value={TOKEN_VALUE}
           disabled
           onChange={() => {}}
-          className={css.block ?? ""}
+          className={blockStyle ?? ""}
         />
       </GalleryCell>
     </GalleryDemo>

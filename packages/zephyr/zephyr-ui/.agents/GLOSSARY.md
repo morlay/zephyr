@@ -60,7 +60,7 @@ _避免使用_：路由条目、route
 `Stack` / `Row` / `Text`（`src/components/layouts/`），档位常量在 `scales.ts`。业务页面只摆结构与选档，不写样式。
 
 **公共 UI 组件**（controls）：
-住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉来源两类**：有上游同名件 → 吃上游 `ui-primitives` 的 CSS Modules + 本包差异表只写「上游选择器 → ui-sdk 落点」（不抄数值），无对应件 → 按 dsh 语言自写 `X.css.ts`（recipe / `slotsRecipe`，token 走主题契约 `vars`；见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)）。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
+住在本包 `src/components/components/` 的公共组件（控件、列表 / 分组 / 表单、浮层与选择件…）；**清单以 barrel 的导出为准**（`src/components/components/index.ts`，由包根显式转出），不在这里逐件列——代表几件：`Button`、`Input`、`Switch`、`Menu`、`Tabs`、`Modal`、`Checkbox`、`Select`。图标在 `src/components/icons/`（`Icon*`）。行为与可访问性来自 `@ui-sdk/core`（经 `@ui-sdk/react` 绑定）或元素自身（`ListRow` 的静态行头、`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`）；**视觉全部在本包 `X.css.ts`**（recipe / `slotsRecipe`，token 走主题契约 `vars`）：上游同名件的表已全部重写进来（`style-map.ts` 的落点 `rewritten`），组件 TSX 不再 import 上游 `*.module.css`；见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)。取舍见 [ADR 不加载 ui-sdk 默认样式层](./adrs/20261230-不加载ui-sdk默认样式层.md)。
 
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
@@ -85,19 +85,22 @@ _避免使用_：主题 token 表、token 生成物
 
 **recipe**：
 组件样式的形态：`X.css.ts` 里的 `recipe({ base, variants, compoundVariants, defaultVariants })`（`@vanilla-extract/recipes`）→ 返回类名；variants 分设计变体（我们的 props 词表 `size` / `variant` / `tone` / `intent`）与 ui-sdk state 字段两层。见 [ADR 组件样式是 recipes 且与 ui-sdk 对应](./adrs/20261230-组件样式是recipes且与ui-sdk对应.md)。
-_避免使用_：组件样式表、CSS Modules（那是上游复用的那一类）
+_避免使用_：组件样式表、CSS Modules（上游那套形态已不再 import，本包自有 `*.module.css` 归零）
 
 **slotsRecipe**：
 多 slot recipe（Panda `sva` 的最小等价）：`@morlay/zephyr-ui/styles` 的 `slotsRecipe({ slots, base, variants, compoundVariants, defaultVariants }) → (props?) => Record<slot, 类名>`；slot 名取 ui-sdk 的 slot 名，没样式的 slot 是空串。`createSlotsRecipe` 是编译产物的运行时入口（`addRecipe` 序列化的导入目标，出口不能改名）。
 
+**surface**（浮层材质）：
+浮层卡片的材质层，唯一一份住 `surface.css.ts`：`surfaceRecipe`（设计变体 `size: md | compact`）+ `surfaceMaterialStyle`；`backdropFilter` 只在这里（别的 `.css.ts` 写它就红）。Menu / Menubar / Select / Combobox / Autocomplete / DatePicker / Popover / HoverCard 都吃它，NavigationMenu 吃 `surfaceRecipe`（没有独立材质层元素）。
+
+**rewritten**（整表重写）：
+`style-map.ts` 的落点类型：整张上游样式表重写进本包 `.css.ts`（不再 import 上游表，token 换 our semantic）。上游 20 张表（15 张 `ui-primitives` + 5 张业务包表）的落点只有 `rewritten` 与 `na`，`own` 分支无条目；判据见 `style-adaptation.spec.ts`。
+
 **textStyle**：
 排版 role 的类名（八个：`heading1` / `heading2` / `heading3` / `title` / `body` / `label` / `caption` / `code`），不是 CSS 变量；用 `vars.typography.*` 组合 `style()`，从 `./theme` 出口转出。
 
-**过渡期例外**：
-上游复用组件还在读 `--dsw-*` 时留下的口子：`Button.extra.css.ts` 把 5 条 `--dsw-alias-*` 重绑回本态（判据白名单只放行被 `var()` 引用的 2 个名字）、`Field.css.ts` 用 `:has` 钩子类给控件外壳上色——应用给上游阶段消除；新迁移的 `.css.ts` 不许再加 `--dsw-*`。
-
 **上游映射后置**：
-`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的运行时映射 / 复写未做：上游 8 张样式表照旧加载，复用 `*.module.css` 仍读上游 token 表；配色只参考上游关键色、不逐条 parity。
+`--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的运行时映射 / 复写未做：上游 8 张样式表（`focus.css` / `scrollbar.css` / `corner-shape.css` 等非 token 规则）仍随主题行加载；组件视觉已全在我们自己的 `*.css.ts`（读 our semantic，`--dsw-*` 零出现）；配色只参考上游关键色、不逐条 parity。
 
 ## 出口
 

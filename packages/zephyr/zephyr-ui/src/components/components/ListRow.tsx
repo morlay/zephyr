@@ -1,12 +1,24 @@
 // 列表行：行头（行首标记 + 标题 / 摘要 + 行尾副文案）与可展开的正文（Gmail / GitHub inbox 那一行）。
 // 可展开时行头是按钮（`@ui-sdk/react/button`：回车与空格的按下意图、`aria-expanded`），与 `ListRowButton` 同一路；
 // 展开与否由调用方持有（业务状态不进控件），正文只在展开时渲染。
-// 未读 / 选中只读 `data-unread` / `data-selected`，视觉在 `ListRow.module.css`。
+// 未读 / 选中只读 `data-unread` / `data-selected`，视觉在 `ListRow.css.ts`（纯 `style()` 常量 + 属性选择器）。
 
 import type { ReactNode } from "react";
 import { Button as UiButton } from "@ui-sdk/react/button";
 import { classes } from "../classes.ts";
-import css from "./ListRow.module.css";
+import {
+  listRowBodyStyle,
+  listRowDotStyle,
+  listRowHeadButtonStyle,
+  listRowHeadStaticStyle,
+  listRowHeadStyle,
+  listRowLeadingStyle,
+  listRowMainStyle,
+  listRowMetaStyle,
+  listRowStyle,
+  listRowSummaryStyle,
+  listRowTitleStyle,
+} from "./ListRow.css.ts";
 import { StateDot } from "./StateDot.tsx";
 
 export interface ListRowProps {
@@ -59,18 +71,18 @@ export function ListRow({
   const glyph =
     leading ??
     (unread ? (
-      <span data-role="unread-dot" className={css.dot}>
+      <span data-role="unread-dot" className={listRowDotStyle}>
         <StateDot state="warning" />
       </span>
     ) : null);
   const head = (
     <>
-      {glyph == null ? null : <span className={css.leading}>{glyph}</span>}
-      <span className={css.main}>
-        <span className={css.title}>{title}</span>
-        {summary == null ? null : <span className={css.summary}>{summary}</span>}
+      {glyph == null ? null : <span className={listRowLeadingStyle}>{glyph}</span>}
+      <span className={listRowMainStyle}>
+        <span className={listRowTitleStyle}>{title}</span>
+        {summary == null ? null : <span className={listRowSummaryStyle}>{summary}</span>}
       </span>
-      {meta == null ? null : <span className={css.meta}>{meta}</span>}
+      {meta == null ? null : <span className={listRowMetaStyle}>{meta}</span>}
     </>
   );
   return (
@@ -80,24 +92,27 @@ export function ListRow({
       data-unread={unread ? "true" : "false"}
       data-selected={selected ? "true" : "false"}
       data-expanded={expandable ? (expanded ? "true" : "false") : undefined}
-      className={classes(css.row, className)}
+      className={classes(listRowStyle, className)}
     >
       {expandable ? (
         <UiButton
           data-role="list-row-head"
           aria-expanded={expanded}
-          className={classes(css.head, css.headButton)}
+          className={classes(listRowHeadStyle, listRowHeadButtonStyle)}
           {...(onToggle === undefined ? {} : { onClick: onToggle })}
         >
           {head}
         </UiButton>
       ) : (
-        <div data-role="list-row-head" className={classes(css.head, css.headStatic)}>
+        <div
+          data-role="list-row-head"
+          className={classes(listRowHeadStyle, listRowHeadStaticStyle)}
+        >
           {head}
         </div>
       )}
       {expandable && !expanded ? null : (
-        <div data-role="list-row-body" className={css.body}>
+        <div data-role="list-row-body" className={listRowBodyStyle}>
           {children}
         </div>
       )}

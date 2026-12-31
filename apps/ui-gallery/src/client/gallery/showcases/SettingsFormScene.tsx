@@ -17,7 +17,7 @@ import {
   type SelectOption,
 } from "@morlay/zephyr-ui";
 
-import css from "../gallery.module.css";
+import { blockStyle } from "../gallery.css.ts";
 
 const MODEL_OPTIONS: readonly SelectOption[] = [
   { value: "deepseek-chat", label: "deepseek-chat" },
@@ -83,7 +83,7 @@ export function Scene(): ReactNode {
           label="工作区名称"
           description="展示在会话标题与通知里"
           error={nameInvalid ? "名称不能为空" : undefined}
-          className={css.block}
+          className={blockStyle}
         >
           <Input
             aria-label="工作区名称"

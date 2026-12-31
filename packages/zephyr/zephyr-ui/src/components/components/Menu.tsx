@@ -1,16 +1,27 @@
 // 下拉菜单：挂在锚点上的动作清单（数据行 `items` 或组件行 `MenuItemButton` 两种写法都收）。
 // 打开 / 关闭、走位与焦点、Escape 与外部点击都由 `@ui-sdk/react/menu` 绑定；
-// 视觉直接吃上游 `ui-primitives` 的 `Menu.module.css`（行）与 `MenuSurface.module.css`（浮层材质），
-// 差异只在 `Menu.extra.module.css`。
+// 视觉是 `Menu.css.ts`（卡片 / 行 / 分隔线 / 分组标题，重写自上游 `Menu.module.css`）与 `surface.css.ts`
+// （浮层材质，与其它浮层共用）；行的状态吃 ui-sdk `menu` 的 part state（`className` 传函数）。
+// 两行行（名称 + 说明）的折行是 `Menu.css.ts` 的 `menuStackedLabelStyle` / `menuStackedNameStyle` / `menuStackedDescriptionStyle`。
 
 import { useId, useState, type ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Menu.module.css";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import { Menu as UiMenu, MenuContent, MenuItem as UiMenuItem } from "@ui-sdk/react/menu";
 import { menuRowsOf } from "../behavior/menu-entries.ts";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular } from "../icons/icons.tsx";
-import extraCss from "./Menu.extra.module.css";
+import {
+  menuAnchorStyle,
+  menuCheckStyle,
+  menuGroupLabelStyle,
+  menuItemLabelStyle,
+  menuItemRecipe,
+  menuListStyle,
+  menuSeparatorStyle,
+  menuStackedDescriptionStyle,
+  menuStackedLabelStyle,
+  menuStackedNameStyle,
+} from "./Menu.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 /** 一条数据行。 */
 export interface MenuItem {
@@ -93,7 +104,11 @@ export function Menu({
         if (!next) onClose?.();
       }}
     >
-      <span ref={setAnchorEl} className={classes(uiCss.root, className)} data-role="menu-anchor">
+      <span
+        ref={setAnchorEl}
+        className={classes(menuAnchorStyle, className)}
+        data-role="menu-anchor"
+      >
         {anchor}
       </span>
       <MenuContent
@@ -103,16 +118,16 @@ export function Menu({
         /* 关掉之后焦点回到锚点里的那个按钮（与上游同一件事：归还给打开它的控件）。 */
         finalFocus={() => anchorEl?.querySelector<HTMLElement>("button") ?? null}
         data-role="menu"
-        className={classes(uiCss.list, surfaceCss.surface, extraCss.list, listClassName)}
+        className={classes(menuListStyle, surfaceRecipe(), listClassName)}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
         {rendered.map((row) => {
           if (row.kind === "separator") {
-            return <div key={row.id} role="separator" className={uiCss.separator} />;
+            return <div key={row.id} role="separator" className={menuSeparatorStyle} />;
           }
           if (row.kind === "label") {
             return (
-              <div key={row.id} role="presentation" className={uiCss.label}>
+              <div key={row.id} role="presentation" className={menuGroupLabelStyle}>
                 {row.text}
               </div>
             );
@@ -124,26 +139,29 @@ export function Menu({
               disabled={row.disabled}
               destructive={row.danger}
               data-role="menu-item"
-              className={classes(
-                uiCss.item,
-                row.selected ? uiCss.selected : undefined,
-                row.danger ? uiCss.danger : undefined,
-                extraCss.row,
-                row.danger ? extraCss.dangerRow : undefined,
-              )}
+              className={(state) =>
+                classes(
+                  menuItemRecipe({
+                    highlighted: state.highlighted,
+                    disabled: state.disabled,
+                    pending: state.pending,
+                    tone: row.danger ? "danger" : undefined,
+                  }),
+                )
+              }
               onSelect={() => {
                 onSelect?.(row.id);
               }}
             >
               {row.description === undefined ? (
-                <span className={uiCss.itemLabel}>{row.label}</span>
+                <span className={menuItemLabelStyle}>{row.label}</span>
               ) : (
-                <span className={classes(uiCss.itemLabel, extraCss.stackedLabel)}>
-                  <span className={extraCss.stackedName}>{row.label}</span>
-                  <span className={extraCss.stackedDescription}>{row.description}</span>
+                <span className={menuStackedLabelStyle}>
+                  <span className={menuStackedNameStyle}>{row.label}</span>
+                  <span className={menuStackedDescriptionStyle}>{row.description}</span>
                 </span>
               )}
-              {row.selected ? <IconCheckOutlineRegular className={uiCss.check} /> : null}
+              {row.selected ? <IconCheckOutlineRegular className={menuCheckStyle} /> : null}
             </UiMenuItem>
           );
         })}
@@ -197,23 +215,27 @@ export function MenuItemButton({
         data-role="menu-item"
         aria-describedby={explained ? reasonId : undefined}
         title={explained ? disabledReason : undefined}
-        className={classes(
-          uiCss.item,
-          danger ? uiCss.danger : undefined,
-          extraCss.row,
-          danger ? extraCss.dangerRow : undefined,
-          className,
-        )}
+        className={(state) =>
+          classes(
+            menuItemRecipe({
+              highlighted: state.highlighted,
+              disabled: state.disabled,
+              pending: state.pending,
+              tone: danger ? "danger" : undefined,
+            }),
+            className,
+          )
+        }
         onSelect={() => {
           onSelect();
         }}
       >
         {description === undefined ? (
-          <span className={uiCss.itemLabel}>{children}</span>
+          <span className={menuItemLabelStyle}>{children}</span>
         ) : (
-          <span className={classes(uiCss.itemLabel, extraCss.stackedLabel)}>
-            <span className={extraCss.stackedName}>{children}</span>
-            <span className={extraCss.stackedDescription}>{description}</span>
+          <span className={menuStackedLabelStyle}>
+            <span className={menuStackedNameStyle}>{children}</span>
+            <span className={menuStackedDescriptionStyle}>{description}</span>
           </span>
         )}
       </UiMenuItem>

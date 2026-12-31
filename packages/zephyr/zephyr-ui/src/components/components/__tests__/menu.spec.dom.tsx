@@ -2,8 +2,15 @@
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Menu.module.css";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import {
+  menuItemLabelStyle,
+  menuItemRecipe,
+  menuListStyle,
+  menuStackedDescriptionStyle,
+  menuStackedLabelStyle,
+  menuStackedNameStyle,
+} from "../Menu.css.ts";
 import { Menu, MenuItemButton } from "../Menu.tsx";
 
 interface Actions {
@@ -76,11 +83,13 @@ describe("菜单渲染层", () => {
     );
     const desc = screen.getByText(/功能完整的编码 Agent/u);
     const label = desc.parentElement;
-    expect(label?.className).toContain("itemLabel");
-    expect(label?.className).toContain("stackedLabel");
+    // 两行行走列排的文字列（`menuStackedLabelStyle`），不挂单行截断的 `menuItemLabelStyle`。
+    expect(label?.className).toContain(menuStackedLabelStyle);
+    expect(label?.className).not.toContain(menuItemLabelStyle);
     expect(label?.textContent).toContain("编码模式");
-    // 说明用两行行的类（折行规则在 `Menu.extra.module.css` 的 `.stackedLabel` / `.stackedDescription`）。
-    expect(desc.className).toContain("stackedDescription");
+    // 名称与说明各有自己的类（折行规则在 `Menu.css.ts` 的 `menuStackedNameStyle` / `menuStackedDescriptionStyle`）。
+    expect(label?.firstElementChild?.className).toContain(menuStackedNameStyle);
+    expect(desc.className).toContain(menuStackedDescriptionStyle);
   });
 
   test("锚点照常渲染；打开时数据行按顺序落地，带 data-role 与上游类", () => {
@@ -92,9 +101,9 @@ describe("菜单渲染层", () => {
     expect(items.map((item) => item.textContent?.trim())).toEqual(["保存为默认", "另存为", "删除"]);
     for (const item of items) {
       expect(item.getAttribute("data-role")).toBe("menu-item");
-      expect(item.className).toContain(uiCss.item);
+      expect(item.className).toContain(menuItemRecipe.classNames.base);
     }
-    expect(document.querySelector("[data-role='menu']")?.className).toContain(uiCss.list);
+    expect(document.querySelector("[data-role='menu']")?.className).toContain(menuListStyle);
     expect(screen.getByRole("separator")).toBeTruthy();
     expect(screen.getByText("更多")).toBeTruthy();
   });
@@ -107,7 +116,9 @@ describe("菜单渲染层", () => {
     const disabled = screen.getByRole("menuitem", { name: "另存为" });
     expect(disabled.getAttribute("aria-disabled")).toBe("true");
     expect(disabled.hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("menuitem", { name: "删除" }).className).toContain(uiCss.danger);
+    expect(screen.getByRole("menuitem", { name: "删除" }).className).toContain(
+      menuItemRecipe.classNames.variants.tone.danger ?? "",
+    );
   });
 
   test("点数据行：回调带 id，菜单随后关闭", async () => {
@@ -142,7 +153,7 @@ describe("菜单渲染层", () => {
     );
     const row = screen.getByRole("menuitem", { name: "重命名" });
     expect(row.getAttribute("data-role")).toBe("menu-item");
-    expect(row.className).toContain(uiCss.item);
+    expect(row.className).toContain(menuItemRecipe.classNames.base);
     const explained = screen.getByRole("menuitem", { name: "导出" });
     expect(explained.getAttribute("aria-disabled")).toBe("true");
     const reasonId = explained.getAttribute("aria-describedby");
@@ -169,8 +180,14 @@ describe("菜单渲染层", () => {
     if (deleteRow === undefined) throw new Error("没有删除行");
     fireEvent.pointerMove(deleteRow);
     expect(deleteRow.hasAttribute("data-highlighted")).toBe(true);
-    // extra 的 `.dangerRow.dangerRow[data-highlighted]` 与 `.row.row[data-highlighted]` 都按这两个属性命中。
-    expect(deleteRow.className).toContain("dangerRow");
+    // 高亮与破坏性行都是 recipe 的变体类（`highlighted` 吃 ui-sdk 的 state，`tone` 是我们的设计变体）。
+    expect(deleteRow.className).toContain(
+      menuItemRecipe.classNames.variants.highlighted.true ?? "",
+    );
+    expect(deleteRow.className).toContain(menuItemRecipe.classNames.variants.tone.danger ?? "");
     expect(items[0]?.hasAttribute("data-highlighted")).toBe(false);
+    expect(items[0]?.className).not.toContain(
+      menuItemRecipe.classNames.variants.highlighted.true ?? "highlighted-true",
+    );
   });
 });

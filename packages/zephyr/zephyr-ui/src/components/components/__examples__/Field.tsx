@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Field, Input } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 function FieldDemo(): ReactNode {
   const [model, setModel] = useState("");
@@ -14,7 +14,7 @@ function FieldDemo(): ReactNode {
       states={["default", "带描述", "错误（invalid）", "disabled"]}
     >
       <GalleryCell state="标签 + 描述">
-        <Field label="模型" description="用于补全的模型名" className={css.block}>
+        <Field label="模型" description="用于补全的模型名" className={blockStyle}>
           <Input
             aria-label="模型"
             value={model}
@@ -26,12 +26,12 @@ function FieldDemo(): ReactNode {
         </Field>
       </GalleryCell>
       <GalleryCell state="错误（invalid）">
-        <Field label="密钥" error="密钥不能为空" className={css.block}>
+        <Field label="密钥" error="密钥不能为空" className={blockStyle}>
           <Input aria-label="密钥" placeholder="sk-…" onChange={() => {}} aria-invalid />
         </Field>
       </GalleryCell>
       <GalleryCell state="disabled">
-        <Field label="模型" description="当前部署锁死了这个字段" disabled className={css.block}>
+        <Field label="模型" description="当前部署锁死了这个字段" disabled className={blockStyle}>
           <Input aria-label="模型（禁用）" value="deepseek-chat" onChange={() => {}} />
         </Field>
       </GalleryCell>

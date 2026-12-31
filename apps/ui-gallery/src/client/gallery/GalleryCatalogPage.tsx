@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Button, Row, Stack, Text } from "@morlay/zephyr-ui";
 import { UNCOVERED_GROUP, galleryCatalog } from "./catalog.ts";
 import { GalleryShell, type GalleryPageProps } from "./GalleryShell.tsx";
-import css from "./gallery.module.css";
+import { catalogStyle, sectionStyle } from "./gallery.css.ts";
 
 /**
  * 画组件目录页。
@@ -28,7 +28,7 @@ export function GalleryCatalogPage({ theme, router }: GalleryPageProps): ReactNo
           group.id === UNCOVERED_GROUP ? (
             <section
               key={group.id}
-              className={css.section}
+              className={sectionStyle}
               data-role="gallery-uncovered"
               data-group={group.id}
             >
@@ -43,7 +43,7 @@ export function GalleryCatalogPage({ theme, router }: GalleryPageProps): ReactNo
           ) : (
             <section
               key={group.id}
-              className={css.section}
+              className={sectionStyle}
               data-role="gallery-catalog-group"
               data-group={group.id}
             >
@@ -55,7 +55,7 @@ export function GalleryCatalogPage({ theme, router }: GalleryPageProps): ReactNo
                   {`${String(group.entries.length)} 件`}
                 </Text>
               </Row>
-              <div className={css.catalog}>
+              <div className={catalogStyle}>
                 {group.entries.map((entry) => (
                   <span
                     key={entry.name}

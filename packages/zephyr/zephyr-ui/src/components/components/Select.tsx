@@ -1,13 +1,10 @@
 // 下拉选择：触发按钮 + 浮层列表里选一项（`value` 为 `null` 表示未选，由调用方持有）。
 // 打开 / 关闭、走位、搜索与选中都由 `@ui-sdk/react/select` 绑定（触发是 `role=combobox` 的按钮，
 // 列表是 `role=listbox` 的 popover）；本文件只定义样式与对外 props。
-// 视觉自写（上游 `ui-primitives` 没有同名片）：浮层材质直接吃上游 `MenuSurface.module.css` 的 `.surface` /
-// `.material`（与 `Menu` 同一做法）；触发按钮外壳照上游 `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、
-// radius-md、layer-1 底），卡片与行照上游 `Menu.module.css` 的 `.list` / `.item` / `.check`（34px 行高、
-// 6 8 内距、13/20、radius-md、hover 底、禁用 0.4、行尾勾）。
+// 视觉在 `Select.css.ts`（slotsRecipe 的 open / disabled / placeholder 变体）+ `Menu.css.ts` 的行档
+// （menuItemRecipe / menuItemLabelStyle / menuCheckStyle）+ `surface.css.ts` 的浮层材质。
 
 import type { ReactNode } from "react";
-import surfaceCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/MenuSurface.module.css";
 import {
   Select as UiSelect,
   SelectContent,
@@ -20,7 +17,9 @@ import {
 } from "@ui-sdk/react/select";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular, IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./Select.module.css";
+import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
+import { selectChevronStyle, selectListStyle, selectRecipe } from "./Select.css.ts";
+import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 
 /** `Select` 的一个选项。 */
 export interface SelectOption {
@@ -74,20 +73,29 @@ export function Select({
       <SelectTrigger
         aria-label={label}
         data-role="select"
-        className={classes(css.trigger, className)}
+        className={(state) =>
+          classes(
+            selectRecipe({
+              open: state.open,
+              disabled: state.disabled,
+              placeholder: state.placeholder,
+            }).trigger,
+            className,
+          )
+        }
       >
         <SelectValue
-          className={classes(css.value)}
+          className={selectRecipe().value}
           {...(placeholder === undefined ? {} : { placeholder })}
         />
-        <IconChevronDownOutlineRegular className={classes(css.chevron)} />
+        <IconChevronDownOutlineRegular className={selectChevronStyle} />
       </SelectTrigger>
       <SelectContent
         data-role="select-content"
-        className={classes(surfaceCss.surface, css.content)}
+        className={classes(surfaceRecipe(), selectRecipe().content)}
       >
-        <div aria-hidden="true" className={surfaceCss.material} />
-        <SelectList className={classes(css.list)}>
+        <div aria-hidden="true" className={surfaceMaterialStyle} />
+        <SelectList className={selectListStyle}>
           {options.map((option) => (
             <SelectItem
               key={option.value}
@@ -95,10 +103,12 @@ export function Select({
               label={option.label}
               disabled={option.disabled === true}
               data-role="select-item"
-              className={classes(css.item)}
+              className={(state) =>
+                menuItemRecipe({ highlighted: state.highlighted, disabled: state.disabled })
+              }
             >
-              <SelectItemText className={classes(css.itemLabel)}>{option.label}</SelectItemText>
-              <SelectItemIndicator className={classes(css.check)}>
+              <SelectItemText className={menuItemLabelStyle}>{option.label}</SelectItemText>
+              <SelectItemIndicator className={menuCheckStyle}>
                 <IconCheckOutlineRegular size={14} />
               </SelectItemIndicator>
             </SelectItem>

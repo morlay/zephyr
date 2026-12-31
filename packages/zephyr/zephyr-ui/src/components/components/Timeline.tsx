@@ -17,7 +17,7 @@ import {
   TimelineTitle,
 } from "@ui-sdk/react/timeline";
 import { classes } from "../classes.ts";
-import css from "./Timeline.module.css";
+import { timelineBodyStyle, timelineRecipe } from "./Timeline.css.ts";
 
 /** 一项在时间线上的状态：已完成 / 当前 / 未到。 */
 export type TimelineItemStatus = "complete" | "current" | "upcoming";
@@ -55,7 +55,7 @@ export function Timeline({ items, orientation = "vertical", className }: Timelin
     <UiTimeline
       orientation={orientation}
       data-role="timeline"
-      className={classes(css.root, className)}
+      className={classes(timelineRecipe().root, className)}
     >
       {items.map((item) => (
         <TimelineItem
@@ -64,17 +64,23 @@ export function Timeline({ items, orientation = "vertical", className }: Timelin
           status={item.status ?? "upcoming"}
           data-role="timeline-item"
           data-value={item.value}
-          className={classes(css.item)}
+          className={(state) => classes(timelineRecipe(state).item)}
         >
-          <TimelineMarker className={classes(css.marker)} />
-          <TimelineConnector className={classes(css.connector)} />
-          <div className={classes(css.body)}>
+          <TimelineMarker className={(state) => classes(timelineRecipe(state).marker)} />
+          <TimelineConnector className={(state) => classes(timelineRecipe(state).connector)} />
+          <div className={timelineBodyStyle}>
             {item.time === undefined ? null : (
-              <TimelineTime className={classes(css.time)}>{item.time}</TimelineTime>
+              <TimelineTime className={(state) => classes(timelineRecipe(state).time)}>
+                {item.time}
+              </TimelineTime>
             )}
-            <TimelineTitle className={classes(css.title)}>{item.title}</TimelineTitle>
+            <TimelineTitle className={(state) => classes(timelineRecipe(state).title)}>
+              {item.title}
+            </TimelineTitle>
             {item.description === undefined ? null : (
-              <TimelineDescription className={classes(css.description)}>
+              <TimelineDescription
+                className={(state) => classes(timelineRecipe(state).description)}
+              >
                 {item.description}
               </TimelineDescription>
             )}

@@ -19,7 +19,7 @@ import {
 } from "@ui-sdk/react/carousel";
 import { classes } from "../classes.ts";
 import { IconChevronLeftOutlineRegular, IconChevronRightOutlineRegular } from "../icons/icons.tsx";
-import css from "./Carousel.module.css";
+import { carouselControlsStyle, carouselIndicatorsStyle, carouselRecipe } from "./Carousel.css.ts";
 
 /** 一张幻灯片。 */
 export interface CarouselSlide {
@@ -71,48 +71,48 @@ export function Carousel({
         onPageChange(next);
       }}
       data-role="carousel"
-      className={classes(css.root, className)}
+      className={classes(carouselRecipe().root, className)}
     >
-      <CarouselViewport className={classes(css.viewport)}>
-        <CarouselContent className={classes(css.content)}>
+      <CarouselViewport className={classes(carouselRecipe().viewport)}>
+        <CarouselContent className={classes(carouselRecipe().content)}>
           {slides.map((slide) => (
             <CarouselItem
               key={slide.value}
               data-role="carousel-slide"
               data-value={slide.value}
-              className={classes(css.slide)}
+              className={classes(carouselRecipe().item)}
             >
               {slide.content}
             </CarouselItem>
           ))}
         </CarouselContent>
       </CarouselViewport>
-      <div className={classes(css.controls)}>
+      <div className={carouselControlsStyle}>
         <CarouselPrevious
           aria-label={previousLabel}
           data-role="carousel-previous"
-          className={classes(css.step)}
+          className={(state) => classes(carouselRecipe(state).previous)}
         >
           <IconChevronLeftOutlineRegular size={14} />
         </CarouselPrevious>
         <CarouselIndicatorGroup
           aria-label={indicatorsLabel}
           data-role="carousel-indicators"
-          className={classes(css.indicators)}
+          className={carouselIndicatorsStyle}
         >
           {slides.map((slide, index) => (
             <CarouselIndicator
               key={slide.value}
               aria-label={`${index + 1}`}
               data-role="carousel-indicator"
-              className={classes(css.indicator)}
+              className={(state) => classes(carouselRecipe(state).indicator)}
             />
           ))}
         </CarouselIndicatorGroup>
         <CarouselNext
           aria-label={nextLabel}
           data-role="carousel-next"
-          className={classes(css.step)}
+          className={(state) => classes(carouselRecipe(state).next)}
         >
           <IconChevronRightOutlineRegular size={14} />
         </CarouselNext>

@@ -1,7 +1,7 @@
 // 视图 tab 行：选中、方向键、roving tabindex 与 `aria-selected` 的 attrs 由 `@ui-sdk/react/tabs` 的 parts 铺，
 // 每格的 state（能不能点）与「下一格是谁」取自行为层的 `tabsViewOf` / `tabsNextValue`
 // （`../behavior/tabs-selection.ts`，与 `Menu` 用 `menuRowsOf` 同一路）；
-// 视觉照上游会话头的 tab 类（本包 `Tabs.module.css`，出处与差异见那份 CSS 的注释）。
+// 视觉照上游会话头的 tab 类（本包 `Tabs.css.ts`，出处与差异见那份样式源的注释）。
 
 import type { ReactNode } from "react";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@ui-sdk/react/tabs";
 import { tabsNextValue, tabsViewOf } from "../behavior/tabs-selection.ts";
 import { classes } from "../classes.ts";
-import css from "./Tabs.module.css";
+import { tabsRecipe, tabsTabLabelStyle } from "./Tabs.css.ts";
 
 /** 一格 tab 的显示面。 */
 export interface TabsOption<Value extends string> {
@@ -65,16 +65,18 @@ export function Tabs<Value extends string>({
       data-role="tabs"
       className={classes(className)}
     >
-      <UiTabsList className={classes(css.list)} aria-label={label} data-role="tablist">
+      <UiTabsList className={classes(tabsRecipe().list)} aria-label={label} data-role="tablist">
         {tabs.map((tab, index) => (
           <UiTabsTab
             key={tab.value}
             value={tab.value}
             disabled={view.tabs[index]?.disabled === true}
-            className={classes(css.tab)}
+            className={(state) =>
+              classes(tabsRecipe({ selected: state.selected, disabled: state.disabled }).tab)
+            }
             data-role="tab"
           >
-            <span className={classes(css.tabLabel)}>{tab.label}</span>
+            <span className={tabsTabLabelStyle}>{tab.label}</span>
           </UiTabsTab>
         ))}
       </UiTabsList>

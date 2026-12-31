@@ -1,17 +1,15 @@
 // 勾选框：受控的 checked / indeterminate，`label` 必填（既是可见文本也是无障碍名——渲染点不能把它画成没有
 // 名字的样子）。状态、点击与表单语义由 `@ui-sdk/react/checkbox` 绑定（根是 `button role=checkbox`，里面一个
 // 隐藏的原生 input 参与表单）。
-// 视觉直接吃上游 `ui-primitives` 的 `Checkbox.module.css`（行布局 / 字色 / 勾与横线的配色），差异只在
-// `Checkbox.extra.module.css`：ui-sdk 的勾选框没有可见的原生 input，方框画在指示器
-// （`data-slot="checkbox-indicator"`）上，状态读它的 `data-checked` / `data-indeterminate`，焦点与禁用落在根上。
-// 上游选择器 → ui-sdk 落点见 `style-map.ts`。
+// 视觉是 `Checkbox.css.ts` 的两个 recipe —— 重写自上游 `ui-primitives` 的 `Checkbox.module.css`（不再 import
+// 上游表，token 换 our semantic）；方框画在指示器（`data-slot="checkbox-indicator"`）上，`checked` /
+// `indeterminate` / `disabled` 直接吃 ui-sdk `checkbox` 的 part state。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Checkbox.module.css";
 import { Checkbox as UiCheckbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { classes } from "../classes.ts";
 import { IconCheckOutlineRegular } from "../icons/icons.tsx";
-import extraCss from "./Checkbox.extra.module.css";
+import { checkboxIndicatorRecipe, checkboxRecipe } from "./Checkbox.css.ts";
 
 export interface CheckboxProps {
   /** 当前状态；控件完全受控。 */
@@ -54,9 +52,15 @@ export function Checkbox({
       title={title}
       data-role="checkbox"
       aria-label={label}
-      className={classes(uiCss.checkbox, extraCss.checkbox, className)}
+      className={(state) => classes(checkboxRecipe({ disabled: state.disabled }), className)}
     >
-      <CheckboxIndicator keepMounted className={classes(extraCss.indicator)} aria-hidden="true">
+      <CheckboxIndicator
+        keepMounted
+        className={(state) =>
+          checkboxIndicatorRecipe({ checked: state.checked, indeterminate: state.indeterminate })
+        }
+        aria-hidden="true"
+      >
         <IconCheckOutlineRegular size={12} />
       </CheckboxIndicator>
       {label}

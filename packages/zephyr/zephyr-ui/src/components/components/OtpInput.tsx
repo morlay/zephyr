@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { OTPInput, OTPInputGroup, OTPInputSlot } from "@ui-sdk/react/otp-input";
 import { classes } from "../classes.ts";
-import css from "./OtpInput.module.css";
+import { otpInputRecipe } from "./OtpInput.css.ts";
 
 export interface OtpInputProps {
   /** 当前口令；控件完全受控。 */
@@ -47,15 +47,17 @@ export function OtpInput({
       disabled={disabled}
       aria-label={label}
       data-role="otp-input"
-      className={classes(css.root, className)}
+      className={(state) => classes(otpInputRecipe({ disabled: state.disabled }).root, className)}
     >
-      <OTPInputGroup className={classes(css.group)}>
+      <OTPInputGroup className={classes(otpInputRecipe().group)}>
         {Array.from({ length }, (_, index) => (
           <OTPInputSlot
             key={index}
             index={index}
             data-role="otp-input-slot"
-            className={classes(css.slot)}
+            className={(state) =>
+              classes(otpInputRecipe({ focused: state.focused, disabled: state.disabled }).slot)
+            }
           />
         ))}
       </OTPInputGroup>

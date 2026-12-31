@@ -2,13 +2,10 @@
 // 拖放判定（`data-dragging` / `data-drag-accept` / `data-drag-reject`）、选文件、接受类型与大小校验、
 // 列表的 roving tabindex（方向键走位、Backspace 删掉当前项）都由 `@ui-sdk/react/file-input` 绑定；
 // `value`（`File[]`）由调用方持有。
-// 视觉吃上游 `ui-primitives` 的 `DropZone.module.css`（拖放卡：1.5px 虚线描边、radius-lg、
-// `--dsw-alias-label-tertiary` 文案、20px 图标）；差异只在 `FileInput.extra.module.css`：
-// 拖放态挂 ui-sdk 的 `data-dragging` / `data-drag-reject`（上游挂 `.zone[data-active]`），
-// 列表行与移除按钮是本包自写。映射见 `style-map.ts`。
+// 视觉是 `FileInput.css.ts` 的 recipe —— 拖放卡重写自上游 `ui-primitives` 的 `DropZone.module.css`（不再 import
+// 上游表），文件列表与移除按钮是本包自写；拖放态挂 ui-sdk 的 `dragging` / `dragReject` part state。
 
 import type { ReactNode } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/DropZone.module.css";
 import {
   FileInput as UiFileInput,
   FileInputDropzone,
@@ -20,8 +17,17 @@ import {
 } from "@ui-sdk/react/file-input";
 import { classes } from "../classes.ts";
 import { IconCloseOutlineRegular, IconUploadOutlineRegular } from "../icons/icons.tsx";
-import extraCss from "./FileInput.extra.module.css";
-import css from "./FileInput.module.css";
+import {
+  fileInputDropzoneRecipe,
+  fileInputItemMetaStyle,
+  fileInputItemNameStyle,
+  fileInputItemRecipe,
+  fileInputLabelStyle,
+  fileInputListStyle,
+  fileInputRemoveRecipe,
+  fileInputRootStyle,
+  fileInputTriggerRecipe,
+} from "./FileInput.css.ts";
 
 export interface FileInputProps {
   /** 已选文件；控件完全受控。 */
@@ -74,28 +80,42 @@ export function FileInput({
       {...(maxSize === undefined ? {} : { maxSize })}
       disabled={disabled}
       data-role="file-input"
-      className={classes(css.root, className)}
+      className={classes(fileInputRootStyle, className)}
     >
       <FileInputDropzone
         data-role="file-input-dropzone"
-        className={classes(uiCss.card, css.dropzone)}
+        className={(state) =>
+          fileInputDropzoneRecipe({
+            dragging: state.dragging,
+            dragReject: state.dragReject,
+            disabled: state.disabled,
+          })
+        }
       >
         <IconUploadOutlineRegular />
-        <span className={classes(uiCss.label, extraCss.dropzoneLabel)}>{label}</span>
-        <FileInputTrigger data-role="file-input-trigger" className={classes(extraCss.trigger)}>
+        <span className={fileInputLabelStyle}>{label}</span>
+        <FileInputTrigger
+          data-role="file-input-trigger"
+          className={(state) => fileInputTriggerRecipe({ disabled: state.disabled })}
+        >
           {triggerLabel}
         </FileInputTrigger>
       </FileInputDropzone>
-      <FileInputList data-role="file-input-list" className={classes(css.list)}>
-        <FileInputItem data-role="file-input-item" className={classes(css.item)}>
+      <FileInputList data-role="file-input-list" className={fileInputListStyle}>
+        <FileInputItem
+          data-role="file-input-item"
+          className={(state) => fileInputItemRecipe({ disabled: state.disabled })}
+        >
           {(state) => (
             <>
-              <span className={classes(css.itemName)}>{state.file.name}</span>
-              <span className={classes(css.itemMeta)}>{formatFileSize(state.file.size)}</span>
+              <span className={fileInputItemNameStyle}>{state.file.name}</span>
+              <span className={fileInputItemMetaStyle}>{formatFileSize(state.file.size)}</span>
               <FileInputItemRemove
                 aria-label={`${removeLabel}：${state.file.name}`}
                 data-role="file-input-item-remove"
-                className={classes(css.remove)}
+                className={(removeState) =>
+                  fileInputRemoveRecipe({ disabled: removeState.disabled })
+                }
               >
                 <IconCloseOutlineRegular size={14} />
               </FileInputItemRemove>

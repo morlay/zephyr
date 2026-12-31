@@ -8,7 +8,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Resizable as UiResizable, ResizableHandle, ResizablePanel } from "@ui-sdk/react/resizable";
 import { classes } from "../classes.ts";
-import css from "./Resizable.module.css";
+import { resizableRecipe } from "./Resizable.css.ts";
 
 /** `Resizable` 的一格面板。 */
 export interface ResizablePanelData {
@@ -63,7 +63,7 @@ export function Resizable({
             },
           })}
       data-role="resizable"
-      className={classes(css.root, className)}
+      className={(state) => classes(resizableRecipe(state).root, className)}
     >
       {panels.map((panel, index) => (
         <Fragment key={panel.id}>
@@ -71,7 +71,7 @@ export function Resizable({
             id={panel.id}
             data-role="resizable-panel"
             data-value={panel.id}
-            className={classes(css.panel)}
+            className={(state) => classes(resizableRecipe(state).panel)}
             {...(panel.defaultSize === undefined ? {} : { defaultSize: panel.defaultSize })}
             {...(panel.minSize === undefined ? {} : { minSize: panel.minSize })}
             {...(panel.maxSize === undefined ? {} : { maxSize: panel.maxSize })}
@@ -80,7 +80,10 @@ export function Resizable({
             {panel.children}
           </ResizablePanel>
           {index < panels.length - 1 ? (
-            <ResizableHandle data-role="resizable-handle" className={classes(css.handle)} />
+            <ResizableHandle
+              data-role="resizable-handle"
+              className={(state) => classes(resizableRecipe(state).handle)}
+            />
           ) : null}
         </Fragment>
       ))}

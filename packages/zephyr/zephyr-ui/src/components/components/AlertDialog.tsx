@@ -1,10 +1,8 @@
 // 警示对话框：打断当前操作、等一个回答（「删除这个文件？」）的模态。
 // 开关、焦点陷阱与归还、Escape、点遮罩不作答、两个回答（`value=confirm`）都由 `@ui-sdk/react/alert-dialog`
 // 绑定；卡片与遮罩各自进 top layer，定位与 z-index 归 ui-sdk。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：遮罩与卡片照上游 `Modal.module.css` 的 `.mask` / `.dialog`
-// （`--dsw-alias-bg-mask-1` 底 + `--dsw-mask-blur` 模糊、`--dsw-alias-bg-layer-2` 底、
-// `--dsw-radius-panel` 圆角、`--dsw-elevation-prominent` 阴影、16/24/500 标题、14/22 描述），
-// 两个回答照上游 `Button.module.css` 的 `.sm` / `.primary` 与 `Button.extra.module.css` 的 `tone=danger`。
+// 视觉在 `AlertDialog.css.ts`：卡片 recipe 吃 `dialog` 的 `open` part state，确认按钮 recipe 吃设计变体 `tone`；
+// 上游的遮罩模糊值是 `none`，所以遮罩只铺 `background.overlay`。
 
 import type { ReactNode } from "react";
 import {
@@ -18,7 +16,18 @@ import {
 } from "@ui-sdk/react/alert-dialog";
 import { classes } from "../classes.ts";
 import { IconWarningOutlineRegular } from "../icons/icons.tsx";
-import css from "./AlertDialog.module.css";
+import {
+  alertDialogActionStyle,
+  alertDialogActionsStyle,
+  alertDialogBackdropStyle,
+  alertDialogBodyStyle,
+  alertDialogConfirmRecipe,
+  alertDialogContentRecipe,
+  alertDialogDescriptionStyle,
+  alertDialogTitleStyle,
+  alertDialogTriggerStyle,
+  alertDialogWarningIconStyle,
+} from "./AlertDialog.css.ts";
 
 export interface AlertDialogProps {
   /** 对话框是不是开着；控件完全受控。 */
@@ -78,32 +87,32 @@ export function AlertDialog({
     >
       <AlertDialogTrigger
         data-role="alert-dialog-trigger"
-        className={classes(css.trigger, className)}
+        className={classes(alertDialogTriggerStyle, className)}
         {...(triggerLabel === undefined ? {} : { "aria-label": triggerLabel })}
       >
         {trigger}
       </AlertDialogTrigger>
-      <AlertDialogBackdrop data-role="alert-dialog-backdrop" className={classes(css.backdrop)} />
+      <AlertDialogBackdrop data-role="alert-dialog-backdrop" className={alertDialogBackdropStyle} />
       <AlertDialogContent
         data-role="alert-dialog"
-        className={classes(css.content, tone === "danger" ? css.danger : undefined)}
+        className={(state) => alertDialogContentRecipe({ open: state.open })}
       >
-        <AlertDialogTitle className={classes(css.title)}>
+        <AlertDialogTitle className={alertDialogTitleStyle}>
           {tone === "danger" ? (
-            <IconWarningOutlineRegular size={18} className={classes(css.warningIcon)} />
+            <IconWarningOutlineRegular size={18} className={alertDialogWarningIconStyle} />
           ) : null}
           {title}
         </AlertDialogTitle>
         {description === undefined ? null : (
-          <AlertDialogDescription className={classes(css.description)}>
+          <AlertDialogDescription className={alertDialogDescriptionStyle}>
             {description}
           </AlertDialogDescription>
         )}
-        {children === undefined ? null : <div className={classes(css.body)}>{children}</div>}
-        <div className={classes(css.actions)}>
+        {children === undefined ? null : <div className={alertDialogBodyStyle}>{children}</div>}
+        <div className={alertDialogActionsStyle}>
           <AlertDialogClose
             data-role="alert-dialog-cancel"
-            className={classes(css.action)}
+            className={alertDialogActionStyle}
             onClick={() => {
               onCancel?.();
             }}
@@ -113,7 +122,7 @@ export function AlertDialog({
           <AlertDialogClose
             value="confirm"
             data-role="alert-dialog-confirm"
-            className={classes(css.action, css.confirm)}
+            className={alertDialogConfirmRecipe({ tone: tone ?? "default" })}
             onClick={() => {
               onConfirm?.();
             }}

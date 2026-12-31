@@ -2,12 +2,12 @@
 
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef } from "react";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Input.module.css";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import { inputStyle, inputWrapStyle } from "../Input.css.ts";
 import { Input } from "../Input.tsx";
 
 describe("输入框渲染层", () => {
-  test("外壳带 data-role 与上游类；图标与原生 input 都在里面，属性透传", () => {
+  test("外壳带 data-role 与外壳类；图标与原生 input 都在里面，属性透传", () => {
     const { container } = render(
       <Input
         icon={<span data-testid="glyph" />}
@@ -19,13 +19,13 @@ describe("输入框渲染层", () => {
     );
     const wrap = container.querySelector("[data-role='input']");
     if (!(wrap instanceof HTMLElement)) throw new Error("缺 data-role=input 的外壳");
-    expect(wrap.className).toContain(uiCss.wrap);
+    expect(wrap.className).toContain(inputWrapStyle);
     expect(within(wrap).getByTestId("glyph")).toBeTruthy();
     const input = screen.getByRole<HTMLInputElement>("searchbox", { name: "搜索" });
     expect(input.getAttribute("placeholder")).toBe("搜索会话");
     expect(input.getAttribute("data-filter")).toBe("search");
     expect(input.getAttribute("data-slot")).toBe("input");
-    expect(input.className).toContain(uiCss.input);
+    expect(input.className).toContain(inputStyle);
   });
 
   test("受控输入：change 事件带回新值；ref 落到原生 input", () => {

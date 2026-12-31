@@ -2,8 +2,15 @@
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import css from "../ListRowButton.module.css";
+import { listRowButtonRecipe } from "../ListRowButton.css.ts";
 import { ListRowButton } from "../ListRowButton.tsx";
+
+/** 断言 `actual` 带着 recipe 输出的每个类名（recipe 返回空格分隔的类名串）。 */
+function expectRecipeClasses(actual: string, expected: string): void {
+  for (const name of expected.split(" ").filter((entry) => entry !== "")) {
+    expect(actual).toContain(name);
+  }
+}
 
 describe("列表行控件渲染层", () => {
   test("画整行按钮：data-role / data-variant、行首图标与行尾副文案、类名", () => {
@@ -16,8 +23,9 @@ describe("列表行控件渲染层", () => {
     expect(row.getAttribute("data-role")).toBe("row-button");
     expect(row.getAttribute("data-variant")).toBe("card");
     expect(row.getAttribute("type")).toBe("button");
-    expect(row.className).toContain(css.row);
-    expect(row.className).toContain(css.card);
+    // 外观归 `ListRowButton.css.ts` 的 recipe（设计变体 `variant` 两档）：这里只认带上了对应那档的类。
+    expectRecipeClasses(row.className, listRowButtonRecipe({ variant: "card" }));
+    expect(row.className).not.toContain(listRowButtonRecipe({ variant: "panel" }));
     expect(row.querySelector("[data-testid='glyph']")).toBeTruthy();
   });
 
@@ -29,8 +37,8 @@ describe("列表行控件渲染层", () => {
     );
     const row = screen.getByRole("button", { name: "轨迹" });
     expect(row.getAttribute("data-variant")).toBe("panel");
-    expect(row.className).toContain(css.panel);
-    expect(row.className).not.toContain(css.card);
+    expectRecipeClasses(row.className, listRowButtonRecipe({ variant: "panel" }));
+    expect(row.className).not.toContain(listRowButtonRecipe({ variant: "card" }));
   });
 
   test("点击触发 onClick；禁用时不触发（原生 disabled），focusableWhenDisabled 时改落 aria-disabled", () => {

@@ -5,33 +5,31 @@
 
 import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
+import { resolvedStyleOf, styleBlockOf } from "./support/theme-source.ts";
 
-/** 取样式源里某条规则块的正文（`selector {` 到 `}`）。 */
-async function ruleOf(file: string, selector: string): Promise<string> {
-  const css = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
-  const start = css.indexOf(`\n${selector} {`);
-  if (start < 0) throw new Error(`没有规则 ${selector}`);
-  const end = css.indexOf("}", start);
-  return css.slice(start, end);
+/** 读一份样式源（`.css.ts` 的 `vars.*` 已解析成主题里的实际值）。 */
+async function styleSourceOf(file: string): Promise<string> {
+  return resolvedStyleOf(await readFile(new URL(`../${file}`, import.meta.url), "utf8"));
 }
 
 describe("题头 → 控件的间距只有一个家（Fieldset 的 gap）", () => {
-  test("`Fieldset` 的 `.fieldset` 是一列且给了 `gap`（题头与控件之间的间距）", async () => {
-    const rule = await ruleOf("Fieldset.module.css", ".fieldset");
-    expect(rule).toContain("flex-direction: column;");
-    expect(rule).toMatch(/\bgap: \d+px;/u);
+  test("`Fieldset` 的 fieldsetStyle 是一列且给了 `gap`（题头与控件之间的间距）", async () => {
+    const block = styleBlockOf(await styleSourceOf("Fieldset.css.ts"), "fieldsetStyle");
+    expect(block).toContain('flexDirection: "column"');
+    expect(block).toMatch(/\bgap: \d+px/u);
   });
 
   test("`ChoiceGroup` 的 `.group` 不带外边距、也不留自己的纵向内距（间距不归控件自己）", async () => {
-    const rule = await ruleOf("ChoiceGroup.module.css", ".group");
+    // 批 4c：ChoiceGroup 迁成 `ChoiceGroup.css.ts`（读 `choiceGroupStyle` 的块）。
+    const block = styleBlockOf(await styleSourceOf("ChoiceGroup.css.ts"), "choiceGroupStyle");
     // 逐边写法一律不许；两个方向都归零（题头 → 控件的间距只由 `Fieldset` 的 gap 给）。
-    expect(rule).not.toMatch(/\bmargin-(?:top|bottom|left|right|inline|block)\b/u);
-    expect(rule).toContain("margin: 0;");
-    expect(rule).toContain("padding: 0;");
+    expect(block).not.toMatch(/\bmargin(?:Top|Bottom|Inline|Block|Left|Right)/u);
+    expect(block).toMatch(/\bmargin: 0\b/u);
+    expect(block).toMatch(/\bpadding: 0\b/u);
   });
 
   test("自由输入的 `MultilineField` 不带外边距（与选项组同一档：间距不归控件自己）", async () => {
-    const rule = await ruleOf("MultilineField.module.css", ".multiline");
-    expect(rule).not.toMatch(/\bmargin/u);
+    const block = styleBlockOf(await styleSourceOf("MultilineField.css.ts"), "multilineFieldStyle");
+    expect(block).not.toMatch(/\bmargin/u);
   });
 });

@@ -13,7 +13,7 @@ import {
 } from "@ui-sdk/react/token-input";
 import { classes } from "../classes.ts";
 import { IconCloseOutlineRegular } from "../icons/icons.tsx";
-import css from "./TokenInput.module.css";
+import { tokenInputLabelStyle, tokenInputRecipe } from "./TokenInput.css.ts";
 
 export interface TokenInputProps {
   /** 当前值（文本与令牌按顺序混排）；控件完全受控。 */
@@ -55,10 +55,13 @@ export function TokenInput({
       disabled={disabled}
       readOnly={readOnly}
       renderToken={(token) => (
-        <TokenInputToken className={classes(css.token)} data-role="token-input-token">
-          <span className={classes(css.tokenLabel)}>{token.label}</span>
+        <TokenInputToken
+          className={(state) => classes(tokenInputRecipe(state).token)}
+          data-role="token-input-token"
+        >
+          <span className={tokenInputLabelStyle}>{token.label}</span>
           <TokenInputTokenRemove
-            className={classes(css.tokenRemove)}
+            className={classes(tokenInputRecipe()["token-remove"])}
             data-role="token-input-token-remove"
           >
             <IconCloseOutlineRegular size={12} />
@@ -70,7 +73,7 @@ export function TokenInput({
         aria-label={label}
         {...(placeholder === undefined ? {} : { placeholder })}
         data-role="token-input"
-        className={classes(css.root, className)}
+        className={(state) => classes(tokenInputRecipe(state).editor, className)}
       />
     </UiTokenInput>
   );

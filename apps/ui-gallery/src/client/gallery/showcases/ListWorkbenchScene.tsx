@@ -16,7 +16,7 @@ import {
   type ToolbarItem,
 } from "@morlay/zephyr-ui";
 
-import css from "../gallery.module.css";
+import { blockStyle } from "../gallery.css.ts";
 
 type InboxTab = "all" | "unread" | "archived";
 
@@ -131,7 +131,7 @@ export function Scene(): ReactNode {
         <span data-role="gallery-echo">{action === "" ? "未按" : `按了 ${action}`}</span>
         <Tag tone="info">{`第 ${page} 页`}</Tag>
       </Row>
-      <ListGroup title="会话" meta={`${rows.length} 条`} className={css.block}>
+      <ListGroup title="会话" meta={`${rows.length} 条`} className={blockStyle}>
         {rows.map((row) => (
           <ListRow
             key={row.id}

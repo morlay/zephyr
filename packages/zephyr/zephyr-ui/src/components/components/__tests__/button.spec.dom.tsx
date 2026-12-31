@@ -3,8 +3,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
-import uiCss from "@deepseek-ai/dsh-client-ui-primitives/src/client/Button.module.css";
-import { buttonExtraRecipe } from "../Button.extra.css.ts";
+import { buttonRecipe } from "../Button.css.ts";
 import { Button } from "../Button.tsx";
 
 describe("按钮渲染层", () => {
@@ -19,22 +18,26 @@ describe("按钮渲染层", () => {
     expect(button.getAttribute("data-role")).toBe("button");
     expect(button.getAttribute("data-slot")).toBe("button");
     expect(button.getAttribute("type")).toBe("button");
-    expect(button.className).toContain(uiCss.button);
-    expect(button.className).toContain(uiCss.outline);
-    expect(button.className).toContain(uiCss.sm);
-    expect(button.className).toContain(buttonExtraRecipe.classNames.base);
+    expect(button.className).toContain(buttonRecipe.classNames.base);
+    expect(button.className).toContain(buttonRecipe.classNames.variants.variant.outline ?? "");
+    expect(button.className).toContain(buttonRecipe.classNames.variants.size.sm ?? "");
     expect(button.querySelector("[data-testid='glyph']")).toBeTruthy();
   });
 
-  test("tone=danger 带错误色档位类", () => {
+  test("tone=danger 与 primary 的组合同在一条 recipe 上（compound 变体换错误色，不另挂差异表）", () => {
+    // `tone` 自己不改别的档（空变体），danger 的视觉由 compoundVariants 只在 primary 上补 ——
+    // 所以带与不带 tone 的类名不同，且都来自同一条 recipe。
+    expect(buttonRecipe({ variant: "primary", tone: "danger" })).not.toBe(
+      buttonRecipe({ variant: "primary" }),
+    );
     render(
       <Button variant="primary" tone="danger">
         删除
       </Button>,
     );
-    expect(screen.getByRole("button", { name: "删除" }).className).toContain(
-      buttonExtraRecipe.classNames.variants.tone.danger,
-    );
+    const button = screen.getByRole("button", { name: "删除" });
+    expect(button.className).toContain(buttonRecipe.classNames.variants.variant.primary ?? "");
+    expect(button.className).toContain(buttonRecipe.classNames.base);
   });
 
   test("disabled：原生 disabled，点击不触发 onClick", () => {
@@ -130,7 +133,7 @@ describe("按钮渲染层", () => {
     expect(button.getAttribute("disabled")).not.toBeNull();
   });
 
-  test("两种禁用落点：普通 disabled 是原生属性，focusableWhenDisabled 只落 aria-disabled + data-disabled（extra 禁用类挂在同一元素上）", () => {
+  test("两种禁用落点：普通 disabled 是原生属性，focusableWhenDisabled 只落 aria-disabled + data-disabled（禁用视觉由 recipe 的 state 变体给）", () => {
     const { rerender } = render(<Button disabled>保存</Button>);
     const plain = screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
     expect(plain.disabled).toBe(true);
@@ -146,8 +149,9 @@ describe("按钮渲染层", () => {
     expect(held.disabled).toBe(false);
     expect(held.getAttribute("aria-disabled")).toBe("true");
     expect(held.getAttribute("data-disabled")).toBe("");
-    // 禁用视觉那条规则（`Button.extra.module.css` 的 `.label[aria-disabled='true']`）就挂在这个类所在的元素上。
-    expect(held.className).toContain(buttonExtraRecipe.classNames.base);
+    // 禁用视觉挂在同一元素上：recipe 的 `disabled: true` 变体类（focusableWhenDisabled 没有原生 disabled 可挡）。
+    expect(held.className).toContain(buttonRecipe.classNames.base);
+    expect(held.className).toContain(buttonRecipe.classNames.variants.disabled.true ?? "");
   });
 
   test("props 变了（disabled / type）属性跟着变；ref 落到原生按钮上", () => {

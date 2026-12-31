@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/number-input";
 import { classes } from "../classes.ts";
 import { IconChevronDownOutlineRegular } from "../icons/icons.tsx";
-import css from "./NumberInput.module.css";
+import { numberInputFlipStyle, numberInputRecipe } from "./NumberInput.css.ts";
 
 export interface NumberInputProps {
   /** 当前值；`null` 表示空（控件完全受控）。 */
@@ -75,19 +75,25 @@ export function NumberInput({
       disabled={disabled}
       readOnly={readOnly}
       data-role="number-input"
-      className={classes(css.root, className)}
+      className={(state) => classes(numberInputRecipe(state).root, className)}
     >
-      <NumberInputGroup className={classes(css.group)}>
+      <NumberInputGroup className={(state) => classes(numberInputRecipe(state).group)}>
         <NumberInputControl
-          className={classes(css.control)}
+          className={(state) => classes(numberInputRecipe(state).control)}
           aria-label={label}
           placeholder={placeholder}
         />
-        <NumberInputDecrement className={classes(css.step)} aria-label={decrementLabel}>
+        <NumberInputDecrement
+          className={(state) => classes(numberInputRecipe(state).decrement)}
+          aria-label={decrementLabel}
+        >
           <IconChevronDownOutlineRegular />
         </NumberInputDecrement>
-        <NumberInputIncrement className={classes(css.step)} aria-label={incrementLabel}>
-          <IconChevronDownOutlineRegular className={css.flip} />
+        <NumberInputIncrement
+          className={(state) => classes(numberInputRecipe(state).increment)}
+          aria-label={incrementLabel}
+        >
+          <IconChevronDownOutlineRegular className={numberInputFlipStyle} />
         </NumberInputIncrement>
       </NumberInputGroup>
     </UiNumberInput>

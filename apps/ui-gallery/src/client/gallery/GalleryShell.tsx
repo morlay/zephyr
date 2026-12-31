@@ -26,7 +26,7 @@ import {
   type ThemeSnapshot,
 } from "./theme.ts";
 import { GalleryThemingPanel } from "./theming/GalleryThemingPanel.tsx";
-import css from "./gallery.module.css";
+import { breadcrumbStyle, navStyle } from "./gallery.css.ts";
 
 /** 三页的页面身份（`data-page` 与导航的当前态用它）。 */
 export type GalleryPageKind = "home" | "catalog" | "detail";
@@ -128,7 +128,7 @@ export function GalleryShell({
         }
       >
         <Stack gap={24}>
-          <Row gap={8} align="center" data-role="gallery-nav" className={css.nav}>
+          <Row gap={8} align="center" data-role="gallery-nav" className={navStyle}>
             <Button
               variant={page === "home" ? "primary" : "ghost"}
               size="sm"
@@ -148,7 +148,7 @@ export function GalleryShell({
               组件目录
             </Button>
             {breadcrumb === undefined || breadcrumb === null ? null : (
-              <span className={css.breadcrumb} data-role="gallery-breadcrumb">
+              <span className={breadcrumbStyle} data-role="gallery-breadcrumb">
                 {breadcrumb}
               </span>
             )}

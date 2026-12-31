@@ -1,10 +1,7 @@
 // 瀑布图：共享一条时间轴的 span 行（可展开折叠），每行一支落在时间轴上的条。
 // 行、层级、展开折叠、选中、时间轴的刻度与每行的 `--waterfall-start` / `--waterfall-size` 都由
 // `@ui-sdk/react/waterfall` 绑定；本包只画行头与条（条的位置读 ui-sdk 写的变量）。
-// 视觉自写（上游 `ui-primitives` 没有同名件）：行照本包 `Tree` 的行档（28px 起高、`--dsw-radius-sm`），
-// 条是 4px 的胶囊（`999px` 配 `corner-shape: round`、`--dsw-alias-state-business-primary`），时间轴的刻度
-// 照本包 `Timeline` 的时间行（12/18 三级字色等宽数字），列分隔线照本包 `Separator` 的 0.5px
-// `--dsw-alias-border-l2`。
+// 视觉在 `Waterfall.css.ts`（slotsRecipe，变体吃 ui-sdk `waterfall` 的行 part state）。
 
 import type { ReactNode } from "react";
 import {
@@ -21,7 +18,14 @@ import {
 } from "@ui-sdk/react/waterfall";
 import { classes } from "../classes.ts";
 import { IconChevronRightOutlineRegular } from "../icons/icons.tsx";
-import css from "./Waterfall.module.css";
+import {
+  waterfallNameHeaderStyle,
+  waterfallRecipe,
+  waterfallRowLabelStyle,
+  waterfallSpacerStyle,
+  waterfallTimelineHeaderStyle,
+  waterfallTimelineLabelStyle,
+} from "./Waterfall.css.ts";
 
 /** 瀑布图里的一段 span（毫秒）。 */
 export interface WaterfallItem {
@@ -117,15 +121,15 @@ export function Waterfall({
             },
           })}
       data-role="waterfall"
-      className={classes(css.root, className)}
+      className={classes(waterfallRecipe().root, className)}
     >
-      <WaterfallHeaderRow className={classes(css.headerRow)}>
-        <WaterfallColumnHeader className={classes(css.nameHeader)}>
+      <WaterfallHeaderRow className={waterfallRecipe()["header-row"]}>
+        <WaterfallColumnHeader className={waterfallNameHeaderStyle}>
           {nameLabel}
         </WaterfallColumnHeader>
-        <WaterfallColumnHeader className={classes(css.timelineHeader)}>
-          <span className={classes(css.timelineLabel)}>{timelineLabel}</span>
-          <WaterfallAxis className={classes(css.axis)} />
+        <WaterfallColumnHeader className={waterfallTimelineHeaderStyle}>
+          <span className={waterfallTimelineLabelStyle}>{timelineLabel}</span>
+          <WaterfallAxis className={waterfallRecipe().axis} />
         </WaterfallColumnHeader>
       </WaterfallHeaderRow>
       {rows.map((row) => (
@@ -134,19 +138,21 @@ export function Waterfall({
           value={row.item.value}
           data-role="waterfall-row"
           data-value={row.item.value}
-          className={classes(css.row)}
+          className={(state) => waterfallRecipe({ selected: state.selected }).row}
         >
-          <WaterfallRowHeader className={classes(css.rowHeader)}>
+          <WaterfallRowHeader className={waterfallRecipe()["row-header"]}>
             {row.item.children === undefined ? (
-              <span aria-hidden="true" className={classes(css.spacer)} />
+              <span aria-hidden="true" className={waterfallSpacerStyle} />
             ) : (
-              <WaterfallIndicator className={classes(css.indicator)}>
+              <WaterfallIndicator
+                className={(state) => waterfallRecipe({ expanded: state.expanded }).indicator}
+              >
                 <IconChevronRightOutlineRegular size={12} />
               </WaterfallIndicator>
             )}
-            <span className={classes(css.rowLabel)}>{row.item.label}</span>
+            <span className={waterfallRowLabelStyle}>{row.item.label}</span>
           </WaterfallRowHeader>
-          <WaterfallBar className={classes(css.bar)} />
+          <WaterfallBar className={waterfallRecipe().bar} />
         </WaterfallRow>
       ))}
     </UiWaterfall>

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Button, Row, Text } from "@morlay/zephyr-ui";
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 
-import css from "./shared.module.css";
+import { blockStyle } from "./shared.css.ts";
 
 /**
  * Row 的示例（命名导出 `example`，gallery 的详情页渲染它）。
@@ -26,7 +26,7 @@ export const example = (): ReactNode => {
         </Row>
       </GalleryCell>
       <GalleryCell state="justify=between / wrap">
-        <Row gap={8} justify="between" wrap className={css.block}>
+        <Row gap={8} justify="between" wrap className={blockStyle}>
           <Text size="sm">标题行左侧</Text>
           <Text size="sm" tone="tertiary">
             右侧计数
