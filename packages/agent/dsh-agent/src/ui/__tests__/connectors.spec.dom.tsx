@@ -154,7 +154,7 @@ describe("「连接器」分组", () => {
     const command = rendered.container.querySelector('[data-role="connector-command"]');
     expect(command).not.toBeNull();
     if (command !== null) fireEvent.change(command, { target: { value: "node" } });
-    const save = rendered.container.querySelector('[data-role="connector-save"]');
+    const save = rendered.container.querySelector('[data-action="connector-save"]');
     if (save !== null) fireEvent.click(save);
     await vi.waitFor(() => {
       expect(forms.servers()["github"]).toEqual({
@@ -175,7 +175,7 @@ describe("「连接器」分组", () => {
     const command = rendered.container.querySelector('[data-role="connector-command"]');
     if (name !== null) fireEvent.change(name, { target: { value: "custom" } });
     if (command !== null) fireEvent.change(command, { target: { value: "my-mcp" } });
-    const save = rendered.container.querySelector('[data-role="connector-save"]');
+    const save = rendered.container.querySelector('[data-action="connector-save"]');
     if (save !== null) fireEvent.click(save);
     await vi.waitFor(() => {
       expect(forms.servers()["custom"]).toEqual({
@@ -194,7 +194,7 @@ describe("「连接器」分组", () => {
     const { app, forms } = await boot([viewOf("github")], { github: STDIO });
     const group = app.get(ConnectorsExtraGroups).groups()[0];
     const rendered = render(<>{group?.renderDetail("github")}</>);
-    const remove = rendered.container.querySelector('[data-role="connector-remove"]');
+    const remove = rendered.container.querySelector('[data-action="connector-remove"]');
     expect(remove).not.toBeNull();
     if (remove !== null) fireEvent.click(remove);
     await vi.waitFor(() => {
@@ -208,7 +208,7 @@ describe("「连接器」分组", () => {
     const group = app.get(ConnectorsExtraGroups).groups()[0];
     const rendered = render(<>{group?.renderDetail("agent_browser")}</>);
     expect(rendered.container.querySelector('[data-role="connector-readonly"]')).not.toBeNull();
-    expect(rendered.container.querySelector('[data-role="connector-save"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-action="connector-save"]')).toBeNull();
     rendered.unmount();
   });
 
@@ -230,7 +230,7 @@ describe("「连接器」分组", () => {
     expect(clientId).not.toBeNull();
     if (clientId !== null) fireEvent.change(clientId, { target: { value: "cid" } });
     if (scope !== null) fireEvent.change(scope, { target: { value: "read write" } });
-    const save = rendered.container.querySelector('[data-role="connector-save"]');
+    const save = rendered.container.querySelector('[data-action="connector-save"]');
     if (save !== null) fireEvent.click(save);
     await vi.waitFor(() => {
       expect(forms.servers()["github"]).toEqual({
@@ -269,7 +269,7 @@ describe("「连接器」分组", () => {
     const token = rendered.container.querySelector('[data-role="connector-token"]');
     expect(token).not.toBeNull();
     if (token !== null) fireEvent.change(token, { target: { value: "s3cret" } });
-    const save = rendered.container.querySelector('[data-role="connector-save"]');
+    const save = rendered.container.querySelector('[data-action="connector-save"]');
     if (save !== null) fireEvent.click(save);
     await vi.waitFor(() => {
       expect(secrets).toEqual([["MCP_MY_API_TOKEN", "s3cret"]]);

@@ -41,6 +41,7 @@ export function Text({
   tabular = false,
   className,
   children,
+  ...rest
 }: TextProps): ReactNode {
   return (
     <Element
@@ -54,6 +55,7 @@ export function Text({
         tabular ? tabularStyle : undefined,
         className,
       )}
+      {...rest}
     >
       {children}
     </Element>

@@ -28,7 +28,14 @@ import type { SessionUsageRange, SessionUsageValue } from "@morlay/session-rdb/e
 import type { LibraryStatus, OrganizeStatus } from "../shape.ts";
 import { useActionFeedback } from "../shared/action-feedback.ts";
 import { Feedback } from "../shared/feedback.tsx";
-import frameCss from "./conversation-manager-page.module.css";
+import {
+  bannerStyle,
+  filtersStyle,
+  listStatusStyle,
+  rowSelectStyle,
+  searchInputStyle,
+  selectAllStyle,
+} from "./conversation-manager-page.css.ts";
 import { ConversationManagerRequestError } from "./conversation-manager.controller.ts";
 import type {
   ConversationImportStage,
@@ -80,7 +87,7 @@ function PageStatus({
     <PageLayout
       aria-label={t("title")}
       status={
-        <div className={frameCss.statusBody} data-status={status}>
+        <Stack gap={12} align="center" data-status={status}>
           {spinner ? <Spinner label={text} /> : null}
           {status === "failure" ? (
             <Feedback
@@ -90,9 +97,11 @@ function PageStatus({
               {...(onRetry === undefined ? {} : { retry: { label: t("retry"), onRetry } })}
             />
           ) : (
-            <p className={frameCss.statusText}>{text}</p>
+            <Text as="p" size="lg" tone="tertiary">
+              {text}
+            </Text>
           )}
-        </div>
+        </Stack>
       }
     />
   );
@@ -593,13 +602,8 @@ export function ConversationManagerPage({
           importFile(file);
         }}
       />
-      <div className={frameCss.filters}>
-        <div
-          className={frameCss.filterTabs}
-          role="group"
-          aria-label={t("filter.view")}
-          data-filter="view"
-        >
+      <Row wrap gap={8} className={filtersStyle}>
+        <Row wrap gap={8} role="group" aria-label={t("filter.view")} data-filter="view">
           <FilterChip
             active={view === "sessions"}
             label={t("view.sessions")}
@@ -614,32 +618,22 @@ export function ConversationManagerPage({
             tab="usage"
             onSelect={openUsage}
           />
-        </div>
-      </div>
+        </Row>
+      </Row>
       {view === "usage" ? null : (
-        <div className={frameCss.filters}>
-          <div
-            className={frameCss.filterTabs}
-            role="group"
-            aria-label={t("filter.subagents")}
-            data-filter="subagents"
-          >
+        <Row wrap gap={8} className={filtersStyle}>
+          <Row wrap gap={8} role="group" aria-label={t("filter.subagents")} data-filter="subagents">
             <FilterChip
               active={rowsQuery.showSubagents}
               label={t("showSubagents")}
               onSelect={rowsQuery.toggleSubagents}
             />
-          </div>
-        </div>
+          </Row>
+        </Row>
       )}
       {view === "usage" ? null : (
-        <div className={frameCss.filters}>
-          <div
-            className={frameCss.filterTabs}
-            role="group"
-            aria-label={t("filter.time")}
-            data-filter="time"
-          >
+        <Row wrap gap={8} className={filtersStyle}>
+          <Row wrap gap={8} role="group" aria-label={t("filter.time")} data-filter="time">
             <FilterChip
               active={rowsQuery.timeFilter === "all"}
               label={t("filter.time.all")}
@@ -664,13 +658,8 @@ export function ConversationManagerPage({
                 rowsQuery.setTimeFilter("30d");
               }}
             />
-          </div>
-          <div
-            className={frameCss.filterTabs}
-            role="group"
-            aria-label={t("filter.archived")}
-            data-filter="archived"
-          >
+          </Row>
+          <Row wrap gap={8} role="group" aria-label={t("filter.archived")} data-filter="archived">
             <FilterChip
               active={rowsQuery.archivedFilter === "all"}
               label={t("filter.archived.all")}
@@ -695,12 +684,12 @@ export function ConversationManagerPage({
                 rowsQuery.setArchivedFilter("unarchived");
               }}
             />
-          </div>
-        </div>
+          </Row>
+        </Row>
       )}
       {ops.banner.visible && view !== "usage" ? (
         // 只说「有历史会话还没建索引」这一件事，并给一条直达动作（不解释后续）。
-        <div className={frameCss.banner} data-role="migration-banner">
+        <Row gap={12} align="center" className={bannerStyle} data-role="migration-banner">
           <Text size="sm">{t("banner.unmigrated", { sessions: ops.banner.sessions })}</Text>
           <Button
             variant="outline"
@@ -713,11 +702,12 @@ export function ConversationManagerPage({
           >
             {t("banner.goOrganize")}
           </Button>
-        </div>
+        </Row>
       ) : null}
       {view === "usage" ? null : (
-        <div className={frameCss.searchField}>
+        <Row gap={8} align="center" fixed>
           <Input
+            className={searchInputStyle}
             data-filter="search"
             type="search"
             icon={<Search size={16} strokeWidth={1.5} aria-hidden="true" />}
@@ -732,14 +722,12 @@ export function ConversationManagerPage({
             <Button
               variant="ghost"
               size="sm"
-              className={frameCss.searchClear}
               aria-label={t("clearSearch")}
               onClick={rowsQuery.clearQuery}
-            >
-              <X size={16} strokeWidth={1.5} aria-hidden="true" />
-            </Button>
+              icon={<X size={14} strokeWidth={1.5} aria-hidden="true" />}
+            />
           )}
-        </div>
+        </Row>
       )}
       {view === "usage" ? (
         <UsageView
@@ -758,8 +746,8 @@ export function ConversationManagerPage({
           t={t}
         />
       ) : (
-        <div
-          className={frameCss.list}
+        <Stack
+          gap={4}
           data-list=""
           data-search-stage={rowsQuery.searchStage}
           aria-busy={rowsQuery.loading ? "true" : undefined}
@@ -792,13 +780,15 @@ export function ConversationManagerPage({
             </span>
           </VisuallyHidden>
           {rows.length === 0 ? (
-            <div
-              className={frameCss.listStatus}
+            <Stack
+              align="center"
+              gap={8}
+              className={listStatusStyle}
               data-status={rowsQuery.settledQuery === "" ? "empty" : "empty-search"}
             >
-              <p className={frameCss.statusText}>
+              <Text as="p" size="lg" tone="tertiary">
                 {rowsQuery.settledQuery === "" ? t("empty") : t("emptySearch")}
-              </p>
+              </Text>
               {rowsQuery.settledQuery === "" ? (
                 <Button
                   variant="outline"
@@ -809,7 +799,7 @@ export function ConversationManagerPage({
                   {t("import")}
                 </Button>
               ) : null}
-            </div>
+            </Stack>
           ) : null}
           {rows.length === 0 ? null : (
             <Row
@@ -819,7 +809,7 @@ export function ConversationManagerPage({
               fixed
               data-bulk={selected.size === 0 ? "idle" : "active"}
             >
-              <label className={frameCss.selectAll}>
+              <label className={selectAllStyle}>
                 <input
                   type="checkbox"
                   checked={allSelected}
@@ -887,7 +877,7 @@ export function ConversationManagerPage({
                 >
                   <input
                     type="checkbox"
-                    className={frameCss.rowSelect}
+                    className={rowSelectStyle}
                     data-select={row.id}
                     checked={selected.has(row.id)}
                     aria-label={t("selectNamed", { title: row.title })}
@@ -1006,7 +996,7 @@ export function ConversationManagerPage({
               </Button>
             </Row>
           )}
-        </div>
+        </Stack>
       )}
       <Modal
         open={confirming !== null}

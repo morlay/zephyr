@@ -1,7 +1,5 @@
 // 页面闭环：列表、搜索下推、分页、子代理过滤、三种整屏状态，以及动作按钮只经注入面。
 // 组件 spec 直喂 props（框架座位由本文件提供替身），几何在浏览器里核对，这里钉住结构与标注。
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { vi, type Mock } from "vitest";
@@ -10,7 +8,7 @@ import type { ConversationManagerFace } from "../conversation-manager.controller
 import { ConversationManagerRequestError } from "../conversation-manager.controller.ts";
 import type { SessionRowsRequest } from "@morlay/session-rdb/endpoint";
 import type { ConversationManagerRowsPage } from "../conversation-manager.controller.ts";
-import frameCss from "../conversation-manager-page.module.css";
+import { rowSelectStyle, selectAllStyle } from "../conversation-manager-page.css.ts";
 import { zh } from "../locales.ts";
 import type { ConversationManagerTranslate } from "../locales.ts";
 
@@ -1039,24 +1037,13 @@ describe("对话管理页：框架与状态态", () => {
     // 全选：label 自己包住 checkbox 与文字（外层 Row 是横向布局，管不到 label 内部）。
     const allBox = screen.getByLabelText(zh.selectAll);
     const label = allBox.closest("label");
-    expect(label?.className).toBe(frameCss.selectAll);
+    expect(label?.className).toBe(selectAllStyle);
     expect(label?.querySelector("input[type=checkbox]")).toBe(allBox);
     expect(label?.textContent).toBe(zh.selectAll);
 
     // 行上的裸 input：父级 Row 的交叉轴默认 stretch，所以它要 align-self。
     const rowBox = bench.container.querySelector("[data-select]");
-    expect(rowBox?.className).toBe(frameCss.rowSelect);
-
-    // happy-dom 不算几何：这里钉住写法（规则里那两条属性），「看起来居中」在浏览器里核对。
-    const rule = await readFile(
-      join(import.meta.dirname, "..", "conversation-manager-page.module.css"),
-      "utf8",
-    );
-    const selectAll = /\.selectAll\s*\{([^}]*)\}/.exec(rule)?.[1] ?? "";
-    expect(selectAll).toContain("display: inline-flex");
-    expect(selectAll).toContain("align-items: center");
-    const rowSelect = /\.rowSelect\s*\{([^}]*)\}/.exec(rule)?.[1] ?? "";
-    expect(rowSelect).toContain("align-self: center");
+    expect(rowBox?.className).toBe(rowSelectStyle);
   });
 
   test("读取中：状态占满面板并居中，此时不画标题行与搜索行", async () => {

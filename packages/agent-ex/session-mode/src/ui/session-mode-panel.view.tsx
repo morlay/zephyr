@@ -35,6 +35,20 @@ import {
   type SessionModeTranslate,
 } from "./session-mode-locales.contribution.ts";
 import { PANEL_ID } from "./session-mode-panel-tab.ts";
+import {
+  labelButtonStyle,
+  linkButtonStyle,
+  panelStyle,
+  sectionBodyStyle,
+  sectionHeadingStyle,
+  sectionIconStyle,
+  sectionStyle,
+  splitLeftStyle,
+  splitRightStyle,
+  triLabelStyle,
+  triStateIndentStyle,
+  triStateStyle,
+} from "./session-mode-panel.css.ts";
 import { SessionModeStore } from "./session-mode.store.ts";
 import type { SessionModeStoreFace } from "./view-props.ts";
 import {
@@ -59,14 +73,6 @@ function messageOf(cause: unknown): string {
 // 纯展示组件在测试里也是直接渲染的（不经容器），所以翻译座缺省取中文那份字典：
 // 装配期由容器注入 `locales.t()`，单测里不装 Locale 服务也有文案。
 const fallbackTranslate: SessionModeTranslate = (key: SessionModeLocaleKey) => zh[key];
-
-// 右栏内容容器：整列滚动，20/24/40 的内边距。
-const PANEL_STYLE = {
-  height: "100%",
-  overflowY: "auto",
-  boxSizing: "border-box",
-  padding: "20px 24px 40px",
-} as const;
 
 type SectionKey = "general" | "persona" | "tools" | "skills" | "policies";
 
@@ -183,7 +189,7 @@ export function SessionModePanelBody({
   // 三种「还没读到」的态各占整块：没有会话 / 读失败 / 正在读。读失败不能伪装成空列表或一直转圈。
   if (sessionId === undefined) {
     return (
-      <div data-role="session-mode-panel" data-panel={panelId} style={PANEL_STYLE}>
+      <div data-role="session-mode-panel" data-panel={panelId} className={panelStyle}>
         <Text size="sm" tone="tertiary">
           {t("panelNoSession")}
         </Text>
@@ -194,7 +200,7 @@ export function SessionModePanelBody({
   const error = errorOf?.sessionId === sessionId ? errorOf.message : undefined;
   if (error !== undefined) {
     return (
-      <div data-role="session-mode-panel" data-panel={panelId} style={PANEL_STYLE}>
+      <div data-role="session-mode-panel" data-panel={panelId} className={panelStyle}>
         <div data-role="panel-error" role="alert">
           <Text as="p" size="sm" tone="danger">
             {`${t("loadFailed")}: ${error}`}
@@ -205,7 +211,7 @@ export function SessionModePanelBody({
   }
   if (active === undefined) {
     return (
-      <div data-role="session-mode-panel" data-panel={panelId} style={PANEL_STYLE}>
+      <div data-role="session-mode-panel" data-panel={panelId} className={panelStyle}>
         <Text size="sm" tone="tertiary">
           {t("loading")}
         </Text>
@@ -356,7 +362,7 @@ export function SessionModePanelBody({
   }
 
   return (
-    <div data-role="session-mode-panel" data-panel={panelId} style={PANEL_STYLE}>
+    <div data-role="session-mode-panel" data-panel={panelId} className={panelStyle}>
       <Stack gap="wide">
         <Stack gap={4}>
           <Text size="lg">{active.mode.name}</Text>
@@ -661,7 +667,7 @@ export function SessionModePanelBody({
           <Row gap={0} align="center">
             <Button
               variant="primary"
-              style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
+              className={splitLeftStyle}
               onClick={() => {
                 commit("session");
               }}
@@ -675,11 +681,7 @@ export function SessionModePanelBody({
                 <Button
                   variant="primary"
                   aria-label={t("moreSaveWays")}
-                  style={{
-                    borderTopLeftRadius: 0,
-                    borderBottomLeftRadius: 0,
-                    paddingInline: 6,
-                  }}
+                  className={splitRightStyle}
                   onClick={() => {
                     setMenuOpen(true);
                   }}
@@ -769,40 +771,22 @@ function Section({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div
-      data-role="section"
-      data-section={title}
-      style={{ borderTop: "1px solid var(--dsw-alias-border-l1)" }}
-    >
+    <div data-role="section" data-section={title} className={sectionStyle}>
       <button
         type="button"
         data-role="section-heading"
         onClick={onToggle}
-        style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          background: "none",
-          border: 0,
-          paddingBlock: 12,
-          paddingInline: 0,
-          font: "inherit",
-          fontSize: 13,
-          fontWeight: 500,
-          color: "inherit",
-          cursor: "pointer",
-        }}
+        className={sectionHeadingStyle}
       >
         <span>{title}</span>
-        <span data-role="section-icon" style={{ color: "var(--dsw-alias-label-tertiary)" }}>
+        <span data-role="section-icon" className={sectionIconStyle}>
           {open ? "−" : "+"}
         </span>
       </button>
       {open ? (
-        <div style={{ padding: "0 0 8px" }}>
-          <Stack gap={6}>{children}</Stack>
-        </div>
+        <Stack gap={6} className={sectionBodyStyle}>
+          {children}
+        </Stack>
       ) : null}
     </div>
   );
@@ -820,7 +804,7 @@ function SourceLine({
   readonly onRestore?: (() => void) | undefined;
 }): ReactNode {
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <Row as="span" gap={6} align="center">
       <Text size="sm" tone="tertiary">
         {source}
       </Text>
@@ -830,21 +814,12 @@ function SourceLine({
           onClick={() => {
             onRestore();
           }}
-          style={{
-            background: "none",
-            border: 0,
-            padding: 0,
-            font: "inherit",
-            fontSize: 12,
-            color: "var(--dsw-alias-label-secondary)",
-            textDecoration: "underline",
-            cursor: "pointer",
-          }}
+          className={linkButtonStyle}
         >
           {restoreLabel}
         </button>
       )}
-    </span>
+    </Row>
   );
 }
 
@@ -875,39 +850,20 @@ function TriStateRow({
 }): ReactNode {
   const translate = t ?? fallbackTranslate;
   return (
-    <div
+    <Row
+      wrap
+      gap={8}
+      align="center"
+      justify="between"
       data-role="tri-state"
       data-id={id}
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 8,
-        padding: "6px 0",
-        paddingLeft: indent,
-      }}
+      className={indent > 0 ? triStateStyle + " " + triStateIndentStyle : triStateStyle}
     >
-      <span
-        style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: "1 1 140px" }}
-      >
+      <Stack gap={2} className={triLabelStyle}>
         {onLabelClick === undefined ? (
           <Text size="sm">{id}</Text>
         ) : (
-          <button
-            type="button"
-            onClick={onLabelClick}
-            style={{
-              background: "none",
-              border: 0,
-              padding: 0,
-              font: "inherit",
-              fontSize: 13,
-              color: "inherit",
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
+          <button type="button" onClick={onLabelClick} className={labelButtonStyle}>
             {id}
           </button>
         )}
@@ -919,7 +875,7 @@ function TriStateRow({
         {source === undefined ? null : (
           <SourceLine source={source} restoreLabel={restoreLabel} onRestore={onRestore} />
         )}
-      </span>
+      </Stack>
       <SegmentedControl<"unset" | "allow" | "deny" | "mixed">
         id={`tri-${id.replace(/[^a-zA-Z0-9_-]+/gu, "-")}`}
         label={id}
@@ -943,6 +899,6 @@ function TriStateRow({
           onChange(next);
         }}
       />
-    </div>
+    </Row>
   );
 }

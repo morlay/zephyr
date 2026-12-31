@@ -1,9 +1,9 @@
 // 统一反馈面：动作与取数的结果共用一套呈现——成功是 `role="status"`、失败是 `role="alert"`，
 // 可重试的失败带同一个重试入口，长任务在途带 `aria-busy`。列表、统计与消息行都从这里取，
 // 不再各自写 role、颜色与重试按钮。
-import { Button } from "@morlay/zephyr-ui";
+import { Button, Row, Text } from "@morlay/zephyr-ui";
 import type { ReactNode } from "react";
-import css from "./feedback.module.css";
+import { feedbackTextStyle } from "./feedback.css.ts";
 
 // 反馈的两种色调：成功 / 在途的提示，以及失败的原因。
 export type FeedbackTone = "notice" | "failure";
@@ -36,22 +36,29 @@ export function Feedback({
         ? { "data-notice": source }
         : { "data-failure": source };
   return (
-    <div
-      className={
-        tone === "failure"
-          ? [css.feedback, css.failure, className].filter(Boolean).join(" ")
-          : [css.feedback, className].filter(Boolean).join(" ")
-      }
+    <Row
+      gap={12}
+      align="center"
+      fixed
+      pad="body"
+      {...(className === undefined ? {} : { className })}
       role={tone === "notice" ? "status" : "alert"}
       {...(busy ? { "aria-busy": "true" } : {})}
       {...marker}
     >
-      <p className={css.text}>{text}</p>
+      <Text
+        as="p"
+        size="lg"
+        tone={tone === "failure" ? "danger" : "tertiary"}
+        className={feedbackTextStyle}
+      >
+        {text}
+      </Text>
       {retry === undefined ? null : (
         <Button variant="outline" size="sm" onClick={retry.onRetry}>
           {retry.label}
         </Button>
       )}
-    </div>
+    </Row>
   );
 }

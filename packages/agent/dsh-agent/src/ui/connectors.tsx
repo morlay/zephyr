@@ -19,7 +19,8 @@ import { PluginsExtraGroups } from "@morlay/zephyr-ui/ui";
 import type { McpManagedServerView } from "@deepseek-ai/dsh-mcp-manager/types";
 import { CredentialsEndpoint } from "@morlay/dsh-setting/endpoint";
 import { McpManagerEndpoint } from "@morlay/dsh-agent/endpoint";
-import css from "./connectors.module.css";
+import { Button, Row, Stack, Text } from "@morlay/zephyr-ui";
+import { addStyle, formStyle, inputStyle, pushStyle, textareaStyle } from "./connectors.css.ts";
 
 /** 字典命名空间（连接器分组的文案）。 */
 export const CONNECTORS_NS = "agent.connectors";
@@ -423,18 +424,20 @@ function ConnectorDetail({
   const writable = snapshot.status === "ready" && snapshot.writable;
   if (!editing && existing === undefined) {
     return (
-      <section className={css.detail} data-role="connector-detail" data-connector={entryId}>
-        <h4 className={css.title}>{entryId}</h4>
+      <Stack as="section" gap={12} data-role="connector-detail" data-connector={entryId}>
+        <Text as="h4" size="lg" weight="medium">
+          {entryId}
+        </Text>
         {view === undefined ? (
-          <p className={css.hint} data-role="connector-missing">
+          <Text as="p" size="md" tone="tertiary" data-role="connector-missing">
             {t("readonlyMissing")}
-          </p>
+          </Text>
         ) : (
-          <p className={css.hint} data-role="connector-readonly">
+          <Text as="p" size="md" tone="tertiary" data-role="connector-readonly">
             {t("readonly")}（{view.status.state}）
-          </p>
+          </Text>
         )}
-      </section>
+      </Stack>
     );
   }
   const text = (key: keyof Draft, value: string): void => {
@@ -477,13 +480,17 @@ function ConnectorDetail({
     void form.set("servers", next);
   };
   return (
-    <section className={css.detail} data-role="connector-detail" data-connector={entryId}>
-      <h4 className={css.title}>{editing ? t("newTitle") : draft.name}</h4>
-      <div className={css.form}>
-        <label className={css.field}>
-          <span className={css.label}>{t("name")}</span>
+    <Stack as="section" gap={12} data-role="connector-detail" data-connector={entryId}>
+      <Text as="h4" size="lg" weight="medium">
+        {editing ? t("newTitle") : draft.name}
+      </Text>
+      <Stack gap={10} className={formStyle}>
+        <Stack as="label" gap={4}>
+          <Text size="sm" tone="secondary">
+            {t("name")}
+          </Text>
           <input
-            className={css.input}
+            className={inputStyle}
             value={draft.name}
             readOnly={!editing}
             data-role="connector-name"
@@ -491,11 +498,13 @@ function ConnectorDetail({
               text("name", event.currentTarget.value);
             }}
           />
-        </label>
-        <label className={css.field}>
-          <span className={css.label}>{t("transport")}</span>
+        </Stack>
+        <Stack as="label" gap={4}>
+          <Text size="sm" tone="secondary">
+            {t("transport")}
+          </Text>
           <select
-            className={css.input}
+            className={inputStyle}
             value={draft.transport}
             data-role="connector-transport"
             onChange={(event) => {
@@ -507,71 +516,83 @@ function ConnectorDetail({
             <option value="stdio">stdio</option>
             <option value="streamable-http">streamable-http</option>
           </select>
-        </label>
+        </Stack>
         {draft.transport === "stdio" ? (
           <>
-            <label className={css.field}>
-              <span className={css.label}>{t("command")}</span>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("command")}
+              </Text>
               <input
-                className={css.input}
+                className={inputStyle}
                 value={draft.command}
                 data-role="connector-command"
                 onChange={(event) => {
                   text("command", event.currentTarget.value);
                 }}
               />
-            </label>
-            <label className={css.field}>
-              <span className={css.label}>{t("args")}</span>
+            </Stack>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("args")}
+              </Text>
               <textarea
-                className={css.textarea}
+                className={textareaStyle}
                 value={draft.args}
                 data-role="connector-args"
                 onChange={(event) => {
                   text("args", event.currentTarget.value);
                 }}
               />
-            </label>
-            <label className={css.field}>
-              <span className={css.label}>{t("env")}</span>
+            </Stack>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("env")}
+              </Text>
               <textarea
-                className={css.textarea}
+                className={textareaStyle}
                 value={draft.env}
                 data-role="connector-env"
                 onChange={(event) => {
                   text("env", event.currentTarget.value);
                 }}
               />
-            </label>
-            <label className={css.field}>
-              <span className={css.label}>{t("cwd")}</span>
+            </Stack>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("cwd")}
+              </Text>
               <input
-                className={css.input}
+                className={inputStyle}
                 value={draft.cwd}
                 data-role="connector-cwd"
                 onChange={(event) => {
                   text("cwd", event.currentTarget.value);
                 }}
               />
-            </label>
+            </Stack>
           </>
         ) : (
           <>
-            <label className={css.field}>
-              <span className={css.label}>{t("url")}</span>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("url")}
+              </Text>
               <input
-                className={css.input}
+                className={inputStyle}
                 value={draft.url}
                 data-role="connector-url"
                 onChange={(event) => {
                   text("url", event.currentTarget.value);
                 }}
               />
-            </label>
-            <label className={css.field}>
-              <span className={css.label}>{t("auth")}</span>
+            </Stack>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("auth")}
+              </Text>
               <select
-                className={css.input}
+                className={inputStyle}
                 value={draft.auth}
                 data-role="connector-auth"
                 onChange={(event) => {
@@ -584,12 +605,14 @@ function ConnectorDetail({
                 <option value="token">{t("authToken")}</option>
                 <option value="oauth">{t("authOAuth")}</option>
               </select>
-            </label>
+            </Stack>
             {draft.auth === "token" ? (
-              <label className={css.field}>
-                <span className={css.label}>{t("token")}</span>
+              <Stack as="label" gap={4}>
+                <Text size="sm" tone="secondary">
+                  {t("token")}
+                </Text>
                 <input
-                  className={css.input}
+                  className={inputStyle}
                   type="password"
                   value={draft.token}
                   data-role="connector-token"
@@ -597,48 +620,54 @@ function ConnectorDetail({
                     text("token", event.currentTarget.value);
                   }}
                 />
-              </label>
+              </Stack>
             ) : null}
             {draft.auth === "oauth" ? (
               <>
-                <label className={css.field}>
-                  <span className={css.label}>{t("clientId")}</span>
+                <Stack as="label" gap={4}>
+                  <Text size="sm" tone="secondary">
+                    {t("clientId")}
+                  </Text>
                   <input
-                    className={css.input}
+                    className={inputStyle}
                     value={draft.clientId}
                     data-role="connector-client-id"
                     onChange={(event) => {
                       text("clientId", event.currentTarget.value);
                     }}
                   />
-                </label>
-                <label className={css.field}>
-                  <span className={css.label}>{t("scope")}</span>
+                </Stack>
+                <Stack as="label" gap={4}>
+                  <Text size="sm" tone="secondary">
+                    {t("scope")}
+                  </Text>
                   <input
-                    className={css.input}
+                    className={inputStyle}
                     value={draft.scope}
                     data-role="connector-scope"
                     onChange={(event) => {
                       text("scope", event.currentTarget.value);
                     }}
                   />
-                </label>
+                </Stack>
               </>
             ) : null}
-            <label className={css.field}>
-              <span className={css.label}>{t("headers")}</span>
+            <Stack as="label" gap={4}>
+              <Text size="sm" tone="secondary">
+                {t("headers")}
+              </Text>
               <textarea
-                className={css.textarea}
+                className={textareaStyle}
                 value={draft.headers}
                 data-role="connector-headers"
                 onChange={(event) => {
                   text("headers", event.currentTarget.value);
                 }}
               />
-            </label>
+            </Stack>
           </>
         )}
-        <label className={css.check}>
+        <Row as="label" gap={6} align="center">
           <input
             type="checkbox"
             checked={draft.enabled}
@@ -648,48 +677,47 @@ function ConnectorDetail({
               setDraft((previous) => ({ ...previous, enabled: next }));
             }}
           />
-          <span>{t("enabled")}</span>
-        </label>
+          <Text size="md">{t("enabled")}</Text>
+        </Row>
         {error === undefined ? null : (
-          <p className={css.error} role="alert" data-role="connector-error">
+          <Text as="p" size="sm" tone="danger" role="alert" data-role="connector-error">
             {error}
-          </p>
+          </Text>
         )}
-        <div className={css.actions}>
-          <button
-            type="button"
-            className={css.primary}
-            data-role="connector-save"
+        <Row gap={8} align="center">
+          <Button
+            variant="primary"
+            data-action="connector-save"
             disabled={!writable}
             onClick={save}
           >
             {t("save")}
-          </button>
-          <button
-            type="button"
-            className={css.secondary}
-            data-role="connector-discard"
+          </Button>
+          <Button
+            variant="outline"
+            data-action="connector-discard"
             onClick={() => {
               setDraft(draftOf(editing ? "" : entryId, existing));
               setError(undefined);
             }}
           >
             {t("discard")}
-          </button>
+          </Button>
           {editing ? null : (
-            <button
-              type="button"
-              className={css.danger}
-              data-role="connector-remove"
+            <Button
+              variant="outline"
+              tone="danger"
+              className={pushStyle}
+              data-action="connector-remove"
               disabled={!writable}
               onClick={remove}
             >
               {t("remove")}
-            </button>
+            </Button>
           )}
-        </div>
-      </div>
-    </section>
+        </Row>
+      </Stack>
+    </Stack>
   );
 }
 
@@ -810,7 +838,7 @@ export class ConnectorsExtraGroups extends PluginsExtraGroups implements OnInit,
         renderAction: (onSelect) => (
           <button
             type="button"
-            className={css.add}
+            className={addStyle}
             aria-label={t("add")}
             title={t("add")}
             data-role="connector-add"

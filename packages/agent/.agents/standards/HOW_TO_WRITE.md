@@ -54,3 +54,11 @@
 
 - **定档**：`./contract` 与 `./endpoint` 面里 DSL 走 `@morlay/zephyr` 包根（两端共用）；适配行工厂 `fromCordis` / `kFace` 走 `@morlay/zephyr/compat`；契约面的对齐断言 `AssertTrue` 走 `@morlay/zephyr-app/ui`；`@RemoteGroup` / `@RemoteMethod` 走 `@morlay/zephyr-app/contract`；`src/ui` 不从框架宿主包根取东西；设置机制（`Setting` 等）从 `@morlay/zephyr-app` 取。
 - **密钥不进行 config**：装配里的密钥只留凭据引用（如 `apiKeyEnv`），不写 `headers.Authorization` 这类头——行 config 的 `base` 会随 `settings/describe` 下发浏览器，脱敏只认 `role('secret')` 字段，手写密钥头拦不住。
+
+## 业务 UI 不写样式（组合 zephyr-ui，布局细节写同目录 `*.css.ts`）
+
+1. **先问组件 props**：布局与视觉一律从 `@morlay/zephyr-ui` 的原语里选——`Stack` / `Row` 的 `gap` / `pad` / `grow` / `fixed` / `wrap` / `justify` / `align` / `boxed`，`Text` 的 `size` / `tone` / `weight` / `mono` / `truncate` / `tabular`，`Button` / `IconButton` / `SeatButton` 的 `variant` / `size` / `tone`，`PageLayout` 的 `title` / `actions` / `status`。正例：`<Row gap={8} justify="between" align="center">`；反例：`<div style={{ display: "flex", gap: 8 }}>`。
+2. **确需布局细节写同目录 `*.css.ts`**：vanilla-extract 的 `style()` 常量，`import { vars } from "@morlay/zephyr-ui/theme/tokens"`（`@morlay/zephyr-ui/theme` 的 `vars` 带 `theme.css.ts` 的全局主题求值，进 `.css.ts` 会被编进每个产物、重复注入——只取契约走 `./theme/tokens`）。颜色 / 字号 / 行高 / 字重 / 间距 / 圆角 / 阴影一律 `vars.*`（`vars.color.semantic.*`、`vars.space.*`、`vars.typography.*`、`vars.radius.*`、`vars.shadow.*`）；允许字面量同 zephyr-ui 口径：`0`、`0.5px` / `1px` 线宽、百分比、`auto`、`none`、`transparent`、`currentColor`、`inherit`、`calc(...)`、布局尺寸、`transform`、断点。
+3. **禁止**：业务 `src/**` 的自研 `*.module.css` / 裸 `*.css`；`.tsx` 的 JSX `style=`（含 `style={常量}`）；源码（注释除外）的 `--dsw-*`；未登记在 `STYLE_VAR_ALLOW` 的 `--dsh-*`（`.css.ts` 一个都不许）。
+4. **判据**：`just audit` 的「业务 UI 不写样式」（实现在[业务样式的判据](../../../../devpackages/devkit/src/audit/business-styles.ts)）：四条规则 `style-file` / `inline-style` / `upstream-var` / `bare-literal`；红时按提示改，不加白名单。
+5. **审阅项（要靠判断的那部分）**：一个布局原语能表达却新写了 `*.css.ts`，先问「是不是缺一档 props」——缺档补在 zephyr-ui 的组件 / 原语里，不给业务各写一份；两个业务页面长得一样的东西上提回 `@morlay/zephyr-ui`。

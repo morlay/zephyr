@@ -4,7 +4,7 @@
 import { useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
 
-import { Bot, ChevronDown, Menu, SeatButton, Text } from "@morlay/zephyr-ui";
+import { Bot, ChevronDown, Menu, SeatButton, Stack, Text } from "@morlay/zephyr-ui";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { ConversationInputLeftSlot } from "@morlay/dsh-conversation/ui";
 import { zh, type SessionModeLocaleKey } from "./locales.ts";
@@ -22,14 +22,6 @@ import {
   type SessionModeStoreFace,
   type SessionModeViewProps,
 } from "./view-props.ts";
-
-// chip 与它下面那条错误：竖排、宽度跟着按钮走（composer 工具行里不撑开）。
-const SEAT_STYLE = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-  alignItems: "flex-start",
-} as const;
 
 // 纯展示组件在测试里也是直接渲染的（不经容器），所以翻译座缺省取中文那份字典。
 const fallbackTranslate: SessionModeTranslate = (key: SessionModeLocaleKey) => zh[key];
@@ -91,19 +83,19 @@ export function SessionModeSeat({
   // 开过 turn 的会话只读：chip 只写当前模式、点不动，并把原因说出来（不然用户以为坏了）。
   if (editable === false) {
     return (
-      <div data-role="session-mode-seat" data-locked="true" style={SEAT_STYLE}>
+      <Stack gap={4} align="start" data-role="session-mode-seat" data-locked="true">
         <SeatButton
           disabled
           title={t("lockedHint")}
           icon={<Bot size={16} strokeWidth={1.5} aria-hidden="true" />}
           label={label}
         />
-      </div>
+      </Stack>
     );
   }
 
   return (
-    <div data-role="session-mode-seat" style={SEAT_STYLE}>
+    <Stack gap={4} align="start" data-role="session-mode-seat">
       <Menu
         open={open}
         onClose={() => {
@@ -155,6 +147,6 @@ export function SessionModeSeat({
           </Text>
         </div>
       )}
-    </div>
+    </Stack>
   );
 }

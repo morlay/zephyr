@@ -5,6 +5,9 @@
  * 不在我们的部署闭包（`@deepseek-ai/dsh-client-web` 解析成 `0.0.0` 就是没装）。语义照它抄，
  * 主题 token（`--dsw-*`）仍由 `ui-theme` 的 client 半在运行时注入——这里的回退值只是"注入之前别闪"。 */
 
+/* 品牌字体（Montserrat）：上游 `@deepseek-ai/dsh-client-ui-theme` 提供，随挂载面的基础样式一起带入。 */
+@import "@deepseek-ai/dsh-client-ui-theme/brand-font.css";
+
 html,
 body,
 #root {

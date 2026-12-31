@@ -1,5 +1,6 @@
 // 产品图标：15 个字形，几何数据取自 lucide（ISC 许可，https://lucide.dev —— `dist/esm/icons/<kebab>.mjs` 的
 // `node`），**内联在本文件**：运行时不再依赖 lucide 包，也不产生逐图标的模块请求（一个模块带走全部字形）。
+// 许可与归属原文见同目录的 `LICENSE-lucide.txt`（ISC；Copyright (c) Lucide Icons and Contributors）。
 //
 // 新增图标：在 lucide 的 `dist/esm/icons/<kebab>.mjs` 里取 `__iconData.node`（`[tag, attrs][]`）抄进
 // `GLYPHS`，再在文件尾导出同名组件（导出名与 lucide 的组件名一致；业务包从 `@morlay/zephyr-ui` 根出口取）。

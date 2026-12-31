@@ -1,7 +1,7 @@
 // 过滤 chip：上游一级页面那套（28px 胶囊，选中那档带填充 + 主标签色）。语义是**筛选**：
 // `role="group"` 的组里每个 chip 用 `aria-pressed` 说选中，不是 tab 条。
 import type { ReactNode } from "react";
-import frameCss from "./conversation-manager-page.module.css";
+import { filterTabActiveStyle, filterTabStyle } from "./conversation-manager-page.css.ts";
 
 export interface FilterChipProps {
   active: boolean;
@@ -15,9 +15,7 @@ export function FilterChip({ active, label, tab, onSelect }: FilterChipProps): R
   return (
     <button
       type="button"
-      className={
-        active ? frameCss.filterTab + " " + String(frameCss.filterTabActive) : frameCss.filterTab
-      }
+      className={active ? filterTabStyle + " " + filterTabActiveStyle : filterTabStyle}
       aria-pressed={active}
       {...(tab === undefined ? {} : { "data-tab": tab })}
       onClick={onSelect}

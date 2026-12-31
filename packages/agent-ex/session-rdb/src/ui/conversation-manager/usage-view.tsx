@@ -12,7 +12,6 @@ import type {
 import type { ReactNode } from "react";
 import { Feedback } from "../shared/feedback.tsx";
 import { FilterChip } from "./filter-chip.tsx";
-import frameCss from "./conversation-manager-page.module.css";
 import { formatCount, formatPercent, formatTokens } from "./format.ts";
 import type { ConversationManagerTranslate } from "./locales.ts";
 
@@ -334,12 +333,7 @@ export function UsageView({
       gap={12}
       fixed
     >
-      <div
-        className={frameCss.filterTabs}
-        role="group"
-        aria-label={t("usage.range")}
-        data-filter="usage-range"
-      >
+      <Row wrap gap={8} role="group" aria-label={t("usage.range")} data-filter="usage-range">
         {USAGE_RANGES.map((option) => (
           <FilterChip
             key={option}
@@ -351,13 +345,8 @@ export function UsageView({
             }}
           />
         ))}
-      </div>
-      <div
-        className={frameCss.filterTabs}
-        role="group"
-        aria-label={t("usage.dimension")}
-        data-filter="usage-tabs"
-      >
+      </Row>
+      <Row wrap gap={8} role="group" aria-label={t("usage.dimension")} data-filter="usage-tabs">
         {items.map((item) => (
           <FilterChip
             key={item}
@@ -369,10 +358,11 @@ export function UsageView({
             }}
           />
         ))}
-      </div>
+      </Row>
       {tab === "sessions" ? (
-        <div
-          className={frameCss.filterTabs}
+        <Row
+          wrap
+          gap={8}
           role="group"
           aria-label={t("filter.subagents")}
           data-filter="usage-subagents"
@@ -384,7 +374,7 @@ export function UsageView({
               onOnlySubagents(!onlySubagents);
             }}
           />
-        </div>
+        </Row>
       ) : null}
       {loading ? (
         <Text data-usage-status="loading" as="p" size="md" tone="tertiary">

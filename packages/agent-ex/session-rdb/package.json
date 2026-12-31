@@ -67,6 +67,7 @@
     "@morlay/zephyr-log": "workspace:^",
     "@morlay/zephyr-rdb": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
+    "@vanilla-extract/css": "catalog:",
     "fflate": "catalog:"
   },
   "devDependencies": {

@@ -28,3 +28,4 @@
 6. **必须** 层回归：`pnpm exec vitest run packages/agent-ex` + `just lint`；四个包再各跑一遍**入口 spec**（都经包根出口装配）：
    `packages/agent-ex/agent-use/src/__tests__/agent-use.spec.ts`、`packages/agent-ex/session-mode/src/__tests__/assembly.spec.ts`、
    `packages/agent-ex/configurable-sandbox/src/__tests__/assembly.spec.ts`、`packages/agent-ex/session-rdb/src/__tests__/exports.spec.ts`。
+7. **必须** 业务 UI 不写样式（同能力层）：只组合 `@morlay/zephyr-ui` 的组件 / 原语，确需布局细节写同目录 `*.css.ts`（our vars，`vars` 取 `@morlay/zephyr-ui/theme/tokens`）；`just audit` 的「业务 UI 不写样式」必须 ✓（[写法](./.agents/standards/HOW_TO_WRITE.md)）。

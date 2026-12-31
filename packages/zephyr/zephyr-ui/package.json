@@ -28,8 +28,8 @@
     "./slots": "./src/ui/slots/index.ts",
     "./testing": "./src/testing/index.ts",
     "./theme": "./src/theme/index.ts",
+    "./theme/tokens": "./src/theme/tokens.ts",
     "./styles": "./src/styles/index.ts",
-    "./brand-font.css": "./src/ui/global.css",
     "./package.json": "./package.json",
     "./client": "./src/index.ts"
   },
@@ -59,12 +59,15 @@
         "types": "./dist/theme.d.mts",
         "default": "./dist/theme.mjs"
       },
+      "./theme/tokens": {
+        "types": "./dist/theme/tokens.d.mts",
+        "default": "./dist/theme/tokens.mjs"
+      },
       "./styles": {
         "types": "./dist/styles.d.mts",
         "default": "./dist/styles.mjs"
       },
       "./client": "./dist/client.mjs",
-      "./brand-font.css": "./src/ui/global.css",
       "./package.json": "./package.json"
     }
   },

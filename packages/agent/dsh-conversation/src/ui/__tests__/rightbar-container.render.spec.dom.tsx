@@ -7,7 +7,7 @@ import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import { vi } from "vitest";
 import type { ReactNode } from "react";
-import css from "../shell/rightbar-container.module.css";
+import { sessionStyle } from "../shell/rightbar-container.css.ts";
 import { RightbarContainer, type ViewLike } from "../shell/rightbar-container.tsx";
 
 /** 渲染时的可选项。 */
@@ -88,8 +88,8 @@ describe("右栏的按会话容器（只渲 rightbar.session 那一段）", () =
     const { container, slots, owners, unmount } = renderContainer();
     const session = container.querySelector('[data-sidebar-right-session="s-1"]');
     expect(session, "按会话的子树带 `data-sidebar-right-session`").not.toBeNull();
-    expect(session?.className, "外层用上游同名的 `.session`（display: contents）").toContain(
-      css.session ?? "\u0000",
+    expect(session?.className, "外层用 `sessionStyle`（display: contents）").toContain(
+      sessionStyle,
     );
     expect(session?.hasAttribute("hidden"), "当前会话不该隐藏").toBe(false);
     expect(

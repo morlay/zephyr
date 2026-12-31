@@ -2,7 +2,7 @@
 //（上游 `RightbarSeat` 的 tab 栏与 pane 不动）。右栏里**只有 tab 那一段**：会话面板（含子智能体那一段）归上游
 // `ui-session-panel` 的 `conversation.chat.aside`（见 `session-panel-slots.ts`），不再有自造的 `rightbar.aside` 位置。
 //
-// 布局：外层 `css.session` 与上游同形（`display: contents`，`[hidden]` 时 `display: none`）。
+// 布局：外层 `sessionStyle` 与上游同形（`display: contents`，`[hidden]` 时 `display: none`）。
 //
 // 两处接线**必须保留**（否则右栏每会话的保留断掉）：`useViews`（`hooks.views` 的物化）与 `mountView`
 //（`SessionReference` 的保留，上游 `RightbarRoot.tsx:20` 的 `useLayoutEffect`）。
@@ -11,7 +11,7 @@ import { useLayoutEffect, type ReactNode } from "react";
 import { propertyOf } from "@morlay/zephyr-app/contract";
 import type { SessionReference } from "@deepseek-ai/dsh-api-session-controller/client";
 import { isAutoFullscreen } from "@deepseek-ai/dsh-client-ui-sidebar-right/src/client/shell/SidebarRight.tsx";
-import css from "./rightbar-container.module.css";
+import { sessionStyle } from "./rightbar-container.css.ts";
 
 /** 一个右栏会话视图（`SidebarSessionViews` 的快照元素里本容器读的几项；`reference` 由渲染器给，按判据收窄）。 */
 export interface ViewLike {
@@ -71,7 +71,7 @@ function RightbarSessionView(
   );
   const active = visible && view.selected;
   return (
-    <div className={css.session} hidden={!active} data-sidebar-right-session={view.sessionId}>
+    <div className={sessionStyle} hidden={!active} data-sidebar-right-session={view.sessionId}>
       <SessionProvider session={isSessionReference(reference) ? reference : undefined}>
         {render("rightbar.session", {
           width,

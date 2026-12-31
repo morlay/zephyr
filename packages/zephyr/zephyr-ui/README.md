@@ -30,9 +30,8 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 3. **`./contract`**：UI 令牌契约面（生成物 `*.contract.client.ts` + 手写适配面 `_internal/`）：插槽位置类与座位基类及装饰器（`SlotPosition` / `SlotSeat` / `@Slot` / `@Seat` / `@FactorySeat` / `@RootStandard` / `@SlotScope`）、字典命名空间（`@LocaleNamespace`）、布局 / 主题 / 字典 / 快捷键 / 右键菜单 / 文件拖拽 / 响应式 / 右栏 / 渲染器 / 配置表单 / 设置 schema。
 4. **`./client`**：与包根同源的浏览器面出口。
 5. **`./testing`**：测试入口：`test` / `describe` / `expect`（`test` 带自动收尾）与显式测试夹具 `provideAbsentScope()`（生产装配靠机制层的渲染兜底，用不到它）。
-6. **`./theme`**：主题契约——`vars`（our 语义 path → `var(--zui-<path kebab>)` 的契约；从 `theme.css.ts` 转出，引入即求值浅 / 深两套全局主题）、排版 role `textStyle`，以及 token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`（浅 / 深默认值）。
+6. **`./theme`**：主题契约——`vars`（our 语义 path → `var(--zui-<path kebab>)` 的契约；从 `theme.css.ts` 转出，引入即求值浅 / 深两套全局主题）、排版 role `textStyle`，以及 token 目录 `THEME_TOKENS` 与默认值查询口 `tokenDefaultOf`（浅 / 深默认值）；**`./theme/tokens`** 是同一份 `vars` 契约的无副作用出口（业务 `.css.ts` 取它：不会把全局主题一并编进产物）。
 7. **`./styles`**：样式出口——`slotsRecipe`（多 slot recipe，Panda `sva` 的最小等价）与 `createSlotsRecipe`（编译产物的运行时导入目标）。
-8. **`./brand-font.css`**：品牌字体样式。
 
 ## 公共 UI 组件
 

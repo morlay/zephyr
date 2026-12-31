@@ -25,6 +25,7 @@
    接线（把上游能力接到注入面 / 装配面）、名字对齐（契约名、服务名、wire 名与上游一致，不是另取）。
 3. **不改变上游的行为。** 不许「顺手优化」，不许在这里修上游的 bug，不许加超集语义：
    上游没给 cwd 我们就不给，不补默认值。上游有 bug 时要么包一层（并记债），要么等上游改。
+4. **业务 UI 不写样式。** 只组合 `@morlay/zephyr-ui` 的组件 / 原语；确需布局细节写同目录 `*.css.ts`（our vars）；禁 `*.module.css` / 裸 `*.css` / 内联 `style=` / `--dsw-*` / 未登记的 `--dsh-*`：`just audit` 的「业务 UI 不写样式」必须 ✓（[写法](./.agents/standards/HOW_TO_WRITE.md)）。
 
 ```mermaid
 flowchart LR

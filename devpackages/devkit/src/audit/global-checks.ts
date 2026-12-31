@@ -4,6 +4,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { findBindingOwnershipViolations } from "./binding-ownership.ts";
+import { scanBusinessStyles } from "./business-styles.ts";
 import { formatDeployViolation, scanDeployValues } from "./deploy-values.ts";
 import { scanCommentRefs } from "./comment-refs.ts";
 import { DOC_RULES, formatViolation, scanDocs, type DocRule } from "./docs-links.ts";
@@ -142,6 +143,39 @@ async function pgTestsChecks(root: string): Promise<readonly AuditCheck[]> {
           "\n  ↳ " +
           violation.advice,
       ),
+    },
+  ];
+}
+
+/** 业务 UI 不写样式：两层业务包只组合 `@morlay/zephyr-ui` 的组件 / 原语，确需布局细节写同目录 `*.css.ts`（our vars）。 */
+async function businessStylesChecks(root: string): Promise<readonly AuditCheck[]> {
+  const { files, violations, staleAllows } = await scanBusinessStyles(root);
+  const label =
+    "业务 UI 不写样式（`packages/agent/**/src/**` 与 `packages/agent-ex/**/src/**`：无 `*.module.css` / 裸 `*.css`、" +
+    "无内联 `style=`、无 `--dsw-*`、`--dsh-*` 只走白名单、`.css.ts` 受管属性走 our vars；扫 " +
+    String(files) +
+    " 份文件";
+  return [
+    {
+      name: "业务 UI 不写样式",
+      heading: label + "）",
+      failHeading: label + "，" + String(violations.length) + " 处违规）",
+      scanned: files,
+      emptyReason: "`packages/agent` 与 `packages/agent-ex` 的 `src` 下一个文件都没扫到",
+      details: violations.map(
+        (violation) =>
+          violation.file +
+          ":" +
+          String(violation.line) +
+          "  （" +
+          violation.rule +
+          "，" +
+          violation.what +
+          "）\n  ↳ " +
+          violation.advice,
+      ),
+      extraAfter: staleAllows.map((entry) => "    " + entry),
+      passed: violations.length === 0 && staleAllows.length === 0,
     },
   ];
 }
@@ -439,6 +473,7 @@ export const GLOBAL_CHECKS: readonly GlobalCheck[] = [
   { id: "deploy", run: deployChecks },
   { id: "sql-escapes", run: sqlEscapesChecks },
   { id: "pg-tests", run: pgTestsChecks },
+  { id: "business-styles", run: businessStylesChecks },
   { id: "package-dirs", run: packageDirsChecks },
   { id: "repository-fields", run: repositoryFieldsChecks },
   { id: "fixture-files", run: fixtureFilesChecks },
