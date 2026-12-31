@@ -15,15 +15,14 @@ import {
   Modal,
   PageLayout,
   Row,
-  Search,
   Spinner,
   Stack,
   Tag,
   Text,
   VisuallyHidden,
-  X,
   relativeTime,
 } from "@morlay/zephyr-ui";
+import { Search, X } from "lucide-react";
 import type { SessionUsageRange, SessionUsageValue } from "@morlay/session-rdb/endpoint";
 import type { LibraryStatus, OrganizeStatus } from "../shape.ts";
 import { useActionFeedback } from "../shared/action-feedback.ts";

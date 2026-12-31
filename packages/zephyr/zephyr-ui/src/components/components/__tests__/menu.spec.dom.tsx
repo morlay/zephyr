@@ -112,7 +112,7 @@ describe("菜单渲染层", () => {
     const actions: Actions = { selects: [], closes: [] };
     render(<Demo actions={actions} />);
     const selected = screen.getByRole("menuitem", { name: "保存为默认" });
-    const check = selected.querySelector("svg[data-icon='lucide-check']");
+    const check = selected.querySelector("svg.lucide-check");
     expect(check, "选中行尾部是 lucide 的 Check").not.toBeNull();
     expect(check?.getAttribute("aria-hidden"), "装饰性图标对无障碍隐藏").toBe("true");
     const disabled = screen.getByRole("menuitem", { name: "另存为" });

@@ -459,3 +459,55 @@ describe("specifiersOf（说明符来自 AST）", () => {
     expect(found.relative).toEqual([]);
   });
 });
+
+// 图标数据包（`lucide-react` / `simple-icons`）由图标内联插件在 transform 时展开成同文件定义：源码里的 import
+// 在产物里不存在，所以**不出预打包目标**（出了就是盘上一份没人请求的整包产物）。
+describe("planPrebundle 跳过图标内联包", () => {
+  test("lucide-react / simple-icons 不进目标清单（其它依赖照旧）", async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "zephyr-icon-inline-plan-")));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    await putManifest(root, { name: "icon-fixture", version: "0.0.0", exports: {} });
+    await put(
+      join(root, "src", "client", "app-boot.ts"),
+      'import "@morlay/icon-fixture/client";\n',
+    );
+    const fixture = join(root, "node_modules", "@morlay", "icon-fixture");
+    await putManifest(fixture, {
+      name: "@morlay/icon-fixture",
+      version: "1.0.0",
+      exports: { ".": "./src/index.ts", "./client": "./src/client/index.ts" },
+    });
+    await put(
+      join(fixture, "src", "index.ts"),
+      'import { Search } from "lucide-react";\nexport const search = Search;\n',
+    );
+    await put(
+      join(fixture, "src", "client", "index.ts"),
+      [
+        'import { siGithub } from "simple-icons";',
+        'import { Button } from "clsx";',
+        "export const icons = [siGithub, Button];",
+        "",
+      ].join("\n"),
+    );
+    for (const name of ["lucide-react", "simple-icons"]) {
+      await putManifest(join(fixture, "node_modules", name), {
+        name,
+        version: "1.0.0",
+        exports: { ".": "./index.mjs" },
+      });
+      await put(join(fixture, "node_modules", name, "index.mjs"), "export const x = 1;\n");
+    }
+    await putManifest(join(fixture, "node_modules", "clsx"), {
+      name: "clsx",
+      version: "2.1.1",
+      exports: { ".": "./index.mjs" },
+    });
+    await put(join(fixture, "node_modules", "clsx", "index.mjs"), "export const Button = 1;\n");
+    const plan = await planPrebundle({ entry: join(root, "src", "client", "app-boot.ts") });
+    const names = plan.targets.map((target) => target.name);
+    expect(names, "图标包不出目标（内联插件展开）").not.toContain("lucide-react");
+    expect(names).not.toContain("simple-icons");
+    expect(names, "其它依赖照旧出目标").toContain("clsx");
+  });
+});

@@ -198,7 +198,7 @@ describe("侧栏设置入口注册在 sidebar.panellist", () => {
     );
     const view = render(<>{slots.renderSlot("root", {})}</>);
     expect(
-      view.container.querySelector("svg[data-icon='lucide-settings']"),
+      view.container.querySelector("svg.lucide-settings"),
       "面板行要渲出齿轮图标（lucide 的 Settings）",
     ).not.toBeNull();
     view.unmount();

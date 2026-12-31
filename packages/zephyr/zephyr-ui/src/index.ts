@@ -14,7 +14,6 @@ export {
   type RecommendedLabel,
 } from "./components/behavior/recommended-label.ts";
 export * from "./components/components/index.ts";
-export * from "./components/icons/icons.tsx";
 export * from "./components/layouts/index.ts";
 // 独立页面容器住 `src/ui/` 面（设置页壳同属那一面，面方向只允许同面互引；包根是 `-ui` 包，转出它给业务包）。
 export { PageLayout, type PageLayoutProps } from "./ui/components/PageLayout.tsx";

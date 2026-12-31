@@ -14,7 +14,7 @@ import {
   NumberInputIncrement,
 } from "@ui-sdk/react/number-input";
 import { classes } from "../classes.ts";
-import { ChevronDown } from "../icons/icons.tsx";
+import { ChevronDown } from "lucide-react";
 import { numberInputFlipStyle, numberInputRecipe } from "./NumberInput.css.ts";
 
 export interface NumberInputProps {

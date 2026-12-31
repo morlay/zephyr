@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { Listbox as UiListbox, ListboxItem, ListboxItemIndicator } from "@ui-sdk/react/listbox";
 import { classes } from "../classes.ts";
-import { Check } from "../icons/icons.tsx";
+import { Check } from "lucide-react";
 import { listboxRecipe } from "./Listbox.css.ts";
 import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
 

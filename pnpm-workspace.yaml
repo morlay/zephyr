@@ -127,6 +127,9 @@ catalog:
     fflate: ^0.8.4
     happy-dom: ^21.0.4
     lightningcss: ^1.33.0
+    # 图标库：源码里正常 `import { Search } from "lucide-react"`，由打包链的图标内联插件按用到的符号展开
+    # （产物里没有这个包的模块，见 zephyr-dev / devkit 的 icon-inline 插件）。
+    lucide-react: ^1.98.0
     oxc-transform: ^0.162.0
     oxfmt: ^0.84.0
     oxlint: ^1.100.0

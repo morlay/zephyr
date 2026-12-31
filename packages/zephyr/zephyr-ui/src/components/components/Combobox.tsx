@@ -17,7 +17,7 @@ import {
   ComboboxTrigger,
 } from "@ui-sdk/react/combobox";
 import { classes } from "../classes.ts";
-import { Check, ChevronDown } from "../icons/icons.tsx";
+import { Check, ChevronDown } from "lucide-react";
 import {
   comboboxEmptyStyle,
   comboboxListStyle,

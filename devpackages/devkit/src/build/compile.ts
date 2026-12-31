@@ -9,6 +9,7 @@ import { bundleClientFactory } from "./cordis-client.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
 import { cssInlinePlugins } from "./css.ts";
 import { vanillaCssPlugins } from "./vanilla-css.ts";
+import { iconInlinePlugin } from "./icon-inline.ts";
 import { importMetaGlobPlugin } from "./import-meta-glob.ts";
 import { INJECTED_RUNTIME } from "./client-modules.ts";
 
@@ -195,6 +196,8 @@ export function hostBuildOptions(options: {
       cssInlinePlugins({ name: options.name, assets: "inline" }),
       // `.css.ts`（vanilla-extract）：与 dev / 联邦链同一份编译与注入（class 名与注入方式同形）。
       vanillaCssPlugins({ name: options.name }),
+      // 图标包（`lucide-react` / `simple-icons`）：具名导入换成同文件内联定义（dist 里没有这两个包的 import）。
+      iconInlinePlugin({ root: options.cwd ?? process.cwd() }),
     ],
   };
 }

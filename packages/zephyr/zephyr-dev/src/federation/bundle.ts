@@ -17,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { clientAssetPlugin, NODE_BUILTIN } from "../cordis-assets/assets.ts";
 import { cssInlinePlugins } from "../cordis-assets/styles.ts";
 import { vanillaCssPlugins } from "../cordis-assets/vanilla-css.ts";
+import { iconInlinePlugin } from "../cordis-assets/icon-inline.ts";
 import { importMetaGlobPlugin } from "../cordis-assets/import-meta-glob.ts";
 import { rolldown, type Plugin } from "rolldown";
 // **builtin 插件必须来自正在用的那个 bundler 的拷贝**（`rolldown/plugins`），不能从 `vite` 转手：
@@ -193,7 +194,8 @@ export function clientModulesAlias(options: {
  * 规则变了、源码没变时，旧产物必须作废，否则会继续复用带着老 URL 的字节。
  */
 /** 构建器**规则**版本：改解析 / 改写规则就 bump（见 {@link BUNDLER_REV}）。 */
-const BUNDLER_RULES = "33";
+// 34：图标包（`lucide-react` / `simple-icons`）的具名导入由 icon-inline 插件内联——产物字节变了，旧缓存作废。
+const BUNDLER_RULES = "34";
 
 /**
  * 地址里的 `?v=`（与 vite 同一个写法）：构建器**规则指纹**（`BUNDLER_RULES` 的哈希，形如 vite 的 `?v=`）。
@@ -1076,6 +1078,9 @@ async function bundlePackageOnce(
     }),
     // `.css.ts`（vanilla-extract）：与 dev 链同一份编译与注入（class 名与 `data-plugin-css` 注入都同形）。
     ...vanillaCssPlugins({ name: key }),
+    // 图标包（`lucide-react` / `simple-icons`）：具名导入换成同文件内联定义（与 dev 链同一份）——
+    // 联邦产物里不再有这两个包的模块（上游 `SiteGlyph.tsx` 的 si* 也在内联之列）。
+    iconInlinePlugin({ root: options.repoRoot }),
     clientAssetPlugin({ assets: "threshold", nodeStub: options.nodeStub }),
     // **外置名单 = 逐条说明符**（`node:*` 除外——它走 `clientAssetPlugin` 的浏览器替身）。
     //

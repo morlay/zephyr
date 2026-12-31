@@ -17,7 +17,7 @@ import {
   type WaterfallDataItem,
 } from "@ui-sdk/react/waterfall";
 import { classes } from "../classes.ts";
-import { ChevronRight } from "../icons/icons.tsx";
+import { ChevronRight } from "lucide-react";
 import {
   waterfallNameHeaderStyle,
   waterfallRecipe,

@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@ui-sdk/react/select";
 import { classes } from "../classes.ts";
-import { Check, ChevronDown } from "../icons/icons.tsx";
+import { Check, ChevronDown } from "lucide-react";
 import { menuCheckStyle, menuItemLabelStyle, menuItemRecipe } from "./Menu.css.ts";
 import { selectChevronStyle, selectListStyle, selectRecipe } from "./Select.css.ts";
 import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";

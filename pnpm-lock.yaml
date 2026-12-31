@@ -267,6 +267,9 @@ catalogs:
     lightningcss:
       specifier: ^1.33.0
       version: 1.33.0
+    lucide-react:
+      specifier: ^1.98.0
+      version: 1.98.0
     oxc-parser:
       specifier: ^0.164.0
       version: 0.164.0
@@ -1091,6 +1094,9 @@ importers:
       '@morlay/zephyr-ui':
         specifier: workspace:^
         version: link:../../zephyr/zephyr-ui
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1155,6 +1161,9 @@ importers:
       '@vanilla-extract/css':
         specifier: 'catalog:'
         version: 1.21.3
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1222,6 +1231,9 @@ importers:
       fflate:
         specifier: 'catalog:'
         version: 0.8.4
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1855,6 +1867,9 @@ importers:
       '@vanilla-extract/css':
         specifier: 'catalog:'
         version: 1.21.3
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -2943,6 +2958,9 @@ importers:
       history:
         specifier: 'catalog:'
         version: 5.3.0
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.98.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -22792,6 +22810,15 @@ packages:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
 
+  lucide-react@1.98.0:
+    resolution: {integrity: sha512-jqgXiyPvRkzU3rubWiLkUdxKnpbqINIL7CEFJVgky/uXlGtWDwKNkWsDgFF06ZrLmOSSDoQoxDkt/VtMtnk1xQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^19.3.1
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -29555,6 +29582,12 @@ snapshots:
   lru-cache@6.0.0:
     dependencies:
       yallist: 4.0.0
+
+  lucide-react@1.98.0(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   lz-string@1.5.0: {}
 

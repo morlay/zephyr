@@ -11,6 +11,7 @@ import { traceOf } from "./trace.ts";
 import { createServer, type ServerOptions, type ViteDevServer } from "vite";
 import { clientModulesAlias, type NodeEnv } from "../federation/bundle.ts";
 import { vanillaCssPlugins } from "../cordis-assets/vanilla-css.ts";
+import { iconInlinePlugin } from "../cordis-assets/icon-inline.ts";
 import { PLUGIN_STYLE_NAME } from "../cordis-assets/styles.ts";
 import { dshClientPlugin } from "./vite-plugin.ts";
 import { packageRootOf } from "./resolve.ts";
@@ -225,6 +226,9 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
           vanillaWatch.set(virtualId, files);
         },
       }),
+      // 图标包（`lucide-react` / `simple-icons`）：具名导入换成同文件内联定义（与联邦 / 单包构建同一份，
+      // 见 cordis-assets/icon-inline.ts）——产物里没有这两个包的模块请求。
+      iconInlinePlugin({ root: repoRoot }),
       {
         // 改了 `.css.ts`（或被它 bundle 的 theme 源）→ 失效对应虚拟模块并推 HMR。
         name: "dsh-vanilla-css-hmr",

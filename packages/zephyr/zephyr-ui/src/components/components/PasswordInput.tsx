@@ -12,7 +12,7 @@ import {
   PasswordInputToggle,
 } from "@ui-sdk/react/password-input";
 import { classes } from "../classes.ts";
-import { Eye, EyeOff } from "../icons/icons.tsx";
+import { Eye, EyeOff } from "lucide-react";
 import { passwordInputRecipe } from "./PasswordInput.css.ts";
 
 export interface PasswordInputProps {

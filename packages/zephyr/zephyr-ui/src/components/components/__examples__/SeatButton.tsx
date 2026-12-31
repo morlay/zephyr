@@ -1,7 +1,8 @@
 // SeatButton 的状态矩阵示例（住在组件旁边：`__examples__` 是示例，不是生产面）。
 // 由 gallery 的 `import.meta.glob` 自动收集（键是文件名）；不手写名单。
 import type { ReactNode } from "react";
-import { ChevronDown, SeatButton, Settings } from "@morlay/zephyr-ui";
+import { SeatButton } from "@morlay/zephyr-ui";
+import { ChevronDown, Settings } from "lucide-react";
 
 import { GalleryCell, GalleryDemo } from "./shared.tsx";
 

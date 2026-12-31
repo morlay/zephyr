@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { Checkbox as UiCheckbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { classes } from "../classes.ts";
-import { Check } from "../icons/icons.tsx";
+import { Check } from "lucide-react";
 import { checkboxIndicatorRecipe, checkboxRecipe } from "./Checkbox.css.ts";
 
 export interface CheckboxProps {

@@ -16,7 +16,7 @@ import {
   AutocompleteTrigger,
 } from "@ui-sdk/react/autocomplete";
 import { classes } from "../classes.ts";
-import { ChevronDown } from "../icons/icons.tsx";
+import { ChevronDown } from "lucide-react";
 import {
   autocompleteEmptyStyle,
   autocompleteListStyle,

@@ -79,7 +79,8 @@
     "@morlay/zephyr-app": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
     "@testing-library/react": "catalog:",
-    "@vanilla-extract/css": "catalog:"
+    "@vanilla-extract/css": "catalog:",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-brand": "workspace:^",

@@ -9,7 +9,7 @@ import * as UiSettingsGeneralPlugin from "@deepseek-ai/dsh-client-ui-settings-ge
 import { inject, Injectable } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { ClientConnection, RemoteClient, RemoteAccessClient } from "@morlay/zephyr-app/ui";
-import { Settings } from "@morlay/zephyr-ui";
+import { Settings } from "lucide-react";
 import {
   ConfigForms,
   Locale,

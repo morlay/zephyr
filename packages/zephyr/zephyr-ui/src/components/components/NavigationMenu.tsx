@@ -15,7 +15,7 @@ import {
   NavigationMenuViewport,
 } from "@ui-sdk/react/navigation-menu";
 import { classes } from "../classes.ts";
-import { ChevronDown } from "../icons/icons.tsx";
+import { ChevronDown } from "lucide-react";
 import {
   navigationMenuChevronStyle,
   navigationMenuLinkDescriptionStyle,

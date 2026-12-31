@@ -56,6 +56,13 @@ export interface PrebundlePlan {
 const CLIENT_EXPORTS = ["./client", "./ui", "./client-module", "./index"];
 
 /**
+ * **由内联插件在 transform 时展开**的图标数据包（`cordis-assets/icon-inline.ts`）：源码里的具名导入
+ * 在产物里变成同文件内联的定义，浏览器不会去取这两个包——所以它们**不出预打包目标**
+ * （出了就是盘上一份没人请求的整包产物）。
+ */
+const INLINE_ICON_PACKAGES = new Set(["lucide-react", "simple-icons"]);
+
+/**
  * 要**下潜读源码**的包。
  *
  * `@morlay/*` 是我们的包（它们的 `exports` 直接指 TS 源码）；`@deepseek-ai/dsh-client*` 是上游的
@@ -361,6 +368,8 @@ export async function planPrebundle(options: PrebundlePlanOptions): Promise<Preb
     const specifiers = found.bare.filter((specifier) => !specifier.startsWith("node:"));
     for (const specifier of specifiers) {
       const name = packageNameOfSpecifier(specifier);
+      // 图标数据包由内联插件展开（见 INLINE_ICON_PACKAGES）：不建记录、不出目标。
+      if (INLINE_ICON_PACKAGES.has(name)) continue;
       const root = await rootOfFrom(name, file, rootCache);
       // **解析不到就不是包**：正则会从 CSS 片段、模板字符串、文档里扫出假包名。判据是解析事实，不是名字长得像。
       if (root === undefined) continue;

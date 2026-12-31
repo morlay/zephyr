@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { inject, Injectable } from "@morlay/zephyr";
 import { propertyOf } from "@morlay/zephyr-app/contract";
-import { Button, Check, IconButton, Pencil, Toast, Tooltip } from "@morlay/zephyr-ui";
+import { Button, IconButton, Toast, Tooltip } from "@morlay/zephyr-ui";
+import { Check, Pencil } from "lucide-react";
 import { Seat, SlotSeat, type SlotComponent } from "@morlay/zephyr-ui/contract";
 import { ShellOverlaySlot } from "@morlay/zephyr-ui/ui";
 import { SessionId } from "@morlay/dsh-session/endpoint";

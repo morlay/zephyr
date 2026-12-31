@@ -2,17 +2,8 @@
 //
 // 动作与 wire 归 `SessionEditorFace`（`SessionEditorStore`），在途 / 失败 / 提示的状态转移走共享的
 // `useActionFeedback`（与对话管理页同一条路），组件里不再各存一份。
-import {
-  Button,
-  IconButton,
-  Modal,
-  Pencil,
-  RefreshCw,
-  Row,
-  Toast,
-  Tooltip,
-  TriangleAlert,
-} from "@morlay/zephyr-ui";
+import { Button, IconButton, Modal, Row, Toast, Tooltip } from "@morlay/zephyr-ui";
+import { Pencil, RefreshCw, TriangleAlert } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { useActionFeedback } from "../shared/action-feedback.ts";

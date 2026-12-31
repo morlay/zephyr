@@ -15,7 +15,7 @@ import {
   AlertDialogTrigger,
 } from "@ui-sdk/react/alert-dialog";
 import { classes } from "../classes.ts";
-import { TriangleAlert } from "../icons/icons.tsx";
+import { TriangleAlert } from "lucide-react";
 import {
   alertDialogActionStyle,
   alertDialogActionsStyle,

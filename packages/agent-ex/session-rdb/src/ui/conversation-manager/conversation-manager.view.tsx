@@ -2,7 +2,7 @@
 // 页面本体走 `seatLoader()` 按需加载，地址的声明在座位这一份真源上（`@PageRoute`）。
 //
 // 字典由 `ConversationManagerLocales` 注册（同一 namespace 二次注册会抛），这里只读它绑定的翻译座。
-import { Archive } from "@morlay/zephyr-ui";
+import { Archive } from "lucide-react";
 import { PageRoute, Seat, SlotSeat, type SeatLoaderModule } from "@morlay/zephyr-ui/contract";
 import { MainSlot } from "@morlay/zephyr-ui/ui";
 import { SidebarPanellistSlot } from "@morlay/dsh-conversation/ui";

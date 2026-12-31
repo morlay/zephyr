@@ -33,7 +33,7 @@ describe("模态框渲染层", () => {
   test("warning 档：标题前带警告图标", () => {
     render(<Modal open onClose={() => {}} tone="warning" title="清空" closeLabel="关闭" />);
     const dialog = screen.getByRole("dialog");
-    const icon = dialog.querySelector("svg[data-icon='lucide-triangle-exclamation-point']");
+    const icon = dialog.querySelector("svg.lucide-triangle-alert");
     expect(icon, "警告档标题前是 lucide 的 TriangleAlert").not.toBeNull();
     expect(icon?.getAttribute("aria-hidden"), "装饰性图标对无障碍隐藏").toBe("true");
   });

@@ -8,7 +8,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Menu as UiMenu, MenuContent, MenuItem as UiMenuItem } from "@ui-sdk/react/menu";
 import { menuRowsOf } from "../behavior/menu-entries.ts";
 import { classes } from "../classes.ts";
-import { Check } from "../icons/icons.tsx";
+import { Check } from "lucide-react";
 import {
   menuAnchorStyle,
   menuCheckStyle,

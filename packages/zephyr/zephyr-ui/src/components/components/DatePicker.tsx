@@ -17,7 +17,7 @@ import {
   DatePickerTrigger,
 } from "@ui-sdk/react/date-picker";
 import { classes } from "../classes.ts";
-import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   datePickerDayStyle,
   datePickerFieldStyle,

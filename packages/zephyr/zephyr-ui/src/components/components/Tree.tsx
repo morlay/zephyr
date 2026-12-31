@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/tree";
 import type { TreeItemData } from "@ui-sdk/react/tree";
 import { classes } from "../classes.ts";
-import { ChevronRight } from "../icons/icons.tsx";
+import { ChevronRight } from "lucide-react";
 import { treeRecipe, treeSpacerStyle, treeTextStyle } from "./Tree.css.ts";
 
 /** 树里的一行（有 `children` 的就是分支）。 */

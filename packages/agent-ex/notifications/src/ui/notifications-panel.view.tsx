@@ -20,7 +20,6 @@ import {
   ListRow,
   MultilineField,
   PageLayout,
-  RefreshCw,
   Row,
   SegmentedControl,
   Stack,
@@ -29,6 +28,7 @@ import {
   recommendedLabelOf,
   type TagTone,
 } from "@morlay/zephyr-ui";
+import { RefreshCw } from "lucide-react";
 import type {
   ApprovalNotificationItem,
   QuestionNotificationItem,

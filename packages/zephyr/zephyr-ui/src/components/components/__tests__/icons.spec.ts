@@ -1,8 +1,10 @@
-// 图标判据（静态，node 环境读源码）：产品图标是本包的**内联 svg**（字形数据取自 lucide，几何在
-// `components/icons/icons.tsx` 里），不再引用上游主题精灵的 `dsw-icon-*` 符号，也不再在运行时 import
-// `lucide-react`（那会带出整包入口或逐图标的模块请求）。
-// 另钉一条调用点约定：图标是装饰性的，每个调用点都显式给 `size` / `strokeWidth={1.5}` / `aria-hidden="true"`
-// —— 尺寸与描边档不靠缺省（24px / 2px 描边与主题的 1px 细线不是一回事）。
+// 图标判据（静态，node 环境读源码）：产品图标来自 `lucide-react`——源码就是正常的具名导入
+// （`import { Search } from "lucide-react"`），打包链的**图标内联插件**按用到的符号把它展开成同文件内的定义
+// （`zephyr-dev/src/cordis-assets/icon-inline.ts` 与 `devkit/src/build/icon-inline.ts` 同形）：
+// dev 不产生逐图标请求、build 不出现 lucide 整包模块。
+//
+// 三条钉住：不再引用上游主题精灵的 `dsw-icon-*` 符号；lucide 只以**具名导入**出现（插件认的形态）；
+// 调用点显式给 `size` / `strokeWidth={1.5}` / `aria-hidden="true"`（装饰性图标，不靠 lucide 的 24px / 2px 缺省）。
 
 import { access, readdir, readFile } from "node:fs/promises";
 import { describe, expect, test } from "@morlay/zephyr-ui/testing";
@@ -20,13 +22,7 @@ const TREES = [
   "packages/agent-ex/session-rdb/src",
 ] as const;
 
-/** 图标模块自己（它的文件头注释里写着下面要查的那些词）。 */
-const ICONS_MODULE = new URL("packages/zephyr/zephyr-ui/src/components/icons/icons.tsx", REPO);
-
-/** 图标模块的绝对路径（与扫描到的路径同形，用来比对）。 */
-const ICONS_PATH = ICONS_MODULE.pathname;
-
-/** 本文件自己（判据里写着要查的那串符号，不算引用）。 */
+/** 本文件自己（判据里写着要查的那些词，不算引用）。 */
 const SELF = new URL(import.meta.url).pathname;
 
 /** 一棵树下的源码文件（`.ts` / `.tsx`，相对仓库根的路径）。 */
@@ -49,7 +45,7 @@ async function allSourcesOf(dir: string): Promise<Array<[string, string]>> {
   );
 }
 
-describe("图标：内联 svg（lucide 字形），不再有 `dsw-icon-*` 符号与 lucide 运行时依赖", () => {
+describe("图标：lucide-react 具名导入（由打包链内联），不再有 `dsw-icon-*` 符号", () => {
   test("源码里 `dsw-icon-` 零命中（`<use href>` 与 `data-icon` 都算）", async () => {
     const hits: string[] = [];
     for (const tree of TREES) {
@@ -61,44 +57,42 @@ describe("图标：内联 svg（lucide 字形），不再有 `dsw-icon-*` 符号
     expect(hits, "符号引用要清零（图标几何与名字不再来自上游主题精灵）").toEqual([]);
   });
 
-  test("源码里有 import `lucide-react`（注释与判据本身不算）", async () => {
-    const hits: string[] = [];
+  test("lucide 只以具名导入出现（内联插件认的形态；没有子路径 / default / namespace 导入）", async () => {
+    const bad: string[] = [];
     for (const tree of TREES) {
       for (const [file, source] of await allSourcesOf(tree)) {
-        const path = new URL(file, REPO).pathname;
-        if (path === SELF) continue;
-        if (/from\s+"lucide-react(?:\/[^"]*)?"/u.test(source)) hits.push(file);
+        if (new URL(file, REPO).pathname === SELF) continue;
+        // 子路径（`lucide-react/icons/check`）、default、namespace 这三类插件不展开（会退回整包）。
+        if (/from\s+"lucide-react\//u.test(source)) bad.push(`${file}: 子路径导入`);
+        if (/import\s+\w+\s*(?:,\s*\{[^}]*\})?\s*from\s+"lucide-react"/u.test(source)) {
+          bad.push(`${file}: default 导入`);
+        }
+        if (/import\s+\*\s+as\s+\w+\s+from\s+"lucide-react"/u.test(source))
+          bad.push(`${file}: namespace 导入`);
       }
     }
-    expect(hits, "图标数据内联在本包：运行时不依赖 lucide，也不产生逐图标的模块请求").toEqual([]);
-  });
-
-  test("图标模块在 `components/icons/icons.tsx`（字形数据内联，不是 `<use>` 引符号）", async () => {
-    const source = await readFile(ICONS_MODULE, "utf8");
-    expect(source, "内联的是 lucide 的 iconNode（`[tag, attrs][]`）").toContain(
-      "createElement(tag",
-    );
-    expect(source, "svg 外壳自己画").toContain('viewBox="0 0 24 24"');
-    expect(source, "不再有 <use> 引外部符号").not.toContain("<use ");
+    expect(bad, "图标要从 lucide-react 具名导入（插件按这些名字内联）").toEqual([]);
   });
 
   test('每个图标调用点都显式给 size / strokeWidth={1.5} / aria-hidden="true"', async () => {
-    const module = await readFile(ICONS_MODULE, "utf8");
-    const names = [...module.matchAll(/^export const (\w+) = iconOf\(/gmu)].map(([, name]) => name);
-    expect(names.length, "图标模块导出的字形数").toBeGreaterThan(0);
     const bad: string[] = [];
     for (const tree of TREES) {
       for (const [file, source] of await allSourcesOf(tree)) {
         // 判据只管生产面：测试里的渲染（含缺省 props 的用法）不受调用点约定约束。
-        if (file.includes("/__tests__/") || new URL(file, REPO).pathname === ICONS_PATH) continue;
-        for (const name of names) {
-          const tag = new RegExp(`<${name}(?=[\\s/>])((?:(?!<)[\\s\\S])*?)/>`, "gu");
-          for (const [, props = ""] of source.matchAll(tag)) {
-            const ok =
-              /\ssize=\{/u.test(props) &&
-              /\sstrokeWidth=\{1\.5\}/u.test(props) &&
-              /\saria-hidden="true"/u.test(props);
-            if (!ok) bad.push(`${file}: <${name} … />`);
+        if (file.includes("/__tests__/")) continue;
+        for (const matched of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/gu)) {
+          for (const raw of (matched[1] ?? "").split(",")) {
+            const item = raw.trim();
+            if (item === "" || /^type\s+/u.test(item)) continue;
+            const local = /^(\w+)(?:\s+as\s+(\w+))?$/u.exec(item)?.[2] ?? item;
+            const tag = new RegExp(`<${local}(?=[\\s/>])((?:(?!<)[\\s\\S])*?)/>`, "gu");
+            for (const [, props = ""] of source.matchAll(tag)) {
+              const ok =
+                /\ssize=\{/u.test(props) &&
+                /\sstrokeWidth=\{1\.5\}/u.test(props) &&
+                /\saria-hidden="true"/u.test(props);
+              if (!ok) bad.push(`${file}: <${local} … />`);
+            }
           }
         }
       }
@@ -106,9 +100,20 @@ describe("图标：内联 svg（lucide 字形），不再有 `dsw-icon-*` 符号
     expect(bad, "调用点要显式给尺寸、描边档（统一 1.5）与 aria-hidden").toEqual([]);
   });
 
-  test("`lucide-react` 不再出现在任何清单里（依赖面不留这条）", async () => {
+  test("本包不再有自维护的图标模块（`src/components/icons/icons.tsx` 不存在）", async () => {
+    const gone = await access(
+      new URL("packages/zephyr/zephyr-ui/src/components/icons/icons.tsx", REPO),
+    ).then(
+      () => false,
+      () => true,
+    );
+    expect(gone, "图标就是 lucide 的组件（打包链内联），本包不维护第二套").toBe(true);
+  });
+
+  test("`lucide-react` 在 catalog 与本包 / 业务包的依赖里（源码 import 它）", async () => {
+    const workspace = await readFile(new URL("pnpm-workspace.yaml", REPO), "utf8");
+    expect(/^\s+lucide-react: \^/mu.test(workspace), "catalog 里有 lucide-react").toBe(true);
     const manifests = [
-      "pnpm-workspace.yaml",
       "packages/zephyr/zephyr-ui/package.json",
       "packages/agent/dsh-conversation/package.json",
       "packages/agent-ex/notifications/package.json",
@@ -117,9 +122,9 @@ describe("图标：内联 svg（lucide 字形），不再有 `dsw-icon-*` 符号
     ];
     for (const manifest of manifests) {
       const text = await readFile(new URL(manifest, REPO), "utf8");
-      expect(text.includes("lucide-react"), `${manifest} 不该声明 lucide-react`).toBe(false);
+      expect(text, `${manifest} 的 dependencies 要声明 lucide-react`).toContain(
+        '"lucide-react": "catalog:"',
+      );
     }
-    // 反向锚：判据不是空转——清单文件读得到、路径写对了。
-    await expect(access(new URL("pnpm-workspace.yaml", REPO))).resolves.toBeUndefined();
   });
 });

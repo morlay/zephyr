@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check } from "../icons/icons.tsx";
+import { Check } from "lucide-react";
 import { toastActionStyle, toastIconRecipe, toastStyle, toastTextStyle } from "./Toast.css.ts";
 
 /** 淡出前保持全不透明的缺省时长（毫秒）。 */

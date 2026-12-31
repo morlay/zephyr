@@ -14,7 +14,7 @@ import {
   AccordionTrigger,
 } from "@ui-sdk/react/accordion";
 import { classes } from "../classes.ts";
-import { ChevronDown } from "../icons/icons.tsx";
+import { ChevronDown } from "lucide-react";
 import {
   accordionChevronOpenStyle,
   accordionChevronStyle,

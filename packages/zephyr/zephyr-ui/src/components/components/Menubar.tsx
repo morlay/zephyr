@@ -15,7 +15,7 @@ import {
 } from "@ui-sdk/react/menu";
 import { menuRowsOf } from "../behavior/menu-entries.ts";
 import { classes } from "../classes.ts";
-import { Check } from "../icons/icons.tsx";
+import { Check } from "lucide-react";
 import {
   menuCheckStyle,
   menuGroupLabelStyle,

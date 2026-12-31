@@ -8,7 +8,6 @@ import { inject } from "@morlay/zephyr";
 
 import {
   Button,
-  ChevronDown,
   Menu,
   MenuItemButton,
   Modal,
@@ -19,6 +18,7 @@ import {
   Switch,
   Text,
 } from "@morlay/zephyr-ui";
+import { ChevronDown } from "lucide-react";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { SidebarRightPaneTabSlot } from "@morlay/zephyr-ui/ui";
 import { applyDraft, effectiveConfigOf, type ModeDraft } from "@morlay/session-mode/contract";

@@ -17,7 +17,7 @@ import {
   paginationRange,
 } from "@ui-sdk/react/pagination";
 import { classes } from "../classes.ts";
-import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { paginationRecipe } from "./Pagination.css.ts";
 
 export interface PaginationProps {

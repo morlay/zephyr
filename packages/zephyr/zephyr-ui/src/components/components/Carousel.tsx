@@ -18,7 +18,7 @@ import {
   CarouselViewport,
 } from "@ui-sdk/react/carousel";
 import { classes } from "../classes.ts";
-import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { carouselControlsStyle, carouselIndicatorsStyle, carouselRecipe } from "./Carousel.css.ts";
 
 /** 一张幻灯片。 */

@@ -6,6 +6,7 @@
 // 的条目来自 `PluginsExtraGroups` 的实现。导航不写死任何条目 id 或分组名。
 import { useCallback, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { Search } from "lucide-react";
 import type { SlotsRuntimeFace } from "../../slot-registration.ts";
 import { PLUGINS_ITEM_KEY } from "./plugins-defaults.ts";
 import type { PluginsExtraGroup } from "./plugins-groups.ts";
@@ -61,31 +62,9 @@ interface PluginsEntryRow {
   readonly order: number;
 }
 
-/**
- * 搜索框的前置放大镜（lucide 的 `search` 字形，几何与本包 `components/icons/icons.tsx` 里那枚同源）。
- *
- * 就地写死一小段 svg 而不是引 `components/icons`：`src/ui` 面不许跨面引 `components`（面矩阵）；
- * 盒尺寸由 `.searchLeading` 定。
- */
+/** 搜索框的前置放大镜（lucide 的 `Search`，12px；盒尺寸由 `.searchLeading` 定）。 */
 function SearchIcon(): ReactNode {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width={12}
-      height={12}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      data-icon="lucide-search"
-    >
-      <path d="m21 21-4.34-4.34" />
-      <circle cx="11" cy="11" r="8" />
-    </svg>
-  );
+  return <Search size={12} strokeWidth={1.5} aria-hidden="true" />;
 }
 
 /**

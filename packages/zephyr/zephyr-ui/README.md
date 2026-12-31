@@ -35,11 +35,11 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 
 ## 公共 UI 组件
 
-组件住 `src/components/`：控件、列表 / 分组 / 表单、图标（`icons/`）与布局原语（`layouts/` 的 `Row` / `Stack` / `Text`）；**清单看包根的导出**（`src/components/components/index.ts` 的 barrel，由包根显式转出）。
+组件住 `src/components/`：控件、列表 / 分组 / 表单、图标（`lucide-react`，见下）与布局原语（`layouts/` 的 `Row` / `Stack` / `Text`）；**清单看包根的导出**（`src/components/components/index.ts` 的 barrel，由包根显式转出）。
 
 - **行为与可访问性**来自 `@ui-sdk/core`（后几件走元素自身：`ChoiceGroup` 的 `button` + `role`、`Fieldset` 的 `fieldset` + `legend`、`ListRow` 的静态行头）。
 - **视觉**：全部是 `X.css.ts`（vanilla-extract 的 `recipe` / `slotsRecipe` / `style()` 常量，token 走 `@morlay/zephyr-ui/theme` 的 `vars`，变体对应 ui-sdk 的 slots 与 state）；有上游同名件的 20 张表（15 张 `ui-primitives` + 5 张业务包表）已全部重写进来（`style-map.ts` 落点 `rewritten`，不 import 上游 `*.module.css`，`--dsw-*` 清零），共享的浮层材质只有 `surface.css.ts` 一份、列表行档在 `Menu.css.ts`。组件示例就近住组件旁的 `__examples__/`（不发布；跨目录引用走包名 `@morlay/zephyr-ui`）。
-- `icons/` 是图标（`icons.tsx`：字形数据取自 lucide（ISC）**内联**，不依赖 lucide 包、不产生逐图标的模块请求；新增图标把 lucide 那个文件的 `__iconData.node` 抄进 `GLYPHS` 再导出一件；调用点显式 `size` / `strokeWidth={1.5}` / `aria-hidden="true"`）、`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`（`Stack fill` 只占满不滚，滚动交给里面的 `Stack scroll`）。
+- **图标就是 `lucide-react` 的组件**（`import { Search } from "lucide-react"`）：打包链的图标内联插件（`zephyr-dev` / `devkit` 的 `icon-inline.ts`）按用到的符号把它展开成同文件内的定义——dev 不产生逐图标请求、build 不出现 lucide 整包模块；**新增图标只需 import**，调用点显式 `size` / `strokeWidth={1.5}` / `aria-hidden="true"`；lucide 的 ISC 声明在 `src/components/icons/LICENSE-lucide.txt`。`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`（`Stack fill` 只占满不滚，滚动交给里面的 `Stack scroll`）。`behavior/` 是框架无关的行为函数、`layouts/` 是 `Row` / `Stack` / `Text`（`Stack fill` 只占满不滚，滚动交给里面的 `Stack scroll`）。
 - **依赖约定**：`@ui-sdk/core` / `@ui-sdk/react` 是运行时依赖，版本在 `pnpm-workspace.yaml` 的 catalog 钉死（beta 线的状态机与 attrs 还在动，升版要走一次用例回归）；`@deepseek-ai/dsh-client-ui-primitives` 是 peer，本包只从它取**类型**（`src/contract/file-drag.contract.client.ts` 的 `FileDragActions`），不再取样式、也不转出它的组件；`@ui-sdk/*` 只出现在本包内，业务包不直接依赖它、也不自己写 UI。
 
 ## 预览

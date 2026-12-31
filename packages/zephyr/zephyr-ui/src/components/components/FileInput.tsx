@@ -16,7 +16,7 @@ import {
   formatFileSize,
 } from "@ui-sdk/react/file-input";
 import { classes } from "../classes.ts";
-import { Upload, X } from "../icons/icons.tsx";
+import { Upload, X } from "lucide-react";
 import {
   fileInputDropzoneRecipe,
   fileInputItemMetaStyle,

@@ -16,7 +16,7 @@ import {
   CalendarWeeks,
 } from "@ui-sdk/react/calendar";
 import { classes } from "../classes.ts";
-import { ChevronLeft, ChevronRight } from "../icons/icons.tsx";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   calendarHeadStyle,
   calendarRecipe,

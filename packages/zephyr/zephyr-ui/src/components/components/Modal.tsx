@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@ui-sdk/react/dialog";
 import { classes } from "../classes.ts";
-import { TriangleAlert, X } from "../icons/icons.tsx";
+import { TriangleAlert, X } from "lucide-react";
 import {
   modalBodyRecipe,
   modalCardRecipe,

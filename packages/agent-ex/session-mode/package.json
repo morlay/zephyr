@@ -66,7 +66,8 @@
     "@morlay/zephyr": "workspace:^",
     "@morlay/zephyr-app": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
-    "@vanilla-extract/css": "catalog:"
+    "@vanilla-extract/css": "catalog:",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-llm": "workspace:^",

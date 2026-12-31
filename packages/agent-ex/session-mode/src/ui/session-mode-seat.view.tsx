@@ -4,7 +4,8 @@
 import { useState, type ReactNode } from "react";
 import { inject } from "@morlay/zephyr";
 
-import { Bot, ChevronDown, Menu, SeatButton, Stack, Text } from "@morlay/zephyr-ui";
+import { Menu, SeatButton, Stack, Text } from "@morlay/zephyr-ui";
+import { Bot, ChevronDown } from "lucide-react";
 import { Seat, SlotSeat, type SlotSeatProps } from "@morlay/zephyr-ui/contract";
 import { ConversationInputLeftSlot } from "@morlay/dsh-conversation/ui";
 import { zh, type SessionModeLocaleKey } from "./locales.ts";

@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { classes } from "../classes.ts";
-import { X } from "../icons/icons.tsx";
+import { X } from "lucide-react";
 import { popoverBodyStyle, popoverRecipe } from "./Popover.css.ts";
 import { surfaceMaterialStyle, surfaceRecipe } from "./surface.css.ts";
 

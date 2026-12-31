@@ -11,7 +11,7 @@ import {
   CollapsibleTrigger,
 } from "@ui-sdk/react/collapsible";
 import { classes } from "../classes.ts";
-import { ChevronDown } from "../icons/icons.tsx";
+import { ChevronDown } from "lucide-react";
 import {
   collapsibleChevronOpenStyle,
   collapsibleChevronStyle,

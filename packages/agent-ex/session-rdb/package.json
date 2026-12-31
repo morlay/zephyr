@@ -68,7 +68,8 @@
     "@morlay/zephyr-rdb": "workspace:^",
     "@morlay/zephyr-ui": "workspace:^",
     "@vanilla-extract/css": "catalog:",
-    "fflate": "catalog:"
+    "fflate": "catalog:",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@deepseek-ai/dsh-llm": "workspace:^",

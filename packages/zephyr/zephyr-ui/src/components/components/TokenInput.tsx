@@ -12,7 +12,7 @@ import {
   type TokenInputValue,
 } from "@ui-sdk/react/token-input";
 import { classes } from "../classes.ts";
-import { X } from "../icons/icons.tsx";
+import { X } from "lucide-react";
 import { tokenInputLabelStyle, tokenInputRecipe } from "./TokenInput.css.ts";
 
 export interface TokenInputProps {

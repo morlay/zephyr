@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { recommendedLabelOf } from "../behavior/recommended-label.ts";
 import { classes } from "../classes.ts";
-import { Check, Pencil } from "../icons/icons.tsx";
+import { Check, Pencil } from "lucide-react";
 import {
   choiceGroupBadgeStyle,
   choiceGroupCheckboxCheckedStyle,
