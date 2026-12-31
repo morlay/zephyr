@@ -254,21 +254,48 @@ describe("extendConfinedArgv", () => {
     expect(joined).not.toContain("--dev-bind-try /dev/shm");
   });
 
-  test("bwrap：设备 r- 仍是 --ro-bind-try（只读挂载）", async () => {
-    const joined = (await extendConfinedArgv(BWRAP_ARGV, rules({ access: ["r- /dev/kvm"] }))).join(
-      " ",
-    );
-    expect(joined).toContain("--ro-bind-try /dev/kvm /dev/kvm");
+  test("bwrap：设备 r- 跳过并交 onSkip（read-only-device），同时压过同路径 rw", async () => {
+    const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+      access: ["r- /dev/kvm", "r- /dev/shm"],
+    });
+    const joined = extended.join(" ");
+    expect(joined).not.toContain("/dev/kvm");
+    expect(joined).toContain("--ro-bind-try /dev/shm /dev/shm");
+    expect(skipped).toEqual([{ entry: "/dev/kvm", reason: "read-only-device" }]);
+
+    const conflicted = await extendedWithSkips(BWRAP_ARGV, {
+      access: ["rw /dev/kvm", "r- /dev/kvm"],
+    });
+    expect(conflicted.extended).toEqual(BWRAP_ARGV);
+    expect(conflicted.skipped).toEqual([{ entry: "/dev/kvm", reason: "read-only-device" }]);
   });
 
-  test("bwrap：-- 优先于同一设备路径的 rw / r-：不生成绑定，掩蔽不了就交 onSkip 点名", async () => {
+  test("bwrap：-- 优先于设备 rw / r- 并用 --ro-bind /dev/null 掩蔽设备节点", async () => {
     for (const grant of ["rw /dev/null", "r- /dev/null"]) {
       const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
         access: [grant, "-- /dev/null"],
       });
-      expect(extended).toEqual(BWRAP_ARGV);
-      expect(skipped).toEqual([{ entry: "/dev/null", reason: "unsupported-type" }]);
+      expect(extended).toEqual([
+        ...BWRAP_ARGV.slice(0, BWRAP_ARGV.indexOf("--")),
+        "--ro-bind",
+        "/dev/null",
+        "/dev/null",
+        ...BWRAP_ARGV.slice(BWRAP_ARGV.indexOf("--")),
+      ]);
+      expect(skipped).toEqual([]);
     }
+  });
+
+  test("bwrap：/dev/fd 与 /dev/stdin 等进程符号链接跳过并交 onSkip，不生成会崩溃的挂载", async () => {
+    const { extended, skipped } = await extendedWithSkips(BWRAP_ARGV, {
+      access: ["rw /dev/stdin", "r- /dev/fd", "-- /dev/stderr"],
+    });
+    expect(extended).toEqual(BWRAP_ARGV);
+    expect(skipped).toEqual([
+      { entry: "/dev/stdin", reason: "unsupported-type" },
+      { entry: "/dev/fd", reason: "unsupported-type" },
+      { entry: "/dev/stderr", reason: "unsupported-type" },
+    ]);
   });
 
   test("windows-acl：无表达，保留原 argv", async () => {
@@ -309,7 +336,7 @@ describe("extendConfinedArgv", () => {
     ]);
   });
 
-  test("Landlock：设备 rw 同样追加 --rw；设备 r- 与 -- 无表达", async () => {
+  test("Landlock：设备 rw 追加 --rw；设备 r- 与 -- 无表达，且覆盖同路径或子路径的 rw", async () => {
     const granted = await extendConfinedArgv(LANDLOCK_ARGV, rules({ access: ["rw /dev/kvm"] }));
     expect(granted).toEqual([
       ...LANDLOCK_ARGV.slice(0, LANDLOCK_ARGV.indexOf("--")),
@@ -322,6 +349,20 @@ describe("extendConfinedArgv", () => {
       rules({ access: ["r- /dev/kvm", "-- /dev/kvm"] }),
     );
     expect(unexpressible).toEqual(LANDLOCK_ARGV);
+    const suppressed = await extendConfinedArgv(
+      LANDLOCK_ARGV,
+      rules({
+        access: [
+          "rw /dev/kvm",
+          "-- /dev/kvm",
+          "rw /dev/dri/renderD128",
+          "r- /dev/dri",
+          "rw /cache",
+          "-- /cache",
+        ],
+      }),
+    );
+    expect(suppressed).toEqual(LANDLOCK_ARGV);
   });
 
   test("无法识别的 runner 在有规则时抛错（规则不能静默失效）", async () => {

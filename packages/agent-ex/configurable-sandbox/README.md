@@ -50,7 +50,7 @@ runnerCommand = [] # 可选；空数组 = 按平台自带链选
 ## 兼容性与要求
 
 1. 本包只有宿主半：没有浏览器面要装。
-2. `ctx.fs` 侧各平台语义一致；子进程侧按平台能力降级，装配期与运行期 `warn` 点名：macOS 上 `r-` / `--` 完整表达（含 glob）；bwrap 用只读挂载表达 `r-`、用 tmpfs / `/dev/null` 掩蔽 `--` 的字面路径，glob 形式与掩蔽不了的路径跳过并点名；Landlock 与 Windows ACL 表达不了子路径规则。`/dev` 下的路径按设备意图（例外清单 `/dev/shm` / `/dev/mqueue` / `/dev/hugepages` / `/dev/fd` / `/dev/stdin` / `/dev/stdout` / `/dev/stderr` / `/dev/core` 按普通路径）：bwrap 的 `rw` 用 `--dev-bind-try`、`--` 优先于同一路径的 `rw` / `r-`（设备节点掩蔽不了，告警点名）；Landlock / Seatbelt / Windows 不按设备意图处理。
+2. `ctx.fs` 侧各平台语义一致；子进程侧按平台能力降级，装配期与运行期 `warn` 点名：macOS 上 `r-` / `--` 完整表达（含 glob）；bwrap 用只读挂载表达 `r-`、用 tmpfs / `/dev/null` 掩蔽 `--` 的字面路径（含字符/块设备节点），glob 形式与掩蔽不了的路径跳过并点名；Landlock 与 Windows ACL 表达不了子路径规则。`/dev` 下的路径按设备意图（例外清单 `/dev/shm` / `/dev/mqueue` / `/dev/hugepages` 按普通目录；`/dev/fd` / `/dev/stdin` / `/dev/stdout` / `/dev/stderr` / `/dev/core` 不解链且在 bwrap 跳过点名）：bwrap 的 `rw` 用 `--dev-bind-try`、`r-` 因 `--ro-bind-try` 强制带 `MS_NODEV` 无法让设备只读可用而跳过点名、`--` 优先于同路径或子路径的 `rw` / `r-` 并以 `--ro-bind /dev/null` 掩蔽设备节点；Landlock 的设备 `rw` 照旧 `--rw`（被 `r-` / `--` 覆盖时不追加）；Seatbelt 与 Windows 不按设备意图处理。
 3. Windows 的 `rw` 额外授权未接官方预授权能力，只告警。
 4. 上游版本：`node -p "require('./package.json').engines.dsh"` 给出的范围必须满足。
 

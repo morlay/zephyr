@@ -128,7 +128,7 @@ export interface CompiledRules {
   readonly denyPatterns: readonly CompiledPattern[];
 
   // 上一行三张子树清单里按设备意图处理的那些路径（`/dev` 下且不在 `NON_DEVICE_PATHS` 及其子树）：
-  // 只有 Linux 方言（bwrap）按它把 `rw` 换成 `--dev-bind-try`、按它让 `--` 优先剔除绑定。
+  // 只有 Linux 方言（bwrap）按它把 `rw` 换成 `--dev-bind-try`、把 `r-` 记为 `read-only-device` 跳过并告警。
   readonly allowDevices: readonly string[];
 
   readonly readOnlyDevices: readonly string[];
@@ -214,18 +214,37 @@ function absolutize(value: string, workspaceRoot: string): string {
   return isAbsolute(value) ? resolve(value) : resolve(workspaceRoot, value);
 }
 
-// `/dev` 下不按设备意图处理的固定清单（`/dev/shm` / `/dev/mqueue` / `/dev/hugepages` 是目录，
-// `/dev/fd` / `/dev/stdin` / `/dev/stdout` / `/dev/stderr` / `/dev/core` 是符号链接）：按普通路径规则。
-const NON_DEVICE_PATHS: readonly string[] = [
-  "/dev/shm",
-  "/dev/mqueue",
-  "/dev/hugepages",
+// `/dev` 下不按设备意图处理的固定清单：前三项是常规目录（走普通路径挂载），后五项是进程作用域的
+// 内核符号链接（不经 `canonicalPath` 解链，避免落成宿主进程的 `/proc/<pid>/fd` 或 `/dev/pts/N`）。
+const NON_DEVICE_DIR_PATHS: readonly string[] = ["/dev/shm", "/dev/mqueue", "/dev/hugepages"];
+
+const DEV_SYMLINK_PATHS: readonly string[] = [
   "/dev/fd",
   "/dev/stdin",
   "/dev/stdout",
   "/dev/stderr",
   "/dev/core",
 ];
+
+const NON_DEVICE_PATHS: readonly string[] = [...NON_DEVICE_DIR_PATHS, ...DEV_SYMLINK_PATHS];
+
+/**
+ * 路径是否属于 `/dev` 下的进程作用域符号链接（`/dev/fd`、`/dev/stdin` 等及其子树）。
+ *
+ * 这类链接在 Linux 上指向 `/proc/self/fd/*` 或 `/proc/kcore`：解链会落成宿主进程的
+ * `/proc/<pid>/fd` 或 `/dev/pts/N`，既不代表子进程自身，也会让 `bwrap` 挂载失败。
+ * @param path - 已绝对化的规则路径。
+ * @returns 属于进程作用域 `/dev` 符号链接为 `true`。
+ */
+export function isDevSymlinkPath(path: string): boolean {
+  if (isGlobPath(path)) return false;
+  const normalized = normalize(path);
+  return DEV_SYMLINK_PATHS.some((symlink) => isUnder(normalized, symlink));
+}
+
+function resolveRulePath(absolute: string): string {
+  return isDevSymlinkPath(absolute) ? normalize(absolute) : canonicalPath(absolute);
+}
 
 /**
  * 路径是否按设备意图处理：`/dev` 之下（含 `/dev` 自身）且不在 {@link NON_DEVICE_PATHS} 及其子树。
@@ -256,7 +275,7 @@ function compilePaths(
       const pattern = `^${globToRegexSource(absolute)}$`;
       patterns.push({ source: pattern, regex: new RegExp(pattern) });
     } else {
-      const path = canonicalPath(absolute);
+      const path = resolveRulePath(absolute);
       subtrees.push(path);
       if (isDevicePath(absolute)) devices.push(path);
     }
@@ -272,7 +291,7 @@ export function compileRules(source: RuleSource, workspaceRoot: string): Compile
       throw new Error(`sandbox rules: rw entry "${value}" must name a concrete path, not a glob`);
     }
     const absolute = absolutize(value, workspaceRoot);
-    const path = canonicalPath(absolute);
+    const path = resolveRulePath(absolute);
     allowRoots.push(path);
     if (isDevicePath(absolute)) allowDevices.push(path);
   }
