@@ -890,10 +890,10 @@ describe("会话管理页：token 用量统计", () => {
     fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
 
-    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("radio", { name: zh["usage.models"] }));
     expect(screen.getByText("deepseek-official / v4")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("tab", { name: zh["usage.sessions"] }));
+    fireEvent.click(screen.getByRole("radio", { name: zh["usage.sessions"] }));
     expect(screen.getByText("会话 A")).toBeTruthy();
 
     chooseOption("usage.range", zh["usage.range.days"].replace("{n}", "7"));
@@ -936,7 +936,7 @@ describe("会话管理页：token 用量统计", () => {
     });
     fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
-    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("radio", { name: zh["usage.models"] }));
 
     expect(
       bench.container.querySelectorAll('[data-usage-key="deepseek-official / v4"]').length,
@@ -953,7 +953,7 @@ describe("会话管理页：token 用量统计", () => {
     });
     fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
-    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("radio", { name: zh["usage.models"] }));
     expect(bench.container.querySelector('[data-usage-cell="turns"]')).toBeNull();
     expect(bench.container.querySelector('[data-usage-cell="output"]')).not.toBeNull();
   });
@@ -967,7 +967,7 @@ describe("会话管理页：token 用量统计", () => {
     await screen.findByText(zh["usage.all"]);
     expect(screen.queryByRole("checkbox", { name: zh["usage.onlySubagents"] })).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: zh["usage.sessions"] }));
+    fireEvent.click(screen.getByRole("radio", { name: zh["usage.sessions"] }));
     const subagentRow = elementOf(bench.container, '[data-usage-key="s4"]');
     expect(subagentRow.getAttribute("data-subagent")).toBe("true");
     expect(within(subagentRow).getByText(zh.subagent)).toBeTruthy();
@@ -1016,22 +1016,29 @@ describe("会话管理页：token 用量统计", () => {
 describe("会话管理页：选择、批量条与结果横幅", () => {
   test("勾选一行出现批量条（已选 1 条 + 工具条），清空选择后收回", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
-    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
-    expect(bar().getAttribute("data-bulk")).toBe("idle");
-    expect(screen.queryByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeNull();
+    // 批量条有选择才画（全选在列表头的 `select` 槽里，不在这一条里）。
+    const bar = (): HTMLElement | null => bench.container.querySelector('[data-role="bulk-bar"]');
+    expect(bar()).toBeNull();
+    expect(screen.queryByRole("button", { name: zh["bulk.clear"] })).toBeNull();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 C" }));
     await waitFor(() => {
-      expect(bar().getAttribute("data-bulk")).toBe("active");
+      expect(bar()?.getAttribute("data-bulk")).toBe("active");
     });
-    expect(screen.getByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeTruthy();
+    // 批量动作是独立按钮（不是连体 toolbargroup）；清空选择是计数旁的一个 icon 按钮。
+    expect(
+      screen.getByRole("button", { name: zh["bulk.archiveNamed"].replace("{count}", "1") }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: zh["bulk.removeNamed"].replace("{count}", "1") }),
+    ).toBeTruthy();
     expect(screen.getByText(zh["bulk.selected"].replace("{count}", "1"))).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: zh["bulk.clear"] }));
     await waitFor(() => {
-      expect(bar().getAttribute("data-bulk")).toBe("idle");
+      expect(bar()).toBeNull();
     });
-    expect(screen.queryByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeNull();
+    expect(screen.queryByRole("button", { name: zh["bulk.clear"] })).toBeNull();
   });
 
   test("翻页清选择：换页后批量条收回，回到原页也不恢复旧选择", async () => {
@@ -1040,11 +1047,11 @@ describe("会话管理页：选择、批量条与结果横幅", () => {
       title: "会话 " + String(index),
     }));
     const bench = await renderPage({ archived: many.map((row) => row.sessionId), sessions: many });
-    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
+    const bar = (): HTMLElement | null => bench.container.querySelector('[data-role="bulk-bar"]');
 
     fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 0" }));
     await waitFor(() => {
-      expect(bar().getAttribute("data-bulk")).toBe("active");
+      expect(bar()?.getAttribute("data-bulk")).toBe("active");
     });
 
     fireEvent.click(screen.getByRole("button", { name: zh["page.next"] }));
@@ -1052,22 +1059,22 @@ describe("会话管理页：选择、批量条与结果横幅", () => {
       expect(screen.getByText("第 2 / 2 页")).toBeTruthy();
       expect(rowTexts()).toHaveLength(5);
     });
-    expect(bar().getAttribute("data-bulk")).toBe("idle");
+    expect(bar()).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: zh["page.previous"] }));
     await waitFor(() => {
       expect(screen.getByText("第 1 / 2 页")).toBeTruthy();
       expect(rowTexts()).toHaveLength(20);
     });
-    expect(bar().getAttribute("data-bulk")).toBe("idle");
+    expect(bar()).toBeNull();
   });
 
   test("切到统计清选择：切回会话时批量条不在", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
-    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
+    const bar = (): HTMLElement | null => bench.container.querySelector('[data-role="bulk-bar"]');
     fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 C" }));
     await waitFor(() => {
-      expect(bar().getAttribute("data-bulk")).toBe("active");
+      expect(bar()?.getAttribute("data-bulk")).toBe("active");
     });
 
     fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
@@ -1078,7 +1085,7 @@ describe("会话管理页：选择、批量条与结果横幅", () => {
     await waitFor(() => {
       expect(bench.container.querySelector('[data-view="sessions"]')).not.toBeNull();
     });
-    expect(bar().getAttribute("data-bulk")).toBe("idle");
+    expect(bar()).toBeNull();
   });
 
   test("删除成功：确认后结果走顶部横幅（Toast）", async () => {
@@ -1122,10 +1129,21 @@ describe("会话管理页：框架与状态态", () => {
     fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
 
-    const scroll = elementOf(bench.container, '[data-role="usage-scroll"]');
+    const scroll = elementOf(bench.container, '[data-role="list-scroll"]');
     expect(scroll.querySelector("[data-usage-key]")).not.toBeNull();
-    expect(scroll.querySelector('[data-role="tabs"]')).toBeNull();
+    expect(scroll.querySelector('[data-role="segmented-control"]')).toBeNull();
     expect(scroll.querySelector('[data-filter="usage-range"]')).toBeNull();
+    // 卡头那一行：维度是分段控件（不是换视图的 Tabs）在左格，筛选（范围）在最右组。
+    const headerRow = elementOf(bench.container, '[data-role="list-header-row"]');
+    expect(
+      headerRow.querySelector('[data-role="list-header-leading"] [data-role="segmented-control"]'),
+    ).not.toBeNull();
+    expect(headerRow.querySelector('[data-role="tabs"]')).toBeNull();
+    expect(
+      headerRow.querySelector(
+        '[data-role="list-header-trailing"] [data-role="filters"] [data-filter="usage-range"]',
+      ),
+    ).not.toBeNull();
   });
 
   test("标题行固定在页头（滚动层外），过滤行、搜索行、列表与分页在滚动层里", async () => {
@@ -1140,6 +1158,125 @@ describe("会话管理页：框架与状态态", () => {
     expect(scroll!.querySelector('[data-filter="search"]')).not.toBeNull();
     expect(scroll!.querySelector("[data-session-id]")).not.toBeNull();
     expect(scroll!.querySelector("[data-pagination]")).not.toBeNull();
+  });
+
+  test("页面语义结构：搜索条在卡片外，卡片按 顶区（列表头）→ 内容区 → 底区 摆", async () => {
+    const bench = await renderPage({ archived: [B.sessionId, C.sessionId] });
+    const root = elementOf(bench.container, '[data-role="page"]');
+    // 视图行（tabs）是页头的第二行：不在内容列里，也不随列表滚。
+    const heading = elementOf(root, '[data-role="page-heading"]');
+    const subtitle = elementOf(heading, '[data-role="page-subtitle"]');
+    const tabs = elementOf(subtitle, '[data-role="tabs"]');
+    // 视图行不自己画底线（页头那一列已经有一条 `border-bottom`）：`Tabs` 不带额外的类。
+    expect(tabs.className).toBe("");
+    expect(
+      root.querySelector('[data-role="page-content"]')?.querySelector('[data-role="tabs"]'),
+    ).toBeNull();
+    // 正文顶层（卡片外）：搜索条在前，列表卡片在后——`SearchBar` 不在卡片里。
+    const content = elementOf(root, '[data-role="page-content"]');
+    const body = elementOf(content, "div");
+    expect([...body.children].map((node) => node.getAttribute("data-role"))).toEqual([
+      "search-bar",
+      "list-container",
+    ]);
+    const searchBar = elementOf(body, '[data-role="search-bar"]');
+    expect(
+      searchBar.querySelector('[data-role="search-box"] [data-filter="search"]'),
+    ).not.toBeNull();
+    // 卡片三层：顶区（banner / 列表头 / 反馈） → 滚动区（内容区） → 底区（分页）。
+    const listRoot = elementOf(body, '[data-role="list-container"]');
+    expect([...listRoot.children].map((node) => node.getAttribute("data-role"))).toEqual([
+      "list-header",
+      "list-scroll",
+      "list-footer",
+    ]);
+    const header = elementOf(listRoot, '[data-role="list-header"]');
+    // 列表头是一行：左全选（`select-checkbox`）、右过滤（`filters` 组）；没选择时批量条不画。
+    const headerRow = elementOf(header, '[data-role="list-header-row"]');
+    expect(
+      headerRow.querySelector('[data-role="list-header-select"] [data-role="select-checkbox"]'),
+    ).not.toBeNull();
+    expect(
+      headerRow.querySelector('[data-role="list-header-trailing"] [data-role="filters"]'),
+    ).not.toBeNull();
+    expect(headerRow.querySelector('[data-role="bulk-bar"]')).toBeNull();
+    const scroll = elementOf(listRoot, '[data-role="list-scroll"]');
+    expect(
+      scroll.querySelector('[data-role="list-content"] [data-role="list-group"]'),
+    ).not.toBeNull();
+    expect(
+      elementOf(listRoot, '[data-role="list-footer"]').querySelector("[data-pagination]"),
+    ).not.toBeNull();
+
+    // 选中一行后：全选与「已选 1 条」在左格同一格，批量动作出现在**同一行**的右侧组里（不是两行）。
+    expect(bench.container.querySelector('[data-role="bulk-bar"]')).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 B" }));
+    await waitFor(() => {
+      expect(
+        elementOf(headerRow, '[data-role="list-header-leading"] [data-role="bulk-bar"]'),
+      ).toBeTruthy();
+    });
+    const selectCell = elementOf(headerRow, '[data-role="list-header-select"]');
+    expect(selectCell.querySelector('[data-role="select-checkbox"]')).not.toBeNull();
+    expect(selectCell.textContent).toContain(zh["bulk.selected"].replace("{count}", "1"));
+    // 批量动作紧跟计数、同一行左对齐（不是贴到最右）。
+    expect(selectCell.nextElementSibling?.getAttribute("data-role")).toBe("bulk-bar");
+    // 选中时筛选器让位：右组整组不画（动作在左格）。
+    expect(headerRow.querySelector('[data-role="list-header-trailing"]')).toBeNull();
+    expect(headerRow.querySelector('[data-role="filters"]')).toBeNull();
+    expect(headerRow.querySelector('[data-role="list-header-body"]')).toBeNull();
+    // 选中之后筛选器让位给批量动作（同一行同一位，不再同时显示筛选器）。
+    expect(headerRow.querySelector('[data-role="filters"]')).toBeNull();
+
+    // 清空选择后筛选器回来、批量动作收回（同一行的两态互换）。
+    fireEvent.click(screen.getByRole("button", { name: zh["bulk.clear"] }));
+    await waitFor(() => {
+      expect(headerRow.querySelector('[data-role="filters"]')).not.toBeNull();
+    });
+    expect(headerRow.querySelector('[data-role="bulk-bar"]')).toBeNull();
+    expect(selectCell.textContent).not.toContain(zh["bulk.selected"].replace("{count}", "1"));
+  });
+
+  test("生效筛选出标签：选「近 7 天」后出现标签，点 x 回到「全部时间」", async () => {
+    const bench = await renderPage({ archived: [B.sessionId, C.sessionId] });
+    // 全默认时没有标签组。
+    expect(bench.container.querySelector('[data-role="filtered-tags"]')).toBeNull();
+
+    chooseOption("filter.time", zh["filter.time.7d"]);
+    const tags = await waitFor(() => elementOf(bench.container, '[data-role="filtered-tags"]'));
+    expect(
+      [...tags.querySelectorAll('[data-role="filtered-tag"]')].map((node) =>
+        node.getAttribute("data-tag"),
+      ),
+    ).toEqual(["time"]);
+    expect(within(tags).getByText(zh["filter.time.7d"])).toBeTruthy();
+    await waitFor(() => {
+      expect(bench.faces.listRows).toHaveBeenLastCalledWith(
+        expect.objectContaining({ updatedAfter: expect.any(Number) }),
+      );
+    });
+
+    // 点标签上的 x：那一项重置回默认（时间下拉回到「全部时间」、标签收回、列表重新取数）。
+    const removeLabel = zh["filter.removeTag"].replace("{label}", zh["filter.time.7d"]);
+    fireEvent.click(within(tags).getByRole("button", { name: removeLabel }));
+    await waitFor(() => {
+      expect(bench.container.querySelector('[data-role="filtered-tags"]')).toBeNull();
+    });
+    expect(screen.getByRole("combobox", { name: zh["filter.time"] }).textContent).toContain(
+      zh["filter.time.all"],
+    );
+    await waitFor(() => {
+      expect(bench.faces.listRows).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ updatedAfter: expect.anything() }),
+      );
+    });
+  });
+
+  test("空库：状态态在滚动区里居中（list-status），没有行就不画底区（不画空壳）", async () => {
+    const bench = await renderPage({ archived: [], sessions: [] });
+    const scroll = elementOf(bench.container, '[data-role="list-scroll"]');
+    expect(scroll.querySelector('[data-role="list-status"] [data-status="empty"]')).not.toBeNull();
+    expect(bench.container.querySelector('[data-role="list-footer"]')).toBeNull();
   });
 
   test("过滤收拢到一行：时间 / 归档是下拉（combobox），显示子代理是可点的勾选框（checkbox）", async () => {

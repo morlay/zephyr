@@ -1,23 +1,31 @@
 // 统计视图：时间范围选择 + 二层维度（总览 / 按模型 / 按会话）。
 //
 // 一次全库聚合在宿主侧算（换范围才重新请求），维度切换本地折叠；失败用统一的反馈面给原因与重试。
-// 控件：维度是 zephyr-ui 的 `Tabs`（换视图），范围是 `Select`，只看子代理是 `Checkbox`（可见文案可点）；
-// 数据区是 `ListGroup` + `ListRow`（每行标题 + 指标明细），空态是 `EmptyState`，读取中是 `Spinner`。
-// 布局：顶部控件行固定，数据区在滚动层里（`listScrollStyle`），空态 / 读取中在那一层里居中。
+// 控件：维度是同层级的**分段控件**（`SegmentedControl`，不是换视图的 `Tabs`——那是页头视图行的事），
+// 放 `ListHeader` 的左格（`leading`）；范围 `Select` 与只看子代理 `Checkbox` 放最右的筛选组（`Filters`）；
+// 数据区是 `ListGroup` + `ListRow`（每行标题 + 指标明细，**不画分组头**——维度名已经写在卡头，重名是噪声），
+// 空态是 `EmptyState`，读取中是 `Spinner`。
+// 布局：列表页骨架（`ListContainer`）——顶区是 `ListHeader`（左格 `leading` = 维度分段控件，最右 `filters` = 范围 + 只看子代理），
+// 数据区是 `ListContent`（唯一滚动区 `list-scroll` 里），读取中 / 空态在那层里居中；`data-usage-*` 都留在内容上；
+// 行间分隔线与会话列表同一档（`rowItemStyle`）。
 import {
   Checkbox,
   EmptyState,
+  Filters,
+  ListContainer,
+  ListContent,
   ListGroup,
+  ListHeader,
   ListRow,
   Row,
   Select,
   Spinner,
   Stack,
-  Tabs,
+  SegmentedControl,
   Tag,
   Text,
+  type SegmentedControlOption,
   type SelectOption,
-  type TabsOption,
 } from "@morlay/zephyr-ui";
 import type {
   SessionUsageBucket,
@@ -28,11 +36,7 @@ import type {
 } from "@morlay/session-rdb/endpoint";
 import type { ReactNode } from "react";
 import { Feedback } from "../shared/feedback.tsx";
-import {
-  listScrollStyle,
-  listStatusStyle,
-  pageBodyStyle,
-} from "./conversation-manager-page.css.ts";
+import { rowItemStyle } from "./conversation-manager-page.css.ts";
 import { formatCount, formatPercent, formatTokens } from "./format.ts";
 import type { ConversationManagerTranslate } from "./locales.ts";
 
@@ -45,7 +49,7 @@ export type UsageTab = "overview" | "models" | "sessions";
 // 时间范围选项：默认本日，其后是本周（周一起算）与最近 N 天，「全部」放在最后。
 const USAGE_RANGES: readonly SessionUsageRange[] = ["day", "week", "7d", "30d", "90d", "all"];
 
-// 维度清单（`Tabs` 的 tab 顺序）。
+// 维度清单（分段控件的段序）。
 const USAGE_TABS: readonly UsageTab[] = ["overview", "models", "sessions"];
 
 // 范围按钮的文案。三种「最近 N 天」共用一条文案，N 就是那个范围的**语义本身**（键名自带数字，
@@ -204,6 +208,7 @@ function UsageRow({
 }): ReactNode {
   return (
     <div
+      className={rowItemStyle}
       data-usage-key={rowKey}
       {...(subagent === undefined ? {} : { "data-subagent": subagent ? "true" : "false" })}
     >
@@ -247,23 +252,22 @@ function UsageRow({
 function UsageList({
   rows,
   t,
-  title,
   withActivity = true,
 }: {
   rows: readonly UsageListRow[];
   t: ConversationManagerTranslate;
-  title: string;
   withActivity?: boolean | undefined;
 }): ReactNode {
   if (rows.length === 0) {
     return (
-      <div className={listStatusStyle} data-usage-status="empty">
+      <Row grow justify="center" align="center" data-usage-status="empty">
         <EmptyState title={t("usage.empty")} />
-      </div>
+      </Row>
     );
   }
   return (
-    <ListGroup title={title} meta={t("usage.count", { count: rows.length })}>
+    // 不画分组头：维度名已在卡头的分段控件上，再写一遍是重名噪声。
+    <ListGroup>
       {rows.map((row) => (
         <UsageRow
           key={row.key}
@@ -288,7 +292,8 @@ function UsageOverview({
   t: ConversationManagerTranslate;
 }): ReactNode {
   return (
-    <ListGroup title={t("usage.overview")}>
+    // 总览也不画分组头（维度名就是它）：直接两行——全部会话与其中子代理。
+    <ListGroup>
       <UsageRow rowKey="all" label={t("usage.all")} totals={report.totals} t={t} />
       <UsageRow rowKey="subagent" label={t("usage.subagentOnly")} totals={report.subagent} t={t} />
     </ListGroup>
@@ -320,7 +325,7 @@ export interface UsageViewProps {
   t: ConversationManagerTranslate;
 }
 
-// 统计视图：维度 Tabs + 范围 Select + 子代理 Switch + 数据区。
+// 统计视图：维度分段控件（左）+ 范围 Select / 只看子代理 Checkbox（最右）+ 数据区。
 export function UsageView({
   report,
   loading,
@@ -334,7 +339,7 @@ export function UsageView({
   onOnlySubagents,
   t,
 }: UsageViewProps): ReactNode {
-  const tabs: readonly TabsOption<UsageTab>[] = USAGE_TABS.map((item) => ({
+  const segments: readonly SegmentedControlOption<UsageTab>[] = USAGE_TABS.map((item) => ({
     value: item,
     label: t(
       item === "overview"
@@ -366,57 +371,58 @@ export function UsageView({
             }))
             .sort((left, right) => sortWeight(right.totals) - sortWeight(left.totals))
             .slice(0, USAGE_SESSION_ROWS);
-  const rowTitle =
-    tab === "models"
-      ? t("usage.models")
-      : tab === "sessions"
-        ? t("usage.sessions")
-        : t("usage.overview");
   return (
-    <Stack
+    <ListContainer
       data-usage-view={tab}
       data-usage-range={range}
       aria-busy={loading ? "true" : undefined}
-      gap={12}
-      className={pageBodyStyle}
-    >
-      <Row wrap gap={12} align="center" justify="between" fixed>
-        <Tabs label={t("usage.dimension")} value={tab} tabs={tabs} onChange={onTab} />
-        <Row gap={12} align="center" fixed>
-          <Row gap={8} align="center" fixed data-filter="usage-range">
-            <Text size="sm" tone="tertiary">
-              {t("usage.range")}
-            </Text>
-            <Select
-              label={t("usage.range")}
-              value={range}
-              options={rangeOptions(t)}
-              onChange={(next) => {
-                if (isUsageRange(next)) onRange(next);
-              }}
+      header={
+        <ListHeader
+          leading={
+            <SegmentedControl
+              label={t("usage.dimension")}
+              value={tab}
+              options={segments}
+              onChange={onTab}
             />
-          </Row>
-          {tab === "sessions" ? (
-            <Row gap={8} align="center" fixed data-filter="usage-subagents">
-              <Checkbox
-                label={t("usage.onlySubagents")}
-                checked={onlySubagents}
-                onChange={onOnlySubagents}
-              />
-            </Row>
-          ) : null}
-        </Row>
-      </Row>
-      <Stack gap={12} className={listScrollStyle} data-role="usage-scroll">
+          }
+          filters={
+            <Filters label={t("usage.filters")}>
+              <Row gap={8} align="center" fixed data-filter="usage-range">
+                <Text size="sm" tone="tertiary">
+                  {t("usage.range")}
+                </Text>
+                <Select
+                  label={t("usage.range")}
+                  value={range}
+                  options={rangeOptions(t)}
+                  onChange={(next) => {
+                    if (isUsageRange(next)) onRange(next);
+                  }}
+                />
+              </Row>
+              {tab === "sessions" ? (
+                <Row gap={8} align="center" fixed data-filter="usage-subagents">
+                  <Checkbox
+                    label={t("usage.onlySubagents")}
+                    checked={onlySubagents}
+                    onChange={onOnlySubagents}
+                  />
+                </Row>
+              ) : null}
+            </Filters>
+          }
+        />
+      }
+    >
+      <ListContent>
         {loading ? (
-          <div className={listStatusStyle} data-usage-status="loading">
-            <Row data-usage-status="loading" gap={8} align="center" fixed>
-              <Spinner label={t("usage.loading")} />
-              <Text as="p" size="md" tone="tertiary">
-                {t("usage.loading")}
-              </Text>
-            </Row>
-          </div>
+          <Row grow justify="center" align="center" gap={8} data-usage-status="loading">
+            <Spinner label={t("usage.loading")} />
+            <Text as="p" size="md" tone="tertiary">
+              {t("usage.loading")}
+            </Text>
+          </Row>
         ) : null}
         {error === null ? null : (
           <Feedback
@@ -429,9 +435,9 @@ export function UsageView({
         {report === null ? null : tab === "overview" ? (
           <UsageOverview report={report} t={t} />
         ) : (
-          <UsageList rows={rows} t={t} title={rowTitle} withActivity={tab === "sessions"} />
+          <UsageList rows={rows} t={t} withActivity={tab === "sessions"} />
         )}
-      </Stack>
-    </Stack>
+      </ListContent>
+    </ListContainer>
   );
 }

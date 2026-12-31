@@ -1,5 +1,12 @@
 // 「会话管理」页面：已归档会话的搜索、归档 / 取消归档、导出、删除，以及导入为新会话与 token 用量统计。
 //
+// 这一层只串状态与回调，页面本身是一组**语义组件**的组合（细节与 `data-*` 锚点装在各个组件内部）：
+// `PageLayout` 的 `subtitle` 是视图行（`ConversationNavTabs`）、`actions` 是页头动作（`ConversationActions`）；
+// 正文是卡片外的搜索条（`ConversationSearchBar` = `SearchBar` 里 `FilteredTags` + `Input bare`）加上
+// `ConversationListContainer`（列表卡片：顶区 `ConversationHeader` = banner + `ListHeader`（全选 / 过滤 / 批量条）
+// + 反馈；内容区 `ListContent` 里的 `ConversationList` / 状态态；底区 `ConversationFooter`）或 `UsageView`
+// （同一副骨架装统计：`ListHeader` 的 `filters` + `ListContent` 里的数据）。
+//
 // 一页里选中的行（**选择的上下文键 + id 集**）：上下文变了旧选择作废并被归一化掉（见页面里的 `selectionKey`）。
 interface Selection {
   readonly key: string;
@@ -22,46 +29,16 @@ const EMPTY_IDS: ReadonlySet<string> = new Set<string>();
 // 成功结果走顶部 `Toast`，失败与在途进度走同一套 `Feedback`，危险动作一律先确认（`Modal`）。
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import {
-  Button,
-  Checkbox,
-  EmptyState,
-  Input,
-  ListGroup,
-  ListRow,
-  Modal,
-  PageLayout,
-  Pagination,
-  Row,
-  Select,
-  Spinner,
-  Stack,
-  Tabs,
-  Tag,
-  Text,
-  Toast,
-  Toolbar,
-  VisuallyHidden,
-  relativeTime,
-  type SelectOption,
-  type TabsOption,
-  type ToolbarItem,
-} from "@morlay/zephyr-ui";
-import { Search, X } from "lucide-react";
+import { Button, Modal, PageLayout, Spinner, Stack, Text, Toast } from "@morlay/zephyr-ui";
 import type { SessionUsageRange, SessionUsageValue } from "@morlay/session-rdb/endpoint";
 import type { LibraryStatus, OrganizeStatus } from "../shape.ts";
 import { useActionFeedback } from "../shared/action-feedback.ts";
 import { Feedback } from "../shared/feedback.tsx";
-import {
-  bannerStyle,
-  listScrollStyle,
-  listStatusStyle,
-  pageBodyStyle,
-  rowItemStyle,
-  rowStyle,
-  searchInputStyle,
-  viewTabsStyle,
-} from "./conversation-manager-page.css.ts";
+import { ConversationActions } from "./conversation-actions.tsx";
+import type { ConversationSelection } from "./conversation-bulk-bar.tsx";
+import { ConversationListContainer } from "./conversation-list-container.tsx";
+import { ConversationNavTabs } from "./conversation-nav-tabs.tsx";
+import { ConversationSearchBar } from "./conversation-search-bar.tsx";
 import { ConversationManagerRequestError } from "./conversation-manager.controller.ts";
 import type {
   ConversationImportStage,
@@ -70,17 +47,9 @@ import type {
 import { failureCopy, failureText } from "./failure.ts";
 import type { ConversationsRoute, PageView } from "./conversation-manager.route.ts";
 import type { ConversationManagerTranslate } from "./locales.ts";
-import { organizeStageText } from "./organize-stage.ts";
 import { humanBytesOf, opsActionsOf } from "./ops-actions.ts";
-
-// 整理中的按钮文案：有阶段就写「正在整理：X · 已用 Ns」，没有就退回「整理中…」。
-// 阶段来自宿主（异步作业），页面只负责把码翻成文案。
 import { useRowsQuery } from "./rows-query.ts";
-import type {
-  ConversationArchivedFilter,
-  ConversationRow,
-  ConversationTimeFilter,
-} from "./rows-query.ts";
+import type { ConversationRow } from "./rows-query.ts";
 import { UsageView } from "./usage-view.tsx";
 import type { UsageTab } from "./usage-view.tsx";
 
@@ -89,40 +58,6 @@ export interface ConversationManagerPageProps extends ConversationManagerFace {
   t: ConversationManagerTranslate;
   // 路由面（`?conversations.view`）：没有时页面退化为本地 tab 状态、不写地址。
   route?: ConversationsRoute | undefined;
-}
-
-// 行上显示的紧凑相对时间：上游分档（`RelativeTimeUnit`），文案在本包字典。
-function timeLabel(updatedAt: number, now: number, t: ConversationManagerTranslate): string {
-  const { unit, n } = relativeTime(updatedAt, now);
-  return t(`time.${unit}`, { n });
-}
-
-// 时间下拉的选项（缺省「全部时间」在最前）。
-function timeOptions(t: ConversationManagerTranslate): SelectOption[] {
-  return [
-    { value: "all", label: t("filter.time.all") },
-    { value: "7d", label: t("filter.time.7d") },
-    { value: "30d", label: t("filter.time.30d") },
-  ];
-}
-
-// 归档状态下拉的选项。
-function archivedOptions(t: ConversationManagerTranslate): SelectOption[] {
-  return [
-    { value: "all", label: t("filter.archived.all") },
-    { value: "only", label: t("filter.archived.only") },
-    { value: "unarchived", label: t("filter.archived.unarchived") },
-  ];
-}
-
-// 下拉回来的值是不是一个已知的时间筛选（`Select` 给 `string | null`）。
-function isTimeFilter(value: string | null): value is ConversationTimeFilter {
-  return value === "all" || value === "7d" || value === "30d";
-}
-
-// 下拉回来的值是不是一个已知的归档筛选。
-function isArchivedFilter(value: string | null): value is ConversationArchivedFilter {
-  return value === "all" || value === "only" || value === "unarchived";
 }
 
 // 整屏居中的状态态：列表还没就绪 / 读列表失败——这两种时候页面没有别的内容可看。
@@ -495,6 +430,11 @@ export function ConversationManagerPage({
     organizeAbort.current?.abort();
   };
 
+  // 取消压缩：中断面与整理同一套（controller 在收口时清掉）。
+  const cancelVacuum = (): void => {
+    vacuumAbort.current?.abort();
+  };
+
   const pickFile = (): void => {
     fileRef.current?.click();
   };
@@ -579,8 +519,6 @@ export function ConversationManagerPage({
   }
 
   const rows = rowsQuery.rows;
-  const currentPage = rowsQuery.currentPage;
-  const pageCount = rowsQuery.pageCount;
   const someSelected = rows.some((row) => selected.has(row.id));
   const allSelected = rows.length > 0 && someSelected && rows.every((row) => selected.has(row.id));
   const toggleSelectAll = (): void => {
@@ -594,36 +532,39 @@ export function ConversationManagerPage({
       return next;
     });
   };
-  const viewTabs: readonly TabsOption<PageView>[] = [
-    { value: "sessions", label: t("view.sessions") },
-    { value: "usage", label: t("view.usage") },
-  ];
-  const bulkItems: readonly ToolbarItem[] = [
-    {
-      kind: "button",
-      value: "archive",
-      label: t("bulk.archiveNamed", { count: selected.size }),
-      disabled: feedback.busy,
-    },
-    {
-      kind: "button",
-      value: "remove",
-      label: t("bulk.removeNamed", { count: selected.size }),
-      disabled: feedback.busy,
-    },
-    { kind: "separator", value: "separator" },
-    { kind: "button", value: "clear", label: t("bulk.clear") },
-  ];
-  const onBulkAction = (value: string): void => {
-    if (value === "archive") {
+  // 选择与批量动作：批量条（列表顶区）与行首选择框共用这一份。
+  const rowSelection: ConversationSelection = {
+    ids: selected,
+    count: selected.size,
+    allSelected,
+    someSelected,
+    toggle: toggleSelect,
+    toggleAll: toggleSelectAll,
+    onArchive: () => {
       setBulkArchiving(true);
-      return;
-    }
-    if (value === "remove") {
+    },
+    onRemove: () => {
       setBulkConfirming(true);
+    },
+    onClear: clearSelection,
+  };
+  // 行上的动作：归档 / 导出走同一套动作反馈（失败落提示行、成功重拉并移焦点）；
+  // 删除先判「未归档不能删」给理由，再开确认弹窗。
+  const archiveRow = (row: ConversationRow): void => {
+    runRowAction(archive(row.id));
+  };
+  const unarchiveRow = (row: ConversationRow): void => {
+    runRowAction(unarchive(row.id));
+  };
+  const exportRow = (row: ConversationRow): void => {
+    runRowAction(exportZip(row.id));
+  };
+  const removeRow = (row: ConversationRow): void => {
+    if (!row.archived) {
+      feedback.reject(t("failure.notArchived"));
       return;
     }
-    if (value === "clear") clearSelection();
+    setConfirming(row);
   };
 
   return (
@@ -634,101 +575,29 @@ export function ConversationManagerPage({
       aria-label={t("title")}
       title={t("title")}
       titleRef={headingRef}
+      subtitle={<ConversationNavTabs t={t} view={view} onView={selectView} />}
       actions={
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            data-action="import"
-            disabled={importStage !== null}
-            aria-busy={importStage !== null}
-            aria-label={importStage === null ? t("import") : t("importing")}
-            onClick={pickFile}
-          >
-            {importStage === null ? t("import") : t("importing")}
-          </Button>
-          {importStage === null ? null : (
-            <Button
-              variant="outline"
-              size="sm"
-              data-action="import-cancel"
-              aria-label={t("import.cancel")}
-              onClick={cancelImport}
-            >
-              {t("import.cancel")}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            data-action="export-filtered"
-            disabled={rows.length === 0 || feedback.busy}
-            aria-label={t("exportFiltered")}
-            onClick={runExportFiltered}
-          >
-            {t("exportFiltered")}
-          </Button>
-          {/* 数据整理：页面上唯一会**停掉运行中 agent** 的动作，所以先确认、再执行、可取消。 */}
-          <Button
-            variant="outline"
-            size="sm"
-            data-action="organize"
-            disabled={organizing || feedback.busy}
-            aria-busy={organizing}
-            aria-label={organizing ? organizeStageText(t, organizeStatus) : t("organize")}
-            onClick={() => {
-              setOrganizeConfirming(true);
-            }}
-          >
-            {organizing ? organizeStageText(t, organizeStatus) : t("organize")}
-          </Button>
-          {/* 压缩数据库：与整理并列的运维动作。只在服务端说「值得压缩」时可用，旁边显示可回收量。 */}
-          <Button
-            variant="outline"
-            size="sm"
-            data-action="vacuum"
-            disabled={!ops.compress.enabled || vacuuming || feedback.busy}
-            aria-busy={vacuuming}
-            aria-label={
-              ops.compress.enabled
-                ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
-                : t("vacuum")
-            }
-            onClick={() => {
-              setVacuumConfirming(true);
-            }}
-          >
-            {vacuuming
-              ? organizeStageText(t, organizeStatus)
-              : ops.compress.enabled
-                ? t("vacuum.reclaimable", { size: ops.compress.reclaimable })
-                : t("vacuum")}
-          </Button>
-          {vacuuming ? (
-            <Button
-              variant="outline"
-              size="sm"
-              data-action="vacuum-cancel"
-              aria-label={t("vacuum.cancel")}
-              onClick={() => {
-                vacuumAbort.current?.abort();
-              }}
-            >
-              {t("vacuum.cancel")}
-            </Button>
-          ) : null}
-          {organizing ? (
-            <Button
-              variant="outline"
-              size="sm"
-              data-action="organize-cancel"
-              aria-label={t("organize.cancel")}
-              onClick={cancelOrganize}
-            >
-              {t("organize.cancel")}
-            </Button>
-          ) : null}
-        </>
+        <ConversationActions
+          t={t}
+          busy={feedback.busy}
+          importStage={importStage}
+          onPickFile={pickFile}
+          onCancelImport={cancelImport}
+          hasRows={rows.length > 0}
+          onExportFiltered={runExportFiltered}
+          organizing={organizing}
+          organizeStatus={organizeStatus}
+          onOrganize={() => {
+            setOrganizeConfirming(true);
+          }}
+          onCancelOrganize={cancelOrganize}
+          compress={ops.compress}
+          vacuuming={vacuuming}
+          onVacuum={() => {
+            setVacuumConfirming(true);
+          }}
+          onCancelVacuum={cancelVacuum}
+        />
       }
     >
       <input
@@ -750,14 +619,7 @@ export function ConversationManagerPage({
           importFile(file);
         }}
       />
-      <Stack gap={12} className={pageBodyStyle} data-view-body="">
-        <Tabs
-          className={viewTabsStyle}
-          label={t("view.label")}
-          value={view}
-          tabs={viewTabs}
-          onChange={selectView}
-        />
+      <Stack gap={12} fill>
         {view === "usage" ? (
           <UsageView
             report={usage}
@@ -775,298 +637,29 @@ export function ConversationManagerPage({
             t={t}
           />
         ) : (
-          <Stack
-            gap={12}
-            className={pageBodyStyle}
-            data-list=""
-            data-search-stage={rowsQuery.searchStage}
-            aria-busy={rowsQuery.loading ? "true" : undefined}
-          >
-            {ops.banner.visible ? (
-              // 只说「有历史会话还没建索引」这一件事，并给一条直达动作（不解释后续）。
-              <Row gap={12} align="center" className={bannerStyle} data-role="migration-banner">
-                <Text size="sm">{t("banner.unmigrated", { sessions: ops.banner.sessions })}</Text>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  data-action="banner-organize"
-                  disabled={organizing || feedback.busy}
-                  onClick={() => {
-                    setOrganizeConfirming(true);
-                  }}
-                >
-                  {t("banner.goOrganize")}
-                </Button>
-              </Row>
-            ) : null}
-            <Row
-              wrap
-              gap={12}
-              align="center"
-              fixed
-              role="group"
-              aria-label={t("filter.label")}
-              data-role="filters"
-            >
-              <Row grow gap={8} align="center">
-                <Input
-                  className={searchInputStyle}
-                  data-filter="search"
-                  type="search"
-                  icon={<Search size={16} strokeWidth={1.5} aria-hidden="true" />}
-                  value={rowsQuery.query}
-                  placeholder={t("search")}
-                  aria-label={t("search")}
-                  onChange={(event) => {
-                    rowsQuery.setQuery(event.currentTarget.value);
-                  }}
-                />
-                {rowsQuery.query === "" ? null : (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t("clearSearch")}
-                    onClick={rowsQuery.clearQuery}
-                    icon={<X size={14} strokeWidth={1.5} aria-hidden="true" />}
-                  />
-                )}
-              </Row>
-              <Row gap={8} align="center" fixed data-filter="time">
-                <Text size="sm" tone="tertiary">
-                  {t("filter.time")}
-                </Text>
-                <Select
-                  label={t("filter.time")}
-                  value={rowsQuery.timeFilter}
-                  options={timeOptions(t)}
-                  onChange={(next) => {
-                    if (isTimeFilter(next) && next !== rowsQuery.timeFilter) {
-                      rowsQuery.setTimeFilter(next);
-                    }
-                  }}
-                />
-              </Row>
-              <Row gap={8} align="center" fixed data-filter="archived">
-                <Text size="sm" tone="tertiary">
-                  {t("filter.archived")}
-                </Text>
-                <Select
-                  label={t("filter.archived")}
-                  value={rowsQuery.archivedFilter}
-                  options={archivedOptions(t)}
-                  onChange={(next) => {
-                    if (isArchivedFilter(next) && next !== rowsQuery.archivedFilter) {
-                      rowsQuery.setArchivedFilter(next);
-                    }
-                  }}
-                />
-              </Row>
-              <Row gap={8} align="center" fixed data-filter="subagents">
-                <Checkbox
-                  label={t("showSubagents")}
-                  checked={rowsQuery.showSubagents}
-                  onChange={rowsQuery.toggleSubagents}
-                />
-              </Row>
-            </Row>
-            {importStage === null ? null : (
-              <Feedback
-                tone="notice"
-                source="import"
-                busy
-                text={t(importStage === "reading" ? "import.reading" : "import.committing")}
-              />
-            )}
-            {feedback.failure === null ? null : (
-              <Feedback tone="failure" source="result" text={feedback.failure} />
-            )}
-            {rowsQuery.failure === null ? null : (
-              <Feedback
-                tone="failure"
-                source="reload"
-                text={rowsQuery.failure}
-                retry={{ label: t("retry"), onRetry: reloadRows }}
-              />
-            )}
-            <VisuallyHidden>
-              <span role="status" data-announce="rows">
-                {rowsQuery.announcement ?? ""}
-              </span>
-            </VisuallyHidden>
-            {rows.length === 0 ? null : (
-              <Row
-                gap={12}
-                align="center"
-                justify="between"
-                wrap
-                fixed
-                data-role="bulk-bar"
-                data-bulk={selected.size === 0 ? "idle" : "active"}
-              >
-                <Checkbox
-                  label={t("selectAll")}
-                  checked={allSelected}
-                  indeterminate={someSelected && !allSelected}
-                  onChange={toggleSelectAll}
-                />
-                {selected.size === 0 ? null : (
-                  <Row gap={12} align="center" wrap fixed>
-                    <Text size="sm" tone="tertiary">
-                      {t("bulk.selected", { count: selected.size })}
-                    </Text>
-                    <Toolbar label={t("bulk.toolbar")} items={bulkItems} onAction={onBulkAction} />
-                  </Row>
-                )}
-              </Row>
-            )}
-            <Stack gap={12} className={listScrollStyle} data-role="list-scroll">
-              {rows.length === 0 ? (
-                <div
-                  className={listStatusStyle}
-                  data-status={rowsQuery.settledQuery === "" ? "empty" : "empty-search"}
-                >
-                  <EmptyState
-                    title={rowsQuery.settledQuery === "" ? t("empty") : t("emptySearch")}
-                    {...(rowsQuery.settledQuery === ""
-                      ? {
-                          action: (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={importStage !== null}
-                              onClick={pickFile}
-                            >
-                              {t("import")}
-                            </Button>
-                          ),
-                        }
-                      : {})}
-                  />
-                </div>
-              ) : (
-                <ListGroup data-role="session-list">
-                  {rows.map((row) => (
-                    <div
-                      key={row.id}
-                      className={rowItemStyle}
-                      data-session-id={row.id}
-                      data-archived={row.archived ? "true" : "false"}
-                      data-subagent={row.subagent ? "true" : "false"}
-                    >
-                      <ListRow
-                        className={rowStyle}
-                        itemId={row.id}
-                        leading={
-                          <Checkbox
-                            hideLabel
-                            label={t("selectNamed", { title: row.title })}
-                            checked={selected.has(row.id)}
-                            onChange={() => {
-                              toggleSelect(row.id);
-                            }}
-                          />
-                        }
-                        title={
-                          <Row as="span" gap={8} align="center" grow>
-                            <Text size="md" truncate>
-                              {row.title}
-                            </Text>
-                            {row.archived ? <Tag tone="neutral">{t("archived")}</Tag> : null}
-                            {row.subagent ? <Tag tone="quiet">{t("subagent")}</Tag> : null}
-                          </Row>
-                        }
-                        summary={[row.workspace, timeLabel(row.updatedAt, now, t)].join(" · ")}
-                        meta={
-                          <Row gap={8} align="center" fixed>
-                            {row.archived ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                data-action="unarchive"
-                                disabled={feedback.busy}
-                                aria-label={t("unarchiveNamed", { title: row.title })}
-                                onClick={() => {
-                                  runRowAction(unarchive(row.id));
-                                }}
-                              >
-                                {t("unarchive")}
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                data-action="archive"
-                                disabled={feedback.busy}
-                                aria-label={t("archiveNamed", { title: row.title })}
-                                onClick={() => {
-                                  runRowAction(archive(row.id));
-                                }}
-                              >
-                                {t("archive")}
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              data-action="export"
-                              disabled={feedback.busy}
-                              aria-label={t("exportNamed", { title: row.title })}
-                              onClick={() => {
-                                runRowAction(exportZip(row.id));
-                              }}
-                            >
-                              {t("export")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              data-action="remove"
-                              disabled={feedback.busy}
-                              aria-disabled={row.archived ? undefined : "true"}
-                              aria-label={t("removeNamed", { title: row.title })}
-                              onClick={() => {
-                                // 未归档的会话不能删除：按钮可聚焦，点了给理由，不用无理由的原生 disabled。
-                                if (!row.archived) {
-                                  feedback.reject(t("failure.notArchived"));
-                                  return;
-                                }
-                                setConfirming(row);
-                              }}
-                            >
-                              {t("remove")}
-                            </Button>
-                          </Row>
-                        }
-                      />
-                    </div>
-                  ))}
-                </ListGroup>
-              )}
-            </Stack>
-            {rows.length === 0 ? null : (
-              <Row
-                gap={12}
-                align="center"
-                justify="end"
-                fixed
-                data-pagination=""
-                data-page-current={currentPage}
-                data-page-total={pageCount}
-              >
-                <Text size="sm" tone="tertiary" tabular>
-                  {t("page.label", { page: currentPage, total: pageCount })}
-                </Text>
-                <Pagination
-                  page={currentPage}
-                  pageCount={pageCount}
-                  onChange={rowsQuery.goToPage}
-                  label={t("page.nav")}
-                  previousLabel={t("page.previous")}
-                  nextLabel={t("page.next")}
-                />
-              </Row>
-            )}
-          </Stack>
+          <>
+            {/* 搜索条在卡片外（对齐 GitHub PR 列表那副形态）；卡片从 `ListHeader` 开始。 */}
+            <ConversationSearchBar t={t} query={rowsQuery} />
+            <ConversationListContainer
+              t={t}
+              query={rowsQuery}
+              feedback={feedback}
+              banner={ops.banner}
+              organizing={organizing}
+              onOrganize={() => {
+                setOrganizeConfirming(true);
+              }}
+              importStage={importStage}
+              selection={rowSelection}
+              busy={feedback.busy}
+              now={now}
+              onArchive={archiveRow}
+              onUnarchive={unarchiveRow}
+              onExport={exportRow}
+              onRemove={removeRow}
+              onPickFile={pickFile}
+            />
+          </>
         )}
       </Stack>
       {feedback.notice === null || toastSeen === feedback.seq ? null : (

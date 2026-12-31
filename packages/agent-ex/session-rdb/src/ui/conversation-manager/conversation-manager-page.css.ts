@@ -1,47 +1,15 @@
-// 「会话管理」页的样式补充：布局原语（`Row` / `Stack` / `Text`）与 zephyr-ui 组件表达不了的那几处——
-// 视图 tab 行下沿的分隔线、页面正文列与列表滚动区的 flex/overflow、搜索框吃掉剩余宽度、行间分隔线与
-// 空正文不占位、迁移 banner。颜色 / 间距 / 圆角一律 our vars。
+// 「会话管理」页的样式补充：布局原语与 zephyr-ui 的骨架 / 语义部件表达不了的那几处——
+// 行间分隔线与空正文不占位、待迁移 banner。
+//
+// 页面骨架与部件（页头 / 内容列 / 卡片 / 搜索条 / 标签组 / 列表头 / 内容区 / 分页）归 `PageLayout`、
+// `ListContainer` 与 `ListHeader` / `ListContent` / `SearchBar` / `FilteredTags` / `Filters` / `SelectCheckbox`：
+// 搜索框的外壳与内距在 `SearchBar` 的框上（输入走 `Input` 的 `bare` 档），页头的底线是 `PageLayout` 的。
+// 颜色 / 间距 / 圆角一律 our vars。
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars } from "@morlay/zephyr-ui/theme/tokens";
 
-/** 视图 tab 行（会话 / 统计）：下沿一条细线，选中条（tab 自己的 `::after`）压在它上面（同一位置）。
- *  线用 inset 阴影画在内容盒底部（背景层）：用 `border-block-end` 时它落在内容盒**下方**那 1px，实测
- *  选中条盖不住、视觉上错开成两条线（蓝条下面还露一条灰线）。 */
-export const viewTabsStyle = style({
-  boxShadow: `inset 0 -1px 0 ${vars.color.semantic.border.subtle}`,
-});
-
-// 页面用 `PageLayout` 的 `width="full"` + `scroll="none"`（撑满 + 只滚正文里的一层）：内容列自己就是 flex 列。
-/** 页面正文列（Tabs 那一层以下）：吃掉内容列剩下的高度、自己不滚（滚动交给列表区）。 */
-export const pageBodyStyle = style({ flex: "1 1 auto", minHeight: 0 });
-
-/** 列表滚动区：吃掉剩下的高度并自己滚——Tabs / 工具行 / 批量条 / 分页都不随它动。 */
-export const listScrollStyle = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: vars.space["3"],
-  flex: "1 1 auto",
-  minHeight: 0,
-  overflowY: "auto",
-});
-
-/** 列表区里的状态态（空 / 读取中）：在滚动区里居中，不把页面撑成整页滚动。 */
-export const listStatusStyle = style({
-  display: "flex",
-  flex: "1 1 auto",
-  minHeight: 0,
-  alignItems: "center",
-  justifyContent: "center",
-  paddingBlock: vars.space["6"],
-});
-
-/** 搜索框：吃掉过滤行剩下的宽度（`Input` 的外壳自己带边框与圆角）。 */
-export const searchInputStyle = style({ flex: "1 1 auto", minWidth: 0 });
-
-// 清空搜索由右侧那个按钮负责，原生那个叉不要。
-globalStyle(`${searchInputStyle} input::-webkit-search-cancel-button`, { display: "none" });
-
-/** 列表行之间的分隔线：行自己（`ListRow`）的顶边线锚在组内第一行，外壳这一层是每行的直接兄弟。 */
+/** 列表行之间的分隔线：行自己（`ListRow`）的顶边线锚在组内第一行，外壳这一层是每行的直接兄弟。
+ *  统计视图（`UsageRow`）也挂这一格，两处行间线同一档。 */
 export const rowItemStyle = style({
   selectors: {
     "& + &": { borderBlockStart: `1px solid ${vars.color.semantic.border.subtle}` },
@@ -54,6 +22,20 @@ export const rowItemStyle = style({
 export const rowStyle = style({});
 
 globalStyle(`${rowStyle} > [data-role="list-row-body"]:empty`, { display: "none" });
+
+/** 行末动作（归档 / 导出 / 删除）：行 hover 或行内聚焦时才显（只在 `@media (hover: hover)` 隐藏——
+ *  触屏与无 hover 的设备常驻显示）。一行里三个 ghost 按钮常驻是噪声，动作在 hover 时出现就够了；
+ *  `ListRow` 是 `data-role="list-row"` 的块，后代锚它（VE 的 selectors 不能写祖先，走 globalStyle）。 */
+export const rowActionsStyle = style({
+  "@media": {
+    "(hover: hover)": { opacity: 0 },
+  },
+});
+
+globalStyle(
+  `[data-role="list-row"]:hover ${rowActionsStyle}, [data-role="list-row"]:focus-within ${rowActionsStyle}`,
+  { opacity: 1 },
+);
 
 /** 待迁移 banner：一条窄提示 + 一个直达动作，与过滤行同一层级的视觉重量。 */
 export const bannerStyle = style({
