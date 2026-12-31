@@ -22,7 +22,7 @@ async function start(): Promise<ManagerFlow> {
   return flow;
 }
 
-describe("L3 对话管理页：批量导入", () => {
+describe("L3 会话管理页：批量导入", () => {
   test("多选两个 zip 一次导入：好包落成新会话，坏包按文件名给出原因", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "import-source", "要导出的会话");

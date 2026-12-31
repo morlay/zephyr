@@ -23,14 +23,14 @@ export class SidechatDictionary extends LocaleDictionary<SidechatKey> {}
 
 /** 中文文案。 */
 const zh: Record<SidechatKey, string> = {
-  command: "侧边对话",
+  command: "侧边会话",
   "command.description": "从当前位置分支，在右侧栏继续",
   "shortcut.noSession": "请先打开一个会话",
-  title: "侧边对话",
-  createFailed: "无法创建侧边对话，请稍后再试",
-  insertUnavailable: "主对话输入框当前不可编辑",
-  "action.insertToMain": "引用到主对话",
-  "action.insertedToMain": "已引用到主对话",
+  title: "侧边会话",
+  createFailed: "无法创建侧边会话，请稍后再试",
+  insertUnavailable: "主会话输入框当前不可编辑",
+  "action.insertToMain": "引用到主会话",
+  "action.insertedToMain": "已引用到主会话",
   "archive.undo": "撤销",
 };
 

@@ -80,7 +80,7 @@ export const rightbarColStyle = style({
   overflow: "visible",
 });
 
-/** 前置座位（`shell.leading` 的两个 28px 控件，与对话标题行 / 交通灯同行）。 */
+/** 前置座位（`shell.leading` 的两个 28px 控件，与会话标题行 / 交通灯同行）。 */
 export const leadingSeatStyle = style({
   position: "absolute",
   top: 11,

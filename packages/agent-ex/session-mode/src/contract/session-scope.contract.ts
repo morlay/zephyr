@@ -4,7 +4,7 @@ import { Injectable } from "@morlay/zephyr";
 
 // 一次收口的全部输入：模式定义里本域用到的那几项。
 export interface SessionScopeDefinition {
-  // 拒绝对话时用的模式名。
+  // 拒绝会话时用的模式名。
   readonly name: string;
   // 这个会话能用的工具；留空 = 不设白名单（起点是全部工具）。
   readonly allowTools: readonly string[];

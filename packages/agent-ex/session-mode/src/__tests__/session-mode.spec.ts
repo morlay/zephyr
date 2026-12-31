@@ -71,10 +71,10 @@ const CONFIG = {
     },
     chat: {
       presetsOnly: ["minimal"],
-      name: "对话模式",
-      description: "对话",
+      name: "会话模式",
+      description: "会话",
       role: ["main"],
-      persona: { prefix: "对话模式的提示词。", suffix: "" },
+      persona: { prefix: "会话模式的提示词。", suffix: "" },
       allowTools: ["web_search"],
       denyTools: [],
       allowSkills: [],
@@ -242,7 +242,7 @@ describe("会话模式的 persona", () => {
     await ctx.sessionModes.select(agent.id, "chat");
     const prompt = await assembled(ctx, agent);
 
-    expect(sectionText(prompt, "deployment:persona-prefix")).toBe("对话模式的提示词。");
+    expect(sectionText(prompt, "deployment:persona-prefix")).toBe("会话模式的提示词。");
     // chat 没有 suffix：空串遮蔽掉部署级那层（与上游 persona 行同语义）。
     expect(sectionText(prompt, "deployment:persona-suffix")).toBe("");
     // 收口：只剩 chat 的那一件。
@@ -283,7 +283,7 @@ describe("模式的读取与切换", () => {
       default: "coding",
       modes: [
         { id: "coding", name: "编码模式", description: "编码" },
-        { id: "chat", name: "对话模式", description: "对话" },
+        { id: "chat", name: "会话模式", description: "会话" },
       ],
     });
   });
@@ -419,7 +419,7 @@ describe("两个模式共享一份 preset 白名单", () => {
     // 不换 preset：模式事实照落、persona 与收口换成 chat 那一份。
     expect(ctx.sessionModes.modeOf(agent.session)).toBe("chat");
     expect(sectionText(await assembled(ctx, agent), "deployment:persona-prefix")).toBe(
-      "对话模式的提示词。",
+      "会话模式的提示词。",
     );
   });
 
@@ -847,7 +847,7 @@ describe("子代理继承父模式", () => {
     expect(ctx.sessionModes.modeOf(child.agent.session)).toBe("chat");
     expect(ctx.sessionModes.modeOf(child.agent.session)).toBe("chat");
     expect(sectionText(await assembled(ctx, child.agent), "deployment:persona-prefix")).toBe(
-      "对话模式的提示词。",
+      "会话模式的提示词。",
     );
   });
 

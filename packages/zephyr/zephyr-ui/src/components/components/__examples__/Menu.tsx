@@ -75,7 +75,7 @@ function ItemMenuDemo(): ReactNode {
           setOpen(false);
         }}
       >
-        新建对话
+        新建会话
       </MenuItemButton>
       <MenuItemButton disabled disabledReason="需要先登录" onSelect={() => {}}>
         归档

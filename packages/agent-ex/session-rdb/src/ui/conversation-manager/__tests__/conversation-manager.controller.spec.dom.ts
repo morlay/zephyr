@@ -128,7 +128,7 @@ const ROWS = {
   ],
 };
 
-describe("对话管理动作面", () => {
+describe("会话管理动作面", () => {
   test("列表打 GET /sessions 并带回分页与行", async () => {
     const { face, calls, dispose } = await controllerWith(() => ({ body: ROWS }));
     try {

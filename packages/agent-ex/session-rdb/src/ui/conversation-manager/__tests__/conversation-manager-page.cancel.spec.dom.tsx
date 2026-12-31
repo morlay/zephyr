@@ -99,7 +99,7 @@ function renderPage(faces: ReturnType<typeof facesWith>): HTMLElement {
   return render(<ConversationManagerPage t={t} {...faces} />).container;
 }
 
-describe("对话管理页：导入的取消", () => {
+describe("会话管理页：导入的取消", () => {
   test("导入在途时出现取消按钮，点了就取消并给「已取消」提示", async () => {
     let sawSignal: AbortSignal | undefined;
     const faces = facesWith({

@@ -1,4 +1,4 @@
-// 图标按钮：坐进对话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，见 `IconButton.css.ts`）。
+// 图标按钮：坐进会话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，见 `IconButton.css.ts`）。
 // 按钮行为由 `@ui-sdk/react/button` 自动绑定，视觉是 `IconButton.css.ts` 的 recipe（`disabled` / `pending`
 // 两个变体直接吃 ui-sdk 的 part state）。
 

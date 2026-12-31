@@ -7,6 +7,7 @@ import {
   OpenInAppSlots,
   SecretMaskSlot,
   SubagentSlots,
+  ViewTabLocales,
   ConversationSlots,
   ToolSlots,
   TrajectorySlot,
@@ -73,6 +74,8 @@ export const provideSessionSlots = provide([
   SubagentSlots,
   SubagentActivities,
   SubagentReadOnlySeat,
+  // 视图 tab 的文案字典（会话头座位按视图 id 读它）。
+  ViewTabLocales,
   // `toolResults` 组的客户端形态：上游 `ui-trajectory` 按 cordis 服务名读这一面，
   // 排在 `TrajectorySlot`（装的就是那一行）之前。
   ToolResultsEndpointClient,

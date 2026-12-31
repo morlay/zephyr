@@ -46,7 +46,7 @@ export interface WindowOptions extends WindowFrame {
   };
 }
 
-/** 缺省尺寸：够放下侧栏与一栏对话（也是第一次启动的尺寸）。 */
+/** 缺省尺寸：够放下侧栏与一栏会话（也是第一次启动的尺寸）。 */
 export const DEFAULT_WINDOW_SIZE = { width: 1280, height: 800 } as const;
 
 /** 缺省最小尺寸。 */

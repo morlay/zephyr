@@ -53,6 +53,7 @@ import {
 import { ConversationShellStore } from "../conversation/conversation-shell.store.ts";
 import { ConversationSessionSeat } from "../conversation/conversation-session.seat.tsx";
 import { ConversationSessionHeaderSeat } from "../conversation/conversation-session-header.seat.tsx";
+import { ViewTabLocales } from "../conversation/view-tab-slots.ts";
 import {
   ConversationPageSeat,
   ConversationViewPageSeat,
@@ -177,7 +178,7 @@ function snapshotOf(sessionId: string): SessionSnapshotLike {
   };
 }
 
-/** 夹具视图条目：`chat`（默认视图，`order 0`）。 */
+/** 夹具视图条目：`chat`（默认视图，`order 0`）；label 照上游（「对话」），会话头按本仓字典显示「会话」。 */
 @Seat(ConversationViewSlot, { entry: { id: "chat", label: "对话", order: 0 } })
 class ChatViewSeat extends SlotSeat<typeof ConversationViewSlot> {
   override renderSeat(_props: SlotSeatProps<typeof ConversationViewSlot>): ReactNode {
@@ -295,6 +296,8 @@ async function mount(initial: string): Promise<Mounted> {
       TrajectoryViewSeat,
       ConversationShellStore,
       ConversationSessionHeaderSeat,
+      // 视图 tab 的文案字典（会话头座位按视图 id 读它）。
+      ViewTabLocales,
       // 路由行写在页面座位之后：它的 `onInit` 从座位的 `@PageRoute` 登记表建地址表。
       ...provideMemoryRouter(history),
     ],
@@ -355,7 +358,7 @@ function selectedTabs(container: HTMLElement): readonly string[] {
 /**
  * 按文案找一格视图 tab。
  * @param container - 渲染容器。
- * @param label - 该格的文案（`chat` 是「对话」、`trajectory` 是「轨迹」）。
+ * @param label - 该格的文案（`chat` 取本仓字典、`trajectory` 是「轨迹」）。
  * @returns 那一格，或 `null`。
  */
 function viewTab(container: HTMLElement, label: string): Element | null {
@@ -397,7 +400,8 @@ describe("真装配下的视图切换（票 53）", { timeout: 60_000 }, () => {
       expect(mounted.history.location.pathname, "初始落在会话地址").toBe("/conversations/s-1");
       expect(viewOf(mounted.store.store, "s-1"), "地址没 view 段：默认视图").toBe("chat");
       expect(renderedViews(mounted.container), "视图区是 chat").toEqual(["chat"]);
-      expect(selectedTabs(mounted.container), "头部 aria-selected 在对话").toEqual(["对话"]);
+      // tab 文案走本仓 `conversationViewTab` 字典（测试环境 locale 是 en，取到 "Chat"；fixture 的条目 label 是「对话」）。
+      expect(selectedTabs(mounted.container), "头部 aria-selected 在会话").toEqual(["Chat"]);
 
       const tab = viewTab(mounted.container, "轨迹");
       expect(tab, "轨迹 tab 要渲出来").not.toBeNull();
@@ -416,7 +420,7 @@ describe("真装配下的视图切换（票 53）", { timeout: 60_000 }, () => {
       expect(mounted.history.location.pathname, "back() 回到会话地址").toBe("/conversations/s-1");
       expect(viewOf(mounted.store.store, "s-1"), "back 回默认视图").toBe("chat");
       expect(renderedViews(mounted.container), "视图区回 chat").toEqual(["chat"]);
-      expect(selectedTabs(mounted.container), "头部 aria-selected 回对话").toEqual(["对话"]);
+      expect(selectedTabs(mounted.container), "头部 aria-selected 回会话").toEqual(["Chat"]);
     } finally {
       mounted.unmount();
       await mounted.app.dispose();
@@ -439,7 +443,7 @@ describe("真装配下的视图切换（票 53）", { timeout: 60_000 }, () => {
       );
       expect(viewOf(mounted.store.store, "s-2"), "新会话是默认视图").toBe("chat");
       expect(renderedViews(mounted.container), "视图区是 chat").toEqual(["chat"]);
-      expect(selectedTabs(mounted.container), "头部 aria-selected 在对话").toEqual(["对话"]);
+      expect(selectedTabs(mounted.container), "头部 aria-selected 在会话").toEqual(["Chat"]);
 
       act(() => {
         mounted.router.push("/notes/x");

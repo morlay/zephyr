@@ -177,7 +177,7 @@ export const boxedStyle = style({
 /** 不被压缩：页头、动作排这类固定项（内容变长时它们不该被压成 min-content）。 */
 export const fixedStyle = style({ flex: "none" });
 
-/** 窄列：对话消息那一列。上游以宽度轴的比例表达 525px 上限（525/748 ≈ 0.702）；
+/** 窄列：会话消息那一列。上游以宽度轴的比例表达 525px 上限（525/748 ≈ 0.702）；
  *  748px 的兜底覆盖「挂在会话列之外」的挂载（此时 `--dsh-chat-content-width` 不在——业务包内联写）。 */
 export const narrowStyle = style({
   minWidth: 0,

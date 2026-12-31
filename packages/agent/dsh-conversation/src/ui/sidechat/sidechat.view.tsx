@@ -135,7 +135,7 @@ interface InsertActionProps {
 }
 
 /**
- * 助手回复上的「引用到主对话」动作：只在旁支会话里、父会话还在且未归档、且这条回复有定稿文本时渲染。
+ * 助手回复上的「引用到主会话」动作：只在旁支会话里、父会话还在且未归档、且这条回复有定稿文本时渲染。
  * @param props - 会话与消息 id、三个目录/快照 hooks、插入回调与文案函数。
  * @returns 图标按钮（带气泡），或空。
  */
@@ -196,7 +196,7 @@ interface SelectionActionProps {
 }
 
 /**
- * 选中文字的浮动条上的「侧边对话」按钮：只在主会话（不是 side、不是 subagent）里渲染。
+ * 选中文字的浮动条上的「侧边会话」按钮：只在主会话（不是 side、不是 subagent）里渲染。
  * @param props - 会话 id、选区三个回调、会话目录 hook、带引用 fork 回调与文案函数。
  * @returns 按钮，或空。
  */

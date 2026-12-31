@@ -12,6 +12,9 @@
 // 内容上只做本仓要的：标题走 `.crumbs`（血缘面包屑不做，但 lineage 槽位按原版位置留着、没有注册者时为空）；
 // 四个 `renderSlot`（lineage / actions / utilities / corner）在原版对应位置；不渲染 `views.actions`（More 菜单）、
 // 不做 pin、不做 ResizeObserver 折行。
+//
+// 视图 tab 的文案：`chat` 那一格取本仓 `conversationViewTab` 字典（上游 `chat` 字典的 `view.chat` 是「对话」，
+// 上游 namespace 的 zh 注册不了第二份），其余 id 回退条目自带的 label（原因见 `view-tab.locales.ts`）。
 /* oxlint-disable react/hooks -- `useConversationViews` / `useStore` / `useSession` / `useSessions` 是渲染器物化的框架标准 seats（条目的生命周期内稳定）。 */
 import type { ReactNode } from "react";
 import { inject, Injectable } from "@morlay/zephyr";
@@ -31,6 +34,7 @@ import type { ViewTab } from "@deepseek-ai/dsh-client-ui-conversation/src/client
 import css from "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/ConversationRoot.module.css";
 import { ConversationShellStore } from "./conversation-shell.store.ts";
 import { ConversationSessionHeaderSlot } from "../slots/dsh-client-ui-conversation.slots.ts";
+import { type ViewTabKey, ViewTabDictionary } from "./view-tab.locales.ts";
 
 /**
  * 拼类名（`CSS Modules` 的取值是 `string | undefined`；空值不拼进去）。
@@ -44,6 +48,20 @@ function classNames(...names: readonly (string | undefined)[]): string {
 /** 会话目录里本组件读的那一格（`useSessions` 的 selector 入参）。 */
 interface SessionSummaryLike {
   readonly displayTitle?: string;
+}
+
+/** 本仓覆盖文案的视图 tab：视图 id → 字典键。没列到的 id 用条目自带的 label。 */
+const VIEW_TAB_LABEL_KEYS: Readonly<Record<string, ViewTabKey>> = { chat: "view.chat" };
+
+/**
+ * 一格视图 tab 的文案：本仓覆盖得到的取字典，别的原样用条目的 label。
+ * @param tab - 视图条目。
+ * @param t - 本仓 `conversationViewTab` 字典的翻译座。
+ * @returns tab 上显示的文案。
+ */
+function viewTabLabel(tab: ViewTab, t: (key: ViewTabKey) => string): string {
+  const key = VIEW_TAB_LABEL_KEYS[tab.id];
+  return key === undefined ? tab.label : t(key);
 }
 
 /** 会话头部组件拿到的平铺 props（只列本座位用到的成员）。 */
@@ -62,6 +80,8 @@ interface SessionHeaderProps {
   /** owner 的 `hideChrome`（空白会话只留角位）。 */
   readonly hideChrome?: boolean | undefined;
   readonly goView: (viewId: string, sessionId: string | undefined) => void;
+  /** 本仓视图 tab 字典的翻译座。 */
+  readonly t: (key: ViewTabKey) => string;
 }
 
 /**
@@ -135,7 +155,7 @@ export function SessionHeaderArea(props: SessionHeaderProps): ReactNode {
             // 与上游同一份布局类，`.tabs` 里那一格才按上游的收缩与折行走。
             className={css.viewTabs}
             value={current}
-            tabs={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+            tabs={tabs.map((tab) => ({ value: tab.id, label: viewTabLabel(tab, props.t) }))}
             // `Tabs` 要一个无障碍名（上游 tablist 没有）：用会话标题，读屏读得出这是哪个会话的视图。
             label={title}
             onChange={(viewId) => {
@@ -156,6 +176,11 @@ export class ConversationSessionHeaderSeat extends SlotSeat<typeof ConversationS
 
   /** 路由行（可选：不装路由行时 tab 点击不动作）。 */
   private readonly router = inject.optional(Router);
+
+  /** @returns 视图 tab 文案的字典类（组件 `t` 座位的命名空间）。 */
+  protected override seatLocale(): typeof ViewTabDictionary {
+    return ViewTabDictionary;
+  }
 
   /** @returns 会话 store handle（与视图区那一格共用同一份）。 */
   protected override seatStore(): StoreDecl | undefined {

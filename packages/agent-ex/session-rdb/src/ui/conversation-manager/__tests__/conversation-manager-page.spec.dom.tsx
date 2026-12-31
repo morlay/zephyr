@@ -184,7 +184,7 @@ function chooseOption(
   fireEvent.click(screen.getByRole("option", { name: optionLabel }));
 }
 
-describe("对话管理页：列表与搜索", () => {
+describe("会话管理页：列表与搜索", () => {
   test("按最近活动降序列出会话，并把工作区摊平", async () => {
     await renderPage({ archived: [B.sessionId, C.sessionId] });
     expect(rowTexts()).toHaveLength(3);
@@ -439,7 +439,7 @@ describe("对话管理页：列表与搜索", () => {
   });
 });
 
-describe("对话管理页：动作", () => {
+describe("会话管理页：动作", () => {
   test("归档与取消归档互斥，删除只对已归档可用", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
     expect(screen.getAllByText(zh.archived)).toHaveLength(1);
@@ -868,7 +868,7 @@ const REPORT = {
   ],
 };
 
-describe("对话管理页：token 用量统计", () => {
+describe("会话管理页：token 用量统计", () => {
   test("切到统计拉一次数据，默认总览含子代理拆分", async () => {
     const bench = await renderPage({
       archived: [],
@@ -1013,7 +1013,7 @@ describe("对话管理页：token 用量统计", () => {
   });
 });
 
-describe("对话管理页：选择、批量条与结果横幅", () => {
+describe("会话管理页：选择、批量条与结果横幅", () => {
   test("勾选一行出现批量条（已选 1 条 + 工具条），清空选择后收回", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
     const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
@@ -1094,7 +1094,7 @@ describe("对话管理页：选择、批量条与结果横幅", () => {
   });
 });
 
-describe("对话管理页：框架与状态态", () => {
+describe("会话管理页：框架与状态态", () => {
   test("布局：页面撑满（full + 不滚）、Tabs / 工具行 / 批量条 / 分页固定，滚动区只有列表", async () => {
     const bench = await renderPage({ archived: [B.sessionId] });
     const root = elementOf(bench.container, '[data-role="page"]');

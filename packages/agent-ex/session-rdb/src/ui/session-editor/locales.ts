@@ -2,7 +2,7 @@
 //
 // 分叉不在这个字典里：它的入口在回合末尾（上游 `TurnTailNodeView` 的 `onBranch`），文案归上游 `chat` 命名空间。
 //
-// 与「对话管理」页面的字典分开：那个是页面文案，这些是聊天消息行上的动作文案，读者与生命周期都不同。
+// 与「会话管理」页面的字典分开：那个是页面文案，这些是聊天消息行上的动作文案，读者与生命周期都不同。
 import { inject, Injectable, type Context, type OnInit } from "@morlay/zephyr";
 
 import { Locale } from "@morlay/zephyr-ui/contract";
@@ -14,7 +14,7 @@ export const NS = "sessionEditor";
 export const zh = {
   edit: "编辑",
   "edit.title": "编辑消息",
-  "edit.description": "将撤回该消息及其之后的对话内容到输入框，请修改后重新发送。",
+  "edit.description": "将撤回该消息及其之后的会话内容到输入框，请修改后重新发送。",
   "edit.confirm": "撤回并编辑",
   "edit.attachmentsNotRefilled":
     "已撤回；{count} 个附件没能放回输入框（文件类附件需要重新附加，库里的副本保留）。",

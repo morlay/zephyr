@@ -31,6 +31,7 @@ import {
 } from "../conversation/conversation-page.seat.tsx";
 import { ConversationSessionSeat } from "../conversation/conversation-session.seat.tsx";
 import { ConversationSessionHeaderSeat } from "../conversation/conversation-session-header.seat.tsx";
+import { ViewTabLocales } from "../conversation/view-tab-slots.ts";
 
 /** 会话目录的首帧（`session/control` 流的最小基线：空投影）。 */
 async function* baselineFrames() {
@@ -87,6 +88,7 @@ describe("对话域浏览器半整装入口", { timeout: 120_000 }, () => {
       ConversationViewPageSeat,
       ConversationSessionSeat,
       ConversationSessionHeaderSeat,
+      ViewTabLocales,
       SubagentActivities,
       SubagentReadOnlySeat,
     ]) {

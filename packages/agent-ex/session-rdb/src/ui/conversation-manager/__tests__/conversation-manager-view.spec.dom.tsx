@@ -103,7 +103,7 @@ const faceStub: ConversationManagerFace = {
   libraryStatus: async () => undefined,
 };
 
-describe("对话管理页座位：只占 `/conversations`", () => {
+describe("会话管理页座位：只占 `/conversations`", () => {
   test("装配期只注册 `main` 的 `conversations` 一格（没有会话地址那一格）", async () => {
     const app = await boot();
     onTestFinished(() => app.dispose());
@@ -211,7 +211,7 @@ async function mountPage(
   return container;
 }
 
-describe("对话管理页：两条地址（会话 / 统计）", () => {
+describe("会话管理页：两条地址（会话 / 统计）", () => {
   test("路由表：`conversations` 键下挂两条地址（/conversations 与 /conversations/stats），main 条目仍只有一条", async () => {
     const app = await boot();
     onTestFinished(() => app.dispose());

@@ -5,9 +5,9 @@ import { describe, expect, test } from "@morlay/zephyr-ui/testing";
 import { Command } from "../Command.tsx";
 
 const COMMANDS = [
-  { value: "new-chat", label: "新建对话", shortcut: "mod+n" },
-  { value: "archive", label: "归档对话" },
-  { value: "delete", label: "删除对话", disabled: true },
+  { value: "new-chat", label: "新建会话", shortcut: "mod+n" },
+  { value: "archive", label: "归档会话" },
+  { value: "delete", label: "删除会话", disabled: true },
 ];
 
 /** 列表里真正露出来的指令（被过滤掉的行挂 `hidden`，仍留在 DOM 里）。 */
@@ -45,7 +45,7 @@ describe("指令面板渲染层", () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole("option", { name: /新建对话/u }));
+    fireEvent.click(screen.getByRole("option", { name: /新建会话/u }));
     expect(seen).toEqual(["new-chat"]);
   });
 
@@ -61,7 +61,7 @@ describe("指令面板渲染层", () => {
     const input = screen.getByRole("combobox", { name: "搜索指令" });
     fireEvent.input(input, { target: { value: "归档" } });
     await waitFor(() => {
-      expect(visibleItems()).toEqual(["归档对话"]);
+      expect(visibleItems()).toEqual(["归档会话"]);
     });
     fireEvent.input(input, { target: { value: "不存在的指令" } });
     await waitFor(() => {

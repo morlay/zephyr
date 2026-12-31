@@ -6,7 +6,7 @@ import { tabsRecipe, tabsTabLabelStyle } from "../Tabs.css.ts";
 import { Tabs, TabsPanel } from "../Tabs.tsx";
 
 const TABS = [
-  { value: "chat", label: "对话" },
+  { value: "chat", label: "会话" },
   { value: "trajectory", label: "轨迹" },
   { value: "diff", label: "改动", disabled: true },
 ] as const;
@@ -51,7 +51,7 @@ describe("视图 tab 行渲染层", () => {
         }}
       />,
     );
-    fireEvent.click(screen.getByRole("tab", { name: "对话" }));
+    fireEvent.click(screen.getByRole("tab", { name: "会话" }));
     fireEvent.click(screen.getByRole("tab", { name: "改动" }));
     fireEvent.click(screen.getByRole("tab", { name: "轨迹" }));
     expect(seen).toEqual(["trajectory"]);
@@ -69,7 +69,7 @@ describe("视图 tab 行渲染层", () => {
         }}
       />,
     );
-    const selected = screen.getByRole("tab", { name: "对话" });
+    const selected = screen.getByRole("tab", { name: "会话" });
     selected.focus();
     expect(document.activeElement).toBe(selected);
     fireEvent.keyDown(selected, { key: "ArrowRight" });
@@ -79,21 +79,21 @@ describe("视图 tab 行渲染层", () => {
   test("可选面板：只有选中格那一块出现，带 data-role=tab-panel", () => {
     const { rerender } = render(
       <Tabs label="视图" value="chat" tabs={TABS} onChange={() => {}}>
-        <TabsPanel value="chat">对话正文</TabsPanel>
+        <TabsPanel value="chat">会话正文</TabsPanel>
         <TabsPanel value="trajectory">轨迹正文</TabsPanel>
       </Tabs>,
     );
-    const panel = screen.getByText("对话正文");
+    const panel = screen.getByText("会话正文");
     expect(panel.getAttribute("data-role")).toBe("tab-panel");
     expect(screen.queryByText("轨迹正文")).toBeNull();
 
     rerender(
       <Tabs label="视图" value="trajectory" tabs={TABS} onChange={() => {}}>
-        <TabsPanel value="chat">对话正文</TabsPanel>
+        <TabsPanel value="chat">会话正文</TabsPanel>
         <TabsPanel value="trajectory">轨迹正文</TabsPanel>
       </Tabs>,
     );
     expect(screen.getByText("轨迹正文").getAttribute("data-role")).toBe("tab-panel");
-    expect(screen.queryByText("对话正文")).toBeNull();
+    expect(screen.queryByText("会话正文")).toBeNull();
   });
 });

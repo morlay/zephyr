@@ -80,7 +80,7 @@ _避免使用_：收尾、补结束
 ### 服务面
 
 **better-session 组（`@ApiGroup("better-session", "v1")`）**：
-本包唯一的 wire 面（REST，基路径 `/api/better-session/v1`），十六条操作按资源建模：会话（列表 / 删除 / 定位 / 修复 / 导出 / 就地截断）、导入导出（单条与批量）、维护作业（整理 / 压缩 / 轮询 / 取消）、库状态（库状态 / 体检 / 用量）。由本包的宿主半实现（`BetterSessionEndpointDefault`），对话管理页与编辑动作都经它（`BetterSessionApi`）；归档与取消归档仍委托工作区面。浏览器半不直读库表。
+本包唯一的 wire 面（REST，基路径 `/api/better-session/v1`），十六条操作按资源建模：会话（列表 / 删除 / 定位 / 修复 / 导出 / 就地截断）、导入导出（单条与批量）、维护作业（整理 / 压缩 / 轮询 / 取消）、库状态（库状态 / 体检 / 用量）。由本包的宿主半实现（`BetterSessionEndpointDefault`），会话管理页与编辑动作都经它（`BetterSessionApi`）；归档与取消归档仍委托工作区面。浏览器半不直读库表。
 _避免使用_：管理接口、后台任务、把运维与编辑拆成两个组
 
 **就地截断的端点（`POST /sessions/{sessionId}/rewind`）**：

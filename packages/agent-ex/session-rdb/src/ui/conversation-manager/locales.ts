@@ -1,4 +1,4 @@
-// 「对话管理」页面的文案字典。
+// 「会话管理」页面的文案字典。
 
 // 本包字典的 namespace。
 export const NS = "conversationManager";
@@ -11,8 +11,8 @@ export const PANEL_ORDER = 1;
 
 // 简体中文是 key 真源。
 export const zh = {
-  panel: "对话管理",
-  title: "对话管理",
+  panel: "会话管理",
+  title: "会话管理",
   search: "搜索会话",
   loading: "正在读取会话…",
   retry: "重试",
@@ -96,7 +96,7 @@ export const zh = {
   "page.label": "第 {page} / {total} 页",
   "page.nav": "会话分页",
   "page.announce": "第 {page} / {total} 页，共 {count} 条会话。",
-  import: "导入对话",
+  import: "导入会话",
   importing: "导入中…",
   imported: "已导入为新会话。",
   "import.reading": "正在读取所选文件…",
@@ -163,7 +163,7 @@ export const zh = {
   "time.years": "{n}年",
 } satisfies Record<string, string>;
 
-// 「对话管理」页面字典的 key 集合。
+// 「会话管理」页面字典的 key 集合。
 export type ConversationManagerKey = keyof typeof zh;
 
 // 本包字典绑定后的翻译座：`t` 的键集合就是字典的键集合。

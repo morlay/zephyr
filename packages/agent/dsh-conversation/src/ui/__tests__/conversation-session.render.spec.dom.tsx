@@ -43,7 +43,7 @@ function renderView(options: {
       selector: (tabs: readonly { id: string; label: string }[]) => S,
     ): S =>
       selector([
-        { id: "chat", label: "对话" },
+        { id: "chat", label: "会话" },
         { id: "trajectory", label: "轨迹" },
       ]),
     useSession: <S,>(

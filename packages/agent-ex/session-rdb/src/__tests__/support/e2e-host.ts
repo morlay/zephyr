@@ -338,9 +338,9 @@ const endpointRows: readonly RowEntry[] = [
   SessionAgentControlDefault,
   RemoteHandlersDefault,
   ...provideRemoteGroups(),
-  // REST 面的载体：本包的端点行在 `onInit` 里 `attach` 它（对话管理页与编辑动作走这条 wire）。
+  // REST 面的载体：本包的端点行在 `onInit` 里 `attach` 它（会话管理页与编辑动作走这条 wire）。
   ...provideApiGroups(),
-  // 对话管理页的动作面与就地截断都走 REST（`/api/better-session/v1`）：真 wire 落到真库。
+  // 会话管理页的动作面与就地截断都走 REST（`/api/better-session/v1`）：真 wire 落到真库。
   BetterSessionEndpointDefault,
 ];
 

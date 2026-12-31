@@ -525,7 +525,7 @@ describe("会话模式面板", () => {
     store.loadActive = async (id) => {
       loads.push(id);
       return state(
-        id === "s2" ? { mode: { id: "chat", name: "对话模式", description: "" } } : undefined,
+        id === "s2" ? { mode: { id: "chat", name: "会话模式", description: "" } } : undefined,
       );
     };
     const { rerender } = render(<SessionModePanelBody sessionId="s1" store={store} panelId="p" />);
@@ -536,7 +536,7 @@ describe("会话模式面板", () => {
     rerender(<SessionModePanelBody sessionId="s2" store={store} panelId="p" />);
     // 拉了新会话的那一份，而且面板显示的是**它**的模式。
     await waitFor(() => {
-      expect(screen.getByText("对话模式")).toBeDefined();
+      expect(screen.getByText("会话模式")).toBeDefined();
     });
     expect(loads).toEqual(["s1", "s2"]);
   });

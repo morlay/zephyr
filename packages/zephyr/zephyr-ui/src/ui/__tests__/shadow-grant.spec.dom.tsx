@@ -26,7 +26,7 @@ abstract class MainConversationSlot extends SlotPosition {}
 @Seat(MainConversationSlot)
 class ConversationContentSeat extends SlotSeat<typeof MainConversationSlot> {
   override renderSeat(): ReactNode {
-    return <div data-role="conversation-content">对话</div>;
+    return <div data-role="conversation-content">会话</div>;
   }
 }
 

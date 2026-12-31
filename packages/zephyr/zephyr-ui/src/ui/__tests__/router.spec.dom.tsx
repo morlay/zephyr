@@ -31,7 +31,7 @@ import { MainSlot, SidebarSlot } from "../slots/dsh-client-ui-layout.slots.ts";
 import { memoryHistoryOf, provideMemoryRouter } from "./support/router-history.ts";
 import { ConfigFormsStub, RemoteStub } from "./support/stubs.ts";
 
-/** 对话管理页：`conversations` 键 → `/conversations`。 */
+/** 会话管理页：`conversations` 键 → `/conversations`。 */
 @Seat(MainSlot, { entry: { entry: "conversations" } })
 @PageRoute("/conversations")
 class ConversationsSeat extends SlotSeat<typeof MainSlot> {
@@ -52,7 +52,7 @@ class ConversationDetailSeat extends SlotSeat<typeof MainSlot> {
   }
 }
 
-/** 新建对话页（`/conversations/new`）：静态段优先于参数段。 */
+/** 新建会话页（`/conversations/new`）：静态段优先于参数段。 */
 @Seat(MainSlot, { entry: { entry: "conversation.new" } })
 @PageRoute("/conversations/new")
 class NewConversationSeat extends SlotSeat<typeof MainSlot> {

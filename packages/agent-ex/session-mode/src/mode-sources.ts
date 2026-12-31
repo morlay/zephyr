@@ -38,7 +38,7 @@ const CODING_PERSONA = {
   ].join("\n"),
 };
 
-// 对话模式：一个助手，保留语言与思考纪律，没有 suffix。
+// 会话模式：一个助手，保留语言与思考纪律，没有 suffix。
 const CHAT_PERSONA = {
   prefix:
     "你是一个助手。全程用中文（专有名词除外），包括但不限于思考，回答，工具描述；思考不要陷入重复循环，一旦循环立即退出。",
@@ -66,8 +66,8 @@ export const MODE_SOURCES: readonly ModeSource[] = [
   },
   {
     id: "chat",
-    name: "对话模式",
-    description: "只做对话：提问与联网（搜索、抓取）三件工具，不注入工作区指令与技能目录。",
+    name: "会话模式",
+    description: "只做会话：提问与联网（搜索、抓取）三件工具，不注入工作区指令与技能目录。",
     persona: CHAT_PERSONA,
     role: ["main"],
     allowTools: ["ask_user_question", "web_search", "web_fetch"],

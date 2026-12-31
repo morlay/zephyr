@@ -1,7 +1,7 @@
 // 消息动作的展示面：一个动作（编辑或重试）画成按钮 + 确认框；失败与提示走顶部横幅（`Toast`），不占消息行。
 //
 // 动作与 wire 归 `SessionEditorFace`（`SessionEditorStore`），在途 / 失败 / 提示的状态转移走共享的
-// `useActionFeedback`（与对话管理页同一条路），组件里不再各存一份。
+// `useActionFeedback`（与会话管理页同一条路），组件里不再各存一份。
 import { Button, IconButton, Modal, Row, Toast, Tooltip } from "@morlay/zephyr-ui";
 import { Pencil, RefreshCw, TriangleAlert } from "lucide-react";
 import { useCallback, useState } from "react";

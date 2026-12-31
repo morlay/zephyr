@@ -169,7 +169,7 @@ interface ChatSessionListLike {
   readonly byId: Readonly<Record<string, { readonly blank?: boolean } | undefined>>;
 }
 
-/** 会话 tab 里那一段对话的工厂渲染面（渲染器给条目的 `renderFactorySlot`）。 */
+/** 会话 tab 里那一段会话的工厂渲染面（渲染器给条目的 `renderFactorySlot`）。 */
 type RenderFactorySlotOf = (
   key: string,
   owner: object,
@@ -187,7 +187,7 @@ interface SessionChatPanelProps {
 }
 
 /**
- * 嵌入的对话固定用 `chat` 视图区（照上游 `FixedChatConversationView`）：右栏会话 tab 不切轨迹视图。
+ * 嵌入的会话固定用 `chat` 视图区（照上游 `FixedChatConversationView`）：右栏会话 tab 不切轨迹视图。
  * @param props - 工厂 slot 的渲染面（`renderSlot` 由渲染器给）。
  * @returns 固定 `chat` 的 `conversation.session` 那一格。
  */
@@ -198,10 +198,10 @@ export function FixedChatConversationView(props: {
 }
 
 /**
- * 会话 tab 里那一段对话（照上游 `ConversationSlotPanel`）：按该会话的相位算 `phase` / `hero`，
+ * 会话 tab 里那一段会话（照上游 `ConversationSlotPanel`）：按该会话的相位算 `phase` / `hero`，
  * 调 `conversation.content` 工厂（`embedded` 形态，`views` 固定成 `chat`）。
  * @param props - 渲染器给的平铺 props（会话 / 内容 / 目录三个标准 seat、工厂渲染面与注入面）。
- * @returns 对话内容。
+ * @returns 会话内容。
  */
 export function SessionChatPanel(props: SessionChatPanelProps): ReactNode {
   const session = props.useSession((value) => value);
@@ -281,7 +281,7 @@ export function SessionTabBody(props: SessionTabBodyProps): ReactNode {
   );
 }
 
-/** tab body 里那一段对话的子位置键（本仓自造，session 作用域：在 `SessionProvider` 内拿该会话的标准 seats）。 */
+/** tab body 里那一段会话的子位置键（本仓自造，session 作用域：在 `SessionProvider` 内拿该会话的标准 seats）。 */
 export const SESSION_CHAT_POSITION = "sidebar.session.chat";
 
 /** 右栏会话 tab 的 body 座位（`sidebar.right.pane.tab`，key = `session`）。 */

@@ -75,7 +75,7 @@ class DeclareSettingsSection implements OnInit {
   }
 }
 
-/** 对话管理页：`conversations` 键 → `/conversations`。 */
+/** 会话管理页：`conversations` 键 → `/conversations`。 */
 @Seat(MainSlot, { entry: { entry: "conversations" } })
 @PageRoute("/conversations")
 class ConversationsSeat extends SlotSeat<typeof MainSlot> {
@@ -96,7 +96,7 @@ class ConversationDetailSeat extends SlotSeat<typeof MainSlot> {
   }
 }
 
-/** 新建对话页（`/conversations/new`）。 */
+/** 新建会话页（`/conversations/new`）。 */
 @Seat(MainSlot, { entry: { entry: "conversation.new" } })
 @PageRoute("/conversations/new")
 class NewConversationSeat extends SlotSeat<typeof MainSlot> {

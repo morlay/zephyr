@@ -1,4 +1,4 @@
-// 「对话管理」页的样式补充：布局原语（`Row` / `Stack` / `Text`）与 zephyr-ui 组件表达不了的那几处——
+// 「会话管理」页的样式补充：布局原语（`Row` / `Stack` / `Text`）与 zephyr-ui 组件表达不了的那几处——
 // 视图 tab 行下沿的分隔线、页面正文列与列表滚动区的 flex/overflow、搜索框吃掉剩余宽度、行间分隔线与
 // 空正文不占位、迁移 banner。颜色 / 间距 / 圆角一律 our vars。
 import { globalStyle, style } from "@vanilla-extract/css";

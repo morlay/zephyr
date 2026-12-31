@@ -65,6 +65,9 @@ _避免使用_：路由条目、route
 **data-role**：
 每个内容组件带的一个稳定属性（`button` / `icon-button` / `multiline-field` …）：它是「这是个什么控件」的身份，供样式、测试与自动化定位。
 
+**页面布局词汇**（layout vocabulary）：
+说页面布局用的两层名字：**区段**（`page` / `page-heading` / `page-title` / `page-actions` / `tabs` / `filters` / `bulk-bar` / `list-scroll` / `list-group` / `list-row` / `pagination` / `page-status` …，`data-role` 是 DOM 锚点）与**属性词**（宽档 `column|full`、滚动归属 `content|none`、密度 `sm|md`、间距 `space.N`、对齐、主次、可见性）；指令模板 `<区段> <属性>: <期望>`。全表见 [页面布局词汇](./standards/LAYOUT_VOCABULARY.md)。
+
 **`__examples__`**：
 组件旁的示例目录（`src/components/components/__examples__/` 与 `src/components/layouts/__examples__/`）：非生产（与 `__tests__` 同档，不发布），每件组件一个文件（文件名即组件名）导出 `example: () => ReactNode`，由预览 app 的 `import.meta.glob` 聚合陈列。见[组件陈列与主题预览](./designs/20261230-组件陈列与主题预览.md)。
 

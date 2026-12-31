@@ -1,4 +1,4 @@
-// 对话管理页的两层视图（会话 / 统计）与地址：**地址是 tab 的真源**。
+// 会话管理页的两层视图（会话 / 统计）与地址：**地址是 tab 的真源**。
 //
 // 两条地址（都挂 `main` 的 `conversations` 格）：
 // - `/conversations`（`SESSIONS_PATH`）：会话列表——写在页面座位 `ConversationsPage` 的 `@PageRoute` 上；

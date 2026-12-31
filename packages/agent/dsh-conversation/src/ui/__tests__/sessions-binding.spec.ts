@@ -412,7 +412,7 @@ describe("sessions 行的目录与 binding", () => {
       const snapshot: unknown = Reflect.apply(getSnapshot, eventSource ?? {}, []);
       const entries = arrayFieldOf(snapshot, "entries") ?? [];
       // 窗口里的 `entries` 就是 `SessionEventLikeEntry`（`{ type: 'event', event }`）：
-      // 判据是"宿主推的那条事件到了窗口"——投影与对话内容都从这里派生。
+      // 判据是"宿主推的那条事件到了窗口"——投影与会话内容都从这里派生。
       expect(
         entries.map((entry) => stringFieldOf(entry, "type")),
         "事件帧必须是 `event` 包装",

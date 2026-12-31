@@ -10,7 +10,7 @@ describe("独立页面容器", () => {
   test("单列页：标题与动作在固定页头里，说明与正文在滚动的内容列里", () => {
     const { container } = render(
       <PageLayout
-        title="对话管理"
+        title="会话管理"
         description="管理归档会话"
         actions={<button type="button">导入</button>}
       >
@@ -24,7 +24,7 @@ describe("独立页面容器", () => {
 
     const heading = root.querySelector('[data-role="page-heading"]');
     expect(heading?.hasAttribute("data-window-drag")).toBe(true);
-    expect(heading?.querySelector('[data-role="page-title"]')?.textContent).toBe("对话管理");
+    expect(heading?.querySelector('[data-role="page-title"]')?.textContent).toBe("会话管理");
     expect(heading?.querySelector('[data-role="page-actions"]')?.textContent).toBe("导入");
 
     const scroll = root.querySelector('[data-role="page-scroll"]');
@@ -54,7 +54,7 @@ describe("独立页面容器", () => {
     plain.unmount();
 
     const { container } = render(
-      <PageLayout title="对话管理" width="full" scroll="none">
+      <PageLayout title="会话管理" width="full" scroll="none">
         <div data-testid="body">正文</div>
       </PageLayout>,
     );
@@ -100,9 +100,9 @@ describe("独立页面容器", () => {
   });
 
   test("状态态：整屏居中、不画页头与标题（读取中 / 读失败没有正文可看）", () => {
-    const { container } = render(<PageLayout aria-label="对话管理" status={<p>读取中</p>} />);
+    const { container } = render(<PageLayout aria-label="会话管理" status={<p>读取中</p>} />);
     const root = container.querySelector('[data-role="page"]');
-    expect(root?.getAttribute("aria-label")).toBe("对话管理");
+    expect(root?.getAttribute("aria-label")).toBe("会话管理");
     expect(root?.querySelector('[data-role="page-status"]')?.textContent).toBe("读取中");
     expect(root?.querySelector('[data-role="page-heading"]')).toBeNull();
     expect(root?.querySelector("h1")).toBeNull();

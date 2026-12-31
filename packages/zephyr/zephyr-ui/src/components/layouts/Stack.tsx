@@ -37,7 +37,7 @@ export interface StackProps extends HTMLAttributes<HTMLDivElement> {
   boxed?: boolean;
   // 不被压缩（页头、动作排这类固定项）。
   fixed?: boolean;
-  // 窄列宽度（对话消息那一列）。
+  // 窄列宽度（会话消息那一列）。
   narrow?: boolean;
   // 占满：页面根（宽高撑满、自己不滚）。
   fill?: boolean;

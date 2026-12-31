@@ -20,7 +20,7 @@ const ROSTER = {
   default: "coding",
   modes: [
     { id: "coding", name: "编码模式", description: "完整的编码 Agent。" },
-    { id: "chat", name: "对话模式", description: "只做对话。" },
+    { id: "chat", name: "会话模式", description: "只做会话。" },
   ],
 };
 /** 座位收到的平铺 props 里本用例只给 owner 那两格；其余席位由渲染器给。 */
@@ -111,9 +111,9 @@ describe("composer 的模式 chip", () => {
     // 打开清单、选另一个模式：这一步失败。
     fireEvent.click(screen.getByRole("button"));
     await waitFor(() => {
-      expect(screen.getByText("对话模式")).toBeDefined();
+      expect(screen.getByText("会话模式")).toBeDefined();
     });
-    fireEvent.click(screen.getByText("对话模式"));
+    fireEvent.click(screen.getByText("会话模式"));
     // 错误不能只挂在 tooltip 上：DOM 里得有一条看得见的错误条。
     await waitFor(() => {
       expect(document.querySelector('[data-role="seat-error"]')).not.toBeNull();

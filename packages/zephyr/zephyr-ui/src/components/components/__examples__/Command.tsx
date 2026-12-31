@@ -6,9 +6,9 @@ import { GalleryCell, GalleryDemo } from "./shared.tsx";
 import { blockStyle } from "./shared.css.ts";
 
 const COMMANDS: readonly CommandEntry[] = [
-  { value: "new-chat", label: "新建对话", shortcut: "mod+n" },
-  { value: "archive", label: "归档对话" },
-  { value: "delete", label: "删除对话", disabled: true },
+  { value: "new-chat", label: "新建会话", shortcut: "mod+n" },
+  { value: "archive", label: "归档会话" },
+  { value: "delete", label: "删除会话", disabled: true },
 ];
 
 function CommandDemo(): ReactNode {

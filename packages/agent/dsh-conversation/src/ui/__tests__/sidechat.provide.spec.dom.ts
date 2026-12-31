@@ -348,8 +348,8 @@ describe("旁支会话（/side）的浏览器半", { timeout: 60_000 }, () => {
     }
   });
 
-  // 「引用到主对话」的接缝在 `insertIntoMain`：不是 `setDraft`，是父会话绑定上的 `insertQuote`。
-  test("「引用到主对话」：走 `conversation.input.for(binding.ctx).insertQuote`（父会话的输入区草稿）", async () => {
+  // 「引用到主会话」的接缝在 `insertIntoMain`：不是 `setDraft`，是父会话绑定上的 `insertQuote`。
+  test("「引用到主会话」：走 `conversation.input.for(binding.ctx).insertQuote`（父会话的输入区草稿）", async () => {
     const { app, quotes } = await mount();
     try {
       const ok = app.get(SidechatControl).insertIntoMain(CHILD_ID, "  这条回复  ");

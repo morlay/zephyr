@@ -74,7 +74,7 @@ const INBOX_ROWS: readonly InboxRow[] = [
   },
   {
     id: "legacy",
-    title: "旧版对话页下线",
+    title: "旧版会话页下线",
     summary: "来自 会话组",
     meta: "上个月",
     unread: false,

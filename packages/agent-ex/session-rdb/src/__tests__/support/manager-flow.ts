@@ -1,4 +1,4 @@
-// 对话管理页的 L3 装配：宿主半（`startHost`：真 wire + 真库 + mock 模型目录）+
+// 会话管理页的 L3 装配：宿主半（`startHost`：真 wire + 真库 + mock 模型目录）+
 // 浏览器半（真端点客户端 + 真 controller）。页面由用例直接渲染，`face` 从这里拿。
 //
 // 替身只剩一件：上游 composer 的刷新面。**归档不在这里造假**：`archiveSession` 走 storage 接管
@@ -21,7 +21,7 @@ import { ClientConnection } from "@morlay/zephyr-app/contract";
 import { BetterSessionApi } from "../../ui/better-session.api.ts";
 import { clientConnectionStub, localApiFetchOf } from "./api.ts";
 
-/** 对话管理页的一份全链路装配。 */
+/** 会话管理页的一份全链路装配。 */
 export interface ManagerFlow {
   readonly host: Host;
   readonly face: ConversationManagerFace;
@@ -105,7 +105,7 @@ const sessionControllerStub = {
 };
 
 /**
- * 起一份对话管理页的全链路装配。
+ * 起一份会话管理页的全链路装配。
  *
  * @returns 宿主面、页面动作面与卸载函数。
  */

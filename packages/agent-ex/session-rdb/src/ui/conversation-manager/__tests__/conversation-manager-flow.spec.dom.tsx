@@ -32,7 +32,7 @@ async function start(): Promise<ManagerFlow> {
 
 const renderPage = renderManagerPage;
 
-describe("L3 对话管理页：多选批量删除", () => {
+describe("L3 会话管理页：多选批量删除", () => {
   test("勾选两行后一次删除，两条都从库里消失、列表重拉为空", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "bulk-a", "甲会话");
@@ -61,7 +61,7 @@ describe("L3 对话管理页：多选批量删除", () => {
   });
 });
 
-describe("L3 对话管理页：批量删除的逐条结算", () => {
+describe("L3 会话管理页：批量删除的逐条结算", () => {
   test("一条已归档一条未归档：删掉能删的，提示里带出未删那条的会话与原因", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "mix-archived", "能删的会话");
@@ -90,7 +90,7 @@ describe("L3 对话管理页：批量删除的逐条结算", () => {
   });
 });
 
-describe("L3 对话管理页：归档过滤下拉", () => {
+describe("L3 会话管理页：归档过滤下拉", () => {
   test("选「仅已归档」只剩归档行，选回「全部」恢复", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "archived-one", "归档过的会话");
@@ -113,7 +113,7 @@ describe("L3 对话管理页：归档过滤下拉", () => {
   });
 });
 
-describe("L3 对话管理页：搜索两段式", () => {
+describe("L3 会话管理页：搜索两段式", () => {
   test("前缀搜不到时自动退全文，页面标出走的是全文", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "deep-water", "深水区报告");
@@ -131,7 +131,7 @@ describe("L3 对话管理页：搜索两段式", () => {
   });
 });
 
-describe("L3 对话管理页：按筛选结果批量导出", () => {
+describe("L3 会话管理页：按筛选结果批量导出", () => {
   test("搜索命中的会话逐个下载 zip（真库里的会话、文件名按会话）", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "export-deep", "深水区报告");

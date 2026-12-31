@@ -32,7 +32,7 @@ function toastText(): string {
   return document.body.querySelector('[data-role="toast"]')?.textContent ?? "";
 }
 
-describe("L3 对话管理页：归档", () => {
+describe("L3 会话管理页：归档", () => {
   test("行上点归档 → 标记进库、归档过滤下拉立刻生效", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "archive-one", "要归档的会话");
@@ -66,7 +66,7 @@ describe("L3 对话管理页：归档", () => {
     expect(await flow.archivedSessionIds()).toEqual(["archive-one"]);
   });
 });
-describe("L3 对话管理页：批量归档", () => {
+describe("L3 会话管理页：批量归档", () => {
   test("多选两行批量归档：逐条结算，失败那条的会话与原因进聚合提示", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "bulk-archive-a", "甲会话");

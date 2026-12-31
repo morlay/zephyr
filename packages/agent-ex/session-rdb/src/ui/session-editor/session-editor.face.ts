@@ -33,7 +33,7 @@ export interface SessionEditorFace {
    * @returns 是否已生效。
    */
   recall: (anchor: MessageAnchor) => Promise<boolean>;
-  /** 从某条消息分叉：复制它之前的对话成新会话，原会话不动。 */
+  /** 从某条消息分叉：复制它之前的会话内容成新会话，原会话不动。 */
   fork: (atSeq: number) => Promise<boolean>;
   /**
    * 最近一次动作失败的可读文案（成功时 `undefined`）。

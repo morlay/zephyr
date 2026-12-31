@@ -77,7 +77,7 @@ const VIEW_SLOT_KEY = "conversation.view";
 abstract class ConversationViewProbeSlot extends SlotPosition {}
 
 /** 视图条目之一（先登记的 `chat`）。 */
-@Seat(ConversationViewProbeSlot, { entry: { id: "chat", label: "对话", order: 0 } })
+@Seat(ConversationViewProbeSlot, { entry: { id: "chat", label: "会话", order: 0 } })
 class ChatViewSeat extends SlotSeat<typeof ConversationViewProbeSlot> {
   override renderSeat(_props: SlotSeatProps<typeof ConversationViewProbeSlot>): ReactNode {
     return null;
@@ -100,7 +100,7 @@ class ModelsSectionSeat extends SlotSeat<typeof SettingsSectionSlot> {
   }
 }
 
-/** 对话管理页：`conversations` 键 → `/conversations`。 */
+/** 会话管理页：`conversations` 键 → `/conversations`。 */
 @Seat(MainSlot, { entry: { entry: "conversations" } })
 @PageRoute("/conversations")
 class ConversationsSeat extends SlotSeat<typeof MainSlot> {

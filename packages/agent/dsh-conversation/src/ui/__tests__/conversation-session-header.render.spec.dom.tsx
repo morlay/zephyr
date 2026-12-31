@@ -9,12 +9,18 @@ import { describe, expect, test } from "@morlay/dsh-conversation/testing";
 import type { ReactNode } from "react";
 import css from "@deepseek-ai/dsh-client-ui-conversation/src/client/skeleton/ConversationRoot.module.css";
 import { SessionHeaderArea } from "../conversation/conversation-session-header.seat.tsx";
+import { type ViewTabKey, VIEW_TAB_LOCALES } from "../conversation/view-tab.locales.ts";
 
-/** 视图 tab 的两条（`chat` / `trajectory`）。 */
+/** 视图 tab 的两条（`chat` / `trajectory`）：`chat` 的条目 label 照上游（「对话」），本仓字典把它覆盖成「会话」。 */
 const TABS = [
   { id: "chat", label: "对话" },
   { id: "trajectory", label: "轨迹" },
 ] as const;
+
+/** 本仓视图 tab 字典的翻译座替身（真字典的 zh）。 */
+function tabTranslate(key: ViewTabKey): string {
+  return VIEW_TAB_LOCALES.zh[key];
+}
 
 /** 一次渲染的句柄：容器、`goView` 的调用记录与 `renderSlot` 收到的键。 */
 interface Rendered {
@@ -54,6 +60,7 @@ function renderHeader(
     goView: (viewId: string, sessionId: string | undefined): void => {
       calls.push({ viewId, sessionId });
     },
+    t: tabTranslate,
   };
   const view = render(<SessionHeaderArea {...props} />);
   return {
@@ -125,8 +132,8 @@ describe("会话头部（按上游原版布局与类名）", () => {
     ).toEqual(["tab", "tab"]);
     expect(
       tabs.map((tab) => tab.textContent),
-      "tab 文案按视图清单的顺序",
-    ).toEqual(["对话", "轨迹"]);
+      "tab 文案按视图清单的顺序；`chat` 取本仓字典（「会话」），`trajectory` 回退条目 label",
+    ).toEqual(["会话", "轨迹"]);
     expect(
       tabs.map((tab) => tab.getAttribute("aria-selected")),
       "默认视图是 chat：`aria-selected` 唯一",
@@ -143,7 +150,7 @@ describe("会话头部（按上游原版布局与类名）", () => {
   test("`aria-selected` 跟同步后的 `store.view`（与视图区的 `only` 同一份）", () => {
     const onTrajectory = renderHeader({ storeView: "trajectory" });
     const tabs = [...onTrajectory.container.querySelectorAll('[role="tab"]')];
-    expect(tabs[0]?.getAttribute("aria-selected"), "store.view 是 trajectory：对话未选中").toBe(
+    expect(tabs[0]?.getAttribute("aria-selected"), "store.view 是 trajectory：会话未选中").toBe(
       "false",
     );
     expect(tabs[1]?.getAttribute("aria-selected"), "store.view 是 trajectory：轨迹选中").toBe(

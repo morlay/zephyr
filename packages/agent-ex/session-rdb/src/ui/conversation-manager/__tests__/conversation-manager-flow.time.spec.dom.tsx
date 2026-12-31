@@ -26,7 +26,7 @@ async function start(): Promise<ManagerFlow> {
   return flow;
 }
 
-describe("L3 对话管理页：时间筛选", () => {
+describe("L3 会话管理页：时间筛选", () => {
   test("近 7 天从本地零点算起：只有滚动窗口才会包含的那一行被排除", async () => {
     const flow = await start();
     // 近 7 天的下界：今天零点往前 6 天（本地时区）。

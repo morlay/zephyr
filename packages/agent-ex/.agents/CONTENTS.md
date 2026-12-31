@@ -14,7 +14,7 @@
   - [工具说明按上游分组与模型输出的语言提醒](../session-mode/.agents/designs/20261217-工具说明分组与语言提醒.md)
   - [宿主边界与 REST 端点形状](../session-rdb/.agents/designs/20261123-宿主边界与REST端点形状.md)
     - [better-session 的 RESTful API（`@morlay/session-rdb`）](../session-rdb/.agents/designs/20261217-better-session的RESTful-api.md)
-  - [对话管理页（侧栏面板）](../session-rdb/.agents/designs/20261123-对话管理页.md)
+  - [会话管理页（侧栏面板）](../session-rdb/.agents/designs/20261123-对话管理页.md)
   - [会话日志、派生与继承](../session-rdb/.agents/designs/20261209-会话日志、派生与继承.md)
     - [编辑动作的切点与重放](../session-rdb/.agents/designs/20261210-编辑动作的切点与重放.md)
     - [连带修剪与孤儿回收](../session-rdb/.agents/designs/20261214-连带修剪与孤儿回收.md)

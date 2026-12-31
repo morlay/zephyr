@@ -1,4 +1,4 @@
-// 对话管理页的座位与 nav 图标：管理页只占 `/conversations` 一条地址（会话地址归会话壳）；
+// 会话管理页的座位与 nav 图标：管理页只占 `/conversations` 一条地址（会话地址归会话壳）；
 // 页面本体走 `seatLoader()` 按需加载，地址的声明在座位这一份真源上（`@PageRoute`）。
 //
 // 字典由 `ConversationManagerLocales` 注册（同一 namespace 二次注册会抛），这里只读它绑定的翻译座。

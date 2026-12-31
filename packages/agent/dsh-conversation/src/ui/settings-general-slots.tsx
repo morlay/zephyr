@@ -104,7 +104,7 @@ export class SettingsGeneralSlots extends fromCordis(UiSettingsGeneralPlugin, {
 /** 侧栏面板清单里的设置项 id：与 `main` 的 `settings` 条目同一个 id（点它 `layout.selectPanel` 切到那一格）。 */
 const SETTINGS_PANEL_ID = "settings";
 
-/** 设置项在侧栏面板清单里的位次（「对话管理」是 1，设置排在它后面）。 */
+/** 设置项在侧栏面板清单里的位次（「会话管理」是 1，设置排在它后面）。 */
 const SETTINGS_PANEL_ORDER = 2;
 
 /**

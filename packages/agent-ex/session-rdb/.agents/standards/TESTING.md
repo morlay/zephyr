@@ -44,7 +44,7 @@ find packages/agent-ex/session-rdb/src -name '*.spec.*' | sort
 - `storage/`：接管与投影检查点——`storage/__tests__/{storage-takeover,projection-cache,domain-storage-shape,workspace-registry}.spec.ts`。
 - 根 `__tests__/` 另有契约声明守卫：`__tests__/api-contract.spec.ts`（`@ApiGroup` / 十六条路由表 / operationId 唯一 / 旧 `@RemoteGroup` 零残留）。
 - `endpoint/`：REST 面的行为与契约（真实 HTTP）、纯函数（切点、配平、重放内容）——`endpoint/__tests__/{endpoint,session-edit,cancellation,better-session,cut,balance,replay-content}.spec.ts`。
-- `ui/`：消息动作与分叉、对话管理页（含 L3 全链路）——`ui/session-editor/__tests__/session-editor.store.spec.dom.ts`、`ui/conversation-manager/__tests__/conversation-manager-flow{,.archive,.import,.time}.spec.dom.tsx`。
+- `ui/`：消息动作与分叉、会话管理页（含 L3 全链路）——`ui/session-editor/__tests__/session-editor.store.spec.dom.ts`、`ui/conversation-manager/__tests__/conversation-manager-flow{,.archive,.import,.time}.spec.dom.tsx`。
 
 ## 纪律
 

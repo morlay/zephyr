@@ -1,7 +1,7 @@
 # @morlay/session-rdb
 
 会话的 RDB 落盘：官方 jsonl 那份的第二个实现，同一套数据面上提供就地编辑（编辑 / 撤回 / 重试）、
-分叉与对话管理。宿主半在 `./server`，浏览器半在 `./ui`。
+分叉与会话管理。宿主半在 `./server`，浏览器半在 `./ui`。
 
 ## 安装
 
@@ -24,7 +24,7 @@ await bootstrapApplication({
 });
 ```
 
-浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与对话管理页，wire 面是 REST（`/api/better-session/v1`，契约在 `./endpoint` 的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用；日志配平的注入面另装 `SessionBalance`（`./server`）。
+浏览器半：`provideBetterSessionUi()`（`./ui`）装消息动作（编辑 / 重试）与会话管理页，wire 面是 REST（`/api/better-session/v1`，契约在 `./endpoint` 的 `BetterSessionEndpoint`），经 `BetterSessionApi`（`apiClient(BetterSessionEndpoint, …)`）调用；日志配平的注入面另装 `SessionBalance`（`./server`）。
 
 ## 配置
 

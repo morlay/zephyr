@@ -1,4 +1,4 @@
-// 图标按钮：坐进对话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，框架层不依赖业务包 —— 数值搬进本表）。
+// 图标按钮：坐进会话动作行的那一个（几何与色阶照上游 ui-chat 的 `.action`，框架层不依赖业务包 —— 数值搬进本表）。
 // 28×28 跟内容字号缩放、6px 内距（我们的 4px 刻度取整成 `space.2`；宽高与图标尺寸都固定，内距只影响居中）、
 // 15px 图标，hover 时底色与文字色一起跳一档。它只服务这一行，所以没有形状 / 尺寸档位。
 // variants 吃 ui-sdk `button` 的 state（`disabled` / `pending`）：ui-sdk 在 `focusableWhenDisabled` 与 pending 下

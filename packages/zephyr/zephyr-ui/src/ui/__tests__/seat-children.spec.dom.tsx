@@ -27,11 +27,11 @@ import { RootSlot } from "../slots/dsh-client-ui-renderer.slots.ts";
 @Slot({ key: "main.conversation", kind: "single", scope: "root" })
 abstract class MainConversationSlot extends SlotPosition {}
 
-/** 对话正文：`main.conversation` 的单格内容。 */
+/** 会话正文：`main.conversation` 的单格内容。 */
 @Seat(MainConversationSlot)
 class ConversationContentSeat extends SlotSeat<typeof MainConversationSlot> {
   override renderSeat(): ReactNode {
-    return <div data-role="conversation-content">对话</div>;
+    return <div data-role="conversation-content">会话</div>;
   }
 }
 
