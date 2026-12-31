@@ -2,7 +2,7 @@
 //
 // 非 Linux 或嵌套沙箱禁用 user namespace 时自动跳过，不破坏 macOS / 容器构建。
 import { execFile } from "node:child_process";
-import { access, constants, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, constants, mkdir, mkdtemp, readlink, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -11,6 +11,7 @@ import { onTestFinished } from "vitest";
 import {
   compileRules,
   extendConfinedArgv,
+  keepCallerPidNamespace,
   ruleSourceOf,
   type SkippedDialectEntry,
 } from "@morlay/configurable-sandbox";
@@ -60,13 +61,14 @@ async function runInBwrap(
   workspace: string,
   accessRules: string[],
   command: string[],
+  options: { hostPid?: boolean } = {},
 ): Promise<{
   status: number;
   stdout: string;
   stderr: string;
   skipped: SkippedDialectEntry[];
 }> {
-  const baseArgv = [
+  const rawBaseArgv = [
     "bwrap",
     "--ro-bind",
     "/",
@@ -85,6 +87,7 @@ async function runInBwrap(
     "--",
     ...command,
   ];
+  const baseArgv = options.hostPid === true ? keepCallerPidNamespace(rawBaseArgv) : rawBaseArgv;
   const skipped: SkippedDialectEntry[] = [];
   const extended = await extendConfinedArgv(
     baseArgv,
@@ -321,4 +324,20 @@ describe.runIf(CAN_RUN_BWRAP)("bwrap Linux 真内核行为", () => {
       });
     },
   );
+
+  test("hostPid：默认独立 PID namespace，开启后与调用方共享 PID namespace", async () => {
+    const workspace = await mkdtemp(join(tmpdir(), "sandbox-bwrap-ws-"));
+    onTestFinished(() => rm(workspace, { recursive: true, force: true }));
+    const callerNs = await readlink("/proc/self/ns/pid");
+
+    const isolated = await runInBwrap(workspace, [], ["readlink", "/proc/self/ns/pid"]);
+    expect(isolated.status).toBe(0);
+    expect(isolated.stdout).not.toBe(callerNs);
+
+    const shared = await runInBwrap(workspace, [], ["readlink", "/proc/self/ns/pid"], {
+      hostPid: true,
+    });
+    expect(shared.status).toBe(0);
+    expect(shared.stdout).toBe(callerNs);
+  });
 });

@@ -15,7 +15,7 @@
 7. `runtime-contexts.spec.ts`：运行时文本的接管时机。
 8. `file-system.spec.ts`：`ctx.fs` 侧的规则端到端。
 9. `assembly.spec.ts`：装配面（替换官方两行）与运行期跳过告警。
-10. `bwrap-linux.spec.ts`：Linux 真 `bwrap` 集成用例（挂载覆盖顺序、`/dev` 设备 `rw` / `r-` / `--` 与进程符号链接；非 Linux 或嵌套沙箱禁用 user namespace 时自动跳过）。
+10. `bwrap-linux.spec.ts`：Linux 真 `bwrap` 集成用例（挂载覆盖顺序、`/dev` 设备 `rw` / `r-` / `--`、进程符号链接与 `hostPid` PID namespace 共享；非 Linux 或嵌套沙箱禁用 user namespace 时自动跳过）。
 11. `support/`：测试替身——`fake-sandbox-file.ts`（`SandboxFile` 的假件，用例不碰真实 `$DSH_HOME`）、`policy.ts`（真 `SandboxPolicy`）、`recording-logger.ts`（`Logger` 的记录替身）。
 
 ## 未覆盖（有明确原因）

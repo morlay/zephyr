@@ -77,6 +77,29 @@ export function dialectOf(argv: readonly string[]): SandboxDialect | undefined {
   return undefined;
 }
 
+/**
+ * 去掉 bwrap runner 侧的 `--unshare-pid`，让受限子进程留在调用方（宿主）的 PID namespace 里。
+ *
+ * 只作用于 `--` 分隔符之前的 runner 参数，不动用户命令里的 `--unshare-pid`；
+ * 若 runner 用了 `--unshare-all` 或 `--pidns`，无法安全拆出 PID namespace，直接抛错。
+ * 非 bwrap 方言（Landlock / Seatbelt / Windows ACL）本身就在调用方 PID namespace 里，原样返回副本。
+ * @param argv - 官方 runner 产出的受限命令行。
+ * @returns 去掉 runner 侧 `--unshare-pid` 后的命令行副本。
+ */
+export function keepCallerPidNamespace(argv: readonly string[]): string[] {
+  if (dialectOf(argv) !== "bwrap") return [...argv];
+  const separator = separatorIndex(argv);
+  const runner = argv.slice(0, separator);
+  const pinned = runner.find((arg) => arg === "--unshare-all" || arg === "--pidns");
+  if (pinned !== undefined) {
+    throw new Error(
+      `sandbox: hostPid cannot be honored because the bwrap runner uses ${pinned}; ` +
+        "list the individual --unshare-* flags instead, without --unshare-pid or --pidns",
+    );
+  }
+  return [...runner.filter((arg) => arg !== "--unshare-pid"), ...argv.slice(separator)];
+}
+
 function sbplString(value: string): string {
   return `"${value.replaceAll("\\", String.raw`\\`).replaceAll('"', String.raw`\"`)}"`;
 }

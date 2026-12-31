@@ -9,6 +9,7 @@ import {
   degradedRuleWarnings,
   dialectOf,
   extendConfinedArgv,
+  keepCallerPidNamespace,
   type SkippedDialectEntry,
 } from "@morlay/configurable-sandbox";
 import { compileRules, ruleSourceOf } from "@morlay/configurable-sandbox";
@@ -411,5 +412,56 @@ describe("degradedRuleWarnings（装配期告警文案）", () => {
     const warnings = degradedRuleWarnings(ruleSourceOf(["rw /cache"], {}), "win32");
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain("cannot be granted");
+  });
+});
+
+describe("keepCallerPidNamespace", () => {
+  test("bwrap：只去掉 runner 侧的 --unshare-pid，不动命令参数", () => {
+    const argv = [
+      "bwrap",
+      "--ro-bind",
+      "/",
+      "/",
+      "--unshare-pid",
+      "--proc",
+      "/proc",
+      "--",
+      "bash",
+      "-c",
+      "echo --unshare-pid",
+    ];
+    expect(keepCallerPidNamespace(argv)).toEqual([
+      "bwrap",
+      "--ro-bind",
+      "/",
+      "/",
+      "--proc",
+      "/proc",
+      "--",
+      "bash",
+      "-c",
+      "echo --unshare-pid",
+    ]);
+  });
+
+  test("bwrap：遇 --unshare-all 或 --pidns 抛错（无法安全拆出调用方 PID namespace）", () => {
+    expect(() => keepCallerPidNamespace(["bwrap", "--unshare-all", "--", "true"])).toThrow(
+      /--unshare-all/,
+    );
+    expect(() => keepCallerPidNamespace(["bwrap", "--pidns", "3", "--", "true"])).toThrow(
+      /--pidns/,
+    );
+  });
+
+  test("bwrap 缺 -- 分隔符时抛错", () => {
+    expect(() => keepCallerPidNamespace(["bwrap", "--unshare-pid"])).toThrow(/no `--` separator/);
+  });
+
+  test("非 bwrap 方言原样返回副本", () => {
+    for (const argv of [SEATBELT_ARGV, LANDLOCK_ARGV, WINDOWS_ARGV]) {
+      const result = keepCallerPidNamespace(argv);
+      expect(result).toEqual(argv);
+      expect(result).not.toBe(argv);
+    }
   });
 });
