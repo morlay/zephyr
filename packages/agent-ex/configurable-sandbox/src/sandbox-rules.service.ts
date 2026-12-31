@@ -21,6 +21,7 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set([
   "probeTimeoutMs",
   "cwd",
   "diffBasisMaxBytes",
+  "hostPid",
 ]);
 
 // 每次新建：模块级常量会被多个实例（多个 app）共享，前一个用例的规则会漏到后一个。
@@ -44,6 +45,7 @@ function defaults(cwd: string): SandboxSettings {
     probeTimeoutMs: 5_000,
     cwd,
     diffBasisMaxBytes: 10 * 1024 * 1024,
+    hostPid: false,
   };
 }
 
@@ -86,6 +88,14 @@ function text(value: unknown, field: string, fallback: string): string {
   if (value === undefined) return fallback;
   if (typeof value !== "string" || value.length === 0) {
     throw new TypeError(`"${field}" must be a non-empty string`);
+  }
+  return value;
+}
+
+function booleanOf(value: unknown, field: string, fallback: boolean): boolean {
+  if (value === undefined) return fallback;
+  if (typeof value !== "boolean") {
+    throw new TypeError(`"${field}" must be a boolean`);
   }
   return value;
 }
@@ -164,6 +174,7 @@ export class SandboxRulesDefault extends SandboxRules implements OnInit {
           "diffBasisMaxBytes",
           base.diffBasisMaxBytes,
         ),
+        hostPid: booleanOf(document["hostPid"], "hostPid", base.hostPid),
       };
     } catch (error) {
       return this.degraded(`has a wrongly typed field (${String(error)})`);

@@ -1,7 +1,6 @@
 # @morlay/configurable-sandbox
 
-可配置沙箱：替换官方进程沙箱（`ctx.sandbox`）与文件围栏（`ctx.fs`），在官方语义之上叠加额外的可写根、
-只读根与拒绝项。规则来自 `<AppEnv.dataDir>/sandbox.toml`，启动时读一次。
+可配置沙箱：替换官方进程沙箱（`ctx.sandbox`）与文件围栏（`ctx.fs`），在官方语义之上叠加额外的可写根、只读根与拒绝项。规则来自 `<AppEnv.dataDir>/sandbox.toml`，启动时读一次。
 
 ## 安装
 
@@ -39,6 +38,7 @@ runnerCommand = [] # 可选；空数组 = 按平台自带链选
 - **`probeTimeoutMs`** _number_：探测超时；缺省 `5000`。
 - **`cwd`** _string_：工作目录；缺省 `AppEnv.defaultWorkingDirectory`（新会话的起始目录）。
 - **`diffBasisMaxBytes`** _number_：diff 基准上限；缺省 `10 MiB`。
+- **`hostPid`** _boolean_：`true` 时 bwrap 子进程去掉 `--unshare-pid`、留在调用方 PID namespace（`read-only` 与 `workspace-write` 均生效；同 UID 宿主进程可见且可发信号）；缺省 `false`。
 
 写坏一份 toml 不会让宿主起不来：整份按「没有规则」处理并 `warn` 一条点名（文件路径 + 坏在哪）。
 

@@ -194,6 +194,51 @@ describe("装配面", () => {
     expect(hit[0]).toContain("nodev");
   });
 
+  test("hostPid = true 在 workspace-write 与 read-only（含空 access）下均去掉 bwrap --unshare-pid", async () => {
+    const root = await workspaceRoot();
+    const toml = [
+      "hostPid = true",
+      'runnerCommand = ["bwrap", "--unshare-pid", "--proc", "/proc"]',
+      'runnerFailureSignatures = ["bwrap: "]',
+    ].join("\n");
+    const app = await boot([
+      ...policyOf(root),
+      { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
+      ...provide([SandboxDefault, FsSandbox])(without(SandboxDefault), without(FsSandbox)),
+      fakeSandboxFileOf(toml),
+      ...provideConfigurableSandbox(without(SandboxFileDefault)),
+    ]);
+
+    for (const mode of ["workspace-write", "read-only"] as const) {
+      const { argv } = await app
+        .get(Sandbox)
+        .confine(["echo", "--unshare-pid"], { mode, workspaceRoot: root });
+      const sep = argv.indexOf("--");
+      expect(argv.slice(0, sep)).not.toContain("--unshare-pid");
+      expect(argv.slice(sep + 1)).toEqual(["echo", "--unshare-pid"]);
+    }
+  });
+
+  test("hostPid 默认关闭：保留 bwrap 的 --unshare-pid", async () => {
+    const root = await workspaceRoot();
+    const toml = [
+      'runnerCommand = ["bwrap", "--unshare-pid", "--proc", "/proc"]',
+      'runnerFailureSignatures = ["bwrap: "]',
+    ].join("\n");
+    const app = await boot([
+      ...policyOf(root),
+      { provide: AppEnv, useValue: createTestingAppEnv({ root }) },
+      ...provide([SandboxDefault, FsSandbox])(without(SandboxDefault), without(FsSandbox)),
+      fakeSandboxFileOf(toml),
+      ...provideConfigurableSandbox(without(SandboxFileDefault)),
+    ]);
+
+    const { argv } = await app
+      .get(Sandbox)
+      .confine(["true"], { mode: "workspace-write", workspaceRoot: root });
+    expect(argv.slice(0, argv.indexOf("--"))).toContain("--unshare-pid");
+  });
+
   test("本包清单里每一行都能被 without 定位（装配面按需剔）", () => {
     for (const impl of [
       SandboxFileDefault,

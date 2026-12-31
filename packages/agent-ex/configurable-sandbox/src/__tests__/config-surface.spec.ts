@@ -5,7 +5,7 @@ import { describe, expect, test } from "@morlay/zephyr/testing";
 import { loadRules } from "./support/fake-sandbox-file.ts";
 
 describe("sandbox.toml", () => {
-  test("合法文件：六个字段都读到，规则源按前缀分桶", async () => {
+  test("合法文件：七个字段都读到，规则源按前缀分桶", async () => {
     const { rules, dispose } = await loadRules(
       [
         "access = [\"rw /cache\", 'r- /ro', '-- **/*.pem']",
@@ -14,6 +14,7 @@ describe("sandbox.toml", () => {
         "probeTimeoutMs = 1234",
         'cwd = "/work"',
         "diffBasisMaxBytes = 2048",
+        "hostPid = true",
       ].join("\n"),
     );
     try {
@@ -23,6 +24,7 @@ describe("sandbox.toml", () => {
         probeTimeoutMs: 1234,
         cwd: "/work",
         diffBasisMaxBytes: 2048,
+        hostPid: true,
       });
       expect(rules.source()).toEqual({
         allowWrite: ["/cache"],
@@ -43,6 +45,7 @@ describe("sandbox.toml", () => {
         runnerFailureSignatures: [],
         probeTimeoutMs: 5_000,
         diffBasisMaxBytes: 10 * 1024 * 1024,
+        hostPid: false,
       });
       expect(rules.source()).toEqual({ allowWrite: [], readOnly: [], deny: [] });
     } finally {
@@ -80,6 +83,14 @@ describe("sandbox.toml", () => {
       expect(rules.source()).toEqual({ allowWrite: [], readOnly: [], deny: [] });
     } finally {
       await dispose();
+    }
+
+    const badHostPid = await loadRules(['access = ["-- *.pem"]', 'hostPid = "true"'].join("\n"));
+    try {
+      expect(badHostPid.rules.source()).toEqual({ allowWrite: [], readOnly: [], deny: [] });
+      expect(badHostPid.rules.settings().hostPid).toBe(false);
+    } finally {
+      await badHostPid.dispose();
     }
   });
 

@@ -14,7 +14,11 @@ import { Sandbox } from "@morlay/dsh-sandbox/contract";
 import { Injectable, Logger, type Context } from "@morlay/zephyr";
 import { fromCordis } from "@morlay/zephyr/compat";
 import { SandboxRules, type SandboxSettings } from "@morlay/configurable-sandbox/contract";
-import { extendConfinedArgv, type SkippedDialectEntry } from "./dialects.ts";
+import {
+  extendConfinedArgv,
+  keepCallerPidNamespace,
+  type SkippedDialectEntry,
+} from "./dialects.ts";
 import { hasMethodOf, serviceNamedOf } from "./shape.ts";
 import {
   compileRules,
@@ -154,13 +158,20 @@ export class ConfigurableSandboxProvider extends LocalSandboxProvider {
     signal?: AbortSignal,
   ): Promise<ConfinedArgv> {
     const confined = await super.confine(argv, policy, signal);
+    // `hostPid = true` 在 `read-only` 与 `workspace-write` 下都生效（例如 `systemctl --user status`
+    // 这类只读查询同样需要宿主 PID namespace）。
+    const baseArgv = this.rules.settings().hostPid
+      ? keepCallerPidNamespace(confined.argv)
+      : confined.argv;
     const rules = this.rulesFor(policy.workspaceRoot);
     // `rw` 只在 `workspace-write` 下生效：显式选定的只读边界不因额外可写根放松。
     const effective = policy.mode === "workspace-write" ? rules : withoutAllowRoots(rules);
-    if (isEmptyRules(effective)) return confined;
+    if (isEmptyRules(effective)) {
+      return baseArgv === confined.argv ? confined : { ...confined, argv: baseArgv };
+    }
     return {
       ...confined,
-      argv: await extendConfinedArgv(confined.argv, effective, {
+      argv: await extendConfinedArgv(baseArgv, effective, {
         onSkip: (skipped) => this.warnSkipped(skipped),
       }),
     };

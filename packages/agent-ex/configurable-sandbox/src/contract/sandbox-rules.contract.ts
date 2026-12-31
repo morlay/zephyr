@@ -19,7 +19,7 @@ export interface RuleSource {
   readonly deny: readonly string[];
 }
 
-// `sandbox.toml` 的六个字段：启动时读一次，之后不再变（本部署没有配置页）。
+// `sandbox.toml` 的七个字段：启动时读一次，之后不再变（本部署没有配置页）。
 export interface SandboxSettings {
   // 规则条目：`rw <路径>` / `r- <路径>` / `-- <模式>`。
   readonly access: readonly string[];
@@ -33,6 +33,8 @@ export interface SandboxSettings {
   readonly cwd: string;
   // 覆盖写差异的单侧字节上限。
   readonly diffBasisMaxBytes: number;
+  // 为 `true` 时 bwrap 子进程去掉 `--unshare-pid`，留在调用方（宿主）的 PID namespace 里；缺省 `false`。
+  readonly hostPid: boolean;
 }
 
 @Injectable()
