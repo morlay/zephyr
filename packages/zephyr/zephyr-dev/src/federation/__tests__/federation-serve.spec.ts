@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { bootstrapApplication } from "@morlay/zephyr";
+import { bootstrapApplication, configure } from "@morlay/zephyr";
 import { describe, expect, test } from "@morlay/zephyr/testing";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -105,8 +105,9 @@ const request = requestOf({ method: "GET", url: "/", headers: {} });
 
 /** 直接往缓存里摆一份产物 + 清单（模拟 `bundlePackage` 的输出），验证路由的服务面。 */
 async function seedPackage(cache: string, key: string): Promise<void> {
-  // 命名空间：联邦产物一律落在 `<cacheDir>/client-modules` 下（见 `AppEnv.cacheDirOf`）。
-  const dir = join(cache, "client-modules", key);
+  // 命名空间 + 形态：联邦产物落在 `<cacheDir>/client-modules/<nodeEnv>` 下
+  // （见 `AppEnv.cacheDirOf` 与 `FederationDefault.cacheRoot`；这里的装配是缺省的 development）。
+  const dir = join(cache, "client-modules", "development", key);
   await mkdir(join(dir, "assets"), { recursive: true });
   await writeFile(join(dir, "client.js"), "export const ok = 1;\n", "utf8");
   await writeFile(join(dir, "assets", "logo-abc.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
@@ -128,19 +129,27 @@ const FIXTURES = new URL("./fixtures/", import.meta.url).pathname;
 
 /**
  * 每个用例一份装配 + 一份缓存（路由服务面与产物形态同源；用完随用例卸）。
+ * @param options - 形态（缺省 development）与共用缓存根（缺省每条用例一个新目录）。
  * @returns 装配面与它的缓存根。
  */
-async function federationOf(): Promise<{ federation: FederationDefault; cache: string }> {
-  const root = await mkdtemp(join(tmpdir(), "dsh-fed-"));
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
+async function federationOf(
+  options: { readonly root?: string; readonly nodeEnv?: "development" | "production" } = {},
+): Promise<{ federation: FederationDefault; cache: string }> {
+  const root = options.root ?? (await mkdtemp(join(tmpdir(), "dsh-fed-")));
+  if (options.root === undefined) onTestFinished(() => rm(root, { recursive: true, force: true }));
   // 装配根与起始目录都指仓库里的 fixtures；数据根与缓存是本用例的临时目录。
   const appEnv = createTestingAppEnv({
     root,
     profileDir: FIXTURES,
     workingDirectory: FIXTURES,
   });
+  // 形态走树里的那行配置（`FederationDefault` 的 `nodeEnv`），不是 serve 的入参。
+  const rows =
+    options.nodeEnv === undefined
+      ? [FederationDefault]
+      : configure(FederationDefault, { nodeEnv: options.nodeEnv }).apply([FederationDefault]);
   const app = await bootstrapApplication({
-    providers: [{ provide: AppEnv, useValue: appEnv }, FederationDefault],
+    providers: [{ provide: AppEnv, useValue: appEnv }, ...rows],
   });
   onTestFinished(() => app.dispose());
   return { federation: app.get(FederationDefault), cache: appEnv.cacheDir };
@@ -276,7 +285,7 @@ describe("FederationDefault.serve", () => {
     // 而那个包在 pnpm 严格布局下不在应用自己的 node_modules 里——本会话没构建过它时，
     // 包根表只能从上一轮产物清单（`.files.json` 的 `resolved`）里重放出来。
     const root = join(FIXTURES, "packages", "consumer", "node_modules", "runtime-langs-fixture");
-    const dir = join(fedCache, "client-modules", "fixture-consumer@1.0.0");
+    const dir = join(fedCache, "client-modules", "development", "fixture-consumer@1.0.0");
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, "index.js"), "export const ok = 1;\n", "utf8");
     await writeFile(
@@ -333,5 +342,58 @@ describe("FederationDefault.serve", () => {
     expect(status()).toBe(200);
     expect(body()).toContain("useSyncExternalStoreWithSelector");
     expect(body()).not.toContain("main entry point is not supported");
+  });
+
+  test("缓存按形态分目录：production 与 development 的产物共存、互不覆盖", async () => {
+    // 同一份缓存根上的两棵树（dev 形态 / build 与打包形态）：URL 一样，物理落盘各在自己的目录里。
+    // 共用一个目录时会互相踩：build 之后 dev 读到 production 那份产物，页面模块要 `jsxDEV` 而它按
+    // `process.env.NODE_ENV` 选的是 production 实现（`jsxDEV` 是 `undefined`）→ 整页白屏。
+    const root = await mkdtemp(join(tmpdir(), "dsh-fed-env-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const dev = await federationOf({ root, nodeEnv: "development" });
+    const prod = await federationOf({ root, nodeEnv: "production" });
+
+    const devFirst = stubResponse();
+    await dev.federation.serve(
+      "/_zephyr/@modules/fixture-row@2.0.0/client.js",
+      request,
+      devFirst.res,
+    );
+    expect(devFirst.status()).toBe(200);
+    const prodFirst = stubResponse();
+    await prod.federation.serve(
+      "/_zephyr/@modules/fixture-row@2.0.0/client.js",
+      request,
+      prodFirst.res,
+    );
+    expect(prodFirst.status()).toBe(200);
+
+    const revOf = async (nodeEnv: string): Promise<string> => {
+      const raw = await readFile(
+        join(dev.cache, "client-modules", nodeEnv, "fixture-row@2.0.0", ".files.json"),
+        "utf8",
+      );
+      const manifest: unknown = JSON.parse(raw);
+      const rev =
+        typeof manifest === "object" && manifest !== null
+          ? Reflect.get(manifest, "rev")
+          : undefined;
+      return typeof rev === "string" ? rev : "";
+    };
+    expect(await revOf("development"), "development 那份的指纹带 development").toContain(
+      ":development:",
+    );
+    expect(await revOf("production"), "production 那份的指纹带 production").toContain(
+      ":production:",
+    );
+
+    // production 那次构建没踩掉 development 的产物：dev 再取一次照样 200。
+    const devAgain = stubResponse();
+    await dev.federation.serve(
+      "/_zephyr/@modules/fixture-row@2.0.0/client.js",
+      request,
+      devAgain.res,
+    );
+    expect(devAgain.status()).toBe(200);
   });
 });

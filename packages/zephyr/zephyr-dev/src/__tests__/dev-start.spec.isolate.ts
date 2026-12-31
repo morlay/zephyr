@@ -167,6 +167,33 @@ describe("startDev", () => {
     },
     DEV_TIMEOUT,
   );
+
+  test(
+    "形态决定页面模块的 JSX 运行时：production 走 jsx-runtime、development 走 jsxDEV",
+    async () => {
+      // 两半在同一份页面骨架（`dev-app-jsx` 的 `probe.tsx` 里有一个 JSX 元素）上对照：替换成哪个
+      // 运行时只能由「形态」解释。
+      // **为什么必须与形态一致**：预打包的 `react/jsx-dev-runtime.js` 是按 `process.env.NODE_ENV`
+      // 选实现的——`nodeEnv=production` 时它选到 production 那份，`jsxDEV` 是 `undefined`；页面模块
+      // 若仍写 `jsxDEV`，浏览器一句 `_jsxDEV is not a function`，整页白屏。
+      const jsxFixture = new URL("./fixtures/dev-app-jsx/", import.meta.url).pathname;
+
+      const devFixture = await mountDev({ profileDir: jsxFixture, packaged: false });
+      const devSession = await startOf(devFixture);
+      onTestFinished(() => devSession.close());
+      const devCode = await jsxProbeCodeOf(devSession);
+      expect(devCode, "dev 形态与 development 预打包配对").toContain("jsxDEV");
+      await devSession.close();
+
+      const packagedFixture = await mountDev({ profileDir: jsxFixture, packaged: true });
+      const packagedSession = await startOf(packagedFixture);
+      onTestFinished(() => packagedSession.close());
+      const packagedCode = await jsxProbeCodeOf(packagedSession);
+      expect(packagedCode, "production 形态不该再要 jsxDEV").not.toContain("jsxDEV");
+      expect(packagedCode, "production 形态走 jsx-runtime（jsx / jsxs）").toContain("jsx-runtime");
+    },
+    DEV_TIMEOUT,
+  );
 });
 
 /**
@@ -176,6 +203,20 @@ describe("startDev", () => {
  */
 async function startOf(fixture: DevFixture): Promise<DevSession> {
   return await startDev({ app: fixture.app, port: 0, host: "127.0.0.1" });
+}
+
+/**
+ * 取夹具里**带 JSX 那个模块**（`probe.tsx`）经 vite 转译后的代码：JSX 用的运行时看得到。
+ * @param session - 会话。
+ * @returns `probe.tsx` 的产物源码。
+ */
+async function jsxProbeCodeOf(session: DevSession): Promise<string> {
+  const entry = await entryCodeOf(session);
+  // 入口里对它的引用是相对路径改写后的 `/_zephyr/@fs/<…>/probe.tsx`：按文件名抓那一条。
+  const src = /["']([^"']*probe\.tsx[^"']*)["']/u.exec(entry)?.[1];
+  if (src === undefined)
+    throw new Error(`入口模块里找不到 probe.tsx 的引用：${entry.slice(0, 400)}`);
+  return await (await fetch(new URL(src, session.url))).text();
 }
 
 /**

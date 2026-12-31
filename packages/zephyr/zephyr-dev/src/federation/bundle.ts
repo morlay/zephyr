@@ -156,6 +156,10 @@ export type NodeEnv = "development" | "production";
 /**
  * 联邦缓存的**命名空间**（`<AppEnv.cacheDir>/client-modules`）：预编译产物与清单都落在这里，
  * 缓存根下不再直接散落 `<pkg>@<ver>` 目录。
+ *
+ * 命名空间之下再按形态（`nodeEnv`）分一层是 dev 侧的事（`FederationDefault.cacheRoot`：
+ * `<cacheDir>/client-modules/<nodeEnv>`）——本文件只认调用方给的 `cacheRoot`，产物相对它的路径
+ * 就是 URL 的相对路径（`<pkg>@<ver>/<file>`），形态分层不改变任何地址。
  */
 export const CLIENT_MODULES_CACHE_NAMESPACE = "client-modules";
 
@@ -221,7 +225,13 @@ export interface BundleOptions {
    * 而浏览器取产物时已经没有引用方了。
    */
   readonly onResolved?: (name: string, version: string, root: string) => void;
-  /** 缓存根：由调用方给（通常是 `AppEnv.cacheDirOf(CLIENT_MODULES_CACHE_NAMESPACE)`）。 */
+  /**
+   * 缓存根：由调用方给。
+   *
+   * dev 是 `AppEnv.cacheDirOf(CLIENT_MODULES_CACHE_NAMESPACE)/<nodeEnv>`（按形态分目录，dev 与
+   * build / 打包的产物互不覆盖）；`compile` 是**静态产物目录**（`<outputDir>/client_modules`，
+   * 它只出 production，不再分一层）。
+   */
   cacheRoot: string;
   /**
    * 产物里的 `process.env.NODE_ENV`（缺省 `development`）：dev 形态保持开发构建，

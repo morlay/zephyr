@@ -5,8 +5,9 @@
 //   · 清单来自 `planPrebundle`（应用 client 入口的静态 import 图）；
 //   · 必现包按该应用的 client 入口与依赖清单推导（`requiredPrebundleOf`），缺一个即失败；
 //   · 清单为空 / 缺已知包 → 抛错；逐条 `bundlePackage` 的失败汇总进结果，由调用方决定红；
-//   · 产物落在调用方给的 `outDir`：dev 传 `<dataDir>/cache/client-modules`，
-//     build 传 `<outputDir>/client_modules`——**同一语义、只换目录**（设计决定 7）。
+//   · 产物落在调用方给的 `outDir`：build 传 `<outputDir>/client_modules`——**同一语义、只换目录**
+//     （设计决定 7）；`compile` 只服务构建 / 打包形态（`nodeEnv = production`），dev 的按需预编译
+//     走 `FederationDefault` 那条链（落 `<dataDir>/cache/client-modules/<nodeEnv>`）。
 //   · 页面上那一个 `index.html` 也在这里落盘：入口 script 改写成应用入口的**联邦地址**，
 //     于是 `outDir` 是一份纯静态目录（设计决定 5、9）。
 //   · 判据按「**从页面入口可达**」算（{@link reachableModulesOf}）：不可达的产物留在目录里不参与判据，

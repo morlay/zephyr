@@ -12,6 +12,10 @@ export interface FederationConfig {
   /**
    * 预打包产物与页面模块里的 `process.env.NODE_ENV`：dev 形态 `development`，
    * 生产 / 打包形态 `production`（两处同源，见 `devProviders`）。
+   *
+   * 它同时决定三件事（一起看才对得上号）：预打包产物的 `process.env.NODE_ENV`、页面模块的
+   * `process.env.NODE_ENV` 与 JSX 运行时（`jsx-runtime` / `jsx-dev-runtime`，见 `serve-vite.ts`）、
+   * 以及 dev 的预打包缓存落哪一层（`<cacheDir>/client-modules/<nodeEnv>`，见 `FederationDefault`）。
    */
   readonly nodeEnv: NodeEnv;
 }

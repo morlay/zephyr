@@ -67,7 +67,7 @@ export function groupTargetsByPackage(
  */
 export async function prebundleAll(options: {
   readonly targets: readonly PrebundleTarget[];
-  /** `client-modules` 缓存根（`<dataDir>/cache/client-modules`）。 */
+  /** 产物根：dev 是 `client-modules` 缓存按形态分的那层（`<dataDir>/cache/client-modules/<nodeEnv>`），build 是静态产物目录。 */
   readonly cacheRoot: string;
   readonly repoRoot: string;
   /** 浏览器里 `node:*` 的替身文件。 */

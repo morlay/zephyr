@@ -143,10 +143,13 @@ export class FederationDefault extends Federation {
    *
    * 直接写 `cacheDir` 会让包名目录（`@scope+name@version`）散落在缓存根上，与别的用途混在一起；
    * 命名空间化之后，缓存根下只有可枚举的几个目录，整目录删也只影响一个用途。
+   * **再按 `nodeEnv` 分一层**（`<cacheDir>/client-modules/<nodeEnv>`）：同一台机上 dev（development）
+   * 与 build / 打包（production）会交替或并发写这份缓存，共用一个目录时 dev 可能读到 build 的产物
+   * （页面模块要 `jsxDEV` 而 production 那份是 `undefined` → 白屏）。URL 不变，只是物理落盘分目录。
    * @returns 该用途的缓存根。
    */
   private get cacheRoot(): string {
-    return this.appEnv.cacheDirOf(CLIENT_MODULES_CACHE_NAMESPACE);
+    return join(this.appEnv.cacheDirOf(CLIENT_MODULES_CACHE_NAMESPACE), this.config.nodeEnv);
   }
 
   private readonly logger = inject(Logger);
@@ -197,7 +200,8 @@ export class FederationDefault extends Federation {
         : [...new Set(Object.values(entries).flatMap((each) => watchOf(root, each)))];
     const expectedRev =
       watch === undefined ? undefined : await contentRev(watch, this.config.nodeEnv);
-    // **缓存优先**：prebundle 已经产出过这个出口（`<cache>/client-modules/<pkg>@<ver>/.files.json`）就直接回文件。
+    // **缓存优先**：prebundle 已经产出过这个出口
+    // （`<cache>/client-modules/<nodeEnv>/<pkg>@<ver>/.files.json`）就直接回文件。
     const hit = await this.cachedManifest(key, exportName, expectedRev);
     if (hit !== undefined) {
       // **命中也要重放包根表**：产物里的联邦地址是构建期写死的，而浏览器逐个按地址来取时，

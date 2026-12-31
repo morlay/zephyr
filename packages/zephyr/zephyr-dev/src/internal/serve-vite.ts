@@ -116,6 +116,15 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
   let current: ViteDevServer | undefined;
   // `.css.ts` 虚拟模块 → 它的真实依赖文件（HMR 失效用：虚拟 id 不在 vite 的文件图里，改动要靠这张表回连）。
   const vanillaWatch = new Map<string, readonly string[]>();
+  /**
+   * 页面模块的形态（`Federation.config.nodeEnv`：打包形态 `production`、dev 形态 `development`）。
+   *
+   * **`define` 与 JSX 运行时必须是同一份**：vite 默认按「serve 不是生产」给 `oxc.jsx.development = true`，
+   * 那份 `jsxDEV` 只有在预打包的 `jsx-dev-runtime.js` 也是 development 时才存在——nodeEnv 是
+   * production 时它按 `process.env.NODE_ENV` 选到了 `jsx-dev-runtime.production.js`（`jsxDEV` 是
+   * `undefined`），浏览器一句 `_jsxDEV is not a function`，整页白屏。
+   */
+  const nodeEnv = options.nodeEnv ?? process.env["NODE_ENV"] ?? "development";
   const server: ViteDevServer = await createServer({
     // **root 收在 app-boot**：仓库里的源码都在 root 之外，vite 因此只能用 `/@fs/<绝对路径>` 引用它们
     // ——URL 空间只剩 `@` 前缀（`@/…`、`@client-modules/…`、`/@fs/…`、`/@id/…`、`/@vite/…`），不会有
@@ -127,9 +136,7 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
     base: ZEPHYR_BASE,
     // 浏览器没有 `process`：客户端半常读 `process.env.NODE_ENV`（上游 client 打包也做同样的替换）。
     define: {
-      "process.env.NODE_ENV": JSON.stringify(
-        options.nodeEnv ?? process.env["NODE_ENV"] ?? "development",
-      ),
+      "process.env.NODE_ENV": JSON.stringify(nodeEnv),
       "process.env": "{ env: {} }",
       // 裸 `process` 同样要给空壳（逐文件服务的源码里也会读它）。
       process: "{ env: {} }",
@@ -152,6 +159,9 @@ export async function startViteDev(ctx: Context, options: ViteDevOptions): Promi
     oxc: {
       target: "esnext",
       decorator: { legacy: true },
+      // **JSX 运行时跟 nodeEnv 走**（理由见 `nodeEnv`）：production 出 `react/jsx-runtime` 的
+      // `jsx`/`jsxs`（不依赖 `jsxDEV`），其余出 `jsx-dev-runtime` 的 `jsxDEV`——与预打包产物同一份。
+      jsx: { development: nodeEnv !== "production" },
     },
     // 服务的工作目录（vite 的 `cacheDir`/`fs.allow` 都以它与本 root 为基准）：显式传，别让它取进程 cwd
     // ——宿主可能从任意目录起。
