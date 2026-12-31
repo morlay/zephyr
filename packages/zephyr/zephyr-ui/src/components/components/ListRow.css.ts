@@ -17,10 +17,11 @@ export const listRowStyle = style({
   },
 });
 
-/** 行头（上游 `.head`）：三槽一行、12 16 内距（行头与分组头同一个左内距）。 */
+/** 行头（上游 `.head`）：三槽一行、12 16 内距（行头与分组头同一个左内距）；三槽**上下居中**——行首
+ *  的勾选框、行尾的动作与「标题 + 摘要」的中线对齐（有摘要那两行时不再贴在上头）。 */
 export const listRowHeadStyle = style({
   display: "flex",
-  alignItems: "flex-start",
+  alignItems: "center",
   gap: vars.space["3"],
   width: "100%",
   boxSizing: "border-box",

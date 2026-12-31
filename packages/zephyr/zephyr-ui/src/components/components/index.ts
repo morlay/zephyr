@@ -72,6 +72,7 @@ export {
   type SegmentedControlProps,
 } from "./SegmentedControl.tsx";
 export { Select, type SelectOption, type SelectProps } from "./Select.tsx";
+export { SelectCheckbox, type SelectCheckboxProps } from "./SelectCheckbox.tsx";
 export { Separator, type SeparatorProps } from "./Separator.tsx";
 export { Slider, type SliderProps } from "./Slider.tsx";
 export { Spinner, type SpinnerProps } from "./Spinner.tsx";

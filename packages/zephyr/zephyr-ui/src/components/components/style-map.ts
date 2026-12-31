@@ -81,6 +81,8 @@ export const NO_UPSTREAM_TABLE: Readonly<Record<string, string>> = {
     "上游无同名件；题头间距节奏照 QuestionComposer 的 eyebrow / questionTitle，判据 fieldset-spacing；样式在 Fieldset.css.ts（两个静态常量：外框 12px 缝、题头 4px 缝）",
   ListRow:
     "上游无同名件；样式在 ListRow.css.ts（纯 style() 常量 + 属性选择器：未读 / 选中读 data-unread / data-selected，行头按钮的可点击态是 ui-sdk button 的行为；后代规则走 globalStyle 锚常量类名）。行头度量（12/16 内距、38px 左对齐的展开区）见 spacing-metrics 判据，data-expanded 不画视觉",
+  SelectCheckbox:
+    "上游无同名件（是一格「全选本页」的组合，不是新控件）；纯组合本包 Checkbox（indeterminate 由它支持）+ 一层外壳身份位 data-role=select-checkbox，不画自有样式（无 .css.ts）",
   ListGroup:
     "上游无同名件；样式在 ListGroup.css.ts（五个静态常量）：卡片底座（border.subtle 描边 + radius.lg 圆角 + background.base 底、overflow hidden + flex none）与分组头（background.surface 底、8/16 内距、12/16/600 小标题、border.subtle 分隔线）",
   EmptyState:

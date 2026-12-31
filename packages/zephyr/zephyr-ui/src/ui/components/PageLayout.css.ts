@@ -23,23 +23,25 @@ export const pageStyle = style({
   lineHeight: "var(--zui-typography-line-height-xl)",
 });
 
-/** 页头：52px 行（8px 上下内距 + 36px 内容行），与 macOS 交通灯 / `shell.leading` 控件同一行；
- *  整行标 `data-window-drag`，它就是窗口的拖动区。 */
-export const barStyle = style({
+/** 页头（一列：第一行是标题 + 动作的 Row，第二行是可选的附属行）：底色与底线。
+ *  底线挂在这一列的底边——有附属行（视图 tabs / 页内导航）时它就是附属行与内容列的交界。 */
+export const headerStyle = style({
   flex: "none",
   boxSizing: "border-box",
-  padding: "var(--zui-space-2) var(--zui-space-4)",
   background: "var(--zui-color-semantic-background-base)",
   borderBottom: "0.5px solid var(--zui-color-semantic-border-strong)",
 });
 
-/** 页头内容行（左标题 + 右动作，12px 缝，36px 起高）。 */
-export const barInnerStyle = style({
+/** 页头第一行（左标题 + 右动作，12px 缝，36px 起高）：52px 行 = 8px 上下内距 + 36px 内容行，
+ *  与 macOS 交通灯 / `shell.leading` 控件同一行；整行标 `data-window-drag`，它就是窗口的拖动区。 */
+export const barRowStyle = style({
+  boxSizing: "border-box",
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
   gap: "var(--zui-space-3)",
   minHeight: 36,
+  padding: "var(--zui-space-2) var(--zui-space-4)",
 });
 
 /** 页头标题（16/24/500，上游 `.pageBarWorkspace .pageTitle` 那一档）。 */
@@ -66,19 +68,19 @@ export const actionsStyle = style({
 // macOS 侧栏收起 / 抽屉时，窗口按钮与 `shell.leading` 控件盖在中间列上：页头让出同一条宽度
 // （上游是 `--dsh-frame-leading-clearance + 8px`；本地补丁删掉了那个继承变量，按祖先属性直接写，
 // 与 ConversationRoot 的 titleRow 同一套写法）。
-globalStyle(`[data-platform="darwin"] [data-sidebar-collapsed] .${barStyle}`, {
+globalStyle(`[data-platform="darwin"] [data-sidebar-collapsed] .${barRowStyle}`, {
   paddingInlineStart: 168,
 });
-globalStyle(`[data-platform="darwin"][data-fullscreen] [data-sidebar-collapsed] .${barStyle}`, {
+globalStyle(`[data-platform="darwin"][data-fullscreen] [data-sidebar-collapsed] .${barRowStyle}`, {
   paddingInlineStart: 92,
 });
-globalStyle(`[data-platform="darwin"] [data-sidebar-drawer] .${barStyle}`, {
+globalStyle(`[data-platform="darwin"] [data-sidebar-drawer] .${barRowStyle}`, {
   paddingInlineStart: 168,
 });
-globalStyle(`[data-platform="darwin"][data-fullscreen] [data-sidebar-drawer] .${barStyle}`, {
+globalStyle(`[data-platform="darwin"][data-fullscreen] [data-sidebar-drawer] .${barRowStyle}`, {
   paddingInlineStart: 92,
 });
-globalStyle(`html:not([data-platform]) [data-sidebar-drawer] .${barStyle}`, {
+globalStyle(`html:not([data-platform]) [data-sidebar-drawer] .${barRowStyle}`, {
   paddingInlineStart: 56,
 });
 
@@ -127,6 +129,34 @@ export const contentFullStyle = style({
   maxWidth: "none",
   margin: 0,
   padding: "var(--zui-space-4) var(--zui-space-5)",
+  "@media": {
+    "(max-width: 767px)": {
+      paddingInline: "var(--zui-space-4)",
+    },
+  },
+});
+
+/** 页头的第二行（视图 tabs / 页内导航）：不自己画底色 / 底线（底线是页头那一列的），
+ *  左右内距与内容列对齐（`contentStyle`：`clamp(24px, 4vw, 48px)` / 窄屏 20），上留 8px（与标题行隔 16px）；
+ *  下不留内距——它紧贴页头底线，tabs 的下沿细线与选中条就压在那一行上。 */
+export const subtitleStyle = style({
+  boxSizing: "border-box",
+  width: "100%",
+  maxWidth: "calc(960px + 2 * clamp(24px, 4vw, 48px))",
+  margin: "0 auto",
+  padding: "var(--zui-space-2) clamp(24px, 4vw, 48px) 0",
+  "@media": {
+    "(max-width: 767px)": {
+      paddingInline: "var(--zui-space-5)",
+    },
+  },
+});
+
+/** 附属行的「撑满」档（`width="full"`）：与 `contentFullStyle` 同一套左右内距（20，窄屏 16）。 */
+export const subtitleFullStyle = style({
+  maxWidth: "none",
+  margin: 0,
+  padding: "var(--zui-space-2) var(--zui-space-5) 0",
   "@media": {
     "(max-width: 767px)": {
       paddingInline: "var(--zui-space-4)",

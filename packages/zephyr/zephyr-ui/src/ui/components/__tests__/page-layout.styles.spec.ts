@@ -33,10 +33,15 @@ describe("独立页面容器的样式契约", () => {
     expect(page).toContain('overflow: "hidden"');
   });
 
-  test("页头 52px 行（8px 上下内距 + 36px 内容行），标题 16/24/500", async () => {
+  test("页头：底线挂在这一列的底边；第一行 52px（8px 上下内距 + 36px 内容行），标题 16/24/500", async () => {
     const css = await source();
-    expect(styleBlockOf(css, "barStyle")).toContain('padding: "8px 16px"');
-    expect(styleBlockOf(css, "barInnerStyle")).toContain("minHeight: 36");
+    const header = styleBlockOf(css, "headerStyle");
+    expect(header).toContain('flex: "none"');
+    // 底线在页头这一列的底边（附属行在它里面，所以底线 = 页头与内容列的交界）。
+    expect(header).toContain('borderBottom: "0.5px solid');
+    const row = styleBlockOf(css, "barRowStyle");
+    expect(row).toContain('padding: "8px 16px"');
+    expect(row).toContain("minHeight: 36");
     const title = styleBlockOf(css, "titleStyle");
     expect(title).toContain('fontSize: "16px"');
     expect(title).toContain('lineHeight: "24px"');
@@ -66,6 +71,26 @@ describe("独立页面容器的样式契约", () => {
     expect(full).toContain("margin: 0");
   });
 
+  test("附属行（subtitle）：左右内距与内容列对齐、下不留内距（紧贴页头底线），不自己画底色 / 底线", async () => {
+    const subtitle = styleBlockOf(await source(), "subtitleStyle");
+    // 与 contentStyle 同一套：960 上限 + clamp(24px, 4vw, 48px) 两侧内距 + 上 8（与标题行隔 16）+ 下 0。
+    expect(subtitle).toContain('maxWidth: "calc(960px + 2 * clamp(24px, 4vw, 48px))"');
+    expect(subtitle).toContain('padding: "8px clamp(24px, 4vw, 48px) 0"');
+    expect(subtitle).toContain('margin: "0 auto"');
+    // 底线归页头那一列：附属行自己不带底色 / 底线 / 阴影。
+    expect(subtitle).not.toContain("background");
+    for (const prop of ["borderBottom", "borderBlockEnd", "borderInlineEnd", "boxShadow"]) {
+      expect(subtitle).not.toContain(prop);
+    }
+  });
+
+  test('附属行的撑满档（width="full"）：与内容列同款左右 20 内距，同样紧贴页头底线', async () => {
+    const full = styleBlockOf(await source(), "subtitleFullStyle");
+    expect(full).toContain('maxWidth: "none"');
+    expect(full).toContain('padding: "8px 20px 0"');
+    expect(full).toContain("margin: 0");
+  });
+
   test('不滚档（scroll="none"）：滚动层只留布局，内容列吃掉剩下的高度且不自滚', async () => {
     const css = await source();
     const none = styleBlockOf(css, "scrollNoneStyle");
@@ -83,7 +108,7 @@ describe("独立页面容器的样式契约", () => {
     expect(styleBlockOf(css, "workspaceStyle")).toContain(
       'gridTemplateColumns: "228px minmax(0, 1fr)"',
     );
-    expect(css).toContain('[data-platform="darwin"] [data-sidebar-collapsed] .${barStyle}');
+    expect(css).toContain('[data-platform="darwin"] [data-sidebar-collapsed] .${barRowStyle}');
     expect(css).toContain("paddingInlineStart: 168");
   });
 

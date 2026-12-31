@@ -7,12 +7,14 @@
 import { forwardRef, type ComponentProps, type ReactNode } from "react";
 import { Input as UiInput, InputGroup } from "@ui-sdk/react/input";
 import { classes } from "../classes.ts";
-import { inputIconStyle, inputStyle, inputWrapStyle } from "./Input.css.ts";
+import { inputIconStyle, inputStyle, inputWrapBareStyle, inputWrapStyle } from "./Input.css.ts";
 
 /** input 的对外 props：原生 input 那套（`value` / `onChange` / `type` / `placeholder` …）+ 可选前置图标。 */
 export interface InputProps extends Omit<ComponentProps<typeof UiInput>, "className"> {
   /** 前置 16px 图标（搜索框那个放大镜）。 */
   icon?: ReactNode;
+  /** 裸档：不画外壳（无描边 / 底色 / 内距）——给自己画框的容器用（`SearchBar` 的框），且吃掉剩下的宽。 */
+  bare?: boolean;
   /** 摆放用的额外类。 */
   className?: string | undefined;
 }
@@ -24,11 +26,14 @@ export interface InputProps extends Omit<ComponentProps<typeof UiInput>, "classN
  * @returns 包着图标与 input 的外壳。
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { icon, className, ...rest },
+  { icon, bare = false, className, ...rest },
   ref,
 ): ReactNode {
   return (
-    <InputGroup className={classes(inputWrapStyle, className)} data-role="input">
+    <InputGroup
+      className={classes(bare ? inputWrapBareStyle : inputWrapStyle, className)}
+      data-role="input"
+    >
       {icon != null && <span className={inputIconStyle}>{icon}</span>}
       <UiInput ref={ref} className={inputStyle} {...rest} />
     </InputGroup>

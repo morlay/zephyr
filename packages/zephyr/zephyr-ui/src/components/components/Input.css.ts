@@ -21,6 +21,20 @@ export const inputWrapStyle = style({
   },
 });
 
+/** 输入框外壳的「裸」档（`bare`）：不画描边 / 底色 / 内距，给「自己画框、把输入嵌进去」的容器用
+ *  （`SearchBar` 的框就是那一格——两边都画壳会「框里套框」）。吃掉容器剩下的宽。 */
+export const inputWrapBareStyle = style({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: vars.space["2"],
+  flex: "1 1 auto",
+  minWidth: 0,
+  height: "32px",
+  paddingInline: 0,
+  border: 0,
+  background: "transparent",
+});
+
 /** 前置图标（16px 方盒，三级字色）。 */
 export const inputIconStyle = style({
   display: "inline-flex",
