@@ -21,15 +21,19 @@ async function start(): Promise<ManagerFlow> {
   return flow;
 }
 
-// 归档 chip 那一组。
-function archivedGroup(container: HTMLElement): HTMLElement {
-  const group = container.querySelector('[data-filter="archived"]');
-  if (!(group instanceof HTMLElement)) throw new Error("missing archived filter group");
-  return group;
+// 归档过滤的下拉：点触发按钮（`role=combobox`）再点浮层里的那一项（`role=option`）。
+function chooseArchived(optionLabel: string): void {
+  fireEvent.click(screen.getByRole("combobox", { name: zh["filter.archived"] }));
+  fireEvent.click(screen.getByRole("option", { name: optionLabel }));
+}
+
+// 成功结果的顶部横幅（`Toast` 是 portal 到 body 的，不在渲染容器里）。
+function toastText(): string {
+  return document.body.querySelector('[data-role="toast"]')?.textContent ?? "";
 }
 
 describe("L3 对话管理页：归档", () => {
-  test("行上点归档 → 标记进库、归档 chip 的过滤立刻生效", async () => {
+  test("行上点归档 → 标记进库、归档过滤下拉立刻生效", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "archive-one", "要归档的会话");
     await seedTitledSession(flow.host, "keep-one", "留着的会话");
@@ -47,14 +51,13 @@ describe("L3 对话管理页：归档", () => {
       expect(screen.getByText(zh.archived)).toBeTruthy();
     });
     // 归档后的过滤是宿主侧的事：仅已归档只剩它，未归档只剩另一条。
-    const group = archivedGroup(container);
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.archived.only"] }));
+    chooseArchived(zh["filter.archived.only"]);
     await waitFor(() => {
       expect(screen.queryByText("留着的会话")).toBeNull();
     });
     expect(screen.getByText("要归档的会话")).toBeTruthy();
 
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.archived.unarchived"] }));
+    chooseArchived(zh["filter.archived.unarchived"]);
     await waitFor(() => {
       expect(screen.getByText("留着的会话")).toBeTruthy();
     });
@@ -92,9 +95,9 @@ describe("L3 对话管理页：批量归档", () => {
 
     // 聚合提示：成功几条、失败几条，再把未归档那条的会话与原因带出来（未知会话是可读文案）。
     await waitFor(() => {
-      expect(container.querySelector('[data-notice="result"]')).not.toBeNull();
+      expect(toastText()).not.toBe("");
     });
-    const notice = container.querySelector('[data-notice="result"]')?.textContent ?? "";
+    const notice = toastText();
     expect(notice).toContain("已归档 1 条会话，1 条失败。");
     expect(notice).toContain("bulk-archive-b");
     expect(notice).toContain(zh["failure.missing"]);

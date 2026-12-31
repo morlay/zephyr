@@ -28,8 +28,9 @@ import { provideRouter, SidebarRightDefault } from "@morlay/zephyr-ui/ui";
  * - `provideConversationUi()` 的侧栏要 `uiWorkspace`（`provideWorkspaceUi()`），输入区的 `CommandUiSlot`
  *   要 `remote.commands`（`provideCommandUi()`）。
  * - 路由行（本节末尾的 `provideRouter()`）的装配期校验要 `main` 的页面座位已注册：它的 `onInit` 从座位的
- *   `@PageRoute` 登记表建地址表并对照 `main` 的条目，而 `Router` 的消费方（会话界面里的设置入口行）会把
- *   路由行提前——所以 `provideBetterSessionUi()`（装对话管理页那两个页面座位）写在会话界面之前。
+ *   `@PageRoute` 登记表建地址表并对照 `main` 的条目，而 `provideBetterSessionUi()` 末尾的 `ConversationsRouterLink`
+ *   （`inject.optional(Router)`）会把路由行提前——所以 `provideBetterSessionUi()`（装对话管理页的页面座位与统计路由）
+ *   写在会话界面之前。
  * @param features - 叠加在 framework 链上的清单变换（把连接指向别的宿主时用；应用本身不传）。
  * @returns provider 清单。
  */
@@ -54,8 +55,8 @@ export function appClientProviders(...features: ProviderFeature[]): ProviderEntr
     // 它注入 `SessionController`（`provideConversationUi()` 给），所以**依赖上**本来就排在会话界面之后；
     // 写在会话界面**前面**是为了路由行的装配期校验：地址声明在各域座位的
     // `@PageRoute(path, { slots?, scope? })` 上，路由行（见本节末尾）`onInit` 从登记表建地址表并对照
-    // `main` 的条目；它会被 `Router` 的消费方（会话界面里的设置入口行）提前——这条清单位置让它的 `onInit`
-    // 落在对话管理页的页面座位注册之后，否则校验读不到那个座位占的 `main` 条目、装配期就起不来。
+    // `main` 的条目；它会被 `provideBetterSessionUi()` 末尾的 `ConversationsRouterLink`（`inject.optional(Router)`）
+    // 提前——这条清单位置让它的 `onInit` 落在对话管理页的页面座位注册之后，否则校验读不到那个座位占的 `main` 条目、装配期就起不来。
     ...provideBetterSessionUi(),
 
     // 对话域的**浏览器半整装入口**：会话目录数据面、壳（`uiSession`）、未读标记、侧栏与主视图、输入区、

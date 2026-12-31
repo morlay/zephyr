@@ -2,7 +2,7 @@
 //
 // 窗口的边界由日历定：近 7 天 = 今天本地零点往前 6 天。「滚动窗口」（此刻 - 7 × 24h）与它的差
 // 就落在今天已经过去的那几个小时里——用例把一行钉在那段差里：自然日口径看不到它，滚动口径会看到。
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "@morlay/session-rdb/testing";
 import { onTestFinished } from "vitest";
 import { zh } from "../locales.ts";
@@ -38,14 +38,14 @@ describe("L3 对话管理页：时间筛选", () => {
     const gap = Math.floor(rollingStart + (lower.getTime() - rollingStart) / 2);
     await seedSessionAt(flow.host, "edge-in", "窗口内的会话", lower.getTime() + 60_000);
     await seedSessionAt(flow.host, "rolling-only", "滚动窗口才有的会话", gap);
-    const container = renderManagerPage(flow);
+    renderManagerPage(flow);
 
     await screen.findByText("窗口内的会话");
     await screen.findByText("滚动窗口才有的会话");
 
-    const group = container.querySelector('[data-filter="time"]');
-    if (!(group instanceof HTMLElement)) throw new Error("missing time filter group");
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.time.7d"] }));
+    // 时间过滤是下拉：点触发按钮（`role=combobox`）再点「近 7 天」那一项。
+    fireEvent.click(screen.getByRole("combobox", { name: zh["filter.time"] }));
+    fireEvent.click(screen.getByRole("option", { name: zh["filter.time.7d"] }));
 
     await waitFor(() => {
       expect(screen.queryByText("滚动窗口才有的会话")).toBeNull();

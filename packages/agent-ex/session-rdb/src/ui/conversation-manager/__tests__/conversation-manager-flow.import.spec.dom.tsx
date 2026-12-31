@@ -42,10 +42,11 @@ describe("L3 对话管理页：批量导入", () => {
     if (!(input instanceof HTMLInputElement)) throw new Error("missing file input");
     fireEvent.change(input, { target: { files: [good, bad] } });
 
+    // 成功结果的顶部横幅是 portal 到 body 的 `Toast`（不在渲染容器里）。
     await waitFor(() => {
-      expect(container.querySelector('[data-notice="result"]')).not.toBeNull();
+      expect(document.body.querySelector('[data-role="toast"]')).not.toBeNull();
     });
-    const notice = container.querySelector('[data-notice="result"]')?.textContent ?? "";
+    const notice = document.body.querySelector('[data-role="toast"]')?.textContent ?? "";
     expect(notice).toContain("已导入 1 个会话，1 个失败。");
     expect(notice).toContain("notes.zip");
     expect(notice).toContain(zh["failure.importInvalidPackage"]);

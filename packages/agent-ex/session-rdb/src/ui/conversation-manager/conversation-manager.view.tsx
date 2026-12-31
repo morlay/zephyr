@@ -2,6 +2,10 @@
 // 页面本体走 `seatLoader()` 按需加载，地址的声明在座位这一份真源上（`@PageRoute`）。
 //
 // 字典由 `ConversationManagerLocales` 注册（同一 namespace 二次注册会抛），这里只读它绑定的翻译座。
+// 「会话 / 统计」两个视图的真源是地址：`/conversations` 是会话（这条 `@PageRoute` 声明的）、
+// `/conversations/stats` 是统计（`ConversationsStatsRoute` 登记到同一个 `main` 键的第二条地址）。
+// 路由面由 `ConversationsRouterLink` 在装配期填进盒子（它排在座位之后，于是路由行也排在座位之后），
+// 座位只把盒子的读口交给页面。
 import { Archive } from "lucide-react";
 import { PageRoute, Seat, SlotSeat, type SeatLoaderModule } from "@morlay/zephyr-ui/contract";
 import { MainSlot } from "@morlay/zephyr-ui/ui";
@@ -10,19 +14,33 @@ import { inject } from "@morlay/zephyr";
 
 import { ConversationManagerLocales } from "./conversation-manager-locales.contribution.ts";
 import { ConversationManagerController } from "./conversation-manager.controller.ts";
+import { ConversationsRouterBox, SESSIONS_PATH } from "./conversation-manager.route.ts";
 import { PANEL_ID, PANEL_ORDER } from "./locales.ts";
 
 /** 管理页：`main` 的 `conversations` 格，绑 `/conversations`（侧栏 nav 行挂的就是这一格）。 */
 @Seat(MainSlot, { entry: { entry: "conversations" } })
-@PageRoute("/conversations")
+@PageRoute(SESSIONS_PATH)
 export class ConversationsPage extends SlotSeat<typeof MainSlot> {
   private readonly locales = inject(ConversationManagerLocales);
 
   private readonly controller = inject(ConversationManagerController);
 
-  // 注入面就是页面的 props（字典座 + 动作面）。
+  // 路由面的盒子（无依赖）：路由桥在 `onInit` 里把路由面填进去（见 conversation-manager.route.ts）。
+  private readonly routes = inject(ConversationsRouterBox);
+
+  // 注入面就是页面的 props（字典座 + 动作面 + 路由面读口）。
   protected override seatInject(): object {
-    return { t: this.locales.t(), ...this.controller.face };
+    const routes = this.routes;
+    const face = this.controller.face;
+    return {
+      t: this.locales.t(),
+      ...face,
+      // 路由桥的 `onInit` 晚于本座位的 `onInit`：这里给的是**渲染时**读盒子的属性，
+      // 不是装配期拍下的快照（否则页面永远拿到 `undefined`、tab 退化成不写地址）。
+      get route() {
+        return routes.route;
+      },
+    };
   }
 
   // 页面 chunk 只在进入这一格时才请求：装配期注册的是加载壳，入口不静态拉页面本体。

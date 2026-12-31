@@ -1,77 +1,61 @@
-// 「对话管理」页的样式补充：布局原语（`Row` / `Stack` / `Text`）表达不了的那几处——
-// 过滤 chip、搜索行、迁移 banner、两处原生 checkbox 的对齐与列表区空态。颜色 / 间距 / 圆角一律走 our vars。
+// 「对话管理」页的样式补充：布局原语（`Row` / `Stack` / `Text`）与 zephyr-ui 组件表达不了的那几处——
+// 视图 tab 行下沿的分隔线、页面正文列与列表滚动区的 flex/overflow、搜索框吃掉剩余宽度、行间分隔线与
+// 空正文不占位、迁移 banner。颜色 / 间距 / 圆角一律 our vars。
 import { globalStyle, style } from "@vanilla-extract/css";
 import { vars } from "@morlay/zephyr-ui/theme/tokens";
 
-/** 过滤行：chip 组之间列间距 20、与列表之间 16（行内换行间距由 `Row` 的 `gap` 档给 8）。 */
-export const filtersStyle = style({
-  columnGap: vars.space["5"],
-  marginBottom: vars.space["4"],
+/** 视图 tab 行（会话 / 统计）：下沿一条细线，选中条（tab 自己的 `::after`）压在它上面（同一位置）。
+ *  线用 inset 阴影画在内容盒底部（背景层）：用 `border-block-end` 时它落在内容盒**下方**那 1px，实测
+ *  选中条盖不住、视觉上错开成两条线（蓝条下面还露一条灰线）。 */
+export const viewTabsStyle = style({
+  boxShadow: `inset 0 -1px 0 ${vars.color.semantic.border.subtle}`,
 });
 
-/** 过滤 chip：28px 胶囊，选中那档取 hover 填充 + 主标签色。 */
-export const filterTabStyle = style({
-  display: "inline-flex",
-  flex: "none",
+// 页面用 `PageLayout` 的 `width="full"` + `scroll="none"`（撑满 + 只滚正文里的一层）：内容列自己就是 flex 列。
+/** 页面正文列（Tabs 那一层以下）：吃掉内容列剩下的高度、自己不滚（滚动交给列表区）。 */
+export const pageBodyStyle = style({ flex: "1 1 auto", minHeight: 0 });
+
+/** 列表滚动区：吃掉剩下的高度并自己滚——Tabs / 工具行 / 批量条 / 分页都不随它动。 */
+export const listScrollStyle = style({
+  display: "flex",
+  flexDirection: "column",
+  gap: vars.space["3"],
+  flex: "1 1 auto",
+  minHeight: 0,
+  overflowY: "auto",
+});
+
+/** 列表区里的状态态（空 / 读取中）：在滚动区里居中，不把页面撑成整页滚动。 */
+export const listStatusStyle = style({
+  display: "flex",
+  flex: "1 1 auto",
+  minHeight: 0,
   alignItems: "center",
-  height: 28,
-  paddingInline: vars.space["3"],
-  border: 0,
-  borderRadius: vars.radius.full,
-  cornerShape: "round",
-  background: "transparent",
-  color: vars.color.semantic.content.tertiary,
-  font: "inherit",
-  fontSize: vars.typography.fontSize.lg,
-  lineHeight: vars.typography.lineHeight.lg,
-  whiteSpace: "nowrap",
-  cursor: "pointer",
-  "@media": {
-    "(hover: hover)": {
-      selectors: {
-        "&:hover": { background: vars.color.semantic.background.neutral.hover },
-      },
-    },
-  },
+  justifyContent: "center",
+  paddingBlock: vars.space["6"],
 });
 
-/** 选中的 chip：hover 填充 + 主标签色。 */
-export const filterTabActiveStyle = style({
-  background: vars.color.semantic.background.neutral.hover,
-  color: vars.color.semantic.content.primary,
-});
-
-/** 搜索行里的输入框：吃掉剩下的宽度（`Input` 的外壳自己带边框与圆角）。 */
+/** 搜索框：吃掉过滤行剩下的宽度（`Input` 的外壳自己带边框与圆角）。 */
 export const searchInputStyle = style({ flex: "1 1 auto", minWidth: 0 });
 
 // 清空搜索由右侧那个按钮负责，原生那个叉不要。
 globalStyle(`${searchInputStyle} input::-webkit-search-cancel-button`, { display: "none" });
 
-/** 列表区的空态（搜索结果为空这类）：只在列表位置上居中那一行字。 */
-export const listStatusStyle = style({
-  paddingBlock: vars.space["8"],
-  textAlign: "center",
+/** 列表行之间的分隔线：行自己（`ListRow`）的顶边线锚在组内第一行，外壳这一层是每行的直接兄弟。 */
+export const rowItemStyle = style({
+  selectors: {
+    "& + &": { borderBlockStart: `1px solid ${vars.color.semantic.border.subtle}` },
+  },
 });
 
-// 原生 checkbox 的两处对齐（zephyr-ui 的 `Checkbox` 是按钮形态、语义不同，这两处保留原生 input）：
-// 「全选本页」是 checkbox + 文字，label 自己得是 inline-flex（外层 `Row` 管不到 label 内部）；
-// 行上的裸 input 被父级 `Row` 的交叉轴 stretch 拉高，所以它要 align-self。
-/** 「全选本页」的 label：横排居中（6→8），不被压缩。 */
-export const selectAllStyle = style({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: vars.space["2"],
-  flex: "none",
-});
+// 行本身（`ListRow`）：内容都在行头三槽里（选择 / 标题与标签 / 行操作），没有正文——而 `ListRow` 在没有
+// 正文且不可展开时仍会画一段带上下内距的空 body（行白高 32px），这里让它不占位。
+/** 行的类（挂到 `ListRow` 上，只为了下面那条空正文规则）。 */
+export const rowStyle = style({});
 
-/** 行上的裸 checkbox：行里自己居中、不被压缩。 */
-export const rowSelectStyle = style({
-  alignSelf: "center",
-  flex: "none",
-  margin: 0,
-});
+globalStyle(`${rowStyle} > [data-role="list-row-body"]:empty`, { display: "none" });
 
-/** 待迁移 banner：一条窄提示 + 一个直达动作，与过滤 chip 行同一层级的视觉重量。 */
+/** 待迁移 banner：一条窄提示 + 一个直达动作，与过滤行同一层级的视觉重量。 */
 export const bannerStyle = style({
   padding: `${vars.space["2"]} ${vars.space["3"]}`,
   border: `1px solid ${vars.color.semantic.border.warning}`,

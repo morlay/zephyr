@@ -1,7 +1,24 @@
-// 统计视图：时间范围过滤 + 二层维度切换（总览 / 按模型 / 按会话）。
+// 统计视图：时间范围选择 + 二层维度（总览 / 按模型 / 按会话）。
 //
 // 一次全库聚合在宿主侧算（换范围才重新请求），维度切换本地折叠；失败用统一的反馈面给原因与重试。
-import { Row, Stack, Tag, Text } from "@morlay/zephyr-ui";
+// 控件：维度是 zephyr-ui 的 `Tabs`（换视图），范围是 `Select`，只看子代理是 `Checkbox`（可见文案可点）；
+// 数据区是 `ListGroup` + `ListRow`（每行标题 + 指标明细），空态是 `EmptyState`，读取中是 `Spinner`。
+// 布局：顶部控件行固定，数据区在滚动层里（`listScrollStyle`），空态 / 读取中在那一层里居中。
+import {
+  Checkbox,
+  EmptyState,
+  ListGroup,
+  ListRow,
+  Row,
+  Select,
+  Spinner,
+  Stack,
+  Tabs,
+  Tag,
+  Text,
+  type SelectOption,
+  type TabsOption,
+} from "@morlay/zephyr-ui";
 import type {
   SessionUsageBucket,
   SessionUsageRange,
@@ -11,7 +28,11 @@ import type {
 } from "@morlay/session-rdb/endpoint";
 import type { ReactNode } from "react";
 import { Feedback } from "../shared/feedback.tsx";
-import { FilterChip } from "./filter-chip.tsx";
+import {
+  listScrollStyle,
+  listStatusStyle,
+  pageBodyStyle,
+} from "./conversation-manager-page.css.ts";
 import { formatCount, formatPercent, formatTokens } from "./format.ts";
 import type { ConversationManagerTranslate } from "./locales.ts";
 
@@ -23,6 +44,9 @@ export type UsageTab = "overview" | "models" | "sessions";
 
 // 时间范围选项：默认本日，其后是本周（周一起算）与最近 N 天，「全部」放在最后。
 const USAGE_RANGES: readonly SessionUsageRange[] = ["day", "week", "7d", "30d", "90d", "all"];
+
+// 维度清单（`Tabs` 的 tab 顺序）。
+const USAGE_TABS: readonly UsageTab[] = ["overview", "models", "sessions"];
 
 // 范围按钮的文案。三种「最近 N 天」共用一条文案，N 就是那个范围的**语义本身**（键名自带数字，
 // 所以这里按范围查表而不是把 N 再抄一遍）。
@@ -162,7 +186,7 @@ function foldBuckets(
   return rows.sort((left, right) => sortWeight(right.totals) - sortWeight(left.totals));
 }
 
-// 一行用量：label 在上（子代理行另带标记），下面是横向排布的单项。
+// 一行用量：标题在上（子代理行另带标记），下面是横向排布的指标明细。
 function UsageRow({
   rowKey,
   label,
@@ -179,64 +203,67 @@ function UsageRow({
   withActivity?: boolean | undefined;
 }): ReactNode {
   return (
-    <Stack
-      as="li"
-      gap={6}
-      boxed
-      pad="row"
-      fixed
+    <div
       data-usage-key={rowKey}
       {...(subagent === undefined ? {} : { "data-subagent": subagent ? "true" : "false" })}
     >
-      <Row gap={8} grow>
-        <Text size="sm" tone="tertiary" truncate>
-          {label}
-        </Text>
-        {subagent === true ? <Tag tone="quiet">{t("subagent")}</Tag> : null}
-      </Row>
-      <Row gap="wide" wrap>
-        {usageMetrics(totals, t, { withActivity }).map((metric) => (
-          <Stack
-            key={metric.key}
-            data-usage-cell={metric.key}
-            data-usage-value={metric.value}
-            gap={2}
-          >
-            <Text size="sm" tone="tertiary">
-              {metric.label}
+      <ListRow
+        itemId={rowKey}
+        title={
+          <Row as="span" gap={8} align="center" grow>
+            <Text size="md" tone="secondary" truncate>
+              {label}
             </Text>
-            <Text size="lg" weight="medium" tabular>
-              {metric.kind === "percent"
-                ? formatPercent(metric.value)
-                : metric.kind === "count"
-                  ? formatCount(metric.value)
-                  : formatTokens(metric.value)}
-            </Text>
-          </Stack>
-        ))}
-      </Row>
-    </Stack>
+            {subagent === true ? <Tag tone="quiet">{t("subagent")}</Tag> : null}
+          </Row>
+        }
+      >
+        <Row gap="wide" wrap>
+          {usageMetrics(totals, t, { withActivity }).map((metric) => (
+            <Stack
+              key={metric.key}
+              data-usage-cell={metric.key}
+              data-usage-value={metric.value}
+              gap={2}
+            >
+              <Text size="sm" tone="tertiary">
+                {metric.label}
+              </Text>
+              <Text size="lg" weight="medium" tabular>
+                {metric.kind === "percent"
+                  ? formatPercent(metric.value)
+                  : metric.kind === "count"
+                    ? formatCount(metric.value)
+                    : formatTokens(metric.value)}
+              </Text>
+            </Stack>
+          ))}
+        </Row>
+      </ListRow>
+    </div>
   );
 }
 
 function UsageList({
   rows,
   t,
+  title,
   withActivity = true,
 }: {
   rows: readonly UsageListRow[];
   t: ConversationManagerTranslate;
+  title: string;
   withActivity?: boolean | undefined;
 }): ReactNode {
   if (rows.length === 0) {
     return (
-      <Text data-usage-status="empty" as="p" size="md" tone="tertiary">
-        {t("usage.empty")}
-      </Text>
+      <div className={listStatusStyle} data-usage-status="empty">
+        <EmptyState title={t("usage.empty")} />
+      </div>
     );
   }
   return (
-    <Stack as="ul" gap={4} plain>
+    <ListGroup title={title} meta={t("usage.count", { count: rows.length })}>
       {rows.map((row) => (
         <UsageRow
           key={row.key}
@@ -248,7 +275,7 @@ function UsageList({
           withActivity={withActivity}
         />
       ))}
-    </Stack>
+    </ListGroup>
   );
 }
 
@@ -261,11 +288,21 @@ function UsageOverview({
   t: ConversationManagerTranslate;
 }): ReactNode {
   return (
-    <Stack as="ul" gap={4} plain>
+    <ListGroup title={t("usage.overview")}>
       <UsageRow rowKey="all" label={t("usage.all")} totals={report.totals} t={t} />
       <UsageRow rowKey="subagent" label={t("usage.subagentOnly")} totals={report.subagent} t={t} />
-    </Stack>
+    </ListGroup>
   );
+}
+
+// 范围下拉的选项：值就是范围本身，文案按同一张表翻。
+function rangeOptions(t: ConversationManagerTranslate): SelectOption[] {
+  return USAGE_RANGES.map((range) => ({ value: range, label: rangeLabel(range, t) }));
+}
+
+// 下拉回来的值是不是一个已知范围（`Select` 给 `string | null`）。
+function isUsageRange(value: string | null): value is SessionUsageRange {
+  return value !== null && (USAGE_RANGES as readonly string[]).includes(value);
 }
 
 export interface UsageViewProps {
@@ -283,7 +320,7 @@ export interface UsageViewProps {
   t: ConversationManagerTranslate;
 }
 
-// 统计视图：时间范围过滤 + 二层维度切换（总览 / 按模型 / 按会话）。
+// 统计视图：维度 Tabs + 范围 Select + 子代理 Switch + 数据区。
 export function UsageView({
   report,
   loading,
@@ -297,12 +334,16 @@ export function UsageView({
   onOnlySubagents,
   t,
 }: UsageViewProps): ReactNode {
-  const items: UsageTab[] = ["overview", "models", "sessions"];
-  const labels: Record<UsageTab, string> = {
-    overview: t("usage.overview"),
-    models: t("usage.models"),
-    sessions: t("usage.sessions"),
-  };
+  const tabs: readonly TabsOption<UsageTab>[] = USAGE_TABS.map((item) => ({
+    value: item,
+    label: t(
+      item === "overview"
+        ? "usage.overview"
+        : item === "models"
+          ? "usage.models"
+          : "usage.sessions",
+    ),
+  }));
   const rows: readonly UsageListRow[] =
     report === null || tab === "overview"
       ? []
@@ -325,75 +366,72 @@ export function UsageView({
             }))
             .sort((left, right) => sortWeight(right.totals) - sortWeight(left.totals))
             .slice(0, USAGE_SESSION_ROWS);
+  const rowTitle =
+    tab === "models"
+      ? t("usage.models")
+      : tab === "sessions"
+        ? t("usage.sessions")
+        : t("usage.overview");
   return (
     <Stack
       data-usage-view={tab}
       data-usage-range={range}
       aria-busy={loading ? "true" : undefined}
       gap={12}
-      fixed
+      className={pageBodyStyle}
     >
-      <Row wrap gap={8} role="group" aria-label={t("usage.range")} data-filter="usage-range">
-        {USAGE_RANGES.map((option) => (
-          <FilterChip
-            key={option}
-            active={option === range}
-            label={rangeLabel(option, t)}
-            tab={option}
-            onSelect={() => {
-              onRange(option);
-            }}
-          />
-        ))}
-      </Row>
-      <Row wrap gap={8} role="group" aria-label={t("usage.dimension")} data-filter="usage-tabs">
-        {items.map((item) => (
-          <FilterChip
-            key={item}
-            active={item === tab}
-            label={labels[item]}
-            tab={item}
-            onSelect={() => {
-              onTab(item);
-            }}
-          />
-        ))}
-      </Row>
-      {tab === "sessions" ? (
-        <Row
-          wrap
-          gap={8}
-          role="group"
-          aria-label={t("filter.subagents")}
-          data-filter="usage-subagents"
-        >
-          <FilterChip
-            active={onlySubagents}
-            label={t("usage.onlySubagents")}
-            onSelect={() => {
-              onOnlySubagents(!onlySubagents);
-            }}
-          />
+      <Row wrap gap={12} align="center" justify="between" fixed>
+        <Tabs label={t("usage.dimension")} value={tab} tabs={tabs} onChange={onTab} />
+        <Row gap={12} align="center" fixed>
+          <Row gap={8} align="center" fixed data-filter="usage-range">
+            <Text size="sm" tone="tertiary">
+              {t("usage.range")}
+            </Text>
+            <Select
+              label={t("usage.range")}
+              value={range}
+              options={rangeOptions(t)}
+              onChange={(next) => {
+                if (isUsageRange(next)) onRange(next);
+              }}
+            />
+          </Row>
+          {tab === "sessions" ? (
+            <Row gap={8} align="center" fixed data-filter="usage-subagents">
+              <Checkbox
+                label={t("usage.onlySubagents")}
+                checked={onlySubagents}
+                onChange={onOnlySubagents}
+              />
+            </Row>
+          ) : null}
         </Row>
-      ) : null}
-      {loading ? (
-        <Text data-usage-status="loading" as="p" size="md" tone="tertiary">
-          {t("usage.loading")}
-        </Text>
-      ) : null}
-      {error === null ? null : (
-        <Feedback
-          tone="failure"
-          source="usage"
-          text={error}
-          retry={{ label: t("retry"), onRetry }}
-        />
-      )}
-      {report === null ? null : tab === "overview" ? (
-        <UsageOverview report={report} t={t} />
-      ) : (
-        <UsageList rows={rows} t={t} withActivity={tab === "sessions"} />
-      )}
+      </Row>
+      <Stack gap={12} className={listScrollStyle} data-role="usage-scroll">
+        {loading ? (
+          <div className={listStatusStyle} data-usage-status="loading">
+            <Row data-usage-status="loading" gap={8} align="center" fixed>
+              <Spinner label={t("usage.loading")} />
+              <Text as="p" size="md" tone="tertiary">
+                {t("usage.loading")}
+              </Text>
+            </Row>
+          </div>
+        ) : null}
+        {error === null ? null : (
+          <Feedback
+            tone="failure"
+            source="usage"
+            text={error}
+            retry={{ label: t("retry"), onRetry }}
+          />
+        )}
+        {report === null ? null : tab === "overview" ? (
+          <UsageOverview report={report} t={t} />
+        ) : (
+          <UsageList rows={rows} t={t} title={rowTitle} withActivity={tab === "sessions"} />
+        )}
+      </Stack>
     </Stack>
   );
 }

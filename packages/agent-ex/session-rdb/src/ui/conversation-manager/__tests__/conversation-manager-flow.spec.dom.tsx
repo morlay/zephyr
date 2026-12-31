@@ -11,7 +11,18 @@ import {
   type ManagerFlow,
 } from "../../../__tests__/support/manager-flow.ts";
 import { renderManagerPage } from "../../../__tests__/support/manager-render.tsx";
-import { captureDownloads, elementOf } from "../../../__tests__/support/downstream.ts";
+import { captureDownloads } from "../../../__tests__/support/downstream.ts";
+
+// 顶部横幅（成功结果的 `Toast`）是 portal 到 body 的：不在渲染容器里。
+function toastText(): string {
+  return document.body.querySelector('[data-role="toast"]')?.textContent ?? "";
+}
+
+// 归档过滤的下拉：点触发按钮（`role=combobox`）再点浮层里那一项（`role=option`）。
+function chooseArchived(optionLabel: string): void {
+  fireEvent.click(screen.getByRole("combobox", { name: zh["filter.archived"] }));
+  fireEvent.click(screen.getByRole("option", { name: optionLabel }));
+}
 
 async function start(): Promise<ManagerFlow> {
   const flow = await startManagerFlow();
@@ -45,9 +56,7 @@ describe("L3 对话管理页：多选批量删除", () => {
     expect(await flow.host.headerOf("bulk-b")).toBeUndefined();
     // 逐条结算的聚合文案：两条都删掉，没有失败项。
     await waitFor(() => {
-      expect(container.querySelector('[data-notice="result"]')?.textContent).toContain(
-        "已删除 2 条会话，0 条未删除。",
-      );
+      expect(toastText()).toContain("已删除 2 条会话，0 条未删除。");
     });
   });
 });
@@ -69,9 +78,9 @@ describe("L3 对话管理页：批量删除的逐条结算", () => {
 
     // 聚合文案：删掉几条、几条未删 + 未删那条的会话与原因（宿主给的域码折成的可读文案）。
     await waitFor(() => {
-      expect(container.querySelector('[data-notice="result"]')).not.toBeNull();
+      expect(toastText()).not.toBe("");
     });
-    const notice = container.querySelector('[data-notice="result"]')?.textContent ?? "";
+    const notice = toastText();
     expect(notice).toContain("已删除 1 条会话，1 条未删除。");
     expect(notice).toContain("mix-unarchived");
     expect(notice).toContain(zh["failure.notArchived"]);
@@ -81,24 +90,23 @@ describe("L3 对话管理页：批量删除的逐条结算", () => {
   });
 });
 
-describe("L3 对话管理页：筛选 chip", () => {
-  test("点「已归档」只剩归档行，点「全部」恢复", async () => {
+describe("L3 对话管理页：归档过滤下拉", () => {
+  test("选「仅已归档」只剩归档行，选回「全部」恢复", async () => {
     const flow = await start();
     await seedTitledSession(flow.host, "archived-one", "归档过的会话");
     await seedTitledSession(flow.host, "kept-one", "没归档的会话");
     await archiveSessionsInDb(flow.host, ["archived-one"]);
-    const container = renderPage(flow);
+    renderPage(flow);
 
     await screen.findByText("归档过的会话");
-    const group = elementOf(container, '[data-filter="archived"]');
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.archived.only"] }));
+    chooseArchived(zh["filter.archived.only"]);
 
     await waitFor(() => {
       expect(screen.queryByText("没归档的会话")).toBeNull();
     });
     expect(screen.getByText("归档过的会话")).toBeTruthy();
 
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.archived.all"] }));
+    chooseArchived(zh["filter.archived.all"]);
     await waitFor(() => {
       expect(screen.getByText("没归档的会话")).toBeTruthy();
     });

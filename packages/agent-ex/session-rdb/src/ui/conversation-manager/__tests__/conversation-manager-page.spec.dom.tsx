@@ -8,7 +8,6 @@ import type { ConversationManagerFace } from "../conversation-manager.controller
 import { ConversationManagerRequestError } from "../conversation-manager.controller.ts";
 import type { SessionRowsRequest } from "@morlay/session-rdb/endpoint";
 import type { ConversationManagerRowsPage } from "../conversation-manager.controller.ts";
-import { rowSelectStyle, selectAllStyle } from "../conversation-manager-page.css.ts";
 import { zh } from "../locales.ts";
 import type { ConversationManagerTranslate } from "../locales.ts";
 
@@ -164,8 +163,25 @@ async function renderPage(options: {
   return { faces, container: view.container };
 }
 
+// 列表行（`ListRow`）的文案：行是 `data-role="list-row"` 的块（不是 `listitem`，分页那一条才是 `li`）。
 function rowTexts(): string[] {
-  return screen.queryAllByRole("listitem").map((row) => row.textContent ?? "");
+  return [...document.querySelectorAll('[data-role="list-row"]')].map(
+    (row) => row.textContent ?? "",
+  );
+}
+
+// 顶部横幅（成功结果）的文案：它是 portal 到 body 的 `Toast`（不在渲染容器里）。
+function toastText(): string {
+  return document.body.querySelector('[data-role="toast"]')?.textContent ?? "";
+}
+
+// 选一个下拉里的选项：先点触发按钮（`role=combobox`），再点浮层里那一项（`role=option`）。
+function chooseOption(
+  labelKey: "filter.time" | "filter.archived" | "usage.range",
+  optionLabel: string,
+): void {
+  fireEvent.click(screen.getByRole("combobox", { name: zh[labelKey] }));
+  fireEvent.click(screen.getByRole("option", { name: optionLabel }));
 }
 
 describe("对话管理页：列表与搜索", () => {
@@ -291,18 +307,37 @@ describe("对话管理页：列表与搜索", () => {
     expect(screen.getAllByRole("button", { name: zh.import }).length).toBeGreaterThan(0);
   });
 
-  test("默认不显示子代理会话，勾选后显示并带标记", async () => {
+  test("默认不显示子代理会话；勾选「显示子代理会话」后出现子代理行（带标记、标题只一次），再关掉收回", async () => {
     const sub: Row = { sessionId: "s4", title: "子代理会话", updatedAt: 4_000, origin: "subagent" };
-    await renderPage({ archived: [C.sessionId], sessions: [A, B, C, sub] });
+    const bench = await renderPage({ archived: [C.sessionId], sessions: [A, B, C, sub] });
 
     expect(rowTexts()).toHaveLength(3);
     expect(screen.queryByText("子代理会话")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: zh.showSubagents }));
+    const toggle = (): HTMLElement => screen.getByRole("checkbox", { name: zh.showSubagents });
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle());
     await waitFor(() => {
       expect(rowTexts()).toHaveLength(4);
     });
-    expect(screen.getByText(zh.subagent)).toBeTruthy();
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+
+    const subRow = elementOf(bench.container, '[data-session-id="s4"]');
+    expect(subRow.getAttribute("data-subagent")).toBe("true");
+    expect(within(subRow).getByText(zh.subagent)).toBeTruthy();
+    // 行里标题只出现一次：行首选择框只露方框（label 在视觉隐藏的包裹里，不摊成可见文字）。
+    expect(within(subRow).getAllByText("子代理会话")).toHaveLength(1);
+    expect(
+      within(subRow)
+        .getByRole("checkbox", { name: "选择 子代理会话" })
+        .querySelector("span:not([data-slot])")?.textContent,
+    ).toBe("选择 子代理会话");
+
+    fireEvent.click(toggle());
+    await waitFor(() => {
+      expect(rowTexts()).toHaveLength(3);
+    });
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
   });
 
   test("每页 20 条，翻页生效，搜索回到第一页", async () => {
@@ -576,7 +611,7 @@ describe("对话管理页：动作", () => {
     });
   });
 
-  test("成功提示落在 role=status，失败原因落在 role=alert", async () => {
+  test("成功结果走顶部横幅（Toast），失败原因落在 role=alert", async () => {
     const bench = await renderPage({
       archived: [C.sessionId],
       faces: {
@@ -590,11 +625,8 @@ describe("对话管理页：动作", () => {
     const file = new File([new Uint8Array([1])], "session.zip", { type: "application/zip" });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => {
-      expect(screen.getByText(zh.imported)).toBeTruthy();
+      expect(toastText()).toContain(zh.imported);
     });
-    expect(bench.container.querySelector('[data-notice="result"]')?.getAttribute("role")).toBe(
-      "status",
-    );
 
     fireEvent.click(screen.getByRole("button", { name: "删除 会话 C" }));
     fireEvent.click(await screen.findByRole("button", { name: zh.confirmAccept }));
@@ -615,9 +647,8 @@ describe("对话管理页：动作", () => {
   });
 
   test("行上只有日常管理动作：归档 / 导出 / 删除，没有修复 / 定位 / 覆盖导入", async () => {
-    await renderPage({ archived: [] });
-    const row = screen.getAllByRole("listitem")[0];
-    if (row === undefined) throw new Error("missing row");
+    const bench = await renderPage({ archived: [] });
+    const row = elementOf(bench.container, "[data-session-id]");
     expect(
       [...row.querySelectorAll("[data-action]")].map((node) => node.getAttribute("data-action")),
     ).toEqual(["archive", "export", "remove"]);
@@ -694,7 +725,7 @@ describe("对话管理页：动作", () => {
   });
 
   test("批量归档逐条结算：失败那条的会话与原因进同一条提示", async () => {
-    const bench = await renderPage({
+    await renderPage({
       archived: [],
       faces: {
         archive: vi.fn(async (sessionId: string) => {
@@ -714,9 +745,9 @@ describe("对话管理页：动作", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: zh["bulkArchive.confirmAccept"] }));
 
     await waitFor(() => {
-      expect(bench.container.querySelector('[data-notice="result"]')).not.toBeNull();
+      expect(toastText()).not.toBe("");
     });
-    const notice = bench.container.querySelector('[data-notice="result"]')?.textContent ?? "";
+    const notice = toastText();
     expect(notice).toContain("已归档 1 条会话，1 条失败。");
     expect(notice).toContain("s2");
     expect(notice).toContain(zh["failure.missing"]);
@@ -776,8 +807,7 @@ describe("对话管理页：动作", () => {
   test("按筛选结果批量导出：当前的搜索与归档筛选原样交给动作面", async () => {
     const bench = await renderPage({ archived: [B.sessionId] });
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "会话" } });
-    const group = elementOf(bench.container, '[data-filter="archived"]');
-    fireEvent.click(within(group).getByRole("button", { name: zh["filter.archived.only"] }));
+    chooseOption("filter.archived", zh["filter.archived.only"]);
     // 先让列表按新筛选重拉一次，再导出：动作面拿到的必须与列表同一组条件。
     await waitFor(() => {
       expect(bench.faces.listRows).toHaveBeenCalledWith(
@@ -844,7 +874,7 @@ describe("对话管理页：token 用量统计", () => {
       archived: [],
       faces: { loadUsage: vi.fn(async () => REPORT) },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await waitFor(() => {
       expect(bench.faces.loadUsage).toHaveBeenCalledTimes(1);
     });
@@ -857,22 +887,20 @@ describe("对话管理页：token 用量统计", () => {
   test("二层切维度，时间范围切换会带参数重新请求", async () => {
     const loadUsage = vi.fn(async () => REPORT);
     await renderPage({ archived: [], faces: { loadUsage } });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
 
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
     expect(screen.getByText("deepseek-official / v4")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.sessions"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["usage.sessions"] }));
     expect(screen.getByText("会话 A")).toBeTruthy();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: zh["usage.range.days"].replace("{n}", "7") }),
-    );
+    chooseOption("usage.range", zh["usage.range.days"].replace("{n}", "7"));
     await waitFor(() => {
       expect(loadUsage).toHaveBeenLastCalledWith("7d");
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.range.week"] }));
+    chooseOption("usage.range", zh["usage.range.week"]);
     await waitFor(() => {
       expect(loadUsage).toHaveBeenLastCalledWith("week");
     });
@@ -888,7 +916,7 @@ describe("对话管理页：token 用量统计", () => {
       archived: [],
       faces: { loadUsage: vi.fn(async () => withCache) },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
 
     const metric = (key: string): string | null | undefined =>
@@ -906,9 +934,9 @@ describe("对话管理页：token 用量统计", () => {
       archived: [],
       faces: { loadUsage: vi.fn(async () => REPORT) },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
 
     expect(
       bench.container.querySelectorAll('[data-usage-key="deepseek-official / v4"]').length,
@@ -923,9 +951,9 @@ describe("对话管理页：token 用量统计", () => {
       archived: [],
       faces: { loadUsage: vi.fn(async () => REPORT) },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.models"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["usage.models"] }));
     expect(bench.container.querySelector('[data-usage-cell="turns"]')).toBeNull();
     expect(bench.container.querySelector('[data-usage-cell="output"]')).not.toBeNull();
   });
@@ -935,16 +963,16 @@ describe("对话管理页：token 用量统计", () => {
       archived: [],
       faces: { loadUsage: vi.fn(async () => REPORT) },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await screen.findByText(zh["usage.all"]);
-    expect(screen.queryByRole("button", { name: zh["usage.onlySubagents"] })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: zh["usage.onlySubagents"] })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.sessions"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["usage.sessions"] }));
     const subagentRow = elementOf(bench.container, '[data-usage-key="s4"]');
     expect(subagentRow.getAttribute("data-subagent")).toBe("true");
     expect(within(subagentRow).getByText(zh.subagent)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: zh["usage.onlySubagents"] }));
+    fireEvent.click(screen.getByRole("checkbox", { name: zh["usage.onlySubagents"] }));
     expect(bench.container.querySelector('[data-usage-key="s1"]')).toBeNull();
     expect(bench.container.querySelector('[data-usage-key="s4"]')).not.toBeNull();
   });
@@ -958,7 +986,7 @@ describe("对话管理页：token 用量统计", () => {
         }),
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
     await waitFor(() => {
       expect(screen.getByText("操作失败：boom")).toBeTruthy();
     });
@@ -971,7 +999,7 @@ describe("对话管理页：token 用量统计", () => {
       return REPORT;
     });
     await renderPage({ archived: [], faces: { loadUsage } });
-    fireEvent.click(screen.getByRole("button", { name: zh["view.usage"] }));
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
 
     const retry = await screen.findByRole("button", { name: zh.retry });
     fail = false;
@@ -985,7 +1013,121 @@ describe("对话管理页：token 用量统计", () => {
   });
 });
 
+describe("对话管理页：选择、批量条与结果横幅", () => {
+  test("勾选一行出现批量条（已选 1 条 + 工具条），清空选择后收回", async () => {
+    const bench = await renderPage({ archived: [C.sessionId] });
+    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
+    expect(bar().getAttribute("data-bulk")).toBe("idle");
+    expect(screen.queryByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 C" }));
+    await waitFor(() => {
+      expect(bar().getAttribute("data-bulk")).toBe("active");
+    });
+    expect(screen.getByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeTruthy();
+    expect(screen.getByText(zh["bulk.selected"].replace("{count}", "1"))).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: zh["bulk.clear"] }));
+    await waitFor(() => {
+      expect(bar().getAttribute("data-bulk")).toBe("idle");
+    });
+    expect(screen.queryByRole("toolbar", { name: zh["bulk.toolbar"] })).toBeNull();
+  });
+
+  test("翻页清选择：换页后批量条收回，回到原页也不恢复旧选择", async () => {
+    const many: Row[] = Array.from({ length: 25 }, (_unused, index) => ({
+      sessionId: "s" + String(index),
+      title: "会话 " + String(index),
+    }));
+    const bench = await renderPage({ archived: many.map((row) => row.sessionId), sessions: many });
+    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 0" }));
+    await waitFor(() => {
+      expect(bar().getAttribute("data-bulk")).toBe("active");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: zh["page.next"] }));
+    await waitFor(() => {
+      expect(screen.getByText("第 2 / 2 页")).toBeTruthy();
+      expect(rowTexts()).toHaveLength(5);
+    });
+    expect(bar().getAttribute("data-bulk")).toBe("idle");
+
+    fireEvent.click(screen.getByRole("button", { name: zh["page.previous"] }));
+    await waitFor(() => {
+      expect(screen.getByText("第 1 / 2 页")).toBeTruthy();
+      expect(rowTexts()).toHaveLength(20);
+    });
+    expect(bar().getAttribute("data-bulk")).toBe("idle");
+  });
+
+  test("切到统计清选择：切回会话时批量条不在", async () => {
+    const bench = await renderPage({ archived: [C.sessionId] });
+    const bar = (): HTMLElement => elementOf(bench.container, '[data-role="bulk-bar"]');
+    fireEvent.click(screen.getByRole("checkbox", { name: "选择 会话 C" }));
+    await waitFor(() => {
+      expect(bar().getAttribute("data-bulk")).toBe("active");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
+    await waitFor(() => {
+      expect(bench.container.querySelector('[data-view="usage"]')).not.toBeNull();
+    });
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.sessions"] }));
+    await waitFor(() => {
+      expect(bench.container.querySelector('[data-view="sessions"]')).not.toBeNull();
+    });
+    expect(bar().getAttribute("data-bulk")).toBe("idle");
+  });
+
+  test("删除成功：确认后结果走顶部横幅（Toast）", async () => {
+    const bench = await renderPage({ archived: [C.sessionId] });
+    fireEvent.click(screen.getByRole("button", { name: "删除 会话 C" }));
+    fireEvent.click(await screen.findByRole("button", { name: zh.confirmAccept }));
+    await waitFor(() => {
+      expect(bench.faces.remove).toHaveBeenCalledWith("s3");
+    });
+    await waitFor(() => {
+      expect(toastText()).toContain(zh.removed);
+    });
+  });
+});
+
 describe("对话管理页：框架与状态态", () => {
+  test("布局：页面撑满（full + 不滚）、Tabs / 工具行 / 批量条 / 分页固定，滚动区只有列表", async () => {
+    const bench = await renderPage({ archived: [B.sessionId] });
+    const root = elementOf(bench.container, '[data-role="page"]');
+    expect(root.getAttribute("data-width")).toBe("full");
+    expect(root.getAttribute("data-scroll-mode")).toBe("none");
+    // 整页不滚：滚动层不再自己滚（overflow hidden），滚动落在列表区那一层。
+    expect(bench.container.querySelector('[data-scroll="page"]')?.className).not.toBe(
+      elementOf(bench.container, '[data-role="list-scroll"]').className,
+    );
+
+    const scroll = elementOf(bench.container, '[data-role="list-scroll"]');
+    expect(scroll.querySelector("[data-session-id]")).not.toBeNull();
+    // 固定的四样都不在滚动区里（不随列表滚走）。
+    expect(scroll.querySelector('[data-role="tabs"]')).toBeNull();
+    expect(scroll.querySelector('[data-role="filters"]')).toBeNull();
+    expect(scroll.querySelector('[data-role="bulk-bar"]')).toBeNull();
+    expect(scroll.querySelector("[data-pagination]")).toBeNull();
+  });
+
+  test("布局：统计视图同样只滚数据区（维度 Tabs / 范围 / 仅子代理固定）", async () => {
+    const bench = await renderPage({
+      archived: [],
+      faces: { loadUsage: vi.fn(async () => REPORT) },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: zh["view.usage"] }));
+    await screen.findByText(zh["usage.all"]);
+
+    const scroll = elementOf(bench.container, '[data-role="usage-scroll"]');
+    expect(scroll.querySelector("[data-usage-key]")).not.toBeNull();
+    expect(scroll.querySelector('[data-role="tabs"]')).toBeNull();
+    expect(scroll.querySelector('[data-filter="usage-range"]')).toBeNull();
+  });
+
   test("标题行固定在页头（滚动层外），过滤行、搜索行、列表与分页在滚动层里", async () => {
     const bench = await renderPage({ archived: [B.sessionId] });
     const heading = bench.container.querySelector('[data-role="page-heading"]');
@@ -1000,14 +1142,35 @@ describe("对话管理页：框架与状态态", () => {
     expect(scroll!.querySelector("[data-pagination]")).not.toBeNull();
   });
 
-  test("过滤 chip 用 aria-pressed 说选中", async () => {
+  test("过滤收拢到一行：时间 / 归档是下拉（combobox），显示子代理是可点的勾选框（checkbox）", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
-    const group = elementOf(bench.container, '[data-filter="subagents"]');
+    const group = elementOf(bench.container, '[data-role="filters"]');
     expect(group.getAttribute("role")).toBe("group");
-    const chip = within(group).getByRole("button", { name: zh.showSubagents });
-    expect(chip.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(chip);
-    expect(chip.getAttribute("aria-pressed")).toBe("true");
+
+    const time = within(group).getByRole("combobox", { name: zh["filter.time"] });
+    expect(time.textContent).toContain(zh["filter.time.all"]);
+    chooseOption("filter.time", zh["filter.time.7d"]);
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: zh["filter.time"] }).textContent).toContain(
+        zh["filter.time.7d"],
+      );
+    });
+
+    const archived = within(group).getByRole("combobox", { name: zh["filter.archived"] });
+    expect(archived.textContent).toContain(zh["filter.archived.all"]);
+
+    const subagents = within(group).getByRole("checkbox", { name: zh.showSubagents });
+    expect(subagents.getAttribute("aria-checked")).toBe("false");
+    // 可见文案就是 label（点文字也能切）——不是「文字 + 旁边一个开关」的两截。
+    expect(subagents.textContent).toBe(zh.showSubagents);
+    fireEvent.click(subagents);
+    await waitFor(() => {
+      expect(
+        within(group)
+          .getByRole("checkbox", { name: zh.showSubagents })
+          .getAttribute("aria-checked"),
+      ).toBe("true");
+    });
   });
 
   test("清空按钮只在有查询时出现，点了清空并还原列表", async () => {
@@ -1025,25 +1188,44 @@ describe("对话管理页：框架与状态态", () => {
     expect(inputOf(screen.getByRole("searchbox")).value).toBe("");
   });
 
-  test("分页条是带 aria-label 的导航", async () => {
+  test("分页条是带 aria-label 的导航（zephyr-ui 的 Pagination），外层带页码读数", async () => {
     const bench = await renderPage({ archived: [C.sessionId] });
     const nav = screen.getByRole("navigation", { name: zh["page.nav"] });
-    expect(nav).toBe(bench.container.querySelector("[data-pagination]"));
+    expect(nav).toBe(bench.container.querySelector('[data-role="pagination"]'));
+    const bar = elementOf(bench.container, "[data-pagination]");
+    expect(bar.getAttribute("data-page-current")).toBe("1");
+    expect(bar.getAttribute("data-page-total")).toBe("1");
   });
 
-  test("两处原生 checkbox 用同一组对齐：全选的 label 是 inline-flex，行的裸 input 自己居中", async () => {
+  test("选择：全选是 Checkbox 组件（部分选中是 indeterminate），行首选择框只露方框", async () => {
     const bench = await renderPage({ archived: [] });
 
-    // 全选：label 自己包住 checkbox 与文字（外层 Row 是横向布局，管不到 label 内部）。
-    const allBox = screen.getByLabelText(zh.selectAll);
-    const label = allBox.closest("label");
-    expect(label?.className).toBe(selectAllStyle);
-    expect(label?.querySelector("input[type=checkbox]")).toBe(allBox);
-    expect(label?.textContent).toBe(zh.selectAll);
+    const allBox = screen.getByRole("checkbox", { name: zh.selectAll });
+    expect(allBox.textContent).toBe(zh.selectAll);
+    expect(allBox.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(allBox);
+    await waitFor(() => {
+      expect(
+        screen.getByRole("checkbox", { name: zh.selectAll }).getAttribute("aria-checked"),
+      ).toBe("true");
+    });
 
-    // 行上的裸 input：父级 Row 的交叉轴默认 stretch，所以它要 align-self。
-    const rowBox = bench.container.querySelector("[data-select]");
-    expect(rowBox?.className).toBe(rowSelectStyle);
+    // 取消全选，改选一行：全选变成部分选中（mixed）。
+    fireEvent.click(screen.getByRole("checkbox", { name: zh.selectAll }));
+    const row = elementOf(bench.container, '[data-session-id="s1"]');
+    const rowBox = within(row).getByRole("checkbox", { name: "选择 会话 A" });
+    fireEvent.click(rowBox);
+    await waitFor(() => {
+      expect(
+        screen.getByRole("checkbox", { name: zh.selectAll }).getAttribute("aria-checked"),
+      ).toBe("mixed");
+    });
+
+    // 行首的选择框只露方框：label（「选择 会话 A」）是给读屏的名字，可见文本在视觉隐藏的包裹里；
+    // 行里的标题因此只出现一次。
+    const compact = within(row).getByRole("checkbox", { name: "选择 会话 A" });
+    expect(compact.querySelector("span:not([data-slot])")?.textContent).toBe("选择 会话 A");
+    expect(within(row).getAllByText("会话 A")).toHaveLength(1);
   });
 
   test("读取中：状态占满面板并居中，此时不画标题行与搜索行", async () => {
