@@ -219,15 +219,15 @@ export const STYLE_TABLES: readonly StyleTableAdaptation[] = [
       ),
       ".switch[aria-checked=false] .thumb": rewritten(
         "Switch.css.ts",
-        "整表重写：滑块底色统一 `content.onAccent`（上游两档 `switch-thumb` 与 `label-primary-foreground` 同为白，合并成一条）",
+        "整表重写：未选中档的滑块底色 `content.onAccent`（白，近似上游 `switch-thumb` 的浅色两档）",
       ),
       ".switch[aria-checked=true]": rewritten(
         "Switch.css.ts",
-        "整表重写：`switchRecipe` 的 `checked: true` 变体（`background.accent.default`，上游 brand-primary）",
+        "整表重写：`switchRecipe` 的 `checked: true` 变体（`background.primary.default` 主色黑 / 白，上游 `brand-primary`）",
       ),
       ".switch[aria-checked=true] .thumb": rewritten(
         "Switch.css.ts",
-        "整表重写：`switchThumbRecipe` 的 `checked: true` 变体（`transform: translateX(16px)`）",
+        "整表重写：`switchThumbRecipe` 的 `checked: true` 变体（`transform: translateX(16px)` + 主色上的前景 `content.onPrimary`，上游 `label-primary-foreground`）",
       ),
     },
   },
@@ -615,7 +615,7 @@ export const STYLE_TABLES: readonly StyleTableAdaptation[] = [
       ),
       ".tabActive::after": rewritten(
         "Tabs.css.ts",
-        "整表重写：`selected: true` 变体里的 `&::after` 铺主色（上游 state-business-primary → our `content.accent`）",
+        "整表重写：`selected: true` 变体里的 `&::after` 铺 business 蓝（上游 `state-business-primary` → our `content.accent`，不是主色）",
       ),
       ".tabLabel": rewritten(
         "Tabs.css.ts",

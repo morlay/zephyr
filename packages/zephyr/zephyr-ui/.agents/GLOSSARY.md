@@ -71,14 +71,21 @@ _避免使用_：路由条目、route
 ### 主题
 
 **自有 design system**（our design system）：
-本包的主题：我们自己的 token 设计（189 个 leaf：`color.scale` 72 / `color.semantic` 54 / 尺度域 63），手写在 `src/theme/`——契约树 `tokens.ts`、值 `values/`（只有色阶分 light / dark，语义与尺度域单值）、产出 `theme.css.ts`、排版 role `textStyle` 与 token 目录 `defaults.ts`。见[自有 design system](./designs/20261230-自有design-system.md)。
+本包的主题：我们自己的 token 设计（193 个 leaf：`color.scale` 72 / `color.semantic` 58 / 尺度域 63），手写在 `src/theme/`——契约树 `tokens.ts`、值 `values/`（只有色阶分 light / dark，语义与尺度域单值）、产出 `theme.css.ts`、排版 role `textStyle` 与 token 目录 `defaults.ts`。见[自有 design system](./designs/20261230-自有design-system.md)。
 _避免使用_：主题 token 表、token 生成物
 
 **主题契约**（theme contract）：
-`@morlay/zephyr-ui/theme` 的 `vars`：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——契约树是自有 design system 的语义名字树（189 个 leaf，leaf = our 变量名 `zui-<path kebab>`）；`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`。`theme.css.ts` 用 `createGlobalTheme` 把浅 / 深两套值写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题（两套只有色阶不同）。
+`@morlay/zephyr-ui/theme` 的 `vars`：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——契约树是自有 design system 的语义名字树（193 个 leaf，leaf = our 变量名 `zui-<path kebab>`）；`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`。`theme.css.ts` 用 `createGlobalTheme` 把浅 / 深两套值写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题（两套只有色阶不同）。
 
 **token 目录**（`THEME_TOKENS`）：
-189 项 token 的目录（`name` / `path` / `group` / `type` / `default`），运行期从契约树与值树派生；语义颜色的默认值展开成该配色的实际色值。theming 面板按它列目录。
+193 项 token 的目录（`name` / `path` / `group` / `type` / `default`），运行期从契约树与值树派生；语义颜色的默认值展开成该配色的实际色值。theming 面板按它列目录。
+
+**主色**（primary）：
+主操作 / 选中 / 当前 / 指示器的颜色：中性黑 / 白对偶（浅色黑底白字 `#0f1115` / 白、深色白底黑字 `#f9fafb` / `#151517`），M3 `primary` / `onPrimary` 口径 —— `background.primary.{default,hover,active}` 与 `content.onPrimary`，取色阶 `gray.12` 两侧与 `gray.1`。对齐上游 `--dsw-alias-brand-primary` / `button-primary-fill` / `button-primary-hover` / `label-primary-foreground`。见[自有 design system](./designs/20261230-自有design-system.md)。
+_避免使用_：品牌蓝、accent（那是 business / link 蓝）
+
+**business 蓝**（accent）：
+不是主色：focus 环（`border.focus`）、输入框 focus 边框（`border.accent`）、链接（`content.link` / `linkHover`）、business / 信息高亮（`content.accent`、`background.accent.*`、`background.selection`）、蓝底上的字（`content.onAccent`）。色阶 `accent` = 上游 deepseek 蓝（`state-business-*` / `link` = deepseek-500 / 400）。上游 `brand-primary-new-color` 虽带 brand 名、值是蓝（rgb(65,118,230)），也归这一档。
 
 **主题默认值**（`tokenDefaultOf`）：
 按 our 变量名（`--zui-…`）查某配色下的默认值（`mode` 缺省 `light`；`var(--zui-…)` 递归展开到字面值，未知名字是 `undefined`）；theming 面板的默认值 / 占位符 / 重置用它。

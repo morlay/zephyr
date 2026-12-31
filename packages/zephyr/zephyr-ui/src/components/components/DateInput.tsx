@@ -2,7 +2,7 @@
 // 分段、走位、范围（`min` / `max`）与本地化的段顺序都由 `@ui-sdk/react/date-input` 绑定；`value` 是
 // `"2026-03-14"` 这样的字符串（`null` 表示空），由调用方持有。
 // 视觉自写（上游 `ui-primitives` 没有同名片）：与同包 `TimeInput.module.css` 同一档（外壳照上游
-// `Input.module.css` 的 `.wrap`，分段等宽数字居中、段间文字三级字色、聚焦时外壳描边换主色）。
+// `Input.module.css` 的 `.wrap`，分段等宽数字居中、段间文字三级字色、聚焦时外壳描边换 `border.accent`（聚焦蓝，不是主色））。
 
 import type { ReactNode } from "react";
 import { DateInput as UiDateInput, DateInputSegment } from "@ui-sdk/react/date-input";

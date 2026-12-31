@@ -61,8 +61,9 @@ export const alertDialogConfirmRecipe = recipe({
     paddingInline: vars.space["3"],
     border: 0,
     borderRadius: vars.radius.sm,
-    background: vars.color.semantic.background.accent.default,
-    color: vars.color.semantic.content.onAccent,
+    // 确认 = 主色按钮（照 Button 的 primary 档：主色底 + 主色上的前景）；tone=danger 由变体换错误色。
+    background: vars.color.semantic.background.primary.default,
+    color: vars.color.semantic.content.onPrimary,
     font: "inherit",
     fontSize: vars.typography.fontSize.sm,
     lineHeight: vars.typography.lineHeight.md,
@@ -79,7 +80,7 @@ export const alertDialogConfirmRecipe = recipe({
       "(hover: hover)": {
         selectors: {
           "&:hover:not([aria-disabled='true']):not([data-disabled])": {
-            background: vars.color.semantic.background.accent.hover,
+            background: vars.color.semantic.background.primary.hover,
           },
         },
       },

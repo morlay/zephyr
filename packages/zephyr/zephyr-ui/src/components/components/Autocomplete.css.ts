@@ -2,7 +2,7 @@
 // 0.5px `border.strong` 描边、`radius.md`、`background.surface` 底、14/22 主字色），尾部展开按钮照
 // `SearchField.module.css` 的 `.clear`（24×24、`radius.sm`、hover 底、focus-visible 环内缩 2px）；浮层材质复用
 // `surface.css.ts` 的 `surfaceRecipe` / `surfaceMaterialStyle`，行照 `Menu.css.ts` 的 `menuItemRecipe` 档，
-// 匹配到的片段（ui-sdk 包在 `<mark>` 里）用主色文字标出、不铺底。
+// 匹配到的片段（ui-sdk 包在 `<mark>` 里）用 business 蓝文字标出、不铺底（信息高亮，不是主色）。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `autocomplete` 的 part 名（input / content —— 它没有 `root` 槽）；
 // 变体 `disabled` 吃 `AutocompleteInputState` 的 part state（输入文字降一档）。外壳的 div 用 `style()` 常量。
@@ -126,7 +126,7 @@ export const autocompleteEmptyStyle = style({
   color: vars.color.semantic.content.tertiary,
 });
 
-// 匹配到的片段（ui-sdk 包在 `<mark>` 里）：主色文字标出、不铺底（后代规则锚菜单行文字的常量类名）。
+// 匹配到的片段（ui-sdk 包在 `<mark>` 里）：business 蓝文字标出、不铺底（信息高亮，不是主色；后代规则锚菜单行文字的常量类名）。
 globalStyle(`${menuItemLabelStyle} mark`, {
   background: "transparent",
   color: vars.color.semantic.content.accent,

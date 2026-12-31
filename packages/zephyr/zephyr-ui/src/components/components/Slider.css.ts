@@ -40,7 +40,8 @@ export const sliderRecipe = slotsRecipe({
     indicator: {
       borderRadius: vars.radius.full,
       cornerShape: "round",
-      background: vars.color.semantic.background.accent.default,
+      // 主色指示条（不是 business 蓝）：上游没有同名件，按主色角色取 primary。
+      background: vars.color.semantic.background.primary.default,
     },
     thumb: {
       display: "inline-flex",

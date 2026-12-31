@@ -1,6 +1,6 @@
 # 自有 design system
 
-状态：已实现——主题是我们自己的 design system，契约树与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（189 leaf）；组件样式全是 `*.css.ts`（`recipe` / `slotsRecipe` / `style()` 常量），本包 `src/` 与 `apps/ui-gallery/src/` 的自有 `*.module.css` 归零，上游 20 张表的视觉全部重写进本包 `.css.ts`（不再 import 上游 `*.module.css`，`--dsw-*` 清零）；上游 `--dsw-*` 映射 / 复写后置。
+状态：已实现——主题是我们自己的 design system，契约树与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（193 leaf）；组件样式全是 `*.css.ts`（`recipe` / `slotsRecipe` / `style()` 常量），本包 `src/` 与 `apps/ui-gallery/src/` 的自有 `*.module.css` 归零，上游 20 张表的视觉全部重写进本包 `.css.ts`（不再 import 上游 `*.module.css`，`--dsw-*` 清零）；上游 `--dsw-*` 映射 / 复写后置。
 上行：[行为与渲染分层](./20261214-行为与渲染分层.md)
 关联：[ADR 自写样式走 vanilla-extract 的主题契约](../adrs/20261230-自写样式走vanilla-extract的主题契约.md) · [ADR 组件样式是 recipes 且与 ui-sdk 对应](../adrs/20261230-组件样式是recipes且与ui-sdk对应.md) · [组件陈列与主题预览](./20261230-组件陈列与主题预览.md) · [本包如何写](../standards/HOW_TO_WRITE.md) · [本包如何验证](../standards/HOW_TO_VERIFY.md) · [术语表](../GLOSSARY.md)
 
@@ -11,19 +11,19 @@
 
 ## 现状事实
 
-1. **契约树 189 个 leaf**：`color.scale` 72（6 色系 × `"1".."12"`）· `color.semantic` 54（`background` 27 / `content` 17 / `border` 10）· `typography` 22 · `space` 12 · `radius` 6 · `shadow` 5 · `motion` 6 · `focusRing` 3 · `opacity` 3 · `zIndex` 6。定位：`src/theme/tokens.ts` 的 `THEME_TOKEN_NAMES`。
-2. **命名模型三段**：`color.scale.<色系>.<1..12>`（唯一分 light / dark 的层）· `color.semantic.<property>.<semantic>.<role>`（property ∈ background / content / border，semantic ∈ neutral / accent / danger / warning / success / info，role ∈ default / hover / active / subtle / strong / disabled / on；中性省略 semantic、无歧义处省略 role）· 尺度域（typography / space / radius / shadow / motion / focusRing / opacity / zIndex）。
-3. **12 步色阶按 Radix 语义**：1 app 底 / 2 弱化底 / 3 控件底 / 4 hover 底 / 5 active 底 / 6 弱边框 / 7 控件边框 / 8 强边框 / 9 solid / 10 solid hover / 11 弱文字 / 12 强文字；色系 ∈ {gray, accent, red, amber, green, violet}。
+1. **契约树 193 个 leaf**：`color.scale` 72（6 色系 × `"1".."12"`）· `color.semantic` 58（`background` 30 / `content` 18 / `border` 10）· `typography` 22 · `space` 12 · `radius` 6 · `shadow` 5 · `motion` 6 · `focusRing` 3 · `opacity` 3 · `zIndex` 6。定位：`src/theme/tokens.ts` 的 `THEME_TOKEN_NAMES`。
+2. **命名模型三段**：`color.scale.<色系>.<1..12>`（唯一分 light / dark 的层）· `color.semantic.<property>.<semantic>.<role>`（property ∈ background / content / border，semantic ∈ neutral / primary / accent / danger / warning / success / info，role ∈ default / hover / active / subtle / strong / disabled / on；中性省略 semantic、无歧义处省略 role）· 尺度域（typography / space / radius / shadow / motion / focusRing / opacity / zIndex）。
+3. **12 步色阶按 Radix 语义**：1 app 底 / 2 弱化底 / 3 控件底 / 4 hover 底 / 5 active 底 / 6 弱边框 / 7 控件边框 / 8 强边框 / 9 solid / 10 solid hover / 11 弱文字 / 12 强文字；色系 ∈ {gray, accent, red, amber, green, violet}。**gray.12 两侧是主色**（浅 `#0f1115` ≈ 上游 `neutral-bluish-1000` / 深 `#f9fafb` = 上游 `neutral-bluish-50`）；**accent 是 business / link 蓝**（上游 `state-business-*` / `link` = deepseek-500 / 400），不是主色。
 4. **值文件按层拆**：`src/theme/values/` 的 `color-scale.ts`（唯一用 `ThemeSides<T>`：light / dark 两套）、`color-semantic.ts`（单值，值只引用 `vars.color.scale.*`，例外是遮罩字面量与 `white`）、`typography.ts` / `space.ts` / `radius.ts` / `shadow.ts` / `motion.ts` / `focus-ring.ts` / `opacity.ts` / `z-index.ts`（单值）、`types.ts`（`ValueShapeOf<T>` / `ThemeSides<T>` / `ThemeMode`）、`index.ts`（`themeValuesOf(mode)`）。
 5. **只有色阶分岔**：`themeValuesOf("light")` 与 `themeValuesOf("dark")` 逐 path 同构、只有 `color.scale.*` 的值不同；语义颜色与尺度域是同一份对象。
 6. **主题产出**：`theme.css.ts` 两次 `createGlobalTheme`——`body`（浅）与 `body[data-ds-dark-theme]`（深，与 `ThemePresenter` 同一个属性）；写出的变量全是 `--zui-*`，没有上游别名。
-7. **目录与默认值查询口**：`defaults.ts` 从契约树与值树派生 `THEME_TOKENS`（189 项：`name` / `path` / `group` / `type` / `default`，语义颜色的默认值展开成该配色的实际色值）与 `tokenDefaultOf(name, mode?)`；`ThemeTokenType` ∈ color / dimension / fontFamily / number / duration / easing / shadow。
+7. **目录与默认值查询口**：`defaults.ts` 从契约树与值树派生 `THEME_TOKENS`（193 项：`name` / `path` / `group` / `type` / `default`，语义颜色的默认值展开成该配色的实际色值）与 `tokenDefaultOf(name, mode?)`；`ThemeTokenType` ∈ color / dimension / fontFamily / number / duration / easing / shadow。
 8. **排版 role 是类名不是变量**：`text-styles.css.ts` 的 `textStyle` 八个 role（heading1 / heading2 / heading3 / title / body / label / caption / code），用 `vars.typography.*` 组合 `style()`，从 `./theme` 出口转出；不做 markdown 专用 role。
 9. **组件样式是 recipe**：底座 `@vanilla-extract/recipes@0.5.7`（`recipe`）+ 自写 `slotsRecipe`（Panda `sva` 的最小等价，`src/styles/slots-recipe.ts`）；`slotsRecipe` 编译期把类名算成纯数据 `SlotsRecipeConfig`，运行时 `createSlotsRecipe(config)` 由 VE 的 `addRecipe` 序列化；`createSlotsRecipe` 从新出口 `@morlay/zephyr-ui/styles` 导出（`package.json` 的 `exports` 与 `publishConfig` 同写）。
 10. **ui-sdk ↔ recipe 完全对应**：ui-sdk 的 `PartProps.className` 收 `(state) => string`（recipe 直接当 state 回调）；primitive 的 `slots`（落 `data-slot`）↔ `slotsRecipe.slots`；part `state` 字段 ↔ variants 键（boolean 变体写 `"true"` / `"false"`）；另加设计变体 `size` / `variant` / `tone` / `intent`。状态字段表：button `disabled` / `pending` / `error`，separator `orientation`，field `disabled` / `required` / `focused` / `invalid` / `valid` / `message`。
 11. **三个样板**：`Separator.css.ts`（recipe，variants `orientation`）· `Field.css.ts`（`slotsRecipe`：slots `root` / `label` / `description` / `error`，variants `invalid`；控件外壳的错误边用钩子类 + `globalStyle` 的 `:has` 过渡）· `Button.extra.css.ts`（recipe：设计变体 `tone: danger` + ui-sdk state `disabled` / `pending`）。
 12. **构建链 resolveId 修复**（`zephyr-dev/src/cordis-assets/vanilla-css.ts` 与 `devkit/src/build/vanilla-css.ts` 同形）：虚拟 `.css.ts` 模块里的裸导入（recipe 生成的 `@vanilla-extract/recipes/createRuntimeFn`）换回真实 importer 路径再解析（`skipSelf`）。
-13. **与上游的关系**：配色参考上游关键色（色阶每档优先取上游对应关键色，其余按同色系亮度阶梯补齐），**不逐条对齐 / 不做 parity**；上游 `--dsw-*` 的运行时映射 / 复写后置（未做）。
+13. **与上游的关系**：配色参考上游关键色（色阶每档优先取上游对应关键色，其余按同色系亮度阶梯补齐），**不逐条对齐 / 不做 parity**；上游 `--dsw-*` 的运行时映射 / 复写后置（未做）。**主色 = 中性黑 / 白（M3 primary 口径），accent = business / link 蓝**：`background.primary.{default,hover,active}` + `content.onPrimary` 是主色（浅黑底白字 / 深白底黑字，对齐上游 `--dsw-alias-brand-primary` / `button-primary-fill` / `button-primary-hover` / `label-primary-foreground`）；`accent` 系（`content.link` / `linkHover` / `accent` / `onAccent`、`border.focus` / `accent`、`background.accent.*` / `selection`）是 business / link 蓝（对齐上游 `state-business-*` / `link`）。组件按角色选：主操作 / 选中 / 当前 / 指示器 → primary（上游 `brand-primary` / `button-primary`）；focus 环 / 输入框 focus 边框 / 链接 / business 信息高亮 → accent（上游 `state-business` / `link`；上游 `brand-primary-new-color` 虽带 brand 名但值是蓝，归 accent）。
 14. **自有 `*.module.css` 归零**：`packages/zephyr/zephyr-ui/src` 与 `apps/ui-gallery/src` 没有自有 `*.module.css`；`src/css-modules.d.ts` 已删（本包不再消费 `*.module.css` 的类名映射）。判据：`recipes.spec.ts` 的归零判据（两个根：本包 `src/` 与预览 app 的 `src/`）。
 15. **上游表全部重写**：`style-map.ts` 的 20 张表（15 张 `ui-primitives` 表 + 5 张业务包表 `ConversationRoot` / `AgentPresetSeat` / `QuestionComposer` / `ActivitySection` / `SidebarRoot`）的落点只有 `kind: "rewritten"`（整表重写进本包 `X.css.ts`）与 `kind: "na"`（不适用 + 理由）两种，组件 TSX 不再 import 上游 `*.module.css`；`kind: "own"` 分支无条目（保留给判据口径）。判据：`style-adaptation.spec.ts`。
 16. **`--dsw-*` 清零**：全部 `.css.ts` 去注释后 `--dsw-*` 为零，判据白名单为空；字面量 `var(--*)` 只许 `--zui-*` 或登记的运行时变量（业务包 / ui-sdk 内联写的，逐名登记且必须真被用到，防过期）。
@@ -69,10 +69,10 @@ flowchart LR
 
 ## 接口与契约
 
-1. **`THEME_TOKEN_NAMES`**：契约树（189 leaf，leaf = our 变量名 `zui-<path kebab>`，唯一）。
+1. **`THEME_TOKEN_NAMES`**：契约树（193 leaf，leaf = our 变量名 `zui-<path kebab>`，唯一）。
 2. **`vars` / `ThemeVars`**：`createGlobalThemeContract(THEME_TOKEN_NAMES, (value) => value ?? "")`——`vars.<语义 path>` = `var(--zui-<语义 path kebab>)`；从 `theme.css.ts` 转出（`@morlay/zephyr-ui/theme`），引入出口即求值两套全局主题。**装配面不用自己引这里**：`theme.css.ts` 已在 UI 面出口 `src/ui/index.ts`（`@morlay/zephyr-ui/ui`）的副作用 import 注册一次——装 `provideUi()`（含 `provideClientChain()`）的应用自动带上；只有不走 `provideUi()` 的手写装配才要 `import "@morlay/zephyr-ui/theme"` 一次。
 3. **`themeValuesOf(mode)`**：`ThemeValueShape`（与契约树同构），`mode` ∈ light / dark；两棵树只有 `color.scale` 不同。
-4. **`THEME_TOKENS`**：`ThemeToken[]`（189）——`{ name: "--zui-…", path, group, type, default?: { light, dark } }`；顺序 = 契约树的 path 顺序；每个 token 都有默认值。
+4. **`THEME_TOKENS`**：`ThemeToken[]`（193）——`{ name: "--zui-…", path, group, type, default?: { light, dark } }`；顺序 = 契约树的 path 顺序；每个 token 都有默认值。
 5. **`tokenDefaultOf(name, mode?)`**：`--zui-…` → 该配色的默认值（`var(--zui-…)` 递归展开到字面值）；未知名字是 `undefined`。
 6. **`textStyle`**：`{ heading1, heading2, heading3, title, body, label, caption, code }` → 类名（不是变量）；样式由 `vars.typography.*` 组成。
 7. **`slotsRecipe(options)`**：`{ slots, base?, variants?, compoundVariants?, defaultVariants? }` → `(props?) => Record<slot, 类名>`；没样式的 slot 是空串；`createSlotsRecipe(config)` 是编译产物的运行时入口（出口不能改名 / 不能删）。
@@ -97,12 +97,12 @@ flowchart LR
 3. 单值：两套值只有 `color.scale.*` 不同（`themeValuesOf("light").color.semantic === themeValuesOf("dark").color.semantic`）。
 4. 语义值不写裸 hex / 裸 rgb，只引用色阶（遮罩与 `white` 是具名例外）。
 5. 主题真的产成 CSS：`body` 与 `body[data-ds-dark-theme]` 各写一组 `--zui-*`，非色阶声明两块相同；主题样式里没有 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*`。
-6. `THEME_TOKENS` 189 项、分组分布与契约树一致、每项都有 `type` 与浅 / 深默认值；`tokenDefaultOf` 按配色解析。
+6. `THEME_TOKENS` 193 项、分组分布与契约树一致、每项都有 `type` 与浅 / 深默认值；`tokenDefaultOf` 按配色解析。
 7. `textStyle` 八个 role 类名互不相同、样式由 `var(--zui-typography-*)` 组成。
 8. `slotsRecipe` 返回每个 slot 一个类名（无样式的空串），设计变体与 ui-sdk state 共用 variants，`defaultVariants` 与 `compoundVariants` 生效，拼错变体在类型层红。
 9. recipe ↔ ui-sdk：variants 键 ⊆ ui-sdk state 字段 ∪ 设计变体词表（字段表与 `@ui-sdk/core` 的 d.ts 对照，d.ts 变了在这里红）；`slotsRecipe` 的 slots ⊆ ui-sdk slot 名；primitive 登记表（`CSS_PRIMITIVE` / `CSS_TSX`）没有过期条目；组件 TSX 走 `className={(state) => …}` 且不 import 自有 `*.module.css`；本包 `src/` 与 `apps/ui-gallery/src/` 没有自有 `*.module.css`。
 10. 组件 `.css.ts` 只用语义颜色、不写字面量（允许清单外）、不引用 `vars.color.scale.*`；`--dsw-*` 零出现（白名单为空，注释不算）；`var(--*)` 只走 `--zui-*` 或登记的运行时变量；本包 `.css.ts`（含 `src/ui` 面字符串写变量名的那几个）的每个 `--zui-*` 都在契约里；上游 20 张表的落点都是 `rewritten` 且落点文件在本包存在。
-11. 预览 app 的 theming 面板列出 189 个 token、显示 `type` 与浅 / 深默认值、覆盖层写 `--zui-*`。
+11. 预览 app 的 theming 面板列出 193 个 token、显示 `type` 与浅 / 深默认值、覆盖层写 `--zui-*`。
 12. **主题注册点唯一且真生效**：本包生产源码触达 `theme/theme.css.ts` 的 import 恰好两条——`theme/index.ts`（转出 `vars`）与 `ui/index.ts`（副作用 import，注册一次）；干净模块图里 `import "@morlay/zephyr-ui/ui"` 后 head 里有那 1 张 theme `<style>`（`--zui-*` 浅 / 深两套都在，`getComputedStyle(document.body)` 读 `--zui-color-semantic-background-base` 得 `#fff`）；`zephyr-custom` 的真清单入口 `appClientProviders()` 同理。判据：`src/ui/__tests__/theme-registration.spec.ts`、`src/ui/__tests__/theme-registration.spec.dom.isolate.ts`、`apps/zephyr-custom/src/client/__tests__/theme-registration.spec.dom.isolate.ts`（改前红：`ui/index.ts` 的注册一撤，三条立刻红）。
 
 ## 取舍

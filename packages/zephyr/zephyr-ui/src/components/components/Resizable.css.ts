@@ -1,6 +1,6 @@
 // 可调分栏：ui-sdk `resizable` 的多 part 样式（slots = root / panel / handle）——
 // 视觉自写（原 `Resizable.module.css`）：6px 把手，中间一条 1px 分隔线（`border.default` = 上游 `border-l2`），
-// hover / 拖动 / 键盘高亮换主色（`background.accent.default`），禁用 `opacity.disabled`。
+// hover / 拖动 / 键盘高亮换主色（`background.primary.default`，黑 / 白），禁用 `opacity.disabled`。
 // 面板的 flex / min-width / min-height 与把手的 `flex: none` 归 ui-sdk 的内联样式；这里只补它没写的。
 // 变体吃 ui-sdk 的 part state：`orientation` / `disabled` / `dragging` / `hovering`（handle）与 `collapsed`（panel）。
 import { vars } from "../../theme/tokens.ts";
@@ -40,7 +40,7 @@ export const resizableRecipe = slotsRecipe({
         "(hover: hover)": {
           selectors: {
             [`&:hover${liveGate}::after`]: {
-              background: vars.color.semantic.background.accent.default,
+              background: vars.color.semantic.background.primary.default,
             },
           },
         },
@@ -73,14 +73,14 @@ export const resizableRecipe = slotsRecipe({
     dragging: {
       true: {
         handle: {
-          selectors: { "&::after": { background: vars.color.semantic.background.accent.default } },
+          selectors: { "&::after": { background: vars.color.semantic.background.primary.default } },
         },
       },
     },
     hovering: {
       true: {
         handle: {
-          selectors: { "&::after": { background: vars.color.semantic.background.accent.default } },
+          selectors: { "&::after": { background: vars.color.semantic.background.primary.default } },
         },
       },
     },

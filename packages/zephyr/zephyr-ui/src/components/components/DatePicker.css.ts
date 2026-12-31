@@ -212,8 +212,9 @@ export const datePickerDayStyle = style({
       fontWeight: vars.typography.fontWeight.medium,
     },
     "&[data-selected]": {
-      background: vars.color.semantic.background.accent.default,
-      color: vars.color.semantic.content.onAccent,
+      // 选中日：主色（黑 / 白）底 + 主色上的前景（与 Calendar 选中档同一档；今日仍用 business 蓝字区分）。
+      background: vars.color.semantic.background.primary.default,
+      color: vars.color.semantic.content.onPrimary,
       fontWeight: vars.typography.fontWeight.medium,
     },
     "&[data-outside]": { color: vars.color.semantic.content.tertiary },
@@ -227,8 +228,8 @@ export const datePickerDayStyle = style({
           background: vars.color.semantic.background.neutral.hover,
         },
         "&[data-selected]:hover": {
-          background: vars.color.semantic.background.accent.default,
-          color: vars.color.semantic.content.onAccent,
+          background: vars.color.semantic.background.primary.default,
+          color: vars.color.semantic.content.onPrimary,
         },
       },
     },

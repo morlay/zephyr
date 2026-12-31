@@ -2,7 +2,8 @@
 //
 // 上游的横幅表面在两种主题下都是深色（`toast-bg` / `toast-label` / `toast-action` 是静态三件套）；our design system
 // 的浮层表面统一走语义层（随深浅主题跟随），所以底色落 `background.raised`、文字落 `content.primary`、动作落
-// `content.accent`（悬停加深到 `content.linkHover`，上游那条 `opacity: 0.8` 的悬停档不写字面量透明度）。
+// `content.accent`（链接蓝；上游 `--dsw-alias-toast-action` = deepseek-400；悬停加深到 `content.linkHover`，上游那条
+// `opacity: 0.8` 的悬停档不写字面量透明度）。
 //
 // 动效：入场 160ms（上游 `dsh-toast-in`，= our `duration.normal`）与延迟淡出 1000ms（淡出时长与 `Toast.tsx` 的
 // `FADE_MS` 必须一致，两者都由 `--dsh-toast-hold` 对齐保持时长）。延迟与周期不是「过渡时长」语义，按上游值落字面量；

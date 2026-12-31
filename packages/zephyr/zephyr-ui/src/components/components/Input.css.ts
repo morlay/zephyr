@@ -1,11 +1,12 @@
 // 单行输入框：视觉重写自上游 `ui-primitives` 的 `Input.module.css`（外壳 / 前置图标 / 原生 input 三件）。
 // 三个 `style()` 常量（不是 recipe）：槽名是本包自己的（wrap / icon / input），没有 ui-sdk part state；
-// 焦点在 `:focus-within`（外壳描边换主色）、placeholder 与粗指针字号走选择器与 `@media`。
+// 焦点在 `:focus-within`（外壳描边换 `border.accent` = 聚焦的 business 蓝，不是主色）、placeholder 与粗指针字号走
+// 选择器与 `@media`。
 // `data-slot` 属性照 ui-sdk 落（`Field.css.ts` 的 `:has([data-slot="input-group"])` 靠它）。
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../theme/tokens.ts";
 
-/** 输入框外壳（32px 高、8px 横内距、0.5px 强描边、radius-md、控件底底；聚焦时描边换主色）。 */
+/** 输入框外壳（32px 高、8px 横内距、0.5px 强描边、radius-md、控件底底；聚焦时描边换 `border.accent` 聚焦蓝）。 */
 export const inputWrapStyle = style({
   display: "inline-flex",
   alignItems: "center",

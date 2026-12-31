@@ -44,7 +44,7 @@ just gallery dev      # 开发形态：装配、HMR、端口与退出码都归 z
 - 组件示例住 `packages/zephyr/zephyr-ui/src/components/{components,layouts}/__examples__/<Name>.tsx`（非生产、不发布；`export const example: () => ReactNode`，文件名即组件名）；另可写可选命名导出 `export const meta = { description: "一句话" }`（目录卡片与详情页的一句话描述）。新增组件后在那里补一份示例；不补会出现在目录页的「未陈列」区。
 - 组件样式是 recipes（`X.css.ts` 的 `recipe` / `slotsRecipe`，variants 对应 ui-sdk 的 state 与设计变体）；陈列页只消费组件与示例，不另写视觉——它自己的两张样式表 `gallery.css.ts` / `theming.css.ts` 同口径（token 只走 `--zui-*`、不写 `--dsw-*` 与颜色字面量）。主题页把表单收在 440px 的列里（`theming.css.ts` 的 `formColumnStyle`），说明文字跟随列宽，不横跨整页。
 - 组件目录不落文件：`src/client/gallery/catalog.ts` 用 `import.meta.glob` 收 barrel 与示例，`showcases/index.ts` 同样收场景。
-- 主题（我们的 design system）不手抄进 app：契约树（189 个 token）与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（只有色阶分浅 / 深，语义与尺度域单值），由 `theme.css.ts` 的 `createGlobalTheme` 写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题；主题页的 token 目录走 `@morlay/zephyr-ui/theme` 的 `THEME_TOKENS`。
+- 主题（我们的 design system）不手抄进 app：契约树（193 个 token）与值手写在 `packages/zephyr/zephyr-ui/src/theme/`（只有色阶分浅 / 深，语义与尺度域单值），由 `theme.css.ts` 的 `createGlobalTheme` 写成 `body` 与 `body[data-ds-dark-theme]` 两套全局主题；主题页的 token 目录走 `@morlay/zephyr-ui/theme` 的 `THEME_TOKENS`。
 
 ## 兼容性与要求
 

@@ -4,7 +4,7 @@
 // 上游 `Input.module.css` 的 `.wrap`（32px 高、0.5px 描边、radius.md、surface 底）。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `popover` 的 part 名（trigger / content / title / description / close），
-// 变体吃 ui-sdk `popover` 的 part state：`disabled`（拒绝打开，trigger）、`open`（展开时描边换主色，trigger）。
+// 变体吃 ui-sdk `popover` 的 part state：`disabled`（拒绝打开，trigger）、`open`（展开时描边换聚焦蓝 `border.accent`，trigger）。
 // 正文（上游 `.body`）不是 ui-sdk 的 slot，用 `style()` 常量。展开态 / 禁用态由 TSX 的 `className={(state) => …}` 落。
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../theme/tokens.ts";
@@ -116,7 +116,7 @@ export const popoverRecipe = slotsRecipe({
     disabled: {
       true: { trigger: { cursor: "not-allowed", opacity: vars.opacity.disabled } },
     },
-    // 展开时描边换主色（与 Select 的触发按钮同值）。
+    // 展开时描边换聚焦蓝 `border.accent`（与 Select 的触发按钮同值；上游 Input 聚焦档同值，不是主色）。
     open: { true: { trigger: { borderColor: vars.color.semantic.border.accent } } },
   },
 });

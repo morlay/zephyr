@@ -15,7 +15,7 @@ function CalendarDemo(): ReactNode {
     <GalleryDemo
       name="Calendar"
       note="点一天选中、方向键走位、上一月 / 下一月翻页（月历是 role=grid）"
-      states={["selected", "today（主色字）", "outside（外月三级字色）", "disabled"]}
+      states={["selected", "today（business 蓝字）", "outside（外月三级字色）", "disabled"]}
     >
       <GalleryCell state="可交互">
         <Calendar

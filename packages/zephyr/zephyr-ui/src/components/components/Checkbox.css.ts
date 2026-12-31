@@ -57,7 +57,8 @@ export const checkboxIndicatorRecipe = recipe({
     border: `0.5px solid ${vars.color.semantic.border.strong}`,
     borderRadius: vars.radius.xs,
     background: vars.color.semantic.background.surface,
-    color: vars.color.semantic.content.onAccent,
+    // 勾 / 横线的颜色：主色上的前景（上游 `--dsw-alias-label-primary-foreground`）。
+    color: vars.color.semantic.content.onPrimary,
     transition: `background-color ${vars.motion.duration.fast} ${vars.motion.ease.standard}, border-color ${vars.motion.duration.fast} ${vars.motion.ease.standard}`,
     "@media": {
       "(prefers-reduced-motion: reduce)": { transition: "none" },
@@ -69,15 +70,16 @@ export const checkboxIndicatorRecipe = recipe({
   variants: {
     checked: {
       true: {
-        borderColor: vars.color.semantic.background.accent.default,
-        background: vars.color.semantic.background.accent.default,
+        // 选中 / 不确定态：主色填充（上游 `--dsw-alias-button-primary-fill` = brand-primary）。
+        borderColor: vars.color.semantic.background.primary.default,
+        background: vars.color.semantic.background.primary.default,
       },
     },
     // 不确定态：同一条主色描边 + 填充，勾换成 8×2 的横线（上游 `.dash`）。
     indeterminate: {
       true: {
-        borderColor: vars.color.semantic.background.accent.default,
-        background: vars.color.semantic.background.accent.default,
+        borderColor: vars.color.semantic.background.primary.default,
+        background: vars.color.semantic.background.primary.default,
         selectors: {
           "&::after": {
             content: '""',
@@ -86,7 +88,7 @@ export const checkboxIndicatorRecipe = recipe({
             height: "2px",
             borderRadius: vars.radius.full,
             cornerShape: "round",
-            background: vars.color.semantic.content.onAccent,
+            background: vars.color.semantic.content.onPrimary,
           },
         },
       },

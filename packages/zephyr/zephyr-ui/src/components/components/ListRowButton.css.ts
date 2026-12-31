@@ -63,7 +63,7 @@ export const listRowButtonRecipe = recipe({
   defaultVariants: { variant: "card" },
 });
 
-/** 行首图形（卡片档）：主色（上游 `state-business-primary`）。 */
+/** 行首图形（卡片档）：business 蓝（上游 `state-business-primary`，不是主色）。 */
 export const listRowButtonGlyphStyle = style({
   display: "inline-flex",
   flex: "none",

@@ -1,5 +1,6 @@
 // 日历：视觉自写（上游 `ui-primitives` 没有同名件）—— 卡片照本包浮层卡片（8 内距、`radius.lg`、0.5px
-// `border.default` 描边、`background.surface` 底），格子 32px（`radius.sm`、hover 底、选中主色底 + 前景字色、今日主色字、
+// `border.default` 描边、`background.surface` 底），格子 32px（`radius.sm`、hover 底、选中主色（黑 / 白）底 + 主色上的前景、
+// 今日 business 蓝字、
 // 外月三级字色、禁用 / 不可用 0.4），步进按钮照本包 Pagination 的 28×28 方按钮。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `calendar` 的 part 名（root / heading / grid / day）；
@@ -68,7 +69,7 @@ export const calendarRecipe = slotsRecipe({
     },
   },
   variants: {
-    // 今日：主色字 + 500（选中档在它后面，选中时以选中档为准）。
+    // 今日：business 蓝字 + 500（不是主色：主色字与普通日同色、区分不开；选中档在它后面，选中时以选中档为准）。
     today: {
       true: {
         day: {
@@ -81,15 +82,15 @@ export const calendarRecipe = slotsRecipe({
     selected: {
       true: {
         day: {
-          background: vars.color.semantic.background.accent.default,
-          color: vars.color.semantic.content.onAccent,
+          background: vars.color.semantic.background.primary.default,
+          color: vars.color.semantic.content.onPrimary,
           fontWeight: vars.typography.fontWeight.medium,
           "@media": {
             "(hover: hover)": {
               selectors: {
                 "&:hover": {
-                  background: vars.color.semantic.background.accent.default,
-                  color: vars.color.semantic.content.onAccent,
+                  background: vars.color.semantic.background.primary.default,
+                  color: vars.color.semantic.content.onPrimary,
                 },
               },
             },

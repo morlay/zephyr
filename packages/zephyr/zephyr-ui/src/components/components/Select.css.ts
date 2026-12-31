@@ -4,7 +4,7 @@
 // `menuItemRecipe` / `menuItemLabelStyle` / `menuCheckStyle`（34px 行高、13/20、`radius.md`、hover 底、禁用 0.4）。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `select` 的 part 名（trigger / value / content）；变体吃
-// `SelectTriggerState` 的 part state：`open`（展开时描边换主色）/ `disabled` / `placeholder`（未选的字色）。
+// `SelectTriggerState` 的 part state：`open`（展开时描边换聚焦蓝 `border.accent`）/ `disabled` / `placeholder`（未选的字色）。
 // 列表（`.list`）与箭头（`.chevron`）不是 ui-sdk 的 slot，用 `style()` 常量。
 import { style } from "@vanilla-extract/css";
 import { vars } from "../../theme/tokens.ts";
@@ -70,7 +70,7 @@ export const selectRecipe = slotsRecipe({
     },
   },
   variants: {
-    // 展开时描边换主色（与上游 Input 的聚焦档同值）。
+    // 展开时描边换聚焦蓝 `border.accent`（与上游 Input 的聚焦档同值，不是主色）。
     open: { true: { trigger: { borderColor: vars.color.semantic.border.accent } } },
     disabled: {
       true: { trigger: { cursor: "not-allowed", opacity: vars.opacity.disabled } },

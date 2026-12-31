@@ -333,6 +333,12 @@ describe("这一波补的视觉（专项判据）", () => {
     // tone=danger 的填色走 compound 变体（不另挂差异表）。
     expect(source).toContain("compoundVariants");
     expect(source).toContain("vars.color.semantic.background.danger.default");
+    expect(source).toContain("vars.color.semantic.background.danger.hover");
+    // primary 的填色是主色（黑 / 白对偶，上游 `button-primary-fill` = brand-primary），不是 business 蓝。
+    expect(source).toContain("vars.color.semantic.background.primary.default");
+    expect(source).toContain("vars.color.semantic.background.primary.hover");
+    expect(source).toContain("vars.color.semantic.content.onPrimary");
+    expect(source).not.toContain("background.accent");
     // 过渡期例外（--dsw-* 重绑）随上游重写一起删除。
     expect(source).not.toContain("--dsw-");
   });
@@ -436,13 +442,37 @@ describe("这一波补的视觉（专项判据）", () => {
     expect(Object.keys(parseRecipeSource(source).variants)).toEqual(["disabled"]);
     const indicator = parseRecipeSource(source.slice(source.indexOf("checkboxIndicatorRecipe")));
     expect(Object.keys(indicator.variants).sort()).toEqual(["checked", "indeterminate"]);
-    // 选中 / 不确定态：主色填充 + 前景白；横线是胶囊圆角（radius.full 配 corner-shape: round）。
-    expect(source).toContain("vars.color.semantic.background.accent.default");
-    expect(source).toContain("vars.color.semantic.content.onAccent");
+    // 选中 / 不确定态：主色（黑 / 白，上游 `button-primary-fill`）填充 + 主色上的前景；横线是胶囊圆角。
+    expect(source).toContain("vars.color.semantic.background.primary.default");
+    expect(source).toContain("vars.color.semantic.content.onPrimary");
+    expect(source).not.toContain("background.accent");
     expect(source).toContain('cornerShape: "round"');
     expect(source).toContain("outlineOffset: vars.focusRing.offset");
     expect(source).toContain("opacity: vars.opacity.disabled");
     expect(source).not.toContain("--dsw-");
+  });
+
+  test("主色角色走 background.primary / content.onPrimary：主操作 / 选中 / 当前 / 指示器不落 business 蓝（accent）", async () => {
+    // 上游用 brand-primary / button-primary-fill 的件（Switch 选中轨道 = brand-primary）与自写的主操作件（Pagination
+    // 当前页 = 上游 Button primary 档）：主色是黑 / 白对偶，不是 accent（business / link 蓝）。
+    for (const file of [
+      "Switch.css.ts",
+      "Pagination.css.ts",
+      "AlertDialog.css.ts",
+      "SegmentedControl.css.ts",
+    ]) {
+      const source = withoutComments(await readOwn(file));
+      if (file === "SegmentedControl.css.ts") {
+        // 上游分段控件选中的是字色（label-primary）与白指示器，主色不出在 accent 上。
+        expect(source, file).not.toContain("background.accent");
+        expect(source, file).not.toContain("content.accent");
+        continue;
+      }
+      expect(source, file).toContain("vars.color.semantic.background.primary.default");
+      expect(source, file).toContain("vars.color.semantic.content.onPrimary");
+      expect(source, file).not.toContain("background.accent");
+      expect(source, file).not.toContain("content.accent");
+    }
   });
 
   test("Toggle / ToggleGroup 吃 pill.css.ts 的 recipe：按下档是 ui-sdk toggle 的 state，两张旧表已删", async () => {

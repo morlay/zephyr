@@ -71,7 +71,9 @@ export const tabsRecipe = slotsRecipe({
     },
   },
   variants: {
-    // 选中的 tab 用主色（上游 `state-business-primary`），文字与选中条同色。
+    // 选中的 tab 用 business 蓝 —— 上游 `.tabActive` 用 `state-business-primary`（ConversationRoot 的注释明确
+    // 「Selected tab is blue, not ink」：brand-primary resolves to neutral black），所以这里留在 accent、不是主色；
+    // 文字与选中条同色。
     selected: {
       true: {
         tab: {

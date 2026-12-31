@@ -1,5 +1,5 @@
 // 进度条：上游 `ui-primitives` 没有同名件，视觉自写（原 `Progress.module.css`）—— 4px 轨道（`radius.full` 胶囊配
-// `corner-shape: round`、`background.raised` 底）、主色指示条（宽度由 ui-sdk 的内联样式给），标题 13/20/500 主字色、
+// `corner-shape: round`、`background.raised` 底）、主色（黑 / 白）指示条（宽度由 ui-sdk 的内联样式给），标题 13/20/500 主字色、
 // 数值 13/20 三级字色等宽数字。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `progress` 的 part 名（root / label / value / track / indicator）；
@@ -64,7 +64,7 @@ export const progressRecipe = slotsRecipe({
       height: "100%",
       borderRadius: vars.radius.full,
       cornerShape: "round",
-      background: vars.color.semantic.background.accent.default,
+      background: vars.color.semantic.background.primary.default,
       transition: `width ${vars.motion.duration.fast} ${vars.motion.ease.standard}`,
       "@media": {
         "(prefers-reduced-motion: reduce)": { transition: "none" },

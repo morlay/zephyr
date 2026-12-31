@@ -75,6 +75,9 @@ const SEMANTIC_VOCABULARY: Readonly<Record<string, readonly string[]>> = {
     "neutral.hover",
     "neutral.active",
     "neutral.subtle",
+    "primary.default",
+    "primary.hover",
+    "primary.active",
     "accent.default",
     "accent.hover",
     "accent.active",
@@ -103,6 +106,7 @@ const SEMANTIC_VOCABULARY: Readonly<Record<string, readonly string[]>> = {
     "warning",
     "success",
     "info",
+    "onPrimary",
     "onAccent",
     "onDanger",
     "onWarning",
@@ -152,7 +156,7 @@ const SCALE_ONLY_FAMILIES = ["gray", "red", "amber", "green", "violet"] as const
 describe("our design system 的契约（我们自己的 design system）", () => {
   test("vars.<our path> = var(--zui-<path kebab>)（our 命名；不出现上游名）", () => {
     const leaves = leavesOf(vars);
-    expect(leaves.length).toBe(189);
+    expect(leaves.length).toBe(193);
     for (const leaf of leaves) {
       expect(leaf).toMatch(/^var\(--zui-[a-z0-9-]+\)$/u);
     }
@@ -169,6 +173,12 @@ describe("our design system 的契约（我们自己的 design system）", () =>
     );
     expect(vars.color.semantic.content.onAccent).toBe(
       "var(--zui-color-semantic-content-on-accent)",
+    );
+    expect(vars.color.semantic.background.primary.default).toBe(
+      "var(--zui-color-semantic-background-primary-default)",
+    );
+    expect(vars.color.semantic.content.onPrimary).toBe(
+      "var(--zui-color-semantic-content-on-primary)",
     );
     expect(vars.color.semantic.border.default).toBe("var(--zui-color-semantic-border-default)");
     // 排版 / 间距 / 圆角 / 阴影 / 动效 / 焦点环 / 透明度 / 层叠档。
@@ -187,9 +197,9 @@ describe("our design system 的契约（我们自己的 design system）", () =>
     expect(vars.zIndex.toast).toBe("var(--zui-z-index-toast)");
   });
 
-  test("契约树 / 浅色值树 / 深色值树逐 path 同构（189 个 leaf，无缺无多）", () => {
+  test("契约树 / 浅色值树 / 深色值树逐 path 同构（193 个 leaf，无缺无多）", () => {
     const light = leafPathsOf(themeValuesOf("light")).sort();
-    expect(light.length).toBe(189);
+    expect(light.length).toBe(193);
     expect(leafPathsOf(themeValuesOf("dark")).sort()).toEqual(light);
     expect(leafPathsOf(THEME_TOKEN_NAMES).sort()).toEqual(light);
   });
@@ -208,7 +218,7 @@ describe("our design system 的契约（我们自己的 design system）", () =>
 
   test("命名在受控词表内：semantic 的每个 path 都在词表里，禁词不出现，色系名只在 color.scale", () => {
     const semanticPaths = leafPathsOf(themeValuesOf("light").color.semantic);
-    expect(semanticPaths.length).toBe(54);
+    expect(semanticPaths.length).toBe(58);
     for (const path of semanticPaths) {
       const [property, ...rest] = path.split(".");
       const vocabulary = SEMANTIC_VOCABULARY[property ?? ""];
@@ -299,6 +309,16 @@ describe("our design system 的契约（我们自己的 design system）", () =>
     }
     // 语义值引用色阶的写法是模板串（类型安全）；焦点环颜色引用语义边框。
     expect(themeValuesOf("light").color.semantic.background.base).toBe(vars.color.scale.gray["1"]);
+    // 主色语义就是 gray.12 的两侧（浅黑 / 深白）；主色上的前景是 gray.1。
+    expect(themeValuesOf("light").color.semantic.background.primary.default).toBe(
+      vars.color.scale.gray["12"],
+    );
+    expect(themeValuesOf("light").color.semantic.background.primary.hover).toBe(
+      `color-mix(in srgb, ${vars.color.scale.gray["12"]} 82%, ${vars.color.scale.gray["1"]})`,
+    );
+    expect(themeValuesOf("light").color.semantic.content.onPrimary).toBe(
+      vars.color.scale.gray["1"],
+    );
     expect(themeValuesOf("light").focusRing.color).toBe(vars.color.semantic.border.focus);
     expect(themeValuesOf("light").color.semantic.background.selection).toBe(
       `color-mix(in srgb, ${vars.color.scale.accent["9"]} 40%, transparent)`,
@@ -329,7 +349,7 @@ describe("our design system 的契约（我们自己的 design system）", () =>
   });
 
   test("token 目录（THEME_TOKENS）：按语义顺序列出、带浅 / 深默认值（语义颜色展开到该配色的实际色值）", () => {
-    expect(THEME_TOKENS.length).toBe(189);
+    expect(THEME_TOKENS.length).toBe(193);
     expect(THEME_TOKENS.map((token) => token.name)).toEqual(
       leafValuesOf(THEME_TOKEN_NAMES).map((name) => `--${name}`),
     );
@@ -338,7 +358,7 @@ describe("our design system 的契约（我们自己的 design system）", () =>
       groups.set(token.group, (groups.get(token.group) ?? 0) + 1);
     }
     expect(Object.fromEntries(groups)).toEqual({
-      color: 126,
+      color: 130,
       typography: 22,
       space: 12,
       radius: 6,
@@ -363,6 +383,13 @@ describe("our design system 的契约（我们自己的 design system）", () =>
       (token) => token.name === "--zui-color-semantic-content-accent",
     );
     expect(accentText?.default).toEqual({ light: "#3566d6", dark: "#b7c8fe" });
+    // 主色 = 中性黑 / 白对偶（gray.12 两侧），不是 accent（business 蓝）。
+    expect(tokenDefaultOf("--zui-color-semantic-background-primary-default")).toBe("#0f1115");
+    expect(tokenDefaultOf("--zui-color-semantic-background-primary-default", "dark")).toBe(
+      "#f9fafb",
+    );
+    expect(tokenDefaultOf("--zui-color-semantic-content-on-primary")).toBe("#ffffff");
+    expect(tokenDefaultOf("--zui-color-semantic-content-on-primary", "dark")).toBe("#151517");
     const scale = THEME_TOKENS.find((token) => token.name === "--zui-color-scale-gray-12");
     expect(scale?.default).toEqual({ light: "#0f1115", dark: "#f9fafb" });
     const focusRing = THEME_TOKENS.find((token) => token.name === "--zui-focus-ring-color");

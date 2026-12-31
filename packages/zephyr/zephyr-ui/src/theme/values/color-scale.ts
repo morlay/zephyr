@@ -4,9 +4,13 @@
 // 8 强边框 / 9 solid / 10 solid hover / 11 弱文字 / 12 强文字）。
 //
 // 取值来源：**关键色参考上游** `ui-theme/src/styles/design-platform.css` 的静态色（gray = neutral-bluish / neutral
-// 与 alpha 中性色；accent = deepseek 品牌蓝；red / amber / green / violet = 上游同名 static 色系），未被上游覆盖的档
-// 按同色系亮度阶梯补齐（light：1 最浅 → 12 最深；dark：1 最深 → 12 最亮）。这是我们的 design system，语义以
-// `color-semantic.ts` 为准，**不逐条对齐上游 token**（上游语义层次太多，我们用 12 步合并 / 替代）。
+// 与 alpha 中性色；accent = deepseek 蓝 = business / link 蓝；red / amber / green / violet = 上游同名 static 色系），
+// 未被上游覆盖的档按同色系亮度阶梯补齐（light：1 最浅 → 12 最深；dark：1 最深 → 12 最亮）。这是我们的 design
+// system，语义以 `color-semantic.ts` 为准，**不逐条对齐上游 token**（上游语义层次太多，我们用 12 步合并 / 替代）。
+//
+// **主色不是 accent**：上游主色 `--dsw-alias-brand-primary` 是中性色（浅 neutral-bluish-1000 / 深 neutral-bluish-50），
+// 对到我们 gray.12 的两侧（light 近乎黑 / dark 近乎白）；accent 色阶只承担 business / link 蓝（上游
+// `--dsw-alias-state-business-primary` / `--dsw-alias-link` = deepseek-500 / 400）。
 import type { ThemeVars } from "../tokens.ts";
 import type { ThemeSides, ValueShapeOf } from "./types.ts";
 
@@ -25,7 +29,7 @@ export const colorScaleValues: ThemeSides<ValueShapeOf<ThemeVars["color"]["scale
       "9": "#ebeef2", // solid：中性控件底 / 禁用底（上游 --dsw-alias-button-ghost-active-fill）
       "10": "#e1e5ee", // solid hover / 中性弱底（上游 --dsw-alias-label-dimmed 浅色）
       "11": "#81858c", // 弱文字（上游 --dsw-alias-label-tertiary）
-      "12": "#0f1115", // 强文字（上游 --dsw-alias-label-primary）
+      "12": "#0f1115", // 强文字 / 主色（上游 --dsw-alias-label-primary 与 --dsw-alias-brand-primary 的 neutral-bluish-1000）
     },
     accent: {
       "1": "#f5f9ff", // app 染色底
@@ -36,7 +40,7 @@ export const colorScaleValues: ThemeSides<ValueShapeOf<ThemeVars["color"]["scale
       "6": "#7aaaff", // 弱边框（上游 static deepseek-400）
       "7": "#5686fe", // 控件边框（上游 static deepseek-450）
       "8": "#3964fe", // 强边框 / 焦点环（上游 --dsw-alias-onboarding-accent）
-      "9": "#4176e6", // solid：品牌蓝（上游 static deepseek-500 / --dsw-alias-state-business-primary）
+      "9": "#4176e6", // solid：business / link 蓝，不是主色（上游 static deepseek-500 / --dsw-alias-state-business-primary）
       "10": "#2f5cc4", // solid hover
       "11": "#3566d6", // 弱文字（链接 / 语义文字）
       "12": "#0e3074", // 强文字（上游 static blue-900）
@@ -111,7 +115,7 @@ export const colorScaleValues: ThemeSides<ValueShapeOf<ThemeVars["color"]["scale
       "9": "#43454a", // solid（上游 --dsw-alias-button-ghost-active-fill 深色）
       "10": "#525559", // solid hover / 中性弱底
       "11": "#adb2b8", // 弱文字（上游 --dsw-alias-label-tertiary）
-      "12": "#f9fafb", // 强文字（上游 --dsw-alias-label-primary）
+      "12": "#f9fafb", // 强文字 / 主色（上游 --dsw-alias-label-primary 与 --dsw-alias-brand-primary 的 neutral-bluish-50）
     },
     accent: {
       "1": "#10151f", // app 染色底
@@ -122,7 +126,7 @@ export const colorScaleValues: ThemeSides<ValueShapeOf<ThemeVars["color"]["scale
       "6": "#4868b2", // 弱边框（上游 static deepseek-600）
       "7": "#4176e6", // 控件边框（上游 static deepseek-500）
       "8": "#5686fe", // 强边框 / 焦点环（上游 static deepseek-450）
-      "9": "#7aaaff", // solid：品牌蓝（上游 static deepseek-400 / --dsw-alias-state-business-primary 深色）
+      "9": "#7aaaff", // solid：business / link 蓝，不是主色（上游 static deepseek-400 / --dsw-alias-state-business-primary 深色）
       "10": "#5a8cf5", // solid hover
       "11": "#b7c8fe", // 弱文字（上游 static deepseek-300）
       "12": "#e4edfd", // 强文字（上游 static deepseek-100）

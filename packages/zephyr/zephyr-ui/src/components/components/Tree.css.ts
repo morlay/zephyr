@@ -58,8 +58,15 @@ export const treeRecipe = slotsRecipe({
     selected: {
       true: { label: { background: vars.color.semantic.background.neutral.hover } },
     },
-    // 当前页的行：主字色。
-    current: { true: { label: { color: vars.color.semantic.content.accent } } },
+    // 当前项的行：主字色 + 500（主色是黑 / 白，光换色相区分不开普通行——普通行本就是主字色，靠字重标出）。
+    current: {
+      true: {
+        label: {
+          color: vars.color.semantic.content.primary,
+          fontWeight: vars.typography.fontWeight.medium,
+        },
+      },
+    },
     disabled: {
       true: { label: { cursor: "not-allowed", opacity: vars.opacity.disabled } },
     },

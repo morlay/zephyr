@@ -45,7 +45,7 @@ const providers = [...provideUi()]; // 全量：slots + 渲染器 + 机制行 + 
 ## 预览
 
 组件陈列与主题预览用[预览 app 的门面](../../../apps/ui-gallery/README.md)（`apps/ui-gallery`，自带三页陈列）：`just gallery dev` 起开发形态（`/` 场景 showcase、`/components` 组件目录、`/components/{name}` 组件详情 + theming 侧边栏），`just gallery build` 打一份可分发应用。
-主题是我们自己的 design system，手写在 `src/theme/`（契约树 189 个 token、只有色阶分浅 / 深的单值语义、两套全局主题的产出、排版 role 与 recipes 的样式出口）；组件视觉已全在 `*.css.ts`（读 `--zui-*`，`--dsw-*` 清零），上游 8 张非 token 规则表仍随主题行加载；上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的映射 / 复写是后续阶段（未做）。
+主题是我们自己的 design system，手写在 `src/theme/`（契约树 193 个 token、只有色阶分浅 / 深的单值语义、两套全局主题的产出、排版 role 与 recipes 的样式出口）；组件视觉已全在 `*.css.ts`（读 `--zui-*`，`--dsw-*` 清零），上游 8 张非 token 规则表仍随主题行加载；上游 `--dsw-*` / `--dsh-*` / `--ds-*` / `--ui-*` 到 our vars 的映射 / 复写是后续阶段（未做）。
 
 ## 兼容性与要求
 

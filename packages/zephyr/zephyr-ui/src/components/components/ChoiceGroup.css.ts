@@ -78,7 +78,7 @@ export const choiceGroupNumberStyle = style({
   lineHeight: vars.typography.lineHeight.md,
 });
 
-/** 多选的勾选框座位（上游 `.checkbox`）：20px 座位里一个 14px 方框（`::before`），勾叠在同一格上。 */
+/** 多选的勾选框座位（上游 `.checkbox`）：20px 座位里一个 14px 方框（`::before`），勾叠在同一格上（勾的颜色 = 主色上的前景）。 */
 export const choiceGroupCheckboxStyle = style({
   display: "grid",
   placeItems: "center",
@@ -87,7 +87,7 @@ export const choiceGroupCheckboxStyle = style({
   height: "20px",
   marginBlockStart: "2px",
   borderRadius: vars.radius.xs,
-  color: vars.color.semantic.content.onAccent,
+  color: vars.color.semantic.content.onPrimary,
   selectors: {
     "&::before": {
       content: '""',
@@ -105,12 +105,12 @@ export const choiceGroupCheckboxStyle = style({
   },
 });
 
-/** 勾选框的选中档（上游 `.checkboxChecked`）：方框换主字色填充（勾的颜色统一在座上）。 */
+/** 勾选框的选中档（上游 `.checkboxChecked`）：方框换主色（黑 / 白）填充（勾的颜色统一在座上）。 */
 export const choiceGroupCheckboxCheckedStyle = style({
   selectors: {
     "&::before": {
-      borderColor: vars.color.semantic.content.primary,
-      background: vars.color.semantic.content.primary,
+      borderColor: vars.color.semantic.background.primary.default,
+      background: vars.color.semantic.background.primary.default,
     },
   },
 });
@@ -143,7 +143,8 @@ export const choiceGroupLabelStyle = style({
   color: vars.color.semantic.content.primary,
 });
 
-/** 「推荐」徽标（上游 `.badge`）：11px 主色字 + 主色浅底、`radius.xs`。 */
+/** 「推荐」徽标（上游 `.badge`）：11px business 蓝字 + 蓝浅底（上游 `--dsw-specific-sidebar-nav-item-active-accent` 底 +
+ * `--dsw-alias-button-info-fill` 字 = deepseek 蓝，不是主色）、`radius.xs`。 */
 export const choiceGroupBadgeStyle = style({
   paddingBlock: 0,
   paddingInline: vars.space["1"],
@@ -208,6 +209,7 @@ export const choiceGroupFieldStyle = style({
   fontSize: vars.typography.fontSize.lg,
   lineHeight: vars.typography.lineHeight.xl,
   color: vars.color.semantic.content.primary,
+  // 光标色：上游 `.fieldInput` 的 `caret-color: state-business-primary`（business 蓝，不是主色）。
   caretColor: vars.color.semantic.content.accent,
   border: "none",
   outline: "none",

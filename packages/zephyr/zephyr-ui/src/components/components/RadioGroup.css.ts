@@ -71,7 +71,7 @@ export const radioRecipe = recipe({
   },
 });
 
-/** 行首圆点（上游 `.indicator`）：16px 圈，选中时描边换主色并在中心画 8px 内点。 */
+/** 行首圆点（上游 `.indicator`）：16px 圈，选中时描边换主色（黑 / 白对偶）并在中心画 8px 内点。 */
 export const radioIndicatorRecipe = recipe({
   base: {
     display: "grid",
@@ -91,7 +91,7 @@ export const radioIndicatorRecipe = recipe({
   variants: {
     checked: {
       true: {
-        borderColor: vars.color.semantic.border.accent,
+        borderColor: vars.color.semantic.background.primary.default,
         selectors: {
           "&::after": {
             content: '""',
@@ -100,7 +100,7 @@ export const radioIndicatorRecipe = recipe({
             height: "8px",
             borderRadius: vars.radius.full,
             cornerShape: "round",
-            background: vars.color.semantic.background.accent.default,
+            background: vars.color.semantic.background.primary.default,
           },
         },
       },

@@ -1,6 +1,7 @@
 // 一次性口令：上游 `ui-primitives` 没有同名片，视觉自写（原 `OtpInput.module.css`）—— 格子照上游
 // `Input.module.css` 的 `.wrap`（0.5px `border.strong` 描边、`radius.md`、`background.surface` 底），当前格描边换
-// `border.accent`（与 Input 的聚焦档同值），空格画一根光标（`data-fake-caret`：真光标被透明 input 藏掉了）。
+// `border.accent`（聚焦档的 business 蓝，与 Input 的聚焦边框同值），空格画一根光标（`data-fake-caret`：真光标被
+// 透明 input 藏掉了）。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `otp-input` 的 part 名（root / group / slot）；变体吃 part state：
 // `disabled`（根禁用落 `aria-disabled` + `data-disabled`，单格禁用也落同一属性）与 `focused`（当前格）。
@@ -55,7 +56,7 @@ export const otpInputRecipe = slotsRecipe({
         slot: { color: vars.color.semantic.content.tertiary },
       },
     },
-    // 当前格（打字会落进来的那一格）：描边换主色。
+    // 当前格（打字会落进来的那一格）：描边换聚焦色（`border.accent`，business 蓝）。
     focused: { true: { slot: { borderColor: vars.color.semantic.border.accent } } },
   },
 });

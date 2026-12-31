@@ -8,7 +8,8 @@ import { style } from "@vanilla-extract/css";
 import { vars } from "../../theme/tokens.ts";
 import { slotsRecipe } from "../../styles/slots-recipe.ts";
 
-/** 圆形滑块（色域上的 12px 点与色相滑块上的 14px 点同一档）：前景色描边 + `shadow.sm`。 */
+/** 圆形滑块（色域上的 12px 点与色相滑块上的 14px 点同一档）：白描边（`content.onAccent` = 两模式同值的白，
+ * 压在任意颜色上需要固定白，不能换深色模式近黑的 `onPrimary`）+ `shadow.sm`。 */
 const thumbBase = {
   boxSizing: "border-box",
   border: `1.5px solid ${vars.color.semantic.content.onAccent}`,

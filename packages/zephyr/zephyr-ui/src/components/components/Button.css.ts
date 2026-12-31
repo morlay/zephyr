@@ -56,13 +56,15 @@ export const buttonRecipe = recipe({
   variants: {
     variant: {
       primary: {
-        background: vars.color.semantic.background.accent.default,
-        color: vars.color.semantic.content.onAccent,
+        // 主色按钮 = 上游 `--dsw-alias-button-primary-fill`（= brand-primary，中性黑 / 白对偶）。
+        background: vars.color.semantic.background.primary.default,
+        color: vars.color.semantic.content.onPrimary,
         "@media": {
           "(hover: hover)": {
             selectors: {
               [`&:hover${liveGate}`]: {
-                background: vars.color.semantic.background.accent.hover,
+                // 上游 `--dsw-alias-button-primary-hover`（浅 bluish-750 / 深 bluish-100）。
+                background: vars.color.semantic.background.primary.hover,
               },
             },
           },
@@ -128,7 +130,17 @@ export const buttonRecipe = recipe({
   compoundVariants: [
     {
       variants: { variant: "primary", tone: "danger" },
-      style: { background: vars.color.semantic.background.danger.default },
+      style: {
+        background: vars.color.semantic.background.danger.default,
+        // 危险档的 hover 也落在错误色上（不跳回主色 hover）。
+        "@media": {
+          "(hover: hover)": {
+            selectors: {
+              [`&:hover${liveGate}`]: { background: vars.color.semantic.background.danger.hover },
+            },
+          },
+        },
+      },
     },
   ],
   defaultVariants: { variant: "ghost", size: "md" },

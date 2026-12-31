@@ -55,7 +55,8 @@ export const fileInputDropzoneRecipe = recipe({
     },
   },
   variants: {
-    // 拖入：描边换主色、文案升一档、底上叠 8% 的主色 tint（上游 `.zone[data-active] .card`）。
+    // 拖入：描边换 business 蓝、文案升一档、底上叠 8% 的蓝 tint（上游 `.zone[data-active] .card` 用
+    // `--dsw-alias-brand-primary-new-colorprimary-new-color` = deepseek-500 蓝，不是主色 `brand-primary`）。
     dragging: {
       true: {
         color: vars.color.semantic.content.secondary,

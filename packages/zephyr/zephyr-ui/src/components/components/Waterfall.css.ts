@@ -79,7 +79,8 @@ export const waterfallRecipe = slotsRecipe({
           width: "var(--waterfall-size)",
           borderRadius: vars.radius.full,
           cornerShape: "round",
-          background: vars.color.semantic.background.accent.default,
+          // 条是主色（黑 / 白），不是 business 蓝。
+          background: vars.color.semantic.background.primary.default,
         },
       },
     },

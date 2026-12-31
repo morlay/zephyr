@@ -1,5 +1,5 @@
 // 步骤条：视觉自写（上游 `ui-primitives` 没有同名件）—— 序号圈是 24px 圆（`radius.full` 配 `corner-shape: round`；
-// 当前步主色底 + 前景字色、已完成主色描边、未到三级字色），连接线照本包 Separator 的 0.5px `border.default`，
+// 当前步主色（黑 / 白）底 + 主色上的前景、已完成主色描边与主字色、未到三级字色），连接线照本包 Separator 的 0.5px `border.default`，
 // 标题 / 说明照本包 ListRow 的 14/24/500 与 13/20 三级字色，上一步 / 下一步照 `Button.css.ts` 的 sm / primary 档。
 //
 // 多 part → `slotsRecipe`：slots 取 ui-sdk `stepper` 的 part 名（root / list / item / trigger / indicator / separator /
@@ -152,15 +152,15 @@ export const stepperRecipe = slotsRecipe({
       },
     },
     previous: stepButtonBase,
-    // 下一步是主色按钮（上游 Button 的 .primary 档）；禁用时主色 hover 不跳档（挡板挡掉）。
+    // 下一步是主色按钮（上游 Button 的 .primary 档 = button-primary-fill / hover）；禁用时主色 hover 不跳档（挡板挡掉）。
     next: {
       ...stepButtonBase,
-      background: vars.color.semantic.background.accent.default,
-      color: vars.color.semantic.content.onAccent,
+      background: vars.color.semantic.background.primary.default,
+      color: vars.color.semantic.content.onPrimary,
       "@media": {
         "(hover: hover)": {
           selectors: {
-            [`&:hover${liveGate}`]: { background: vars.color.semantic.background.accent.hover },
+            [`&:hover${liveGate}`]: { background: vars.color.semantic.background.primary.hover },
           },
         },
       },
@@ -187,16 +187,17 @@ export const stepperRecipe = slotsRecipe({
     status: {
       complete: {
         indicator: {
-          borderColor: vars.color.semantic.border.accent,
-          color: vars.color.semantic.content.accent,
+          // 已完成：主色描边 + 主字色（与当前步同一主色相，只差实底与描边）。
+          borderColor: vars.color.semantic.background.primary.default,
+          color: vars.color.semantic.content.primary,
         },
-        separator: { background: vars.color.semantic.content.accent },
+        separator: { background: vars.color.semantic.content.primary },
       },
       current: {
         indicator: {
-          borderColor: vars.color.semantic.border.accent,
-          background: vars.color.semantic.background.accent.default,
-          color: vars.color.semantic.content.onAccent,
+          borderColor: vars.color.semantic.background.primary.default,
+          background: vars.color.semantic.background.primary.default,
+          color: vars.color.semantic.content.onPrimary,
         },
       },
       upcoming: { title: { color: vars.color.semantic.content.tertiary } },
@@ -223,10 +224,10 @@ export const stepperActionsStyle = style({
   gap: vars.space["2"],
 });
 
-// 悬停步骤时标题换主色（后代规则，锚 ui-sdk 落的 data-slot）。
+// 悬停步骤时标题换主字色（后代规则，锚 ui-sdk 落的 data-slot）。
 globalStyle(
   '[data-slot="stepper-trigger"]:not([data-disabled]):hover [data-slot="stepper-title"]',
   {
-    "@media": { "(hover: hover)": { color: vars.color.semantic.content.accent } },
+    "@media": { "(hover: hover)": { color: vars.color.semantic.content.primary } },
   },
 );

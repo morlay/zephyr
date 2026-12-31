@@ -77,13 +77,13 @@ export const timelineRecipe = slotsRecipe({
       complete: { marker: { background: vars.color.semantic.background.success.default } },
       // 未到：圆点保持 `border.default`（上游 `data-upcoming` 没有额外规则），列出来是为让变体覆盖 state 的全部取值。
       upcoming: {},
-      // 当前：主色圆点、比别的大一圈（上游 `data-current`）。
+      // 当前：主色（黑 / 白）圆点、比别的大一圈（上游 `data-current`）。
       current: {
         marker: {
           width: "10px",
           height: "10px",
           marginBlockStart: "6px",
-          background: vars.color.semantic.background.accent.default,
+          background: vars.color.semantic.background.primary.default,
         },
       },
     },

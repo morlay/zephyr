@@ -6,7 +6,7 @@
 import { recipe } from "@vanilla-extract/recipes";
 import { vars } from "../../theme/tokens.ts";
 
-/** 轨道 recipe：`checked` 换主色底（上游 `brand-primary`）、`disabled` 落默认光标 + 0.4 透明。 */
+/** 轨道 recipe：`checked` 换主色底（上游 `--dsw-alias-brand-primary`，中性黑 / 白）、`disabled` 落默认光标 + 0.4 透明。 */
 export const switchRecipe = recipe({
   base: {
     boxSizing: "border-box",
@@ -28,7 +28,7 @@ export const switchRecipe = recipe({
   },
   variants: {
     checked: {
-      true: { background: vars.color.semantic.background.accent.default },
+      true: { background: vars.color.semantic.background.primary.default },
     },
     disabled: {
       true: { cursor: "default", opacity: vars.opacity.disabled },
@@ -36,7 +36,7 @@ export const switchRecipe = recipe({
   },
 });
 
-/** 滑块 recipe：`checked` 时右移 16px（36 - 2×2 - 16）；圆点 opt out superellipse。 */
+/** 滑块 recipe：`checked` 时右移 16px（36 - 2×2 - 16）并换主色上的前景（上游 `label-primary-foreground`：浅白 / 深黑）；圆点 opt out superellipse。 */
 export const switchThumbRecipe = recipe({
   base: {
     position: "absolute",
@@ -47,10 +47,16 @@ export const switchThumbRecipe = recipe({
     height: "16px",
     borderRadius: vars.radius.full,
     cornerShape: "round",
+    // 未选中档的滑块：上游 `--dsw-alias-switch-thumb`（浅 bluish-00 / 深 bluish-400，都浅色），取白近似。
     background: vars.color.semantic.content.onAccent,
     transition: `transform ${vars.motion.duration.fast} ${vars.motion.ease.standard}`,
   },
   variants: {
-    checked: { true: { transform: "translateX(16px)" } },
+    checked: {
+      true: {
+        transform: "translateX(16px)",
+        background: vars.color.semantic.content.onPrimary,
+      },
+    },
   },
 });

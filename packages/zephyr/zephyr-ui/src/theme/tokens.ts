@@ -5,7 +5,7 @@
 //     12 步语义按 Radix（1 app 底 / 2 弱化底 / 3 控件底 / 4 hover 底 / 5 active 底 / 6 弱边框 / 7 控件边框 /
 //     8 强边框 / 9 solid / 10 solid hover / 11 弱文字 / 12 强文字），每档的实际取值与来源见 `values/color-scale.ts`。
 //   · `color.semantic.<property>.<semantic>.<role>`：property ∈ {background, content, border}，
-//     semantic ∈ {neutral, accent, danger, warning, success, info}（中性省略 semantic、无歧义处省略 role），
+//     semantic ∈ {neutral, primary, accent, danger, warning, success, info}（中性省略 semantic、无歧义处省略 role），
 //     role ∈ {default, hover, active, subtle, strong, disabled, on}；**单值**（不进 light/dark）：值引用 `color.scale.*`，
 //     light/dark 只在色阶里分岔，所以语义值同一份、深色作用域内自动跟随。
 //   · 尺度域（typography / space / radius / shadow / motion / focusRing / opacity / zIndex）：单值，不进 light/dark。
@@ -17,7 +17,7 @@ import { createGlobalThemeContract } from "@vanilla-extract/css";
 
 /**
  * our 契约树（`createGlobalThemeContract` 的第一参数）：leaf = our 变量名（`zui-<path kebab>`），
- * 共 189 个 leaf。
+ * 共 193 个 leaf。
  */
 export const THEME_TOKEN_NAMES = {
   color: {
@@ -124,6 +124,12 @@ export const THEME_TOKEN_NAMES = {
           active: "zui-color-semantic-background-neutral-active",
           subtle: "zui-color-semantic-background-neutral-subtle",
         },
+        // 主色：中性黑 / 白对偶（M3 primary 口径；浅色黑底、深色白底），不是色阶里的 accent（business 蓝）。
+        primary: {
+          default: "zui-color-semantic-background-primary-default",
+          hover: "zui-color-semantic-background-primary-hover",
+          active: "zui-color-semantic-background-primary-active",
+        },
         accent: {
           default: "zui-color-semantic-background-accent-default",
           hover: "zui-color-semantic-background-accent-hover",
@@ -162,6 +168,7 @@ export const THEME_TOKEN_NAMES = {
         warning: "zui-color-semantic-content-warning",
         success: "zui-color-semantic-content-success",
         info: "zui-color-semantic-content-info",
+        onPrimary: "zui-color-semantic-content-on-primary",
         onAccent: "zui-color-semantic-content-on-accent",
         onDanger: "zui-color-semantic-content-on-danger",
         onWarning: "zui-color-semantic-content-on-warning",

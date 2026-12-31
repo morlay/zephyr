@@ -95,9 +95,9 @@ export const carouselRecipe = slotsRecipe({
   },
   variants: {
     disabled: { true: { previous: inactiveState, next: inactiveState } },
-    // 当前页的指示点：主色底。
+    // 当前页的指示点：主色（黑 / 白）底（与 Pagination 当前页同一档）。
     selected: {
-      true: { indicator: { background: vars.color.semantic.background.accent.default } },
+      true: { indicator: { background: vars.color.semantic.background.primary.default } },
     },
   },
 });

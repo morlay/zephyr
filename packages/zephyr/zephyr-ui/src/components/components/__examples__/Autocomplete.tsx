@@ -11,7 +11,7 @@ function AutocompleteDemo(): ReactNode {
   return (
     <GalleryDemo
       name="Autocomplete"
-      note="文本即值：建议随输入过滤（匹配片段用主色文字标出），点一条把文本填成它"
+      note="文本即值：建议随输入过滤（匹配片段用 business 蓝文字标出），点一条把文本填成它"
       states={["default", "已填文本", "无匹配（empty）", "disabled", "focus-visible（Tab 聚焦）"]}
     >
       <GalleryCell state="可打字">

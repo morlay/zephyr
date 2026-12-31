@@ -47,7 +47,7 @@ export const timeInputSegmentStyle = style({
   color: "inherit",
   selectors: {
     "&::placeholder": { color: vars.color.semantic.content.tertiary },
-    // 聚焦的那一段：描边归整个外壳（focus-within），段内只给底下一道主色短线做定位。
+    // 聚焦的那一段：描边归整个外壳（focus-within），段内只给底下一道聚焦蓝短线（`border.accent`）做定位。
     "&:focus": { borderBlockEnd: `1px solid ${vars.color.semantic.border.accent}` },
   },
 });

@@ -10,7 +10,7 @@ import { globalStyle, style } from "@vanilla-extract/css";
 import { recipe } from "@vanilla-extract/recipes";
 import { vars } from "../../theme/tokens.ts";
 
-/** 输入框 recipe：`open` 吃 ui-sdk `trigger-menu` 的 input part state（打开时描边换主色）。 */
+/** 输入框 recipe：`open` 吃 ui-sdk `trigger-menu` 的 input part state（打开时描边换聚焦蓝 `border.accent`）。 */
 export const triggerMenuInputRecipe = recipe({
   base: {
     display: "block",

@@ -1,6 +1,6 @@
 // 分页：ui-sdk `pagination` 的多 part 样式（slots = root / list / item / link / previous / next / ellipsis）——
 // 视觉自写（原 `Pagination.module.css`）：页码与步进按钮照本包 `IconButton.css.ts` 的 28×28 方按钮
-// （`radius.sm`、hover 底、三级字色），当前页给主色底 + 前景字色，省略号不可点、三级字色。
+// （`radius.sm`、hover 底、三级字色），当前页给主色（黑 / 白）底 + 主色上的前景，省略号不可点、三级字色。
 // 变体吃 ui-sdk 的 part state：链接的 `current`（当前页）、步进按钮的 `disabled`（到头或整体禁用）。
 // 链接的禁用落点是 `aria-disabled` 属性（ui-sdk 对它只落属性不落原生 disabled），走 `&[aria-disabled="true"]`
 // 选择器；同一条视觉也写进 step 的 `disabled` 变体。
@@ -47,16 +47,16 @@ const stepBase = {
   },
 } as const;
 
-/** 当前页的档：主色底 + 前景字色（上游 Button 的 primary 档同值），悬停也留在这一档。 */
+/** 当前页的档：主色（黑 / 白）底 + 主色上的前景（上游 Button 的 primary 档同值），悬停也留在这一档。 */
 const currentPage = {
-  background: vars.color.semantic.background.accent.default,
-  color: vars.color.semantic.content.onAccent,
+  background: vars.color.semantic.background.primary.default,
+  color: vars.color.semantic.content.onPrimary,
   "@media": {
     "(hover: hover)": {
       selectors: {
         [`&:hover${liveGate}`]: {
-          background: vars.color.semantic.background.accent.default,
-          color: vars.color.semantic.content.onAccent,
+          background: vars.color.semantic.background.primary.default,
+          color: vars.color.semantic.content.onPrimary,
         },
       },
     },

@@ -62,7 +62,8 @@ export const imageCropperRecipe = slotsRecipe({
       background: vars.color.semantic.background.raised,
     },
     image: { maxWidth: "none", maxHeight: "none" },
-    // 裁剪框：前景色描边 + 框外遮罩（遮罩颜色走 token 的 color-mix，不写字面量）。
+    // 裁剪框：白描边（`content.onAccent` = 两模式同值的白 —— 压在任意图片上的框线需要固定白，
+    // 不能换 `onPrimary`：主色上的前景在深色模式近黑，压在图上会看不见）+ 框外遮罩（颜色走 token 的 color-mix）。
     selection: {
       boxSizing: "border-box",
       border: `1px solid ${vars.color.semantic.content.onAccent}`,
@@ -117,11 +118,11 @@ export const imageCropperRecipe = slotsRecipe({
         },
       },
     },
-    // 缩放滑块：原生 range + `accent-color`。
+    // 缩放滑块：原生 range + `accent-color`（主色，对齐上游原生控件的 `accent-color: brand-primary`）。
     zoom: {
       flex: 1,
       minWidth: 0,
-      accentColor: vars.color.semantic.background.accent.default,
+      accentColor: vars.color.semantic.background.primary.default,
       selectors: {
         "&:focus-visible": {
           outline: `${vars.focusRing.width} solid ${vars.focusRing.color}`,
