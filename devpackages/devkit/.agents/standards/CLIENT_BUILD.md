@@ -18,6 +18,11 @@ bundle 包的浏览器半（`dsh` 读字节的那份 CJS 工厂）怎么声明�
 3. **client 半是浏览器产物**：`platform: "browser"`；node 内置不能 external（浏览器 `require` 必然失败），
    走资产插件的替身。同一份入口另出 ESM 库形态（`bundleClientLibrary`）供 vite / node 的 resolver 消费。
 4. **转译器注入的 helper 内联进产物**（`__decorate(…)`），产物不 `require` 它。
+5. **`.css.ts` 与图标包的插件两条 client 半链都挂**：`bundleClientFactory`（CJS 工厂）与 `bundleClientLibrary`
+   （ESM 库）的插件表必须含 `vanillaCssPlugins({ name })` 与 `iconInlinePlugin({ root })`——与 host 链
+   （`compile.ts` 的 `hostBuildOptions`）、dev / 联邦链（`serve-vite.ts` / `federation/bundle.ts`）同源。
+   漏挂的表现：容器 boot 报 «Styles were unable to be assigned to a file»（`.css.ts` 留成未编译的运行时
+   `style()` / `recipe()` 调用）、`client.cjs` 内联整包 `lucide-react`（十几 MB）。判据：`client-transform-plugins.spec.ts`。
 
 ## 3. 模块表的外置与内联：只信显式名单
 
@@ -53,4 +58,5 @@ bundle 包的浏览器半（`dsh` 读字节的那份 CJS 工厂）怎么声明�
 ## 判据
 
 1. `just audit` 的逐包「client 半」：成对、不声明注入运行时、`external` 显式（三条）。
-2. 打包形态与内联判定：`client-externals.spec.ts`、`client-inline-safe.spec.ts`、`client-minify.spec.ts`。
+2. 打包形态与内联判定：`client-externals.spec.ts`、`client-inline-safe.spec.ts`、`client-minify.spec.ts`、
+   `client-transform-plugins.spec.ts`（`.css.ts` 编译与图标内联，含 happy-dom 执行工厂）。

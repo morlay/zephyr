@@ -5,8 +5,10 @@ import { rolldown } from "rolldown";
 import type { Plugin, RolldownOptions } from "rolldown";
 import { clientAssetPlugin, NODE_BUILTIN } from "./assets.ts";
 import { cssInlinePlugins, type CssAssetPolicy } from "./css.ts";
+import { iconInlinePlugin } from "./icon-inline.ts";
 import { importMetaGlobPlugin } from "./import-meta-glob.ts";
 import { useClientDirectivePlugin } from "./use-client.ts";
+import { vanillaCssPlugins } from "./vanilla-css.ts";
 import { CLIENT_BASELINE, isClientExternal, platformSubpathOf } from "./client-modules.ts";
 
 // 名单的 home 在 `./client-modules.ts`（打包与 `audit/client-half.ts` 共用同一份）；这里转出去给消费方。
@@ -189,6 +191,23 @@ function stylePlugins(options: ClientFactoryOptions): Plugin[] {
   });
 }
 
+/**
+ * `.css.ts`（vanilla-extract）与图标包（`lucide-react` / `simple-icons`）的插件。
+ *
+ * **两条 client 半链（CJS 工厂与 ESM 库）都必须挂**：与 host 链（`compile.ts` 的 `hostBuildOptions`）、
+ * dev / 联邦链同源。漏挂的表现：产物里留着未编译的 `style()` / `recipe()` 运行时调用，容器 boot 报
+ * «Styles were unable to be assigned to a file»；图标包整包被内联（client.cjs 十几 MB）。
+ *
+ * `root` 的语义（{@link iconInlinePlugin}）：被处理文件是绝对路径时按它自己向上解析；只有虚拟模块
+ * （`\0…`，没有文件路径）才回落到 `root`——传 `cwd`（构建时是包目录 / 仓库根），与 host 链同形。
+ *
+ * 顺序：`vanillaCssPlugins` 的 `resolveId` 是 `order: "pre"` 且只认 `.css.ts` / `.css.tsx`（结尾是
+ * `.ts` / `.tsx`），`cssInlinePlugins` 认的是 `.css` 结尾——两者不抢同一个 specifier。
+ */
+function transformPlugins(options: { name: string; root: string }): Plugin[] {
+  return [...vanillaCssPlugins({ name: options.name }), iconInlinePlugin({ root: options.root })];
+}
+
 // 现场把一份 client 半打成 `__ModuleLoader__.load` 注册脚本文本（不含 source map），供开发态直载；
 // 打包未产出 chunk 时抛错。
 export async function bundleClientFactory(options: ClientFactoryOptions): Promise<string> {
@@ -234,6 +253,7 @@ export async function bundleClientFactory(options: ClientFactoryOptions): Promis
       useClientDirectivePlugin(),
       foldSourceSubpath(),
       ...stylePlugins(options),
+      ...transformPlugins({ name: options.name, root: options.cwd ?? process.cwd() }),
       importMetaGlobPlugin({ root: options.cwd ?? process.cwd() }),
       clientAssetPlugin(),
     ],
@@ -298,6 +318,7 @@ export async function bundleClientLibrary(options: {
     plugins: [
       useClientDirectivePlugin(),
       ...stylePlugins(options),
+      ...transformPlugins({ name: options.name, root: options.cwd ?? process.cwd() }),
       importMetaGlobPlugin({ root: options.cwd ?? process.cwd() }),
       clientAssetPlugin(),
     ],

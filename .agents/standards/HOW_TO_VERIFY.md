@@ -53,4 +53,5 @@ flowchart TD
 
 - **失败就停下修**或说清阻塞点；不放宽检查、不改断言迁就实现；调试探针当轮删掉（`git diff` 没有一次性代码）。
 - **发布**：home 是[设计 npm 发布线](../designs/20261118-npm发布线.md)；命令只有 `just publish-npm`，别拼 `pnpm publish`；CI 在版本 tag（`v*`）上经 npm OIDC 通道带 `--registry https://registry.npmjs.org/` 发 npmjs；本地默认发本地模拟 registry（`http://127.0.0.1:7677/`），真发 npmjs 显式 `--registry`；同版本换内容用 `--force-republish`（只对 loopback）；发布前先 `just build`；dist-tag 随版本号（稳定 `latest` / `-alpha.*` `alpha` / 其余 `next`）；bump 前 `pnpm view` 确认没占用。
+- **发布前验收**：`just verify-release`（人工门，不进 CI，默认取带 `dsh.bundle` 的包，可用 `--filter <包>` 单跑）——判据 9 把解包后的每个出口加载一遍、执行 `client.cjs` 的工厂，是「client 半漏挂 `.css.ts` / 图标插件」这类执行期才抛的错的唯一发布前门（`just publish-npm` 的守门只查清单覆盖判据 2，不跑它）。改过 client 半或打包插件后、发之前跑一次。
 - **破坏性命令**：`rm -rf` 只对能重建的（`node_modules` / `dist` / 缓存）；`*.sqlite` / 会话库 / 用户数据不能重建——先说清删什么、执行前 `ls -la`、看见数据就停下问；gitignore ≠ 可以删。
